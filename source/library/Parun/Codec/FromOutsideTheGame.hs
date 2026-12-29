@@ -15,18 +15,10 @@ import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 
 -- | A bare object keyed by the record's field names.
 
--- Every key is required, where Parun.Codec.Search defaults its flags. The
--- reason is which way an absent key would read: each of these is a clause of
--- the printed sentence that every producer STATES, so a default would have to
--- pick the common spelling -- one card, True for the reveal, the hand for the
--- destination -- and a card file that simply omitted the key would then print a
--- sentence its card does not (Death Wish reveals nothing; The Raven's Warning
--- names the library; Research brings up to four). Writing the key out in every
--- card file that wishes is a cheap price for that not being possible.
---
--- `differentIn` and `pick` are defaulted for the same reason read the other
--- way: the absent key is the sentence that does not print the clause, as for
--- Parun.Codec.Search's flags.
+-- Every key is required but `differentIn` and `pick`: each is a clause of the
+-- printed sentence that every producer STATES, so a default would let a card
+-- file that omitted one print a sentence its card does not. For those two the
+-- absent key is the sentence that does not print the clause.
 codec :: Codec.Codec FromOutsideTheGame.FromOutsideTheGame
 codec =
   Fields.object $

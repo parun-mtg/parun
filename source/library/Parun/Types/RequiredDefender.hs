@@ -4,31 +4,22 @@ module Parun.Types.RequiredDefender where
 
 import qualified Parun.Types.CardName as CardName
 
--- | CR 508.1d: WHOM a printed attacking requirement says the creature has to
--- attack, named by relation to the permanent printing it. Public Enemy's "all
--- creatures attack enchanted creature's controller each combat if able".
+-- | CR 508.1d: whom a printed attacking requirement says the creature has to
+-- attack, named by relation to the permanent printing it (Public Enemy).
 --
--- Parun.Types.ActiveAttackRequirement, the resolution-created sibling, states the
--- same axis as a Parun.Types.AttackTarget, because its producer's ref is read
--- once at resolution. A static ability has no resolution and no slot, so neither
--- Parun.Types.PlayerRef -- whose ControllerOf arm names a slot -- nor
--- Parun.Types.PlayerScope -- resolved against CR 109.5's "you", which is the
--- Aura's controller and not the enchanted creature's -- can say this.
+-- Not a Parun.Types.PlayerRef, whose ControllerOf arm names a slot, nor a
+-- Parun.Types.PlayerScope, resolved against CR 109.5's "you": a static ability
+-- has no slot, and its "you" is the Aura's controller, not the enchanted
+-- creature's.
 --
--- An arm may name SEVERAL players, which is CR 508.1d's own reading: the rule
--- asks whether a declaration attacks a player the requirement names, so a
--- requirement naming a tied-for-the-lead pair is obeyed by attacking either.
--- Parun.Engine.AttackRequirement's `admissible` is where that becomes a filter
--- over CR 508.1b's announcements rather than a single seat.
+-- An arm may name several players: a requirement naming a tied-for-the-lead
+-- pair is obeyed by attacking either (Parun.Engine.AttackRequirement's
+-- `admissible`).
 --
--- Four arms, and the sweep that says which printings would want a fifth:
--- Scryfall `o:/attacks [a-z ]{2,40} if able/ game:paper` (2026-09-05), read
--- clause by clause. Every other printing narrowing the object either creates
--- its requirement by RESOLUTION -- Ruhan of the Fomori, Raving Dead, Nahiri the
--- Unforgiving, Dulcet Sirens -- which is ActiveAttackRequirement's family, or
--- prints the narrowing as a CR 508.1c RESTRICTION beside an unnarrowed
--- requirement -- Xantcha, Sleeper Agent, Fealty to the Realm -- which
--- Parun.Types.CombatRestriction carries.
+-- Scryfall `o:/attacks [a-z ]{2,40} if able/ game:paper` (2026-09-05) finds no
+-- printing wanting a fifth arm: every other narrowing is created by a
+-- resolution (ActiveAttackRequirement) or printed as a CR 508.1c restriction
+-- (Parun.Types.CombatRestriction).
 data RequiredDefender
   = -- | CR 108.4 / 303.4m: the controller of the object the source is attached
     -- to. Names nobody when the source is attached to nothing, or to a player

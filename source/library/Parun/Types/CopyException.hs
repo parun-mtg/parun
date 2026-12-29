@@ -14,70 +14,40 @@ import qualified Parun.Types.RetainedCharacteristic as RetainedCharacteristic
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 
--- | CR 707.9: one exception to the copying process, the "except ..." clause of a
--- copy effect. Quicksilver Gargantuan's "except it's 7/7" is CR 707.9d's own
--- worked example; Dack's Duplicate's "except it has haste and dethrone" is CR
--- 707.9a's; Phyrexian Metamorph's "except it's an artifact in addition to its
--- other types" is the carve-out CR 707.9d's last two sentences make.
+-- | CR 707.9: one exception to the copying process, the "except ..." clause of
+-- a copy effect. A copy effect carries a LIST of these (CR 707.9f).
 --
--- A LIST of these rides EntryRewrite.AsCopy (one per Parun.Types.CopyClause),
--- Parun.Types.BecomeCopy and Parun.Types.CreateCopy rather than one: the printed
--- clauses are joined by "and" (Moritte of the Frost states three), and CR 707.9f
--- reads "any other exceptions that effect includes" -- plural, of one effect.
+-- Every arm writes into the COPIABLE snapshot (CR 613.2a's layer 1a), never
+-- into a later CR 613 layer (CR 707.9a, 707.9b), so a token copy of the copy
+-- inherits the excepted value.
 --
--- ALL THREE CARRIERS take the same list, since CR 707.9 is a rider on the copying
--- process rather than on the door the copy arrives by: Copycrook's "except it
--- has [ability]" and Unstable Shapeshifter's "except it has this ability" are the
--- same sentence over CR 707.5's entry replacement and CR 707.4's battlefield
--- change, and Multiversal Recruitment's "except it isn't legendary" is that
--- sentence over CR 707.1's token mint.
+-- CR 707.9e's ADDITIONAL EFFECT (Altered Ego's additional +1\/+1 counters) is
+-- not an arm here, since it writes no characteristic: it rides CopyClause's
+-- `counters` and CreateCopy's `riders`.
 --
--- Every arm writes into the COPIABLE snapshot (CR 613.2a's layer 1a), never into
--- a later CR 613 layer, which
--- is what CR 707.9a and CR 707.9b both require: the excepted value or ability
--- "becomes part of the copiable values" of the copy. A token copy of the copy
--- therefore inherits the excepted value with no further machinery, where a
--- layer-7b write on the object would be left behind (CR 707.2's exclusion of
--- "other effects").
---
--- CR 707.9e's exception -- one that is an ADDITIONAL EFFECT rather than a
--- characteristic (Altered Ego's additional +1\/+1 counters) -- is not an arm here
--- and cannot be, for the reason above: it writes no characteristic. It rides the
--- carriers instead, as CopyClause's `counters` and CreateCopy's `riders`.
---
--- Parametric in the ABILITY for GainAbility's payload: a quoted ability is a
--- Parun.Types.GrantedAbility, which reaches Parun.Types.Effect and so this module,
--- the cycle Parun.Types.GrantedAbility's own variable exists to open.
--- Parametric in the NUMBER for Parun.Types.CopyPowerToughness's reason.
+-- Parametric in the ABILITY to open the import cycle
+-- Parun.Types.GrantedAbility's own variable opens, and in the NUMBER for
+-- Parun.Types.CopyPowerToughness's reason.
 data CopyException count ability
   = -- | CR 707.9a / 707.9b: the copy's power and toughness are these numbers
     -- ("except it's 7/7"), or what this characteristic-defining ability sets
     -- (Colossal Clone Master's "it has 'This creature's power and toughness are
     -- each equal to ...'"), instead of the copied object's.
     --
-    -- A computed number (Saw in Half's half, Benthic Anomaly's total) is
-    -- measured once, as the effect applies (CR 608.2h), and copied from then on
-    -- (CR 707.9b). One measured at every projection is a CR 604.3a(2) ability
-    -- instead, in layer 7a.
+    -- A computed number is measured once, as the effect applies (CR 608.2h),
+    -- and copied from then on (CR 707.9b).
     --
-    -- Applying the numbers ALSO clears the copied characteristic-defining P/T,
-    -- which is CR 707.9d: an effect that "provides a specific set of values for
-    -- a certain characteristic" does not copy the CDA defining it. Without that
-    -- half the CDA would win at layer 7a and a Gargantuan copying a Tarmogoyf
-    -- would recompute rather than stay 7/7. The defined kind replaces it, for
-    -- Parun.Types.CopyPowerToughness's reason.
+    -- Applying the numbers ALSO clears the copied characteristic-defining P/T
+    -- (CR 707.9d), or a Gargantuan copying a Tarmogoyf would recompute rather
+    -- than stay 7/7.
     SetPowerToughness (CopyPowerToughness.CopyPowerToughness count)
-  | -- | CR 707.9a: the copy gains these abilities as part of the copying process
-    -- ("except it has haste and dethrone"), so they join the copiable values.
-    --
-    -- A Set, and one arm for the whole clause rather than one per keyword: the
-    -- printed sentence names them joined by "and" (Dack's Duplicate states two).
+  | -- | CR 707.9a: the copy gains these abilities as part of the copying
+    -- process ("except it has haste and dethrone"), so they join the copiable
+    -- values.
     --
     -- CR 604.3a(2) makes an ability acquired this way CHARACTERISTIC-DEFINING,
-    -- which falls out of writing it into the snapshot: the copy's keywords are
-    -- in place before layer 4, so Parun.Engine.Projection.applySubtypeDefining
-    -- picks up an excepted changeling at CR 613.3's start-of-layer moment rather
-    -- than in timestamp order (Omni-Changeling).
+    -- so Parun.Engine.Projection.applySubtypeDefining picks up an excepted
+    -- changeling at CR 613.3's start-of-layer moment (Omni-Changeling).
     GainKeywords (Set.Set Keyword.Keyword)
   | -- | CR 707.9b: the copy loses these keywords ("loses soulbond", Mirage
     -- Phalanx), every instance of each (Parun.Engine.Keyword.leftAfterLosing).
@@ -96,39 +66,22 @@ data CopyException count ability
     -- the ability that created that one (CR 113.2c, Aurora Shifter;
     -- Parun.Engine.Resolve.Common.settlingThisAbility).
     GainThisAbility
-  | -- | CR 707.9b / 205.1a / 205.1b: the copy is these card types instead of its
-    -- own, or in addition to them, as the mode says (Dino DNA's "it's a ...
-    -- creature"; Phyrexian Metamorph's "except it's an artifact"). The Replace
-    -- mode alone keeps instant and sorcery and drops uncorrelated subtypes (CR
-    -- 205.1a).
+  | -- | CR 707.9b / 205.1a / 205.1b: the copy is these card types instead of
+    -- its own, or in addition to them, as the mode says. The Replace mode alone
+    -- keeps instant and sorcery and drops uncorrelated subtypes (CR 205.1a).
     --
-    -- A Set for GainKeywords' reason: one printed clause names as many as it
-    -- likes at once (Dollhouse of Horrors' "a 0/0 Construct artifact creature").
-    --
-    -- NOTHING ELSE MOVES, and that is CR 707.9d's last two sentences rather than
-    -- an omission: its strip of the copied object's characteristic-defining
-    -- ability "does not apply to copy effects with exceptions that state the
-    -- object is a certain card type, supertype, and/or subtype 'in addition to
-    -- its other types'". So this arm must NOT clear characteristicPT the way
-    -- SetPowerToughness above does, and it must not touch the keywords a CDA is
-    -- written as -- a Metamorph copying a Tarmogoyf keeps the Goyf's CDA.
+    -- NOTHING ELSE MOVES (CR 707.9d's last two sentences): this arm must NOT
+    -- clear characteristicPT the way SetPowerToughness above does, nor touch
+    -- the keywords a CDA is written as. A Metamorph copying a Tarmogoyf keeps
+    -- the Goyf's CDA.
     CardTypes ChangeMode.ChangeMode (Set.Set CardType.CardType)
   | -- | CR 707.9b over CR 205.3's part of the type line: the copy is these
     -- subtypes "in addition to its other types" (Wall of Stolen Identity's "a
     -- Wall"), so they JOIN the copied subtypes.
     --
-    -- A separate arm from CardTypes and not one Set over the whole type line,
-    -- because CR 205.1 makes card types, supertypes and subtypes three different
-    -- parts of it and Parun.Types.ProjectedCharacteristics keeps three fields; one
-    -- printed clause naming two of them at once (Synth Infiltrator's "a Synth
-    -- artifact creature") is two exceptions in the same list, which is what the
-    -- list is for.
-    --
-    -- NOTHING ELSE MOVES, for CardTypes' reason: CR 707.9d's last two
-    -- sentences name subtype alongside card type in the carve-out, and its
-    -- Glasspool Mimic example is explicit that a copied changeling survives the
-    -- exception. So this arm must not clear characteristicPT and must not touch
-    -- the keywords a characteristic-defining ability is written as.
+    -- NOTHING ELSE MOVES, as for CardTypes: this arm must not clear
+    -- characteristicPT nor touch the keywords a CDA is written as (CR 707.9d's
+    -- Glasspool Mimic example).
     AddSubtypes (Set.Set Subtype.Subtype)
   | -- | CR 707.9b / 205.4b: the copy is these supertypes "in addition to its
     -- other types" (Sakashima the Impostor's "legendary"), so they JOIN the
@@ -148,17 +101,8 @@ data CopyException count ability
     RemoveSupertypes (Set.Set Supertype.Supertype)
   | -- | CR 707.9b over CR 201.1's characteristic: the copy's name is this one
     -- rather than the copied object's ("except its name is Sakashima the
-    -- Impostor").
-    --
-    -- ONE CardName where Parun.Types.ProjectedCharacteristics keeps a SET, so the
-    -- arm replaces the whole set with it. CR 709.4a's two names are a split
-    -- card's, and no printed exception states more than one, so a copy that took
-    -- this exception has exactly the name the clause says -- which is what CR
-    -- 704.5j then reads.
-    --
-    -- CR 707.9d's strip has nothing to take, RemoveSupertypes' reason: it drops
-    -- the characteristic-defining ability that DEFINES the excepted
-    -- characteristic, and no parun characteristic-defining ability defines a name.
+    -- Impostor"), replacing the whole set Parun.Types.ProjectedCharacteristics
+    -- keeps.
     SetName CardName.CardName
   | -- | CR 707.9b / 306.5a: the copy's printed loyalty is this one rather than
     -- the copied object's ("has starting loyalty X", Ob Nixilis, the Adversary).
@@ -172,20 +116,14 @@ data CopyException count ability
   | -- | CR 707.9a: the copy gains this quoted ability ("except it has '{2}{U}{U}:
     -- Return this creature to its owner's hand'", Mercurial Pretender).
     GainAbility ability
-  | -- | CR 707.9c: the copy does not copy the original's value of this
-    -- characteristic and retains its own instead (Vesuvan Doppelganger's
-    -- "except it doesn't copy that creature's color"; Bombardment's supertypes,
-    -- by its ruling).
+  | -- | CR 707.9c: the copy retains its own value of this characteristic
+    -- (Vesuvan Doppelganger's "except it doesn't copy that creature's color").
     --
-    -- RETAINS rather than clears, which is what separates it from SetColors and
-    -- RemoveSupertypes: the exception states no value, so the copy keeps the
-    -- value it had before the copy effect applied -- its printed one on the CR
-    -- 707.5 entry road, and on CR 707.4's road the one its previous copiable
-    -- values carried.
+    -- RETAINS rather than clears: the copy keeps the value it had before the
+    -- copy effect applied, its printed one on the CR 707.5 entry road, and on
+    -- CR 707.4's road the one its previous copiable values carried.
     --
     -- CR 707.9d's strip applies to colour: the arm clears devoid (CR 702.114a)
-    -- out of the copied snapshot, exactly as SetColors does. No
-    -- characteristic-defining ability defines a supertype or a name, so it has
-    -- nothing to take there.
+    -- out of the copied snapshot, as SetColors does.
     DontCopy RetainedCharacteristic.RetainedCharacteristic
   deriving (Eq, Ord, Show)

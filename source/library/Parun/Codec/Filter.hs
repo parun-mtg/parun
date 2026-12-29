@@ -96,21 +96,11 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as ZoneType
 
--- | Recursive, mirroring Quantity's toJson/fromJson: And/Or carry their
--- operands as a JSON Array, Not as a single nested object, and each atom
--- delegates to the leaf-enum codec for the characteristic it cases on.
---
--- The keyword codec is a PARAMETER: Parun.Codec.Keyword imports this module for
--- CR 702.29e's typecycling filter, so a direct reference to Parun.Codec.Keyword
--- here would close a module cycle. Every caller at 'Filter Keyword.Keyword'
--- passes 'Parun.Codec.Keyword.codec' -- which is itself defined partly as
--- 'codec Keyword.codec', tying the knot at the value level; 'Codec.schema'
--- breaks it at the schema level (Parun.JsonSchema.Define.define registers the
--- name before running the body). And/Or/Not recurse on 'codec keywordCodec'
--- itself for the same reason. Parun.Codec.KeywordFamily is called DIRECTLY
--- below and needs no parameter, mirroring the types it encodes: a family
--- carries no filter, so that module imports neither this one nor
--- Parun.Codec.Keyword.
+-- | The keyword codec is a PARAMETER because Parun.Codec.Keyword imports this
+-- module (CR 702.29e's typecycling filter), and a direct reference would close
+-- a module cycle. The knot ties at the value level, and 'Codec.schema' breaks
+-- it at the schema level: Parun.JsonSchema.Define.define registers the name
+-- before running the body.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Filter.Filter keyword)
 codec keywordCodec =
   Arm.tagged

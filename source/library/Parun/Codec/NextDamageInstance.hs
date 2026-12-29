@@ -20,16 +20,9 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome.Type
 
--- | A bare object keyed by the record's field names, as
--- Parun.Codec.PreventAllDamage writes the unbounded shield's.
---
--- The effect codec is a PARAMETER rather than an import, for
--- Parun.Codec.PreventNextDamage's reason.
---
--- @direction@ is 'Fields.defaulted' to DealtTo, as Parun.Codec.PreventAllDamage
--- defaults it, and @chosenSource@ and @whatSource@ as it defaults them; @ref@
--- and the recipient description are 'Fields.defaulted' to Nothing, as
--- Parun.Codec.PreventNextDamage writes them. @duration@ is required.
+-- | A bare object keyed by the record's field names. The effect codec is a
+-- parameter rather than an import, for Parun.Codec.PreventNextDamage's reason.
+-- @duration@ alone is required.
 codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->

@@ -10,20 +10,15 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 120.1: deal damage to the objects and players its clauses name.
 data DealDamage = MkDealDamage
-  { -- | THE SENTENCE'S CLAUSES (Parun.Types.DamagePart), dealt TOGETHER: CR
-    -- 608.2f makes one instruction over several recipient descriptions a single
-    -- action. Molten Disaster's "each creature without flying and each player" is
-    -- two clauses sharing an amount -- no single ObjectRef arm spans both sides
-    -- -- and Char's "4 damage to any target and 2 damage to you" is two clauses
-    -- whose amounts differ; Parun.ReplacementSpec's Molten Disaster and Char cases
-    -- prove each is one batch, which is what a CR 615.7 shield covering a player
-    -- and their permanents can tell apart.
+  { -- | THE SENTENCE'S CLAUSES (Parun.Types.DamagePart), dealt TOGETHER (CR
+    -- 608.2f). Parun.ReplacementSpec's Molten Disaster and Char cases prove
+    -- each is one batch, which a CR 615.7 shield covering a player and their
+    -- permanents can tell apart.
     --
-    -- Two clauses naming ONE recipient are one event of the total, not two
+    -- Two clauses naming ONE recipient are one event of the total
     -- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md),
-    -- and Parun.Engine.Replacement.oneEventPerRecipient is where the sum
-    -- happens. Char aimed at its own caster is the sentence, and
-    -- Parun.ReplacementSpec's Ajani Steadfast emblem case is the proof.
+    -- summed by Parun.Engine.Replacement.oneEventPerRecipient;
+    -- Parun.ReplacementSpec's Ajani Steadfast emblem case proves it.
     parts :: Seq.Seq DamagePart.DamagePart,
     -- | CR 120.2b: WHICH OBJECT DEALS IT, the source of the damage (CR 120.1).
     -- Nothing is the resolving object's source, CR 113.7's default; Just names
@@ -56,15 +51,10 @@ data DealDamage = MkDealDamage
     -- named before it (CR 608.2h), each bound under `dealer` while its own
     -- amount is read: Judgment of Alexander's "each commander creature you
     -- control deals damage equal to its power". Nothing reads `dealer`'s slot
-    -- instead. Every one deals in the one batch (CR 608.2f), the slot's case
-    -- above:
-    -- data/scenarios/judgment-of-alexander-a-shield-is-divided-between-the-commanders.json
-    -- proves it. Dealers named by several target slots join here the same way,
-    -- Graceful Takedown's enchanted creatures and other creature as one
-    -- ObjectRef.AllOf:
+    -- instead. Every one deals in the one batch (CR 608.2f), dealers named by
+    -- several target slots included (Graceful Takedown, ObjectRef.AllOf):
     -- data/scenarios/graceful-takedown-a-shield-is-divided-between-its-two-slots-dealers.json
-    -- proves the one batch. Parun.Codec.DealDamage refuses it without a
-    -- `dealer`.
+    -- proves it. Parun.Codec.DealDamage refuses it without a `dealer`.
     dealers :: Maybe ObjectRef.ObjectRef,
     -- | CR 120.4a: WHERE THE EXCESS GOES -- Flame Spill's "Excess damage is
     -- dealt to that creature's controller instead". Nothing leaves the whole

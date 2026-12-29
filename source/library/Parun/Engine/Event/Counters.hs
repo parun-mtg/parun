@@ -92,26 +92,23 @@ arrivalCounters candidate = case ReplacementCandidate.effect candidate of
   ReplacementEffect.PlaneswalkR {} -> Nothing
   ReplacementEffect.PhaseR _ -> Nothing
 
--- CR 614.1c: the counters the entering permanent turned out to be entering WITH,
--- placed once, after CR 616.1's loop has finished deciding how many that is.
+-- CR 614.1c: the counters the entering permanent turned out to be entering
+-- with, placed once, after CR 616.1's loop has finished deciding how many that
+-- is.
 --
--- Through settleCounters and NOT putCounters, because the CR 616.1 loop the
--- funnel's door opens has already run at the entry level -- see the CounterR arm
--- of `apply`. Going back through the door would offer every counter-scaling row a
--- second opportunity CR 614.5 has already spent.
+-- Through settleCounters and not putCounters: the CR 616.1 loop has already run
+-- at the entry level, and putCounters would offer every counter-scaling row a
+-- second opportunity (CR 614.5).
 --
--- One event however many kinds (CR 122.6, 603.2c): a kicked Voidpouncer's +1/+1
--- and trample counters trigger a kind-free "one or more counters" once. The
--- scenario cr-122-6a-the-kinds-a-creature-enters-with-are-put-in-one-event
--- proves it.
+-- One event however many kinds (CR 122.6, 603.2c), proved by
+-- cr-122-6a-the-kinds-a-creature-enters-with-are-put-in-one-event.
 --
--- Each share by its own putter (Replacement.enteringPutter). Ascending by putter,
--- then kind, so the CountersPut events are ordered deterministically; no rule
--- fixes the order, and nothing between them can observe it, since a trigger scan
--- runs only once this whole entry finishes.
+-- Each share by its own putter (Replacement.enteringPutter), in ascending order
+-- so the CountersPut events are deterministic; no trigger scan runs between
+-- them.
 --
--- The id is deleted whether or not anything was pending, so a nested entry cannot
--- inherit an outer subject's leftovers.
+-- The id is deleted whether or not anything was pending, so a nested entry
+-- cannot inherit an outer subject's leftovers.
 flushEnteringCounters :: ObjectId.ObjectId -> Game.Type.Game ()
 flushEnteringCounters oid = do
   pending <- takeEnteringCounters oid
@@ -132,14 +129,9 @@ takeEnteringCounters oid = do
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringCounters = Map.delete oid (Scratch.enteringCounters (GameState.scratch gs)), Scratch.copyExceptionCounters = Map.delete oid (Scratch.copyExceptionCounters (GameState.scratch gs))}})
   pure pending
 
--- The WRITE-AND-EMIT half of putCounters, with no CR 616.1 loop in front of it:
--- the counters have already been settled and this records them, each placement a
--- putter, a permanent and its kinds, answering what landed. Its second caller
--- is flushEnteringCounters above, where CR 616.1 ran at the ENTRY level and running
--- it again here would let one row apply twice.
---
--- Not a second funnel. putCountersTogether is still the only door that both settles
--- and writes; this is that door's tail, shared rather than copied.
+-- The write-and-emit half of putCounters, with no CR 616.1 loop in front of it:
+-- the counters have already been settled and this records them, each placement
+-- a putter, a permanent and its kinds, answering what landed.
 --
 -- The placements are simultaneous (CR 608.2f), so what may land is asked of the
 -- board before any of them.
@@ -150,15 +142,10 @@ settleCounters placements = do
       -- missing id is a silent no-op, so proceeding would record a placement
       -- the state does not show.
       --
-      -- CR 101.2 with CR 122.6: `prohibited` is a FENCE behind the two gates
-      -- ahead of CR 616.1's loops -- putCountersTogether's, and Replacement's
-      -- matchingEnteringCounters for the counters an object enters with, where
-      -- a later entry row (a copy rewrite) may still change what the permanent
-      -- is after a counter row was matched.
-      --
-      -- NOT a CR 614.16 replacement: that rule scales a placement that was
-      -- possible, and these cards say "can't". See
-      -- Parun.Types.CounterRestriction.
+      -- CR 101.2 with CR 122.6: `prohibited` is a fence behind the two gates
+      -- ahead of CR 616.1's loops, putCountersTogether's and Replacement's
+      -- matchingEnteringCounters, where a later entry row (a copy rewrite) may
+      -- still change what the permanent is after a counter row was matched.
       lands target kind n = n > 0 && Maybe.isJust (Game.lookupObject target gs) && not (CounterRestriction.prohibited CounterAct.Put target kind gs)
       landing = fmap (\(putter, target, kinds) -> (putter, target, Map.filterWithKey (lands target) kinds)) placements
   written <- fmap Foldable.concat . Traversable.for landing $ \(putter, target, kinds) ->
@@ -185,45 +172,28 @@ settleCounters placements = do
       maybe g (\snapshot -> Record.recordEvent (GameEvent.CountersPut (placed snapshot)) g) (Projection.objectSnapshot target g)
   pure (fmap (\(_, _, kinds) -> kinds) landing)
 
--- | CR 614.1c's counter half, placed for every row that carries one:
--- EntryRewrite.WithCounters' whole payload, the kinds chosen from
--- EntryRewrite.ChoiceOfCounters' pool, and the counters
--- EntryRewrite.EntersWith prints beside its grants. Into the pending map
--- through addEnteringCounters, and NOT a direct write to Object.counters,
--- because CR 614.16 makes a counter-scaling replacement apply even when the
--- original event was not itself an effect -- so Doubling Season has to see
--- these. It sees them in THIS loop, as a row against the same WouldEnter event,
--- which is what lets CR 616.1 order the two.
+-- | CR 614.1c's counter half, placed for every row that carries one. Into the
+-- pending map through addEnteringCounters, not a direct write to
+-- Object.counters, so that CR 614.16's scaling rows see these as rows against
+-- the same WouldEnter event, for CR 616.1 to order.
 --
--- CR 614.1c also admits a printed "a number of ... counters ... equal to"
--- (Undergrowth Scavenger), so the amount is a Quantity and is evaluated ONCE
--- here (CR 608.2h: information the effect requires is determined only once, when
--- the effect is applied), when the row applies, rather than per iteration of the
--- entry loop around it. CR 107.1b clamps a negative result to zero, which is
--- Integer.toNaturalSaturating.
+-- The amount is a Quantity, evaluated once, when the row applies (CR 608.2h),
+-- and clamped to zero (CR 107.1b).
 --
--- The permanent is already materialized on the battlefield when this loop runs
--- (see runEntry), so the CR 613 projection answers for it. The Context is the
--- ROW's, through Replacement.candidateContext: CR 109.5's "you" is the row's
--- controller rather than the entrant's, and a floating row's captured slot
--- bindings ride along, which is what a bare Filter.contextFor would have
--- dropped.
+-- The Context is the row's, through Replacement.candidateContext: CR 109.5's
+-- "you" is the row's controller rather than the entrant's, and a floating row's
+-- captured slot bindings ride along.
 --
--- The AMOUNT is CR 614.12's "how they apply", so it counts over
--- Projection.boardAsEntering rather than the live battlefield -- Squad
--- Captain's "a +1/+1 counter on it for each other creature you control" must
--- not count a creature arriving in the same batch, and Undergrowth Scavenger
--- returning from a graveyard counts itself there.
--- data/scenarios/entry-replacement's "CR 614.12 the two creatures reanimated in
--- the same sweep are not on the battlefield yet, so its own count is zero"
--- proves it. The VIEW is Projection.viewAsEntering's, so the entrant's own
--- static abilities reach no other object it reads.
+-- The amount counts over Projection.boardAsEntering rather than the live
+-- battlefield (CR 614.12), so Squad Captain does not count a creature arriving
+-- in the same batch. Proved by data/scenarios/entry-replacement's "CR 614.12
+-- the two creatures reanimated in the same sweep are not on the battlefield
+-- yet, so its own count is zero". The view is Projection.viewAsEntering's, so
+-- the entrant's own static abilities reach no other object it reads.
 --
--- The view answers a GONE object from last known information (CR 608.2h), since
--- a slot can name one: web-slinging's returned creature, a new object in a hand
--- (CR 400.7). The scenario
--- scarlet-spider-ben-reilly-web-slung-enters-with-counters-equal-to-the-returned-creatures-mana
--- proves it.
+-- The view answers a gone object from last known information (CR 608.2h), since
+-- a slot can name one, proved by
+-- scarlet-spider-ben-reilly-web-slung-enters-with-counters-equal-to-the-returned-creatures-mana.
 placeEntryCounters :: ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Quantity.Type.Quantity -> Game.Type.Game ()
 placeEntryCounters candidate oid counters = do
   gs <- State.get
@@ -235,14 +205,13 @@ placeEntryCounters candidate oid counters = do
       Just n -> addEnteringCounters Nothing oid kind (Integer.toNaturalSaturating n)
 
 -- CR 122.6a: the counters an effect's rider says `oid` enters with, into the
--- pending map through addEnteringCounters. Each kind's gate (EntryCounter.onlyIf)
--- reads the entrant as it would exist on the battlefield (CR 614.12), which is
--- the materialized object, and all of them before any is placed, so one kind
--- cannot admit another: Chief Montgomery Scott's creature Spacecraft gets both.
--- The scenario
--- chief-montgomery-scott-gives-a-spacecraft-that-enters-as-a-creature-both-kinds
--- proves it. Answers the gates that do not admit it yet, each with the counters
--- it withholds, for the entry loop to offer again (Core.changeZoneWithCause).
+-- pending map through addEnteringCounters. Each kind's gate
+-- (EntryCounter.onlyIf) reads the entrant as it would exist on the battlefield
+-- (CR 614.12), and all of them before any is placed, so one kind cannot admit
+-- another. Proved by
+-- chief-montgomery-scott-gives-a-spacecraft-that-enters-as-a-creature-both-kinds.
+-- Answers the gates that do not admit it yet, each with the counters it
+-- withholds, for the entry loop to offer again (Core.changeZoneWithCause).
 placeRiderCounters :: ObjectId.ObjectId -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Game.Type.Game [(Filter.Type.Filter Keyword.Type.Keyword, CounterKind.CounterKind Keyword.Type.Keyword, Natural.Type.Natural)]
 placeRiderCounters oid entering = do
   gs <- State.get
@@ -252,16 +221,11 @@ placeRiderCounters oid entering = do
   Foldable.traverse_ (uncurry (addEnteringCounters Nothing oid)) (Map.toAscList placed)
   pure (Maybe.mapMaybe (\(key, n) -> fmap (\gate -> (gate, EntryCounter.kind key, n)) (EntryCounter.onlyIf key)) withheld)
 
--- CR 614.1c: this permanent is going to enter with n more counters of a kind than
--- it was a moment ago, put by `putter` -- Nothing for CR 122.6a's default, the
--- object's controller. Written to the pending map rather than to the object; see
--- Scratch.enteringCounters and flushEnteringCounters, which places them once the
--- entry's own CR 616.1 loop has finished saying how many that is.
---
--- The replacement for putOwnCounters at every ENTRY door. No batch of entering
--- siblings is passed and none is owed: CR 614.12's same-batch exclusion is the
--- entry loop's own `notSibling`, and it now covers these counters too, since the
--- row that would scale them is offered inside that loop.
+-- CR 614.1c: this permanent is going to enter with n more counters of a kind,
+-- put by `putter`, or Nothing for CR 122.6a's default, the object's controller.
+-- Written to the pending map rather than to the object; flushEnteringCounters
+-- places them once the entry's own CR 616.1 loop has finished. That loop's
+-- `notSibling` covers CR 614.12's same-batch exclusion.
 addEnteringCounters :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game ()
 addEnteringCounters putter oid kind n =
   Monad.when (n > 0) . State.modify' $ \gs ->
@@ -306,31 +270,22 @@ takeBackCopyException oid = State.modify' $ \gs ->
 
 -- CR 122: take counters off an object, recording a CountersRemoved event from
 -- the before/after pair so a trigger can read the crossing, and the remover it
--- is told (CounterChange.remover). That event's other producer is CR 120.3h's
--- and CR 120.3c's damage to a battle or a planeswalker; it belongs to no one
--- rule in particular. Two costs come through this door as
--- well: CR 606.4's loyalty (Parun.Engine.Cost's RemoveLoyaltyFromThis arm) and CR
--- 118.1's counter removal (its RemoveCountersFromThis arm).
+-- is told (CounterChange.remover).
 --
--- NO CR 614.16 loop, unlike Core.putCounters: 614.16 replaces a PLACEMENT --
--- "if an effect would put one or more counters on a permanent" -- and the one
--- ReplacementEffect class pairing with a removal, CounterLossR, watches the
--- counters damage removes (resolveCounterLoss), which never come through here.
+-- No CR 614.16 loop, unlike Core.putCounters: that rule replaces a placement,
+-- and CounterLossR watches only the counters damage removes
+-- (resolveCounterLoss), which never come through here.
 --
--- SATURATING: removing more than are present leaves the kind absent from the map
--- rather than negative, which is what keeps Object.counters a tally of what is
--- there. CR 122 states no rule making an over-large removal fail.
+-- Saturating: removing more than are present leaves the kind absent from the
+-- map rather than negative.
 --
 -- CR 101.2: nothing comes off where an effect says it can't
--- (CounterRestriction.prohibited), whoever asks. A fence: every road in the pool
--- that could meet one reads CounterRestriction.removable first.
+-- (CounterRestriction.prohibited). A fence: every road in the pool that could
+-- meet one reads CounterRestriction.removable first.
 --
--- CR 704.5q's annihilation IS a removal (rule 122.3 says so) and comes through
--- `removeCountersPure`, this door's pure core, from Parun.Engine.Sba's pure fold
--- inside the CR 704.3 single-event pass. CR 122.2's zone change is NOT one and
--- records nothing: "the counters are not 'removed'; they simply cease to
--- exist", so an event there would fire a counter-watching trigger off something
--- the rule denies happened.
+-- CR 704.5q's annihilation is a removal (CR 122.3) and comes through
+-- `removeCountersPure` from Parun.Engine.Sba's pure fold. CR 122.2's zone
+-- change is not one and records nothing: the counters "simply cease to exist".
 removeCounters :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Natural.Type.Natural -> Game.Type.Game ()
 removeCounters remover oid kind n = State.modify' (removeCountersPure remover oid kind n)
 

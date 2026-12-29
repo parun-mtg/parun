@@ -131,21 +131,12 @@ snowSpec s = Spec.describe s "Snow" $ do
 plainColorless :: ManaUnit.ManaUnit
 plainColorless = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colorless, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Land), ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
 
--- CR 106.11: "If an effect would add mana represented by one or more snow mana
--- symbols to a player's mana pool, that much colorless mana is added to that
--- player's mana pool."
+-- CR 106.11: adding {S} adds one colorless mana per symbol. Whether that mana
+-- is SNOW is a fact about the source (CR 107.4h, 106.3).
 --
--- A rewrite rule, and the two halves of the rewrite are separable. The AMOUNT
--- and the TYPE come from this rule -- one colorless mana per symbol. Whether
--- that mana is SNOW does not: CR 107.4h and CR 106.3 make that a fact about the
--- source, so it is exactly as true of an "add {S}" as of an "add {C}".
---
--- Synthetic Snow Symbol is deliberately a NONSNOW land (search of Scryfall on
--- 2026-08-06 with include_extras, for o:"add {S}", o:"adds {S}" and
--- oracle:"{S}" oracle:add, finds no printing that adds {S} at all, snow or
--- otherwise). Nonsnow is what makes these tests about CR 106.11 rather than
--- about snow sources: a snow printing would let productionTagsGiven, which
--- snowSpec already covers, carry the {S} assertions on its own.
+-- Synthetic Snow Symbol is deliberately a NONSNOW land, so productionTagsGiven
+-- cannot carry the {S} assertions on its own; no printing adds {S} at all
+-- (Scryfall, 2026-08-06, extras included).
 snowSymbolSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 snowSymbolSpec s registry = Spec.describe s "SyntheticSnowSymbol" $ do
   -- The rewrite itself, read off the pool: two symbols, two mana, colorless, and
@@ -311,30 +302,17 @@ castAndResolve answer gs oid =
 aliceAt :: Integer -> GameState.GameState
 aliceAt n = ManaSpec.atLife n (Setup.emptyGame S.bothPlayers)
 
--- CR 107.4f: "A Phyrexian mana symbol represents a cost that can be paid either
--- with one mana of its color or by paying 2 life."
+-- CR 107.4f, over Mutagenic Growth ({G/P}).
 --
--- Mutagenic Growth ({G/P}) throughout -- a plain pump, so every assertion below
--- is about the symbol and nothing else.
---
--- TWO PATHS, and which one a case takes decides who chooses. A case calling
--- Cost.payMana directly pays an UNANNOUNCED cost, where the least-life rule still
--- decides -- a fence under that rule rather than a gameplay road, no engine path
--- leaving a Phyrexian symbol unannounced; a case going through Cast.castSpell announces first, under CR
--- 118.13a, and the player decides. The scenarios in data/scenarios/mana-symbol
--- are the second path.
+-- A case calling Cost.payMana directly pays an UNANNOUNCED cost, where the
+-- least-life rule still decides: a fence, no engine path leaving a Phyrexian
+-- symbol unannounced. A cast announces first (CR 118.13a) and the player
+-- decides: the scenarios in data/scenarios/mana-symbol.
 phyrexianSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
   -- The mana route. The life assertion is what makes this discriminating:
-  -- both routes are open here, and paying life as WELL as the mana, or
-  -- INSTEAD of it, would each read as "paid" without it.
-  --
-  -- It also pins what Cost.payMana does with an UNANNOUNCED cost, which is
-  -- what this and the four cases after it exercise: they call Cost.payMana
-  -- directly, so no announcement has happened and the least-life
-  -- rule still decides, which here means none. A cast goes through
-  -- Cast.castSpell instead and asks -- see the scenarios in
-  -- data/scenarios/mana-symbol.
+  -- paying life as WELL as the mana, or INSTEAD of it, would each read as
+  -- "paid" without it.
   Spec.it s "CR 107.4f one {G/P} is paid with one green mana and no life" $ do
     forest <- S.printingOf s registry "Forest"
     let gs = S.landsInPlay forest 1
@@ -373,16 +351,14 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
     Spec.assertBool s (not failed) "at 1 the payment fails"
     Spec.assertEqWith s "and CR 601.2h leaves the life total alone" (S.lifeOf S.alice unchanged) (Just 1)
 
-  -- Mana.resolutions' SORT, pinned -- the least-life rule has to hold across
-  -- symbols and not merely within one, and the per-symbol product alone does
-  -- not give that. CR 601.2b's nonhybrid equivalents of {2/R}{G/P} leave the
-  -- product in the order 0, 2, 0, 2 life, so unsorted the first PAYABLE entry
-  -- on this board is the 2-life one.
+  -- Mana.resolutions' SORT, pinned: the least-life rule has to hold across
+  -- symbols. CR 601.2b's nonhybrid equivalents of {2/R}{G/P} leave the product
+  -- in the order 0, 2, 0, 2 life, so unsorted the first PAYABLE entry on this
+  -- board is the 2-life one.
   --
-  -- A lone Birds of Paradise and two Islands make all four orderings matter:
-  -- {R}{G} is impossible (one Birds makes one mana), {R} plus 2 life works,
-  -- {G} plus {2} works and costs nothing, and {2} plus 2 life works. The
-  -- least is zero, and parun must find it.
+  -- A lone Birds of Paradise and two Islands: {R}{G} is impossible, {R} plus 2
+  -- life works, {G} plus {2} works and costs nothing, and {2} plus 2 life
+  -- works.
   Spec.it s "CR 107.4f the least-life route is found across symbols, not only within one" $ do
     birds <- S.printingOf s registry "Birds of Paradise"
     island <- S.printingOf s registry "Island"
@@ -414,14 +390,11 @@ phyrexianSpec s registry = Spec.describe s "Phyrexian" $ do
       (Mana.lifeNeeded (PaymentSubject.ForNeither Nothing ManaNarrowing.none) Cost.manaActivations ManaSpending.AsProduced S.alice phyrexianCost (S.landsInPlay forest 1))
       (Just 0)
 
-  -- The budget is recomputed as sources are tapped, not fixed when the
-  -- payment starts, and a Birds of Paradise is what makes the difference
-  -- observable: it COULD make green, so parun starts with a budget of zero
-  -- life and taps it -- and when the player names blue instead, the mana way
-  -- is gone and CR 107.4f's 2 life is all that is left. parun pays it rather
-  -- than failing the payment, which is the same MORE PERMISSIVE posture
-  -- Cost.payMana's haddock takes towards a mis-tapped colour. Reached only
-  -- because this calls Cost.payMana directly, with nothing announced.
+  -- The budget is recomputed as sources are tapped. The Birds COULD make green,
+  -- so parun starts with a budget of zero life; when the player names blue
+  -- instead, CR 107.4f's 2 life is all that is left, and parun pays it rather
+  -- than failing the payment. Reached only because this calls Cost.payMana
+  -- directly, with nothing announced.
   Spec.it s "CR 107.4f a Birds tapped for blue still pays a {G/P}, out of life" $ do
     birds <- S.printingOf s registry "Birds of Paradise"
     let (_, gs) = S.addPermanent birds S.alice (Setup.emptyGame S.bothPlayers)
@@ -447,42 +420,21 @@ pikerOn gs =
         [] -> ObjectId.MkObjectId 0
 
 -- Synthetic Phyrexian Toll ({G/P} Instant, "As an additional cost to cast this
--- spell, pay 2 life. Target creature gets +2/+2 until end of turn.") -- Mutagenic
--- Growth with CR 118.8's additional cost bolted on, and the card CR 118.3 was
--- waiting for.
+-- spell, pay 2 life. Target creature gets +2/+2 until end of turn."): one cost
+-- demanding life TWICE, through the mana part and through a component, which CR
+-- 118.3 measures whole.
 --
--- Without K'rrik, Son of Yawgmoth (data/scenarios/krrik-son-of-yawgmoth),
--- CR 107.4f's Phyrexian symbol is the only MANA symbol that spends life, so it is
--- the only way one cost can demand life TWICE: once through the mana part and
--- once through a component. CR 118.3 measures the demand whole -- "a player can't
--- pay a cost without having the necessary resources to pay it fully" -- so the
--- question this card asks, and no other card in the pool can, is whether parun
--- adds the two before comparing them to a life total.
+-- SYNTHETIC, since no printing pairs them on one card. The Defiler cycle can
+-- put a 2-life additional cost onto a spell with the symbol, but it is OPTIONAL
+-- (CR 118.8b), so that board would have to answer a prompt before CR 118.3 was
+-- asked anything.
 --
--- SYNTHETIC, since no printing pairs them on one card, and legitimate because
--- nothing in the CR keeps them apart: CR 118.8's additional cost and CR 107.4f's
--- symbol are independent, and the Defiler cycle already puts a 2-life additional
--- cost onto spells that may carry the symbol -- Defiler of Vigor onto Birthing
--- Pod ({3}{G/P}, a green permanent spell by CR 202.2d). What keeps that pairing
--- out of this spec is that the Defiler's cost is OPTIONAL (CR 118.8b) and its
--- reduction is conditional on having paid it, so the board would have to answer
--- a prompt before CR 118.3 was asked anything -- two questions where this spec
--- wants one.
---
--- The board is phyrexianSpec's throughout -- a Goblin Piker to target, and the
--- Toll in hand -- so the only thing that varies between these cases is alice's
--- life total and whether a Forest is out.
+-- Only alice's life total and whether a Forest is out vary between these cases.
 phyrexianTollSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianTollSpec s registry = Spec.describe s "SyntheticPhyrexianToll" $ do
   -- THE case. With no green source the symbol costs 2 life and the additional
-  -- cost costs 2 more, so CR 118.3's "fully" is 4 -- and 3 is not 4, however
-  -- comfortably it covers each half on its own.
-  --
-  -- 4 life is the control, and it is what makes this about the SUM rather than
-  -- about the board: one more life and the same card off the same empty
-  -- battlefield casts. It is also CR 119.4's boundary, where the payment takes
-  -- alice to exactly 0 -- legal, with CR 704.5a's loss a state-based action
-  -- afterwards rather than a bar on the payment.
+  -- cost 2 more, so 3 is not enough. 4 life is the control, and CR 119.4's
+  -- boundary: the payment takes alice to exactly 0, which is legal.
   Spec.it s "CR 118.3 a {G/P} beside an additional 2 life costs 4, so 3 life is not enough" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     toll <- S.printingOf s registry "Synthetic Phyrexian Toll"
@@ -545,23 +497,16 @@ announcesBoth way half p = case p of
   Prompt.AnnounceHybridHalf {} -> announcesHalf half p
   _ -> S.identityAnswer p
 
--- Synthetic Hybrid Phyrexian Sigil ({G/U/P} Instant, "Target creature gets +1/+1
--- until end of turn") -- a card whose WHOLE mana cost is one hybrid Phyrexian
--- symbol, which no printing is.
+-- Synthetic Hybrid Phyrexian Sigil ({G/U/P} Instant, "Target creature gets
+-- +1/+1 until end of turn"): a card whose WHOLE mana cost is one hybrid
+-- Phyrexian symbol.
 --
--- SYNTHETIC because the rule is otherwise unobservable, not because no card
--- prints the symbol. All four printings are compleated planeswalkers and every
--- one of them prints BOTH of its symbol's colours elsewhere in the same cost
--- ({2}{G}{G/U/P}{U}, {1}{G}{G/W/P}{W}, {2}{R}{R/G/P}{G}, {1}{R}{R/W/P}{W}), so
--- CR 202.2d's clause about the SYMBOL cannot be told apart from the printed
--- coloured symbols beside it -- Tamiyo is green and blue either way. The same
--- goes for CR 202.3g's contribution of 1, which on a five-symbol cost is one
--- fifth of the answer. Mutagenic Growth plays exactly this role for the
--- monocoloured symbol one group up.
+-- SYNTHETIC because every printing of the symbol prints BOTH its colours
+-- elsewhere in the same cost, so CR 202.2d's clause about the SYMBOL cannot be
+-- told apart from the coloured symbols beside it.
 --
--- It also makes the half a BOARD fact rather than a transcript one: a Gyre
--- Engineer's "{T}: Add {G}{U}" oversupplies the cost, and which of the two
--- floats afterwards is which half was announced.
+-- A Gyre Engineer's "{T}: Add {G}{U}" oversupplies the cost, and which of the
+-- two floats afterwards is which half was announced.
 sigilSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sigilSpec s registry = Spec.describe s "SyntheticHybridPhyrexianSigil" $ do
   Spec.it s "CR 107.4f/202.2d a hybrid Phyrexian symbol makes its object BOTH colours" $ do
@@ -595,15 +540,8 @@ sigilSpec s registry = Spec.describe s "SyntheticHybridPhyrexianSigil" $ do
     Spec.assertEqWith s "neither cost life" (S.lifeOf S.alice afterGreen, S.lifeOf S.alice afterBlue) (Just 20, Just 20)
 
   -- Parun.Engine.Mana.waysOf's three rows, read directly off an UNANNOUNCED
-  -- cost -- no gameplay road leaves one unannounced, so this is the only
-  -- reading that asks this function what the symbol
-  -- costs rather than what CR 601.2b left behind. The Phyrexian group's
-  -- least-life case one group up is the same reading for the monocoloured
-  -- symbol.
-  --
-  -- Three boards, and the answers differ on all three: either component colour
-  -- pays it for nothing, and with neither in play CR 107.4f's 2 life is what is
-  -- left.
+  -- cost, which no gameplay road leaves: either component colour pays it for
+  -- nothing, and with neither in play CR 107.4f's 2 life is what is left.
   Spec.it s "CR 107.4f an unannounced {G/U/P} costs no life off EITHER colour, and 2 off neither" $ do
     forest <- S.printingOf s registry "Forest"
     island <- S.printingOf s registry "Island"
@@ -634,14 +572,12 @@ sigilSpec s registry = Spec.describe s "SyntheticHybridPhyrexianSigil" $ do
 hybridPhyrexianCost :: ManaCost.ManaCost
 hybridPhyrexianCost = ManaCost.MkManaCost [ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian Color.Green Color.Blue)]
 
--- CR 601.2h: "The player pays the total cost." Which mana leaves their pool is
--- part of that payment, and CR 107.4b makes a generic symbol one of the same
--- choices, since any type pays it.
+-- CR 601.2h: which mana leaves the pool is part of the player's payment, a
+-- generic symbol's included (CR 107.4b).
 --
--- Two units a rule can tell apart are what makes the choice observable at all.
--- The board has both axes: a Snow-Covered Mountain and a Mountain each add one
--- red mana and CR 107.4h reads the difference, while CR 106.4's retention --
--- Shizuko, Caller of Autumn's -- separates two green.
+-- Two units a rule can tell apart are what makes the choice observable: a
+-- Snow-Covered Mountain's red and a Mountain's (CR 107.4h), and a green CR
+-- 106.4's retention spares (Shizuko, Caller of Autumn) beside an ordinary one.
 spendChoiceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spendChoiceSpec s = Spec.describe s "Choosing which mana to spend" $ do
   -- The other axis, same shape: CR 106.4's retention rides one unit, so the
@@ -717,29 +653,22 @@ redOnly = ManaCost.MkManaCost [redSymbol]
 greenOnly :: ManaCost.ManaCost
 greenOnly = ManaCost.MkManaCost [ManaSymbol.OfType (ManaType.Colored Color.Green)]
 
--- CR 107.4h's third sentence conjoined with CR 202.2: a card may ask not only
--- whether snow mana was spent but what COLOR it was. That is one question about
--- ONE unit -- snow-produced AND of a color the spell is -- so the record the arm
--- above reads is keyed by tag with the colors beside it
--- (Parun.Engine.Filter.View.manaSpentTagColors), and
--- Quantity.TagWasSpentOfOwnColor is the atom. Two tests of the tag and the color
--- separately are a different and wider question: a colorless snow mana beside a
--- green nonsnow one passes both and this clause neither.
+-- CR 107.4h's third sentence conjoined with CR 202.2: whether ONE unit was both
+-- snow-produced AND of a color the spell is
+-- (Parun.Engine.Filter.View.manaSpentTagColors,
+-- Quantity.TagWasSpentOfOwnColor). Testing the tag and the color separately is
+-- wider: a colorless snow mana beside a green nonsnow one passes both and this
+-- clause neither.
 --
 -- Boreal Outrider: "Whenever you cast a creature spell, if {S} of any of that
 -- spell's colors was spent to cast it, that creature enters with an additional
--- +1/+1 counter on it." The clause is an intervening "if" (CR 603.4) aimed by
--- Quantity.AgainstSlot at Binding.castSpell, since it asks about the spell that
--- triggered the ability and not about the Outrider. The effect is a floating
--- CR 614.1c row naming that spell by the same slot, which finds the permanent
--- the spell becomes because Parun.Engine.Event.Carry.carryOver re-keys it as the
--- spell resolves (CR 614.1, 614.12, 608.3a).
+-- +1/+1 counter on it." The effect is a floating CR 614.1c row naming the spell
+-- by slot, which finds the permanent the spell becomes because
+-- Parun.Engine.Event.Carry.carryOver re-keys it as the spell resolves.
 --
 -- FOUR boards, differing in nothing but which of the two lands paying the spell
--- is snow. Green snow mana pays a green spell's {G} on the first; RED snow mana
--- pays the same spell's generic on the second, which satisfies TagWasSpent Snow
--- and this clause not at all; neither land is snow on the third; both are on the
--- fourth. Same seats, same Outrider, same spell, two mana spent every time.
+-- is snow: green, red (which satisfies TagWasSpent Snow and this clause not at
+-- all), neither, both.
 borealOutriderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
   -- The behavioural assertions first, and each can differ: an implementation that

@@ -99,18 +99,11 @@ plusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne .
 
 -- CR 601.2c's count above one, read at resolution.
 --
--- Hearts on Fire {1}{R} Instant (data/cards/hearts-on-fire.json): "One or two
--- target creatures each get +2/+1 until end of turn." A range whose minimum is
--- neither zero nor its maximum, so it exercises both ends -- castability gates on
--- the minimum (data/scenarios/variable-effect/), the announcement chooses between
--- one and two, and CR 608.2b's per-recipient legality shows on the survivor when
--- the other target goes (the same directory, for the spell and the ability path).
---
--- Agent Bishop, Man in Black {2}{W} 1/2 (data/cards/agent-bishop-man-in-black.json):
--- "At the beginning of combat on your turn, put a +1/+1 counter on each of up to
--- two target creatures." The same count on a TRIGGERED ability, where
--- Resolve.resolveModes rather than Resolve.targetsAllIllegal asks CR 608.2b's
--- question.
+-- Hearts on Fire, "One or two target creatures": a range whose minimum is
+-- neither zero nor its maximum. Agent Bishop, Man in Black is the same count on
+-- a TRIGGERED ability, where Resolve.resolveModes rather than
+-- Resolve.targetsAllIllegal asks CR 608.2b's question. The castability and
+-- per-recipient legality cases are in data/scenarios/variable-effect/.
 multiTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 multiTargetSpec s registry = Spec.describe s "MultiTarget" $ do
   -- The ability path's own CR 608.2b (Resolve.resolveModes), which the spell path
@@ -161,23 +154,16 @@ resolveOne answer gs spellId =
       cast = snd (Engine.runGamePure answer gs (S.cast S.alice spellId))
    in snd (Engine.runGamePure answer cast Stack.resolveTop)
 
--- CR 701.47 amass, which is an opcode: Effect.Amass over a subtype, a Quantity and
--- CR 701.47c's optional slot, whose Army token, candidate pool and counter kind are
--- rule 701.47a's rather than the card's.
+-- CR 701.47 amass, an opcode whose Army token, candidate pool and counter kind
+-- are rule 701.47a's rather than the card's.
 --
--- Relentless Advance {3}{U} Sorcery (data/cards/relentless-advance.json): "Amass
--- Zombies 3.", and nothing else -- so every token and every counter on these boards
--- came from this keyword action.
+-- Relentless Advance's "Amass Zombies 3." is all it does, so every token and
+-- counter on these boards came from this keyword action. Mordor Muster's "Amass
+-- Orcs 1." is a SECOND subtype, without which rule 701.47a's type addition
+-- could not be told from the token's printed types.
 --
--- Mordor Muster {1}{B} Sorcery (data/cards/mordor-muster.json): "You draw a card
--- and you lose 1 life. Amass Orcs 1." A SECOND subtype is what makes rule 701.47a's
--- last instruction observable at all: a card that only ever amasses its own subtype
--- cannot tell the type addition from the token's printed types, because the token it
--- would have created already has them.
---
--- Three and one are distinct from each other and from their sum, so a counter
--- assertion cannot be satisfied by a coincidence: 3, 1 and 4 each name exactly
--- one history of amasses.
+-- Three and one are distinct from each other and from their sum, so 3, 1 and 4
+-- each name exactly one history of amasses.
 amassSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 amassSpec s registry = Spec.describe s "Amass" $ do
   -- Rule 701.47a's first instruction taken the other way, and its last, on one
@@ -215,28 +201,21 @@ amassBoard s registry = do
       g4 = snd (S.addLibraryCard island S.alice g3)
   pure (g4, advanceId, musterId)
 
--- CR 701.68 blight, which is an opcode: Effect.Blight over a PlayerRef, a Quantity
--- and CR 701.68c's optional slot, whose candidate pool and counter kind are rule
--- 701.68a's rather than the card's. A bare printed "blight N" is CR 109.5's
--- `Relative You`, which is what every case here reads; blightPlayerSpec below is
--- the other reading.
+-- CR 701.68 blight, an opcode whose candidate pool and counter kind are rule
+-- 701.68a's rather than the card's. Every case here reads a bare "blight N", CR
+-- 109.5's `Relative You`; blightPlayerSpec below is the other reading.
 --
--- Sinister Gnarlbark {2}{B} 0/4 Creature -- Treefolk Warlock
--- (data/cards/sinister-gnarlbark.json): "At the beginning of your end step, draw a
--- card and blight 1." (Name, cost, type line, P/T and oracle text checked against
--- Scryfall.) Every -1/-1 counter on these boards came from the keyword action, and
--- the draw beside it is what shows the REST of a mandatory instruction still runs
--- when the blight itself cannot (CR 101.3).
+-- Sinister Gnarlbark: "At the beginning of your end step, draw a card and
+-- blight 1." The draw shows the REST of a mandatory instruction still runs when
+-- the blight itself cannot (CR 101.3).
 --
--- The pool is UNCONSTRAINED, which is the whole difference from bolster: the
--- boards below carry a 2/1, a 1/1, a 0/8 and the 0/4 source -- toughnesses 1, 1, 8
--- and 4, so the least is TIED and two creatures are clear of it. A case that names
--- the 0/8 proves no least-toughness narrowing is happening, and one that names the
--- source proves the blighting permanent is in its own pool.
+-- The pool is UNCONSTRAINED, unlike bolster's: the boards below carry
+-- toughnesses 1, 1, 8 and the source's own 4. A case that names the 0/8 proves
+-- no least-toughness narrowing is happening, and one that names the source
+-- proves the blighting permanent is in its own pool.
 --
--- Every assertion below reads counters on ONE named creature and reads the other
--- three back as zero, so no case can be satisfied by counters that landed
--- somewhere else.
+-- Every assertion reads counters on ONE named creature and reads the other
+-- three back as zero.
 blightSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightSpec s registry = Spec.describe s "Blight" $ do
   Spec.it s "CR 701.68a blight 1 counters the creature its controller chose" $ do
@@ -347,27 +326,21 @@ blighting oid p = case p of
 minusCountersOn :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Natural
 minusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOne . Object.counters) (Game.lookupObject oid gs)
 
--- CR 701.68a's "you" is whoever the instruction ADDRESSES, which need not be the
--- resolving controller -- the axis Effect.Blight's PlayerRef adds.
+-- CR 701.68a's "you" is whoever the instruction ADDRESSES, which need not be
+-- the resolving controller.
 --
--- High Perfect Morcant {2}{B}{G} 4/4 Legendary Creature -- Elf Noble
--- (data/cards/high-perfect-morcant.json): "Whenever High Perfect Morcant or
--- another Elf you control enters, each opponent blights 1." (Name, cost, type
--- line, P/T and oracle text checked against Scryfall.) Its second printed ability,
--- "Tap three untapped Elves you control: Proliferate. Activate only as a
--- sorcery", is transcribed as of #1650's fix: CostComponent's TapPermanents is
--- the count-plus-criterion cost that ability wants, and Parun.VariableEffectSpec's "High
--- Perfect Morcant" group is what proves it pays.
+-- High Perfect Morcant: "Whenever High Perfect Morcant or another Elf you
+-- control enters, each opponent blights 1."
 --
--- THREE SEATS, because "each opponent" and "every player but you" and "the one
--- other seat" are the same set on a two-player board. alice is the active player,
--- so APNAP order is alice, bob, carol.
+-- THREE SEATS, because "each opponent" and "the one other seat" are the same
+-- set on a two-player board. alice is the active player, so APNAP order is
+-- alice, bob, carol.
 --
 -- Every seat holds a 1-toughness creature and an 0/8, so each blighter faces a
--- real choice and which creature took the counter is readable off the toughness.
--- The pinned answer is each seat's SECOND creature, which is never
--- Parun.Engine.Blight.candidates' ascending head -- so an answerer that ignored the
--- seat, or a prompt raised for the wrong seat, cannot land on it by accident.
+-- real choice. The pinned answer is each seat's SECOND creature, never
+-- Parun.Engine.Blight.candidates' ascending head, so an answerer that ignored
+-- the seat, or a prompt raised for the wrong seat, cannot land on it by
+-- accident.
 blightPlayerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightPlayerSpec s registry = Spec.describe s "BlightPlayer" $ do
   -- The blighters are the CONTROLLER'S opponents, and the controller is not among
@@ -423,16 +396,14 @@ blightPlayerSpec s registry = Spec.describe s "BlightPlayer" $ do
     Spec.assertEqWith s "alice's Morcant asks her two opponents, in turn order" (asked underAlice) [S.bob, S.carol]
     Spec.assertEqWith s "bob's asks his, which APNAP puts the active player first" (asked underBob) [S.alice, S.carol]
 
--- Six creatures -- Goblin Piker and Wall of Stone for alice, Typhoid Rats and Wall
--- of Stone for bob, Goblin Piker and Wall of Stone for carol -- and High Perfect
--- Morcant entering under `pid` with its CR 603.6a trigger settled onto the stack
--- but NOT resolved. Returns the Morcant, the three pairs and that state.
---
--- The seat is the ONLY parameter, so the board and its counterpart are the same
--- seven printings on the same three seats.
+-- Goblin Piker and Wall of Stone for alice, Typhoid Rats and Wall of Stone for
+-- bob, Goblin Piker and Wall of Stone for carol, and High Perfect Morcant
+-- entering under `pid` with its CR 603.6a trigger settled onto the stack but
+-- NOT resolved. Returns the Morcant, the three pairs and that state.
 --
 -- Each pair is added lowest-toughness first, so Parun.Engine.Blight.candidates'
--- ascending head is the 1-toughness creature and the pinned 0/8 is the other one.
+-- ascending head is the 1-toughness creature and the pinned 0/8 is the other
+-- one.
 morcantBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -463,33 +434,19 @@ blightingFor pins p = case p of
   Prompt.ChooseBlight _ pid _ _ | Just oid <- List.lookup pid pins -> oid
   _ -> S.identityAnswer p
 
--- CR 101.4's LAST sentence, blightPlayerSpec above having proved its first:
--- "then the actions happen simultaneously". Two seats blight off one trigger, and
--- the question this group asks is whether that is one event or two.
+-- CR 101.4's LAST sentence, "then the actions happen simultaneously": two seats
+-- blight off one trigger, and this group asks whether that is one event or two.
 --
--- Only a CR 603.2c batch condition can tell -- "whenever one or more counters are
--- put on one or more permanents", which reads the whole event group where every
--- other counter condition reads one placement. Nothing printed carries that
--- reading of a -1/-1 counter, so the producer is a synthetic:
+-- Only a CR 603.2c batch condition can tell, and no printing batches -1/-1
+-- counters across creatures, so the producer is Synthetic Wilting Census:
+-- "Whenever one or more -1/-1 counters are put on one or more creatures, draw a
+-- card." Scryfall, 2026-08-25: o:"counters are put on one or more" finds only
+-- Cloaked Cadet, which counts +1/+1 counters, and o:"one or more -1/-1 counters
+-- are put" only per-creature wordings, which fire twice under either reading
+-- (perCreatureCountersSpec below).
 --
---   * Synthetic Wilting Census {1}{B} Enchantment
---     (data/cards/synthetic-wilting-census.json): "Whenever one or more -1/-1
---     counters are put on one or more creatures, draw a card."
---
--- WHY A SYNTHETIC, in two queries. Scryfall o:"counters are put on one or more",
--- 2026-08-25, matches one printing: Cloaked Cadet, whose batch spans creatures but
--- counts +1/+1 counters on Humans, and rule 701.68a puts only -1/-1 counters --
--- so it can watch nothing blight does. Scryfall o:"one or more -1/-1 counters are
--- put", same date, matches Wickersmith's Tools and Auntie Ool, Cursewretch, whose
--- kind is right and whose batch is scoped to "A CREATURE" -- one creature, so they
--- fire once per creature however the placements are grouped, and two seats blight
--- them twice under either reading. A printing refuting the synthetic is one whose
--- batch spans creatures AND whose kind is -1/-1. Wickersmith's Tools is in the
--- pool for exactly that per-creature wording; perCreatureCountersSpec below is
--- where it is proved, on this group's board.
---
--- The COUNTERS are the same either way, which is why the card drawn is what the
--- cases read: one card for the batch, where a seat-at-a-time placement draws two.
+-- The COUNTERS are the same either way, so the cases read the cards drawn: one
+-- for the batch, where a seat-at-a-time placement draws two.
 blightSimultaneitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightSimultaneitySpec s registry =
   let -- The distinct EventGroups the log's -1/-1 placements carry. The
@@ -507,17 +464,13 @@ blightSimultaneitySpec s registry =
               (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
           )
       -- alice's Synthetic Wilting Census and her High Perfect Morcant entering
-      -- with its CR 603.6a trigger settled onto the stack, plus ONE Wall of Stone
-      -- for each opponent. A single candidate per seat, so rule 701.68a's choice
-      -- raises no prompt and nothing about the answerer is load-bearing here --
-      -- which seat was asked in which order is blightPlayerSpec's question.
+      -- with its CR 603.6a trigger settled onto the stack, plus ONE Wall of
+      -- Stone for each opponent. A single candidate per seat, so rule 701.68a's
+      -- choice raises no prompt.
       --
-      -- A Wall of Stone is an 0/8, so a -1/-1 counter is nowhere near CR 704.5f
-      -- and every blighted creature is still standing when the counters are read.
-      --
-      -- Three Swamps in alice's library, so the Census can draw twice over without
-      -- CR 104.3c deciding the case for it: a board that could not answer TWO
-      -- cards would pass the batch assertion for the wrong reason.
+      -- A Wall of Stone is an 0/8, so every blighted creature is still standing
+      -- when the counters are read. Three Swamps in alice's library, so the
+      -- Census can draw twice over without CR 104.3c deciding the case.
       censusBoard opponents game = do
         census <- S.printingOf s registry "Synthetic Wilting Census"
         morcant <- S.printingOf s registry "High Perfect Morcant"
@@ -557,29 +510,15 @@ blightSimultaneitySpec s registry =
           Spec.assertEqWith s "bob's Wall took the counter" (fmap (\oid -> minusCountersOn oid after) walls) [Just 1]
           Spec.assertEqWith s "one placement, one group" (Set.size (placementGroups after)) 1
 
--- CR 603.2c's SECOND sentence, where blightSimultaneitySpec above proves its
--- first: "whenever one or more -1/-1 counters are put on A CREATURE" names each
--- creature the placements touched, so one batch spanning two of them contains two
--- occurrences and fires twice.
+-- CR 603.2c's SECOND sentence: "whenever one or more -1/-1 counters are put on
+-- A CREATURE" names each creature the placements touched, so one batch spanning
+-- two of them contains two occurrences and fires twice.
 --
---   * Wickersmith's Tools {3} Artifact
---     (data/cards/wickersmiths-tools.json): "Whenever one or more -1/-1 counters
---     are put on a creature, put a charge counter on this artifact." Its two
---     other abilities -- "{T}: Add one mana of any color", and the {5}, {T},
---     sacrifice that makes X tapped 2/2 Scarecrows for X charge counters -- are
---     transcribed whole and go unexercised here.
---
--- (Its name, cost, type line and oracle text checked against Scryfall.)
---
--- WHY THIS PRINTING and not Auntie Ool, Cursewretch, the other card of the
--- wording: the Auntie reads "that creature" back off the trigger, so what it
--- does depends on who controls the subject. The Tools carry no rider at all, so
--- the charge counters on them are a clean count of how many times the ability
--- fired.
---
--- The -1/-1 COUNTERS are the same under either reading of the trigger, which is
--- why what the cases read is the count on the Tools: two for a two-creature
--- batch, where the batch reading gives one.
+-- Wickersmith's Tools: "Whenever one or more -1/-1 counters are put on a
+-- creature, put a charge counter on this artifact." The payload reads nothing
+-- off the trigger, so the charge counters are a clean count of how many times
+-- the ability fired: two for a two-creature batch, where the batch reading
+-- gives one.
 perCreatureCountersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 perCreatureCountersSpec s registry =
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
@@ -689,22 +628,17 @@ sweptCountersSpec s registry =
               else resolveEverything (S.runPure S.identityAnswer settled Stack.resolveTop)
    in Spec.describe s "SweptCounters" $ do
         -- The proving case. Soul Snuffers enters and its one instruction puts a
-        -- -1/-1 counter on FIVE creatures -- three Walls of alice's, one of bob's,
-        -- and itself -- and alice's Census draws ONE card. 5 is the
+        -- -1/-1 counter on FIVE creatures, three Walls of alice's, one of
+        -- bob's, and itself, and alice's Census draws ONE card. 5 is the
         -- once-per-permanent reading and 0 is silence.
         --
-        -- Both watchers stand on the same board, which is what keeps "one event"
-        -- from collapsing into "one trigger": the Tools' per-creature wording fires
-        -- five times off the same batch (perCreatureCountersSpec's rule), so the
-        -- Census's 1 is the batch SCOPE and not a sweep that only ever fired once.
+        -- The Tools' per-creature wording fires five times off the same batch,
+        -- so the Census's 1 is the batch SCOPE and not a sweep that only ever
+        -- fired once.
         --
-        -- A Wall of Stone is an 0/8 and the Snuffers a 3/3, so nothing is near CR
-        -- 704.5f and every creature is still standing when the counters are read.
-        -- Six Swamps in alice's library, so the once-per-permanent reading could
-        -- draw its five without CR 104.3c deciding the case for it.
-        --
-        -- bob's Wall is in the sweep because the printed instruction says "each
-        -- creature", and the Census's own filter names no controller either.
+        -- Every creature is still standing when the counters are read. Six
+        -- Swamps in alice's library, so the once-per-permanent reading could
+        -- draw its five without CR 104.3c deciding the case.
         Spec.it s "CR 608.2f a sweep of five creatures is one event, so the Census draws one card" $ do
           census <- S.printingOf s registry "Synthetic Wilting Census"
           tools <- S.printingOf s registry "Wickersmith's Tools"
@@ -791,17 +725,13 @@ blightCostSpec s registry = Spec.describe s "BlightCost" $ do
     Spec.assertEqWith s "nor did the Piker" (minusCountersOn pikerId after) (Just 0)
     Spec.assertEqWith s "and no token was created" (Foldable.length (S.tokensOf after)) 0
 
--- Boggart Mischief cast from alice's hand off three Swamps and resolved, with its
--- CR 603.6a enters trigger settled onto the stack but NOT resolved. Goblin Piker
--- and Wall of Stone go to `pid`; Typhoid Rats always to bob. Returns the three
--- creatures and that state.
+-- Boggart Mischief cast from alice's hand off three Swamps and resolved, with
+-- its CR 603.6a enters trigger settled onto the stack but NOT resolved. Goblin
+-- Piker and Wall of Stone go to `pid`; Typhoid Rats always to bob. Returns the
+-- three creatures and that state.
 --
--- The seat is the ONLY parameter, so the two boards below are the same five
--- printings, the same three Swamps and the same trigger.
---
--- Toughnesses 1, 8 and 1 across the three, and the two that can be candidates are
--- 1 and 8, so which creature took a counter is readable off the board rather than
--- inferred.
+-- The two that can be candidates have toughnesses 1 and 8, so which creature
+-- took a counter is readable off the board.
 mischiefEnters ::
   (Stack.HasCallStack) =>
   Printing.Printing ->
@@ -879,29 +809,21 @@ paysBlighting oid p = case p of
   _ -> paysFor S.alice p
 
 -- CR 601.2c: a slot counted 0 to a number the BOARD supplies, on a triggered
--- ability -- where CR 601.2b's own announcement is unavailable, a trigger being
--- neither cast nor activated (CR 603.3d), and the Marauder's {2}{B} states no X
--- for CR 107.3m to carry across the entry either (the InheritedX group below).
+-- ability, where CR 601.2b's own announcement is unavailable (CR 603.3d).
 --
--- Mogis's Marauder {2}{B} 2/2 (data/cards/mogiss-marauder.json): "When this
--- creature enters, up to X target creatures each gain intimidate and haste until
--- end of turn, where X is your devotion to black."
+-- Mogis's Marauder: "When this creature enters, up to X target creatures each
+-- gain intimidate and haste until end of turn, where X is your devotion to
+-- black."
 --
--- Devotion to black is THREE on the first board, and the black symbols are split
--- so no other reading gives three: alice's Marauder prints one {B} and each of
--- her two Typhoid Rats one more, while bob's own Rats prints a fourth that CR
--- 700.5's "permanents you control" excludes -- so counting every permanent would
--- read four, counting the Marauder alone one, and counting nothing zero. Six
--- creatures stand on the battlefield, twice the count, so the announcement is a
--- real choice rather than a prompt short-circuited by having exactly as many
--- candidates as it needs.
+-- Devotion to black is THREE on the first board, split so no other reading
+-- gives three: alice's Marauder prints one {B} and each of her two Typhoid Rats
+-- one more, while bob's own Rats prints a fourth that CR 700.5 excludes. Six
+-- creatures stand on the battlefield, so the announcement is a real choice.
 --
 -- The answerer announces the most the prompt offers, which is what makes the
 -- ceiling the devotion's rather than the board's.
---
--- A devotion of one counts one target: data/scenarios/variable-effect/'s "a devotion
--- of one counts one target", which swaps alice's two other creatures for Goblin
--- Pikers ({1}{R}), so only the devotion moves.
+-- data/scenarios/variable-effect/'s "a devotion of one counts one target" moves
+-- only the devotion.
 computedCountSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 computedCountSpec s registry = Spec.describe s "ComputedCount" $ do
   Spec.it s "CR 601.2c a trigger's target count reads alice's devotion to black" $ do
@@ -952,29 +874,20 @@ intimidating gs oid = Projection.hasKeyword Keyword.Intimidate oid gs
 hasty :: GameState.GameState -> ObjectId.ObjectId -> Bool
 hasty gs oid = Projection.hasKeyword Keyword.Haste oid gs
 
--- CR 107.3m: a slot counted by an X the TRIGGER inherits -- the value announced
--- for the spell that became the permanent, "although the value of X for that
--- permanent is 0". CR 601.2b's own announcement is unavailable here, a triggered
--- ability being neither cast nor activated (CR 603.3d).
+-- CR 107.3m: a slot counted by an X the TRIGGER inherits, the value announced
+-- for the spell that became the permanent.
 --
--- Lost in the Maze {X}{U}{U} Enchantment (data/cards/lost-in-the-maze.json):
--- "Flash. When this enchantment enters, tap X target creatures. Put a stun
--- counter on each of those creatures you don't control. Tapped creatures you
--- control have hexproof."
+-- Lost in the Maze: "When this enchantment enters, tap X target creatures. Put
+-- a stun counter on each of those creatures you don't control."
 --
--- FOUR creatures stand against an X of two, so the announcement is a real choice
--- rather than a prompt short-circuited by having exactly as many candidates as it
--- needs, and the pair nobody named is asserted untapped -- which is what
--- separates "X of them" from "all of them". An X of one is
--- data/scenarios/variable-effect/'s "an announced X of one counts one target".
+-- FOUR creatures stand against an X of two, so the announcement is a real
+-- choice, and the pair nobody named is asserted untapped, which separates "X of
+-- them" from "all of them". An X of one is data/scenarios/variable-effect/'s
+-- "an announced X of one counts one target".
 --
 -- The count is AnnouncedX rather than "up to", so a wrong X shows as the wrong
--- NUMBER of creatures tapped rather than as a permissive range: at X = 0 the slot
--- takes no targets and the whole board stands untapped.
---
--- One of the two named is alice's own, which is what makes the second sentence
--- legible: the stun counter goes to the one she does not control and to nothing
--- else.
+-- NUMBER of creatures tapped. One of the two named is alice's own, so the stun
+-- counter goes to the other alone.
 inheritedXSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 inheritedXSpec s registry = Spec.describe s "InheritedX" $ do
   Spec.it s "CR 107.3m a trigger's target count reads the X announced for the spell that became the permanent" $ do
@@ -1029,23 +942,10 @@ tappedIn gs oid = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState
 stunCountersOn :: GameState.GameState -> ObjectId.ObjectId -> Maybe Natural.Natural
 stunCountersOn gs oid = fmap (Map.findWithDefault 0 CounterKind.Stun . Object.counters) (Game.lookupObject oid gs)
 
--- CR 608.2f's per-object BODY, and the per-iteration binding that makes it more
--- than a repeated opcode.
+-- CR 608.2f's per-object BODY, with a binding per iteration: Soulfire Eruption,
+-- the rule's own second example.
 --
--- Soulfire Eruption {6}{R}{R}{R} Sorcery (data/cards/soulfire-eruption.json) --
--- "Choose any number of target creatures, planeswalkers, and/or players. For
--- each of them, exile the top card of your library, then Soulfire Eruption deals
--- damage equal to that card's mana value to that permanent or player. You may
--- play the exiled cards until the end of your next turn." (name, cost, type line
--- and Oracle text checked against api.scryfall.com.) It is rule 608.2f's own
--- second example.
---
--- NO DEPARTURES FROM THE PRINTED CARD are left: "any number of target" is the
--- unbounded count, and the permission carries the printed duration. How long
--- that duration lasts is Parun.ExpirySpec's question, not this group's.
---
--- The per-victim loop itself (a body and a fresh top card per victim, in APNAP
--- order, each card granted) is data/scenarios/variable-effect/'s CR 608.2f
+-- The per-victim loop itself is data/scenarios/variable-effect/'s CR 608.2f
 -- scenario; the cases below are the secondary determination's.
 soulfireEruptionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 soulfireEruptionSpec s registry =
@@ -1074,17 +974,14 @@ soulfireEruptionSpec s registry =
       orderAnswersIn = Maybe.mapMaybe (\r -> case r of Response.OrderedForEach o -> Just o; _ -> Nothing)
    in Spec.describe s "SoulfireEruption" $ do
         -- CR 608.2f's SECONDARY sentence: two of the victims are objects ONE
-        -- player controls, so their relative order is the resolving controller's
-        -- -- alice's, though bob is the one who controls them, which is the whole
-        -- of what separates this from APNAP. The pair below differs in exactly one
-        -- thing, the answer alice gives, and the damage swaps with it. Pinned
-        -- rather than searched: soulfireOrdering returns the permutation it was
-        -- handed, so an engine that ignored the answer could not be repaired by
-        -- the answerer finding another legal one.
+        -- player controls, so their relative order is the resolving
+        -- controller's -- alice's, though bob controls them, which separates
+        -- this from APNAP. The pair below differs only in the answer alice
+        -- gives, and the damage swaps with it. Pinned rather than searched, so
+        -- the answerer cannot repair an engine that ignored the answer.
         --
-        -- Wall of Stone is the lower ObjectId, so it heads the offered group and
-        -- [0, 1] is the engine's own former order. [1, 0] is therefore the half
-        -- that goes red if the answer is dropped.
+        -- Wall of Stone is the lower ObjectId, so it heads the offered group,
+        -- and [1, 0] is the half that goes red if the answer is dropped.
         Spec.it s "CR 608.2f the resolving controller orders one player's permanents: alice puts Wall of Stone first" $ do
           (wall, asp, crocodile, transcript) <- victimBoard (\w a _ -> [Recipient.ToCreature w, Recipient.ToCreature a]) [0, 1]
           Spec.assertEqWith

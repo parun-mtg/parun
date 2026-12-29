@@ -84,39 +84,28 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnResume as TurnResume
 import qualified Parun.Types.Zone as Zone
 
--- CR 103.4's twenty, CR 903.7 / CR 103.4c's forty for a Commander game taken off
--- the deck's CR 903.3 designation, and CR 903.12f / CR 103.4d's twenty-five or
--- thirty when the Brawl option is in use.
+-- CR 103.4's twenty, CR 903.7 / CR 103.4c's forty for a Commander game taken
+-- off the deck's CR 903.3 designation, and CR 903.12f / CR 103.4d's twenty-five
+-- or thirty when the Brawl option is in use.
 --
--- CR 903.12f reads the SEAT COUNT and not the designation: "in a two-player
--- Brawl game, each player's starting life total is 25. In a multiplayer Brawl
--- game, each player's starting life total is 30." Multiplayer is CR 800.1's
--- "begins with more than two players", which is what `seats` counts, so a
--- one-seat game -- which the CR does not describe -- takes the two-player
--- number rather than the multiplayer one.
+-- CR 903.12f reads the SEAT COUNT: multiplayer "begins with more than two
+-- players" (CR 800.1), so a one-seat game takes the two-player number.
 --
--- Brawl is tested BEFORE the designation, not beside it: CR 903.12a makes a
--- Brawl game a Commander game, so both branches hold at once and rule 903.12f
--- is the modification rule 903.12a announces.
+-- Brawl is tested BEFORE the designation: CR 903.12a makes a Brawl game a
+-- Commander game, so both branches hold at once and rule 903.12f modifies.
 --
--- "Has a commander designated" standing in for "is a Commander game" outside
--- Brawl is exact today rather than an approximation, and it rests on a
--- capability parun lacks rather than on a claim about Magic: Deck.commander is
--- set by nothing but a Commander deck, and GameSettings carries no Commander
--- variant selection for the two to disagree with -- CR 800.2's record holds
--- options, and no named variant is one of its fields.
+-- "Has a commander designated" stands in for "is a Commander game" outside
+-- Brawl. That rests on Deck.commander being set by nothing but a Commander
+-- deck, and on GameSettings carrying no Commander variant selection to disagree
+-- with.
 --
--- Parametric in the designation because it reaches this two ways -- as the
--- Deck's Printings when a game is built, and as the Player's PrintingIds when one
--- is restarted (CR 728) -- and rule 903.7 turns on WHETHER a commander was
--- designated, never on which card it is or, under CR 702.124a, how many.
+-- Parametric in the designation because it arrives as the Deck's Printings when
+-- a game is built, and as the Player's PrintingIds when one is restarted (CR
+-- 728).
 --
--- CR 902.4's life modifier is the `modifier` addend rather than a fourth branch:
--- rule 902.4 modifies rule 103.4's twenty rather than replacing it, and the
--- Vanguard variant combines with none of the three above -- no Brawl or Commander
--- deck brings a vanguard card, so a nonzero modifier only ever meets the
--- `otherwise` branch. Written as an addend anyway, the shape rule 902.4 gives
--- its twenty.
+-- CR 902.4's life modifier is an addend, the shape the rule gives it; no Brawl
+-- or Commander deck brings a vanguard card, so a nonzero one only ever meets
+-- the `otherwise` branch.
 startingLife :: (Foldable f) => GameSettings.GameSettings -> Int -> f a -> Integer -> Integer
 startingLife settings seats commander modifier =
   let base :: Integer
@@ -132,8 +121,7 @@ startingLife settings seats commander modifier =
 -- which is what Game.adjustLife keeps them at.
 --
 -- The modifier does not reach a shared total: CR 904.13b's 60 is the
--- archenemy's whole number, Archenemy.lifeBonus included, and no vanguard card
--- comes to a Two-Headed Giant or Archenemy Commander game.
+-- archenemy's whole number, Archenemy.lifeBonus included.
 startingLifeOf :: (Foldable f) => GameSettings.GameSettings -> Int -> PlayerId.PlayerId -> f a -> Integer -> Integer
 startingLifeOf settings seats pid commander modifier =
   let teams = Teams.unwrap (GameSettings.teams settings)
@@ -157,14 +145,10 @@ teamStartingLife commander members
   | not (Foldable.null commander) = 60
   | otherwise = 30 + 15 * toInteger (max 0 (members - 2))
 
--- How many cards this deck holds, CR 903.5a's commander included: rule 903.5a
--- counts the deck at exactly 100 cards "including its commander", so the card
--- that starts in the command zone is still one of the deck's cards. CR 702.124b
--- says the same of a partner deck's two, so every designation counts. Every
--- non-Commander deck has no commander and so is unaffected.
---
--- Counts what the deck NAMED and not what Parun.Engine.Commander.designations
--- allows: rule 903.5a is about the cards the player brought.
+-- How many cards this deck holds, its commanders included (CR 903.5a,
+-- 702.124b). Counts what the deck NAMED and not what
+-- Parun.Engine.Commander.designations allows: rule 903.5a is about the cards
+-- the player brought.
 deckSize :: Deck.Deck -> Natural.Type.Natural
 deckSize deck = Foldable.sum (Map.elems (Deck.cards deck)) + Foldable.sum (Deck.commander deck)
 
@@ -427,32 +411,27 @@ placeCard zone pid printingId gs =
       withObject = gs2 {GameState.objects = Map.insert oid obj (GameState.objects gs2)}
    in (oid, Game.insertIntoZone zone LibraryPosition.Bottom pid oid withObject)
 
--- Build each player's library from their deck's multiset, shuffle, draw.
 -- CR 103.3: build this player's library from their deck -- and, for a Commander
 -- deck, CR 903.6's "puts their commander ... into the command zone" and CR
 -- 903.7's forty life.
 --
--- The commander is created exactly like any other card and then placed in a
--- different zone, so it is an ordinary Source.OfCard object throughout: CR 903.3
--- designates a CARD, not a special kind of object, and everything that reads a
--- card -- the projection, casting, the CR 400.7 conservation count -- must find it
--- unchanged. The designation itself lives on the player (Player.commander),
--- because CR 400.7 mints a fresh id on every zone change and a commander crosses
--- zones constantly; an id or an object field could not survive that.
+-- The commander is an ordinary Source.OfCard object in a different zone: CR
+-- 903.3 designates a CARD. The designation lives on the player
+-- (Player.commander), because CR 400.7 mints a fresh id on every zone change,
+-- which an id or an object field could not survive.
 createDeck :: PlayerId.PlayerId -> Deck.Deck -> Game.Type.Game ()
 createDeck pid deck = do
   dungeonIds <- traverse (State.state . Game.intern) (Set.toAscList (Deck.dungeons deck))
   -- CR 103.2a: the sideboard is set aside before the game, so these are interned
   -- alongside the deck's own printings but no card is created for them.
   sideboardIds <- traverse (\(printing, n) -> fmap (\i -> (i, n)) (State.state (Game.intern printing))) (Map.toAscList (Deck.sideboard deck))
-  -- CR 902.3: "each vanguard card is placed face up next to its owner's library
-  -- before the game begins", which is the command zone (CR 313.2). Placed BEFORE
-  -- the life total below, and that ordering is load-bearing: rule 902.4's modifier
-  -- is read off the card where it sits, so the card has to be sitting there.
+  -- CR 902.3 / 313.2: vanguard cards start in the command zone. Placed BEFORE
+  -- the life total below, and that ordering is load-bearing: rule 902.4's
+  -- modifier is read off the card where it sits.
   --
-  -- No designation on the player beside Commander.designate's: the card type says
-  -- which object this is (Parun.Engine.Vanguard.isVanguard) and rule 313.2 keeps it
-  -- from ever changing zones, so nothing has to survive CR 400.7's fresh id.
+  -- No designation on the player beside Commander.designate's: the card type
+  -- says which object this is (Parun.Engine.Vanguard.isVanguard), and rule
+  -- 313.2 keeps it from ever changing zones.
   Foldable.for_ (Deck.vanguard deck) $ \printing -> do
     printingId <- State.state (Game.intern printing)
     Monad.void (createInCommandZone pid printingId)
@@ -516,16 +495,14 @@ createDeck pid deck = do
     oid <- createInCommandZone pid printingId
     identity <- State.gets (Game.lookupObject oid >=> Object.identity)
     Foldable.for_ identity (State.modify' . Commander.designate pid)
-  -- CR 103.2a / CR 702.139b: the starting deck, recorded once for this game --
-  -- rule 103.2a names a moment before the game begins, and by the time a
-  -- companion's condition could be asked again the opening hands have been drawn.
+  -- CR 103.2a / CR 702.139b: the starting deck, recorded once for this game,
+  -- because by the time a companion's condition could be asked again the
+  -- opening hands have been drawn.
   --
-  -- Deck.cards PLUS every commander, which is rule 702.139b's second sentence: "in a
-  -- Commander game, this is also before you've set aside your commander". The
-  -- sideboard interned above is not among them, which is rule 103.2a's first
-  -- sentence; nor is the vanguard, a conspiracy, a dungeon or an Attraction, none
-  -- of which CR 902.3, CR 315.3, CR 309.2 or CR 718.2 puts in the deck to begin
-  -- with.
+  -- Deck.cards PLUS every commander (CR 702.139b). Not the sideboard interned
+  -- above (CR 103.2a), nor the vanguard, a conspiracy, a dungeon or an
+  -- Attraction, none of which is in the deck to begin with (CR 902.3, 315.3,
+  -- 309.2, 718.2).
   let starting = Foldable.foldr (\printingId -> Map.insertWith (+) printingId 1) (Map.fromListWith (+) cardIds) commanderIds
   State.modify' $ \gs ->
     gs
@@ -534,14 +511,10 @@ createDeck pid deck = do
       }
 
 -- CR 903.6 / CR 902.3 / CR 315.2: mint one of this player's cards straight into
--- the command zone, which is where every card a deck starts outside its library
--- begins.
---
--- Shared rather than written three times, because what it does is CR 400.1's
--- zone bookkeeping and no one rule's own business: Object.zone tracks the zone
--- sets, so it moves with them, and this is a hand-written move outside
--- Event.changeZone for createCard's own reason -- the game is being built, so
--- there is no CR 400.7 event to emit and nothing to trigger.
+-- the command zone. A hand-written move outside Event.changeZone for
+-- createCard's own reason: the game is being built, so there is no CR 400.7
+-- event to emit and nothing to trigger. Object.zone tracks the zone sets, so it
+-- moves with them (CR 400.1).
 createInCommandZone :: PlayerId.PlayerId -> PrintingId.PrintingId -> Game.Type.Game ObjectId.ObjectId
 createInCommandZone pid printingId = do
   oid <- createCard pid printingId
@@ -622,14 +595,13 @@ newGame perform matchup = do
   seated <- State.gets GameState.seating
   -- CR 103.1: the starting player, now that nothing above supersedes it.
   Foldable.for_ (Maybe.listToMaybe seated) (State.modify' . Event.recordEvent . GameEvent.StartingPlayerDetermined)
-  -- CR 103.2b: the companion reveal round, after every starting deck is recorded
-  -- (CR 103.2a, createDeck above) and before CR 103.5's opening hands -- rule
-  -- 103.2's steps come first, and rule 702.139b's condition reads the deck rather
-  -- than the library the draws are about to eat into.
+  -- CR 103.2b: the companion reveal round, after every starting deck is
+  -- recorded (CR 103.2a, createDeck above) and before CR 103.5's opening hands:
+  -- rule 702.139b's condition reads the deck rather than the library the draws
+  -- take from.
   --
-  -- In TURN ORDER, CR 101.4's order for players acting at the same time; nothing in
-  -- rule 103.2b makes one player's reveal depend on another's, so the order is not
-  -- observable today.
+  -- In TURN ORDER (CR 101.4); no reveal depends on another's, so the order is
+  -- not observable.
   Foldable.for_ seated Companion.reveal
   -- CR 103.2d, after CR 103.2b's reveal.
   drawStickerSheets seated
@@ -644,13 +616,12 @@ newGame perform matchup = do
   beginGame
 
 -- Each player's vanguard (CR 902.7) gives them what they begin the game with
--- (Face.gameStartActions), the starting player first, then each other in turn
--- order, CR 103.6's order for actions taken before the game. With the starting
--- life totals (CR 103.4, 103.4b), before CR 103.5's opening hands:
--- docs/decisions/when-a-vanguards-game-start-actions-are-taken.md. No stack,
--- so a creature put onto the battlefield is under its controller's control when
--- their first turn begins (CR 302.6). Shared by a new game, a restart (CR 728.1)
--- and a subgame (CR 730.2b brings the vanguard along).
+-- (Face.gameStartActions), in turn order (CR 103.6). With the starting life
+-- totals (CR 103.4, 103.4b), before CR 103.5's opening hands:
+-- docs/decisions/when-a-vanguards-game-start-actions-are-taken.md. No stack, so
+-- a creature put onto the battlefield is under its controller's control when
+-- their first turn begins (CR 302.6). Shared by a new game, a restart (CR
+-- 728.1) and a subgame (CR 730.2b).
 takeGameStartActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 takeGameStartActions perform seated =
   Foldable.for_ seated $ \pid -> do
@@ -659,11 +630,9 @@ takeGameStartActions perform seated =
 
 -- The event a vanguard's "at the beginning of the game" triggers on
 -- (TriggerCondition.GameBegins), recorded once every CR 103 step before CR
--- 103.8's first turn is done. The game begins earlier, its decks becoming
--- libraries (CR 401.1) and its hands drawn (CR 402.1), and a vanguard takes its
--- timestamp then (CR 613.7i); recording the event here plays the same, since
--- the trigger waits for the first priority, in the first turn's upkeep (CR
--- 603.3). Shared by a new game, a restart and a subgame.
+-- 103.8's first turn is done. The game begins earlier (CR 401.1, 402.1,
+-- 613.7i); recording the event here plays the same, since the trigger waits for
+-- the first priority, in the first turn's upkeep (CR 603.3).
 --
 -- CR 103.8: no turn has begun, so none of it counts as done this turn: the
 -- event closes that part of the log (Turn.duringTurn), and the tallies kept
@@ -673,31 +642,23 @@ beginGame = State.modify' (Game.overTurn Turn.clearTallies . Event.recordEvent G
 
 -- CR 713.8 / CR 108.2: a melded permanent is ONE object represented by TWO
 -- cards, so a funnel that carries cards over -- CR 728.2's restart and CR
--- 730.5's subgame teardown -- has to take the two and not the one. Replaces each
--- such object with one card object per component, minting ids off `next`, and
--- answers the advanced supply. Every other object is passed through untouched.
+-- 730.5's subgame teardown -- has to take the two. Replaces each such object
+-- with one card object per component, minting ids off `next`, and answers the
+-- advanced supply. Every other object is passed through untouched.
 --
 -- Read through Game.componentsOf, a classifier over Source and never a case on
--- Source.OfMeld, so CR 731.3's merged permanent arrives through the same
--- door -- the posture Event.changeZoneAttaching's CR 713.8 split already takes.
+-- Source.OfMeld, so CR 731.3's merged permanent arrives through the same door.
 --
--- No zone conjunct where that split carries one: this is not a zone change but
--- the rebuild of a game's whole object pool, and both callers empty every zone
--- anyway. Nothing outside the battlefield can hold a Source.OfMeld in any case
--- -- Event.meld is the only writer of one and it places the permanent there.
--- This is the second road off the battlefield beside changeZoneAttaching's, and
--- it keeps that invariant the same way: the melded object is dropped outright
--- rather than moved, so no other zone can come to hold one.
+-- No zone conjunct: this rebuilds a game's whole object pool, and both callers
+-- empty every zone anyway. The melded object is dropped outright rather than
+-- moved, so nothing outside the battlefield can come to hold a Source.OfMeld.
 --
--- Object.newIncarnation is CR 400.7's forgetting, the same one `toLibraryCard`
--- performs below; only Object.source and what each card kept as a component
--- (its identity, a conjured duplicate's values) differ between the two cards
--- (Game.representComponent), since each represents itself
--- again and not the permanent they were. A merged permanent's TOKEN component
--- (CR 731.2d) is minted as the token it is, which the funnel below then drops
--- for CR 728.2's own reason: it is no card. CR 713.8a's arrangement is not asked:
--- both callers shuffle what they build (CR 103.3, CR 730.5), so the order the
--- two cards are placed in is not observable.
+-- Object.newIncarnation is CR 400.7's forgetting; only Object.source and what
+-- each card kept as a component (its identity, a conjured duplicate's values)
+-- differ between the two cards (Game.representComponent). A merged permanent's
+-- TOKEN component (CR 731.2d) is minted as the token it is, which the funnel
+-- below then drops (CR 728.2). CR 713.8a's arrangement is not asked: both
+-- callers shuffle what they build (CR 103.3, CR 730.5).
 splitComponents :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> (Map.Map ObjectId.ObjectId Object.Object, ObjectId.ObjectId)
 splitComponents next objects =
   let bump (ObjectId.MkObjectId n) = ObjectId.MkObjectId (n + 1)
@@ -720,31 +681,20 @@ splitComponents next objects =
 toLibraryCard :: Object.Object -> Object.Object
 toLibraryCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Library, Object.exposed = Object.zone obj /= Zone.Library || Event.reachedSeat obj}
 
--- CR 728.2 / 730.2: build every player's library from the EXISTING object pool
--- -- each player's owned cards, wherever they currently sit -- then shuffle and
--- draw opening hands (CR 103.5). Deliberately not newGame: it reuses the real
--- objects (ownership preserved) instead of minting fresh ones from Deck
--- definitions. Only Magic cards survive; an ability on the stack, a token, an
--- emblem or a trigger is not a card (CR 728.2 / 111.6), and a melded permanent
--- is two of them, which `splitComponents` makes so before the funnel runs (CR
--- 713.8 / CR 108.2). Shared by restart (CR 728) and subgames (CR 730).
+-- CR 728.2 / 730.2: build every player's library from the EXISTING object pool,
+-- then shuffle and draw opening hands (CR 103.5). Not newGame: it reuses the
+-- real objects (ownership preserved) instead of minting fresh ones from Deck
+-- definitions. Only Magic cards survive (CR 728.2 / 111.6), a melded permanent
+-- as the two `splitComponents` makes of it. Shared by restart (CR 728) and
+-- subgames (CR 730).
 --
--- `owners` is the still-playing seats in seating order: CR 728.1 / 730.2
--- rebuild the game for the players who are in it, and CR 103.5's declaration
--- round goes around the table in turn order. A departed player's cards are not
--- here to skip -- CR 800.4a took them out of the game with them -- except their
--- ante cards, which CR 800.4n keeps and `strandedAnte` leaves in the ante.
+-- `owners` is the still-playing seats in seating order. A departed player's
+-- cards left the game with them (CR 800.4a) -- except their ante cards, which
+-- CR 800.4n keeps and `strandedAnte` leaves in the ante.
 --
--- `exempt` is CR 728.5's set: "effects may exempt certain cards from the
--- procedure that restarts the game. These cards are not in their owner's deck as
--- the new game begins." An exempted card is left exactly as it is -- same object,
--- same incarnation, still in exile -- rather than rebuilt into a library, so it
--- is untouched by CR 400.7 for the reason nothing moved it. Restricted to EXILE
--- because that is where every card CR 728.5 reaches sits: the rule's only
--- producer leaves cards in exile, and an exemption naming a permanent would have
--- to say which of the zones this function empties it survives in. A subgame
--- exempts nothing (CR 730.2 moves every library card in, and CR 730.2c each
--- commander).
+-- `exempt` is CR 728.5's set. An exempted card is left exactly as it is -- same
+-- object, same incarnation, still in exile. Restricted to EXILE because every
+-- card CR 728.5 reaches sits there. A subgame exempts nothing.
 startGameFromCards :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 startGameFromCards perform exemptions = do
   -- CR 728.2 / CR 713.8, BEFORE `gs` is read: the split has to be in the state
@@ -779,46 +729,25 @@ startGameFromCards perform exemptions = do
         _ -> False
       -- Tug of War's ruling (2022-10-07), the specific word over CR 123.5 on CR
       -- 730.2c's move: a commander's owner "removes all stickers from it", as
-      -- newIncarnation does; proved by Parun.StickerSpec's "CR 730.2c". A
-      -- restart has already taken them off (restartGame).
-      --
-      -- Nor do its counters come along, Skullbriar, the Walking Grave's among
-      -- them: nothing but cards enters a subgame unless Tug of War's rulings
-      -- (2022-10-07) or the effect creating it says so. Proved by
-      -- Parun.CommanderSpec's "CR 730.2c/730.5c Skullbriar".
+      -- newIncarnation does; proved by Parun.StickerSpec's "CR 730.2c". Nor do
+      -- its counters come along (Skullbriar, the Walking Grave), by the same
+      -- rulings. Proved by Parun.CommanderSpec's "CR 730.2c/730.5c Skullbriar".
       toCommandCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Command}
       rebuilt = Map.filter isCard (Map.withoutKeys (GameState.objects gs) exempt)
-      -- CR 903.6: "each player puts their commander from their deck face up into
-      -- the command zone". Both callers start a new game following rule 103 (CR
-      -- 728.1, CR 730.2), so rule 903.6 applies to each of them, and CR 103.2c
-      -- is the rule 103 step that says so. CR 730.2c is the other road in, a
-      -- commander from the main-game command zone; one in the main-game library
-      -- arrives in the deck CR 730.2 builds, and leaves it here. Held back BEFORE the
-      -- libraries are built,
-      -- because rule 903.6 shuffles "the remaining cards of their deck".
+      -- CR 903.6 / 103.2c: each commander a still-playing player owns starts in
+      -- the command zone, in a restart (CR 728.1) and a subgame (CR 730.2)
+      -- alike. Held back BEFORE the libraries are built, because rule 903.6
+      -- shuffles "the remaining cards of their deck".
       --
-      -- CR 728.5a -- an exempted commander does not begin the new game in the
-      -- command zone -- is satisfied by the ordering rather than by a second test:
-      -- `rebuilt` already drops `exempt`, so an exempted commander stays in exile.
-      -- Parun.CommanderSpec's Restart group is what proves that, against a control
-      -- leg whose only difference is an empty exempt set.
-      --
-      -- Every commander a still-playing player owns: the designation names
-      -- one card each (Commander.isCommander), and CR 702.124b's partner pair
-      -- puts both into the command zone.
+      -- CR 728.5a is satisfied by the ordering: `rebuilt` already drops
+      -- `exempt`, so an exempted commander stays in exile.
+      -- Parun.CommanderSpec's Restart group proves that, against a control leg
+      -- whose only difference is an empty exempt set.
       commanderIds = Map.keysSet (Map.filterWithKey (\oid obj -> Foldable.elem (Object.owner obj) owners && Commander.isCommander oid gs) rebuilt)
-      -- CR 313.2: "if a vanguard card would leave the command zone, it remains in
-      -- the command zone", which is the exception CR 728.2's "all cards" would
-      -- otherwise sweep into a library, and a subgame's pool holds a vanguard too,
-      -- by CR 730.2b. So a vanguard is held back exactly as a commander is, and for
-      -- a rule of its own rather than for rule 903.6's. CR 730.2b is the same
-      -- holding read forwards.
-      --
-      -- Every one of them, as `commanderIds` takes every commander: CR 902.1's
-      -- one card per player is deck construction, Parun.Legality's to judge
-      -- and not setup's, and rule 313.2 is stated of each vanguard card rather
-      -- than of the one the player designated, so there is nothing here to
-      -- choose between.
+      -- CR 313.2 / 730.2b: a vanguard card stays in the command zone, where CR
+      -- 728.2's "all cards" would otherwise sweep it into a library. Every one
+      -- of them: CR 902.1's one card per player is Parun.Legality's to judge,
+      -- and rule 313.2 is stated of each vanguard card.
       vanguardIds = Map.keysSet (Map.filterWithKey (\oid _ -> Vanguard.isVanguard oid gs) rebuilt)
       -- CR 315.3: "if a conspiracy card would leave the command zone, it remains
       -- in the command zone" -- rule 313.2's hold, stated of a conspiracy, and
@@ -968,10 +897,9 @@ chooseConspiracies pid = do
 -- are not in it, linked by the revealed card's name. One question a name, its
 -- cards being one ability (Parun.Legality.exiledBeforeGame). Which cards those
 -- are is
--- docs/decisions/which-cards-a-rebuilt-game-offers-to-exile-before-shuffling.md:
--- what Event.outsideOffer finds outside the game, unless the format's decks are
--- not drafted. Each is brought in as a wished-in card is (Event.bringUnlogged),
--- so CR 730.5 puts one a subgame exiled into its owner's main-game library.
+-- docs/decisions/which-cards-a-rebuilt-game-offers-to-exile-before-shuffling.md.
+-- Each is brought in as a wished-in card is (Event.bringUnlogged), so CR 730.5
+-- puts one a subgame exiled into its owner's main-game library.
 -- Parun.SetupSpec's "exiling before the shuffle" cases prove it.
 --
 -- The first game's is the deck list's (createDeck). Nothing is asked where no
@@ -1022,19 +950,16 @@ anteFromLibraries seated = do
         Foldable.for_ drawn (\oid -> Event.changeZone Settle.none oid Zone.Ante)
   Monad.when playing (Foldable.for_ seated anteOne)
 
--- CR 103.2d / 123.2: each player who brought more than three sticker sheets
--- has three drawn at random; three or fewer are all chosen. A limited player's
--- "up to three" (CR 123.2b) is chosen as the deck is built, so Deck.stickerSheets
--- is that choice. Randomness, so Prompt.RandomStickerSheet, one draw
--- at a time over the undrawn positions, filtered rather than trusted. None
--- brought means none chosen: that player plays without stickers. CR 123.2a's
--- ten unique sheets are deck validation, Parun.Legality.stickerSheets.
+-- CR 103.2d / 123.2: each player who brought more than three sticker sheets has
+-- three drawn at random; three or fewer are all chosen. A limited player's "up
+-- to three" (CR 123.2b) is chosen as the deck is built, so Deck.stickerSheets
+-- is that choice. Randomness, so Prompt.RandomStickerSheet, one draw at a time
+-- over the undrawn positions, filtered rather than trusted. CR 123.2a's ten
+-- unique sheets are Parun.Legality.stickerSheets.
 --
--- A restart (CR 728.1) and a subgame (CR 730.2) each follow rule 103, so each
--- draws again. A sticker that stayed on its object goes on applying off a sheet
--- not drawn, CR 123.6-123.8 having no access condition and CR 123.2c's access
--- being read only by CR 123.3's choice, which does not offer it again off a
--- drawn one. Whether it stays is
+-- A restart (CR 728.1) and a subgame (CR 730.2) each draw again. A sticker that
+-- stayed on its object goes on applying off a sheet not drawn: CR 123.2c's
+-- access is read only by CR 123.3's choice. Whether it stays is
 -- docs/decisions/whether-a-card-a-restart-leaves-in-exile-keeps-its-stickers.md.
 drawStickerSheets :: [PlayerId.PlayerId] -> Game.Type.Game ()
 drawStickerSheets seated = Foldable.for_ seated $ \pid -> do
@@ -1168,38 +1093,25 @@ teamStarters teams order =
 -- starting state for the two paths that rebuild a game in place (restart and
 -- subgames).
 --
--- A player who has already left is not reset: CR 728.1 restarts for the players
--- in the game when it ended, and CR 730.4 puts everyone else outside the
--- subgame. Their Status.Departed survives the rebuild, and they keep their
--- entry in the map rather than being deleted, so every Map.lookup naming them
--- stays total. Which players are in the rebuilt game is the rebuilt
--- GameState.seating.
+-- A player who has already left is not reset, and keeps their entry in the map
+-- so every Map.lookup naming them stays total. Which players are in the rebuilt
+-- game is the rebuilt GameState.seating.
 --
 -- Takes the rebuilt game's settings and seat count rather than reading them off
--- the state it is rebuilding, because CR 903.12f's life total turns on the
--- REBUILT seat count: CR 728.1 restarts for the players who were in the game
--- when it ended, and CR 730.4 leaves a player outside the subgame, so either
--- rebuild can seat fewer players than the game it came from.
---
--- Takes the life modifier per player for the same reason it takes the settings:
--- CR 902.4's number is read off a card in the command zone, and this function is
--- handed a players map rather than the state that holds one. Both callers pass
--- lifeModifierOf against the board the rebuild starts from, where CR 313.2 has
--- kept every vanguard sitting since the game began.
+-- the state it is rebuilding: CR 903.12f's life total turns on the REBUILT seat
+-- count, which can be smaller (CR 728.1, 730.4). Takes the life modifier per
+-- player because CR 902.4's number is read off a card in the command zone,
+-- which a players map does not hold; both callers pass lifeModifierOf against
+-- the board the rebuild starts from.
 resetPlayers :: GameSettings.GameSettings -> Int -> (PlayerId.PlayerId -> Integer) -> Map.Map PlayerId.PlayerId Player.Player -> Map.Map PlayerId.PlayerId Player.Player
 resetPlayers settings seats lifeModifier players =
   let reset pid player = case Player.status player of
         Status.Playing ->
           player
-            { -- CR 903.7 again: Player.commander survives the rebuild (see
-              -- Player.commanderCasts below), so a restarted Commander game
-              -- starts back at forty rather than at twenty -- or at CR
-              -- 903.12f's number, the settings carried in having survived too.
-              --
-              -- CR 902.4 survives it the same way and for a sharper reason: CR
-              -- 728.2 and CR 730.2 rebuild the game from the cards, and CR 313.2
-              -- forbids the vanguard card to leave the command zone, so the card
-              -- the modifier is read off is still there to be read.
+            { -- CR 903.7 again: Player.commander survives the rebuild, so a
+              -- restarted Commander game starts back at forty, or at CR
+              -- 903.12f's number. CR 902.4's modifier survives too: CR 313.2
+              -- keeps the vanguard card it is read off in the command zone.
               Player.life = startingLifeOf settings seats pid (Player.commander player) (lifeModifier pid),
               Player.startingLife = startingLifeOf settings seats pid (Player.commander player) (lifeModifier pid),
               Player.counters = Map.empty,
@@ -1224,16 +1136,13 @@ resetPlayers settings seats lifeModifier players =
               -- with the tax.
               Player.commanderDamage = Map.empty,
               -- CR 728.1 / 730.2 again: a NEW game, so no dungeon has been
-              -- completed in it. Player.dungeons is deliberately NOT reset beside
-              -- it, for Player.commander's reason -- the supply outside the game
-              -- comes from the deck, and the restart reuses the same decks.
+              -- completed in it. Player.dungeons is deliberately NOT reset
+              -- beside it: the supply outside the game comes from the deck,
+              -- which the restart reuses.
               --
-              -- Player.outsideTheGame is NOT reset either, and for a sharper
-              -- reason than either of those: CR 728.2 involves in the new game
-              -- every card involved in the restarted one, which is the cards a
-              -- wish already brought IN -- and this field no longer holds those,
-              -- having been spent as they were brought in. What is left in it is
-              -- what stayed outside the game, which the restart does not reach.
+              -- Player.outsideTheGame is NOT reset either: a wish spent it as
+              -- it brought cards IN, so what is left is what stayed outside the
+              -- game, which the restart (CR 728.2) does not reach.
               Player.completedDungeons = 0,
               Player.completedDungeonNames = Set.empty,
               -- CR 116.2g counts "this game", and CR 728.1 / CR 730.2 make both of
@@ -1257,18 +1166,13 @@ resetPlayers settings seats lifeModifier players =
         Status.Departed _ -> player
    in Map.mapWithKey reset players
 
--- CR 728: restart the game in place. CR 728.1a's starting player is `starter`
--- (the controller of the restarting ability), so the turn order is rotated to
--- begin with them. CR 728.2: every card returns to its owner's new library via
--- startGameFromCards, built from the actual object pool -- never emptyGame plus
--- newGame, which would lose the real cards and pick the wrong starting player.
--- CR 728.4: the effect finishes resolving just before the first turn's untap
--- step with no player holding priority. The object and timestamp id supplies
--- are preserved so reused cards keep unique ids.
---
--- CR 728.5's `exempt` cards are the exception to CR 728.2's funnel: they stay in
--- exile instead of going into a library. See startGameFromCards, which is where
--- they are held back.
+-- CR 728: restart the game in place. CR 728.1a's starting player is `starter`,
+-- so the turn order is rotated to begin with them. Every card returns to its
+-- owner's new library via startGameFromCards (CR 728.2), but for CR 728.5's
+-- `exempt` cards. Never emptyGame plus newGame, which would lose the real
+-- cards. CR 728.4: the effect finishes resolving just before the first turn's
+-- untap step with no player holding priority. The object and timestamp id
+-- supplies are preserved so reused cards keep unique ids.
 restartGame :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 restartGame perform exempt starter = do
   -- CR 728.1 / 104.1: the restarted game ends, so CR 708.9's end-of-game reveal
@@ -1293,14 +1197,10 @@ restartGame perform exempt starter = do
                     TurnRegisters.stackedIn = TurnRegisters.stackedIn (GameState.turn gs)
                   }
             )
-            -- CR 100.6a / 728.1: a restart begins a new game of the SAME
-            -- match, so the match carries across it, for the reason
-            -- nextTimestamp is preserved: the question is not about this
-            -- game. Its options included: CR 728.1 restarts "following the
-            -- procedures set forth in rule 103" for the same players with the
-            -- same decks, and nothing in rule 728 turns an option off. CR
-            -- 728.7 confirms the direction by naming an option the restarted
-            -- game is still using. startGameFromCards numbers the new game.
+            -- CR 100.6a / 728.1: a restart begins a new game of the SAME match,
+            -- so the match carries across it, its options included: nothing in
+            -- rule 728 turns one off, and CR 728.7 names one the restarted game
+            -- is still using. startGameFromCards numbers the new game.
             (blankGame (GameState.match gs) order first)
         )
           { GameState.history = Game.blankHistory {History.endedGames = Map.singleton 0 (Turn.endings gs)},
@@ -1362,47 +1262,33 @@ restartGame perform exempt starter = do
 
 -- CR 730.2: build a fresh subgame state from the parent's LIBRARY cards, plus
 -- CR 730.2a's supplementary decks, CR 730.2b's vanguards and CR 730.2c's
--- commanders; no other main-game zone enters. The object pool is
--- restricted to those objects; startGameFromCards (called by playSubgame) then
--- rebuilds each subgame library from that pool, puts each of those back in the
--- subgame's command zone (CR 903.6, CR 313.2), shuffles, and draws opening hands (CR
--- 103). Every transient field is cleared as restartGame does, EXCEPT the
--- object/timestamp id supplies, which are inherited from the parent so every
--- object the subgame mints (CR 400.7) gets an id above every parent id --
--- funnelBack relies on that for non-collision. `starter` is what the caller's
--- CR 730.2 random roll produced. Rotating the turn order to begin with them (CR
--- 103.1), rather than only setting activePlayer, is load-bearing:
--- Engine.skipsDraw (CR 103.8a) tests the HEAD of the turn order. Total: a
--- `starter` outside the order leaves it alone, and activePlayer is read back
--- off the rotated order, so the two cannot disagree.
+-- commanders; no other main-game zone enters. startGameFromCards (called by
+-- playSubgame) then builds the subgame's zones from that pool. Every transient
+-- field is cleared as restartGame does, EXCEPT the object/timestamp id
+-- supplies, inherited from the parent so every object the subgame mints (CR
+-- 400.7) gets an id above every parent id -- funnelBack relies on that for
+-- non-collision.
+--
+-- `starter` is what the caller's CR 730.2 random roll produced. Rotating the
+-- turn order to begin with them (CR 103.1), rather than only setting
+-- activePlayer, is load-bearing: Engine.skipsDraw (CR 103.8a) tests the HEAD of
+-- the turn order. Total: a `starter` outside the order leaves it alone, and
+-- activePlayer is read back off the rotated order, so the two cannot disagree.
 subgameStateFrom :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 subgameStateFrom starter parent =
   let libIds =
         Set.fromList
           (Foldable.concatMap (\pid -> Foldable.toList (Map.findWithDefault Seq.empty pid (GameState.library parent))) (GameState.seating parent))
-      -- CR 730.2c: "as a subgame of a Commander game starts, each player moves
-      -- their commander from the main-game command zone (if it's there) to the
-      -- subgame command zone", and CR 730.2b says the same of a vanguard card.
-      -- Nothing ELSE in the main-game command zone moves -- CR 730.2's "no other
-      -- cards in a main-game zone are moved" -- and their remaining sibling has no
-      -- format here but one: CR 730.2a's supplementary decks of nontraditional
-      -- cards are the Attraction, planar and scheme decks CR 100.2d names, and
-      -- the Unstable FAQ's Contraption deck (`suppIds` below).
-      --
-      -- The other command-zone residents parun DOES have -- an emblem, a
-      -- conspiracy, and a dungeon a player has ventured into -- stay in the
-      -- parent, which is what CR 730.2 asks rather than an elision: `movedObjects` below restricts to the
-      -- libraries, CR 730.2a's supplementary decks, CR 730.2b's vanguards and CR 730.2c's commanders, so nothing
-      -- else crosses.
+      -- CR 730.2b / 730.2c: each vanguard and commander in the main-game
+      -- command zone moves to the subgame's. The other command-zone residents
+      -- -- an emblem, a conspiracy, and a dungeon a player has ventured into --
+      -- stay in the parent, as CR 730.2 asks, but for CR 730.2a's supplementary
+      -- decks (`suppIds` below).
       --
       -- The parent's own copy is deliberately left where it is: the parent is
-      -- untouched while the subgame runs (CR 730.1a), and funnelBack drops these
-      -- ids from it and refunds them from the subgame, exactly as it does for
-      -- `libIds`.
-      -- CR 730.2b beside CR 730.2c: a vanguard card crosses into the subgame on
-      -- the same terms a commander does, and rule 730.2b states it without rule
-      -- 730.2c's "if it's there" because CR 313.2 has kept it in the command zone
-      -- all along.
+      -- untouched while the subgame runs (CR 730.1a), and funnelBack drops
+      -- these ids from it and refunds them from the subgame, exactly as it does
+      -- for `libIds`.
       cmdIds = Set.filter (\oid -> Commander.isCommander oid parent || Vanguard.isVanguard oid parent) (GameState.command parent)
       -- CR 730.2a: each supplementary deck moves in, and startGameFromCards
       -- shuffles it. The face-up Attractions, Contraptions, planes and schemes
@@ -1411,82 +1297,61 @@ subgameStateFrom starter parent =
       movedObjects = Map.restrictKeys (GameState.objects parent) (Set.unions [libIds, cmdIds, suppIds])
       -- Invariant: `libIds` here and funnelBack's `oldLibIds` MUST compute the
       -- identical id set, and so must `cmdIds` and funnelBack's `oldCmdIds`.
-      -- Both draw from the parent's FULL roster
-      -- (GameState.seating), never narrowed to Game.stillPlayingInOrder --
-      -- `order` below does narrow to the seated players (CR 730.4), but this
-      -- pool must not. funnelBack drops every id in that set from the parent's
-      -- kept objects and refunds it only from what survived the subgame, so
-      -- narrowing one side and not the other would silently destroy a
-      -- still-playing player's library object that this pool never captured.
+      -- Both draw from the parent's FULL roster (GameState.seating), never
+      -- narrowed to Game.stillPlayingInOrder as `order` below is (CR 730.4).
+      -- funnelBack drops every id in that set from the parent's kept objects
+      -- and refunds it only from what survived the subgame, so narrowing one
+      -- side alone would silently destroy a still-playing player's library
+      -- object.
       --
-      -- They agree today by construction: the same expression applied to the
-      -- same `parent`, which is unchanged while the subgame runs (CR 730.1a).
-      -- That is a maintenance invariant, not a live gap. A player who departs
-      -- INSIDE the subgame is a separate concern, handled by funnelBack's
-      -- `recovered` pass.
+      -- A player who departs INSIDE the subgame is a separate concern, handled
+      -- by funnelBack's `recovered` pass.
       order = Game.rotateTo starter (Game.stillPlayingInOrder parent)
       firstPlayer = Maybe.fromMaybe (TurnRegisters.activePlayer (GameState.turn parent)) (Maybe.listToMaybe order)
-      -- CR 730.4: "all objects in the main game and all cards outside the main
-      -- game are considered outside the subgame (except those specifically
-      -- brought into the subgame)". The exception is `movedObjects` -- CR
-      -- 730.2's libraries, CR 730.2a's supplementary decks, CR 730.2b's vanguards and CR 730.2c's commanders --
-      -- which are IN the
-      -- subgame and so are excluded here. Only objects cards represent: CR
-      -- 400.11c's "spells and abilities that allow those cards to be brought
-      -- into the game" is what a road into a subgame is, and a token or an
-      -- emblem is not a card and cannot be brought in.
+      -- CR 730.4: every main-game object but `movedObjects` is outside the
+      -- subgame. Only objects cards represent: a token or an emblem is not a
+      -- card and cannot be brought in (CR 400.11c).
       --
-      -- The parent's OWN outsideObjects ride along, which is CR 730.6's
-      -- nesting: "the existing subgame becomes the main game in relation to
-      -- the new subgame", so a card already outside the parent (itself
-      -- possibly a subgame) is outside this one too. Neither funnelBack nor
-      -- anything else touches `parent`'s own copy for the whole life of the game
-      -- it spawns (CR 730.1a), and this union is the only place the set can
-      -- GROW; applyCrossings shrinks it once that game has ended, dropping the
-      -- entries it hands one level further out.
+      -- The parent's OWN outsideObjects ride along for CR 730.6's nesting: a
+      -- card already outside the parent is outside this one too. This union is
+      -- the only place the set can GROW; applyCrossings shrinks it once the
+      -- game has ended, dropping the entries it hands one level further out.
       --
-      -- This reach is deliberately NOT scoped away from the parent's STACK: a
-      -- wish can name the very spell that is resolving it, which CR 730.4
-      -- offers and CR 730.5 then finishes resolving "even if it was created by
-      -- a spell card that's no longer on the stack".
-      -- Parun.Engine.Resolve.liveBindings is what makes that resumption read
-      -- the slots the resolution had filled, proved by
+      -- Deliberately NOT scoped away from the parent's STACK: a wish can name
+      -- the very spell whose resolution made the subgame, which CR 730.5 then
+      -- finishes resolving. Parun.Engine.Resolve.liveBindings makes that
+      -- resumption read the slots the resolution had filled, proved by
       -- data/scenarios/outside-the-game's "CR 730.5 gameplay: a wish that takes
       -- the resolving Shahrazad itself still finishes resolving with the winner
       -- it bound".
       --
-      -- CR 407.3: the nine ante cards are the only ones that remove a card from
-      -- the ante, and a subgame's road out of the main game is not one of them,
-      -- so a main-game ante card is not offered as outside the subgame.
+      -- CR 407.3: only the nine ante cards remove a card from the ante, so a
+      -- main-game ante card is not offered.
       --
       -- CR 702.26b: a phased-out permanent is treated as though it does not
-      -- exist, and neither CR 730.4 nor a wish mentions one, so it is not
-      -- offered and stays to phase in (Living Wish's ruling of 2007-09-16).
-      -- Parun.OutsideTheGameSpec's "CR 702.26b/730.4 gameplay: a subgame's
-      -- Living Wish is not offered a phased-out Breezekeeper" proves it.
+      -- exist, so it is not offered and stays to phase in (Living Wish's ruling
+      -- of 2007-09-16). Parun.OutsideTheGameSpec's "CR 702.26b/730.4 gameplay:
+      -- a subgame's Living Wish is not offered a phased-out Breezekeeper"
+      -- proves it.
       outside =
         Map.union
           (Map.mapMaybe asOutside (Map.withoutKeys (GameState.objects parent) (Set.unions [libIds, cmdIds, suppIds, GameState.ante parent, Map.keysSet (GameState.phasedOut parent)])))
           (GameState.outsideObjects parent)
-      -- CR 110.5's face-up/face-down status rides along with the printing, and
-      -- is the one thing about the parent's object that does. It is not an
-      -- effect or a definition, so CR 730.1b does not reach it: CR 708.2 makes
-      -- the listed characteristics the object's own COPIABLE VALUES, which
-      -- travel with the object the way CR 108.3's ownership does.
-      -- Parun.Engine.Event.Outside.eligible is what reads it, and
-      -- Parun.OutsideTheGameSpec's "CR 708.2/730.4 a manifested main-game sorcery
-      -- is offered to a subgame's wish as a creature and not as a sorcery" is
-      -- the proof.
+      -- CR 110.5's face-up/face-down status rides along with the printing, the
+      -- one thing about the parent's object that does: CR 708.2 makes the
+      -- listed characteristics COPIABLE VALUES, not an effect CR 730.1b would
+      -- stop. Parun.Engine.Event.Outside.eligible reads it, and
+      -- Parun.OutsideTheGameSpec's "CR 708.2/730.4 a manifested main-game
+      -- sorcery is offered to a subgame's wish as a creature and not as a
+      -- sorcery" is the proof.
       --
-      -- A melded or merged permanent is ONE entry: CR 701.42a and CR 731.2 make
-      -- it a single object, which is all CR 730.4 lists, so a wish names the
-      -- permanent and never one of its cards. It is offered by the face every
-      -- characteristic read resolves through (CR 713.5c's combined face, CR
-      -- 731.2a's topmost component), and brings every card component with it
-      -- (CR 713.8, CR 731.3) -- read through Game.componentsOf, as
-      -- `splitComponents` reads it. A merged permanent whose topmost component
-      -- is a token is a token (CR 731.2d), and no token is a card.
-      -- Parun.OutsideTheGameSpec's melded Hanweir cases prove it.
+      -- A melded or merged permanent is ONE entry (CR 701.42a, 731.2): a wish
+      -- names the permanent and never one of its cards. It is offered by the
+      -- face every characteristic read resolves through (CR 713.5c's combined
+      -- face, CR 731.2a's topmost component), and brings every card component
+      -- with it (CR 713.8, CR 731.3). One whose topmost component is a token is
+      -- a token (CR 731.2d), and no card. Parun.OutsideTheGameSpec's melded
+      -- Hanweir cases prove it.
       asOutside obj =
         let source = Object.source obj
             components = Game.componentsOf source
@@ -1499,14 +1364,11 @@ subgameStateFrom starter parent =
               (False, Just printingId, Just cards) -> Just (OutsideObject.MkOutsideObject (Object.owner obj) printingId (Object.facing obj) cards)
               _ -> Nothing
    in -- CR 100.6a: the subgame is a separate GAME (CR 730.1a) but not a
-      -- separate match, so it inherits the match -- the subgame count already
-      -- counting itself, Engine.playSubgame having raised it before building
-      -- this state. CR 730.6's nested subgame therefore counts them all.
-      -- startGameFromCards numbers the new game. Its options included: CR
-      -- 730.2's subgame "proceeds like a normal game, following all other rules
-      -- in rule 103", and CR 730.2c speaks of "a subgame of a Commander game"
-      -- -- the subgame is played in the format the main game is. CR 730.1b
-      -- keeps EFFECTS from crossing, not the options the game was started with.
+      -- separate match, so it inherits the match, options included (CR 730.2,
+      -- 730.2c) -- the subgame count already counting itself,
+      -- Engine.playSubgame having raised it before building this state. CR
+      -- 730.6's nested subgame therefore counts them all. startGameFromCards
+      -- numbers the new game.
       (blankGame (GameState.match parent) order firstPlayer)
         { -- CR 730.2a: startGameFromCards shuffles each supplementary deck.
           GameState.sideDecks = GameState.sideDecks parent,
@@ -1573,31 +1435,26 @@ applyCrossings finalSub parent =
       isOurs oid = Map.member oid (GameState.objects parent)
       (mine, further) = List.partition isOurs crossed
       -- One crossing: Event.leaveTheGame, the step CR 800.4a's departure
-      -- shares, then the events. Read against `g` -- the running state, which
-      -- is this game as it stands at the moment THIS card crosses: the cards
-      -- which crossed EARLIER have already gone, so CR 608.2h's record and CR
-      -- 604.2's handover are what was true at this instant, and the handed-over
-      -- set is then frozen
+      -- shares, then the events. Read against `g`, the running state as THIS
+      -- card crosses: the cards which crossed EARLIER have already gone, so CR
+      -- 608.2h's record and CR 604.2's handover are what was true at this
+      -- instant, and the handed-over set is then frozen
       -- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md).
       --
       -- The events LAST, so that Event.recordEvent's CR 603.10 sample is of the
       -- board immediately after this card left and before the next one does.
+      -- The event names the zone the card left (CR 730.4a): a card a wish took
+      -- out of a graveyard is Spirit Mascot's trigger event.
       --
-      -- The event names the zone the card left, since CR 730.4a's main-game
-      -- abilities "trigger on objects leaving a main-game zone" -- a card a wish
-      -- took out of a graveyard is Spirit Mascot's trigger event.
+      -- Battlefield MEMBERSHIP rather than Object.zone: the two differ only for
+      -- a phased-out permanent (CR 702.26d), which subgameStateFrom never
+      -- offers.
       --
-      -- Battlefield MEMBERSHIP rather than Object.zone, the way
-      -- Departure.objectsLeaveWith reads the same question. The two differ only
-      -- for a phased-out permanent (CR 702.26d), which subgameStateFrom never
-      -- offers, so none crosses.
-      --
-      -- CR 708.9's first sentence: a face-down permanent moving from the
-      -- battlefield to any other zone is revealed by its owner, and a subgame's
-      -- zone is another zone. Recorded in the LeftTheGame's own group, ahead of
-      -- it, as Departure.objectsLeaveWith does, and CR 701.3d's unattachment
-      -- between them. Parun.FaceDownSpec's "CR 708.9 the
-      -- Witness draws when a subgame takes a face-down permanent" proves it.
+      -- CR 708.9: a face-down permanent leaving the battlefield is revealed by
+      -- its owner. Recorded in the LeftTheGame's own group, ahead of it, as
+      -- Departure.objectsLeaveWith does, and CR 701.3d's unattachment between
+      -- them. Parun.FaceDownSpec's "CR 708.9 the Witness draws when a subgame
+      -- takes a face-down permanent" proves it.
       cross g oid =
         let gone = Event.leaveTheGame g g oid
             left zone = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.IntoSubgame (Event.leavingSeen g oid))
@@ -1689,16 +1546,10 @@ funnelBack finalSub parent =
       -- toCommandCard: "No counters, stickers, or other effects from the
       -- subgame move back into the main game" on CR 730.5c's move.
       toCommandCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Command}
-      -- CR 730.5's own exclusion: "all traditional cards they own that are in the
-      -- subgame OTHER THAN those in the subgame command zone". So the library
-      -- funnel skips the subgame's command zone wholesale, and CR 730.5b and CR
-      -- 730.5c take back out of it exactly the vanguards and the commanders, and
-      -- CR 730.5a each face-up plane and scheme (below). Any other CARD that
-      -- ended there is covered by rule 730.5's "except as specified in rules
-      -- 730.5a-c, all other objects in the subgame cease to exist", which is the
-      -- literal reading; those are the only cards a subgame can put in that zone
-      -- anyway (CR 903.9a, CR 313.2, CR 311.2, CR 314.2), and an emblem there is
-      -- not a card and never was in scope.
+      -- CR 730.5: the library funnel skips the subgame's command zone
+      -- wholesale, and CR 730.5b and CR 730.5c take back out of it exactly the
+      -- vanguards and the commanders, and CR 730.5a each face-up plane and
+      -- scheme (below). Anything else that ended there ceases to exist.
       subCmdIds = GameState.command finalSub
       -- CR 730.5a: every Attraction, Contraption, plane, phenomenon and scheme
       -- card in the subgame began it in a supplementary deck (subgameStateFrom's
@@ -1893,15 +1744,14 @@ funnelBack finalSub parent =
           GameState.bookkeeping =
             (GameState.bookkeeping parent)
               { Bookkeeping.nextObjectId = nextId,
-                -- The subgame's cards come back as library objects above, and each
-                -- names its printing by id -- so the entries those ids name have to
-                -- come back too, or the returned cards would resolve to nothing.
+                -- The subgame's cards come back as library objects above, and
+                -- each names its printing by id, so the entries those ids name
+                -- have to come back too.
                 --
-                -- Union is unambiguous rather than merely convenient:
-                -- subgameStateFrom names both as crossing from `parent`, so the
-                -- subgame INHERITS the table and the counter whole. Anything the
-                -- subgame interned was minted above every id the parent held, so the
-                -- two tables never disagree about an id.
+                -- Union is unambiguous: the subgame INHERITED the table and the
+                -- counter whole from `parent`, and anything it interned was
+                -- minted above every id the parent held, so the two tables
+                -- never disagree about an id.
                 Bookkeeping.printings = KnownPrintings.fromMap (Map.union (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping finalSub))) (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping parent)))),
                 Bookkeeping.printingIds = Map.union (Bookkeeping.printingIds (GameState.bookkeeping finalSub)) (Bookkeeping.printingIds (GameState.bookkeeping parent)),
                 Bookkeeping.lookedUp = Set.union (Bookkeeping.lookedUp (GameState.bookkeeping finalSub)) (Bookkeeping.lookedUp (GameState.bookkeeping parent)),

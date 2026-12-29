@@ -109,16 +109,12 @@ spec s registry = Spec.describe s "Face-down exile" $ do
   numberedPiles s registry
   Spec.describe s "Ignorant Bliss" $ do
     -- CR 406.3a and CR 406.4's first half, read through the pool that offers
-    -- exiled cards as targets. The board is deliberately one board: alice's two
-    -- hand cards go to exile face down by casting the card, and a THIRD card is
-    -- already sitting there face up. A gate that had not been written would offer
-    -- all three; a gate that emptied the pool outright would offer none.
+    -- exiled cards as targets. Two cards are exiled face down and a THIRD sits
+    -- there face up: no gate would offer all three, and an emptied pool none.
     --
-    -- Read through the UNQUALIFIED slot, so what refuses the two face-down cards
-    -- is rule 406.4 rather than a card's printed word -- and refuses them to
-    -- ALICE, who owns them and cast the spell that hid them. Ignorant Bliss
-    -- grants no look, and CR 406.3's permission comes only from an instruction
-    -- that gives one; owning the card is not one.
+    -- The slot is UNQUALIFIED, so what refuses the face-down cards is rule
+    -- 406.4 and not a printed word, and it refuses them to ALICE, who owns
+    -- them: Ignorant Bliss grants no look.
     Spec.it s "CR 406.4 a card exiled face down is named by nobody, not even its owner, and offered as the pile it is in" $ do
       board <- castBliss s registry
       reclamation <- S.printingOf s registry "Synthetic Blind Reclamation"
@@ -141,15 +137,13 @@ spec s registry = Spec.describe s "Face-down exile" $ do
             (Target.legalRecipients StackObjectKind.Spell (Just S.alice) S.noSource theSlot board)
             (Set.fromList (fmap Recipient.ToObject (Set.toList (GameState.exile board))))
         Nothing -> Spec.assertFailure s "Synthetic Blind Reclamation should print one target slot"
-    -- CR 406.4's last sentence, read through each seat's PlayerView, the view a
-    -- client is handed: the card the draw named is not revealed until the cost
-    -- is paid, and is then revealed to both seats
+    -- CR 406.4's last sentence, read through each seat's PlayerView: the card
+    -- the draw named is revealed to both seats once the cost is paid
     -- (docs/synthetic-readings/whether-a-target-drawn-out-of-a-face-down-pile-is-revealed.md).
-    -- The prompts between the draw and the end of the cast are CR 601.2g's mana
-    -- window, which ChooseManaSource raises and never elides.
+    -- The prompts between are CR 601.2g's mana window, which ChooseManaSource
+    -- never elides.
     --
-    -- The other card of the pile is the control: revealed to nobody before or
-    -- after, so a reveal of the whole pile cannot pass.
+    -- The other card of the pile is the control: revealed to nobody.
     Spec.it s "CR 406.4 the card drawn for a spell's target is hidden while it is paid for, and revealed to both seats once cast" $ do
       (drawn, other, spellId, before) <- pileBoardUncast s registry
       let ((_, after), seen) = State.runState (Engine.runGameAsked watchingPayment before (S.cast S.alice spellId)) Nothing
@@ -166,15 +160,14 @@ spec s registry = Spec.describe s "Face-down exile" $ do
           let ((_, after), seen) = State.runState (Engine.runGameAsked watchingPayment before (Activate.activateAbility S.alice reclaimerId ability)) Nothing
           revealedOncePaid s drawn other before after seen
         _ -> Spec.assertFailure s "Synthetic Blind Reclaimer should state one activated ability"
-    -- CR 104.4b, Parun.InvestigateSpec's random reveal one rule over: being asked
-    -- for randomness is not being offered a CHOICE, so CR 406.4's draw goes
-    -- through Game.ask and leaves Bookkeeping.sinceQuestion alone. Otherwise a loop
-    -- of mandatory actions containing such a draw would look interruptible and
-    -- Parun.Engine.Departure.checkMandatoryLoop could never call it a draw.
+    -- CR 104.4b: being asked for randomness is not being offered a CHOICE, so
+    -- CR 406.4's draw goes through Game.ask and leaves
+    -- Bookkeeping.sinceQuestion alone. Otherwise
+    -- Parun.Engine.Departure.checkMandatoryLoop could never call a loop
+    -- containing one a draw.
     --
-    -- Driven through drawFromPiles itself rather than through a cast, because
-    -- announcing the target is a choice (Prompt.ChooseTargets) and would restart
-    -- the tally either way.
+    -- Driven through drawFromPiles itself, because a cast's
+    -- Prompt.ChooseTargets would restart the tally either way.
     Spec.it s "CR 104.4b the draw out of a pile is not an optional action" $ do
       exiled <- castBliss s registry
       case pilesIn exiled of
@@ -407,15 +400,12 @@ offeredTo s registry pid gs = do
         prompt -> pure (S.identityAnswer prompt)
   pure (State.execState (Engine.runGameAsked watching board (S.cast pid spellId)) Set.empty)
 
--- CR 702.143a's foretold card carries CR 406.3's permission to look at a card
--- exiled face down off its stamp rather than off an opcode, and CR 406.4 is what
--- turns a permission to
--- LOOK into a permission to CHOOSE: "the player may choose a specific face-down
--- card only if the player is allowed to look at that card".
+-- CR 702.143a's foretold card carries CR 406.3's permission to look off its
+-- stamp rather than off an opcode, and CR 406.4 turns that into a permission to
+-- CHOOSE it.
 --
--- ONE board: alice foretells Augury Raven and bob has an Ogre Sentry exiled face
--- up, so exile holds two cards under either reading and a pool that had simply
--- lost its exile candidates could not pass.
+-- bob has an Ogre Sentry exiled face up, so a pool that had simply lost its
+-- exile candidates could not pass.
 foretold :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 foretold s registry = Spec.describe s "Augury Raven" $ do
   -- The permission read off the pool, and the third leg is what keeps CR
@@ -485,42 +475,20 @@ foretoldBoard s registry = do
         _ -> S.noSource
   pure (downId, upId, aliceSpell, bobSpell, board)
 
--- CR 406.3's OTHER permission, the one an instruction gives: "if a player is
--- instructed to look at a card and then exile it face down ... that player may
--- continue to look at that card until it leaves the exile zone". Extract Power
--- {5}{U} Sorcery -- "Look at the top card of each player's library, then exile
+-- CR 406.3's OTHER permission, the one an instruction gives. Extract Power
+-- {5}{U} Sorcery ("Look at the top card of each player's library, then exile
 -- those cards face down. You may play them without paying their mana costs for
--- as long as they remain exiled" (Oracle text checked 2026-09-08) -- is the
--- producer, and it is the one shape that tells the permission apart from
--- OWNERSHIP: alice is instructed to look at bob's card too, so she may name a
--- card she does not own, while bob may name neither -- not even his own.
+-- as long as they remain exiled") tells it apart from OWNERSHIP: alice may name
+-- bob's card, while bob may name neither.
 --
--- Against Ignorant Bliss above, which is the same board minus the instruction:
--- that spell exiles cards face down without looking at them first, and its
--- owner may name none of them.
---
--- The card is transcribed whole: its GrantPlayFromExile carries CR 118.9's
--- waiver, which the case below proves by casting one of the exiled cards off a
--- board with no untapped land on it.
---
--- CR 406.3a's turn face up rides Parun.Engine.Cast.turnedUpForPlay, so both
--- cards are offered and cast with their characteristics back; the foretold
--- card's Thalia scenario in data/scenarios/exile is what proves the turn. CR
--- 110.5d keeps that apart from Object.facing, which `proposedFace` branches on
--- and no exile rider writes.
+-- CR 406.3a's turn face up rides Parun.Engine.Cast.turnedUpForPlay; the
+-- foretold card's Thalia scenario in data/scenarios/exile proves it.
 extractPower :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 extractPower s registry = Spec.describe s "Extract Power" $ do
-  -- CR 118.9's other clause of the same sentence: "You may play them WITHOUT
-  -- PAYING THEIR MANA COSTS for as long as they remain exiled". The permission
-  -- Parun.Engine.Cost prices the cast from is the only thing making it legal, so
-  -- the waiver replaces the printed cost rather than joining it.
-  --
-  -- The board is the group's own, which is what makes the claim about the COST
-  -- rather than about mana: Extract Power {5}{U} took every one of alice's six
-  -- Islands, so she has nothing at all to spend, and the Goblin Piker she
-  -- exiled off her own library prints {1}{R} -- a cost those Islands could not
-  -- have paid even untapped. Casting it is therefore possible only because
-  -- nothing is owed.
+  -- CR 118.9's waiver replaces the printed cost. Extract Power took all six of
+  -- alice's Islands, and the Goblin Piker's {1}{R} is a cost they could not
+  -- have paid even untapped, so casting it is possible only because nothing is
+  -- owed.
   Spec.it s "CR 118.9 the exiled card is cast for nothing, off a board with no untapped land and no red source" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     board <- castExtractPower s registry
@@ -544,13 +512,12 @@ extractPower s registry = Spec.describe s "Extract Power" $ do
       _ -> Spec.assertFailure s "Extract Power should exile alice's Goblin Piker face down"
 
 -- CR 406.4's draw landing on a card the slot REFUSES, on the two roads that
--- re-aim a spell already on the stack. Extract Power's pile holds one card of
--- each owner and bob may look at neither, so Synthetic Ledger Glimpse's "target
--- card you own in exile" is offered to him as the pile, and a draw pinned to
--- alice's Goblin Piker names a card it refuses. The new target must be legal
--- (CR 707.10c, CR 115.7a), so the spell keeps its old target, a face-up card of
--- bob's, and resolves: the Glimpse's draw is what tells that from a spell
--- recording the illegal card and being countered (CR 608.2b).
+-- re-aim a spell already on the stack. bob may look at neither card of Extract
+-- Power's pile, so Synthetic Ledger Glimpse's "target card you own in exile" is
+-- offered to him as the pile, and a draw pinned to alice's Goblin Piker names a
+-- card it refuses. The new target must be legal (CR 707.10c, 115.7a), so the
+-- spell keeps its old target and resolves: the Glimpse's draw tells that from a
+-- spell recording the illegal card and being countered (CR 608.2b).
 glimpseRefusedDraws :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 glimpseRefusedDraws s registry = Spec.describe s "Ledger Glimpse" $ do
   Spec.it s "CR 707.10c a copy whose re-choice draws a card it refuses keeps its old target, so both spells resolve" $ do
@@ -636,23 +603,12 @@ castExtractPower s registry = do
       (_, g5) = S.addLibraryCard sentry S.bob g4
   pure (S.runPure S.identityAnswer (S.runPure S.identityAnswer g5 (S.cast S.alice powerId)) Engine.priorityLoop)
 
--- CR 702.75a's hideaway N, an instruction-given look that no spell gives:
--- "When this permanent enters, look at the top N cards of your library. Exile one
--- of them face down and put the rest on the bottom of your library in a random
--- order. The exiled card gains 'The player who controls the permanent that
--- exiled this card may look at this card in the exile zone.'" Windbrisk Heights
--- Land -- "Hideaway 4 ... This land enters tapped. {T}: Add {W}. {W}, {T}: You
--- may play the exiled card without paying its mana cost if you attacked with
--- three or more creatures this turn" (Oracle text checked 2026-09-08) -- is the
--- producer.
+-- CR 702.75a's hideaway N, an instruction-given look. Windbrisk Heights Land:
+-- "Hideaway 4 ... {W}, {T}: You may play the exiled card without paying its
+-- mana cost if you attacked with three or more creatures this turn".
 --
--- The ability printed under it is Effect.OfferCast over
--- ObjectRef.EachCardInExiledPile -- CR 607.2a's linked set -- under a
--- Clause.condition comparing Quantity.AttackersDeclaredThisTurn against 3,
--- under PermissionVerb.Play so a hidden land is offered as CR 305.2a's land play.
---
--- The hideaway's look and the ability's link and threshold are scenarios in
--- data/scenarios/exile; this group keeps Null Chamber's prohibition.
+-- The look, the link and the threshold are scenarios in data/scenarios/exile;
+-- this group keeps Null Chamber's prohibition.
 windbriskHeights :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 windbriskHeights s registry = Spec.describe s "Windbrisk Heights" $ do
   -- CR 406.3a / 305.1: the hidden card is turned face up just before it is
@@ -680,16 +636,16 @@ battlefieldNamed name gs =
         (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just wanted)
         (Set.toAscList (GameState.battlefield gs))
 
--- ONE board, replayed from alice's beginning of combat: alice plays the land
--- (hideaway 4 over a five-card library, hiding the named card), plus a Plains for
--- the {W}, three creatures to attack with, and a second turn so the land that
--- entered tapped (CR 702.75b) has untapped.
+-- ONE board, replayed from alice's beginning of combat: the land hiding the
+-- named card (hideaway 4 over a five-card library), a Plains for the {W}, three
+-- creatures, and a second turn so the land that entered tapped has untapped.
 --
 -- Returns the Windbrisk Heights PLACED on the battlefield (S.noSource where the
--- caller asked for no copier), the land alice PLAYED, and a leg: a change to the
--- combat-ready board, how many lands alice has already played this turn when she
--- activates (CR 305.2a), how many attackers she declares, which land she then
--- activates in her postcombat main phase, and the board that comes back.
+-- caller asked for no copier), the land alice PLAYED, and a leg: a change to
+-- the combat-ready board, how many lands alice has already played this turn
+-- when she activates (CR 305.2a), how many attackers she declares, which land
+-- she then activates in her postcombat main phase, and the board that comes
+-- back.
 attackedHeightsHiding ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->

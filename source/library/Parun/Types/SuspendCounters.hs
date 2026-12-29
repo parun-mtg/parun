@@ -7,13 +7,9 @@ import qualified Numeric.Natural as Natural
 -- | CR 702.62a's N in "Suspend N--[cost]": how many time counters the special
 -- action exiles the card with.
 --
--- TWO ARMS rather than a Natural because on some printings the N and the {X} in
--- the cost beside it are the same letter (Benalish Commander's "Suspend
--- X--{X}{W}{W}"), and CR 107.3d has the player choose that value immediately
--- before paying. CR 107.3i is what makes the two halves one number.
---
--- Tagged on the wire for Parun.Types.Loyalty's reason: a chosen X is a wire value
--- rather than a sentinel number the decoder would have to reserve.
+-- TWO ARMS because on some printings the N and the {X} in the cost beside it
+-- are the same letter (Benalish Commander), which the player chooses
+-- immediately before paying (CR 107.3d, CR 107.3i).
 data SuspendCounters
   = -- | CR 702.62a's printed numeral (Rift Bolt's "Suspend 1--{R}").
     Literal Natural.Natural

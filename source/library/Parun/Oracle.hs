@@ -1,14 +1,12 @@
 {-# LANGUAGE Safe #-}
 
 -- Oracle text a card file can be checked against (#9). Parun.IngestSpec asserts
--- that each pool card 'render' answers for says what its faces'
--- Face.oracleText says, modulo Parun.Oracle.Normalise.normalise.
+-- that each pool card 'render' answers for says what its faces' Face.oracleText
+-- says, modulo Parun.Oracle.Normalise.normalise.
 --
--- Rendering is compositional over the DSL, one module per type family, never
--- a lookup of known cards' wordings: a card that renders back to its Oracle
--- text is one whose DSL says what the card says (#5477). That check sees what
--- a card SAYS, never what it DOES: an ingested flier is right only because
--- Parun.Engine.Keyword's flying is (docs/design.md section 4).
+-- Rendering is compositional over the DSL, never a lookup of known cards'
+-- wordings (#5477). That check sees what a card says, never what it does
+-- (docs/design.md section 4).
 module Parun.Oracle where
 
 import qualified Control.Monad as Monad
@@ -423,16 +421,11 @@ data Kind
     Unread
   deriving (Bounded, Enum, Eq, Ord, Show)
 
--- | A face's abilities, each with its wordings: its keywords, its enchant
--- abilities (CR 702.5a), its characteristic-defining power and toughness
--- (CR 604.3), its static abilities (CR 604) and the replacement effects of
--- its static abilities (CR 614.1), its spell (CR 112), its activated
--- abilities (CR 602), its triggered abilities (CR 603) and its deck limit
--- (CR 100.2a). A face with no rules text has no abilities, which is what a
--- vanilla creature and a basic land print (CR 305.6, CR 207.2a). Whatever
--- else the face holds is one more ability, never rendered: the face with the
--- fields rendered here cleared must be 'Face.Oracle.bare', so a field nothing
--- here renders keeps the card unrendered rather than silently left out.
+-- | A face's abilities, each with its wordings. A face with no rules text has
+-- none. Whatever else the face holds is one more ability, never rendered: the
+-- face with the fields rendered here cleared must be 'Face.Oracle.bare', so a
+-- field nothing here renders keeps the card unrendered rather than silently
+-- left out.
 described :: Face.Face Card.Card -> [Described]
 described face = describedBy (readings face) face
 

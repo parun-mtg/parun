@@ -36,19 +36,12 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Keyword as Keyword
 
--- | This module TIES THE CODEC KNOT that Parun.Codec.Filter's keyword parameter
--- opens, exactly as Parun.Types.Keyword ties the data-type one: 'codec' is
--- defined partly as @Filter.codec codec@ and @Cost.codec codec@, a
--- self-referential top-level binding that Haskell's laziness ties at the
--- value level. 'Parun.JsonSchema.Define.define' ties the same knot at the
--- schema level, by registering "Keyword" before running its body, so the
--- re-entrant calls inside 'Filter.codec' and 'Cost.codec' find it already
--- registered and return a @$ref@ instead of recursing forever.
---
--- 'Keyword.Hexproof' is 'Arm.optionalPayload'\'s first caller: CR 702.11b's
--- bare hexproof has no "value" key at all (@{"type":"Hexproof"}@) where CR
--- 702.11d's "hexproof from [quality]" does, both under the one constructor.
--- 'Keyword.Vanishing' is the same shape for CR 702.63b's sake.
+-- | Ties the codec knot that Parun.Codec.Filter's keyword parameter opens:
+-- 'codec' is defined partly as @Filter.codec codec@ and @Cost.codec codec@, a
+-- self-referential top-level binding that laziness ties.
+-- 'Parun.JsonSchema.Define.define' ties the same knot at the schema level by
+-- registering "Keyword" before running its body, so the re-entrant calls return
+-- a @$ref@ instead of recursing forever.
 codec :: Codec.Codec Keyword.Keyword
 codec =
   Arm.tagged

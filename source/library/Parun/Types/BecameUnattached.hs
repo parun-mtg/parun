@@ -6,19 +6,12 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Recipient as Recipient
 
 -- | CR 701.3d: one Aura, Equipment or Fortification CEASING to be attached to
--- the object or player it was attached to -- rule 701.3d's "becoming unattached
--- [from that object or player]", which covers an unattach instruction
--- (Effect.Unattach), the attachment moving elsewhere, the attachment leaving the
--- battlefield, the host leaving its zone and the host player leaving the game.
--- Recorded by Parun.Engine.Event.Caused.unattach, or, for an attachment leaving the
--- game (CR 800.4a, 730.4a), off Parun.Engine.Event.Leave.leavingUnattachment.
+-- the object or player it was attached to, by whatever route. Recorded by
+-- Parun.Engine.Event.Caused.unattach, or, for an attachment leaving the game
+-- (CR 800.4a, 730.4a), off Parun.Engine.Event.Leave.leavingUnattachment.
 --
--- Not recorded by Parun.Engine.Phasing, which is CR 702.26j: a permanent phasing
--- out keeps its Object.attachedTo, and the rule states outright that becoming
--- unattached does not trigger on phasing. Parun.PhasingSpec holds that fence.
---
--- BecameAttached's mirror, field for field, and a record for that type's reason:
--- the two ends of the same act would still typecheck if a caller swapped them.
+-- Not recorded by Parun.Engine.Phasing (CR 702.26j): becoming unattached does
+-- not trigger on phasing. Parun.PhasingSpec holds that fence.
 data BecameUnattached = MkBecameUnattached
   { -- | The permanent that became unattached -- rule 701.3d's Aura, Equipment or
     -- Fortification. The id it had while it was attached, which is the key its

@@ -8,31 +8,21 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 
 -- | The payload of Parun.Types.Effect's Prohibit arm: CR 101.2's "can't",
--- standing over the objects 'affected' describes for 'duration' (CR 611.2a).
+-- standing over the objects 'affected' describes for 'duration' (CR 611.2a). It
+-- outlives its source, where a printed carrier
+-- (Parun.Types.ActivationProhibition and its siblings) is gathered live off
+-- one.
 --
 -- Hurr Jackal's is @Prohibit Regenerate UntilEndOfTurn (Named (InSlot
--- target))@; Deadlock Trap, Zirda, the Dawnwaker and Wall of Stolen Identity
--- write the other three Named. Bad Wolf Bay's is @Prohibit (EnterFrom Exile)
--- UntilEndOfTurn (Matching IsCard)@, a class of cards in exile. Exhaustion's is @Prohibit (Untap UntapStep)
--- (DuringNextOf UntapStep target) (Matching ...)@.
+-- target))@, and Bad Wolf Bay's @Prohibit (EnterFrom Exile) UntilEndOfTurn
+-- (Matching IsCard)@.
 --
--- Teferi, Timeless Voyager's "they can't phase in" is written BEFORE its PhaseOut:
--- a Named ref reads the battlefield, and they have left it once that has resolved.
--- Nothing happens between the two, so the reversed order is not observable.
+-- Teferi, Timeless Voyager's "they can't phase in" is written BEFORE its
+-- PhaseOut: a Named ref reads the battlefield, which they have left once that
+-- has resolved. The reversed order is not observable.
 --
--- One axis, where Parun.Types.ForbidAttack also carries what the attack is aimed
--- at. Parun.Types.RestrictedCreatures for that type's reason: CR 611.2c makes
--- "creatures and lands target opponent controls don't untap" a class.
---
--- Not a printed carrier (Parun.Types.ActivationProhibition,
--- Parun.Types.CombatRestriction, Parun.Types.UntapRestriction): those are
--- gathered live off a SOURCE on the battlefield, where this outlives its source
--- (CR 611.2a).
---
--- No CR 605.1a kind for Activate: both printings of that sentence ("its
--- activated abilities can't be activated this turn", Deadlock Trap; Dovin
--- Baan's "until your next turn") name every activated ability. No CR 509.1b
--- "unless" gate for Block: no printing of this sentence states one.
+-- No CR 605.1a kind for Activate and no CR 509.1b "unless" gate for Block: no
+-- printing of the sentence states one.
 data Prohibit = MkProhibit
   { what :: Prohibition.Prohibition,
     duration :: Duration.Duration,

@@ -4,34 +4,16 @@ module Parun.Types.ManaRetention where
 
 -- | CR 106.4: whether the player LOSES this mana as a step or phase ends. Rides
 -- one unit of mana (Parun.Types.ManaUnit) and the instruction that added it
--- (Parun.Types.ManaAddition). Shizuko, Caller of Autumn's "until end of turn,
--- they don't lose this mana as steps and phases end" writes the first
--- non-@Ordinary@ arm, and Avatar Roku, Firebender's "until end of combat, you
--- don't lose this mana as steps end" the second -- which is also what CR 702.189a
--- means, so Parun.Engine.Keyword.firebending mints it from the keyword instead.
--- All of those resolve off the stack; Synthetic Lasting Spring is the unprinted
--- case, since no printing puts the clause on an ACTIVATED mana ability
--- (Parun.ManaSpec's group has the census).
+-- (Parun.Types.ManaAddition). Synthetic Lasting Spring is the unprinted case
+-- of the clause on an ACTIVATED mana ability (Parun.ManaSpec's group has the
+-- census).
 --
--- Not a Bool, for Parun.Types.Optionality's reason: each arm says which rule is
--- in play -- CR 514.2's, CR 500.5a's -- where @True@ would say only that
--- something is different, and could not tell the two boundaries apart at all.
+-- Not a Parun.Types.ProductionTag: that is decided from the source's
+-- properties, and retention comes from the effect's wording.
 --
--- Not a Parun.Types.ProductionTag. Parun.Types.ManaUnit's haddock draws that line:
--- a production tag is an observable fact about the production EVENT that
--- Parun.Engine.Production.productionTagsGiven decides from the source's properties,
--- and retention comes from the effect's wording instead. A snow source makes
--- snow mana however the ability is worded; Shizuko's mana is retained because
--- the card says so and for no other reason.
---
--- Not a Parun.Types.Duration, though both non-@Ordinary@ arms have a
--- same-named Duration twin citing the same rule. Duration is the vocabulary of the
--- Parun.Types.Expiry machinery: Parun.Engine.Expiry.arm turns one into an Expiry
--- stamped on a STORED effect, and Parun.Engine.Expiry's sweeps end it there. A
--- retained mana unit is not a stored effect -- it lives in a pool and is read by
--- Parun.Engine.Mana.emptiedManaPools -- so reusing Duration would mean a second
--- consumer that ignores five of its six arms, or a fake continuous effect per
--- unit of mana.
+-- Not a Parun.Types.Duration, whose Parun.Types.Expiry machinery sweeps STORED
+-- effects: a retained mana unit lives in a pool and is read by
+-- Parun.Engine.Mana.emptiedManaPools.
 data ManaRetention
   = -- | CR 500.5: the mana empties with the rest of the pool as the step or
     -- phase ends.

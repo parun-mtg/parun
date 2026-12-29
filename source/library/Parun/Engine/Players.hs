@@ -97,17 +97,13 @@ data Reads = MkReads
   }
 
 -- | What a RESOLUTION reads (CR 608.2): its controller as "you", the slots it
--- filled (CR 608.2b's legal ones), and the controller, owner and acquisition
--- reads the caller supplies -- CR 608.2h's last known information and CR
--- 607.5's linked choices, from a module that sees the projection. CR 801.10:
--- every answer is cut to the controller's 'table', so a player the clause
--- names through an object or a choice --
--- Stuffy Doll's chosen player under another controller -- is not affected
--- from out of range. The scenario
+-- filled (CR 608.2b's legal ones), and the reads the caller supplies from a
+-- module that sees the projection (CR 608.2h, 607.5). CR 801.10: every answer
+-- is cut to the controller's 'table', so a player named through an object or a
+-- choice is not affected from out of range. The scenario
 -- range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage
--- proves it. The range is
--- the caller's @reach@ (Plane.rangePerspective), so CR 801.18's planar source
--- cuts nobody.
+-- proves it. The range is the caller's @reach@ (Plane.rangePerspective), so CR
+-- 801.18's planar source cuts nobody.
 resolution :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe Filter.View) -> (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Reads
 resolution controllerRead ownerRead viewRead acquisitionRead slots reach controller gs =
   let reached = table reach gs
@@ -135,14 +131,11 @@ resolution controllerRead ownerRead viewRead acquisitionRead slots reach control
 table :: Maybe PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 table viewer gs = filter (\pid -> Foldable.all (\you -> Game.inRangeOf you pid gs) viewer) (Game.stillPlaying gs)
 
--- | The players on 'table' standing in this relation to the perspective,
--- judged once through PlayerRelation.holds. Nothing where the relation needs a
--- perspective and there is none.
+-- | The players on 'table' standing in this relation to the perspective.
+-- Nothing where the relation needs a perspective and there is none.
 --
--- "You" names the perspective outright: CR 801.2b keeps a player in their own
--- range, so the range cut has nothing to remove, and CR 800.4i reads a
--- departed player through their last known information rather than dropping
--- them -- Specific's posture.
+-- "You" names the perspective outright, uncut by range (CR 801.2b) and even
+-- once departed (CR 800.4i).
 related :: Maybe PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelation -> Maybe [PlayerId.PlayerId]
 related viewer gs = relatedAmong (table viewer gs) viewer gs
 
@@ -165,12 +158,11 @@ offer :: PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelati
 offer you gs = Maybe.fromMaybe [] . related (Just you) gs
 
 -- | CR 801.5a / 801.5c: the players @you@ may name to MAKE a choice in this
--- relation -- "an opponent chooses", "of an opponent's choice". 'offer' where it
--- holds anyone; otherwise the player in the relation closest to @you@'s left
--- (a seat walk, Game.seatsFrom, which a reversed turn order does not turn
--- round), still in the game. Nobody only where
--- nobody in the game stands in the relation. Not for a player who is the
--- choice's ANSWER ("choose an opponent"), whom @you@ choose and 'offer' cuts.
+-- relation -- "an opponent chooses". 'offer' where it holds anyone; otherwise
+-- the player in the relation closest to @you@'s left (Game.seatsFrom, which a
+-- reversed turn order does not turn round), still in the game. Not for a player
+-- who is the choice's ANSWER ("choose an opponent"), whom @you@ choose and
+-- 'offer' cuts.
 --
 -- The scenario
 -- range-of-influence/cr-801-5c-a-choice-no-opponent-in-range-can-make-goes-to-the-nearest-opponent
@@ -456,20 +448,15 @@ attackedPlayer target = case target of
   AttackTarget.OfPlayer pid -> Just pid
   _ -> Nothing
 
--- | The players among @roster@ whose measure stands in the superlative's
--- comparison to every OTHER roster player's, the caller having cut @roster@ to
--- the superlative's @among@ (Parun.Types.Superlative): with
--- GreaterThan a tie names nobody, with AtLeast it names every tied player. A
--- lone player is vacuously the leader; CR 104.2a has ended such a game.
+-- | The players among @roster@ (already cut to the superlative's @among@) whose
+-- measure stands in the superlative's comparison to every OTHER roster
+-- player's: with GreaterThan a tie names nobody, with AtLeast it names every
+-- tied player.
 --
--- @controllerOf@ is CR 613.1b's projected controller as the asker sees it, so a
--- Mind Control counts the permanent for its new controller (CR 110.1 makes every
--- object on the battlefield a permanent). Counters are read off the player row
--- (CR 122.1), and so is a life total (CR 119.1); a hand is counted off its zone
--- (CR 402.3). A chosen number is @chosen@'s, the source's choices by chooser;
--- a player with none is neither compared nor named. A top card is read off the
--- library as it stands (CR 401.2), an empty library neither compared nor named
--- (Psychic Battle's ruling of 2004-10-04).
+-- @controllerOf@ is CR 613.1b's projected controller as the asker sees it. A
+-- chosen number is @chosen@'s, the source's choices by chooser. A player with
+-- no chosen number, or with an empty library for a top card, is neither
+-- compared nor named (Psychic Battle's ruling of 2004-10-04).
 superlative :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe Filter.View) -> Map.Map PlayerId.PlayerId Natural.Natural -> [PlayerId.PlayerId] -> GameState.GameState -> Superlative.Superlative -> [PlayerId.PlayerId]
 superlative controllerOf' viewOf' chosen roster' gs leading =
   let measureOf pid = case Superlative.measure leading of
@@ -495,12 +482,11 @@ numbersChosen given gs = Maybe.fromMaybe Map.empty (sourceObject given >>= \oid 
 -- activator, the player an ability's relation or reference is judged against
 -- (CR 109.5); `controllerOf` is the caller's projected controller read.
 --
--- A reference is read as zoneOwners reads a stored permission's
--- (Parun.Engine.PlayerEffect): over no bindings, every player still in the
--- game, so a slot-reading arm names nobody and admits nobody -- but for CR
--- 113.7's source slot (Binding.triggerSource), which holds the ability's own
--- source: Merseine's "the controller of the enchanted creature". A grant bakes
--- its reference as it resolves (Parun.Engine.Resolve.Arms.Damage.modifyTarget).
+-- A reference is read over no bindings but CR 113.7's source slot
+-- (Binding.triggerSource), which holds the ability's own source: Merseine's
+-- "the controller of the enchanted creature". Any other slot-reading arm admits
+-- nobody. A grant bakes its reference as it resolves
+-- (Parun.Engine.Resolve.Arms.Damage.modifyTarget).
 activatorPermits :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Activator.Activator -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 activatorPermits controllerOf' activator usual oid pid gs =
   let given =

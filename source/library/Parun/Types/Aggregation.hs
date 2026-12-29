@@ -5,16 +5,11 @@ module Parun.Types.Aggregation where
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.Trait as Trait
 
--- | How a Parun.Types.Count turns its matched set into a number. A real axis,
--- not always "length": CR 208.2a's Tarmogoyf counts the distinct card TYPES
--- among the cards in every graveyard, which is the size of a union.
+-- | How a Parun.Types.Count turns its matched set into a number: not always
+-- "length", since CR 208.2a's Tarmogoyf counts the distinct card types.
 --
--- The `quantity` parameter is here for the same module-cycle reason
--- Parun.Types.Effect's `card` is: Greatest reads a Parun.Types.Quantity off each
--- member, and Quantity already embeds a Count, so a concrete reference here
--- would make Quantity, Count and this module mutually import each other.
--- Parameterizing keeps this module Quantity-free; Parun.Types.Quantity ties the
--- knot by instantiating `Count Quantity`.
+-- Parametric in `quantity` to break a module cycle: Greatest reads a
+-- Parun.Types.Quantity, which already embeds a Count.
 data Aggregation quantity
   = -- | How many members the Filter kept. Named for the SCOPE's candidates
     -- rather than for objects: Parun.Types.Scope.OverPlayers folds over players,
@@ -32,22 +27,13 @@ data Aggregation quantity
   | -- | The most members with different names (CR 201.2b) -- The Necrobloom's
     -- "seven or more lands with different names".
     DistinctNames
-  | -- | The largest value of a per-member quantity -- "the greatest mana value
-    -- among artifacts you control" (Karn, Legacy Reforged). Unlike those above
-    -- it must know WHICH per-object quantity to read, and the payload is the
-    -- existing Quantity that Parun.Engine.Quantity.evaluate already reads against
-    -- one object rather than a narrower stand-in duplicating its arms.
-    --
-    -- The least is this arm between two Arithmetic.Negate (Balance), so it has
-    -- no arm of its own.
+  | -- | The largest value of a per-member quantity: "the greatest mana value
+    -- among artifacts you control" (Karn, Legacy Reforged). The least is this
+    -- arm between two Arithmetic.Negate (Balance).
     Greatest quantity
-  | -- | The SUM of a per-member quantity -- "the total mana value of cards you
-    -- own in exile" (Ashiok, Wicked Manipulator's -7). Greatest's neighbour: the
-    -- same per-member Quantity, folded with (+) rather than max, and for the same
-    -- reason parameterized rather than named concretely.
-    --
-    -- The scenario planeswalker/cr-107-3-202-3-the-7-s-x-is-the-total-mana-value-of-the-cards
-    -- is what proves the three aggregations come apart: two exiled cards of
-    -- unequal mana value read differently under Members, Greatest and this.
+  | -- | The sum of a per-member quantity: "the total mana value of cards you
+    -- own in exile" (Ashiok, Wicked Manipulator's -7). Proved apart from
+    -- Members and Greatest by
+    -- planeswalker/cr-107-3-202-3-the-7-s-x-is-the-total-mana-value-of-the-cards.
     Total quantity
   deriving (Eq, Ord, Show)

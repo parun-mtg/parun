@@ -4,29 +4,18 @@ module Parun.Types.TargetCount where
 
 import qualified Numeric.Natural as Natural
 
--- | CR 601.2c: HOW MANY targets ONE instance of the word "target" takes -- a
--- range, `least` through `most`. The printed phrasings are ranges: "target
--- creature" is 1 to 1, CR 115.6's "up to one target creature" is 0 to 1, "up to
--- two target creatures" is 0 to 2, "one or two target creatures" (Hearts on
--- Fire) is 1 to 2, and "any number of target creatures, planeswalkers, and/or
--- players" (Soulfire Eruption) is 0 to NO printed maximum.
+-- | CR 601.2c: how many targets one instance of the word "target" takes,
+-- `least` through `most`. "Target creature" is 1 to 1, CR 115.6's "up to one
+-- target creature" 0 to 1, and "any number of target creatures" 0 to no
+-- maximum.
 --
--- A RANGE and not a sum of those phrasings, because CR 601.2c states the rule
--- that way: "if the spell has a variable number of targets, the player announces
--- how many targets they will choose", and the number announced must be one the
--- printed words allow. `least == most` is that rule's "in some cases, the number
--- of targets will be defined by the spell's text" -- nothing to announce.
---
--- `most` is a Maybe because "any number" names no maximum at all. The BOARD is
--- then the only ceiling -- a caster cannot announce more targets than there are
--- legal recipients to choose (CR 601.2c) -- so every reader of `most` asks
--- `ceilingOn` with the candidate count rather than reading the field.
+-- `most` is a Maybe because "any number" names no maximum. The board is then
+-- the only ceiling, so every reader of `most` asks `ceilingOn` with the
+-- candidate count rather than reading the field.
 --
 -- `least <= most` and `1 <= most` are invariants nothing in this module
--- maintains: a slot is card DATA, so Parun.Codec.TargetCount rejects a range that
--- breaks either. Neither is a safety property -- an impossible range makes a mode
--- unfillable rather than making anything crash. An unbounded `most` satisfies
--- both by construction.
+-- maintains: Parun.Codec.TargetCount rejects a range that breaks either. An
+-- impossible range makes a mode unfillable rather than making anything crash.
 data TargetCount = MkTargetCount
   { least :: Natural.Natural,
     most :: Maybe Natural.Natural

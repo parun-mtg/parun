@@ -26,13 +26,11 @@ isLoyaltyCost :: Cost.Cost Keyword.Type.Keyword -> Bool
 isLoyaltyCost cost = Foldable.any isLoyaltyComponent (Cost.components cost)
 
 -- The same question in the shape a cost adjustment asks it
--- (Parun.Types.ActivationCriteria.whichLoyalty, Parun.Types.LoyaltyKind).
+-- (Parun.Types.ActivationCriteria.whichLoyalty).
 --
 -- Asked of the PRINTED cost, never of the total: Carth the Lion's own addition
 -- is a loyalty component, so a reading taken after CR 601.2f folded the
--- adjustments in would make every ability it touched a loyalty ability and tax
--- itself into applying. Parun.Engine.Activatable.loyaltyOk reads CR 606.3 off the
--- printed cost for that reason too.
+-- adjustments in would make every ability it touched a loyalty ability.
 loyaltyKindOf :: Cost.Cost Keyword.Type.Keyword -> LoyaltyKind.LoyaltyKind
 loyaltyKindOf cost = if isLoyaltyCost cost then LoyaltyKind.LoyaltyAbility else LoyaltyKind.NonLoyaltyAbility
 

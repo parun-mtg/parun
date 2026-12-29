@@ -35,14 +35,10 @@ noNamesJson =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Transformed" $ do
-  -- CR 701.27a, with CR 701.27f's characteristics: the whole projection of the
-  -- permanent as it stood the instant the turn finished, Parun.Codec.Moved's
-  -- shape over the same sample.
-  --
-  -- And with CR 603.10's other two axes beside it, which CR 109.3 keeps out of a
-  -- ProjectedCharacteristics: who controlled the permanent, and what was attached
-  -- to it. Both carry non-default values here, so the round trip is over a
-  -- written pair rather than over the omission the case below asserts.
+  -- CR 701.27a / 701.27f: the whole projection as the turn finished, with who
+  -- controlled the permanent and what was attached to it (CR 603.10) beside
+  -- it. Both carry non-default values, so the round trip is over a written
+  -- pair rather than the omission the case below asserts.
   Spec.it s "MkTransformed carries the sampled characteristics" $
     CommonSpec.assertCodec
       s

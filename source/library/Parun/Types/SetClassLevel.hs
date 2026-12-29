@@ -5,16 +5,12 @@ module Parun.Types.SetClassLevel where
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.SlotName as SlotName
 
--- | CR 717.2a's first half: "[Cost]: This Class's level becomes N."
+-- | CR 717.2a's first half: "[Cost]: This Class's level becomes N." A
+-- designation (CR 717.2b), so this marks the slot's object rather than creating
+-- a CR 613 modification.
 --
--- Parun.Types.Designate's shape, and for its reason -- CR 717.2b makes a level a
--- designation, so this writes a mark on the slot's object rather than creating a
--- CR 613 modification. It differs only in carrying a number where that carries a
--- Parun.Types.Designation.
---
--- BECOMES rather than increments: rule 717.2a states an absolute, and the "only
--- if this Class is level N-1" half of the same sentence is an
--- ActivationRestriction.OnlyIf on the bar rather than anything this effect checks.
+-- BECOMES rather than increments; the "only if this Class is level N-1" half is
+-- an ActivationRestriction.OnlyIf on the bar, not checked here.
 data SetClassLevel = MkSetClassLevel
   { level :: ClassLevel.ClassLevel,
     slot :: SlotName.SlotName

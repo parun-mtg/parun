@@ -55,13 +55,11 @@ import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 
 -- | CR 603.2: the pattern that fires a triggered ability. Only
--- Parun.Engine.Event.Core may case on it for RULES purposes; Parun.Codec also cases on
--- every constructor, but only as the JSON data boundary.
+-- Parun.Engine.Event.Core may case on it for RULES purposes.
 --
--- Two shapes recur. A Self- condition compares ids, so it reads none of the
--- subject's characteristics and never needs CR 608.2h last known information. A
--- filtered condition reads them, and so does. That is why several rules have a
--- constructor of each shape rather than one written as `Filter.IsSource`.
+-- A Self- condition compares ids, so it never needs CR 608.2h last known
+-- information. A filtered condition reads the subject's characteristics, and so
+-- does.
 data TriggerCondition
   = -- | CR 603.6a: a permanent enters the battlefield.
     Enters EntersTrigger.EntersTrigger
@@ -112,19 +110,12 @@ data TriggerCondition
   | -- | CR 508.3: a trigger on attackers being declared, as a function of
     -- Parun.Types.AttackTrigger's arity and fields.
     Attacks AttackTrigger.AttackTrigger
-  | -- | CR 509.3: "whenever [a creature] blocks" or "becomes blocked", in each of
-    -- CR 509.3a-e's counts.
-    --
-    -- Each producer of those rules reaches it: CR 509.1's declaration, an effect
-    -- that causes a creature to block (Parun.Engine.Combat.switchBlockers,
-    -- General Jarkeld; Combat.exchangeBlocks, Sorrow's Path; Combat.blockAttacker,
-    -- False Orders), Effect.BecomesBlocked
-    -- (Curtain of Light) and a creature put onto the battlefield blocking (CR
-    -- 509.4; Flash Foliage, Aetherplasm). The data/scenarios/combat-cost Jarkeld
-    -- scenarios, the cr-509-3d scenarios there,
-    -- Parun.KeywordTriggerSpec's SelfBlocksOneOrMore and
-    -- CreatureBecomesBlockedByAtLeast groups, data/scenarios/false-orders/ and
-    -- data/scenarios/keyword-trigger/ are the proof.
+  | -- | CR 509.3: "whenever [a creature] blocks" or "becomes blocked", in each
+    -- of CR 509.3a-e's counts. Every producer reaches it: CR 509.1's
+    -- declaration, an effect that causes a creature to block or become blocked,
+    -- and a creature put onto the battlefield blocking (CR 509.4).
+    -- data/scenarios/combat-cost, data/scenarios/false-orders and
+    -- data/scenarios/keyword-trigger prove it.
     Blocks BlockTrigger.BlockTrigger
   | -- | CR 603.6c: a permanent leaves the battlefield, a CR 603.10a look-back.
     Leaves LeavesTrigger.LeavesTrigger
@@ -143,17 +134,12 @@ data TriggerCondition
     -- (Caged Sun).
     AbilityAddsMana AbilityAddsMana.AbilityAddsMana
   | -- | CR 605.1b's first alternative, self-scoped: "whenever a mana ability of
-    -- this creature resolves" (Tyvar the Bellicose), against
-    -- GameEvent.ManaAbilityResolved, with the mana the activation produced bound
-    -- under Parun.Engine.Binding.eventAmount.
+    -- this creature resolves" (Tyvar the Bellicose), with the mana the
+    -- activation produced bound under Parun.Engine.Binding.eventAmount.
     --
-    -- RESOLUTION and not that rule's other half, a mana ability being ACTIVATED:
-    -- every printing of the activation form states the negative instead
-    -- (Rings of Brighthearth's "if it isn't a mana ability"), so nothing reads
-    -- the moment between CR 605.3b's activation and the resolution it says
-    -- follows immediately -- Scryfall o:/[Ww]henever.*mana abilit/, 2026-09-13,
-    -- no hit of the positive shape. A card printing one would want a second arm
-    -- here and a second event, not a widening of this one.
+    -- RESOLUTION and not that rule's other half, a mana ability being ACTIVATED
+    -- (CR 605.3b), which no card prints and which would need its own arm and
+    -- event.
     SelfManaAbilityResolves
   | -- | CR 701.6a: a spell or ability was countered, by a spell or ability a
     -- related player controlled -- "a spell or ability you control counters a
@@ -240,16 +226,14 @@ data TriggerCondition
     -- under the exploited creature's toughness" proves the exploited creature's
     -- slot is readable.
     Exploits ExploitTrigger.ExploitTrigger
-  | -- | CR 702.122b / 702.122e / 702.171c: the bearer crewed a Vehicle (Gearshift
-    -- Ace) or saddled a Mount (Canyon Vaulter), or, as a Vehicle, became crewed
-    -- (Mobilizer Mech).
+  | -- | CR 702.122b / 702.122e / 702.171c: the bearer crewed a Vehicle
+    -- (Gearshift Ace) or saddled a Mount (Canyon Vaulter), or, as a Vehicle,
+    -- became crewed (Mobilizer Mech).
     --
-    -- Rule 702.122e's last sentence is read off Parun.Engine.Binding.crewers,
-    -- which Parun.Engine.Event.Binding stamps for every Vehicle match: an
-    -- intervening "if" counts that slot rather than the board, so it means only
-    -- the creatures that paid the cost of the activation that caused the
-    -- trigger. data/scenarios/crew's "CR 702.122e a second crewing this turn does not
-    -- trigger it again" and "crewed by exactly two" are what prove it.
+    -- An intervening "if" counts Parun.Engine.Binding.crewers rather than the
+    -- board, so it means only the creatures that paid for the activation that
+    -- caused the trigger (CR 702.122e). data/scenarios/crew's "CR 702.122e a
+    -- second crewing this turn does not trigger it again" proves it.
     Crews CrewRole.CrewRole
   | -- | CR 603.10a: "whenever an opponent sacrifices an artifact" (Vengeful
     -- Tracker) or "whenever you sacrifice one or more Foods" (Camellia, the
@@ -339,15 +323,15 @@ data TriggerCondition
     -- made or broken (Bramble Elemental, Enormous Energy Blade, Grafted Wargear).
     AttachmentChanges AttachmentTrigger.AttachmentTrigger
   | -- | CR 603.12's reflexive triggered ability: "when you do" (The Fugitive
-    -- Doctor). Nullary, and it matches no GameEvent -- the arm runs only when
-    -- the action it hangs off actually happened, CR 701.28f's ignored convert
-    -- being the one that does not (Parun.Engine.Resolve.Common.applyClauseEffects), so
-    -- Parun.Engine.Event.Trigger.delayedPending fires it once at the next gather.
+    -- Doctor). It matches no GameEvent: the arm runs only when the action it
+    -- hangs off actually happened
+    -- (Parun.Engine.Resolve.Common.applyClauseEffects), so
+    -- Parun.Engine.Event.Trigger.delayedPending fires it once at the next
+    -- gather.
     --
-    -- CR 603.12a's "once for each of those times" is one arm per occurrence:
-    -- the arm sits in a loop over them, Nihiloor's per opponent and Etched
-    -- Slith's per counter placed (ruling 2024-06-07), which the scenarios
-    -- named under-doubling-season prove.
+    -- CR 603.12a's "once for each of those times" is one arm per occurrence, in
+    -- a loop over them; the scenarios named under-doubling-season prove Etched
+    -- Slith's.
     Reflexive
   | -- | CR 603.2: "whenever [a permanent] <acts>" (Renegade Krasis, Wildgrowth
     -- Walker), the actor being the bearer itself or one the Filter admits, per

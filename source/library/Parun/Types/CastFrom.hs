@@ -6,17 +6,13 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | The payload of Parun.Types.Quantity's WasCastFrom arm: WHO cast the spell (CR
--- 601.2a) and WHICH zone it was cast out of (CR 400.1), or any at all.
---
--- TWO references and not three. The rule distinguishes three roles -- the
--- caster, the owner of the zone's copy and the owner of the card -- but CR 400.3
--- puts a card only in its OWNER's library, hand or graveyard, so for every
--- per-player zone the last two are one question, and CR 400.1's shared zones
--- have no per-player copy for either to name. The printed clauses constrain the
--- two halves independently and in opposite directions: Breathless Knight's "you
--- cast it from a graveyard" is @Relative You@ over @Relative AnyPlayer@'s graveyards,
--- Fblthp, the Lost's "was cast from your library" is @Relative AnyPlayer@ over your own.
+-- | The payload of Parun.Types.Quantity's WasCastFrom arm: WHO cast the spell
+-- (CR 601.2a) and WHICH zone it was cast out of (CR 400.1), or any at all.
+-- Printed clauses constrain the two independently: Breathless Knight's "you
+-- cast it from a graveyard" is @Relative You@ over @Relative AnyPlayer@'s
+-- graveyards, Fblthp, the Lost's "was cast from your library" is @Relative
+-- AnyPlayer@ over your own. The zone's owner is the card's owner too (CR
+-- 400.3).
 data CastFrom = MkCastFrom
   { caster :: PlayerRef.PlayerRef,
     -- | Nothing is CR 603.4's bare "if you cast it": cast from anywhere, outside

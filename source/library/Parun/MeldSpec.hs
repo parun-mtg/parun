@@ -3,19 +3,14 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers CR 713.1's meld cards: Parun.Types.Layout's Meld arm and the
--- Parun.Engine.Card functions that read it. A meld card carries its front face
--- alone (CR 713.1b), so what this spec pins first is that the front face plays
--- exactly as a one-faced card's does -- the mana ability and the targeted grant
--- printed on Hanweir Battlements, reached through Parun.Engine.Cost.tapForMana
--- and Parun.Engine.Activate.activateAbility. Then the melding ability itself --
--- Parun.Types.Effect's Meld opcode, Parun.Engine.Event.Meld.meld and the CR 608.2d
--- choice its exile makes -- driven through the printed card.
+-- Covers CR 713.1's meld cards: Parun.Types.Layout's Meld arm, the
+-- Parun.Engine.Card functions that read it, a front face playing exactly as a
+-- one-faced card's does (CR 713.1b), and the melding ability itself, driven
+-- through the printed card.
 --
--- Hanweir Battlements and Hanweir Garrison are the pair most cases use, and the
--- Battlements is the half CR 713.1a puts the melding ability on. Graf Rats and
--- Midnight Scavengers are the second pair, which CR 701.42b's pair membership
--- needs.
+-- Hanweir Battlements, which has the melding ability (CR 713.1a), and Hanweir
+-- Garrison are the pair most cases use. Graf Rats and Midnight Scavengers are
+-- the second pair, which CR 701.42b's pair membership needs.
 module Parun.MeldSpec where
 
 import qualified Control.Monad as Monad
@@ -86,17 +81,15 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- CR 605.3a's mana window opens before the rest of the cost is paid, and it
--- offers Hanweir Battlements itself -- a land whose own "{T}: Add {C}" is on the
--- same permanent whose {T} the ability being paid still needs. A payer who takes
--- it can no longer pay that {T} (CR 107.5) and loses the whole activation, which
--- data/scenarios/cost's "CR 107.5 tapping the source for mana loses its own {T}" pins.
--- So every board here answers with the first offer that is NOT that permanent,
--- named by identity rather than by index, and with nothing at all when it is the
--- only offer -- which fails the payment loudly rather than repairing it.
+-- CR 605.3a's mana window offers Hanweir Battlements itself, and a payer who
+-- takes it can no longer pay the ability's own {T} (CR 107.5), which
+-- data/scenarios/cost's "CR 107.5 tapping the source for mana loses its own
+-- {T}" pins. So every board here answers with the first offer that is NOT that
+-- permanent, and with nothing when it is the only offer, which fails the
+-- payment loudly.
 --
--- Wraps an inner answerer rather than replacing one, so each case keeps whatever
--- it decided about its other prompts.
+-- Wraps an inner answerer rather than replacing one, so each case keeps
+-- whatever it decided about its other prompts.
 sparing :: ObjectId.ObjectId -> (forall a. Prompt.Prompt a -> a) -> Prompt.Prompt r -> r
 sparing oid inner p = case p of
   Prompt.ChooseManaSource _ _ _ candidates _ -> Foldable.find (/= oid) (NonEmpty.toList candidates)
@@ -144,15 +137,15 @@ spec s registry = Spec.describe s "Meld" $ do
     Spec.assertEqWith s "the Battlements is still the only permanent" (Set.toList (GameState.battlefield after)) [bId]
 
   -- CR 701.42a / CR 713.6: the two cards leave exile as ONE event, which names
-  -- both. Synthetic Exile Tally ("Whenever one or more cards leave exile, you gain
-  -- 1 life for each of them.") is the reader, no printing firing on a card
-  -- leaving exile; it carries no filter, so CR 603.10's reach cannot bite.
+  -- both. Synthetic Exile Tally ("Whenever one or more cards leave exile, you
+  -- gain 1 life for each of them.") is the reader, no printing firing on a card
+  -- leaving exile.
   --
   -- THE DISCRIMINATION is alice's life: 22 when the meld's entry names both
-  -- departures, 21 when it names the first card alone. A per-card reading firing
-  -- twice at 1 each also reaches 22, which the trigger count tells apart; that
-  -- count being 1 and not 3 also shows the two battlefield-to-exile moves before
-  -- the meld never fire an exile-departure condition.
+  -- departures, 21 when it names the first card alone. A per-card reading
+  -- firing twice at 1 each also reaches 22, which the trigger count tells
+  -- apart; that count being 1 and not 3 also shows the two battlefield-to-exile
+  -- moves before the meld never fire an exile-departure condition.
   Spec.it s "CR 701.42a a one-or-more-cards-leave-exile trigger counts both melded cards" $ do
     battlements <- S.printingOf s registry "Hanweir Battlements"
     garrison <- S.printingOf s registry "Hanweir Garrison"
@@ -196,17 +189,12 @@ spec s registry = Spec.describe s "Meld" $ do
           (fmap (Event.eventBindings resolved Nothing Map.empty bId S.alice creatures . GameEvent.Moved) entries)
           [Map.fromList [(Binding.eventAmount, Binding.toAmount 1), (Binding.departedPermanent, Binding.toObjects (Seq.fromList exiledGarrison))]]
       abilities -> Spec.assertFailure s ("expected three activated abilities on Hanweir Battlements, got " <> show (Foldable.length abilities))
-  -- CR 608.2f: "some spells and abilities include actions taken on multiple
-  -- players and/or objects. In most cases, each such action is processed
-  -- simultaneously." The printed "exile them" is one such action over two
-  -- permanents, so the two departures share ONE Parun.Types.EventGroup -- which is
-  -- what CR 603.2c's batch conditions and CR 603.10a's look-back read, and what
-  -- two separate move instructions could not produce however they were ordered.
+  -- CR 608.2f: the printed "exile them" is one action over two permanents, so
+  -- the two departures share ONE Parun.Types.EventGroup, which CR 603.2c's
+  -- batch conditions and CR 603.10a's look-back read.
   --
-  -- The board is the melding case above's, and the LOG is what the batch is read
-  -- off: of the batch arms Parun.Types.TriggerCondition has over a DEPARTURE,
-  -- A OneOrMore Leaves takes no exile, and no card in
-  -- data/cards/ spells a batch LeavesZone out of the battlefield.
+  -- The LOG is what the batch is read off, no card in data/cards/ having a
+  -- batch condition that sees this departure.
   Spec.it s "CR 608.2f the pair leaves the battlefield in one event" $ do
     battlements <- S.printingOf s registry "Hanweir Battlements"
     garrison <- S.printingOf s registry "Hanweir Garrison"
@@ -246,18 +234,11 @@ spec s registry = Spec.describe s "Meld" $ do
         Spec.assertEqWith s "and the pair still melds into Hanweir, the Writhing Township" (S.countOnBattlefieldByName townshipName S.alice after) 1
       abilities -> Spec.assertFailure s ("expected three activated abilities on Hanweir Battlements, got " <> show (Foldable.length abilities))
 
-  -- CR 713.1c asked of the OBJECT rather than of a card, which is the whole of
-  -- the rule: the melded permanent's own card is the interned combined face (CR
-  -- 713.5c), and nothing about that card says what pair it came from. So the
-  -- board is the opcode-level meld with a DOUBLE-FACED card standing in for the
-  -- combined face -- Parun.Engine.Card.turnedOver would turn a Thraben Gargoyle
-  -- over on sight -- and the only thing refusing is the two cards representing
-  -- the permanent.
-  --
-  -- The stand-in is the same liberty the opcode cases above take (the combined
-  -- face is card DATA the opcode carries); no printed meld pair combines into a
-  -- double-faced card, so this is the board that makes the rule readable rather
-  -- than a board Magic can reach.
+  -- CR 713.1c asked of the OBJECT: a melded permanent's card is the interned
+  -- combined face (CR 713.5c), which says nothing about the pair it came from.
+  -- So a DOUBLE-FACED card, Thraben Gargoyle, stands in for the combined face,
+  -- and the only thing refusing is the two cards representing the permanent. No
+  -- printed meld pair combines into one, so Magic cannot reach this board.
   Spec.it s "CR 713.1c a melded permanent refuses the turn its own card would allow" $ do
     battlements <- S.printingOf s registry "Hanweir Battlements"
     garrison <- S.printingOf s registry "Hanweir Garrison"
@@ -283,25 +264,17 @@ spec s registry = Spec.describe s "Meld" $ do
         Spec.assertEqWith s "CR 701.28a while an ordinary Thraben Gargoyle converts" (Projection.namesOf loneId (converting [loneId] alone)) (Set.singleton (CardName.MkCardName (Text.pack "Stonewing Antagonizer")))
       other -> Spec.assertFailure s ("expected exactly one permanent, got " <> show (Foldable.length other))
 
-  -- CR 701.27h's second exclusion where nothing else answers: a melded permanent
-  -- that is BACK FACE UP. Daybound's first static ability (CR 702.145b: "if it
-  -- is night and this permanent is represented by a double-faced card, it enters
-  -- transformed") is the one entry rewrite that writes Object.face -- CR 616.1d
-  -- ranks it, and it is not CR 701.27j, which governs only a resolving
-  -- double-faced spell. CR 616.1
-  -- runs over a melded permanent like any other entry -- so a combined face
-  -- printing daybound enters with its back face up, `Game.isFrontFaceUp` answers
-  -- False, and the cards representing it are the only thing left excluding it.
-  -- That is the rule's own "even if it has components that are back face up",
-  -- reached from the other side.
+  -- CR 701.27h's second exclusion where nothing else answers: a melded
+  -- permanent that is BACK FACE UP. Daybound (CR 702.145b) is the entry rewrite
+  -- that writes Object.face, so a combined face printing it enters with its
+  -- back face up at night, and the cards representing it are the only thing
+  -- left excluding it.
   --
-  -- The combined face is Tovolar, Dire Overlord // Tovolar, the Midnight Scourge,
-  -- the same stand-in liberty the CR 713.1c case takes: no printed meld pair
-  -- combines into a daybound double-faced card, and the opcode carries the
-  -- combined face as card data. The Thraben Gargoyle beside it is turned over by
-  -- an ordinary instruction and IS a transformed permanent, so the Connoisseur's
-  -- power separates a tally that counts the melded permanent (2) from the rule's
-  -- answer (1).
+  -- The combined face is Tovolar, Dire Overlord // Tovolar, the Midnight
+  -- Scourge, a stand-in as in the CR 713.1c case. The Thraben Gargoyle beside
+  -- it is turned over by an ordinary instruction and IS a transformed
+  -- permanent, so the Connoisseur's power separates a tally that counts the
+  -- melded permanent (2) from the rule's answer (1).
   Spec.it s "CR 701.27h a melded permanent that entered with its back face up is still not one" $ do
     battlements <- S.printingOf s registry "Hanweir Battlements"
     garrison <- S.printingOf s registry "Hanweir Garrison"

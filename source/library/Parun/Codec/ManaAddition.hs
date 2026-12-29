@@ -22,33 +22,12 @@ import qualified Parun.Types.Quantity as Quantity
 defaultPlayer :: PlayerRef.PlayerRef
 defaultPlayer = PlayerRef.Relative PlayerRelation.You
 
--- | A bare object keyed by the record's field names, Parun.Codec.PlayerCounters'
--- shape.
+-- | A bare object keyed by the record's field names.
 --
--- @player@ is DEFAULTED rather than required, and the default is the rule's own
--- reading: CR 106.3 has a mana effect instruct "a player" to add, and a card that
--- names nobody means CR 109.5's "you". Nearly every printing in the pool leaves
--- it out, so requiring it would make every card restate a rule.
---
--- @retention@ is DEFAULTED the same way and for the same reason: CR 106.4's
--- default is that the player loses the mana as the step ends, so a card that
--- says nothing means Ordinary. Shizuko, Caller of Autumn's "until end of turn,
--- they don't lose this mana" and Avatar Roku, Firebender's "until end of combat"
--- are the printings in the pool that write the key; CR 702.189a's firebending
--- means the same thing and writes no key at all, being minted from the keyword.
---
--- @count@ is DEFAULTED to @Literal 1@: an instruction adds one mana unless the
--- card says otherwise, which Stadium Vendors' "two mana of any one color they
--- choose" and Loot, the Pathfinder's "three mana of any one color" do. A whole
--- Quantity and not a number, so Cabal Coffers' "for each Swamp you control" has
--- a spelling too.
---
--- @restriction@ and @rider@ are CR 106.6's two shapes, each DEFAULTED to
--- Nothing: almost every printing says neither, and the two are independent --
--- Mishra's Workshop writes only the first key, Boseiju, Who Shelters All only
--- the second, Delighted Halfling both. @whenSpent@, the third shape, defaults the
--- same way; Pyromancer's Goggles writes it. @choosesColor@ defaults to False;
--- Foraging Wickermaw writes it.
+-- Each optional key's default is what a card saying nothing means: @player@ is
+-- CR 109.5's "you", @retention@ is Ordinary (CR 106.4), @count@ is @Literal 1@,
+-- @restriction@, @rider@ and @whenSpent@ (CR 106.6's three shapes, independent
+-- of one another) are Nothing, and @choosesColor@ is False.
 codec :: Codec.Codec ManaAddition.ManaAddition
 codec =
   Fields.object $

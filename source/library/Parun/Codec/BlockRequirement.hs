@@ -13,16 +13,10 @@ import qualified Parun.Types.BlockRequirement as BlockRequirement
 import qualified Parun.Types.RequiredBlockers as RequiredBlockers
 import qualified Parun.Types.RequirementArity as RequirementArity
 
--- | Both of CR 509.1c's axes default to absent, which is "unrestricted on that
--- axis" -- so Lure's `attacker` alone and Razorgrass Screen's `subject` alone are
--- each a whole requirement, and neither card writes the other key. "while" is a
--- third optional field, spelled exactly as Parun.Codec.AttackRequirement and
--- Parun.Codec.BlockPermission spell the same clause (CR 611.3a) and as
--- Parun.Codec.CombatRestriction spells its opposite, "unless". "arity" is a
--- fourth, defaulting to CR 509.1c's own counting -- one requirement per creature
--- -- so only a card meaning the group reading writes it. "blockers" is a fifth,
--- defaulting to one or more, so only another count writes it (Nacatl War-Pride,
--- Gorm the Great).
+-- | Every key is optional. "attacker" and "subject", CR 509.1c's axes, default
+-- to unrestricted on that axis; "while" is CR 611.3a's clause, the opposite of
+-- Parun.Codec.CombatRestriction's "unless"; "arity" defaults to CR 509.1c's own
+-- counting, one requirement per creature; and "blockers" to one or more.
 codec :: Codec.Codec BlockRequirement.BlockRequirement
 codec =
   Fields.object $

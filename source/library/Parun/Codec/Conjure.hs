@@ -16,25 +16,17 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | The card codec is a PARAMETER, Parun.Codec.Create's posture: this arm is
--- where card data nests inside card data, and Parun.Codec.Card is what ties the
--- knot.
+-- | The card codec is a PARAMETER: card data nests inside card data here, and
+-- Parun.Codec.Card ties the knot.
 --
--- One required "cards" key rather than a "card" and an optional "spellbook"
--- beside it, Parun.Types.Conjure's reason: a card the sentence names outright is
--- the one-candidate list, so the two shapes are one key and no card file can
--- write both or neither. A duplicate is a THIRD shape under the same key rather
--- than a key of its own, Parun.Types.ConjureCards's reason: no printing says both
--- and none says neither.
+-- One required "cards" key: a card the sentence names outright is the
+-- one-candidate list, and a duplicate is a third shape under it, so no card
+-- file can write two shapes or none.
 --
--- The count is ELIDED at one, Parun.Codec.CreateCopy's posture rather than
--- Parun.Codec.Create's required key: "conjure a card named Ornithopter" prints no
--- number, so a card writing @1@ would be spelling out something the sentence
--- does not say. The selection is elided the same way and for the same reason:
--- a card naming its card outright asks neither question, and a draft is elided
--- off as the rarer reading. The destination has no
--- default to elide to -- every conjuring card states where the card goes. The
--- conjurer is elided at CR 109.5's "you", Parun.Codec.Create's creator.
+-- The count is ELIDED at one: "conjure a card named Ornithopter" prints no
+-- number. The selection is elided too, a card naming its card outright asking
+-- neither question, and the conjurer at CR 109.5's "you". The destination has
+-- no default: every conjuring card states it.
 codec :: (Typeable.Typeable card) => Codec.Codec card -> Codec.Codec (Conjure.Conjure card)
 codec cardCodec =
   Fields.object $

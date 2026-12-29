@@ -7,17 +7,10 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.ManaCost as ManaCost
 
--- | 'Common.wrapper', not 'Common.scalar': the latter takes a bare
--- 'Schema.Schema' rather than a 'Define.SchemaM', so it cannot express a schema
--- built from another codec's (recursive) 'Codec.schema'. Either way this stays
--- NAMED: 'ManaCost' is a domain type a card author sees named in the schema
--- ("mana" in @Parun.Codec.Cost@) and should be able to look up, same as
--- 'PlayerId' gets a $defs entry despite wrapping a bare 'Natural.Natural'. The
--- distinction is named-domain-type vs. structural-wrapper, never what the type
--- wraps -- a bare 'Maybe' or array inlines (e.g. 'Common.list' itself), while a
--- domain type wrapping the exact same shape (this one) gets a $defs entry.
--- 'ManaSymbol''s $defs entry documents the ELEMENT; this one documents the
--- COLLECTION, so the two are not redundant with each other.
+-- | 'Common.wrapper', not 'Common.scalar', whose bare 'Schema.Schema' cannot
+-- express a schema built from another codec's. Named, with its own $defs entry,
+-- because a card author sees 'ManaCost' in the schema; 'ManaSymbol''s entry
+-- documents the ELEMENT and this one the COLLECTION.
 codec :: Codec.Codec ManaCost.ManaCost
 codec =
   Common.wrapper

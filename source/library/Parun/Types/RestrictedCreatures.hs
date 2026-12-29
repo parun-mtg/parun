@@ -5,17 +5,14 @@ module Parun.Types.RestrictedCreatures where
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
--- | Which objects a resolution-generated rules-modifying effect covers
--- (Parun.Types.ForbidAttack, Parun.Types.RequireAttack, Parun.Types.RequireBlock
--- and Parun.Types.Prohibit, and the rows they store). Creatures for every combat
--- carrier; Exhaustion's prohibition reaches lands too. The two arms are
--- CR 611.2c's two readings of a resolving continuous effect: the objects it
--- named when it began, and a class it re-reads thereafter.
+-- | Which objects a resolution-generated rules-modifying effect covers, by CR
+-- 611.2c's two readings: the objects it named when it began, and a class it
+-- re-reads thereafter. Creatures for every combat carrier; Exhaustion's
+-- prohibition reaches lands too.
 --
--- PARAMETRIC in what the first arm names, Parun.Types.AffectedPlayers' shape: a
--- card writes @RestrictedCreatures ObjectRef@ and the store holds
--- @RestrictedCreatures ObjectId@, the ref having been read once as the effect
--- began (CR 601.2c's slot is gone once the resolution is over).
+-- PARAMETRIC in what the first arm names: a card writes @RestrictedCreatures
+-- ObjectRef@ and the store holds @RestrictedCreatures ObjectId@, the ref having
+-- been read once as the effect began.
 data RestrictedCreatures named
   = -- | The permanents a ref names, read once at resolution -- Netter en-Dal's
     -- "target creature". A fixed object, not a class: CR 400.7 makes the same

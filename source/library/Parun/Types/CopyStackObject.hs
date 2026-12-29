@@ -10,25 +10,13 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's CopyStackObject arm: CR 707.10's "put a copy of
--- it onto the stack". Twincast's "copy target instant or sorcery spell" is
--- @ref = InSlot spell@, @targets = ChosenByController@; Lithoform Engine's "copy target
--- activated or triggered ability you control" is the same payload over a slot
--- whose pool is Parun.Types.Pool's Abilities.
+-- | The payload of Parun.Types.Effect's CopyStackObject arm: CR 707.10's "put a
+-- copy of it onto the stack" (Twincast, Lithoform Engine). ONE opcode for a
+-- spell and both kinds of ability, the executor reading which off the object's
+-- Source.
 --
--- ONE opcode for all three of CR 707.10's nouns, and not three: the rule states
--- one act, and which noun the named object is is a CLASSIFICATION the executor
--- reads off the object's Source (Parun.Engine.Resolve's copyOnStackOf), never a
--- choice the card makes.
---
--- An ObjectRef rather than a bare SlotName, for the reason
--- Parun.Types.CreateCopy's comment gives: a swept "copy each ..." needs no new
--- shape, and CR 702.40a's storm copies its own spell, which no slot names.
---
--- `targets` is CR 707.10's own clause and not an inference from the copy: a
--- copy carries the original's targets (CR 707.10) unless the effect says
--- otherwise, and Twincast, Fork and Reverberate all print the sentence
--- separately from the copy instruction.
+-- `targets` is stated by the card: a copy carries the original's targets (CR
+-- 707.10) unless the effect says otherwise.
 data CopyStackObject ability = MkCopyStackObject
   { ref :: ObjectRef.ObjectRef,
     targets :: CopyTargets.CopyTargets,
@@ -48,18 +36,14 @@ data CopyStackObject ability = MkCopyStackObject
     -- "CR 707.10 the Charlatan's copy is bob's, and bob chooses its new target"
     -- proves it.
     copier :: PlayerRef.PlayerRef,
-    -- | CR 707.9's "except ..." clause, empty for a copy effect that states none.
-    -- The SAME list EntryRewrite.AsCopy's clauses, Parun.Types.BecomeCopy and
-    -- Parun.Types.CreateCopy carry, applied by the same fold
-    -- (Parun.Engine.Replacement.applyCopyExceptions) into the copiable snapshot
-    -- the executor stamps on the copy -- Double Major's "except it isn't
-    -- legendary if the spell is legendary", which CR 707.9f reads as "any other
-    -- exceptions that effect includes" of this one effect.
+    -- | CR 707.9's "except ..." clause, empty for a copy effect that states
+    -- none (Double Major's "except it isn't legendary"). Applied by
+    -- Parun.Engine.Replacement.applyCopyExceptions into the copiable snapshot
+    -- the executor stamps on the copy.
     --
-    -- A copy of an ABILITY takes none of them, and that is not an omission:
-    -- every arm of CopyException writes a characteristic, and an ability on the
-    -- stack has no card behind it to write one onto (CR 405.1) -- which is why
-    -- the executor stamps an ability copy no snapshot at all either.
+    -- A copy of an ABILITY takes none: every arm of CopyException writes a
+    -- characteristic, and an ability on the stack has no card behind it to
+    -- write one onto (CR 405.1).
     exceptions :: [CopyException.CopyException Quantity.Quantity ability],
     -- | The slot the copies made are bound under, Parun.Types.CreateCopy's
     -- `slot` over CR 707.10's copies -- Spinerock Tyrant's "those spells gain

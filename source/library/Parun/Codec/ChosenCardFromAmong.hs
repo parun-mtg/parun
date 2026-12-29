@@ -21,16 +21,9 @@ import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | A bare object keyed by the record's field names, the shape every other
--- 'Parun.Types.ObjectRef' payload record takes.
---
--- @count@ and @chooser@ are defaulted rather than required, so the printed
--- singular addressed to the resolving controller -- which is every "from among
--- them" but Ancestral Memories', Animal Magnetism's and the "up to" ones --
--- writes neither. @total@, @onePer@ and @pileChooser@ are elided rather than
--- written null, @differentIn@ rather than written empty, @faceUpPile@ rather
--- than written false, @selection@ rather than written ByChoice, and @rest@
--- rather than written false.
+-- | A bare object keyed by the record's field names. @count@ and @chooser@ are
+-- defaulted, so the printed singular addressed to the resolving controller
+-- writes neither; every other optional key is elided at its default.
 codec :: Codec.Codec ChosenCardFromAmong.ChosenCardFromAmong
 codec =
   Fields.object $

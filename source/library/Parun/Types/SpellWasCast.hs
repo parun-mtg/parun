@@ -21,10 +21,8 @@ import qualified Parun.Types.Zone as Zone
 -- stack, that object's characteristics as of the cast, and the zone CR 601.2a
 -- moved it out of.
 
--- Named for the event rather than for the constructor, since Parun.Types.SpellCast
--- is already the TRIGGER CONDITION's payload. The two describe the same rule from
--- opposite ends: that one says which casts an ability watches for, this one says
--- a cast happened.
+-- Parun.Types.SpellCast, by contrast, is the TRIGGER CONDITION's payload: which
+-- casts an ability watches for.
 --
 -- The characteristics are what a LOOK-BACK reader needs (CR 608.2i's "for each
 -- spell you've cast this turn"): by the time the counting ability resolves, the
@@ -38,16 +36,13 @@ data SpellWasCast = MkSpellWasCast
     -- them -- Mana Maze's "the spell most recently cast this turn" (ruling
     -- 2004-10-04; Count.castViewsThisTurn).
     announcedColors :: Set.Set Color.Color,
-    -- | CR 601.2a's "moves that card ... from where it is to the stack": where
-    -- it was. Recorded on the event for the reason the characteristics above are
-    -- -- CR 400.7 makes the stack incarnation a new object with no memory of it,
-    -- so a reader that came later could not derive it -- and it is the whole of
-    -- what Parun.Types.SpellCast.zone matches against.
+    -- | CR 601.2a: the zone the card was cast from, matched by
+    -- Parun.Types.SpellCast.zone. Recorded because the stack incarnation is a
+    -- new object with no memory of it (CR 400.7).
     --
-    -- Nothing when the cast was proposed for a card no longer findable at that
-    -- point, which is Parun.Engine.Cast's own `castFrom`, and for a CR 707.13
-    -- copy or a card (Parun.Engine.Event.Outside.offerOutside) cast from outside the
-    -- game (CR 400.11), which was in no zone.
+    -- Nothing for a card no longer findable as the cast was proposed
+    -- (Parun.Engine.Cast's `castFrom`), a CR 707.13 copy, or a card cast from
+    -- outside the game (CR 400.11), which was in no zone.
     zone :: Maybe Zone.Zone,
     -- | CR 400.1: whose hand, library or graveyard `zone` was, copied off
     -- Object.castFromPileOf for `zone`'s reason.

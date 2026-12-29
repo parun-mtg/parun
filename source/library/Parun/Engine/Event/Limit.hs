@@ -38,23 +38,19 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- Everything that has triggered and is not yet on the stack, from all three
--- sources, plus the delayed store as it stands afterwards. One function, so
--- Parun.Engine.Engine never needs to know how many sources there are.
+-- sources, plus the delayed store as it stands afterwards.
 --
--- Takes the GROUPED events, because eventTriggers is the one gatherer whose
--- answer depends on which of them were simultaneous (CR 603.10a). The other two
--- take the events alone. `given` is a snapshot CR 603.8's scan may read of `gs`
--- (Trigger.stateTriggers).
+-- Takes the GROUPED events, because eventTriggers depends on which of them were
+-- simultaneous (CR 603.10a). `given` is a snapshot CR 603.8's scan may read of
+-- `gs` (Trigger.stateTriggers).
 gatherTriggers :: Maybe Snapshot.Snapshot -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
 gatherTriggers given grouped gs = do
   -- Already CR 603.4-filtered: delayedPending has to run the check itself,
-  -- since which entries survive in its second component depends on the
-  -- answer. Running it over these again would be a redundant no-op, the
-  -- GameState being the same one, so only the other two are filtered here.
+  -- since which entries survive in its second component depends on the answer.
+  -- Only the other two are filtered here.
   --
   -- In Game rather than pure because CR 603.7b's second sentence is a QUESTION
-  -- for the entry's controller, and every prompt goes through Game.ask. The
-  -- other two gatherers stay pure and are merged in here.
+  -- for the entry's controller.
   (fromDelayed, surviving) <- Trigger.delayedPending grouped gs
   pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers given gs <> fromDelayed, surviving)
 
@@ -77,21 +73,16 @@ reactionTriggersGiven scope standing events gs = Maybe.mapMaybe (Trigger.asTrigg
 -- Asked by Parun.Engine.Sba, whose CR 704.5 pass runs ahead of
 -- Engine.placePendingTriggers.
 --
--- gatherTriggers' sources that need no question: the event and state scans, and
--- the CR 603.12 reflexive entries (Invasion of Tarkir's "When you do"), each
--- under the CR 603.4 check and then withinTriggerLimit, since a spent "only once"
--- rider means the ability did not trigger. The rest of the CR 603.7 store is left
--- out, because whether such an entry triggers can turn on its controller's CR
--- 603.7b choice, which a state-based action cannot ask. No battle face in
--- MTGJSON's 2026-08-23 dump arms one: of the texts matching "next", "until",
--- "delayed" or "when you do", the two "when you do"s are reflexive and the rest
--- are durations or Invasion of Alara's "exile ... until".
+-- The event and state scans, and the CR 603.12 reflexive entries, each under
+-- the CR 603.4 check and then withinTriggerLimit. The rest of the CR 603.7
+-- store is left out: whether such an entry triggers can turn on its
+-- controller's CR 603.7b choice, which a state-based action cannot ask, and no
+-- battle face in MTGJSON's 2026-08-23 dump arms one.
 --
--- Only the event scan is proved, by data/scenarios/battle's "CR 704.5v whole card: a
--- Siege at defense 0 waits for its own enters ability". The rest are fences: no
--- Siege in data/cards/ has a state trigger, a reflexive ability, an intervening
--- "if" or a rider, and dropping the limit filter left the suite green
--- (2026-09-26).
+-- Only the event scan is proved, by data/scenarios/battle's "CR 704.5v whole
+-- card: a Siege at defense 0 waits for its own enters ability". The rest are
+-- regression fences: no Siege in data/cards/ has a state trigger, a reflexive
+-- ability, an intervening "if" or a rider.
 triggeredSources :: GameState.GameState -> Set.Set ObjectId.ObjectId
 triggeredSources gs =
   let reflexive = do
@@ -107,29 +98,25 @@ triggeredSources gs =
         )
 
 -- The printed riders "This ability triggers only once each turn" (or "twice")
--- and "This ability triggers only once" (Parun.Types.TriggerLimit), applied to one gathered
--- batch: drop every entry whose ability carries a rider and has already triggered
--- inside that rider's window its `allowance` for each instance its source bears.
--- The per-TURN window needs no stored flag -- the record is CR 603.3b's own log, and
--- TurnRegisters.events is cleared at the turn handoff, which makes "in the log" mean
--- "this turn". The per-GAME window reads History.triggeredThisGame, which
--- survives that handoff and which Engine.reactions writes. The log records a
--- per-game trigger too, so each window is tallied from its own store alone and
--- a per-game trigger is counted once. CR 702.179d's
--- inherent twin is limited here like any other, the log recording a sourceless
--- trigger too. Keyed on the SOURCE and the ABILITY, so two permanents with the
--- same printed ability spend separate limits (CR 113.7), one that leaves and
--- returns re-arms (CR 400.7), and two DISTINCT abilities of one source spend
--- separate limits; a change of CONTROL spends nothing. Spent on TRIGGERING,
--- except CR 603.2h's rider, which TurnRegisters.instructionsTakenThisTurn spends as
--- its instruction is taken (instructionTaken).
+-- and "This ability triggers only once" (Parun.Types.TriggerLimit), applied to
+-- one gathered batch: drop every entry whose ability has already triggered
+-- inside its rider's window its `allowance` for each instance its source bears.
 --
--- COUNTED against PendingTrigger.copies, as stateTriggers counts CR 603.8's
--- suppression: CR 113.2c makes two value-identical instances on one source two
--- abilities, each with its own allowance. Two granters' grants are unequal
--- (Binding.acquiredFrom), so the count is reached only by instances one printing
--- or one granter repeats; Parun.EventTriggerSpec's per-game rider case drives
--- it directly, and data/scenarios/event-trigger/cr-113-2c-two-well-rested-on-one-creature-each-trigger-once-that-turn.json
+-- The per-TURN window is CR 603.3b's own log, TurnRegisters.events, cleared at
+-- the turn handoff; the per-GAME one History.triggeredThisGame, which
+-- Engine.reactions writes. The log records a per-game trigger too, so each
+-- window is tallied from its own store alone. Keyed on the SOURCE and the
+-- ABILITY (CR 113.7), so a permanent that leaves and returns re-arms (CR
+-- 400.7); a change of CONTROL spends nothing. Spent on TRIGGERING, except CR
+-- 603.2h's rider, which is spent as its instruction is taken
+-- (TurnRegisters.instructionsTakenThisTurn).
+--
+-- COUNTED against PendingTrigger.copies: CR 113.2c makes two value-identical
+-- instances on one source two abilities, each with its own allowance. Two
+-- granters' grants are unequal (Binding.acquiredFrom), so the count is reached
+-- only by instances one printing or one granter repeats;
+-- Parun.EventTriggerSpec's per-game rider case drives it directly, and
+-- data/scenarios/event-trigger/cr-113-2c-two-well-rested-on-one-creature-each-trigger-once-that-turn.json
 -- proves the two granters' grants.
 withinTriggerLimit :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
 withinTriggerLimit gs =

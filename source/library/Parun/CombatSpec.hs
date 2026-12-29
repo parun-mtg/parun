@@ -4,17 +4,13 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Combat up to the end of the declare blockers step: what may
--- be declared as an attacker or a blocker, and what the evasion keywords
--- (flying, reach, defender, landwalk, menace, fear) and the requirement and
--- restriction effects do to those declarations. The rest of the step order --
--- damage assignment, removal from combat, and the continuous effects that reach
--- combat -- is Parun.CombatEffectSpec, which describes under the same name.
--- Also Parun.Engine.BlockRequirement, whose only consumer is Parun.Engine.Combat's CR 509.1c
--- check, Parun.Engine.AttackRequirement, whose only consumer is its CR 508.1d
--- check, Parun.Engine.CombatRestriction, whose only consumer is that module's CR
--- 508.1c and CR 509.1b checks, and Parun.Engine.BlockPermission, whose only
--- consumer is its CR 509.1a arity.
+-- Covers Parun.Engine.Combat up to the end of the declare blockers step: what
+-- may be declared as an attacker or a blocker, and what evasion keywords and
+-- requirement and restriction effects do to those declarations. The rest of
+-- combat is Parun.CombatEffectSpec, which describes under the same name. Also
+-- Parun.Engine.BlockRequirement, Parun.Engine.AttackRequirement,
+-- Parun.Engine.CombatRestriction and Parun.Engine.BlockPermission, through the
+-- declarations they judge.
 module Parun.CombatSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -148,26 +144,16 @@ choosesDefender who p = case p of
     pure who
   _ -> pure (S.identityAnswer p)
 
--- CR 802: the attack multiple players option, which every game parun starts uses
--- (Parun.Types.GameSettings.attackOption). THREE SEATS throughout, since
--- at two the option and CR 506.2's base rule coincide exactly and nothing here
--- can differ.
+-- CR 802: the attack multiple players option. THREE SEATS throughout, since at
+-- two the option and CR 506.2's base rule coincide.
 --
--- One board carries the whole rule, because CR 802's five clauses are five
--- questions about one combat: who defends (802.2), whom each creature attacks
--- (802.3), who is asked to block and about what (802.4, 802.4a/b), and in what
--- order damage is announced (802.5).
+-- carol's Palace Guard is created BEFORE bob's, so her id is the LOWER one: a
+-- walk of Combat.blockers in ascending ObjectId order answers carol first,
+-- where CR 802.4 and CR 802.5 both answer bob.
 --
--- carol's Palace Guard is created BEFORE bob's, so her id is the LOWER one. That
--- is the discriminator for the two ordering assertions: the implementations this
--- replaces walked Combat.blockers in ascending ObjectId order, which on this
--- board answers carol first, where CR 802.4 and CR 802.5 both answer bob.
---
--- Palace Guard (1/4, "can block any number of creatures") and not a plain
--- blocker, for the damage assertion alone: CR 510.1d asks nothing of a creature
--- blocking ONE attacker, so a one-block board raises no AssignCombatDamage prompt
--- to put in an order. Two attackers apiece is what makes each guard's division a
--- real choice.
+-- Palace Guard ("can block any number of creatures") for the damage assertion:
+-- CR 510.1d asks nothing of a creature blocking ONE attacker, so two attackers
+-- apiece is what raises an AssignCombatDamage prompt for each guard.
 attackMultiplePlayersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackMultiplePlayersSpec s registry = Spec.describe s "AttackMultiplePlayers" $ do
   Spec.it s "CR 802.2/802.3/802.4/802.5 alice attacks both opponents, each blocks in turn order, and damage is announced in turn order" $ do
@@ -292,17 +278,12 @@ defendingPlayerSpec s registry = Spec.describe s "DefendingPlayer" $ do
     -- the active player would answer [alice, bob, carol].
     Spec.assertEqWith s "bob and carol" (Combat.attackableOpponents S.threePlayerGame) [S.bob, S.carol]
   Spec.it s "CR 101.4 the candidates come back in APNAP order, not seating or player-id order" $ do
-    -- Seated carol-alice-bob with alice attacking, so all three readings
-    -- disagree: APNAP gives [bob, carol], the raw seating roster gives
-    -- [carol, bob], and the players map gives [bob, carol] by id rather than
-    -- by seat. Every other fixture in the suite is seated ascending, so this
-    -- is the only place they come apart.
+    -- Seated carol-alice-bob with alice attacking, so APNAP gives [bob, carol]
+    -- and the raw seating roster [carol, bob]. The players map also gives [bob,
+    -- carol], by id; the case below separates it by leaving carol out.
     --
-    -- APNAP and not the roster, because designateDefenders hands this list
-    -- straight to Combat.defenders under CR 802.2 and CR 802.4 and CR 802.5
-    -- both read it in that order. Discriminating: the roster reading answers
-    -- carol first, and the players-map reading answers bob first for the wrong
-    -- reason -- which the case below separates by leaving carol out.
+    -- designateDefenders hands this list straight to Combat.defenders, which CR
+    -- 802.2, CR 802.4 and CR 802.5 read in that order.
     let rotated =
           Game.overTurn
             ( \registers ->
@@ -360,13 +341,9 @@ defendingPlayerSpec s registry = Spec.describe s "DefendingPlayer" $ do
 controlChangeSicknessSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 controlChangeSicknessSpec s registry = Spec.describe s "ControlChangeSickness" $ do
   -- CR 302.6 asks for control held CONTINUOUSLY. bob's Control Magic takes
-  -- alice's settled Piker; alice later removes the Aura and gets the Piker
-  -- back (CR 604.2). Control is hers again and was hers when her turn began,
-  -- but not for the whole span between, so she still may not attack with it.
-  --
-  -- Reachable with the pool as it stands: Control Magic is a sorcery-speed
-  -- Aura, so bob can only cast it on his own turn, and alice can only answer
-  -- it on hers -- after her untap step has already passed.
+  -- alice's settled Piker, and alice later removes the Aura (CR 604.2). Control
+  -- was hers when her turn began and is again, but not for the whole span
+  -- between, so she still may not attack with it.
   Spec.it s "CR 302.6 control that leaves and returns is not continuous" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     controlMagic <- S.printingOf s registry "Control Magic"
@@ -453,35 +430,22 @@ hackedLandwalkBoard s registry mine hackTarget hacked from to defendersLand = do
     (a : _, b : _) -> pure (attacked, a, b)
     _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
 
--- CR 612.1 reaching a keyword's own land type, end to end through the real
--- engine, in both of the two ways a creature can have one.
---
--- CR 702.14a: landwalk "appears within an object's rules
--- text as '[type]walk'". CR 612.1: a text change reaches
--- "any words or symbols printed on that object". So the land type in swampwalk
--- is a word a Magical Hack swaps -- which is the example Magical Hack's own
--- reminder text gives, "you may change 'swampwalk' to 'plainswalk'".
+-- CR 612.1 / 702.14a: the land type in a landwalk is a word a Magical Hack
+-- swaps, end to end through the real engine, for a printed and a granted
+-- keyword.
 --
 -- Each half is a 2x2: hacked or not, crossed with the OLD land and the NEW one
--- on bob's side. The diagonal is what discriminates -- "the Merfolk was blocked"
--- is equally true of a landwalk that never applied for some unrelated reason, so
--- the unhacked pair is asserted alongside as the paired control.
+-- on bob's side. The unhacked pair is the control, since "the Merfolk was
+-- blocked" is equally true of a landwalk that never applied.
 textChangedLandwalkSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 textChangedLandwalkSpec s registry = Spec.describe s "TextChangedLandwalk" $ do
-  -- The GRANTED half. Lord of Atlantis {U}{U} Creature -- Merfolk 2/2, "Other
-  -- Merfolk get +1/+1 and have islandwalk." (checked against Scryfall,
-  -- 2026-08-05) and Tidal Warrior, the pool's other Merfolk, are the whole
-  -- board.
+  -- The GRANTED half: Lord of Atlantis ("Other Merfolk get +1/+1 and have
+  -- islandwalk.") and Tidal Warrior are the whole board.
   --
-  -- Which creature the Hack NAMES is the whole of CR 612.3: "any abilities that
-  -- are granted to an object can't be modified by text-changing effects that
-  -- affect that object". Naming the Lord rewrites the grant; naming the Warrior
-  -- that RECEIVED islandwalk must not, and the case below asserts exactly that.
-  --
-  -- Two mechanisms give it, and the first is the one that scopes the rewrite:
-  -- gatherStatic is called with the SOURCE's own changes, so a Hack on the
-  -- Warrior never reaches the Lord's GainKeyword at all. The layer order (the
-  -- swap at 3, the grant at 6) is the second and weaker one.
+  -- CR 612.3: naming the Lord rewrites the grant; naming the Warrior that
+  -- RECEIVED islandwalk must not. gatherStatic is called with the SOURCE's own
+  -- changes, so a Hack on the Warrior never reaches the Lord's GainKeyword; the
+  -- layer order (the swap at 3, the grant at 6) also keeps them apart.
   let -- combatBoardOf returns the ids in printing order, so the Lord is the
       -- second.
       theLord = Maybe.listToMaybe . drop 1
@@ -535,15 +499,13 @@ withMenace oid gs =
           }
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}}
 
--- CR 509.1a: the defending player chooses ONE creature for each blocker to
--- block, and an effect can raise that number. Foriysian Brigade {3}{W} 2/4,
--- "This creature can block an additional creature each combat", is the pool's
--- plainest printing -- it says nothing else at all, so these cases read the
--- arity and nothing beside it. High Ground {W} says the same sentence about a
--- whole team.
+-- CR 509.1a: an effect can raise the one creature each blocker may block.
+-- Foriysian Brigade ("This creature can block an additional creature each
+-- combat") says nothing else, so these cases read the arity alone. High Ground
+-- says the same about a whole team.
 --
--- Every case here blocks with BOB's creatures, CR 509.1 giving the declaration
--- to the defending player.
+-- Every case here blocks with BOB's creatures, the defending player's (CR
+-- 509.1).
 blockPermissionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 blockPermissionSpec s registry = Spec.describe s "BlockPermission" $ do
   Spec.it s "CR 509.1h / 509.3e a real declare blockers step puts the Guard on all three attackers" $ do
@@ -578,31 +540,22 @@ blockAll attackers p = case p of
   Prompt.DeclareBlockers _ _ mine _ -> Map.fromList (fmap (\(b, _) -> (b, Set.fromList attackers)) mine)
   _ -> S.aggressiveAnswer p
 
--- CR 702.111b, proved by Boggart Brute ("Creature -- Goblin Warrior 3/2,
--- Menace") -- the blocking side's SET-SHAPED combat restriction, and the first
--- evasion ability that is not a question about a (blocker, attacker) pair. Its
--- attacking counterpart is Bonded Construct's "can't attack alone", in
--- Parun.CombatEffectSpec.
+-- CR 702.111b, proved by Boggart Brute (3/2, Menace) -- the blocking side's
+-- SET-SHAPED combat restriction. Its attacking counterpart is Bonded
+-- Construct's "can't attack alone", in Parun.CombatEffectSpec.
 --
--- The whole group turns on the difference between "two or more creatures block
--- it" and "each creature blocking it passes some test". Flying, reach, fear and
--- landwalk are all the second kind, so they are checked in
--- Parun.Engine.Combat.pairAllowed; menace is the first of the first kind, and is
--- checked in blockDeclarationAllowed, which sees the whole map at once. The
--- zero-blockers case, in data/scenarios/combat, is what separates 702.111b's
--- "can't be blocked EXCEPT BY two or more" from the naive "at least two
--- creatures must block it".
+-- Flying, reach, fear and landwalk test each (blocker, attacker) pair, in
+-- Parun.Engine.Combat.pairAllowed; menace is checked in
+-- blockDeclarationAllowed, which sees the whole map at once. The zero-blockers
+-- case, in data/scenarios/combat, separates "can't be blocked EXCEPT BY two or
+-- more" from "at least two creatures must block it".
 menaceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 menaceSpec s registry = Spec.describe s "Menace" $ do
   Spec.it s "CR 509.1b gaining menace AFTER a legal block has been declared doesn't affect that block" $ do
-    -- "If an attacking creature gains or loses an evasion ability after a legal
-    -- block has been declared, it doesn't affect that block." One Piker blocks
-    -- one Piker legally; the attacker then gains menace, which would have
-    -- forbidden that block had it been there at declaration time. The block
-    -- stands.
-    --
-    -- Both assertions are needed: the keyword one is what stops this passing
-    -- vacuously against a board where menace never arrived at all.
+    -- One Piker blocks one Piker legally; the attacker then gains menace, which
+    -- would have forbidden that block at declaration time. The block stands.
+    -- The keyword assertion stops this passing vacuously on a board where
+    -- menace never arrived.
     piker <- S.printingOf s registry "Goblin Piker"
     let (gs, mine, theirs) = attacking [piker] [piker]
     case (mine, theirs) of
@@ -614,13 +567,9 @@ menaceSpec s registry = Spec.describe s "Menace" $ do
       _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
 
 -- CR 509.1c, proved by Lure ("All creatures able to block enchanted creature do
--- so") -- the pool's first blocking REQUIREMENT, and the first board on which
--- declining to block is not a legal answer.
---
--- Prized Unicorn ("All creatures able to block this creature do so") is the second
--- carrier, and the one CR 604.2's layer-6 strip needs: it is a CREATURE, so
--- Humility's "each creature loses all abilities" reaches its requirement with no
--- animator in between.
+-- so"). Prized Unicorn ("All creatures able to block this creature do so") is
+-- the carrier CR 604.2's layer-6 strip needs: it is a CREATURE, so Humility
+-- reaches its requirement with no animator in between.
 blockRequirementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 blockRequirementSpec s registry = Spec.describe s "BlockRequirements" $ do
   Spec.it s "CR 303.4m a Lure that is not attached to anything requires nothing" $ do
@@ -635,12 +584,9 @@ blockRequirementSpec s registry = Spec.describe s "BlockRequirements" $ do
     Spec.assertBool s (Combat.legalBlockDeclaration S.bob Map.empty withAura) "no blocks is legal"
 
 -- CR 508.1d, proved by Curse of the Nightly Hunt ("Creatures enchanted player
--- controls attack each combat if able") -- the pool's first attacking REQUIREMENT,
--- and the first board on which declining to attack is not a legal answer.
---
--- The requirement sits ON TOP of CR 508.1a rather than beside it: "if able" is
--- Parun.Engine.Combat.legalAttackers, so a creature that could not have attacked anyway
--- carries no requirement and cannot make declining illegal. Half the group is
+-- controls attack each combat if able"). "If able" is
+-- Parun.Engine.Combat.legalAttackers, so a creature that could not have
+-- attacked anyway (CR 508.1a) cannot make declining illegal. Half the group is
 -- that half.
 attackRequirementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackRequirementSpec s registry = Spec.describe s "AttackRequirements" $ do
@@ -656,30 +602,22 @@ attackRequirementSpec s registry = Spec.describe s "AttackRequirements" $ do
     Spec.assertBool s (Combat.legalAttackDeclaration S.alice [] withAura) "no attack is legal"
 
 -- Put a Pacifism onto the battlefield under alice's control and attach it to
--- `host`. Attaching directly is a state fixture --- Parun.Engine.Cast can cast the
--- Aura, but a combat fixture cannot reach a sorcery-speed cast mid-step --- and
--- the printing is the real Pacifism.
---
--- The Aura's id comes back alongside the board: one case below removes it to
--- watch the restriction lift. alice
--- controls it in every case, even when it sits on bob's blocker, and that never
--- matters -- CR 508.1c and CR 509.1b ask the declaring player about their own
--- creatures, not about whose ability is talking.
+-- `host`, directly because a combat fixture cannot reach a sorcery-speed cast
+-- mid-step. The Aura's id comes back so one case can remove it and watch the
+-- restriction lift. That alice controls it on bob's blocker too never matters:
+-- CR 508.1c and CR 509.1b ask the declaring player about their own creatures.
 pacifying :: Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 pacifying pacifism host gs =
   let (aura, withAura) = S.addPermanent pacifism S.alice gs
    in (aura, S.attach aura host withAura)
 
 -- CR 508.1c and CR 509.1b, proved by Pacifism ("Enchanted creature can't attack
--- or block") -- the pool's first printed combat RESTRICTION that is not CR
--- 702.3b's defender keyword, and the first card that prints both sides of the
--- pair at once.
+-- or block"), which prints both sides of the pair.
 --
--- A restriction is not a requirement turned around. CR 508.1d and CR 509.1c
--- maximize over the requirements "that could be obeyed WITHOUT DISOBEYING ANY
--- RESTRICTIONS", so a restriction bounds the maximization rather than competing
--- with it; the two interaction cases below are what state that, and they are the
--- cases a "requirements win" implementation gets wrong.
+-- CR 508.1d and CR 509.1c maximize over the requirements that could be obeyed
+-- without disobeying any restriction, so a restriction bounds the maximization
+-- rather than competing with it. The two interaction cases below are the ones a
+-- "requirements win" implementation gets wrong.
 combatRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 combatRestrictionSpec s registry = Spec.describe s "CombatRestrictions" $ do
   Spec.it s "CR 508.1c an enchanted creature can't attack, and the Piker beside it still can" $ do
@@ -732,19 +670,13 @@ combatRestrictionSpec s registry = Spec.describe s "CombatRestrictions" $ do
 
 -- CR 508.1c's and CR 509.1b's SECOND clause -- "or that it can't attack unless
 -- some condition is met" -- proved by Blind-Spot Giant ("This creature can't
--- attack or block unless you control another Giant"), the pool's first printed
--- conditional restriction. Pacifism above prints the first clause of the same
--- parenthetical, and the two groups are deliberately separate: what is under test
--- here is only that the gate is read, and read afresh.
+-- attack or block unless you control another Giant"). What is under test is
+-- only that the gate is read, and read afresh.
 --
--- The card is the right prover on three counts. Its condition reads YOUR OWN
--- board rather than the defending player's, which is the other reading and is
--- the Armored Galleon's scenarios' (data/scenarios/combat/), and it gates on a FACT rather than on a
--- cost, which rides Parun.Types.AttackCost instead for the reason CR 508.1d's
--- third sentence gives. It prints BOTH arms from one line, as Pacifism does. And "ANOTHER
--- Giant" makes it self-excluding, which the two directions below are about: a
--- lone Blind-Spot Giant does not count itself, while a second one counts the
--- first.
+-- Its condition reads YOUR OWN board; the defending player's is the Armored
+-- Galleon's scenarios' (data/scenarios/combat/). "ANOTHER Giant" makes it
+-- self-excluding: a lone Blind-Spot Giant does not count itself, while a second
+-- one counts the first.
 conditionalCombatRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalCombatRestrictionSpec s registry = Spec.describe s "Conditional CombatRestrictions" $ do
   Spec.it s "CR 508.1c the condition reads YOUR board: an opponent's Giant does not free it" $ do
@@ -774,20 +706,18 @@ conditionalCombatRestrictionSpec s registry = Spec.describe s "Conditional Comba
       _ -> Spec.assertFailure s "fixture should have the Giants on bob's side"
 
 -- CR 508.5a / 802.3a: a restriction judged against the WHOLE declaration --
--- "can't attack alone", and an unscoped "no more than N creatures can attack" --
--- whose gate names the defending player. The restriction applies to attacking
--- creatures, so the gate is read per creature, at the seat THAT creature is
--- announced against. Scryfall o:"attack alone unless" and o:"can attack each
--- combat unless", 2026-10-08, find only Pipsqueak, Rebel Strongarm, gated on
--- itself, so the producers are Synthetic Tidal Palisade ({3} Artifact,
--- "No more than one creature can attack each combat unless defending player
--- controls an Island.") and Synthetic Tidal Sentry ({1} Artifact Creature --
--- Construct 2/1, "This creature can't attack alone unless defending player
--- controls an Island.").
+-- "can't attack alone", and an unscoped "no more than N creatures can attack"
+-- -- whose gate names the defending player. The gate is read per creature, at
+-- the seat THAT creature is announced against. Scryfall o:"attack alone unless"
+-- and o:"can attack each combat unless", 2026-10-08, find only Pipsqueak, Rebel
+-- Strongarm, gated on itself, so the producers are Synthetic Tidal Palisade
+-- ("No more than one creature can attack each combat unless defending player
+-- controls an Island.") and Synthetic Tidal Sentry ("This creature can't attack
+-- alone unless defending player controls an Island.").
 --
--- bob, the FIRST defending player in turn order, holds the only Island, so the
--- old reading -- the gate judged at that one seat -- lifted both restrictions for
--- every announcement.
+-- bob, the FIRST defending player in turn order, holds the only Island, so a
+-- gate judged at that one seat would lift both restrictions for every
+-- announcement.
 perDefenderWholeRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 perDefenderWholeRestrictionSpec s registry = Spec.describe s "PerDefenderWholeRestriction" $ do
   let declaring g =
@@ -838,18 +768,16 @@ perDefenderWholeRestrictionSpec s registry = Spec.describe s "PerDefenderWholeRe
         Spec.assertBool s (Combat.legalAttackDeclarationAs S.alice [(first, AttackTarget.OfPlayer S.bob), (second, AttackTarget.OfPlayer S.carol)] board) "both attacking, one at each seat, obeys it"
       _ -> Spec.assertFailure s "fixture should give alice a Palisade and two Berserkers"
 
--- CR 508.1d under two CROSSING gated bounds (CR 508.5a / 802.3a). Synthetic Tidal
--- Palisade counts the attackers at a seat without an Island, Synthetic Ridge
--- Palisade ("No more than one creature can attack each combat unless defending
--- player controls a Mountain.") those at a seat without a Mountain. bob holds an
--- Island, carol a Mountain, dave neither, so Tidal counts {carol, dave} and Ridge
--- {bob, dave}: overlapping, neither inside the other.
+-- CR 508.1d under two CROSSING gated bounds (CR 508.5a / 802.3a). Synthetic
+-- Tidal Palisade counts the attackers at a seat without an Island, Synthetic
+-- Ridge Palisade those at a seat without a Mountain. bob holds an Island, carol
+-- a Mountain, dave neither, so Tidal counts {carol, dave} and Ridge {bob,
+-- dave}: overlapping, neither inside the other.
 --
--- Alluring Siren's resolved "attacks you if able" is stamped onto the store, one
--- per Siren: carol's names alice's first Piker, dave's her second. Obeying both
--- puts two announcements in Tidal's count, so the maximum is ONE. A search that
--- nests one bound inside the other overstates it as two, which no declaration
--- attains, and its witness then lets declining through.
+-- carol's Alluring Siren ("attacks you if able") names alice's first Piker,
+-- dave's her second. Obeying both puts two announcements in Tidal's count, so
+-- the maximum is ONE. A search that nests one bound inside the other overstates
+-- it as two, which no declaration attains, and then lets declining through.
 crossingAttackBoundsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 crossingAttackBoundsSpec s registry = Spec.describe s "CrossingAttackBounds" $ do
   Spec.it s "CR 508.1d one requirement is the maximum when the two bounds cross at dave" $ do
@@ -892,18 +820,15 @@ namingTarget oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter ((== Just oid) . Recipient.objectOf) offered) sets
   _ -> S.identityAnswer p
 
--- CR 508.1c / 611.1 / 613.11: a stored ATTACKING restriction, which no printed
--- row can state for a creature whose source has left. Netter en-Dal's "{W}, {T}, Discard a card: Target creature
--- can't attack this turn" (checked against Scryfall) is the pool's printing; the
--- row lands in StoredEffects.attackProhibitions and
--- Parun.Engine.CombatRestriction.attackProhibited is what reads it.
+-- CR 508.1c / 611.1 / 613.11: a stored ATTACKING restriction, proved by Netter
+-- en-Dal's "Target creature can't attack this turn". The row lands in
+-- StoredEffects.attackProhibitions, read by
+-- Parun.Engine.CombatRestriction.attackProhibited.
 --
--- THE PAIR: the same activation is made on every board here, for the same {W},
--- the same tap and the same discard, and the boards differ only in which creature
--- the one target slot named -- one of alice's two identical Pikers, or bob's,
--- whose attack the restriction has nothing to reach. A green control leg
--- therefore cannot come from an unpaid cost, an empty hand, or a board on which
--- nobody could have attacked.
+-- THE PAIR: every board makes the same activation for the same costs and
+-- differs only in which creature the target slot named -- one of alice's two
+-- identical Pikers, or bob's. A green control leg therefore cannot come from an
+-- unpaid cost or a board on which nobody could have attacked.
 storedAttackRestrictionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 storedAttackRestrictionSpec s registry = Spec.describe s "StoredAttackRestriction" $ do
   -- CR 514.2 / 611.2a: "this turn" arms Expiry.AtCleanup, so the cleanup sweep
@@ -960,24 +885,21 @@ activatingNetter netterId named board = case Activatable.abilitiesFor netterId b
   [ability] -> S.runPure (namingTarget named) board (Activate.activateAbility S.alice netterId ability >> Stack.resolveTop)
   _ -> board
 
--- CR 508.1a's "they can't also be battles", the one clause of that rule no
--- printing could reach: nothing makes a permanent a creature and a battle at
--- once. Scryfall o:/battle in addition/ and o:/becomes a battle/ were both empty
--- and t:battle t:creature returned only Sieges matching on their creature BACK
--- face (2026-09-08), so synthetic producers state it. The declaration pair,
--- through data/cards/synthetic-besiege-the-front.json, is
+-- CR 508.1a's "they can't also be battles", which no printing reaches: nothing
+-- makes a permanent a creature and a battle at once (Scryfall o:/battle in
+-- addition/ and o:/becomes a battle/ were empty, 2026-09-08), so synthetic
+-- producers state it. The declaration pair is
 -- data/scenarios/combat/cr-508-1a-a-creature-that-is-also-a-battle-is-not-offered-as-an-attacker.json
 -- and its CR 509.1a blocking twin.
 creatureBattleDeclarationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 creatureBattleDeclarationSpec s registry = Spec.describe s "CreatureBattleDeclaration" $ do
-  -- CR 506.3f, the put-onto-the-battlefield roads, which no printing reaches
-  -- for the reason above: data/cards/synthetic-siege-muster.json is the
-  -- producer. Its first two modes
-  -- make the same tapped and attacking Soldier and differ only in its battle
-  -- type. alice declares nothing, so CR 508.8's second clause alone keeps the
-  -- declare blockers step: the plain Soldier keeps it and the creature-battle
-  -- must not. The skip is the only observable, since CR 506.4 would pull an
-  -- attacking creature-battle back out before it dealt any damage.
+  -- CR 506.3f, the put-onto-the-battlefield roads:
+  -- data/cards/synthetic-siege-muster.json's first two modes make the same
+  -- tapped and attacking Soldier and differ only in its battle type. alice
+  -- declares nothing, so CR 508.8's second clause alone keeps the declare
+  -- blockers step: the plain Soldier keeps it and the creature-battle must not.
+  -- The skip is the only observable, since CR 506.4 would pull an attacking
+  -- creature-battle out before it dealt damage.
   Spec.it s "CR 506.3f a creature-battle put onto the battlefield attacking never attacks, so CR 508.8 skips blocks and damage" $ do
     let muster mode = do
           let mine =

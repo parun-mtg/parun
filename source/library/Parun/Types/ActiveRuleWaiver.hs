@@ -12,12 +12,10 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 611.2a / 611.2c / 613.11: a stored, resolution-generated rule
--- permission, held in StoredEffects.ruleWaivers; Parun.Types.WaiveRule
--- installs it. Read at Parun.Engine.RulePermission.granted beside the printed
--- rows, so no reader learns which road a waiver took. 'affected' and 'while'
--- are re-read against the live board at each look, and `controller` is STORED,
--- both for Parun.Types.ActiveEvasion's reasons. `timestamp` is stored for
--- ActiveObjectProhibition's reason, and nothing observes it.
+-- permission, held in StoredEffects.ruleWaivers and installed by
+-- Parun.Types.WaiveRule. 'affected' and 'while' are re-read against the live
+-- board at each look, and `controller` is STORED, both for
+-- Parun.Types.ActiveEvasion's reasons. Nothing observes `timestamp`.
 --
 -- Runtime-only: card data writes Parun.Types.WaiveRule, never one of these.
 data ActiveRuleWaiver = MkActiveRuleWaiver

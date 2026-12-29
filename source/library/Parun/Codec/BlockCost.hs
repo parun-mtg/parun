@@ -14,15 +14,14 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame.Type
 
--- | "subject" is Parun.Codec.AttackCost's key and names the same axis: the
--- creatures the effect is ABOUT. "perBlocker" is one blocker's share, not the
--- card's whole cost -- a "for each" would repeat it per taxed blocker before CR
--- 509.1d totals the declaration.
+-- | "subject" is the creatures the effect is ABOUT, as in
+-- Parun.Codec.AttackCost. "perBlocker" is one blocker's share, not the card's
+-- whole cost: a "for each" would repeat it per taxed blocker before CR 509.1d
+-- totals the declaration.
 --
--- No "scope" key, which is where this codec is not its twin's mirror:
--- Parun.Types.BlockCost's header says why. "attackers" is absent for a cost on
--- every block, and "while" for an ungated one. "frame" defaults to Counterpart,
--- the reading of every printing but Heat Wave's.
+-- No "scope" key, unlike AttackCost: Parun.Types.BlockCost's header says why.
+-- "attackers" is absent for a cost on every block, and "while" for an ungated
+-- one.
 codec :: Codec.Codec BlockCost.BlockCost
 codec =
   Fields.object $

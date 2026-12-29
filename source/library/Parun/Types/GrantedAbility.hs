@@ -14,27 +14,17 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- | One whole quoted ability: what a CR 613.1f layer-6 grant hands to another
--- object -- Presence of Gond's "'{T}: Create a 1/1 green Elf Warrior creature
--- token'", Sixth Sense's "'Whenever this creature deals combat damage to a
--- player, you may draw a card'" -- and what CR 708.2 lists for a face-down
--- object (Parun.Types.FaceDownCharacteristics' abilities).
+-- object, and what CR 708.2 lists for a face-down object
+-- (Parun.Types.FaceDownCharacteristics' abilities).
 --
 -- The KIND of ability is CR 113.3's classification, so casing on this
--- constructor is the closed half reading a rulebook category and not the open
--- half's identity -- the same standing Parun.Types.Keyword has. Which arm it is
--- decides only which ProjectedCharacteristics list the projection appends to;
--- nothing downstream learns the ability came from a grant.
+-- constructor is not casing on an effect's identity.
 --
--- Parametric in `card` for the reason ActivatedAbility and TriggeredAbility are,
--- and it is what Parun.Types.Modification's own variable is instantiated at.
---
--- THIS is where the ability knot is tied, the way Parun.Types.Card ties the card
--- one: every arm instantiates its ability variable at this very type, so an
--- ability granted by a continuous effect may itself grant an ability. Every
+-- THIS is where the ability knot is tied: every arm instantiates its ability
+-- variable at this very type, so a granted ability may itself grant one. Every
 -- module on the path -- Effect, ModifyTarget, Clause, Mode, Modal,
 -- ActivatedAbility, TriggeredAbility, StaticAbility -- stays parametric so that
--- none of them has to import this one, which is the cycle the variable exists
--- to open.
+-- none has to import this one.
 data GrantedAbility card
   = Activated (ActivatedAbility.ActivatedAbility card (GrantedAbility card))
   | Triggered (TriggeredAbility.TriggeredAbility card (GrantedAbility card))

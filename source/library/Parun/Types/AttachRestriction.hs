@@ -7,56 +7,29 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
--- | CR 303.4's last sentence -- "other effects can limit what a permanent can be
--- enchanted by" -- and CR 301.5's equivalent for an Equipment, as one printed
--- prohibition: a permanent saying what may not become attached TO IT. Consecrate
--- Land's "enchanted land ... can't be enchanted by other Auras" and Goblin
--- Brawler's "this creature can't be equipped" are printings.
+-- | CR 303.4's last sentence -- "other effects can limit what a permanent can
+-- be enchanted by" -- and CR 301.5's equivalent for an Equipment, as one
+-- printed prohibition: a permanent saying what may not become attached TO IT.
 --
--- The DESTINATION's half of CR 701.3a. The other half is the moving permanent's
--- own text -- an Aura's enchant ability (CR 702.5a), an Equipment's "attached to
--- a creature" (CR 301.5) -- and Parun.Engine.Attach.attachmentFor is where the two
--- meet.
+-- CR 101.2 gives it force over CR 701.3a's permission. The moving permanent's
+-- own text is the other half (CR 702.5a, 301.5);
+-- Parun.Engine.Attach.attachmentFor is where the two meet.
 --
--- Not a Parun.Types.Modification, for Parun.Types.ObjectRestriction's reason (CR
--- 613.11, 101.2a).
+-- Not a Parun.Types.Modification, for Parun.Types.ObjectRestriction's reason
+-- (CR 613.11, 101.2a).
 --
--- CR 101.2 is what gives it force over CR 701.3a's permission, and CR 702.16c and
--- CR 702.16d are the rulebook's own instances of the same shape -- protection
--- states the Aura half and the Equipment half separately, in these two fields'
--- words. Those two are MINTED rather than printed
--- (Parun.Engine.Keyword.mintedAttachRestrictionsFor) and never serialised, so
--- Parun.Codec.AttachRestriction stays the shape a face writes.
+-- Protection's instances (CR 702.16c, 702.16d) are MINTED rather than printed
+-- (Parun.Engine.Keyword.mintedAttachRestrictionsFor) and never serialised.
 --
--- NOT a targeting restriction. CR 702.5a gives the ENCHANT ability both jobs, and
--- this is neither of them: an Aura spell may still target a permanent that
+-- NOT a targeting restriction: an Aura spell may still target a permanent that
 -- refuses it, and it still resolves, though the Aura then never enters
 -- (docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md).
--- Protection is the only quality that also forbids the
--- targeting, and it says so in a clause of its own (CR 702.16b). Goblin
--- Brawler's Gatherer ruling says as much outright -- "you can activate an equip
--- ability that targets Goblin Brawler, but the Equipment will fail to move onto
--- it" -- and Consecrate Land's states the state-based half instead: an Aura
--- already on the land is put into its owner's graveyard when Consecrate Land
--- arrives.
 --
--- One shape for Auras and Equipment: the `attachers` filter says which.
+-- NO "unless" gate, CR 701.3a having no counterpart to CR 508.1c's. CR 611.3a's
+-- "as long as" is `while`.
 --
--- NO "unless" gate, the narrowing Parun.Types.ObjectRestriction takes and for
--- its reason: CR 508.1c writes a gate into the rule Parun.Types.CombatRestriction
--- serves, and CR 701.3a has no counterpart. CR 611.3a's "as long as" is the
--- `while` that type also takes.
---
--- Gathered LIVE from the battlefield on every read and never captured, the
--- posture every sibling above takes -- so CR 611.3a lets the prohibition reach
--- permanents that were not on the battlefield when it began, and a Consecrate
--- Land leaving lifts it with nothing to unwind.
---
--- Open-half card data, classified rather than identified:
--- Parun.Engine.AttachRestriction is the only module that may read it, and it
--- answers a Bool about a pair. Parun.Engine.Keyword CONSTRUCTS one -- rule
--- 702.16c/702.16d's protection -- and reads none, which is
--- Parun.Types.CombatRestriction's standing toward that module too.
+-- Gathered LIVE from the battlefield on every read and never captured.
+-- Parun.Engine.AttachRestriction is the only module that may read it.
 data AttachRestriction = MkAttachRestriction
   { -- | Which permanents may not be attached to. An Affected, not a bare
     -- ObjectId, so the set is re-derived on every read -- Consecrate Land's
@@ -68,13 +41,10 @@ data AttachRestriction = MkAttachRestriction
     affected :: Affected.Affected,
     -- | Which permanents may not become attached to them. Matched with the
     -- RESTRICTING permanent as the filter's source and its controller as CR
-    -- 109.5's "you", since this is that card's own text: Consecrate Land's
-    -- "other Auras" is @Not IsSource@ conjoined with the Aura subtype, which is
-    -- what keeps Consecrate Land itself attachable to the land it protects.
+    -- 109.5's "you": Consecrate Land's "other Auras" is @Not IsSource@
+    -- conjoined with the Aura subtype.
     --
-    -- Asked of the moving permanent's PROJECTION, so a Consecrate Land under a
-    -- CR 613 layer-4 effect that removes the Aura subtype stops barring
-    -- anything.
+    -- Asked of the moving permanent's CR 613 PROJECTION.
     attachers :: Filter.Filter Keyword.Keyword,
     -- | CR 611.3a's "as long as" -- Guardian Beast's "as long as this creature
     -- is untapped". Nothing is the ungated prohibition;

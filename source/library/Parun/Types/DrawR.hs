@@ -8,14 +8,10 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
--- | The payload of Parun.Types.ReplacementEffect's DrawR arm: whose card draws are
--- intercepted (CR 121.6 / 614.11), which spell or ability's draws (CR 609.1),
--- and what happens instead.
---
--- Fields rather than a pattern record, Parun.Types.BecomesTargetedTrigger's
--- posture: CR 121.2 has broken every instruction into individual draws before a
--- replacement sees one, so a draw carries no amount, and its only other facts
--- are the drawer and the cause.
+-- | The payload of Parun.Types.ReplacementEffect's DrawR arm: whose card draws
+-- are intercepted (CR 121.6 / 614.11), which spell or ability's draws (CR
+-- 609.1), and what happens instead. No amount: CR 121.2 has broken every
+-- instruction into individual draws before a replacement sees one.
 data DrawR effect = MkDrawR
   { whose :: ControllerRelation.ControllerRelation,
     -- | CR 504.1 / 614.1a: Chains of Mephistopheles' "except the first one they

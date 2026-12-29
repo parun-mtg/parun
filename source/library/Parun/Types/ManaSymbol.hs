@@ -13,34 +13,18 @@ import qualified Parun.Types.ManaType as ManaType
 data ManaSymbol
   = Generic Natural.Natural
   | OfType ManaType.ManaType
-  | -- | CR 107.4e: a symbol payable with either of two mana types ({W/U}).
-    --
-    -- ONE MANA PER SYMBOL, whichever half. CR 107.4e's other half -- the
-    -- monocolored hybrid {2/B} -- is MonocoloredHybrid below instead, because it
-    -- is the one symbol two mana can pay. Phyrexian (CR 107.4f) is separate for a
-    -- different reason again: it can be paid with life rather than mana at all.
-    --
-    -- A pair rather than a Set, so the printed order survives a round trip. The
-    -- two are ALTERNATIVES, so order carries no meaning beyond presentation, and
-    -- `Hybrid t t` is degenerate rather than illegal -- it simply means `OfType
-    -- t`, and no card prints one.
+  | -- | CR 107.4e: a symbol payable with either of two mana types ({W/U}), ONE
+    -- MANA PER SYMBOL. A pair rather than a Set, so the printed order survives
+    -- a round trip; it carries no meaning beyond presentation.
     Hybrid Hybrid.Hybrid
-  | -- | CR 107.4e: {2/B}, payable with either one mana of the stated type or two
-    -- mana of any type.
-    --
-    -- The {2/X} shape ONLY, and the generic half is always two -- CR 107.4's
-    -- numeric monocolored hybrids are exactly {2/W}, {2/U}, {2/B}, {2/R} and {2/G},
-    -- so the number is fixed here rather than carried, and a {3/B} that no card
-    -- prints stays unsayable.
-    --
-    -- NARROWER THAN THE RULE'S NAME: CR 107.4's monocolored hybrid list also
-    -- holds {C/W}..{C/G}, which one mana pays either way and which no card in the
-    -- pool uses. This constructor is not where those go.
+  | -- | CR 107.4e: {2/B}, payable with either one mana of the stated type or
+    -- two mana of any type. The generic half is always two (CR 107.4). NARROWER
+    -- THAN THE RULE'S NAME: {C/W}..{C/G}, which one mana pays either way, do
+    -- not go here.
     --
     -- The one symbol two mana can pay, so it breaks the one-supply-per-demand
-    -- shape. Parun.Engine.Mana.resolutions absorbs it by enumerating CR 601.2b's
-    -- nonhybrid equivalent costs above the search, so each symbol is still paid
-    -- one way at a time.
+    -- shape. Parun.Engine.Mana.resolutions absorbs it by enumerating CR
+    -- 601.2b's nonhybrid equivalent costs above the search.
     MonocoloredHybrid ManaType.ManaType
   | -- | CR 107.4f: payable either with one mana of its colour or by paying 2
     -- life (Mutagenic Growth). A Color and not a ManaType, all the Phyrexian

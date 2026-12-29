@@ -25,14 +25,11 @@ codec keywordCodec =
       <*> Fields.defaulted "destination" CostDestination.Type.Exile CostDestination.codec MoveCardsFromHand.destination
 
 -- Unprinted: a cost putting cards from a hand on the bottom of a library, or
--- more than one on top (MTGJSON AtomicCards, 2026-12-10, a cost "Put ... from
--- your hand on (top|the bottom) of your library": Hidden Retreat, Leashling
--- and Penance, one card on top each). Parun.Engine.Cost.payComponent moves the
--- one card alone, with no CR 401.4 order to ask; a printing refuting this
--- needs that order.
+-- more than one on top (MTGJSON AtomicCards, 2026-12-10).
+-- Parun.Engine.Cost.payComponent moves the one card alone; a printing refuting
+-- this needs CR 401.4's order.
 --
--- Refused: a hand to a hand, which moves nothing: a card in a hand is in its
--- owner's (CR 400.3), the very hand this destination names.
+-- Refused: a hand to a hand, which moves nothing (CR 400.3).
 printed :: MoveCardsFromHand.MoveCardsFromHand keyword -> Either Text.Text (MoveCardsFromHand.MoveCardsFromHand keyword)
 printed move = case (MoveCardsFromHand.destination move, MoveCardsFromHand.count move) of
   (CostDestination.Type.Hand, _) -> Left (Text.pack "MoveCardsFromHand: Hand is not supported")

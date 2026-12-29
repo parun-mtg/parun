@@ -33,13 +33,10 @@ prompt i = Then i Return
 
 -- Rewrite every instruction a program suspends on, leaving the control flow
 -- alone. A natural transformation of the instruction functor, so it cannot see
--- or change an answer -- which is what makes it safe to apply to a program that
--- is already half built.
+-- or change an answer.
 --
--- The one caller is Engine.playSubgame, which uses it to name the game each
--- suspension came from (CR 730.1a): a subgame runs as a nested StateT over THIS
--- program, so its instructions pass outward through the parent's frame and can
--- be told there, from outside, which game raised them.
+-- For Engine.playSubgame, which names the game each suspension came from (CR
+-- 730.1a).
 mapProgram :: (forall b. instr b -> instr2 b) -> Program instr a -> Program instr2 a
 mapProgram f program = case program of
   Return a -> Return a
@@ -59,12 +56,11 @@ foldProgramM answer program = case program of
 
 -- | 'foldProgramM', where an answer can be given up for an earlier one: each
 -- instruction `keyOf` keys is kept, with the program as it stood suspended on
--- it, while only keyed instructions follow; an answer that `catching` gives up
--- with a key kept suspends on that key's instruction again, those kept after
--- it forgotten, and one with a key not kept goes to `lost`. Since only keyed
--- instructions were answered between, nothing is undone but what `catching`
--- restores of the base monad. RemoteSeatSpec's game of three on the clocks
--- is the proof.
+-- it, while only keyed instructions follow; an answer that `catching` gives
+-- up with a key kept suspends on that key's instruction again, those kept
+-- after it forgotten, and one with a key not kept goes to `lost`. Nothing is
+-- undone but what `catching` restores of the base monad. RemoteSeatSpec's
+-- game of three on the clocks is the proof.
 foldProgramResuming :: (Monad m, Eq k) => (forall b. instr b -> Maybe k) -> (forall b. m b -> (k -> m b) -> m b) -> (forall b. k -> m b) -> (forall b. instr b -> m b) -> Program instr a -> m a
 foldProgramResuming keyOf catching lost answer =
   let go kept program = case program of

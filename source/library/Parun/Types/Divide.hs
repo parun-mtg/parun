@@ -9,12 +9,9 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's Divide arm: CR 608.2d's division of an
 -- amount among some of the untargeted objects a ref names, each chosen one
--- getting at least one, bound for a later instruction to read as
--- Quantity.Share -- Master of the Wild Hunt's "damage equal to its power
--- divided as its controller chooses among any number of those Wolves".
---
--- The CHOOSER is a PlayerRef naming ONE seat, Parun.Types.ChooseNumber's
--- reading; a ref naming no seat divides nothing (CR 101.3).
+-- getting at least one, bound for a later instruction to read as Quantity.Share
+-- (Master of the Wild Hunt). The CHOOSER names ONE seat; a ref naming none
+-- divides nothing (CR 101.3).
 data Divide = MkDivide
   { quantity :: Quantity.Quantity,
     among :: ObjectRef.ObjectRef,

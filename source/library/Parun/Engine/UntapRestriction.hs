@@ -1,33 +1,23 @@
 {-# LANGUAGE Safe #-}
 
--- CR 502.3 / 101.2 / 613.11: the continuous effects that FORBID CR 502.3's
+-- CR 502.3 / 101.2 / 613.11: the continuous effects that forbid CR 502.3's
 -- untap, cap how many permanents it untaps, leave it to the active player,
 -- confine it to a card type they choose, or untap a permanent in another
--- player's untap step.
--- One of the modules on the axis CR 613.11 reaches past the layer system
--- (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,
--- Parun.Engine.AttackRequirement, Parun.Engine.CombatRestriction,
--- Parun.Engine.AttackCost and Parun.Engine.ObjectRestriction). None is a layer,
--- and no layer of Parun.Engine.Projection rewrites them.
+-- player's untap step. No layer of Parun.Engine.Projection rewrites them.
 --
--- The only reader of Parun.Types.UntapRestriction. Its caller asks for a SET OF
--- IDS and never learns which card produced it.
+-- The only reader of Parun.Types.UntapRestriction. Its caller asks for a set of
+-- ids and never learns which card produced it.
 --
 -- Every hold but one names the untap step's turn-based action and nothing else,
--- so an Effect.Untap during the turn (CR 701.26b) is untouched by it -- the
--- printed reading, not a shortcut. UntapHold.Never is the exception, asked at
--- every untap through `cantBecomeUntapped`.
+-- so an Effect.Untap during the turn (CR 701.26b) is untouched by it.
+-- UntapHold.Never is the exception, asked at every untap through
+-- `cantBecomeUntapped`.
 --
--- The printed carrier, and the stored Untap rows beside it: the rows a
--- resolution leaves behind (Parun.Types.ActiveObjectProhibition, Wall of Stolen
--- Identity's linked trigger), unioned in so the caller never learns which road
--- a prohibition took, and beside those a stun counter an effect says can't be
--- removed (CR 122.1d). The one-shot prohibitions stored on the victim
--- (Object.doesNotUntapFor, written by Effect.DoesNotUntapNext, and
--- Object.exertedBy, written by CR 508.1g's exert payment) are not gathered here
--- and could not be: they are fields on the VICTIM rather than on anything the
--- battlefield and command-zone walk below would reach. Engine.untapAll subtracts them beside
--- this module's answer.
+-- Unioned with the printed restrictions: the rows a resolution stored
+-- (Parun.Types.ActiveObjectProhibition) and a stun counter an effect says can't
+-- be removed (CR 122.1d). The one-shot prohibitions stored on the victim
+-- (Object.doesNotUntapFor and Object.exertedBy) are not gathered here;
+-- Engine.untapAll subtracts them beside this module's answer.
 module Parun.Engine.UntapRestriction where
 
 import qualified Data.Foldable as Foldable
@@ -57,27 +47,15 @@ import qualified Parun.Types.UntapRestriction as UntapRestriction
 import qualified Parun.Types.UntapScope as UntapScope
 
 -- CR 502.3 with CR 101.2: each restriction in force right now over
--- `candidates`, by its `hold`, with the candidates it names:
--- UntapHold.Forbidden is what DOESN'T UNTAP (Tsabo's Web's second sentence,
--- Meekstone's whole text), UntapHold.AtMost what no more than so many of may
--- untap (Static Orb), UntapHold.Elective what its controller MAY leave tapped
--- (Amber Prison's first sentence), UntapHold.DuringOthersSteps what untaps
--- in the untap step of a player in its relation to the source's controller
--- (Seedborn Muse, Horizon Boughs), and only in such a step,
--- UntapHold.OfChosenType what untaps only if it has the card type the active player chooses (Storage Matrix), and UntapHold.Never
--- what can't become untapped at all (Blossombind). `untapRestrictions` in
--- data/cards is the
--- carrier, and this answers for every card that fills it. One entry per
--- restriction rather than a union, because a cap counts its own set (CR 101.2:
--- Static Orb and Winter Orb each hold, neither adding to the other).
+-- `candidates`, by its `hold`, with the candidates it names. One entry per
+-- restriction rather than a union, because a cap counts its own set: Static Orb
+-- and Winter Orb each hold, neither adding to the other.
 --
--- Parun.Engine.ObjectRestriction.restricted's body, gate for gate, and
--- every step of its argument holds here unchanged: the same CR 305.7 and CR
--- 613.1f ability losses are asked of the SOURCE, the same CR 612.1 word swap is
--- applied to its affected set, and CR 613.11 is why the set is read against the
--- FULL projection rather than a layer-bounded one. CR 611.3a's "as long as"
--- (`while`) is asked once per restriction, as AttackRequirement's is, with the
--- same word swap. `pcs` is `gs`'s whole-board projection.
+-- Parun.Engine.ObjectRestriction.restricted's body, gate for gate: CR 305.7's
+-- and CR 613.1f's ability losses are asked of the source, CR 612.1's word swap
+-- is applied to its affected set, and CR 613.11 is why the set is read against
+-- the full projection. CR 611.3a's "as long as" (`while`) is asked once per
+-- restriction, with the same word swap. `pcs` is `gs`'s whole-board projection.
 gathered :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [ObjectId.ObjectId] -> GameState.GameState -> [(UntapHold.UntapHold, Set.Set ObjectId.ObjectId)]
 gathered pcs candidates gs =
   let anySetter = Projection.anySetsLandSubtype gs
@@ -166,13 +144,12 @@ heldWholeStep = RestrictedCreatures.prohibited (Prohibition.Untap UntapScope.Who
 -- CR 502.3 / 101.2: which of `offered` untap, given the active player's
 -- `chosen` and the caps (UntapHold.AtMost) in force. Every cap holds at once
 -- and none adds to another, so two Static Orbs still leave two (its ruling).
--- Two passes in `offered`'s order: what was chosen, kept
--- while every cap still allows it, which is how an answer naming too many is
--- cut back; then every offered permanent that
--- is not `elective` and that the caps still allow: CR 502.3 untaps all of a
--- player's permanents but those an effect keeps tapped, and a cap keeps tapped
--- only what exceeds it (CR 101.2). Maximal, not the largest set: Smoke's ruling
--- lets an animated land be the one creature and the one land.
+--
+-- Two passes in `offered`'s order: what was chosen, kept while every cap still
+-- allows it, which cuts back an answer naming too many; then every offered
+-- permanent that is not `elective` and that the caps still allow, since a cap
+-- keeps tapped only what exceeds it. Maximal, not the largest set: Smoke's
+-- ruling lets an animated land be the one creature and the one land.
 settle :: [(Natural.Type.Natural, Set.Set ObjectId.ObjectId)] -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId
 settle caps elective offered chosen =
   let fits taken oid = Foldable.all (\(n, counted) -> not (Set.member oid counted) || Natural.length (Set.intersection counted taken) < n) caps

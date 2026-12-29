@@ -3,15 +3,11 @@
 -- | CR 733.3: a fragmented loop, where each player involved takes an
 -- independent action and the game returns to a state it was in before. The
 -- active player, or the first involved player in turn order from them, must
--- then make a different game choice -- at the priority grain CR 733.1 names,
--- a different action -- so the loop does not continue.
+-- then take a different action. CR 733.5 keeps Pass on the menu.
 --
--- Not a choice made for anyone: the rule narrows the named player's menu, and
--- CR 733.5 keeps Pass on it.
---
--- UNDER-DETECTION is the safe direction throughout. A state this module fails
--- to recognise as a repeat leaves the menu as it was, so every approximation
--- here errs towards seeing no loop.
+-- UNDER-DETECTION is the safe direction throughout: a repeat this module fails
+-- to recognise leaves the menu as it was, so every approximation errs towards
+-- seeing no loop.
 module Parun.Engine.Fragmented where
 
 import qualified Control.Monad as Monad
@@ -103,61 +99,45 @@ import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Text.Read as Read
 
 -- | The game state as CR 733.3 compares it: the whole record, by its derived
--- Show, less the fields below, with every object id and timestamp renumbered
--- by rank. A RECORD UPDATE rather than a field list, so a field added later is
--- compared by default and can only ever prevent a detection --
--- Parun.Engine.Interchangeable.objects' posture, whole-Object Eq less the
--- timestamp.
+-- Show, less the fields below, with every object id and timestamp renumbered by
+-- rank. A RECORD UPDATE rather than a field list, so a field added later is
+-- compared by default and can only ever prevent a detection.
 --
--- Renumbered because a zone change makes a new object (CR 400.7) that no card
--- or player can tell from the old one but by what the history says of it, and a
--- stamp is read only for its order (CR 613.7). By rank, so every map and set
--- keyed by either keeps its order, and the renaming is the identity on two
--- states that hold the same ids. A rank is relative to what the state holds, so
--- a loop is caught only from the lap whose new objects rank as the last lap's
--- did -- an under-detection.
+-- Renumbered because a zone change makes a new object (CR 400.7) that nothing
+-- but the history tells from the old one, and a stamp is read only for its
+-- order (CR 613.7). By rank, so every map and set keyed by either keeps its
+-- order. A rank is relative to what the state holds, so a loop is caught only
+-- from the lap whose new objects rank as the last lap's did -- an
+-- under-detection.
 -- docs/decisions/when-a-re-created-object-is-the-same-game-state.md.
 --
--- Dropped as bookkeeping no card reads: GameState.bookkeeping whole -- the id,
--- timestamp, printing and event group supplies, the grow-only printing
--- interning and Oracle caches, CR 104.4b's tallies, CR 733.3's own
--- `repeatPicks`, which a RepeatIf's runs compare digests to fill, CR 734.1's
--- `undone`, which only a client reads, and CR 603.12's `fellShort`; CR 104.4b's
--- `loopInvolvement`; and the scan state keyed off the log (`scannedThrough`,
--- `damageScannedThrough`, `stackedIn`, a delayed entry's `armedIn`, a player
--- row's `began`, read against the activations below alone) with
--- GameState.snapshots whole. Its
--- `lastKnown` and `stackArchive` are keyed by ids that have left (CR 400.7), so
--- only the entries of the ids the rest of
--- the state holds are compared.
+-- Dropped as bookkeeping no card reads: GameState.bookkeeping whole, CR
+-- 104.4b's `loopInvolvement`, and the scan state keyed off the log with
+-- GameState.snapshots whole. Its `lastKnown` and `stackArchive` are keyed by
+-- ids that have left (CR 400.7), so only the entries of the ids the rest of the
+-- state holds are compared.
 --
 -- Dropped as a cost, not a difference: History.pastTurns, which only the turn
 -- handoff writes, so two states of one turn hold the same list.
 --
--- Dropped as history a card CAN read: `events` and `activationsThisTurn`.
--- Compared, no state could recur, since every action appends to both; so they
--- ride along uncompared, and `lapIsRead` asks whether anything in the game
--- reads what the loop appended to them.
+-- Dropped as history a card CAN read: `events` and `activationsThisTurn`. Every
+-- action appends to both, so compared, no state could recur; `lapIsRead` asks
+-- instead whether anything in the game reads what the loop appended.
 --
 -- Trimmed to what its sources read: `counteredWith`, each link compared only
--- where its source can read it (CR 607.1, LinkReaders.readsOwnLinks). A Grim
--- Poppet's lap beside a Cyclopean Tomb still recurs; the Tomb's own does not.
--- `enteredWith` needs no reader trim: LinkReaders.recordEntry writes no row
--- its source cannot read as it writes it.
+-- where its source can read it (CR 607.1, LinkReaders.readsOwnLinks).
+-- `enteredWith` needs no reader trim: LinkReaders.recordEntry writes no row its
+-- source cannot read.
 --
--- Trimmed to the ids the rest of the state holds, as `lastKnown` is (CR
--- 400.7): the rows of `movedUntil` (CR 610.3), `exiledWith`, `enteredWith`
--- and `counteredWith`, keyed by the moved or linked object; of `notes`
--- and `notedThisTurn` (CR 607.1, 607.2e), `notedCards` (CR 707.14) and `namedCopyChoices` (CR 707.13),
--- keyed by the noting source; of `haunting` (CR 702.55b), `encoded` (CR
--- 702.99b) and `exilePiles` (CR 406.4), keyed by the card in exile; and the
--- stored rows fixed to TheseObjects (CR 611.2c), each kept while it names one
--- such id. None of them applies to a departed object, but for an `exiledWith`
--- row whose source counts it (LinkReaders.countsOwnExiles), kept while the
--- state holds the source, and what reads one -- a
--- dies trigger, an ability on the stack -- holds its id. The Animate Dead
--- loop scenario in data/scenarios/fragmented proves the entry and fixed rows,
--- and Parun.FragmentedSpec's departed-link and departed-note cases the others.
+-- Trimmed to the ids the rest of the state holds, as `lastKnown` is (CR 400.7):
+-- the rows keyed by a moved, linked or exiled object or by a noting source, and
+-- the stored rows fixed to TheseObjects (CR 611.2c), each kept while it names
+-- one such id. None of them applies to a departed object, but for an
+-- `exiledWith` row whose source counts it (LinkReaders.countsOwnExiles), kept
+-- while the state holds the source; what reads one, such as a dies trigger on
+-- the stack, holds its id. The Animate Dead loop scenario in
+-- data/scenarios/fragmented proves the entry and fixed rows, and
+-- Parun.FragmentedSpec's departed-link and departed-note cases the others.
 digest :: GameState.GameState -> StateDigest.StateDigest
 digest gs =
   let (effects, objects, reacquire) = canonicalStamps gs
@@ -243,16 +223,13 @@ digest gs =
         }
 
 -- | A hash of the fields of `unlinked`, a state as `digest` leaves it before
--- the id-keyed trims, that its `canonical` renders with no object id or
--- timestamp in them, so two states it renders alike hash alike. Objects are
--- the state's own, reading nothing `canonicalStamps` rewrites, and are
--- summed, not folded, so their order -- which a renaming (CR 400.7) changes --
--- is not read; a sum rather than an xor, which would cancel two alike.
--- Partial: a field left out costs a comparison its render, never a detection.
--- Parun.FragmentedSpec's Animate Dead case and data/scenarios/fragmented's
--- Blinking Spirit ones prove a
--- renaming leaves it equal, and its Islands case that alike objects do not
--- cancel.
+-- the id-keyed trims, that hold no object id or timestamp, so two states that
+-- render alike hash alike. Objects are summed, not folded, since a renaming (CR
+-- 400.7) changes their order; a sum rather than an xor, which would cancel two
+-- alike. Partial: a field left out costs a comparison its render, never a
+-- detection. Parun.FragmentedSpec's Animate Dead case and
+-- data/scenarios/fragmented's Blinking Spirit ones prove a renaming leaves it
+-- equal, and its Islands case that alike objects do not cancel.
 fingerprint :: GameState.GameState -> Fingerprint.Fingerprint
 fingerprint unlinked =
   let natural = Natural.toWord64Saturating
@@ -387,18 +364,17 @@ choiceKey here = renumber (StateDigest.objectRanks here) Map.empty . show
 
 -- | CR 733.3 over the stamps an action leaves behind -- the stored continuous
 -- effects (CR 611.2a) and the counters' (CR 613.7c) -- as the game can tell
--- them apart. A row is dropped where a later one from the same source, over
--- the same fixed set (CR 611.2c) and ending with it, `erases` it, which leaves
--- nothing it did standing (CR 613.7); a counter stamp, where the object has no
--- counters of its kind, which leaves it inert. The rest stamped after every
--- other stamp CR 613.7 orders them against (`layeredStamps`) are then
--- restamped in order from just above the latest of those, since only their
--- order is ever read (`digest` drops Bookkeeping.nextTimestamp).
+-- them apart. A row is dropped where a later one from the same source, over the
+-- same fixed set (CR 611.2c) and ending with it, `erases` it; a counter stamp,
+-- where the object has no counters of its kind. The rest stamped after every
+-- other stamp CR 613.7 orders them against (`layeredStamps`) are restamped in
+-- order from just above the latest of those, since only their order is ever
+-- read.
 --
 -- data/scenarios/fragmented's Mist Dragon scenarios prove both halves for the
 -- rows, its Arcanum Wings one the floor, and its Grim Poppet ones both for the
--- counters. Also answers the restamping of an acquisition, for the links
--- keyed by one (GameState.exiledWith, GameState.enteredWith).
+-- counters. Also answers the restamping of an acquisition, for the links keyed
+-- by one (GameState.exiledWith, GameState.enteredWith).
 canonicalStamps :: GameState.GameState -> ([ContinuousEffect.ContinuousEffect Card.Card], Map.Map ObjectId.ObjectId Object.Object, Acquisition.Acquisition -> Acquisition.Acquisition)
 canonicalStamps gs =
   let -- When a perpetual effect began is read only by what a client remembers
@@ -443,17 +419,16 @@ canonicalStamps gs =
 
 -- | Does `later`, applied after `earlier` to the same objects, leave nothing
 -- `earlier` did? A keyword removal (CR 613.1f) erases an earlier removal of
--- keywords it `takes` all of, and an earlier grant of one it takes: a
+-- keywords it `takes` all of, and an earlier grant of one it takes. A
 -- protection grant is rebaked (Parun.Engine.Keyword.grantedBy), so a removal of
--- one keyword erases only a grant of one carrying no payload to rebake (a
--- familyless one, or trample), where a family removal takes whatever the rebake
--- made of it. A grant erases nothing, two grants of
--- a keyword counting twice (Parun.Engine.Projection.applyModification). An
--- all-abilities removal erases every earlier row `wiped` names.
+-- one keyword erases only a grant with no payload to rebake, where a family
+-- removal takes whatever the rebake made of it. A grant erases nothing, two
+-- grants of a keyword counting twice. An all-abilities removal erases every
+-- earlier row `wiped` names.
 --
--- A later identical type SET erases nothing: under Opalescence the earlier
--- one is what its grant depends on (CR 613.8a), so dropping it reorders the
--- grant (data/scenarios/projection's second Soul Sculptor activation).
+-- A later identical type SET erases nothing: under Opalescence the earlier one
+-- is what its grant depends on (CR 613.8a), so dropping it reorders the grant
+-- (data/scenarios/projection's second Soul Sculptor activation).
 --
 -- data/scenarios/fragmented's Mist Dragon scenarios prove a removal of one keyword
 -- erasing a removal and a grant of it, its Shadowspear case a family removal
@@ -517,14 +492,12 @@ layeredStamps gs =
     (Map.elems (GameState.objects gs))
     <> fmap ActiveCopy.timestamp (StoredEffects.copyEffects (GameState.stored gs))
 
--- | CR 733.3's example makes "nothing in the game cares how many times an
--- ability has been activated" the precondition: does anything in the game
--- read the history appended between `there`, a state the loop passed through,
--- and `gs`, the same state again? Asked of what was appended rather than of
--- the whole history, so a reader of events the loop never writes -- Khabál
--- Ghoul's deaths -- leaves the loop detectable. History that is not an
--- extension of `there`'s counts as read. Every running Grand Melee turn's
--- log is asked (CR 807.4b), each a turn's own.
+-- | CR 733.3's example ("nothing in the game cares how many times an ability
+-- has been activated"): does anything in the game read the history appended
+-- between `there`, a state the loop passed through, and `gs`, the same state
+-- again? A reader of events the loop never writes leaves it detectable. History
+-- that is not an extension of `there`'s counts as read. Every running Grand
+-- Melee turn's log is asked (CR 807.4b).
 lapIsRead :: StateDigest.StateDigest -> GameState.GameState -> Bool
 lapIsRead there gs =
   let lap (events, activations) registers = (,) <$> appended events (TurnRegisters.events registers) <*> appended activations (TurnRegisters.activationsThisTurn registers)
@@ -543,22 +516,16 @@ lapIsRead there gs =
                in Foldable.any wrote (readers gs)
         _ -> True
 
--- | Every reader of the history in the game, as what it reads. Every
--- printing, in every zone and outside the game, through Bookkeeping.printings,
--- which interns them all, as Parun.Engine.Interchangeable.Mentions classifies
--- it; a token or copy spec nests inside its creator's face.
+-- | Every reader of the history in the game, as what it reads. Every printing,
+-- in every zone and outside the game, through Bookkeeping.printings, which
+-- interns them all; a token or copy spec nests inside its creator's face.
 --
--- Read sites needing no classification: the readers of the CURRENT action's
--- own events (Parun.Engine.Resolve.Effect, Parun.Engine.Cost's reversal and mana
--- triggers, the trigger scan, the CR 704.5h watermark); readers keyed by an
--- id (Parun.Engine.Game.arrivalsOf, entryGroup,
--- Parun.Engine.Count.revealedInPlace, revealedArriving, wasMilled,
--- wasSurveilled, Parun.Engine.Game.departedIn), whose answers `digest` compares, or
--- that mints a new one (Parun.Engine.Event.Reveal.forgetShown); and
+-- Read sites needing no classification: readers of the CURRENT action's own
+-- events; readers keyed by an id, whose answers `digest` compares, or that mint
+-- a new one (Parun.Engine.Event.Reveal.forgetShown); and
 -- Parun.Engine.PlayerView's witnessed log, which no rule reads.
--- Parun.Engine.Engine.beginTurnOf's fold of the casts, damage and attacks
--- feeds readers classified here, and CR 732.2a's day and night, the rules'
--- own reader of the casts.
+-- Parun.Engine.Engine.beginTurnOf's fold feeds readers classified here, and CR
+-- 732.2a's day and night, the rules' own reader of the casts.
 readers :: GameState.GameState -> Set.Set HistoryRead.HistoryRead
 readers gs =
   -- The rules' own readers: Parun.Engine.Planechase.rollCost (CR 901.9),
@@ -782,29 +749,28 @@ planarDieRolled event = case event of
 
 -- | CR 733.3: the game choices `pid`, asked at `gs` (digested as `here`), may
 -- not make, so a fragmented loop does not continue: the actions refused
--- outright, and the activations and casts refused as completed with, each
--- as `choiceKey` and `completionKey` write it. Both empty unless
--- `here` repeats a state this loop has seen, nothing in the game reads the
--- history the loop appended since (`lapIsRead`), and `pid` is the player the
--- rule names.
+-- outright, and the activations and casts refused as completed with, each as
+-- `choiceKey` and `completionKey` write it. Both empty unless `here` repeats a
+-- state this loop has seen, nothing reads the history appended since
+-- (`lapIsRead`), and `pid` is the player the rule names.
 --
 -- "Involved in the loop" is the players who took a non-Pass action (CR 733.1,
 -- 733.5) since the state FIRST occurred: a shorter loop nested inside a longer
--- one through the same state (a no-op lap by one player) must not hide the
--- longer one's players. Forbidden is every choice `pid` made at ANY prior
--- occurrence, not only the last, each having led back here: CR 733.3's "so the
--- loop does not continue" refuses A, B, A, B too. A `choiceless` action is
--- refused as a whole, by CR 733.3's example ("anything other than activating
--- that creature's ability again"), and an activation, a mana ability's among
--- them (CR 605.3a), or a cast, as it was completed -- announced and paid -- so
--- aiming it elsewhere (CR 601.2c) or paying it another way (CR 601.2g/h) is
--- still a choice to make. A choice made later in the lap -- as the object
--- resolves (CR 608.2d), or for a trigger it causes -- is a game choice of its
--- own, and leaves this one as it was. Pass never is (CR 733.5). Parun.FragmentedSpec's
--- control case is the board where the nesting happens; data/scenarios/fragmented's
--- Grim Poppet scenario is the announcement, its Freed from the Real ones the
--- payment and the mana ability, its Fatestitcher one a choice at resolution,
--- and its Blinking Spirit ones a cast of a re-created object (CR 400.7).
+-- one through the same state must not hide the longer one's players.
+-- Parun.FragmentedSpec's control case is that board. Forbidden is every choice
+-- `pid` made at ANY prior occurrence, not only the last, so A, B, A, B is
+-- refused too.
+--
+-- A `choiceless` action is refused as a whole, by CR 733.3's example. An
+-- activation, a mana ability's among them (CR 605.3a), or a cast is refused as
+-- it was completed -- announced and paid -- so aiming it elsewhere (CR 601.2c)
+-- or paying it another way (CR 601.2g/h) is still a choice to make. A choice
+-- made later in the lap, such as at resolution (CR 608.2d), is a game choice of
+-- its own and leaves this one as it was. data/scenarios/fragmented proves each:
+-- Grim Poppet the announcement, Freed from the Real the payment and the mana
+-- ability, Fatestitcher a choice at resolution, Blinking Spirit a cast of a
+-- re-created object (CR 400.7).
+--
 -- docs/decisions/what-a-fragmented-loop-forbids-and-who-is-involved.md.
 forbidden :: StateDigest.StateDigest -> GameState.GameState -> PlayerId.PlayerId -> LoopTrail.LoopTrail -> (Set.Set String, Set.Set (String, (Maybe String, StateDigest.StateDigest)))
 forbidden here gs pid loopTrail =

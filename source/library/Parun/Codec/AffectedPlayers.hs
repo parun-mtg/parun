@@ -8,14 +8,11 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 
--- | Tagged, in Parun.Codec.ZoneScope's shape for the same pair of readings: a
--- nested PlayerScope, or the thing the second arm names.
---
--- PARAMETRIC in that second thing, as the type is: a CARD writes
--- @AffectedPlayers PlayerRef@ (Parun.Codec.AffectPlayers passes
--- Parun.Codec.PlayerRef's codec) and the store holds @AffectedPlayers PlayerId@ on
--- Parun.Types.ActivePlayerEffect. Parun.FilterPositionLintSpec's "no card writes a
--- Specific PlayerRef" keeps a seat out of a card.
+-- | Tagged: a nested PlayerScope, or the thing the second arm names. PARAMETRIC
+-- in that second thing: a CARD writes @AffectedPlayers PlayerRef@ and
+-- Parun.Types.ActivePlayerEffect holds @AffectedPlayers PlayerId@.
+-- Parun.FilterPositionLintSpec's "no card writes a Specific PlayerRef" keeps a
+-- seat out of a card.
 codec ::
   (Typeable.Typeable player) =>
   Codec.Codec player ->

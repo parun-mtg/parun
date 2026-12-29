@@ -5,14 +5,12 @@
 -- objects standing in their place (CR 400.7).
 --
 -- Every constructor and payload is matched positionally, with no wildcard arm,
--- so a new constructor or field is a build error here. A card printing, a
--- player, a timestamp and an index into an offer are not object ids.
+-- so a new constructor or field is a build error here.
 --
 -- Unprinted: a chosen activated or mana ability granted with an object baked
 -- into its text (Parun.Types.ObjectRef's Specific) would need that text
--- visited; every printing that bakes one grants a triggered ability. So an
--- ability, a condition, a plot cost, a face-down listing or a card an answer
--- carries is left whole.
+-- visited. So an ability, a condition, a plot cost, a face-down listing or a
+-- card an answer carries is left whole.
 module Parun.Engine.ObjectIds where
 
 import qualified Data.Bitraversable as Bitraversable

@@ -1,18 +1,12 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 309 and CR 701.49: dungeon cards, the venture marker, and venturing into
--- the dungeon.
+-- the dungeon. A rule-701 keyword action, so casing on it here is casing on
+-- the RULEBOOK rather than on an effect's identity.
 --
--- The sibling of Parun.Engine.Ring and Parun.Engine.Monarch: a rule-701 keyword
--- action whose whole text is in the rulebook, so casing on it here is casing on
--- the RULEBOOK rather than on an effect's identity. Parun.Engine.Resolve's
--- Effect.Venture arm calls `venture` and asks nothing about which effect it came
--- from.
---
--- Where it DIVERGES from those two: a dungeon is a CARD (CR 309.1), not rulebook
--- text a module mints. Its rooms, their arrows and their effects are card data
--- (Parun.Types.Face.rooms); what this module supplies is the one thing CR 309.4c
--- says is not printed -- every room ability's trigger condition.
+-- A dungeon is a CARD (CR 309.1): its rooms, their arrows and their effects are
+-- card data (Parun.Types.Face.rooms), and this module supplies every room
+-- ability's trigger condition, which CR 309.4c says is not printed.
 module Parun.Engine.Dungeon where
 
 import qualified Control.Monad as Monad
@@ -66,14 +60,11 @@ import qualified Parun.Types.Zone as Zone
 isDungeon :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isDungeon oid gs = Set.member CardType.Dungeon (Projection.cardTypesOf oid gs)
 
--- | CR 309.3: the dungeon card this player owns in the command zone, if any;
--- `venture` is the only writer and enters a dungeon only when this is Nothing.
+-- | CR 309.3: the dungeon card this player owns (CR 309.2a) in the command
+-- zone, if any; `venture` enters a dungeon only when this is Nothing.
 --
--- Sliced by OWNER, which is CR 309.2a's own word -- a dungeon is put into the
--- command zone by the player who owns it, and nothing moves it afterwards.
---
--- The one carrying the venture marker wins: an effect that ends
--- can leave two, and `enter` took CR 309.4a's single marker off the other.
+-- The one carrying the venture marker wins: an effect that ends can leave two,
+-- and `enter` took CR 309.4a's single marker off the other.
 inDungeon :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 inDungeon pid gs =
   let dungeons = filter (\x -> isDungeon x gs) (Game.zoneMembers Zone.Command pid gs)
@@ -110,16 +101,11 @@ roomAbility room dungeonRoom =
   Mint.triggerOf (TriggerCondition.RoomEntered room) Nothing (DungeonRoom.ability dungeonRoom)
 
 -- | CR 309.4c: every room ability of every dungeon card in the command zone,
--- each with the card as its source and the card's owner as its controller ("each
--- room ability is controlled by the player who owns the dungeon card that is
--- that ability's source"), for Parun.Engine.Event.Trigger.inherentTriggers.
---
--- Gathered there rather than by Event.gatherTriggers because a room ability is
--- minted rather than printed, so there is nothing on the card's face for that
--- scan to read. With TriggerSource.OfObject, Engine.placeBorne puts it on the
--- stack with no special case -- which is what lets a room ability choose
--- targets (CR 603.3d) and resolve against the dungeon as a permanent's trigger
--- resolves against itself.
+-- each with the card as its source and the card's owner as its controller,
+-- for Parun.Engine.Event.Trigger.inherentTriggers: minted rather than
+-- printed, there is nothing on the card's face for Event.gatherTriggers to
+-- read. With TriggerSource.OfObject, a room ability chooses targets (CR
+-- 603.3d) and resolves as a permanent's trigger does.
 abilities :: GameState.GameState -> [(TriggerSource.TriggerSource, PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 abilities gs =
   do
@@ -129,15 +115,13 @@ abilities gs =
     pure (TriggerSource.OfObject oid, Object.owner obj, roomAbility (RoomIndex.MkRoomIndex index) room)
 
 -- | CR 704.5t \/ 309.6: the dungeon cards whose owner must remove them from the
--- game -- marker on the bottommost room, with no room ability of theirs still
+-- game: marker on the bottommost room, with no room ability of theirs still
 -- pending or on the stack.
 --
--- "Has triggered but not yet left the stack" is asked in BOTH halves, because a
--- triggered ability spends a window in neither place: Engine.performSettle runs
--- this pass before placePendingTriggers, so a room ability that has triggered on
--- an event this settle has not yet scanned is on no stack and in no batch. The
--- unscanned VentureMarkerEntered naming this dungeon is what stands for it, and
--- it is exactly the event the ability will be gathered from.
+-- "Has triggered but not yet left the stack" also asks the unscanned
+-- VentureMarkerEntered naming this dungeon: Engine.performSettle runs this pass
+-- before placePendingTriggers, so a room ability triggered on an event this
+-- settle has not yet scanned is on no stack and in no batch.
 finished :: GameState.GameState -> [ObjectId.ObjectId]
 finished gs =
   let onStack oid = Foldable.any (fromDungeon oid) (Game.allStacks gs)
@@ -158,23 +142,14 @@ finished gs =
 -- | CR 701.49a \/ 701.49d: may a venture indicating this quality bring this
 -- dungeon card into the game?
 --
--- Read off the PRINTED card, and there is nowhere else to read it: CR 309.2 keeps
--- a dungeon card outside the game until a venture brings it in, and outside the
--- game is not a zone (CR 400.11), so there is no object to project and no CR
--- 604.2 static to apply.
+-- Read off the PRINTED card: CR 309.2 keeps it outside the game, which is not a
+-- zone (CR 400.11), so there is no object to project.
 --
--- TWO clauses, and they ask different questions.
---
--- CR 701.49d narrows the choice to the cards "with the indicated quality", which
--- CR 205.3p makes a dungeon TYPE -- a subtype of the printed type line. A plain
--- venture indicates no quality and narrows nothing, which is CR 701.49a.
---
--- Face.dungeonEntryQuality is the card's own line rather than the rule's:
--- Undercity's "you can't enter this dungeon unless you \"venture into
--- Undercity\"" keeps it off the list every other venture chooses from. The two
--- coincide on Undercity -- the only printing writing either -- but a dungeon
--- carrying a quality and forbidding nothing would answer the first and not the
--- second.
+-- TWO clauses. CR 701.49d narrows the choice to the indicated dungeon TYPE (CR
+-- 205.3p), a plain venture narrowing nothing. Face.dungeonEntryQuality is the
+-- card's own line, Undercity's "you can't enter this dungeon unless ...". The
+-- two coincide on Undercity, but a dungeon carrying a quality and forbidding
+-- nothing would answer the first and not the second.
 enterable :: Maybe Subtype.Subtype -> GameState.GameState -> PrintingId.PrintingId -> Bool
 enterable quality gs printingId = case fmap Card.frontFace (Game.cardOfPrinting printingId gs) of
   -- A printing this game never interned. Unreachable -- Parun.Engine.Setup interns
@@ -189,26 +164,15 @@ enterable quality gs printingId = case fmap Card.frontFace (Game.cardOfPrinting 
 -- CR 701.49a: put a dungeon this player owns from outside the game into the
 -- command zone with their venture marker on the topmost room.
 --
--- The card is minted here rather than at setup, because CR 309.2 keeps dungeon
--- cards outside the game until a venture brings one in -- and outside the game is
--- not a zone (CR 400.11), so there was nowhere to mint it into. Player.dungeons is
--- the supply, and nothing is taken out of it: CR 309.5b lets the same card be
--- brought back in after it is finished.
+-- Minted here rather than at setup, since CR 309.2 keeps dungeon cards outside
+-- the game. Nothing is taken out of Player.dungeons: CR 309.5b lets the same
+-- card be brought back in after it is finished.
 --
--- CR 309.2a's "they choose a dungeon card they own from outside the game" is the
--- prompt, asked through Game.chooseAmong, since entering is mandatory. One
--- `enterable` dungeon leaves nothing to ask -- which is how CR 701.49d normally
--- costs a prompt rather than adding one.
+-- Ascending by interned id, so both the single-dungeon shortcut and a
+-- transcript are deterministic.
 --
--- Ascending by interned id, so both the single-dungeon shortcut and a transcript
--- are deterministic -- `advance`'s ordering for its arrows.
---
--- A player with no dungeon `enterable` admits enters none. CR 309.2a assumes they
--- own one and says nothing about a player who does not; a card that says to
--- venture is still resolved, and this is the "even if impossible" reading
--- Ring.tempt takes. CR 701.49d reaches the same place from the other side: a
--- player owning no dungeon with the indicated quality is asked nothing and enters
--- nothing.
+-- A player with no dungeon `enterable` admits enters none and is asked nothing;
+-- CR 309.2a says nothing about a player who owns none.
 enter :: PlayerId.PlayerId -> Maybe Subtype.Subtype -> Game.Type.Game ()
 enter pid quality = do
   gs0 <- State.get
@@ -250,34 +214,18 @@ enter pid quality = do
     State.put (Event.recordEvent (GameEvent.VentureMarkerEntered (VentureMarkerEntered.MkVentureMarkerEntered pid oid RoomIndex.topmost)) gs3)
 
 -- CR 309.5b \/ 701.49c: remove a finished dungeon card from the game. Also the
--- CR 704.5t state-based action's action, which is why it takes an id rather than a
--- player.
+-- CR 704.5t state-based action's action, which is why it takes an id rather
+-- than a player. Removed from the GAME and not to a zone (CR 309.2c, 400.11),
+-- so the object ceases to be.
 --
--- Removed from the GAME and not to a zone: CR 309.2c says a dungeon card can't
--- leave the command zone except as it leaves the game, and outside the game is not
--- a zone (CR 400.11) -- so the object ceases to be, the shape CR 704.5d's
--- vanishing token takes in Parun.Engine.Sba.
+-- CR 309.7: a player completes a dungeon AS it is removed, so the tally, the
+-- name and GameEvent.PlayerActed are written here, the one function both roads
+-- go through. The OWNER completes it (CR 309.6). The NAME
+-- (Player.completedDungeonNames, read by Quantity.CompletedDungeon) is read off
+-- the face while the object still exists.
 --
--- CR 309.7: "a player completes a dungeon AS that dungeon card is removed from
--- the game", so the tally on Player.completedDungeons is written here and not at
--- either caller -- this is the one function both roads to the removal go through
--- (CR 701.49c's venture out of the bottommost room, and CR 704.5t's state-based
--- action in Parun.Engine.Sba). The OWNER completes it, which is CR 309.6's own
--- word; the two coincide on the venture road, and on the SBA road the owner is
--- the only player there is.
---
--- CR 309.7 again: the dungeon's NAME is kept beside the tally, on
--- Player.completedDungeonNames -- read by Quantity.CompletedDungeon for Acererak
--- the Archlich's "if you haven't completed Tomb of Annihilation". Read off the
--- face while the object still exists, which is the last moment it can be read at
--- all: removal is from the GAME, so nothing afterwards can say which card left.
---
--- GameEvent.PlayerActed is recorded here too, which is what lets Dungeon
--- Crawler's "whenever you complete a dungeon" trigger (CR 309.7). Recorded on the
--- stripped state, so a trigger gathered from it cannot see the dungeon card.
---
--- Nothing is recorded on the Nothing branch, which is right: a lookup miss
--- removed no dungeon and so completed none -- no tally, no name and no event.
+-- The event is recorded on the stripped state, so a trigger gathered from it
+-- (Dungeon Crawler) cannot see the dungeon card.
 remove :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 remove oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
@@ -317,33 +265,20 @@ advance pid oid room = do
         (GameEvent.VentureMarkerEntered (VentureMarkerEntered.MkVentureMarkerEntered pid oid chosen))
         g {GameState.objects = Map.adjust (\o -> o {Object.ventureRoom = Just chosen}) oid (GameState.objects g)}
 
--- | CR 701.49: venture into the dungeon.
+-- | CR 701.49: venture into the dungeon, the rule's three cases in its own
+-- order: no dungeon in the command zone (CR 701.49a), marker anywhere but the
+-- bottommost room (CR 701.49b), marker on it (CR 701.49c).
 --
--- The rule's three cases in its own order: no dungeon in the command zone, so
--- enter one (CR 701.49a); marker anywhere but the bottommost room, so follow an
--- arrow (CR 701.49b); marker on the bottommost room, so finish this dungeon and
--- enter another (CR 701.49c).
+-- CR 701.49d's "venture into [quality]" carries the quality into both roads
+-- that ENTER a dungeon, and nowhere else.
 --
--- CR 701.49d's "venture into [quality]" is the same three cases with the quality
--- carried into both roads that ENTER a dungeon, and nowhere else: the rule sends
--- a player who already owns a dungeon card through CR 701.49b-c unchanged, and
--- CR 701.49c's tail chooses "an appropriate dungeon card", which for a venture
--- naming a quality is one `enterable` admits.
---
--- The third case is REACHABLE but rare, and that is CR 704.5t's doing rather than
--- this module's: the state-based action removes a dungeon whose marker sits on the
--- bottommost room as soon as its last room ability has left the stack, so a player
--- is normally out of the dungeon before they next have priority. It is reached
--- when two ventures happen inside one resolution.
---
--- CR 701.49c's "doing so causes the player to complete that dungeon" is `remove`
--- above's business, not this case's -- which is why the tally lives there and CR
--- 704.5t's road records it too.
+-- The third case is REACHABLE but rare: CR 704.5t normally removes the finished
+-- dungeon before its player next has priority, so it takes two ventures inside
+-- one resolution.
 --
 -- CR 101.2: a player an effect limits (Keen-Eared Sentry) does nothing at all,
--- CR 701.49d's venture into Undercity included, which is how CR 727.2's
--- initiative ventures; data/scenarios/dungeon's Keen-Eared Sentry scenarios
--- prove both.
+-- CR 701.49d's venture into Undercity included; data/scenarios/dungeon's
+-- Keen-Eared Sentry scenarios prove both.
 venture :: PlayerId.PlayerId -> Maybe Subtype.Subtype -> Game.Type.Game ()
 venture pid quality = do
   gs <- State.get

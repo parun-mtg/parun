@@ -219,25 +219,21 @@ choosePlayerAndSource pid src p = case p of
 -- state no sequence of moves holds.
 auriokReplicaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
-  -- CR 609.7a's binding-reading carrier: "any object referred to by ... a
-  -- delayed triggered ability that's waiting to trigger". Effect.ArmDelayedTrigger
-  -- keeps every binding of the resolving object that names no source, so an
-  -- activated ability that arms one leaves its OWN id (Binding.thisAbility) in the
-  -- entry -- and the ability has ceased by then, which is exactly the
-  -- parenthetical case "even if that object is no longer in the zone it used to
-  -- be in" and so is not filtered out anywhere downstream.
+  -- CR 609.7a's "any object referred to by ... a delayed triggered ability
+  -- that's waiting to trigger". Effect.ArmDelayedTrigger keeps every binding of
+  -- the resolving object that names no source, so an activated ability that
+  -- arms one leaves its OWN id (Binding.thisAbility) in the entry, and the
+  -- ability has ceased by then.
   --
-  -- Grist, the Hunger Tide's -2 is an activated ability that arms a
-  -- delayed trigger ("You may sacrifice a creature. When you do, destroy target
-  -- creature or planeswalker"), and the entry is still armed once the -2 has
-  -- resolved -- the reflexive ability is placed at the next gather, which this
+  -- Grist, the Hunger Tide's -2 arms one, still waiting once the -2 has
+  -- resolved: the reflexive ability is placed at the next gather, which this
   -- case deliberately does not run.
   --
   -- alice names the ceased ability, the answerer falls back to the head of the
   -- ascending pool when that id is not offered, and the Fire-Eater is placed
   -- FIRST so the head is the one source whose damage this shield can prevent.
   -- Offering the ability installs a shield over an object no damage event
-  -- carries and alice takes the 2.
+  -- carries, and alice takes the 2.
   Spec.it s "CR 609.7a an activated ability a waiting delayed trigger still names is not offered as a source" $ do
     plains <- S.printingOf s registry "Plains"
     replica <- S.printingOf s registry "Auriok Replica"
@@ -296,17 +292,13 @@ auriokReplicaSpec s registry = Spec.describe s "Auriok Replica (CR 609.7a)" $ do
     Spec.assertBool s (Maybe.isNothing (Game.lookupObject fodder armed) && Set.member fireEater (GameState.battlefield armed)) "setup: the gate ate the spare Piker and left the Fire-Eater standing"
     Spec.assertEqWith s "the answer recorded is the fallback, not the ability alice named" (chosenSourcesIn (answersFor (choosePlayerAndSource S.alice abilityId) armed rest)) [fireEater]
 
--- CR 611.2c's LIVE recipient set on the UNBOUNDED shield, whose producer is Pack
--- Leader ({1}{W} Creature -- Dog, 2/2: "Other Dogs you control get +1/+1.
--- Whenever this creature attacks, prevent all combat damage that would be dealt
--- this turn to Dogs you control."). The shield DESCRIBES its recipients, so a Dog
+-- CR 611.2c's LIVE recipient set on the UNBOUNDED shield: Pack Leader, "prevent
+-- all combat damage that would be dealt this turn to Dogs you control". A Dog
 -- that comes under alice's control after it resolved is covered too.
 --
--- Only this half stays here: the scenario
 -- data/scenarios/prevention/cr-611-2c-the-shield-covers-whatever-matches-its-description-when-the-damage-would-happen.json
--- holds the rest, and cannot express this one, because no Dog can be dealt
--- combat damage after the declare attackers step it entered in (no check kind
--- or move puts a Dog into an attack already declared).
+-- holds the rest. It cannot express this case: no check kind or move puts a Dog
+-- into an attack already declared.
 packLeaderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 packLeaderSpec s registry = Spec.describe s "Pack Leader (CR 611.2c)" $ do
   Spec.it s "CR 611.2c the Dog that entered after the shield resolved is covered too" $ do

@@ -18,8 +18,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelationType
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 
 -- | A bare object: Parun.Codec.PlayerActsOn's two keys, flattened, beside
--- "batching", which EachOccurrence leaves out, and "cause" and
--- "whileCasting", which Nothing leaves out.
+-- optional ones.
 --
 -- Unprinted: `whileCasting` on another player's sacrifice, which would ask
 -- whether that player, not the trigger's controller, is casting. It is

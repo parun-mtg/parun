@@ -9,22 +9,17 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's Mill arm.
 --
--- The MillTally is "and remember how many of them counted", for a later effect
--- of the same resolution to read as Quantity.InSlot -- CR 729.1's "for each
--- nonland card milled this way". Absent for a mill nothing looks back at.
+-- The MillTally remembers HOW MANY of the cards matched, read as
+-- Quantity.InSlot (CR 729.1's "for each nonland card milled this way"); `slot`
+-- remembers WHICH cards were milled (CR 701.17c), so a card wanting both writes
+-- both.
 --
--- The `slot` is the OTHER kind of looking back, CR 701.17c's: an effect naming
--- the milled cards themselves finds them in the public zone they moved to, which
--- is Midnight Tilling's "then you may return a permanent card from among them to
--- your hand". The tally remembers HOW MANY matched and this remembers WHICH
--- cards, so a card wanting both writes both.
---
--- The ids bound are the ones the move ARRIVED at (CR 400.7), since rule 701.17c
--- names the card in the zone it moved to; one in a hidden zone answers a
--- question but cannot be taken
--- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md); the
+-- `slot` binds the ids the move ARRIVED at (CR 400.7), since rule 701.17c names
+-- the card in the zone it moved to; one in a hidden zone answers a question but
+-- cannot be taken
+-- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md). The
 -- tally counts the pre-move ids instead, because it asks after characteristics
--- the library card had. Absent for every mill nothing looks back at.
+-- the library card had.
 data Mill = MkMill
   { player :: PlayerRef.PlayerRef,
     quantity :: Quantity.Quantity,

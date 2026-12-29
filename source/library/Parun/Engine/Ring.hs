@@ -3,22 +3,12 @@
 -- | CR 701.54, "the Ring tempts you": the Ring-bearer designation, the emblem
 -- named The Ring, and the count of how often a player has been tempted.
 --
--- The per-player sibling of Parun.Engine.Monarch. Both hold a designation that
--- rides no card's text, and both are named by a rule number, so
--- casing on either here is casing on the RULEBOOK -- rule 701 is a keyword-action
--- rule exactly as rule 702 is a keyword rule, and Parun.Engine.Keyword's standing
--- to mint an ability from a Keyword is this module's standing to mint the emblem
--- from CR 701.54c. The closed/open invariant forbids the rules core casing on an
--- EFFECT's identity, and nothing here does: Parun.Engine.Resolve's
--- Effect.TemptWithTheRing arm calls `tempt` and asks nothing about which effect it
--- came from.
+-- Both are named by a rule number, so casing on either here is casing on the
+-- RULEBOOK, never on an EFFECT's identity.
 --
--- Where they DIVERGE is WHAT the designation is on, and the two rules say so in
--- the same words about different things: CR 701.54b, "Ring-bearer is a designation
--- A PERMANENT can have", against CR 726.1, "the monarch is a designation A PLAYER
--- can have". The storage follows from that rather than the other way round -- this
--- rides Object.ringBearerFor and GameState grows no field, where the monarch is a
--- GameState field. The count rides Player.ringTemptations, being a player's.
+-- The Ring-bearer is a designation A PERMANENT has (CR 701.54b), so it rides
+-- Object.ringBearerFor, where the monarch, a player's (CR 726.1), is a
+-- GameState field. The count rides Player.ringTemptations.
 module Parun.Engine.Ring where
 
 import qualified Control.Monad as Monad
@@ -118,41 +108,23 @@ import qualified Parun.Types.Zone as Zone
 theRingName :: CardName.CardName
 theRingName = CardName.MkCardName (Text.pack "The Ring")
 
--- | CR 701.54c: the emblem named The Ring, as the card whose abilities it is (CR
--- 114.3: an emblem's characteristics ARE its abilities). Minted by this module
--- rather than carried in card data, on Parun.Engine.Keyword's terms: the emblem's
--- text is printed in the comprehensive rules, not on Birthday Escape.
+-- | CR 701.54c: the emblem named The Ring, as the card whose abilities it is,
+-- every field but those and the name at its empty value (CR 114.3). Minted here
+-- because its text is printed in the comprehensive rules, not on a card.
 --
--- Every field but the name is at its empty value, which is CR 114.3 stated
--- directly -- "an emblem has no types, no mana cost, and no color".
+-- The base ability is one sentence in two places: "your Ring-bearer is
+-- legendary" is `theRingIsLegendary`, and "can't be blocked by creatures with
+-- greater power" is `theRingCantBeBlockedByGreaterPower`, since CR 613.11 puts
+-- a combat restriction outside the layers. Both work from the command zone (CR
+-- 114.4) through Parun.Engine.Vanguard.functionsFromCommandZone.
 --
--- CR 701.54c's base ability is both clauses of one sentence, carried in the two
--- places their two shapes belong: "your Ring-bearer is legendary" is
--- `theRingIsLegendary` below, the whole of `staticAbilities`, and "and can't be
--- blocked by creatures with greater power" is
--- `theRingCantBeBlockedByGreaterPower`, the whole of `combatRestrictions` -- CR
--- 613.11 puts a combat restriction outside the layers, so no static ability could
--- have held it. CR 114.4 is what makes either do anything at all on an object in
--- the command zone -- "abilities of emblems function in the command zone" -- and
--- Parun.Engine.Projection.gatherGiven, Parun.Engine.Projection.replacementsAffecting,
--- Parun.Engine.CombatRestriction.inForce and Parun.Engine.Event.Trigger.eventTriggers each
--- walk the command zone for exactly that, all four through
--- Parun.Engine.Vanguard.functionsFromCommandZone.
+-- CR 701.54c's three remaining sentences each say that at N temptations the
+-- emblem HAS an ability, so its ability set is a function of the count; `tempt`
+-- re-mints the card at every temptation.
 --
--- CR 701.54c's three remaining sentences each begin "as long as the Ring has
--- tempted that player N or more times, it HAS", so the emblem's ability set is a
--- function of the count and this takes it as an argument. `tempt` re-mints the
--- emblem's card at every temptation, which is why the count needs to reach no
--- reader but this one.
---
--- Every tier is gathered from the command zone by one scan: Event.eventTriggers'
--- `inCommand` source offers every triggered ability of an emblem, unfiltered.
---
--- The three-temptation tier alone also declares a CR 603.7 delayed ability, and it
--- is gated on the same threshold rather than declared unconditionally. The count
--- never falls, so an entry one temptation armed is still declared at every later
--- re-mint, and the invariant that every declared name is armed and every armed
--- name declared holds tier by tier.
+-- The three-temptation tier also declares a CR 603.7 delayed ability, gated on
+-- the same threshold. The count never falls, so an entry one temptation armed
+-- is still declared at every later re-mint: every armed name stays declared.
 theRingEmblem :: Natural.Natural -> Card.Card
 theRingEmblem temptations =
   Card.MkCard
@@ -242,25 +214,17 @@ theRingEmblem temptations =
             }
     }
 
--- | CR 701.54e's "is your Ring-bearer", as a Filter: the two conjuncts a Filter
--- can carry, beside the battlefield one Affected.Matching and
--- TriggerCondition.DealsDamage each supply themselves.
--- HeldBy Controller You is "under your control", whose "you" is CR 109.5's -- the
--- emblem's controller, which CR 114.2 makes the player it was minted for; and
--- IsRingBearer is "has the Ring-bearer designation", asked of that same
--- perspective. The control conjunct is the RULE and not belt-and-braces: CR
--- 701.54e states it in as many words.
+-- | CR 701.54e's "is your Ring-bearer", as a Filter; the battlefield conjunct
+-- is supplied by Affected.Matching and TriggerCondition.DealsDamage themselves.
+-- "You" is CR 109.5's, the emblem's controller (CR 114.2). The control conjunct
+-- is the RULE (CR 701.54e), not belt-and-braces.
 --
--- ONE binding for every one of the emblem's abilities, because every one of them
--- says "your Ring-bearer" and they must not drift apart: a clause reaching a
--- creature another does not would be a Ring-bearer that is legendary but
--- blockable, or that attacks without looting.
+-- ONE binding for every one of the emblem's abilities, so they cannot drift
+-- apart.
 --
 -- No creature-ness conjunct: CR 701.54a ends the designation only when another
--- creature takes it or another player gains control, and CR 701.54e's "a
--- creature" is the antecedent of the phrase, not a fourth
--- condition, and none of rule 701.54c's own sentences adds one either. A
--- Ring-bearer turned into a land by Song of the Dryads is a legendary land.
+-- creature takes it or another player gains control. A Ring-bearer turned into
+-- a land by Song of the Dryads is a legendary land.
 yourRingBearer :: Filter.Filter Keyword.Keyword
 yourRingBearer =
   Filter.And
@@ -269,34 +233,15 @@ yourRingBearer =
     ]
 
 -- | CR 701.54c's two-temptation sentence: "Whenever your Ring-bearer attacks,
--- draw a card, then discard a card." Minted here rather than carried in card data
--- for theRingIsLegendary's reason.
+-- draw a card, then discard a card."
 --
 -- AttackTrigger.Declaration's AttackCount is CR 508.3c, once per DECLARATION,
--- where rule 701.54c prints CR 508.3a, once per creature. The two coincide HERE
+-- where the sentence is CR 508.3a's, once per creature. The two coincide HERE
 -- because a player has at most one Ring-bearer (CR 701.54a), which
--- `designate`'s scoped clear enforces and `yourRingBearer` reads. CR 508.3a's
--- last sentence holds too, that arm being read off Combat.declaredAttackers,
--- which CR 508.4 keeps Parun.Engine.Combat.putOntoBattlefieldAttacking out of.
+-- `designate`'s scoped clear enforces and `yourRingBearer` reads.
 --
--- The declaring player is PlayerRelation.You, CR 109.5's -- the emblem's
--- controller, whom CR 114.2 makes the tempted player. That is the same seat
--- `yourRingBearer`'s HeldBy Controller conjunct names, and CR 508.1a lets only the
--- active player declare, so a Ring-bearer of ANOTHER player's cannot reach this
--- through the wrong relation.
---
--- The two halves of "draw a card, then discard a card" are two effects of ONE
--- clause, in that order, which is what makes the hand the discard reads the one
--- the draw just filled: the hand holds at least the drawn card by then, so CR
--- 609.3 never clamps this discard to nothing and CR 701.9b's choice is a real one
--- whenever the hand held anything else.
---
--- Both name CR 109.5's seat as Relative You, with no slot
--- (Parun.Engine.Monarch.endStepReward's shape). No `discarded` slot: nothing here
--- looks back at what was discarded.
---
--- No intervening "if" (CR 603.4) and TriggerLimit.Unlimited, for
--- theRingDrainsOnCombatDamage's reasons.
+-- The draw and the discard are two effects of ONE clause, in that order, so the
+-- discard reads the hand the draw just filled.
 theRingLootsOnAttack :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 theRingLootsOnAttack =
   let draw = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing Nothing)
@@ -331,29 +276,18 @@ theRingBlockerSacrificeName :: AbilityName.AbilityName
 theRingBlockerSacrificeName = AbilityName.MkAbilityName (Text.pack "sacrifice the blocking creature")
 
 -- | CR 701.54c's three-temptation sentence: "Whenever your Ring-bearer becomes
--- blocked by a creature, the blocking creature's controller sacrifices it at end
--- of combat." Minted here rather than carried in card data for
--- theRingIsLegendary's reason.
+-- blocked by a creature, the blocking creature's controller sacrifices it at
+-- end of combat."
 --
--- CR 509.3d's TriggerCondition.Blocks read by a BYSTANDER, as
--- theRingDrainsOnCombatDamage's is: the emblem is neither the blocked creature nor
--- the blocker, so the named attacker's Filter is what "your Ring-bearer" comes to and it
--- is the shared `yourRingBearer` above, with the trigger's controller as CR
--- 109.5's perspective. The blocker's Filter admits any: CR 701.54c names no
--- quality of it.
+-- CR 509.3d's TriggerCondition.Blocks, one trigger per BLOCKER, read by a
+-- BYSTANDER: the emblem is neither creature, so the attacker's Filter is
+-- `yourRingBearer`, and the blocker's admits any. The blocker reaches the
+-- payload through Binding.blockingCreature, which Event.eventBindings stamps
+-- off the same event.
 --
--- CR 509.3d's arity is one trigger per BLOCKER, which is rule 701.54c's own: "the
--- blocking creature's controller sacrifices IT" names one creature, so two
--- blockers are two sacrifices. The blocker reaches the payload through
--- Binding.blockingCreature, which Event.eventBindings stamps off the same event.
---
--- The sacrifice is DELAYED (CR 603.7): rule 701.54c says "at end of combat", so
--- this trigger's whole effect is to arm theRingBlockerSacrifice below. CR 603.7e
--- gives that ability this one's controller and source, and CR 603.7c's captured
--- environment is what carries the blocker across to it.
---
--- No intervening "if" (CR 603.4) and TriggerLimit.Unlimited, for
--- theRingDrainsOnCombatDamage's reasons.
+-- The sacrifice is DELAYED: this trigger's whole effect is to arm
+-- theRingBlockerSacrifice below, which CR 603.7c's captured environment carries
+-- the blocker to.
 theRingSacrificesTheBlocker :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 theRingSacrificesTheBlocker =
   let effect =
@@ -374,20 +308,13 @@ theRingSacrificesTheBlocker =
 -- | CR 603.7 / 701.54c: the delayed half of the sentence above -- at end of
 -- combat, the blocking creature is sacrificed.
 --
--- Effect.Sacrifice and not Effect.Destroy: rule 701.54c says sacrifices, so CR
--- 701.21a consults neither indestructible nor a regeneration shield, and the
--- permanent's own CONTROLLER is who does it -- that rule's "the blocking
--- creature's controller". Nothing here names that player, the opcode reading the
--- controller off the permanent, so a blocker that changed hands between the block
--- and the end of combat is sacrificed by whoever holds it then.
+-- Effect.Sacrifice (CR 701.21a) reads the controller off the permanent, so a
+-- blocker that changed hands since the block is sacrificed by whoever holds it
+-- then.
 --
--- @Relative AnyPlayer@ rather than @Relative You@, on Parun.Types.TurnScope's own
--- reading of a delayed ability keyed to the NEXT occurrence of its event: rule
--- 701.54c says "at end of combat" and names no player's turn, and CR 603.7b's
--- once-ness comes from the delayed store rather than from the scope.
---
--- The slot is Binding.blockingCreature, the same reserved name
--- Event.eventBindings stamps for the condition above.
+-- @Relative AnyPlayer@ rather than @Relative You@: rule 701.54c says "at end of
+-- combat" and names no player's turn, and CR 603.7b's once-ness comes from the
+-- delayed store.
 theRingBlockerSacrifice :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 theRingBlockerSacrifice =
   Mint.trigger
@@ -400,27 +327,17 @@ theRingBlockerSacrifice =
     )
     (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot Binding.blockingCreature, SacrificeEffect.sacrificer = Sacrificer.PermanentController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
 
--- | CR 701.54c's four-temptation sentence: "Whenever your Ring-bearer deals combat
--- damage to a player, each opponent loses 3 life." Minted here rather than carried
--- in card data for theRingIsLegendary's reason.
+-- | CR 701.54c's four-temptation sentence: "Whenever your Ring-bearer deals
+-- combat damage to a player, each opponent loses 3 life."
 --
--- TriggerCondition.DealsDamage is here a BYSTANDER condition --
--- the emblem is not the damager, and CR 114.3 leaves it no power to deal damage
--- with -- so the Filter is what "your Ring-bearer" comes to, and it is the shared
--- `yourRingBearer` above. That condition's Filter is read against the DAMAGER
--- with the trigger's controller as CR 109.5's perspective, which for an emblem is
--- its owner (CR 114.2), so "your" lands on the tempted player.
+-- TriggerCondition.DealsDamage is here a BYSTANDER condition, the emblem not
+-- being the damager: its Filter is read against the DAMAGER with the trigger's
+-- controller as CR 109.5's perspective, so `yourRingBearer`'s "your" lands on
+-- the tempted player. PlayerRef's Relative Opponent is read against that same
+-- controller, NOT against the player who was dealt the damage.
 --
--- Effect.LoseLife and not damage: rule 701.54c says "loses 3 life", so this is CR
--- 119.3's life loss and none of CR 120's damage machinery sees it. PlayerRef's
--- Relative Opponent is "each opponent" -- CR 102.2's other player, and CR 102.3's
--- every player not on your team -- read against that same controller, and NOT
--- against the player who was dealt the damage: the rule drains the whole table
--- and only coincides with the damaged seat in a two-player game.
---
--- Not proved in a two-player suite, which is the only one Parun.RingSpec builds
--- here: "each opponent" and "the defending player" are one seat there, so the
--- clause is a regression fence rather than a proved behaviour.
+-- "Each opponent" is a regression fence, not proved: Parun.RingSpec's boards
+-- have two players, where it and "the defending player" are one seat.
 theRingDrainsOnCombatDamage :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 theRingDrainsOnCombatDamage =
   let effect =
@@ -449,17 +366,9 @@ theRingDrainsOnCombatDamage =
         )
         (Seq.singleton effect)
 
--- | CR 701.54c's first clause, "Your Ring-bearer is legendary", as the emblem's one
--- static ability. Rulebook text minted here rather than card data, on this module's
--- own terms: rule 701.54c prints The Ring's text, and Birthday Escape does not.
---
--- The affected set is `yourRingBearer` above, beside the battlefield conjunct
--- Affected.Matching carries itself -- CR 701.54e's three, and no more.
---
--- One AddSupertype and no more, per CR 205.4b: a supertype is gained and never set,
--- so the Ring-bearer keeps whatever supertypes it already had. Unconditional, since
--- CR 701.54c gates the two-, three- and four-temptation abilities on a temptation
--- count and this one on nothing.
+-- | CR 701.54c's first clause, "Your Ring-bearer is legendary", as the emblem's
+-- one static ability. One AddSupertype, since CR 205.4b has a supertype gained
+-- and never set.
 theRingIsLegendary :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)
 theRingIsLegendary =
   StaticAbility.MkStaticAbility
@@ -478,21 +387,13 @@ theRingIsLegendary =
     }
 
 -- | CR 701.54c's second clause, "and can't be blocked by creatures with greater
--- power", as the emblem's one combat restriction. Rulebook text minted here for
--- theRingIsLegendary's reason.
+-- power", as the emblem's one combat restriction, over theRingIsLegendary's
+-- affected set.
 --
--- The SAME affected set as theRingIsLegendary, because it is the same sentence's
--- subject: `yourRingBearer` above, which is why that binding exists rather than
--- the filter being written out twice.
---
--- Power GreaterThan the OfSource power is "with greater power" exactly, and
--- strictly: CR 701.54c says greater, so a blocker of EQUAL power blocks legally.
--- The source it compares against is the Ring-bearer, supplied by
--- Parun.Engine.CombatRestriction.cantBeBlockedBy -- the emblem has no power to
--- compare against (CR 114.3).
---
--- Ungated, since CR 701.54c gates the two-, three- and four-temptation abilities
--- on a temptation count and this one on nothing.
+-- A blocker of EQUAL power blocks legally. The source the power is compared
+-- against is the Ring-bearer, supplied by
+-- Parun.Engine.CombatRestriction.cantBeBlockedBy, since the emblem has no power
+-- (CR 114.3).
 theRingCantBeBlockedByGreaterPower :: CombatRestriction.CombatRestriction
 theRingCantBeBlockedByGreaterPower =
   CombatRestriction.CantBeBlockedBy
@@ -508,18 +409,12 @@ theRingCantBeBlockedByGreaterPower =
         CantBeBlockedBy.amount = Nothing
       }
 
--- CR 701.54c: this player's emblems named The Ring.
+-- CR 701.54c: this player's emblems named The Ring. By NAME, the rule's own
+-- test: comparing the whole card would fail once a new temptation count changes
+-- `theRingEmblem`'s abilities.
 --
--- By NAME, which is the rule's own test, rather than by comparing the whole card
--- against theRingEmblem above. Comparing cards would answer alike for a fixed
--- emblem and stop the moment its abilities change under it -- a card is only
--- equal to itself, while the rule asks about the name however the emblem's text
--- grows. The text now DOES grow, `theRingEmblem` being a function of the count,
--- so this is load-bearing rather than anticipatory.
---
--- zoneMembers slices the command zone by OWNER, which is the right cut: CR 114.2
--- makes an emblem owned and controlled by the player who got it, and nothing
--- moves an emblem afterwards.
+-- zoneMembers slices the command zone by OWNER, who is also an emblem's
+-- controller (CR 114.2).
 theRings :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 theRings pid gs =
   let named oid = fmap Face.name (Game.faceOf oid gs) == Just theRingName
@@ -535,19 +430,9 @@ temptationsOf :: PlayerId.PlayerId -> GameState.GameState -> Natural.Natural
 temptationsOf pid gs = maybe 0 Player.ringTemptations (Map.lookup pid (GameState.players gs))
 
 -- CR 701.54c's three "as long as" sentences, applied: rewrite this player's
--- emblem to the card their CURRENT temptation count entitles them to.
---
--- A rewrite of the existing object's Source.OfEmblem card rather than a fresh
--- emblem, so CR 613.7a's entry timestamp and the object's identity both survive
--- -- "it HAS" says the emblem gains an ability, not that it is replaced. Nothing
--- else about the object changes, an emblem carrying no per-incarnation state
--- worth preserving beyond that.
---
--- The alternative rejected here: mint all four abilities up front and gate the
--- three tiers with an intervening "if" (CR 603.4). The two are observationally
--- equivalent only because ringTemptations never decreases -- an ability the
--- emblem does not have and one that exists and declines to trigger differ the
--- moment a count can fall -- and CR 701.54c says the emblem does not have it.
+-- emblem to the card their CURRENT temptation count entitles them to. A rewrite
+-- of the existing object's Source.OfEmblem card, so CR 613.7a's entry timestamp
+-- and the object's identity both survive.
 refreshTheRing :: PlayerId.PlayerId -> Game.Type.Game ()
 refreshTheRing pid =
   State.modify' $ \gs ->
@@ -561,19 +446,13 @@ refreshTheRing pid =
         rewrite = Map.adjust (Game.setSource (Source.OfEmblem printingId))
      in interned {GameState.objects = Foldable.foldr rewrite (GameState.objects interned) (theRings pid interned)}
 
--- CR 701.54a: this creature becomes that player's Ring-bearer.
+-- CR 701.54a: this creature becomes that player's Ring-bearer, and whatever
+-- carried the mark for THIS player loses it. Never a blanket clear: two players
+-- each have their own Ring-bearer.
 --
--- The clear-then-set is CR 701.54a's FIRST ending, "until another creature becomes
--- your Ring-bearer": a player has at most one Ring-bearer, so the mark is lifted
--- from whatever carried it for THIS player as the new one takes it. Scoped to that
--- player, never a blanket clear -- two players each have their own Ring-bearer, and
--- one temptation must not disturb the other's.
---
--- Sweeps every object rather than only the battlefield, so a designated permanent
--- that has since left play cannot keep a mark the sweep would miss. Nothing else
--- would notice today (CR 400.7 makes the leaver a new object and Object.newIncarnation
--- already clears it), which is the point: the invariant is "at most one per
--- player" and it should not depend on that.
+-- Sweeps every object rather than only the battlefield, so "at most one per
+-- player" does not depend on Object.newIncarnation having cleared a permanent
+-- that left (CR 400.7).
 designate :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 designate pid oid =
   State.modify' $ \gs ->
@@ -581,31 +460,23 @@ designate pid oid =
         mark o = o {Object.ringBearerFor = Just pid}
      in gs {GameState.objects = Map.adjust mark oid (fmap unmark (GameState.objects gs))}
 
--- | CR 701.54: the Ring tempts a player. The whole keyword action, in the order
--- CR 701.54c fixes -- the emblem BEFORE the choice ("they get an emblem named The
--- Ring before choosing a creature to be their Ring-bearer"), so a player being
--- tempted for the first time has the emblem while they choose.
+-- | CR 701.54: the Ring tempts a player, in the order CR 701.54c fixes -- the
+-- emblem BEFORE the choice.
 --
--- Runs to the end whatever happens in the middle, which is CR 701.54d: "the Ring
--- tempts a player whenever they complete the actions in 701.54a, EVEN IF SOME OR
--- ALL OF THOSE ACTIONS WERE IMPOSSIBLE". A player controlling no creature is
--- tempted, gets the emblem, is asked nothing, designates nothing, and still has
--- their count go up. That is why the count is bumped unconditionally at the end
--- rather than inside the branch that designates.
+-- Runs to the end whatever happens in the middle (CR 701.54d): a player
+-- controlling no creature is tempted, gets the emblem, designates nothing, and
+-- still has their count go up, which is why the count is bumped unconditionally
+-- at the end.
 --
--- Asked through Game.chooseAmong. The candidate list is ascending, so both the
--- single-candidate shortcut and a transcript are deterministic -- Resolve's
--- AttachTarget and PlayerSacrifices posture. Creature-ness is the PROJECTED question (CR 613.1d), so an
--- Opalescence'd enchantment is a legal choice.
+-- Asked through Game.chooseAmong over an ascending candidate list, so a
+-- transcript is deterministic. Creature-ness is the PROJECTED question (CR
+-- 613.1d), so an Opalescence'd enchantment is a legal choice.
 --
--- CR 701.54d's GameEvent.PlayerActed goes in beside the count, at the one place
--- that raises it, so a temptation a "Whenever the Ring tempts you" ability sees
--- and one the count remembers cannot come apart. Recorded outside the branch
--- that designates, which is that rule's "even if some or all of those actions
--- were impossible": data/scenarios/ring's "CR 701.54d a player with no creatures is
--- still tempted" proves the EVENT is recorded on such a board. That it reaches a
--- trigger is not proved -- the pool's one observer (Nazgul) is a creature its own
--- controller would have to choose, so no creatureless board carries one.
+-- CR 701.54d's GameEvent.PlayerActed goes in beside the count, so the two
+-- cannot come apart. data/scenarios/ring's "CR 701.54d a player with no
+-- creatures is still tempted" proves the EVENT is recorded on such a board.
+-- That it reaches a trigger there is not proved: the pool's one observer
+-- (Nazgul) is itself a creature its controller would have to choose.
 tempt :: PlayerId.PlayerId -> Game.Type.Game ()
 tempt pid = do
   gs0 <- State.get
@@ -645,36 +516,23 @@ tempt pid = do
 -- Lift the designation from every permanent whose controller is no longer the
 -- player it was designated for.
 --
--- A SAMPLE of derived state, and a near-clone of Summoning.checkControlContinuity
--- (CR 302.6) for the same reason: control is computed by CR 613.1b's layer 2, so
--- nothing announces a change to it, while this designation is stored.
--- Event.sampleControl mints a GameEvent.ControlChanged off the same difference for
--- CR 603.2's benefit; this stays a sampler for the reason given there.
+-- A SAMPLE of derived state: control is computed by CR 613.1b's layer 2, so
+-- nothing announces a change to it, while this designation is stored. Run after
+-- every action of a resolution (Resolve.Common.observeAction) and at every
+-- settle, so a control change undone by a later instruction still ends the
+-- designation (the scenario
+-- cr-701-54a-calming-verse-ends-a-ring-bearer-bob-controls-between-its-instructions).
+-- Inside one action `yourRingBearer` asks CR 701.54e's "under your control"
+-- too, so a mark not yet lifted answers False; Parun.RingSpec pins that window.
 --
--- Run after every action of a resolution (Resolve.Common.observeAction) and at
--- every settle, so a control change undone by a later instruction still ends the
--- designation. Calming Verse's scenario
--- cr-701-54a-calming-verse-ends-a-ring-bearer-bob-controls-between-its-instructions
--- proves it. Inside one action theRingIsLegendary above asks CR 701.54e's "under
--- your control" alongside the designation, so a mark not yet lifted answers False. Parun.RingSpec pins that
--- window open with a stored control effect nothing has observed.
---
--- ONLY EVER CLEARS. That is the rule, not a conservatism: 701.54a ENDS the
--- designation when another player gains control, so a creature borrowed and handed
--- back (Act of Treason) is not the Ring-bearer again when it comes home. Reading
--- CR 701.54e's "under your control" at each use instead of clearing here would give
--- it back, which is why the mark remembers the player it was made for rather than
--- being a bare flag.
---
--- Scoped to the battlefield, matching CR 701.54e's own scope: an object elsewhere
--- has no controller to compare, and CR 400.7 already dropped the mark on its way
--- out.
+-- ONLY EVER CLEARS: a creature borrowed and handed back (Act of Treason) is not
+-- the Ring-bearer again when it comes home. Reading "under your control" at
+-- each use instead of clearing here would give it back.
 --
 -- The DESIGNATED permanents are gathered first, off a stored field, and the
--- control read happens only if there are any (#200's posture, at the one place a
--- third per-settle sample was added to a loop that already pays two). Almost every
--- board has no Ring-bearer at all, and such a board pays one battlefield walk and
--- no projection. Reports whether it cleared any mark.
+-- control read happens only if there are any, so a board with no Ring-bearer
+-- pays one battlefield walk and no projection (#200). Reports whether it
+-- cleared any mark.
 endOnControlChange :: Game.Type.Game Bool
 endOnControlChange = do
   gs <- State.get

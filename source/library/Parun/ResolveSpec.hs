@@ -499,14 +499,10 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         named among = Resolve.slotsOf (Effect.ChooseQuality (ChooseQuality.MkChooseQuality quality True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) among))
     Spec.assertEqWith s "the among slot is a read" (named (Just slot)) (Map.singleton slot SlotArity.Many)
     Spec.assertEqWith s "and the whole family reads none" (named Nothing) Map.empty
-  -- The same fence for CR 509.4's blocking rider, which the MoveToZone arm reads
-  -- since Aetherplasm. Asserted here because the POOL cannot observe it: the
-  -- dataflow lint's equality has Mode.targetSlots on its right, which is empty
-  -- for a triggered ability, and Aetherplasm's slot is a trigger binding, so it
-  -- sits on the bound side whether or not slotsOf reports the read. Dropping
-  -- `riderSlots` from that arm changes nothing else in the suite -- the same
-  -- under-reporting the BecomeMonarch arm had (#1040) -- so this is a regression
-  -- fence rather than behaviour the pool proves.
+  -- The same fence for CR 509.4's blocking rider. A regression fence rather
+  -- than behaviour the pool proves: Aetherplasm's slot is a trigger binding, so
+  -- the dataflow lint sits it on the bound side whether or not slotsOf reports
+  -- the read.
   --
   -- The two arities differ on purpose: what a MoveToZone MOVES is read at Many,
   -- a targeted slot naming every recipient CR 608.2b left legal, while CR 509.4
@@ -667,15 +663,11 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         resolved = snd (Engine.runGamePure findNothing g4 Stack.resolveTop)
     Spec.assertEqWith s "nothing entered the battlefield" (GameState.battlefield resolved) Set.empty
   Spec.it s "CR 701.23a Search (And [HasCardType Land, HasSupertype Basic]) offers a basic land, not a nonland" $ do
-    -- P9: the Search filter reads each library card through its own CR 613
-    -- projection (Projection.viewOfObject) -- the card is an object and has one
-    -- there like any other. For a card no continuous effect reaches, that view
-    -- is the printed card.
-    -- With a Mountain (basic land) and a Piker (creature) both in the library,
-    -- only the Mountain is a candidate: findFirst fetches it while the Piker
-    -- stays put. The Piker is added SECOND, so it is the head of the library
-    -- (Support.addLibraryCard prepends); a filter that matched everything would
-    -- fetch the Piker and this test would fail.
+    -- The Search filter reads each library card through its own CR 613
+    -- projection (Projection.viewOfObject). With a Mountain and a Piker both in
+    -- the library, only the Mountain is a candidate. The Piker is added SECOND,
+    -- so it is the head of the library (Support.addLibraryCard prepends), and a
+    -- filter that matched everything would fetch it.
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
     let base = Setup.emptyGame S.bothPlayers
@@ -754,17 +746,14 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "the Piker was NOT fetched to the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Goblin Piker") S.alice resolved) 0
     Spec.assertBool s (Foldable.elem (Just (S.printingName piker)) (libraryNames S.alice resolved)) "it is still in the library"
     Spec.assertEqWith s "and nothing else was fetched either" (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Mountain") S.alice resolved) 0
-  -- CR 608.2d, the half that says an option has to be a real one: "the player
-  -- can't choose an option that's illegal or impossible". The SAME Tweeze off a
-  -- board where alice's hand is empty once the spell is on the stack, so "you
-  -- may discard a card" cannot be carried out at all -- and the draw its "If you
-  -- do" hangs on was a card parun handed her for nothing.
+  -- CR 608.2d: the player can't choose an option that's illegal or impossible.
+  -- The SAME Tweeze off a board where alice's hand is empty once the spell is
+  -- on the stack, so "you may discard a card" cannot be carried out, nor its
+  -- "If you do" draw taken for nothing.
   --
   -- The answerer takes every "may" it is offered, so the empty transcript is
-  -- what says none was offered, and the hand and the library are the same fact
-  -- read off the board. Not an inert clause (Resolve.clauseIsInert): the `you`
-  -- slot the discard reads is bound and alive, which is why this needed a
-  -- second gate rather than a wider first one.
+  -- what says none was offered. Not an inert clause (Resolve.clauseIsInert):
+  -- the `you` slot the discard reads is bound and alive.
   Spec.it s "CR 608.2d Tweeze's discard is not offered with an empty hand" $ do
     (gs, tweezeId) <- emptyHandedTweezeBoard s registry
     let ((_, after), asked) = Replay.record (tweezeAnswer OptionalDecision.Exercises tweezeId) gs (S.cast S.alice tweezeId >> Stack.resolveTop)
@@ -812,15 +801,12 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 118.12 Gristle Glutton with a card in hand discards it and draws" $ do
     after <- gluttonRun s registry True
     Spec.assertEqWith s "CR 118.12 the Hill Giant was discarded and a Piker drawn" (namesIn Zone.Hand S.alice after, namesIn Zone.Graveyard S.alice after) ([Just (CardName.MkCardName (Text.pack "Goblin Piker"))], [Just (CardName.MkCardName (Text.pack "Hill Giant"))])
-  -- The same negative through CR 118.12a: Development ({3}{U}{R} Instant, the
-  -- right half of Research // Development: "Create a 3/1 red Elemental creature
-  -- token unless any opponent has you draw a card. Repeat this process two more
-  -- times."; card_faces at api.scryfall.com 2026-09-27) reads as three pairs of
-  -- "any opponent may have you draw a card. If no one does, create the token."
-  -- Carol takes the first offer, bob the second, nobody the third, so one token
-  -- and two cards -- the Scryfall ruling's "a different opponent may let you draw
-  -- a card each time". alice takes every "may" put to her: she is no opponent,
-  -- so an offer made to her would show as a third draw.
+  -- The same negative through CR 118.12a: Development's "create a token unless
+  -- any opponent has you draw a card", three times over. Carol takes the first
+  -- offer, bob the second, nobody the third, so one token and two cards, a
+  -- different opponent each time (the card's ruling). alice takes every "may"
+  -- put to her: she is no opponent, so an offer made to her would show as a
+  -- third draw.
   Spec.it s "CR 118.12a Development makes a token only for the offer no opponent took" $ do
     (gs, spellId) <- developmentBoard s registry
     let takes pid cIdx = pid == S.alice || Foldable.elem (pid, cIdx) [(S.carol, ClauseIndex.MkClauseIndex 0), (S.bob, ClauseIndex.MkClauseIndex 2)]
@@ -832,16 +818,13 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         piker = Just (CardName.MkCardName (Text.pack "Goblin Piker"))
     Spec.assertEqWith s "CR 118.12a one Elemental, for the third offer" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Elemental Token")) S.alice after) 1
     Spec.assertEqWith s "and alice drew one card for each offer taken" (namesIn Zone.Hand S.alice after) [piker, piker]
-  -- CR 608.2d, one opcode over: Excavating Anurid -- "When
-  -- this creature enters, you may sacrifice a land. If you do, draw a card." --
-  -- entering under a controller who controls no land. Two boards differing in
-  -- exactly that, and an answerer that takes every "may" it is offered, so the
-  -- empty transcript is what says none was put and the hand is the same fact
-  -- read off the board.
+  -- CR 608.2d, one opcode over: Excavating Anurid ("When this creature enters,
+  -- you may sacrifice a land. If you do, draw a card.") entering under a
+  -- controller with no land. The answerer takes every "may" it is offered, so
+  -- the empty transcript is what says none was put.
   --
-  -- The hand comes FIRST because it is the rider CR 608.2d is about: an engine
-  -- that offered the impossible sacrifice would hand alice the free card its "If
-  -- you do" hangs on, and every other assertion here would still hold.
+  -- The hand comes FIRST: an engine that offered the impossible sacrifice would
+  -- hand alice the free card, and every other assertion here would still hold.
   Spec.it s "CR 608.2d Excavating Anurid's sacrifice is not offered to a landless controller" $ do
     (gs, fodder) <- anuridBoard s registry False
     let (asked, after) = enteredAndResolved (anuridAnswer fodder) gs
@@ -860,17 +843,13 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "the land she was asked for, and only it, is in her graveyard" (namesIn Zone.Graveyard S.alice after) [nameOf "Mountain"]
     Spec.assertEqWith s "the Forest she was offered instead is still on the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Forest")) S.alice after) 1
     Spec.assertEqWith s "CR 603.5's \"may\" was asked once" (optionalsAnswered asked) [OptionalDecision.Exercises]
-  -- CR 701.17b's own second sentence: "a player can't mill a number of cards
-  -- greater than the number of cards in their library. If given the choice to do
-  -- so, they can't choose to take that action." Mineshaft Spider -- "When this
-  -- creature enters, you may mill two cards." -- over a library holding ONE card,
-  -- which is the board that separates rule 701.17b from the empty-library reading
-  -- it would share with the other opcodes, and from CR 121.3's carve-out, which
-  -- is for drawing alone.
+  -- CR 701.17b: a player can't choose to mill more cards than their library
+  -- holds. Mineshaft Spider ("When this creature enters, you may mill two
+  -- cards.") over a library holding ONE card, which separates the rule from an
+  -- empty-library reading and from CR 121.3's carve-out for drawing.
   --
-  -- The graveyard comes first for the reason the Anurid's hand does: an engine
-  -- offering the option would mill as many as possible (CR 701.17b) and bury that
-  -- one card, which nothing else here would notice.
+  -- The graveyard comes first: an engine offering the option would mill as many
+  -- as possible and bury that one card, which nothing else here would notice.
   Spec.it s "CR 701.17b Mineshaft Spider's mill is not offered over a one-card library" $ do
     gs <- spiderBoard s registry 1
     let (asked, after) = enteredAndResolved spiderAnswer gs
@@ -885,14 +864,12 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "CR 701.17a both cards were milled" (namesIn Zone.Graveyard S.alice after) [nameOf "Goblin Piker", nameOf "Goblin Piker"]
     Spec.assertEqWith s "and the third is still in her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 1
     Spec.assertEqWith s "CR 603.5's \"may\" was asked once" (optionalsAnswered asked) [OptionalDecision.Exercises]
-  -- CR 608.2d with a COUNT: Thrilling Discovery -- "You gain 2 life. Then you
-  -- may discard two cards. If you do, draw three cards." -- cast by alice holding
-  -- ONE other card. Discarding two is an option she cannot carry out, so it is
-  -- not an option at all (The Mimeoplasm's 2011-09-22 ruling, "You can't choose
-  -- to exile just one creature card"), where CR 609.3's "as much as possible"
-  -- would have traded her one card for three.
-  --
-  -- The hand comes first because it is the rider the rule is about.
+  -- CR 608.2d with a COUNT: Thrilling Discovery ("you may discard two cards. If
+  -- you do, draw three cards.") cast by alice holding ONE other card.
+  -- Discarding two is an option she cannot carry out, so it is not an option at
+  -- all (The Mimeoplasm's 2011-09-22 ruling), where CR 609.3's "as much as
+  -- possible" would have traded her one card for three. So the hand comes
+  -- first.
   Spec.it s "CR 608.2d Thrilling Discovery's discard of two is not offered over a one-card hand" $ do
     (gs, spellId, _) <- discoveryBoard s registry 1
     let ((_, after), asked) = Replay.record (discoveryAnswer []) gs (S.cast S.alice spellId >> Stack.resolveTop)
@@ -969,15 +946,11 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "and the Otherwise branch did not: no Food token" (S.countOnBattlefieldByName foodToken S.alice after) 0
     Spec.assertEqWith s "CR 701.21a two of the three Golden Eggs went" (S.countOnBattlefieldByName goldenEgg S.alice after) 1
     Spec.assertEqWith s "CR 608.2d the branch was announced once" (clausesAnswered asked) [Just (ClauseIndex.MkClauseIndex 0)]
-  -- CR 608.2f / 603.12: does Effect.ForEach's own body run through the SAME
-  -- happened-fold a clause's instructions do, or does every body instruction
-  -- run unconditionally regardless of whether the one before it did anything?
-  -- Synthetic Communal Toll -- "When ~ enters, for each opponent, that player
-  -- mills a card. When they do, you gain 1 life." -- on a three-seat board
-  -- where bob's library holds a card and carol's is empty (CR 101.3: milling
-  -- from an empty library mills nothing and records no event): bob's own
-  -- instruction happened and carol's did not, so the reflexive should arm
-  -- once, not twice. A ForEach that skipped this fold would arm it for both.
+  -- CR 608.2f / 603.12: Effect.ForEach's body runs through the SAME
+  -- happened-fold a clause's instructions do. Synthetic Communal Toll ("When ~
+  -- enters, for each opponent, that player mills a card. When they do, you gain
+  -- 1 life.") on a board where bob's library holds a card and carol's is empty
+  -- (CR 101.3): the reflexive should arm once, not twice.
   Spec.it s "CR 608.2f / 603.12 a reflexive armed inside a ForEach reads only that member's own instruction" $ do
     toll <- S.printingOf s registry "Synthetic Communal Toll"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -992,23 +965,19 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "bob's library, which had a card, is empty: his mill happened" (Game.zoneMembers Zone.Library S.bob after) []
     Spec.assertEqWith s "carol's library was already empty and stays that way" (Game.zoneMembers Zone.Library S.carol after) []
     Spec.assertEqWith s "CR 608.2f / 603.12 the reflexive armed once, off bob's mill alone: alice gained exactly 1 life" (S.lifeOf S.alice after) (fmap (+ 1) (S.lifeOf S.alice entered))
-  -- CR 608.2d's either-or, on the three boards that tell its four readings
-  -- apart: Twiddle -- "You may tap or untap target artifact, creature, or land"
-  -- -- aimed at bob's Goblin Piker. One mode, two clauses naming each other
-  -- (Clause.orElse) over ONE target slot, which is what makes this not Dream's
-  -- Grip: that card prints two MODES and CR 601.2b fixes them as it is cast.
+  -- CR 608.2d's either-or: Twiddle, "You may tap or untap target artifact,
+  -- creature, or land", aimed at bob's Goblin Piker. One mode, two clauses
+  -- naming each other (Clause.orElse) over ONE target slot, unlike Dream's
+  -- Grip, whose two MODES are fixed as it is cast (CR 601.2b).
   --
-  -- The first case is the load-bearing one. On an UNTAPPED Piker, tapping is the
-  -- only reading that ends Tapped: both clauses running would tap then untap (CR
-  -- 608.2c's written order), untapping does nothing to an untapped permanent,
-  -- and a prompt never raised leaves it alone too. The other two cases separate
-  -- the readings that first one cannot -- see each.
+  -- The first case is the load-bearing one. On an UNTAPPED Piker, tapping is
+  -- the only reading that ends Tapped: both clauses running would tap then
+  -- untap, and a prompt never raised leaves it alone.
   --
-  -- And CR 608.2d's own filter is what the answerer's UNTAP settles: a permanent
-  -- is tapped or untapped and never both, so one branch of this pair is
+  -- A permanent is tapped or untapped and never both, so one branch is
   -- impossible on every board and the rules leave nothing to choose. The
   -- answerer names the branch that is NOT on offer, so an engine that asked
-  -- anyway would take the untap and leave the Piker as it found it.
+  -- anyway would leave the Piker as it found it.
   Spec.it s "CR 608.2d an untapped Piker leaves Twiddle only its tap, and it is forced" $ do
     board <- twiddleBoard s registry False
     let (asked, after) = twiddleResolved (ClauseIndex.MkClauseIndex 1) OptionalDecision.Exercises board
@@ -1051,18 +1020,14 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         Spec.assertEqWith s "CR 608.2d the possible branch ran and its sibling did not: the Piker is tapped" (twiddleTapState pikerId after) (Just TapState.Tapped)
         Spec.assertEqWith s "and no branch question was put at all" (branchesAnnounced asked) []
         Spec.assertEqWith s "CR 603.5's \"may\" was asked once, for the surviving branch alone" (optionalsAnswered asked) [OptionalDecision.Exercises]
-  -- CR 701.55d, an exception to rule 608.2e: "if more than one player is
-  -- instructed to face a villainous choice, the entire process described in rule
-  -- 701.55a is performed for each of those players one at a time in APNAP
-  -- order". The Dalek Emperor -- "each opponent faces a villainous choice --
-  -- that player sacrifices a creature of their choice, or you create a 3/3 black
-  -- Dalek artifact creature token with menace" -- is the producer, and its
-  -- beginning of combat trigger puts the pair on rule 608.2e's OTHER resolution
-  -- loop, the one Great Intelligence's Plan never reaches.
+  -- CR 701.55d, an exception to CR 608.2e: several players facing a villainous
+  -- choice each go through the entire process, one at a time in APNAP order.
+  -- The Dalek Emperor: "each opponent faces a villainous choice -- that player
+  -- sacrifices a creature of their choice, or you create a 3/3 black Dalek
+  -- artifact creature token with menace".
   --
-  -- THE PAIR OF CASES IS THE ARGUMENT. Running each limb once for the set of
-  -- seats that announced it -- CR 608.2e's shape, which rule 701.55d carves out
-  -- of -- makes ONE token however many opponents asked for one, and hands the
+  -- Running each limb once for the set of seats that announced it, CR 608.2e's
+  -- shape, makes ONE token however many opponents asked for one, and hands the
   -- sacrifice to every announcer at once or to nobody. The first case below
   -- counts the tokens and the second reads which seat actually lost a creature.
   Spec.it s "CR 701.55d two opponents each taking The Dalek Emperor's token limb make two tokens" $ do
@@ -1085,16 +1050,13 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "and alice, whose creature nobody was facing a choice about, still has the Emperor" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "The Dalek Emperor")) S.alice after) 1
   -- CR 701.55c: "a replacement effect may replace an instruction to face a
   -- villainous choice with an instruction to face that choice some number of
-  -- additional times", each performed "one at a time". The Valeyard -- "If an
-  -- opponent would face a villainous choice, they face that choice an
-  -- additional time." -- is the producer, on the Emperor's board with BOB
+  -- additional times". The Valeyard, on the Emperor's board with BOB
   -- controlling it: carol is bob's opponent and faces the choice twice, while
-  -- bob, facing alice's Emperor too, is not his own opponent and faces it once.
+  -- bob is not his own opponent and faces it once.
   --
   -- Each seat's answers are a QUEUE, so the two facings get different answers:
-  -- carol sacrifices the first time and takes the token the second, and bob's
-  -- queue holds a sacrifice behind his token that only a wrong second facing
-  -- would reach, sacrificing one of his three creatures.
+  -- carol sacrifices and then takes the token, and bob's queue holds a
+  -- sacrifice behind his token that only a wrong second facing would reach.
   Spec.it s "CR 701.55c The Valeyard: an opponent faces the choice twice" $ do
     board <- valeyardBoard s registry True
     let after = valeyardCombat board
@@ -1271,17 +1233,14 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
       "Alice's five"
       (S.countOf (\oid -> Just (Projection.viewOfObject oid gs)) (Filter.contextFor Teams.none (Just S.alice) Nothing) gs yourHand)
       (Just 5)
-  -- CR 608.2h: the answer "is determined only once, when the effect is
-  -- applied", so a quantity Projection.freezeQuantities cannot evaluate at
-  -- that one moment has no later moment to be evaluated in. Storing the raw
-  -- quantity would hand it to applyModification, which reads it against the
-  -- AFFECTED object on every projection -- a wrong answer, not a deferred
-  -- one. Nothing is stored instead, which is the posture CR 611.2b already
-  -- gives this opcode when the duration never starts.
+  -- CR 608.2h: a quantity Projection.freezeQuantities cannot evaluate when the
+  -- effect is applied has no later moment to be evaluated in, so nothing is
+  -- stored. Storing the raw quantity would hand it to applyModification, which
+  -- reads it against the AFFECTED object on every projection: a wrong answer,
+  -- not a deferred one.
   --
-  -- A bare Star is the unevaluable quantity here (CR 208.2: it has no value
-  -- of its own); the literal leg is the control that keeps the empty result
-  -- from passing vacuously.
+  -- A bare Star is the unevaluable quantity here (CR 208.2); the literal leg is
+  -- the control that keeps the empty result from passing vacuously.
   Spec.it s "CR 608.2h a modification that cannot be frozen is not stored at all" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (pikerId, gs) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -1564,16 +1523,12 @@ twiddleAnswer branch decision target p = case p of
 twiddleTapState :: ObjectId.ObjectId -> GameState.GameState -> Maybe TapState.TapState
 twiddleTapState oid gs = fmap Object.tapped (Game.lookupObject oid gs)
 
--- CR 701.55d: the board The Dalek Emperor's two cases share. THREE SEATS,
--- because "each opponent" is the whole point -- two collapse rule 701.55d's
--- several players onto one, where rule 608.2e's ask-everybody-then-act is
--- indistinguishable from it.
+-- CR 701.55d: the board The Dalek Emperor's two cases share. THREE SEATS: with
+-- two, CR 608.2e's ask-everybody-then-act is indistinguishable.
 --
--- TWO creatures each rather than one, so CR 701.21a's pick is a real choice and
+-- TWO creatures each, so CR 701.21a's pick is a real choice and
 -- Prompt.ChooseSacrifices does not elide itself; two DIFFERENT printings, so
--- which seat lost one is read by name rather than by a count that a wrong seat's
--- loss would also satisfy. alice's Emperor is a creature too, which is what the
--- last assertion of the second case reads.
+-- which seat lost one is read by name rather than by a count.
 emperorBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId)
 emperorBoard s registry = do
   emperor <- S.printingOf s registry "The Dalek Emperor"
@@ -1584,14 +1539,13 @@ emperorBoard s registry = do
   pure (placed construct S.carol 2 (placed piker S.bob 2 withEmperor), emperorId)
 
 -- alice's beginning of combat step, run for its turn-based actions and its
--- trigger: Engine.runStep is what writes the CR 603.2b StepBegan record the
--- Emperor's ability matches, and the priority loop is what resolves it.
+-- trigger: Engine.runStep writes the CR 603.2b StepBegan record the Emperor's
+-- ability matches, and the priority loop resolves it.
 --
--- `picks` is keyed by SEAT because the two ChooseClause prompts are structurally
--- identical apart from the player they are put to: a pure answerer would answer
--- both the same way and neither case below could tell the engine's order from
--- its own. The pool is recorded alongside, so a limb that was never offered is
--- visible rather than inferred from the answer.
+-- `picks` is keyed by SEAT because the two ChooseClause prompts are
+-- structurally identical apart from the player they are put to. The pool is
+-- recorded alongside, so a limb that was never offered is visible rather than
+-- inferred from the answer.
 emperorCombat :: Map.Map PlayerId.PlayerId ClauseIndex.ClauseIndex -> (GameState.GameState, ObjectId.ObjectId) -> ([(PlayerId.PlayerId, [ClauseIndex.ClauseIndex])], GameState.GameState)
 emperorCombat picks (gs, _) =
   let atCombat =
@@ -1665,16 +1619,13 @@ branchesAnnounced = Maybe.mapMaybe (\r -> case r of Response.ChoseClause c -> Ju
 optionalsAnswered :: [Response.Response] -> [OptionalDecision.OptionalDecision]
 optionalsAnswered = Maybe.mapMaybe (\r -> case r of Response.ChoseOptional d -> Just d; _ -> Nothing)
 
--- The board the two Excavating Anurid cases share, differing in exactly one
--- thing: whether alice controls lands at all. Three Goblin Pikers in her library
--- make the "If you do" draw visible by name and keep CR 104.3c from deciding the
--- game first, and the lands are a Forest and a Mountain rather than two of one
--- so the pick can be pinned and the one NOT taken can be asserted still standing
--- -- two candidates for a count of one, which is also what keeps
--- Prompt.ChooseSacrifices from eliding itself.
+-- The board the two Excavating Anurid cases share, differing only in whether
+-- alice controls lands. Three Goblin Pikers in her library make the "If you do"
+-- draw visible by name and keep CR 104.3c from deciding the game first. The
+-- lands are a Forest and a Mountain, so the one NOT taken can be asserted still
+-- standing and Prompt.ChooseSacrifices does not elide itself.
 --
--- The Anurid is placed rather than cast, so the landless board needs no mana it
--- would have had to find on lands.
+-- The Anurid is placed rather than cast, so the landless board needs no mana.
 anuridBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, Maybe ObjectId.ObjectId)
 anuridBoard s registry withLands = do
   anurid <- S.printingOf s registry "Excavating Anurid"
@@ -1969,28 +1920,21 @@ subgameSpellOn borrowed name effects gs0 =
 
 -- CR 608.2d's either-or announced BY EACH PLAYER, with CR 118.12's cost on one
 -- branch and CR 603.5's "may" on the other, and CR 608.2c's "if a player does
--- either" hung off both of them.
+-- either" hung off both of them. Worms of the Earth: "At the beginning of each
+-- upkeep, any player may sacrifice two lands of their choice or have this
+-- enchantment deal 5 damage to that player. If a player does either, destroy
+-- this enchantment." The sacrifice is a cost, so a landless seat cannot destroy
+-- the enchantment for free (CR 118.3).
 --
--- Worms of the Earth, {2}{B}{B}{B} Enchantment, whose third sentence is "At the
--- beginning of each upkeep, any player may sacrifice two lands of their choice
--- or have this enchantment deal 5 damage to that player. If a player does
--- either, destroy this enchantment." The sacrifice is CR 118.12's cost -- which
--- is what stops a landless seat destroying the enchantment for free, CR 118.3
--- never offering a cost that cannot be paid -- and the damage is an ordinary
--- effect, no Parun.Types.CostComponent taking damage.
+-- THREE SEATS: alice controls the enchantment and is the active player, and a
+-- two-seat board could not tell "the seat who announced the sacrifice" from
+-- "the seat who did not announce the damage".
 --
--- THREE SEATS, none of them able to stand in for another: alice controls the
--- enchantment and is the active player, bob and carol are the two seats a case
--- puts on different branches, and a two-seat board could not tell "the seat who
--- announced the sacrifice" from "the seat who did not announce the damage".
---
--- Every branch here carries its own decline, so CR 608.2d's announcement is
--- among three outcomes and settles the seat's whole answer (Resolve.chosenBranch).
--- The answerer BACKS OUT of any second question it is asked -- the pay and the
--- "may" alike -- so a seat's branch happens only if the announcement committed
--- it, and the ANNOUNCEMENT is the only thing that decides what happens to a
--- seat. An engine offering both branches to everybody would have bob sacrifice
--- AND take the damage in the first two cases.
+-- CR 608.2d's announcement is among three outcomes, a decline included, and
+-- settles the seat's whole answer (Resolve.chosenBranch). The answerer BACKS
+-- OUT of any second question it is asked, so a seat's branch happens only if
+-- the ANNOUNCEMENT committed it. An engine offering both branches to everybody
+-- would have bob sacrifice AND take the damage in the first two cases.
 wormsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wormsSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
@@ -2117,13 +2061,10 @@ wormsSpec s registry =
 
 -- CR 118.12a over the WHOLE TABLE: "unless any player pays {2}" is "each player
 -- may pay {2}; if no player does, [do something]", with the offers in CR 101.4's
--- APNAP order (Rhystic Shield's and Rhystic Cave's rulings). The "each player"
--- reading -- one IfNotPaid answer per seat, the clause running if ANY seat
--- declined -- is what Rishadan Cutpurse needs and exactly what these cards do
--- not say.
+-- APNAP order (Rhystic Shield's and Rhystic Cave's rulings). Under Rishadan
+-- Cutpurse's "each player" reading the clause would run if ANY seat declined.
 --
--- THREE SEATS, so one payer and two decliners separate the readings: under
--- "each player" alice and carol declining would still run the clause. In the
+-- THREE SEATS, so one payer and two decliners separate the readings. In the
 -- Tutor cases every seat can still pay after the cast, so no decline is CR
 -- 118.3's "can't".
 rhysticSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()

@@ -6,16 +6,7 @@
 
 -- Covers Parun.Engine.Cost and the three types it cases on (Parun.Types.Cost,
 -- Parun.Types.CostComponent, Parun.Types.Payment), plus the prompts the axis
--- adds. CR 118: what a cost IS, what it takes to pay one, and the alternative
--- and additional costs that change the answer.
---
--- The five gate cards: Greed (an amount-bearing component), Village Rites (a
--- mandatory spell-side additional cost), Headless Skaab (an additional cost paid
--- out of a zone that is not the battlefield), Fireblast (an alternative cost
--- with no mana in it at all) and Asmoranomardicadaistinaculdacar (an alternative
--- cost applied to an unpayable one, CR 118.6a). Asmoranomardicadaistinaculdacar
--- carries a sixth gate on its other ability: a Sacrifice component with a count
--- and a criterion, paid with Golden Eggs.
+-- adds (CR 118).
 module Parun.CostSpec where
 
 import qualified Control.Monad as Monad
@@ -201,15 +192,9 @@ doorSpec s registry =
           (_, forbidden) = S.addPermanent maralen S.bob gs
       Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid CostComponent.DrawCard gs) "an empty library pays"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice oid CostComponent.DrawCard forbidden)) "a player who can't draw does not"
-    -- CR 701.68b: "if a player is given the choice to blight but is unable to
-    -- put N -1/-1 counters on a creature they control (usually because they
-    -- control no creatures), they can't choose to blight."
-    --
-    -- The one component whose payability asks about the payer's WHOLE
-    -- battlefield rather than about the object the cost is on -- which is why
-    -- `oid` is the same Piker in all four readings and only the SEATS move. The
-    -- Piker is on the battlefield throughout, so nothing here answers False for
-    -- want of a permanent.
+    -- CR 701.68b: the one component whose payability asks about the payer's
+    -- WHOLE battlefield rather than about the object the cost is on, so `oid`
+    -- is the same Piker in all four readings and only the SEATS move.
     Spec.it s "CR 701.68b Blight is payable only by a player who controls a creature" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (oid, gs) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -224,14 +209,12 @@ doorSpec s registry =
       let plainOn f = Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed 1) (Just (ChosenCounters.MkChosenCounters CounterKind.PlusOnePlusOne f)))]
       Spec.assertBool s (Cost.readsBoundSlot (plainOn (Filter.Type.IsBound (SlotName.MkSlotName (Text.pack "target"))))) "the bound filter is read"
       Spec.assertBool s (not (Cost.readsBoundSlot (plainOn (Filter.Type.HasCardType CardType.Creature)))) "a slotless filter is not"
-    -- CR 702.29a's "Discard this card", the exact mirror of SacrificeThis
-    -- above: one names a permanent its controller owns the choice of, the other
-    -- names a card in a hand. Asked of the ZONE and the OWNER, because CR 108.4
-    -- gives a card in a hand no controller for a control-shaped gate to read.
+    -- CR 702.29a, asked of the ZONE and the OWNER, because CR 108.4 gives a
+    -- card in a hand no controller.
     --
     -- Tested directly rather than only through cycling, because the two gates
-    -- an activation passes -- this one and Activatable.abilitiesFor's -- would
-    -- otherwise cover for each other, and either alone would look correct.
+    -- an activation passes (this one and Activatable.abilitiesFor's) would
+    -- otherwise cover for each other.
     Spec.it s "CR 702.29a DiscardThis needs the card in this player's hand" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (onField, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -286,15 +269,12 @@ doorSpec s registry =
           skeletons = ActivatedAbility.cost (theAbility drudgeSkeletons)
       Spec.assertBool s (Cost.requiresSicknessCheck elves) "Llanowar Elves' {T} cost requires the tap symbol"
       Spec.assertBool s (not (Cost.requiresSicknessCheck skeletons)) "Drudge Skeletons' {B} regenerate cost does not"
-    -- Departure 1: an activation cost is totalled against the ACTIVATION
-    -- adjustments (Cost.activationAdjustments) and never the spell's, which is
-    -- the whole of the discriminator #90 landed. PlayerEffect.matchesObject
-    -- classifies an OBJECT, not a spell, so a noncreature PERMANENT matches
-    -- Thalia's Not (HasCardType Creature) filter as readily as a noncreature
-    -- spell does -- and Thalia taxes noncreature SPELLS, never abilities. Four
-    -- Mountains must still afford Mindslaver's {4}; a fifth would be needed if
-    -- the tax reached the activation. Parun.ActivateSpec's Heartstone group is the
-    -- other side of the same board: a reduction that DOES reach it.
+    -- An activation cost is totalled against the ACTIVATION adjustments
+    -- (Cost.activationAdjustments) and never the spell's: a noncreature
+    -- PERMANENT matches Thalia's filter as readily as a noncreature spell does.
+    -- Four Mountains must still afford Mindslaver's {4}; a fifth would be
+    -- needed if the tax reached the activation. Parun.ActivateSpec's Heartstone
+    -- group is the other side of the same board.
     Spec.it s "CR 613.11 Thalia does not tax a noncreature permanent's activated ability" $ do
       mountain <- S.printingOf s registry "Mountain"
       mindslaver <- S.printingOf s registry "Mindslaver"
@@ -371,28 +351,19 @@ isActivateOf oid action = case action of
   Action.Type.Activate src _ -> src == oid
   _ -> False
 
--- Synthetic Spiteful Rite {B} Instant (data/cards/synthetic-spiteful-rite.json):
--- "As an additional cost to cast this spell, sacrifice a creature other than the
--- target. Destroy target creature." And its activation twin, Synthetic Spiteful
--- Altar {1} Artifact (data/cards/synthetic-spiteful-altar.json): "{T}, Sacrifice
--- a creature other than the target: Destroy target creature."
+-- Synthetic Spiteful Rite's additional cost sacrifices "a creature other than
+-- the target", and so does Synthetic Spiteful Altar's activation cost.
 --
--- Synthetic because no printing's cost names its own target -- Scryfall
--- o:"additional cost" o:"other than the target", 2026-09-01, no hit; the
--- printing that would replace both is one whose additional or activation cost
--- names the spell's or ability's target -- and nothing in the rules forbids one:
--- CR 601.2c chooses the targets, CR 601.2h pays the cost, and CR 602.2b sends
--- an activation through the same steps, so "the target" is bound by the time the
--- cost asks. Parun.Engine.Cost.pay reads the announced object's bindings for it
--- (Cost.announcedSlots).
+-- Synthetic because no printing's cost names its own target: Scryfall
+-- o:"additional cost" o:"other than the target", 2026-09-01, no hit. CR 601.2c
+-- chooses the targets before CR 601.2h pays, and CR 602.2b sends an activation
+-- through the same steps (Cost.announcedSlots).
 --
 -- alice controls one Swamp, a Hill Giant and `pikers` Goblin Pikers, and the
--- Rite or the Altar is placed by `place` -- S.addHandCard for the instant,
--- S.addPermanent for the artifact, which puts any printing onto the battlefield
--- (Greed above takes the same road) -- with priority in her own precombat main
--- phase. The Giant is the creature every case targets, so the Pikers are the
--- only permanents the cost may take -- and the graveyard's NAMES say which kind
--- died, which is what a count could not.
+-- Rite or the Altar is placed by `place`, with priority in her own precombat
+-- main phase. The Giant is the creature every case targets, so the Pikers are
+-- the only permanents the cost may take, and the graveyard's NAMES say which
+-- kind died.
 spitefulBoard ::
   (Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) ->
   Printing.Printing ->
@@ -423,13 +394,10 @@ spitefulSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Regis
 spitefulSpec s registry =
   Spec.describe s "Synthetic Spiteful Rite" $ do
     -- CR 601.2 / 601.3 at the OFFER, which runs before CR 601.2c has bound
-    -- anything: the gate's question is whether SOME announcement this player
-    -- could make leaves the cost payable, since CR 601.2 makes a casting legal
-    -- when the player can comply with every step. Two boards differing in
-    -- exactly one Goblin Piker -- one Swamp, one Hill Giant and the Rite in hand
-    -- on both, so the mana, the timing and the target slot are the same. With
-    -- the Giant the only creature every announcement aims at it, and CR 701.21a
-    -- then has nothing left to take.
+    -- anything: is there SOME announcement that leaves the cost payable? The
+    -- two boards differ in exactly one Goblin Piker. With the Giant the only
+    -- creature every announcement aims at it, leaving nothing to sacrifice (CR
+    -- 701.21a).
     Spec.it s "CR 601.2 the cast is offered only where some target choice leaves the cost payable" $ do
       swamp <- S.printingOf s registry "Swamp"
       giant <- S.printingOf s registry "Hill Giant"
@@ -482,13 +450,13 @@ spitefulSpec s registry =
 
 -- Synthetic Spiteful Edict {2}{B} Enchantment: "Spells your opponents cast cost
 -- an additional 'Sacrifice a creature that isn't a target of that spell' to
--- cast." Synthetic Spiteful Rite's cost, arriving as CR 601.2f's addition rather
--- than printed on the spell, which no printing does; see #2959 for the search.
+-- cast." Synthetic Spiteful Rite's cost, arriving as CR 601.2f's addition,
+-- which no printing does; see #2959 for the search.
 --
 -- alice controls the Edict; bob holds Murder over three Swamps and controls a
--- Hill Giant and `pikers` Goblin Pikers, with priority in his own precombat main
--- phase. No other creature exists, so with no Piker every announcement aims
--- Murder at the Giant and leaves nothing to sacrifice.
+-- Hill Giant and `pikers` Goblin Pikers. No other creature exists, so with no
+-- Piker every announcement aims Murder at the Giant and leaves nothing to
+-- sacrifice.
 spitefulEdictSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spitefulEdictSpec s registry =
   Spec.describe s "Synthetic Spiteful Edict" $ do
@@ -608,16 +576,12 @@ spitefulEdictSpec s registry =
       Spec.assertBool s (not (Foldable.any (isActivateOf aloneId) (Action.legalActions S.bob alone))) "CR 700.2 both modes target bob's only creature, so the activation is not offered"
       Spec.assertBool s (Foldable.any (isActivateOf pairedId) (Action.legalActions S.bob paired)) "and a second creature of bob's leaves one to sacrifice, so it is"
 
--- Synthetic Frail Exhumation {1}{B} Creature -- Zombie 2/2: "As an additional
--- cost to cast this spell, exile a creature card with power 2 or less from your
--- graveyard."
---
--- alice holds it with a Nightmare in her graveyard, with priority in her own
--- precombat main phase. `battlefield` is the only thing a case varies, and every
--- board pays the same {1}{B} off the same basic Swamp and Mountain -- so a
--- negative castability assertion cannot pass on unaffordable mana. bob's two
--- Swamps are on every board, so "Swamps you control" and "Swamps anyone
--- controls" never agree on a number.
+-- alice holds the Exhumation with a Nightmare in her graveyard, with priority
+-- in her own precombat main phase. `battlefield` is the only thing a case
+-- varies, and every board pays the {1}{B} off the same basic Swamp and
+-- Mountain, so a negative castability assertion cannot pass on unaffordable
+-- mana. bob's two Swamps are on every board, so "Swamps you control" and
+-- "Swamps anyone controls" never agree on a number.
 frailExhumationBoard ::
   Printing.Printing ->
   Printing.Printing ->
@@ -641,15 +605,14 @@ frailExhumationBoard swamp nightmare exhumation battlefield buried =
           }
       )
 
--- Synthetic Frail Exhumation, the observer for CR 613.1 over the CANDIDATES a
--- characteristic-defining ability sweeps from OFF the battlefield. Nightmare's CR
--- 208.2a power counts "Swamps you control" -- battlefield objects -- and
--- Cost.exileCandidates reads that power for a Nightmare in a graveyard, so each
--- land has to be described by its CR 613 projection rather than by its printed
--- face.
+-- Synthetic Frail Exhumation ("exile a creature card with power 2 or less from
+-- your graveyard") observes CR 613.1 over the CANDIDATES a
+-- characteristic-defining ability sweeps from OFF the battlefield: Nightmare's
+-- CR 208.2a power counts battlefield Swamps, so each land has to be described
+-- by its CR 613 projection rather than by its printed face.
 --
 -- Synthetic because no printing exiles a graveyard card qualified by POWER as a
--- cost: every printed power criterion over a graveyard is a TARGET.
+-- cost.
 frailExhumationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 frailExhumationSpec s registry =
   Spec.describe s "Synthetic Frail Exhumation" $ do
@@ -730,15 +693,12 @@ fireblastSpec s registry =
         (fmap Cost.Type.mana candidates)
         [Just (ManaCost.MkManaCost [ManaSymbol.Generic 4, red, red]), Just (ManaCost.MkManaCost [])]
 
--- alice controls one untapped Swamp -- the {B} half of Asmoranomardicadaistinaculdacar's
--- {B/R} -- and holds the card itself plus a Circling Vultures, with priority in
--- her own precombat main phase and an empty stack, which is where CR 302.1 lets a
--- creature spell be cast.
+-- alice controls one untapped Swamp and holds Asmoranomardicadaistinaculdacar
+-- plus a Circling Vultures, with priority in her own precombat main phase (CR
+-- 302.1).
 --
--- The Vultures are the DISCARD: their CR 116.2e special action is the only way a
--- card in the pool puts a card into a graveyard from a hand at no mana cost, so
--- the same board serves the discarded and the undiscarded case without changing
--- the mana available to pay with (see asmorSpec's own note).
+-- The Vultures are the DISCARD: their CR 116.2e special action discards at no
+-- mana cost, so the same board serves the discarded and the undiscarded case.
 asmorBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 asmorBoard swamp asmorPrinting vultures =
   let base = S.landsInPlay swamp 1
@@ -756,17 +716,12 @@ asmorBoard swamp asmorPrinting vultures =
           }
       )
 
--- Asmoranomardicadaistinaculdacar (MH2 186), a Legendary Creature -- Human Wizard
--- with NO mana cost: "As long as you've discarded a card this turn, you may pay
--- {B/R} to cast this spell." Its own rulings say the rest outright -- "it cannot
--- be cast normally. You'll need an alternative cost" and "Asmoranomardicadaistinaculdacar
--- doesn't allow you to discard cards" -- which together are CR 118.6a's second
--- sentence and nothing else.
+-- Asmoranomardicadaistinaculdacar, with NO mana cost: "As long as you've
+-- discarded a card this turn, you may pay {B/R} to cast this spell" (CR
+-- 118.6a).
 --
--- Both of its other abilities are transcribed too: the enters-the-battlefield
--- tutor, whose Filter.HasName is proved by Parun.ResolveSpec's
--- TheUnderworldCookbook group, and "Sacrifice two Foods: Target creature deals 6
--- damage to itself".
+-- Its enters-the-battlefield tutor's Filter.HasName is proved by
+-- Parun.ResolveSpec's TheUnderworldCookbook group.
 asmorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 asmorSpec s registry =
   Spec.describe s "Asmoranomardicadaistinaculdacar" $ do
@@ -784,25 +739,15 @@ asmorSpec s registry =
           blackRed = ManaSymbol.Hybrid (Hybrid.MkHybrid (ManaType.Colored Color.Black) (ManaType.Colored Color.Red))
       Spec.assertEqWith s "undiscarded: the printed cost alone, unpayable" (manaOf gs) [Nothing]
       Spec.assertEqWith s "discarded: the printed cost first, then the {B/R}" (manaOf discarded) [Nothing, Just (ManaCost.MkManaCost [blackRed])]
-    -- CR 118.6's unpayable cost put through rule 702.24a's multiplier, the half
-    -- the cases above do not reach. Parun.Engine.Cost.repeated answered CR 118.5's
-    -- payable {0} at a count of zero whatever it was handed; see #2875.
-    --
-    -- CR 118.6a is the direction rather than a ruling on the zero count, which no
-    -- printing states: it keeps an unpayable cost unpayable through an increase
-    -- or an added cost, excepting only an ALTERNATIVE cost. So the fixed reading
-    -- is unpayable in, unpayable out.
+    -- CR 118.6's unpayable cost put through rule 702.24a's multiplier at a
+    -- count of zero, which must not become CR 118.5's payable {0}; see #2875.
+    -- CR 118.6a keeps an unpayable cost unpayable through an increase.
     --
     -- Asmoranomardicadaistinaculdacar's printed cost is the corpus's real
-    -- Nothing, which is why this sits beside its alternative rather than on a
-    -- hand-built value: a fixture asserting Nothing about Nothing would prove
-    -- only the fixture.
+    -- Nothing; a hand-built value would prove only the fixture.
     --
-    -- A REGRESSION FENCE and not a gameplay case, and it cannot be more than
-    -- that today: a scaled CR 118.12 cost rides Parun.Types.PayGate.perEach, and
-    -- both writers of one offer a cost with a MANA part -- Rakshasa's Disdain's
-    -- {1}, rule 702.24a's printed cost -- so a count of zero reaches CR 118.5's
-    -- payable {0} above rather than this rule's Nothing.
+    -- A REGRESSION FENCE and not a gameplay case: every writer of a scaled CR
+    -- 118.12 cost (Parun.Types.PayGate.perEach) offers one with a MANA part.
     Spec.it s "CR 118.6 scaling an unpayable cost by any count leaves it unpayable" $ do
       swamp <- S.printingOf s registry "Swamp"
       asmorPrinting <- S.printingOf s registry "Asmoranomardicadaistinaculdacar"
@@ -881,14 +826,9 @@ halfLifeSpec s registry =
       Spec.assertBool s (not (Foldable.any (isActivateOf atOne) (Action.legalActions S.alice one))) "CR 118.3: at 1 life, half (1) plus the Confluence's 1 is unpayable, so the activation is not offered"
       Spec.assertBool s (Foldable.any (isActivateOf atThree) (Action.legalActions S.alice three)) "and at 3 life, half (2) plus 1 is payable, so it is"
 
--- Hatred {3}{B}{B} Instant: "As an additional cost to cast this spell, pay X
--- life. Target creature gets +X/+0 until end of turn."
---
--- The card CR 601.2b's variable ADDITIONAL cost was waiting for: its mana cost
--- holds no {X} at all, so an engine reading that rule's parenthetical ("such as
--- an {X} in its mana cost") as the rule rather than as an example never asks for
--- the value. CR 107.3a is the general statement -- "a mana cost, alternative
--- cost, additional cost, and/or activation cost with an {X}, [-X], or X in it".
+-- Hatred's "pay X life" is CR 601.2b's variable ADDITIONAL cost with no {X} in
+-- the mana cost, so an engine that asks for X only there never asks (CR
+-- 107.3a).
 hatredSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hatredSpec s registry =
   Spec.describe s "Hatred" $ do
@@ -908,14 +848,11 @@ hatredSpec s registry =
       Spec.assertBool s (Foldable.notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost (S.combinedFace hatred)))) "the mana part really has none"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayLife (CostAmount.Announced Binding.variableX)) gs)) "and it is unpayable until announced"
       Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayLife (CostAmount.Fixed 20)) gs) "while the announced 20 it substitutes to is payable"
-    -- The same fence one keyword action over, and the same board serves: alice
-    -- controls a Goblin Piker, so CR 701.68b's only refusal does not apply and
-    -- an announced blight IS payable -- which is what leaves the unannounced one
-    -- unpayable for CR 601.2b's reason alone rather than for want of a creature.
+    -- The same fence one keyword action over: alice controls a Goblin Piker, so
+    -- CR 701.68b's refusal does not apply and an announced blight IS payable.
     --
     -- The pair also states the fact Cost.greatestPayableX rests on: blight's
-    -- payability does not move with the number, so a big enough announcement is
-    -- refused by CR 101.1's ceiling and by nothing else.
+    -- payability does not move with the number.
     Spec.it s "CR 601.2b an unannounced blight X is unpayable, though every announced one is payable" $ do
       swamp <- S.printingOf s registry "Swamp"
       piker <- S.printingOf s registry "Goblin Piker"
@@ -977,20 +914,16 @@ hatredSpec s registry =
       Spec.assertEqWith s "the walk visits a return's announced count" (visit (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced slot) (Filter.Type.HasSubtype Subtype.Swamp)))) [slot]
       Spec.assertEqWith s "the walk visits a mana amount's announced count" (visit (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot)))) [slot]
 
--- Champion of the Weird {3}{B} 5/5 Creature -- Goblin Berserker: "As an
--- additional cost to cast this spell, behold a Goblin and exile it. Pay 1 life,
--- Blight 2: Target opponent blights 2. Activate only as a sorcery. When this
--- creature leaves the battlefield, return the exiled card to its owner's hand."
--- (Oracle checked against Scryfall 2026-09-30.)
---
--- The gate card for CostComponent.BeholdAndExile and for CR 607.2q, the link
--- from a card exiled to pay a permanent spell's cost to the permanent that spell
--- becomes.
+-- Champion of the Weird, "As an additional cost to cast this spell, behold a
+-- Goblin and exile it": CostComponent.BeholdAndExile, and CR 607.2q's link from
+-- the exiled card to the permanent the spell becomes. (Oracle checked against
+-- Scryfall 2026-09-30.)
 --
 -- TWO Goblins in reach, a Goblin Piker in hand and a Goblin Brawler on the
 -- battlefield, so Prompt.ChooseBehold is raised. The pinned answer is the
 -- Brawler, the pool's SECOND entry (hand first), so an answerer ignored or a
--- prompt never raised lands on the Piker instead. Four Swamps are exactly {3}{B}.
+-- prompt never raised lands on the Piker instead. Four Swamps are exactly
+-- {3}{B}.
 championOfTheWeirdSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 championOfTheWeirdSpec s registry =
   Spec.describe s "Champion of the Weird" $ do
@@ -1056,21 +989,16 @@ beholdingOne which p = case p of
 cardNamed :: String -> CardName.CardName
 cardNamed = CardName.MkCardName . Text.pack
 
--- Kindle the Inner Flame {3}{R} Kindred Sorcery -- Elemental: "Create a token
--- that's a copy of target creature you control, except it has haste and 'At the
--- beginning of the end step, sacrifice this token.' Flashback--{1}{R}, Behold
--- three Elementals." (Oracle checked against Scryfall 2026-09-30.)
---
--- The gate card for a CostComponent.Behold of more than one object: CR 701.4a
--- stated per object, three times over one pool that spans the hand and the
--- battlefield.
+-- Kindle the Inner Flame, "Flashback--{1}{R}, Behold three Elementals": a
+-- CostComponent.Behold of more than one object (CR 701.4a), over one pool that
+-- spans the hand and the battlefield. (Oracle checked against Scryfall
+-- 2026-09-30.)
 --
 -- The Kindle is in alice's GRAVEYARD, so every cast here is the flashback one,
--- and two Mountains are exactly {1}{R}: the positive and negative boards have
--- the same mana and differ in ONE hand card, Gaea's Protector (an Elemental) or
--- Goblin Piker (not). The field Elementals are Glacial Crasher and Sickle Ripper,
--- distinct printings; the Ripper is the copy's target, a 2/1 no other creature
--- here shares a name with.
+-- and two Mountains are exactly {1}{R}: the positive and negative boards differ
+-- in ONE hand card, Gaea's Protector (an Elemental) or Goblin Piker (not). The
+-- field Elementals are Glacial Crasher and Sickle Ripper; the Ripper is the
+-- copy's target, a 2/1 no other creature here shares a name with.
 kindleTheInnerFlameSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 kindleTheInnerFlameSpec s registry =
   Spec.describe s "Kindle the Inner Flame" $ do
@@ -1123,16 +1051,14 @@ kindleBoard s registry inHand extra = do
         }
     )
 
--- Urgent Necropsy {2}{B}{G} Instant: "As an additional cost to cast this spell,
--- collect evidence X, where X is the total mana value of the permanents this
--- spell targets. / Destroy up to one target artifact, up to one target
--- creature, up to one target enchantment, and up to one target planeswalker."
--- (Oracle checked against Scryfall 2026-10-08.)
+-- Urgent Necropsy, "collect evidence X, where X is the total mana value of the
+-- permanents this spell targets", with four "up to one target" slots. (Oracle
+-- checked against Scryfall 2026-10-08.)
 --
--- alice holds it over three Forests and a Swamp with `soils` Acidic Soils
--- (mana value 3 each) in her graveyard; bob's Hill Giant (mana value 4) is the
--- only permanent any of its four slots admits. Distinct numbers: 3 and 6 of
--- evidence against an X of 4 or 0.
+-- alice holds it over three Forests and a Swamp with `soils` Acidic Soils (mana
+-- value 3 each) in her graveyard; bob's Hill Giant (mana value 4) is the only
+-- permanent any of its slots admits: 3 and 6 of evidence against an X of 4 or
+-- 0.
 urgentNecropsySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 urgentNecropsySpec s registry =
   Spec.describe s "Urgent Necropsy" $ do
@@ -1154,17 +1080,15 @@ urgentNecropsySpec s registry =
       Spec.assertEqWith s "CR 601.2h one Soil cannot collect evidence 4, so the Giant survives and the Necropsy is back in hand" (Foldable.elem giant (Game.zoneMembers Zone.Battlefield S.bob refused), S.handSize S.alice refused) (True, 1)
       Spec.assertEqWith s "two Soils can, so the Giant is destroyed and both Soils are exiled" (Game.zoneMembers Zone.Battlefield S.bob paid, Foldable.length (Game.zoneMembers Zone.Exile S.alice paid)) ([], 2)
 
--- Clever Concealment {2}{W}{W} Instant: "Convoke / Any number of target nonland
+-- Clever Concealment {2}{W}{W}, convoke, "Any number of target nonland
 -- permanents you control phase out." bob controls Hinata, Dawn-Crowned, so each
 -- target costs alice {1} more; she controls sixteen Goblin Pikers and `plains`
 -- Plains.
 --
--- The gate searches CR 601.2c's aimings because Hinata reads the targets, and
--- the Pikers are one class to it (Cost.aimingSignature), so it tries seventeen
--- target counts rather than 65,536 subsets: a gate trying each subset does not
--- finish inside the suite's timeout. With no Plains no aiming pays the {W}{W},
--- which is the board that walks the whole search; two Plains pay it with
--- nothing targeted.
+-- The Pikers are one class (Cost.aimingSignature), so the gate tries seventeen
+-- target counts; trying each subset does not finish inside the suite's timeout.
+-- With no Plains no aiming pays the {W}{W}, which is the board that walks the
+-- whole search; two Plains pay it with nothing targeted.
 cleverConcealmentSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cleverConcealmentSpec s registry =
   Spec.describe s "Clever Concealment" . Spec.it s "CR 601.2f under Hinata the gate tries each target count, not each subset" $ do
@@ -1247,15 +1171,14 @@ shredMemorySpec s registry =
     Spec.assertBool s (S.castable S.alice threeId three) "CR 601.2f the three cards in bob's graveyard pay {3}{B} down to {B}"
     Spec.assertBool s (not (S.castable S.alice twoId two)) "and three cards across two graveyards do not"
 
--- Synthetic Wide Verdict {3}{B} Sorcery (data/cards/synthetic-wide-verdict.json):
--- "Tap any number of target creatures you control, then destroy target creature
--- an opponent controls with mana value equal to the number of those creatures
--- that are black." bob controls Hinata, Dawn-Crowned and an Ornithopter; alice
--- controls `pikers` Goblin Pikers and no land, so no aiming pays.
+-- Synthetic Wide Verdict {3}{B} Sorcery: "Tap any number of target creatures
+-- you control, then destroy target creature an opponent controls with mana
+-- value equal to the number of those creatures that are black." bob controls
+-- Hinata, Dawn-Crowned and an Ornithopter; alice controls `pikers` Goblin
+-- Pikers and no land, so no aiming pays.
 --
--- The victim's bound counts the gauge's black members, so a gauge member is
--- classed by whether it counts (Target.jointSignature): every Piker is one
--- class, and sixteen are seventeen aimings, not 65,536. Past
+-- A gauge member is classed by whether the bound counts it
+-- (Target.jointSignature), so every Piker is one class. Past
 -- Target.subsetBudget the cast is priced exactly: refused with no land, and
 -- offered once five Swamps pay the Ornithopter alone at {4}{B}.
 wideVerdictSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -1498,19 +1421,13 @@ omniscienceBoard mountain omniscience card n granted =
           }
       )
 
--- Omniscience {7}{U}{U}{U} Enchantment: "You may cast spells from your hand
--- without paying their mana costs."
+-- Omniscience: CR 118.9's alternative cost from another effect, as a STANDING,
+-- player-scoped grant.
 --
--- CR 118.9's other half -- an alternative cost "applied to it from another
--- effect" -- as a STANDING, player-scoped grant, which no per-card list can hold
--- because the effect never names the cards it applies to. The one-shot half was
--- already expressible (Effect.OfferCast).
---
--- EVERY POSITIVE BOARD BELOW HAS ZERO UNTAPPED MANA except the Blaze case, which
--- needs a payable printed cost to have a second answer to compare against. So a
--- cast that succeeds can only have succeeded through the grant, and the paired
--- negative -- the same board with the enchantment removed -- can only fail for
--- its absence.
+-- EVERY POSITIVE BOARD BELOW HAS ZERO UNTAPPED MANA except the Blaze case,
+-- which needs a payable printed cost to compare against. So a cast that
+-- succeeds can only have succeeded through the grant, and the paired negative,
+-- the same board without the enchantment, can only fail for its absence.
 omniscienceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 omniscienceSpec s registry =
   Spec.describe s "Omniscience" $ do
@@ -1861,17 +1778,16 @@ recordingOrders p = case p of
     pure (Replay.defaultAnswer p)
   _ -> pure (S.identityAnswer p)
 
--- Trumpeting Carnosaur "{2}{R}, Discard this card: It deals 3 damage to target
--- creature or planeswalker", activated from alice's hand beside her Cadaverous
--- Bloom ("Exile a card from your hand: Add {B}{B} or {G}{G}") and one Mountain.
--- CR 605.3a's window offers the Bloom, and the Bloom's own cost offers every card
--- in that hand -- the Carnosaur included, since it is still there (CR 602.2a
--- moves no card). Exiling it for {B}{B} leaves CR 601.2h nothing to discard, so
--- the order is unpayable and CR 734.1 reverses the activation.
+-- Trumpeting Carnosaur's "{2}{R}, Discard this card" ability, activated from
+-- alice's hand beside her Cadaverous Bloom ("Exile a card from your hand: Add
+-- {B}{B} or {G}{G}") and one Mountain. CR 605.3a's window offers the Bloom,
+-- whose own cost offers the Carnosaur too, since CR 602.2a moves no card.
+-- Exiling it leaves CR 601.2h nothing to discard, and CR 734.1 reverses the
+-- activation.
 --
--- A PAIR differing in one thing, the card the Bloom exiles: a Mountain card
--- also in hand is the other answer, which pays in full. bob's Goblin Piker is
--- the target, 3 damage being lethal to it.
+-- A PAIR differing in the card the Bloom exiles: a Mountain card also in hand
+-- is the other answer, which pays in full. bob's Goblin Piker is the target, 3
+-- damage being lethal to it.
 carnosaurBoard ::
   Printing.Printing ->
   Printing.Printing ->
@@ -2163,19 +2079,17 @@ mindGrindBoard s registry n = do
         }
     )
 
--- Light Up the Night {X}{R} Sorcery (Oracle text checked against Scryfall
--- 2026-11-13): "Light Up the Night deals X damage to any target. It deals X
--- plus 1 damage instead if that target is a creature or planeswalker." /
--- "Flashback--{3}{R}, Remove X loyalty counters from among planeswalkers you
--- control. If you cast this spell this way, X can't be 0."
+-- Light Up the Night {X}{R}, "Flashback--{3}{R}, Remove X loyalty counters from
+-- among planeswalkers you control. If you cast this spell this way, X can't be
+-- 0." (Oracle text checked against Scryfall 2026-11-13.)
 --
 -- The floor is the flashback cost's own CostComponent.VariableAtLeast (CR
 -- 101.1), so it binds that candidate and no other: the floor pair proves the
 -- announcement side, the offer pair the castability gate, and the two hand
 -- casts that a cast for another cost may still announce, or be fixed at, 0.
 --
--- THE BOARD: alice controls `n` Mountains and, where `loyalty` is given, a
--- Jace Beleren carrying that many loyalty counters; bob controls a Hill Giant.
+-- alice controls `n` Mountains and, where `loyalty` is given, a Jace Beleren
+-- carrying that many loyalty counters; bob controls a Hill Giant.
 lightUpTheNightSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lightUpTheNightSpec s registry = Spec.describe s "Light Up the Night" $ do
   -- The first cast to pay a RemoveCounters of an announced X, and the damage
@@ -2262,14 +2176,10 @@ waterbendingX x wanted tapped p = case p of
   Prompt.ChooseX {} -> XDecision.Announces x
   _ -> waterbending wanted tapped p
 
--- Benevolent River Spirit {U}{U} Creature -- Spirit 4/5
--- (data/cards/benevolent-river-spirit.json): "As an additional cost to cast this
--- spell, waterbend {5}. / Flying, ward {2} / When this creature enters, scry 2."
---
--- Water Whip's cost on a PERMANENT spell, which is where CR 118.8d becomes
--- observable after the cast: the {5} is paid but is not part of the mana cost,
--- so the creature that enters has mana value 2 and not 7 (CR 202.3). Same board
--- as Water Whip's headline, so the {5} can only have been paid by tapping.
+-- Water Whip's cost, "waterbend {5}", on a PERMANENT spell, where CR 118.8d
+-- becomes observable after the cast: the {5} is not part of the mana cost, so
+-- the creature that enters has mana value 2 and not 7 (CR 202.3). Same board as
+-- Water Whip's headline, so the {5} can only have been paid by tapping.
 benevolentRiverSpiritSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 benevolentRiverSpiritSpec s registry = Spec.describe s "Benevolent River Spirit" $ do
   Spec.it s "CR 118.8d a creature cast with its additional waterbend {5} enters with mana value 2" $ do
@@ -2284,17 +2194,12 @@ benevolentRiverSpiritSpec s registry = Spec.describe s "Benevolent River Spirit"
     -- unpaid would also have entered with mana value 2.
     Spec.assertEqWith s "CR 701.67a and seven permanents are tapped -- five for the waterbend cost and both Islands" (S.tappedCount S.alice resolved) 7
 
--- Waterbender's Restoration {U}{U} Instant -- Lesson
--- (data/cards/waterbenders-restoration.json): "As an additional cost to cast
--- this spell, waterbend {X}. / Exile X target creatures you control. Return
--- those cards to the battlefield under their owner's control at the beginning
--- of the next end step."
---
--- CR 701.67a's {X} form as a spell's additional cost: the X is announced off
--- the additional cost alone (CR 601.2b), since the mana cost states none, and
--- the same announcement fixes the target count (CR 601.2c) and CR 701.67b's
--- ceiling. Two Islands for the {U}{U}, so the {X} can only have been paid by
--- tapping; the taps are Crawlspaces, the targets two of three Goblin Pikers.
+-- CR 701.67a's {X} form, "waterbend {X}", as a spell's additional cost: the X
+-- is announced off that cost alone (CR 601.2b), and the same announcement fixes
+-- the target count (CR 601.2c; "Exile X target creatures you control") and CR
+-- 701.67b's ceiling. Two Islands for the {U}{U}, so the {X} can only have been
+-- paid by tapping; the taps are Crawlspaces, the targets two of three Goblin
+-- Pikers.
 waterbendersRestorationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 waterbendersRestorationSpec s registry = Spec.describe s "Waterbender's Restoration" $ do
   Spec.it s "CR 601.2b an X announced for a spell's additional waterbend {X} is paid by tapping and counts its targets" $ do
@@ -2311,15 +2216,10 @@ waterbendersRestorationSpec s registry = Spec.describe s "Waterbender's Restorat
     -- nowhere would also have exiled two Pikers.
     Spec.assertEqWith s "CR 701.67a and four permanents are tapped -- two Crawlspaces for the waterbend cost and both Islands" (S.tappedCount S.alice resolved) 4
 
--- Spirit Water Revival {1}{U}{U} Sorcery (data/cards/spirit-water-revival.json):
--- "As an additional cost to cast this spell, you may waterbend {6}. / Draw two
--- cards. If this spell's additional cost was paid, instead shuffle your
--- graveyard into your library, draw seven cards, and you have no maximum hand
--- size for the rest of the game. / Exile Spirit Water Revival."
---
--- CR 118.8b's OPTIONAL additional cost as a two-option choice, the empty option
--- beside the waterbend, and the payment's own record (Binding.waterbendCost) as
--- what "was paid" reads. A pair differing only in which option alice takes.
+-- CR 118.8b's OPTIONAL additional cost, "you may waterbend {6}", as a
+-- two-option choice, the empty option beside the waterbend, and the payment's
+-- own record (Binding.waterbendCost) as what "was paid" reads. A pair differing
+-- only in which option alice takes.
 spiritWaterRevivalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiritWaterRevivalSpec s registry = Spec.describe s "Spirit Water Revival" $ do
   Spec.it s "CR 118.8b the spell reads whether its optional waterbend {6} was paid" $ do
@@ -2332,15 +2232,10 @@ spiritWaterRevivalSpec s registry = Spec.describe s "Spirit Water Revival" $ do
     -- nowhere would also have drawn seven.
     Spec.assertEqWith s "CR 701.67a paid, nine permanents are tapped -- six for the waterbend cost and all three Islands; unpaid, the Islands alone" (S.tappedCount S.alice (resolved True), S.tappedCount S.alice (resolved False)) (9, 3)
 
--- Katara, Seeking Revenge {3}{U/B} Legendary Creature -- Human Warrior Ally 3/3
--- (data/cards/katara-seeking-revenge.json): "As an additional cost to cast this
--- spell, you may waterbend {2}. / When Katara enters, draw a card, then discard
--- a card unless her additional cost was paid. / Katara gets +1/+1 for each
--- Lesson card in your graveyard."
---
 -- Spirit Water Revival's read on a PERMANENT: CR 400.7d carries the spell's
--- payment record onto Katara (Binding.paidCostRecord), and her enters trigger
--- reads it there. Four Islands pay the {3}{U/B}; the {2} is paid by tapping.
+-- payment record onto Katara (Binding.paidCostRecord), and her "unless her
+-- additional cost was paid" enters trigger reads it there. Four Islands pay the
+-- {3}{U/B}; the {2} is paid by tapping.
 kataraSeekingRevengeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 kataraSeekingRevengeSpec s registry = Spec.describe s "Katara, Seeking Revenge" $ do
   Spec.it s "CR 400.7d her enters trigger reads whether her optional waterbend {2} was paid" $ do
@@ -2357,17 +2252,10 @@ kataraSeekingRevengeSpec s registry = Spec.describe s "Katara, Seeking Revenge" 
     -- The graveyard's Water Whip is a Lesson; unpaid, the discarded Island is not.
     Spec.assertEqWith s "and she is 4/4 off the Water Whip in alice's graveyard" (fmap (\x -> S.powerToughnessOf x (resolved True)) (katara (resolved True))) [Just (4, 4)]
 
--- Hama, the Bloodbender {2}{U/B}{U/B}{U/B} Legendary Creature -- Human Warlock
--- 3/3 (data/cards/hama-the-bloodbender.json): "When Hama enters, target
--- opponent mills three cards. Exile up to one noncreature, nonland card from
--- that player's graveyard. For as long as you control Hama, you may cast the
--- exiled card during your turn by waterbending {X} rather than paying its mana
--- cost, where X is its mana value."
---
 -- CR 118.9's alternative cost stated by a CR 601.3 permission, as a CR 701.67a
--- waterbend scaled to the card: bob mills Think Twice (mana value 2), which
--- alice exiles. An instant, so CR 307.1 would let her cast it on bob's turn and
--- the permission's window is the only thing refusing it there.
+-- waterbend scaled to the card ("waterbending {X}, where X is its mana value"):
+-- bob mills Think Twice (mana value 2), which alice exiles. An instant, so the
+-- permission's "during your turn" is the only thing refusing it on bob's turn.
 hamaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hamaSpec s registry = Spec.describe s "Hama, the Bloodbender" $ do
   -- Hama's five Islands are all tapped, so the {2} can only be paid by tapping
@@ -2501,13 +2389,11 @@ waterbendSpellBoard s registry name islands taxed = do
     )
 
 -- alice holds `card`, controls one Forest and `mountains` Mountains, and bob
--- controls `plainses` Plains; she has priority in her own precombat main phase so
--- a creature spell is castable (CR 302.1). Returns the spell, the Forest, bob's
--- Plains and that state.
+-- controls `plainses` Plains; she has priority in her own precombat main phase
+-- (CR 302.1). Returns the spell, the Forest, bob's Plains and that state.
 --
 -- Her Mountains and bob's Plains are different printings, so each window's
--- answer is named by its printing and no counting is needed to keep the two
--- apart.
+-- answer is named by its printing.
 assistBoard :: Int -> Int -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
 assistBoard mountains plainses forest mountain plains card =
   let place printing who n gs = Foldable.foldl' (\(ids, acc) _ -> let (oid, next) = S.addPermanent printing who acc in (ids <> [oid], next)) ([], gs) (replicate n ())
@@ -2528,14 +2414,11 @@ assistBoard mountains plainses forest mountain plains card =
           }
       )
 
--- Charging Binox {7}{G} Creature -- Beast 7/5: "Assist. Trample."
+-- Charging Binox {7}{G} Creature -- Beast 7/5, "Assist. Trample": CR 702.132a
+-- with nothing else that touches the cast.
 --
--- CR 702.132a's whole sentence on the cheapest printing that states assist and
--- nothing else: no entry trigger, no target, no second keyword that touches the
--- cast.
---
--- The two cases are ONE board answered two ways -- alice floats a single {G}
--- either way -- so the only thing that differs is whether she named bob.
+-- The two cases are ONE board, alice floating a single {G} either way, so the
+-- only thing that differs is whether she named bob.
 assistSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 assistSpec s registry = Spec.describe s "Charging Binox" $ do
   -- CR 734.1: alice shutting her window short leaves the cast unpaid only
@@ -2574,14 +2457,12 @@ assistSpec s registry = Spec.describe s "Charging Binox" $ do
     Spec.assertEqWith s "CR 104.4b the last question's restart stands" (Bookkeeping.sinceQuestion (GameState.bookkeeping neither)) LoopTally.empty
 
 -- Answer CR 702.132a's two prompts with `helper` and `amount`, and each mana
--- window with the lands that window's player is meant to tap -- alice the one
+-- window with the lands that window's player is meant to tap: alice the one
 -- Forest, bob every Plains.
 --
--- FILTERED against the offer, `convoking`'s posture and for its reason: an
--- answer the engine did not offer reads as declining, so the assertions stay
--- about the engine's own candidates. alice's Forest drops out of her offer once
--- it is tapped, which is what closes her window after one mana without anything
--- here having to count.
+-- FILTERED against the offer, `convoking`'s posture: an answer the engine did
+-- not offer reads as declining. alice's Forest drops out of her offer once it
+-- is tapped, which closes her window after one mana.
 assisting :: Maybe PlayerId.PlayerId -> Natural.Natural -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> r
 assisting helper amount forestId plainsIds p =
   let wanted who = if who == S.bob then plainsIds else [forestId]
@@ -2607,17 +2488,13 @@ seeingAssist alice bob forestId plainsIds asked = case Asked.prompt asked of
     | otherwise -> pure alice
   p -> pure (assisting (Just S.bob) (Natural.Extra.length plainsIds) forestId plainsIds p)
 
--- CR 734.1's "each player may also reverse ANY legal mana abilities that
--- player activated", one question per activation, newest first. Oracle text
--- checked against Scryfall 2026-10-09:
+-- CR 734.1's "each player may also reverse ANY legal mana abilities that player
+-- activated", one question per activation, newest first. Oracle text checked
+-- against Scryfall 2026-10-09. Ancient Tomb is "{T}: Add {C}{C}. This land
+-- deals 2 damage to you."; Skyshroud Elf is "{T}: Add {G}. {1}: Add {R} or
+-- {W}."
 --
---   Llanowar Elves {G} Creature -- Elf Druid 1/1: "{T}: Add {G}."
---   Ancient Tomb Land: "{T}: Add {C}{C}. This land deals 2 damage to you."
---   Skyshroud Elf {1}{G} Creature -- Elf Druid 1/1: "{T}: Add {G}. {1}: Add
---   {R} or {W}."
---   Goblin Piker {1}{R} Creature -- Goblin Warrior 2/1, no rules text.
---
--- alice casts the Piker and closes the window short of it, so CR 601.2h
+-- alice casts a Goblin Piker and closes the window short of it, so CR 601.2h
 -- refuses it. Each case is one board answered two ways.
 partialReversalSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 partialReversalSpec s registry = Spec.describe s "Reversing some mana abilities" $ do
@@ -2693,18 +2570,13 @@ redType = ManaType.Colored Color.Red
 poolTypes :: PlayerId.PlayerId -> GameState.GameState -> [ManaType.ManaType]
 poolTypes pid gs = fmap ManaUnit.manaType (Mana.Type.unwrap (Game.poolOf pid gs))
 
--- A spell whose own cost sentence reads its CR 601.2c targets. Oracle
--- text checked against Scryfall 2026-09-27:
+-- A spell whose own cost sentence reads its CR 601.2c targets. Oracle text
+-- checked against Scryfall 2026-09-27:
 --
---   Bury in Books {4}{U} Instant: "This spell costs {2} less to cast if it
---   targets an attacking creature. Put target creature into its owner's library
---   second from the top."
---   Vanish into Eternity {2}{W} Instant: "This spell costs {3} more to cast if
---   it targets a creature. Exile target nonland permanent."
---   Dragon's Prey {2}{B} Instant: "This spell costs {2} more to cast if it
---   targets a Dragon. Destroy target creature."
---   Seized from Slumber {4}{W} Instant: "This spell costs {3} less to cast if it
---   targets a tapped creature. Destroy target creature."
+--   Bury in Books {4}{U}: {2} less if it targets an attacking creature.
+--   Vanish into Eternity {2}{W}: {3} more if it targets a creature.
+--   Dragon's Prey {2}{B}: {2} more if it targets a Dragon.
+--   Seized from Slumber {4}{W}: {3} less if it targets a tapped creature.
 --
 -- alice holds `spell` and `lands` untapped copies of `land`, and has priority;
 -- bob controls `victims` and has Lightning Bolt under Unsummon in his library.
@@ -2774,10 +2646,10 @@ targetCostSpec s registry =
       (onlyDragon, _, dragonBoard) <- preyBoard 3 ["Shivan Dragon"]
       Spec.assertEqWith s "offered beside the Giant, refused without it" (S.castable S.alice withGiant giantBoard, S.castable S.alice onlyDragon dragonBoard) (True, False)
 
--- Hum of the Radix {2}{G}{G} Enchantment (Oracle text checked against Scryfall
--- 2026-11-14): "Each artifact spell costs {1} more to cast for each artifact its
--- controller controls." CostModifier's PaidFor: the count reads the CASTER's
--- artifacts (CR 109.5's "you" is the spell's controller), not Hum's controller's.
+-- Hum of the Radix (Oracle text checked against Scryfall 2026-11-14): "Each
+-- artifact spell costs {1} more to cast for each artifact its controller
+-- controls." CostModifier's PaidFor: the count reads the CASTER's artifacts,
+-- not Hum's controller's.
 --
 -- alice controls Hum and one Ornithopter, bob two Ornithopters, carol none;
 -- each casts a Memnite ({0}) from seven Plains. Every cost is read off the
@@ -2809,11 +2681,9 @@ humOfTheRadixSpec s registry = Spec.describe s "Hum of the Radix" $ do
     Spec.assertEqWith s "carol controls none: {0}" (S.tappedCount S.carol carols) 0
     Spec.assertEqWith s "and all three casts were made" (fmap (Foldable.length . (TurnRegisters.stack . GameState.turn)) [bobs, alices, carols]) [1, 1, 1]
 
--- Kopala, Warden of Waves {1}{U}{U} Legendary Creature -- Merfolk Wizard 2/2
--- (Oracle text checked against Scryfall 2026-10-10): "Spells your opponents cast
--- that target a Merfolk you control cost {2} more to cast. / Abilities your
--- opponents activate that target a Merfolk you control cost {2} more to
--- activate." Its ruling: "Spells and abilities that target more than one Merfolk
+-- Kopala, Warden of Waves (Oracle text checked against Scryfall 2026-10-10):
+-- opponents' spells and abilities "that target a Merfolk you control cost {2}
+-- more". Its ruling: "Spells and abilities that target more than one Merfolk
 -- you control cost only {2} more" -- a gate on the targets (CostModifier's
 -- whichTargets), not an amount per target.
 --

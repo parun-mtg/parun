@@ -3,29 +3,18 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: Parun.Engine.Speed (CR 702.179, "start your engines!"), the CR 704.5aa
--- arm Parun.Engine.Sba runs from it, Parun.Types.Player's speed field,
--- Parun.Engine.Quantity's Speed arm (CR 702.179e/702.179f), CR 702.178a's max
--- speed gate -- Parun.Types.ActivatedAbility's condition, applied by
--- Parun.Engine.Projection.abilitiesGiven -- and CR 702.178b's zone clause, applied
--- by Parun.Engine.Activatable.zoneAbilitiesOf. Also Parun.Types.Effect's
--- DecreaseSpeed arm and its Parun.Types.SpeedDecrease payload, and the two
--- references Spikeshell Harrier reaches "that opponent" through --
--- Parun.Types.PlayerRef's HolderOfBound and Parun.Types.Filter's
--- IsControllerOfBound.
+-- CR 702.179 ("start your engines!"), its CR 704.5aa state-based action, and CR
+-- 702.178's max speed. CR 702.178b's cases, observable only off the
+-- battlefield, are data/scenarios/speed's.
 --
--- Gameplay-level throughout. Muraganda Raceway is the fixture for everything on
--- the battlefield: a Land printing "Start your engines!", "{T}: Add {C}" and "Max
--- speed — {T}: Add {C}{C}", so one card supplies both halves -- the resource and
--- something whose presence depends on it. Rule 702.178b's cases, observable only
--- off the battlefield, are data/scenarios/speed's.
+-- Muraganda Raceway is the fixture: a Land printing "Start your engines!",
+-- "{T}: Add {C}" and "Max speed -- {T}: Add {C}{C}", so one card supplies both
+-- the resource and something whose presence depends on it.
 --
--- Every case about how speed CHANGES gets there through the rules: started by the
--- state-based action, raised by an opponent losing life to a Sign in Blood or a
--- Lightning Bolt cast through the stack. The `atSpeed` helper at the foot of this
--- module writes a speed directly, and only cases about what READS speed use it --
--- rule 702.179d admits one increase a turn, so a board at 4 is four turns of
--- setup that would prove nothing the increase cases have not already proved.
+-- Every case about how speed CHANGES gets there through the rules. The
+-- `atSpeed` helper at the foot of this module writes a speed directly, and only
+-- cases about what READS speed use it, since CR 702.179d admits one increase a
+-- turn.
 module Parun.SpeedSpec where
 
 import qualified Data.Foldable as Foldable
@@ -69,15 +58,12 @@ spec s registry = Spec.describe s "Parun.Engine.Speed" $ do
 maxSpeedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 maxSpeedSpec s registry = Spec.describe s "MaxSpeed" $ do
   -- CR 702.179f: a player who has NO speed at all reads as speed 0 for anything
-  -- that asks. Settling is deliberately skipped, which is the only way to see a
+  -- that asks. Settling is deliberately skipped, the only way to see a
   -- controller of a Raceway with no speed.
   --
-  -- TWO assertions, because the gate alone cannot say this. An unanswered
-  -- quantity and a 0 both fail "exactly 4" -- Condition.holds collapses the
-  -- undeterminable case to False -- so the ability count below rules out a
-  -- stand-in of 4 and nothing finer. Speed.speedOf is the reading CR 702.179f
-  -- actually fixes, and Just 0 against the field's Nothing is what tells the two
-  -- apart.
+  -- TWO assertions, because an unanswered quantity and a 0 both fail the gate's
+  -- "exactly 4" (Condition.holds collapses the first to False). Speed.speedOf's
+  -- Just 0 against the field's Nothing tells the two apart.
   Spec.it s "CR 702.179f a controller with no speed reads as 0, not as unanswered" $ do
     raceway <- S.printingOf s registry "Muraganda Raceway"
     let (racewayId, gs) = S.addPermanent raceway S.alice (Setup.emptyGame S.bothPlayers)

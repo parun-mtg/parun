@@ -3,18 +3,9 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Turn: turn structure, the phase schedule, the CR 508.8 skips, and
--- CR 500.8's added phases -- Aggravated Assault and Relentless Assault for the
--- combat-and-main pair, Aurelia, the Warleader for one added from INSIDE a
--- combat phase, and Full Throttle for two combat phases and none of main.
---
--- Also CR 500.7's extra TURNS, which Engine.handoffTurn deals out, through Time
--- Warp and Final Fortune; Savor the Moment's CR 500.11 skip scoped to ONE of them
--- is data/scenarios/turn.
---
--- And CR 725's two procedures, which rewrite the schedule from inside a
--- resolution -- Time Stop for the turn and Mandate of Peace for the combat
--- phase.
+-- Covers Parun.Engine.Turn: turn structure, the phase schedule, the CR 508.8
+-- skips, CR 500.8's added phases, CR 500.7's extra TURNS and CR 725's two
+-- procedures, which rewrite the schedule from inside a resolution.
 module Parun.TurnSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -187,14 +178,10 @@ turnDataSpec s = Spec.describe s "TurnData" $ do
         Just PhaseSelector.EndingPhase,
         Nothing
       ]
-  -- CR 500.5's other grain, and phaseBeginningAt's exact mirror: a phase ENDS
-  -- as its LAST step ends. CR 511.3 names combat's ("After the end of combat
-  -- step ends, the combat phase is over"), CR 501.1 the beginning phase's three
-  -- steps and CR 512.1 the ending phase's two.
+  -- CR 500.5: a phase ENDS as its LAST step ends (CR 511.3, 501.1, 512.1).
   --
-  -- The two lists must not agree anywhere except on the Nothings: a phase begins
-  -- at one step and ends at another, and an implementation that confused them
-  -- would expire an "until end of combat" effect at the START of combat.
+  -- The two lists must agree only on the Nothings: confusing them would expire
+  -- an "until end of combat" effect at the START of combat.
   Spec.it s "CR 500.5 phaseEndingAt closes a phase only at its last step" $
     Spec.assertEqWith
       s
@@ -705,31 +692,29 @@ castingFirst p = case p of
           [] -> Action.Pass
   _ -> S.identityAnswer p
 
--- alice in her precombat main phase with priority, nine untapped Islands (Time
--- Stop's {4}{U}{U} and Divination's {2}{U} together), a Sinister Gnarlbark, and
--- both spells in hand; bob with one Mountain and a Burst Lightning ALREADY ON THE
--- STACK aimed at alice.
+-- alice in her precombat main phase with priority, nine untapped Islands
+-- (paying for Time Stop and Divination together), a Sinister Gnarlbark, and
+-- both spells in hand; bob with one Mountain and a Burst Lightning ALREADY ON
+-- THE STACK aimed at alice.
 --
--- Every element earns its place:
+-- What each element tells apart:
 --
---   * Sinister Gnarlbark's only ability is "at the beginning of your end step,
---     draw a card and blight 1" -- unconditional, and observable as a library
---     count and a -1/-1 counter rather than as a flag. It is CR 725.1e's
---     negative.
---   * bob's Burst Lightning is a SECOND object on the stack, owned by the other
---     seat, so CR 725.1b's exile cannot be confused with the resolving spell's
---     own CR 608.2n move to a graveyard.
---   * bob's activated Brothers of Fire ability is a THIRD object on the stack,
---     and the one that is not represented by a card: CR 725.1b's second sentence
---     says it ceases to exist, so it must NOT show up in bob's exile.
---   * Divination is a SORCERY, so it is uncastable while bob's spell sits on the
---     stack and becomes castable only in a priority window CR 725.1f forbids.
---   * The precombat main phase leaves more than one entry between here and the
---     cleanup step, so an implementation that advanced once would not pass.
+-- - Sinister Gnarlbark's "at the beginning of your end step" is CR 725.1e's
+--   negative.
+-- - bob's Burst Lightning is a SECOND object on the stack, owned by the other
+--   seat, so CR 725.1b's exile cannot be confused with the resolving spell's
+--   own CR 608.2n move to a graveyard.
+-- - bob's activated Brothers of Fire ability is a THIRD object on the stack,
+--   not represented by a card, so it ceases to exist and must NOT show up in
+--   bob's exile (CR 725.1b).
+-- - Divination is a SORCERY, so it is uncastable while bob's spell sits on
+--   the stack and becomes castable only in a priority window CR 725.1f forbids.
+-- - The precombat main phase leaves more than one entry between here and the
+--   cleanup step, so an implementation that advanced once would not pass.
 --
--- Both libraries are stocked with lands so no draw decks anyone out (CR 704.5b),
--- and alice's hand stays under seven so CR 514.1's discard moves nothing the
--- assertions read.
+-- Both libraries are stocked with lands so no draw decks anyone out (CR
+-- 704.5b), and alice's hand stays under seven so CR 514.1's discard moves
+-- nothing the assertions read.
 timeStopBoard ::
   (Stack.HasCallStack) =>
   Printing.Printing ->
@@ -802,36 +787,30 @@ endTurnSpec s registry = Spec.describe s "EndTheTurn" $ do
     Spec.assertEqWith s "alice's Divination is still in her hand" (fmap Object.zone (Game.lookupObject divine after)) (Just Zone.Hand)
 
 -- alice, active and mid-combat at the DECLARE BLOCKERS step with her Goblin
--- Piker already attacking, holding Mandate of Peace ("Your opponents can't cast
--- spells this turn. / End the combat phase.") and a Burst Lightning; bob holds
--- a Burst Lightning and has another ALREADY ON THE STACK. Returns the board,
--- alice's Jade Statue, her attacker, her Mandate and the two spare Burst
+-- Piker already attacking, holding Mandate of Peace and a Burst Lightning; bob
+-- holds a Burst Lightning and has another ALREADY ON THE STACK. Returns the
+-- board, alice's Jade Statue, her attacker, her Mandate and the two spare Burst
 -- Lightnings.
 --
--- Every element earns its place:
+-- What each element tells apart:
 --
---   * Jade Statue is ANIMATED, by its own {2} ability, after attackers were
---     declared -- so it is a 3/6 Golem "until end of combat" (CR 500.5a) and is
---     NOT in combat. It is the pool's only producer of that duration, and the
---     one quantity that tells CR 725.2d's expiry from its schedule rewrite.
---   * The attacker is what CR 725.2d's "remove all creatures from combat" acts
---     on, and bob's Piker blocks it, so the removal has a subject on each side.
---   * bob's stacked Burst Lightning is a SECOND object on the stack, owned by
---     the other seat, so CR 725.2b's exile cannot be confused with the resolving
---     spell's own CR 608.2n move to a graveyard. It is genuinely CAST, aimed at
---     alice, so "nothing on the stack resolved" is a claim a life total can
---     falsify rather than one an empty binding map satisfies for free.
---   * The two hand-held Burst Lightnings are the "your opponents can't cast
---     spells this turn" clause's pair: after the combat phase ends alice may
---     still cast hers and bob may not cast his, which is what proves CR 725.2d's
---     expiry swept by EQUALITY on the combat phase rather than everything.
---   * The declare blockers step leaves two combat steps between here and the
---     postcombat main phase, so an implementation that advanced once would not
---     pass.
+-- - Jade Statue is ANIMATED after attackers were declared, so it is a 3/6 Golem
+--   "until end of combat" (CR 500.5a) and NOT in combat, telling CR 725.2d's
+--   expiry from its schedule rewrite.
+-- - The attacker is what CR 725.2d's "remove all creatures from combat" acts
+--   on, and bob's Piker blocks it, so the removal has a subject on each side.
+-- - bob's stacked Burst Lightning is a SECOND object on the stack, owned by
+--   the other seat, so CR 725.2b's exile cannot be confused with the resolving
+--   spell's own CR 608.2n move to a graveyard. It is genuinely CAST, aimed at
+--   alice, so a life total can falsify "nothing on the stack resolved".
+-- - After the combat phase ends alice may still cast her Burst Lightning and
+--   bob may not cast his, which proves CR 725.2d's expiry swept by EQUALITY on
+--   the combat phase rather than everything.
+-- - The declare blockers step leaves two combat steps between here and the
+--   postcombat main phase, so an implementation that advanced once would not
+--   pass.
 --
--- Four Plains pay the Jade Statue's {2} and then Mandate of Peace's {1}{W}; a
--- Mountain each pays for a Burst Lightning. Both libraries are stocked so no
--- draw decks anyone out (CR 704.5b).
+-- Both libraries are stocked so no draw decks anyone out (CR 704.5b).
 mandateBoard ::
   (Stack.HasCallStack) =>
   Printing.Printing ->
@@ -943,22 +922,17 @@ endCombatPhaseSpec s registry = Spec.describe s "EndTheCombatPhase" $ do
 -- block with. Returns the board, alice's Jade Statue, her attacker, bob's
 -- blocker and the spell.
 --
--- Every element earns its place:
+-- - Jade Statue is ANIMATED after attackers were declared, so it is a 3/6 Golem
+--   "until end of combat" (CR 500.5a) and NOT itself in combat, which CR
+--   511.3's removal never touches.
+-- - Goblin Piker (2/1) attacks and Wall of Stone (0/8) blocks, and BOTH survive
+--   the combat damage step, or CR 506.4 would empty half the record under
+--   either reading.
+-- - The declare blockers step leaves two steps between here and the end of
+--   combat step, so nothing here depends on the skip being the very next thing
+--   that happens.
 --
---   * Jade Statue is ANIMATED here, by its own {2} ability and after attackers
---     were declared, so it is a 3/6 Golem "until end of combat" (CR 500.5a) and
---     is NOT itself in combat -- which keeps the expiry observable on a
---     permanent CR 511.3's removal from combat never touches.
---   * Goblin Piker (2/1) attacks and Wall of Stone (0/8) blocks, so the record
---     has a subject on each side and BOTH survive the combat damage step: a
---     creature that died would leave combat by CR 506.4 and empty half the
---     record under either reading.
---   * The declare blockers step leaves two steps between here and the end of
---     combat step, so nothing here depends on the skip being the very next
---     thing that happens.
---
--- Four Islands pay the Statue's {2} and then the spell's {1}{U}. Both libraries
--- are stocked so no draw decks anyone out (CR 704.5b).
+-- Both libraries are stocked so no draw decks anyone out (CR 704.5b).
 truncateBoard ::
   (Stack.HasCallStack) =>
   Printing.Printing ->
@@ -990,21 +964,11 @@ truncateBoard island piker wall statue fray =
            in snd (Engine.runGamePure S.identityAnswer activated Stack.resolveTop)
    in (animated, jade, attacker, blocker, spell)
 
--- CR 500.11 / CR 614.1b: a phase's LAST step skipped on its own. CR 725.2e is
--- the CR's own precedent for the split this asks for -- "even though the combat
--- phase ends, 'at end of combat' triggered abilities don't trigger because the
--- end of combat step is skipped" -- read there off a phase an effect ended, and
--- here off a step a replacement effect removed. Either way the phase ends and
--- the step does not happen, so the phase-grain work is owed and the step-grain
--- work is not (Engine.skipStep).
+-- CR 500.11 / CR 614.1b: a phase's LAST step skipped on its own. The phase ends
+-- and the step does not happen, CR 725.2e's split (Engine.skipStep).
 --
 -- Synthetic Truncate the Fray ({1}{U} Instant, "Target player skips their next
--- end of combat step") is the producer, and it is SYNTHETIC because nothing
--- printed names that step: Scryfall o:/skips?.*end of combat/ and
--- o:"end of combat step" o:skip, 2026-08-27, no hit, and the nearest thing --
--- Fatespinner -- names the draw step, a main phase or the whole combat phase.
--- Nothing in the CR forbids the printing: CR 500.11 skips a step, CR 506.1 makes
--- the end of combat step one, and Fatigue is the same card one step-name over.
+-- end of combat step") is SYNTHETIC because nothing printed names that step.
 --
 -- The skip itself is the case below; CR 511.3's removal from combat and CR
 -- 500.5a's "until end of combat" expiry on the same board, and its control, are

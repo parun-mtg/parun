@@ -4,27 +4,11 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Battle, rule 310: the defense a battle prints (CR 210.1 /
--- 310.4a), the defense counters CR 310.4b makes it enter with, the protector CR
--- 310.9a has its controller choose as it enters, CR 310.12a's restriction of that
--- choice to an opponent, and CR 310.11's state-based action -- listed as CR 704.5x
--- and CR 704.5y -- repairing the designation once it is illegal.
---
--- And what a protector is FOR, which lives in Parun.Engine.Combat rather than in
--- Parun.Engine.Battle but is rule 310 all the same: CR 310.5's attackable battle
--- (Combat.attackableBattles), CR 310.9b including its "notably, a Siege battle can
--- be attacked by its own controller", CR 310.9c's blocking, and CR 310.9d with CR
--- 508.5 (Defender.playerOf) -- including CR 506.4c's attacker left attacking a
--- battle that has gone, or whose protector CR 704.5y moved, whose defending
--- player is the seat recorded as it joined combat.
--- Those are attackSpec below; Parun.CombatSpec keeps rule 508's own cases.
---
--- Invasion of Dominaria // Serra Faithkeeper is the battle every case here is
--- built on, its back face two printed keywords; Goblin Piker and Bog Wraith are
--- plain bodies for the combat cases.
---
--- And how a battle is defeated: CR 310.12b's intrinsic Siege ability, and CR
--- 310.7 / 704.5v's state-based action. That is defeatSpec below.
+-- Covers rule 310: Parun.Engine.Battle's defense and protector (CR 310.4b,
+-- 310.9a, 310.12a) and the state-based action repairing the designation (CR
+-- 704.5x, 704.5y); in attackSpec, what a protector is FOR in combat (CR 310.5,
+-- 310.9b-d, 508.5, 506.4c); and in defeatSpec, how a battle is defeated (CR
+-- 310.12b, 310.7 / 704.5v). Parun.CombatSpec keeps rule 508's own cases.
 module Parun.BattleSpec where
 
 import qualified Data.Foldable as Foldable
@@ -116,17 +100,13 @@ entrySpec s registry = Spec.describe s "Entry" $ do
     Spec.assertEqWith s "five defense counters" (S.counterOf CounterKind.Defense oid after) 5
     Spec.assertEqWith s "and a protector" (protectorOf oid after) (Just S.bob)
 
--- CR 310.9a's candidate rule at the level Parun.Engine.Battle states it, which is
--- the arithmetic the entry choice and the CR 704.5x re-choice SHARE -- so a drift
--- between them would show here.
+-- CR 310.9a's candidate rule at the level Parun.Engine.Battle states it, which
+-- the entry choice and the CR 704.5x re-choice SHARE.
 --
--- The projections are the REAL card's, taken off the board a cast produced, so
--- these cases cannot pass against a Siege parun does not actually build. The
--- no-battle-types half is that same projection with its subtypes stripped, which
--- has no printing to take it from: every battle printed so far has the Siege
--- subtype CR 310.12 describes. data/cards/synthetic-besiege-the-front.json does
--- reach that shape on a real board (Parun.CombatEffectSpec's BattleGrantRemoval),
--- so the arithmetic here is a sibling of a reachable state rather than of none.
+-- The projections are the REAL card's, taken off the board a cast produced. The
+-- no-battle-types half is that projection with its subtypes stripped, no
+-- printing having that shape; data/cards/synthetic-besiege-the-front.json
+-- reaches it on a real board (Parun.CombatEffectSpec's BattleGrantRemoval).
 candidateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 candidateSpec s registry = Spec.describe s "Candidates" $ do
   Spec.it s "CR 310.12a a Siege offers its controller's opponents and not its controller" $ do
@@ -161,14 +141,10 @@ candidateSpec s registry = Spec.describe s "Candidates" $ do
       "carol alone, bob being alice's teammate"
       (Battle.protectorCandidates (Teams.MkTeams (Map.fromList [(S.alice, TeamId.MkTeamId 0), (S.bob, TeamId.MkTeamId 0), (S.carol, TeamId.MkTeamId 1)])) siege S.alice [S.alice, S.bob, S.carol])
       [S.carol]
-  -- CR 310.11's second sentence, listed as CR 704.5x's and CR 704.5y's: the branch
-  -- that puts the battle into its owner's graveyard. Held HERE rather than at the
-  -- game level because it is
-  -- unreachable there: a Siege's candidates are its controller's opponents still
-  -- in the game, and a game in which its controller has no opponent left has
-  -- already ended under CR 104.2a. Parun.Engine.Sba routes an empty answer into
-  -- the put-into-graveyard batch all the same, and states the argument for both
-  -- branches of CR 310.9a.
+  -- CR 310.11 / 704.5x / 704.5y: the branch that puts the battle into its
+  -- owner's graveyard. Held HERE because it is unreachable at the game level: a
+  -- Siege's candidates are its controller's opponents still in the game, and a
+  -- game in which its controller has none left has already ended (CR 104.2a).
   Spec.it s "CR 704.5x a Siege whose controller is alone has no candidate" $ do
     siege <- siegePC s registry
     Spec.assertEqWith s "nobody" (Battle.protectorCandidates Teams.none siege S.alice [S.alice]) []
@@ -205,19 +181,17 @@ repairSpec s registry = Spec.describe s "Repair" $ do
 -- is under attack.
 attackSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attackSpec s registry = Spec.describe s "Attacking" $ do
-  -- The same question one step EARLIER: the Siege leaves during CR 508.1i's mana
-  -- window, before CR 508.1k makes the Wraith an attacking creature, so no live
-  -- battle is left when the declaration records the seat and raises its CR
-  -- 508.2b event. Oppressive Rays taxes the Wraith {3} whatever it attacks;
-  -- Liquimetal Coating has made the Siege an artifact, and alice pays with
-  -- Krark-Clan Ironworks sacrificing it plus her Mountain. CR 608.2h's last known
-  -- protector is the defending player (Defender.playerOf's battle arm), as it is
-  -- for a battle removed later.
+  -- The same question one step EARLIER: the Siege leaves during CR 508.1i's
+  -- mana window, before CR 508.1k makes the Wraith an attacking creature.
+  -- Oppressive Rays taxes the Wraith {3}; Liquimetal Coating has made the Siege
+  -- an artifact, and alice pays with Krark-Clan Ironworks sacrificing it plus
+  -- her Mountain. CR 608.2h's last known protector is the defending player
+  -- (Defender.playerOf's battle arm).
   --
-  -- This case is the proof: carol may block only as the Wraith's defending player
-  -- (CR 509.1a), and bob, who heads the defending players, holds the Swamp. An
-  -- engine answering nobody forbids carol's block, and one answering bob lets his
-  -- Swamp forbid it.
+  -- carol may block only as the Wraith's defending player (CR 509.1a), and bob,
+  -- who heads the defending players, holds the Swamp. An engine answering
+  -- nobody forbids carol's block, and one answering bob lets his Swamp forbid
+  -- it.
   Spec.it s "CR 508.1i / 508.5 a Siege sacrificed to pay the attack tax leaves its protector defending" $ do
     (after, battle, wraith, blocker) <- sacrificedMidToll s registry ["Swamp"] ["Goblin Piker", "Island"]
     Spec.assertBool s (Combat.legalBlockDeclaration S.carol (Map.singleton blocker (Set.singleton wraith)) after) "carol defends against the Wraith, and bob's Swamp is not hers"
@@ -434,15 +408,11 @@ battleCombatOf s registry protector defender mine theirs hers = do
 -- alice is active and controls a Siege that `protector` protects (CR 310.9a),
 -- plus one Settled permanent per printing in `mine`; bob and carol get one each
 -- per printing in `theirs` and `hers`. The board sits in the declare attackers
--- step with `defender` already designated -- stated rather than derived for
--- S.combatBoardOf's reason, since a direct-call test never runs CR 703.4h's
--- turn-based action.
+-- step with `defender` already designated, since a direct-call test never runs
+-- CR 703.4h's turn-based action.
 --
--- THREE seats throughout, and that is the whole point of the group: at two seats
--- the Siege's protector, the defending player and "an opponent of the battle's
--- controller" are one person, and every case above is about telling them apart.
--- carol protects, bob is the other opponent, alice controls the battle and
--- attacks it.
+-- THREE seats throughout: at two, the Siege's protector, the defending player
+-- and "an opponent of the battle's controller" are one person.
 battleCombat ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->

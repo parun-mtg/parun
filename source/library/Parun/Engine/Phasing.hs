@@ -107,15 +107,10 @@ phasingEvent :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 phasingEvent pid gs = phaseTogether pid Nothing Nothing (Set.fromList (phasingOut pid gs)) (phasingIn pid gs) gs
 
 -- | One phasing event: `leaving` phases out (phaseOutSet) and `returning`
--- phases in, simultaneously. Both are read by the caller off the state BEFORE
--- either is written, which is what keeps a permanent phasing in from phasing
--- straight back out (phasingEvent's haddock). Shared by CR 702.26a's
--- turn-based action and Effect.PhaseOut's `phasingIn` (Time and Tide), so the
--- two cannot disagree about what a phasing event is. `returning` is
--- `returningOf`'s answer.
---
--- Nothing returning is phaseOutSet alone, which opens a group only when
--- something actually phases out.
+-- phases in, simultaneously. The caller reads both off the state BEFORE
+-- either is written, which keeps a permanent phasing in from phasing straight
+-- back out. Shared by CR 702.26a's turn-based action and Effect.PhaseOut's
+-- `phasingIn` (Time and Tide). `returning` is `returningOf`'s answer.
 phaseTogether :: PlayerId.PlayerId -> Maybe ReturnEnding.ReturnEnding -> Maybe TapState.TapState -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 phaseTogether fallback ending phasesIn leaving returning gs
   | Foldable.null returning = phaseOutSet fallback ending phasesIn leaving gs
@@ -169,13 +164,9 @@ recordActs :: PermanentAction.PermanentAction -> [ObjectId.ObjectId] -> GameStat
 recordActs action oids gs = Foldable.foldl' (\g oid -> Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action oid Nothing Nothing [] Nothing)) g) gs oids
 
 -- CR 702.26a's first half: the phased-in permanents with phasing this player
--- controls.
---
--- The PROJECTED keywords, never the printed ones, for the reason
--- Parun.Engine.Speed.startingEngines gives -- an effect may grant phasing, and CR
--- 613.1f's Humility takes it away. CR 702.26p makes multiple instances
--- redundant, which is why membership answers this rather than the count the
--- projection carries.
+-- controls. The PROJECTED keywords, since an effect may grant phasing or take
+-- it away. Membership and not the count: multiple instances are redundant (CR
+-- 702.26p).
 --
 -- Ascending, so the writes are deterministic. One gather and one grant walk
 -- serve every permanent asked.
@@ -191,18 +182,12 @@ phasingOut pid gs =
 -- CR 702.26g: `hosts`, plus every Aura or Equipment attached to one of them,
 -- plus every Aura or Equipment attached to one of THOSE, and so on.
 --
--- The closure is the rule taken at its word twice over: an Aura enchanting an
--- Aura that enchants a phasing creature is attached to a permanent that phases
--- out, so it phases out too. No board in the pool builds that chain; the
--- fixpoint costs one extra pass on the ones that do not.
+-- Guarded on the PROJECTED subtypes, because CR 702.26g names Auras, Equipment
+-- and Fortifications. Anything else attached is illegal by CR 704.5p and stays
+-- behind for Parun.Engine.Sba to detach.
 --
--- Guarded on the PROJECTED subtypes, because rule 702.26g names Auras,
--- Equipment and Fortifications rather than "whatever is attached". Anything
--- else that is somehow attached is illegal by CR 704.5p and stays behind for
--- Parun.Engine.Sba to detach.
---
--- `staying` is what can't phase out: never a host, never a rider, and what rides
--- on it stays with it.
+-- `staying` is what can't phase out: never a host, never a rider, and what
+-- rides on it stays with it.
 draggedAlong :: Set.Set ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 draggedAlong staying hosts gs =
   let attachments = Set.filter (isAttachment gs) (GameState.battlefield gs)
@@ -301,28 +286,25 @@ isOrphaned status = case status of
   PhasedOut.Until {} -> False
 
 -- | CR 610.4: the second one-shot effect, for every Until row whose stated
--- event has happened -- each permanent phases in, and CR 702.26g's indirect
--- riders with it. Run beside Parun.Engine.MoveDuration.returnDue, rule 610.3's
--- twin, after every action of a resolution, after each part of a cost paid
--- outside one and at every settle, and like it no
--- triggered ability. Austere Command's scenario
--- cr-610-4-austere-command-destroys-the-creature-its-first-mode-phased-in-from-oubliette
--- proves the first.
+-- event has happened: each permanent phases in, and CR 702.26g's indirect
+-- riders with it. Not a triggered ability. Run beside
+-- Parun.Engine.MoveDuration.returnDue, after every action of a resolution
+-- (the scenario
+-- cr-610-4-austere-command-destroys-the-creature-its-first-mode-phased-in-from-oubliette),
+-- after each part of a cost paid outside one and at every settle.
 --
 -- CR 610.4d: the phase-ins created after one event are one event, so they are
 -- batched by the event group their ending happened in
 -- (Parun.Engine.MoveDuration.dueIn), earlier groups first.
 --
--- CR 603.4: the board each event left is filed before its phase-ins,
--- returnDue's reason. data/scenarios/trigger's Planar Cleansing scenario proves
--- it.
+-- CR 603.4: the board each event left is filed before its phase-ins.
+-- data/scenarios/trigger's Planar Cleansing scenario proves it.
 --
 -- A permanent an effect holds (CR 101.2, `held`) does not phase in, and its
--- row's ending is spent, since rule 610.4 creates the second one-shot effect
--- once: it stays phased out until some other effect phases it in (CR 610.4a).
--- What rides on it stays with it. Scenario
+-- row's ending is spent: it stays phased out until some other effect phases it
+-- in (CR 610.4a). What rides on it stays with it. The scenario
 -- the-city-on-the-edge-of-forever-s-token-keeps-an-oubliette-d-creature-out-as-oubliette-leaves
--- is the proof for a printed hold.
+-- is the proof.
 phaseInDue :: GameState.GameState -> (Bool, GameState.GameState)
 phaseInDue gs =
   let rows = GameState.phasedOut gs

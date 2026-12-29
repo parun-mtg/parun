@@ -12,17 +12,11 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 608.2f's per-object loop: the objects and players the ObjectRef names,
--- each taken in turn with the body run once for it -- Soulfire Eruption's "for
--- each of them, exile the top card of your library, then ... deals damage equal
--- to that card's mana value to that permanent or player", and Rampage of the
--- Clans' "for each permanent destroyed this way, its controller creates a 3/3
--- green Centaur creature token", whose members are the permanents a destruction
--- already removed and so are read through CR 608.2h.
+-- each taken in turn with the body run once for it (Soulfire Eruption). Members
+-- already gone are read through CR 608.2h (Rampage of the Clans).
 --
 -- Parametric in the EFFECT for Parun.Types.PreventNextDamage's reason: the
--- record holds effects and Parun.Types.Effect holds the record, so naming Effect
--- here would need an hs-boot file. Instantiated at `Effect card` where the arm
--- is declared.
+-- record holds effects and Parun.Types.Effect holds the record.
 data ForEach effect = MkForEach
   { -- | The set swept ONCE, before the first iteration (CR 608.2h), the same
     -- read every other ObjectRef-taking opcode makes.

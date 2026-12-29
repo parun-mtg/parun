@@ -98,14 +98,11 @@ newest :: [ObjectId.ObjectId] -> Maybe ObjectId.ObjectId
 newest = Maybe.listToMaybe . List.sortOn Ord.Down
 
 -- Answers the as-enters copy choice with ONE NAMED object, whatever else is
--- legal, and delegates every other prompt to S.identityAnswer. Pinned rather
--- than searched (copyNewest's posture below) so that a mutation cannot be
--- repaired by the answerer finding some other legal source.
+-- legal, so that a mutation cannot be repaired by the answerer finding some
+-- other legal source. Every other prompt goes to S.identityAnswer.
 --
--- The same function serves the #222 case with an id that is not legal at all --
--- the lying interpreter. legalCopyTargets is the ONLY thing enforcing CR
--- 614.12a's same-batch exclusion, so an unchecked answer would let a Clone copy
--- something it may not.
+-- The #222 case names an id that is not legal at all: legalCopyTargets is the
+-- ONLY thing enforcing CR 614.12a's same-batch exclusion.
 copyNamed :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 copyNamed wanted p = case p of
   Prompt.ChooseCopyTarget {} -> Just wanted
@@ -129,13 +126,9 @@ resolveAndSettle answer gs =
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   -- #222: an interpreter naming an id that was never offered must be refused --
-  -- the Clone enters as a 0/0 and dies exactly as it does when it declines.
-  --
-  -- The Piker is on the board so the prompt is REALLY RAISED and really answered
-  -- with the phantom; on an empty board there would be nothing eligible, the
-  -- prompt would be skipped (#1512's elision), and this test would pass without
-  -- the refusal ever running. The board is the "Clone copies a creature" scenario's board
-  -- (data/scenarios/copy), so the only variable is the answer.
+  -- the Clone enters as a 0/0 and dies exactly as it does when it declines. The
+  -- Piker is on the board so the prompt is REALLY RAISED; with nothing eligible
+  -- it would be skipped (#1512's elision).
   Spec.it s "#222 a copy target that was never offered is refused" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     clone <- S.printingOf s registry "Clone"
@@ -288,23 +281,15 @@ drainStack answer =
    in go (10 :: Int)
 
 -- CR 115.1's "targets only a single ..." NARROWED by a description of the one
--- target, end to end: Leyline of Resonance {2}{R}{R} Enchantment, "If this card
--- is in your opening hand, you may begin the game with it on the battlefield.
--- Whenever you cast an instant or sorcery spell that targets only a single
--- creature you control, copy that spell. You may choose new targets for the
--- copy." (data/cards/leyline-of-resonance.json, Oracle text verified
--- 2026-09-05.)
+-- target, end to end, by Leyline of Resonance.
 --
--- The spell alice casts is Angelic Edict, whose slot names CR 110.1's PERMANENT
--- pool, so its one target is a Recipient.ToObject. That is deliberate: the
--- condition is answered off the TARGET's own view, so a "target permanent" spell
--- aimed at a creature satisfies "a single creature" exactly as a "target
--- creature" spell does, which is what the printed template asks and what the
--- recipient tag alone could not say.
+-- Angelic Edict's slot names CR 110.1's PERMANENT pool, deliberately: the
+-- condition is answered off the TARGET's own view, so a "target permanent"
+-- spell aimed at a creature satisfies "a single creature", which the recipient
+-- tag alone could not say.
 --
--- Two boards differing in ONE thing -- which creature the Edict names -- carry
--- the "you control" half: alice's own Spider on one, bob's Piker on the other,
--- with carol sitting out so the three roles stay apart.
+-- Two boards differing only in which creature the Edict names carry the "you
+-- control" half, with carol sitting out so the three roles stay apart.
 leylineOfResonanceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 leylineOfResonanceSpec s registry =
   let boardOf = do
@@ -408,14 +393,11 @@ naming reference name decision p = case p of
   Prompt.OfferedCast {} -> decision
   _ -> S.identityAnswer p
 
--- CR 707.2c / 611.3a: Metamorphic Alteration's "Enchanted creature is a copy
--- of the chosen creature", a static ability's copy effect. Its copiable values
--- are fixed as it first applies, and it applies to whatever the Aura enchants.
--- The board: alice's tapped Goblin Piker (2/1) with a +1/+1 counter and Unholy
--- Strength (+2/+1), her War Mammoth (3/3) and Grizzly Bears (2/2), and two
--- Islands, four of them left for a Mirrorweave. The Aura is cast on the Piker
--- choosing the Mammoth, the second of three candidates, so the fallback first
--- candidate cannot stand in for it.
+-- CR 707.2c / 611.3a: Metamorphic Alteration's "Enchanted creature is a copy of
+-- the chosen creature", whose copiable values are fixed as it first applies.
+-- alice's tapped Goblin Piker has a +1/+1 counter and Unholy Strength; the Aura
+-- is cast on it choosing the Mammoth, the second of three candidates, so the
+-- fallback first candidate cannot stand in for it.
 metamorphicAlterationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 metamorphicAlterationSpec s registry = Spec.describe s "Parun.Engine.Copy" $ do
   let enchantedBoard = do

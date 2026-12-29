@@ -136,17 +136,13 @@ match options searchers prior registry format decks = do
 
 -- | Game `index`, from zero, of a match from `seed` under `format` among the
 -- decks, seat 1's first: seeded 'seedAt', seat 'firstAt' playing first, the
--- search bot in each seat of `searchers` at its budget and weights
--- (Search.search, dealing what it cannot see by `prior` and weighing it by
--- every play at priority watched (Search.watching), remembering what it saw
--- (Search.remembering), keeping the line it chose (Search.keptBy),
--- drawing apart as parun play's does:
--- Game.remembered), never running out of time (Search.unhurried), and the
+-- search bot in each seat of `searchers` at its budget and weights and the
 -- random bot in every other; with the entry each answer replays as
--- (Record.recording), and whatever the `observers` keep. With every seat
--- searching at PlayOptions.none's budget and weights and Search.known it is
--- the game `parun play --bot 1 --bot 2 --think-limit 0` plays at that seed
--- and `--first`.
+-- (Record.recording), and whatever the `observers` keep. The search deals
+-- what it cannot see by `prior` and never runs out of time
+-- (Search.unhurried). With every seat searching at PlayOptions.none's budget
+-- and weights and Search.known it is the game `parun play --bot 1 --bot 2
+-- --think-limit 0` plays at that seed and `--first`.
 game :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Key.Type.Key -> Natural.Type.Natural -> [Observer.Observer (Game.Play (State.StateT Played m))] -> NonEmpty.NonEmpty Deck.Deck -> m (Either Text.Text (Result.Result, GameState.GameState), Played)
 game registry format searchers prior seed index observers decks =
   let count = Natural.length decks

@@ -11,15 +11,13 @@ import qualified Parun.Types.Uses as Uses
 -- | CR 614.10: the players the PlayerRef names each skip `count` matching
 -- steps, phases or turns.
 --
--- `uses` and `duration` are CR 614.3's lifetime. Stonehorn Dignitary's "their
--- next combat phase" is Once and Indefinite (CR 614.10a's wait); False Peace's
--- "all combat phases of their next turn" is Unlimited over a
--- Duration.DuringNextOf turn window; Moment of Silence's "their next combat phase
--- this turn" is Once until end of turn.
+-- `uses` and `duration` are CR 614.3's lifetime. "Their next combat phase" is
+-- Once and Indefinite (CR 614.10a's wait; Stonehorn Dignitary); "all combat
+-- phases of their next turn" is Unlimited over a Duration.DuringNextOf turn
+-- window (False Peace).
 --
 -- `count` is CR 614.10a's "skip the next two": that many rows, each spent by
--- one occurrence. A Quantity, as on Parun.Types.TakeExtraTurn; one is the
--- value the codec elides. Eater of Days writes two.
+-- one occurrence.
 --
 -- Construct with BRACE syntax everywhere: positional construction absorbs a new
 -- field in argument order with nothing red.

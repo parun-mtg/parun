@@ -14,43 +14,20 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 
 -- | One unit of mana in a pool.
 --
--- TEN axes, and four of them are facts about how the mana was made: the tags,
--- what its source had chosen (`sourceChoices` below), the card
--- last exiled with its source (`sourceLastExiled`), and, rarely, the source
--- itself (`producer`).
--- Parun.Types.ProductionTag is the CLOSED half -- snow-ness, "this activation
--- caused you to lose life" -- observable facts about the production event that
--- the engine determines with no card knowledge.
---
+-- Parun.Types.ProductionTag is the CLOSED half: observable facts about the
+-- production event that the engine determines with no card knowledge. The
+-- RESTRICTION is the OPEN half: a predicate over the object being paid for,
+-- evaluated through the one generic matcher (Parun.Engine.Filter.matches).
 -- Parun.Types.ManaRetention is a DURATION something must end (CR 514.2, CR
--- 500.5a) rather
--- than such a fact, and it comes from the wording of the effect that added the
--- mana rather than from any property of its source -- which is why it is a field
--- of its own and not a production tag.
+-- 500.5a), from the wording of the effect that added the mana.
 --
--- The RESTRICTION is the OPEN half, and conflating it with the tags would be a
--- mistake: Geosurge's "spend this mana only to cast artifact or creature spells"
--- is a predicate over the object being paid for, not a fact about this mana, so
--- payment evaluates it through the one generic matcher
--- (Parun.Engine.Filter.matches) and never cases on what it says.
---
--- No source ObjectId but `producer`'s narrow one, and `sourceChoices` below is
--- that rule kept rather than broken: it is a VALUE read off the source at production, which
--- is the only way a CR 106.6 restriction can ask about the thing that made the
--- mana. Snow cares about a PROPERTY of the source, not
--- its identity, and a reference would dangle by construction: mana outlives its
--- source, and CR 400.7 mints a fresh id on every zone change. The id inside
--- `spendTrigger` is not the exception it looks like: it is the delayed ability's
--- source (CR 603.7d-e), read through last-known information as any delayed
--- ability's is, and nothing asks it about the mana. Properties are
--- stamped at production time, by whichever of the two producers is adding the
--- mana: Parun.Engine.Production.manaOptionsOfGiven for a mana ability paid inline (CR
--- 605.3b), and Parun.Engine.Resolve's Effect.AddMana arm for an ability that
--- resolves in the ordinary way (CR 605.5a) or a triggered mana ability (CR
--- 605.4a). Both read them from the same decider,
--- Parun.Engine.Production.productionTagsGiven. CR 106.13's transfer stamps nothing:
--- it moves whole units between pools (Parun.Engine.Mana.moveMana), which is how
--- that rule's second sentence keeps every field below unchanged.
+-- No source ObjectId but `producer`'s narrow one: mana outlives its source,
+-- and CR 400.7 mints a fresh id on every zone change. What a CR 106.6
+-- restriction asks about the source is instead a VALUE stamped at production,
+-- by both producers: Parun.Engine.Production.manaOptionsOfGiven for a mana
+-- ability paid inline (CR 605.3b), and Parun.Engine.Resolve's Effect.AddMana
+-- arm for one that resolves (CR 605.4a, 605.5a). CR 106.13's transfer stamps
+-- nothing: it moves whole units between pools (Parun.Engine.Mana.moveMana).
 data ManaUnit = MkManaUnit
   { manaType :: ManaType.ManaType,
     tags :: Set.Set ProductionTag.ProductionTag,
@@ -76,77 +53,49 @@ data ManaUnit = MkManaUnit
     -- unit are one option to spend").
     restrictions :: Set.Set ManaRestriction.ManaRestriction,
     -- | CR 106.6's second shape: what this mana DOES to the spell it is spent
-    -- on -- Nothing for mana that does nothing to it, which is almost every
-    -- mana. @Just r@ names the objects the clause is about and what happens to
-    -- one (Parun.Types.ManaRider).
+    -- on, or Nothing. @Just r@ names the objects the clause is about and
+    -- what happens to one (Parun.Types.ManaRider). Stamped by both producers
+    -- off the ADDITION (CR 106.6a).
     --
-    -- Stamped off the ADDITION (Parun.Types.ManaAddition) exactly as the
-    -- restriction beside it is, and for CR 106.6a's same sentence. BOTH
-    -- producers stamp it -- Parun.Engine.Production.manaOptionsOfGiven for a mana
-    -- ability paid inline (Boseiju, Who Shelters All) and Parun.Engine.Resolve's
-    -- Effect.AddMana arm for one that resolves off the stack.
-    --
-    -- READ off the spent units and not off this pool: CR 400.7d keeps the
-    -- payment as Parun.Types.Object.manaSpent, and Parun.Engine.ManaRider is the
-    -- one reader. Deliberately NOT read by Parun.Engine.Mana.admitsUnder: a
-    -- rider narrows nothing about what the mana may pay for, so folding it in
-    -- there would turn an unconditional rider into an unconditional restriction.
+    -- READ off the spent units (CR 400.7d, Parun.Types.Object.manaSpent) by
+    -- Parun.Engine.ManaRider, and deliberately NOT by
+    -- Parun.Engine.Mana.admitsUnder: that would turn an unconditional rider
+    -- into an unconditional restriction.
     rider :: Maybe ManaRider.ManaRider,
     -- | CR 106.6's third shape: the delayed triggered ability (CR 603.7a) this
-    -- mana's production created, which triggers when the mana is spent to cast
-    -- a spell its filter matches -- Pyromancer's Goggles -- or to activate an
-    -- ability (Sunken Palace). Nothing for almost
-    -- every mana. Stamped by both producers off the ADDITION's
-    -- Parun.Types.WhenSpent, and read off the spent units by
+    -- mana's production created, which triggers when the mana is spent to
+    -- cast a spell its filter matches (Pyromancer's Goggles) or to activate
+    -- an ability (Sunken Palace). Stamped by both producers off the
+    -- ADDITION's Parun.Types.WhenSpent, and read off the spent units by
     -- Parun.Engine.Cost.armSpendTriggers.
-    --
-    -- A carrier of its own rather than a Parun.Types.ManaRiderEffect arm: it holds
-    -- a whole ability, where that type is a closed word.
     spendTrigger :: Maybe SpendTrigger.SpendTrigger,
     -- | CR 607.2d: what this mana's SOURCE had chosen as it entered (CR
-    -- 614.1c), baked in here at production so that a CR 106.6 restriction can
-    -- read it -- Pillar of Origins' "creature spell of the chosen type", Throne
-    -- of Eldraine's "monocolored spells of that color". Nothing for mana from a
-    -- source that is gone, which reads as nothing chosen, and for mana whose
-    -- restriction reads no choice.
+    -- 614.1c), so that a CR 106.6 restriction can read it (Pillar of
+    -- Origins, Throne of Eldraine). Nothing for mana from a source that is
+    -- gone, which reads as nothing chosen, and for mana whose restriction
+    -- reads no choice.
     --
-    -- Read by Parun.Engine.Mana.admitsUnder through
-    -- Parun.Engine.SourceContext.withChoices. BOTH producers stamp it --
-    -- Parun.Engine.Production.manaOptionsOfGiven for a mana ability paid inline and
-    -- Parun.Engine.Resolve's Effect.AddMana arm for one that resolves off the
-    -- stack.
-    --
-    -- BAKED and not looked up, which is what this type's own haddock requires: there
-    -- is no source id to look anything up by, the source may have left the
-    -- battlefield by the time the mana is spent, and CR 106.6a makes the
-    -- restriction the ABILITY's rather than the permanent's.
+    -- BAKED in at production by both producers and not looked up: the source
+    -- may have left the battlefield by the time the mana is spent.
     sourceChoices :: Maybe SourceChoices.SourceChoices,
-    -- | CR 607.2a: the last card exiled with this mana's SOURCE when the mana was
-    -- produced, baked in for Filter.IsLastExiledWithSource to ask -- Ice
-    -- Cauldron's "only to cast the last card exiled with this artifact". Nothing
-    -- for mana whose restriction doesn't ask, which is almost every mana. Stamped
-    -- by both producers off
-    -- Parun.Engine.Production.lastExiledWith, and read by Parun.Engine.Mana.admitsUnder.
+    -- | CR 607.2a: the last card exiled with this mana's SOURCE when the mana
+    -- was produced, for Filter.IsLastExiledWithSource (Ice Cauldron).
+    -- Nothing for mana whose restriction doesn't ask. Stamped by both
+    -- producers off Parun.Engine.Production.lastExiledWith.
     --
-    -- The CARD's id and not the source's, so the dangling this type's haddock
-    -- warns of is the rule rather than a hazard: once the card leaves exile it is
-    -- a new object (CR 400.7) the mana no longer names. The one move that keeps
-    -- it named is the cast itself -- Parun.Engine.Cast.followIntoPools renames
-    -- the card to the spell it becomes (CR 601.2a), which is what the
-    -- restriction is about.
+    -- Once the card leaves exile it is a new object (CR 400.7) the mana no
+    -- longer names, but for the cast itself: Parun.Engine.Cast.followIntoPools
+    -- renames the card to the spell it becomes (CR 601.2a).
     sourceLastExiled :: Maybe ObjectId.ObjectId,
     -- | CR 106.3: the object that produced this mana, for
-    -- Filter.PaidWithManaFromSource to compare against its own source --
-    -- Tecutlan, the Searing Rift's "using mana produced by Tecutlan". Stamped
-    -- by both producers off Parun.Engine.Production.producerOf.
+    -- Filter.PaidWithManaFromSource (Tecutlan, the Searing Rift). Stamped by
+    -- both producers off Parun.Engine.Production.producerOf.
     --
     -- Nothing unless, as the mana is made, the producer's projection or any
-    -- object's copiable values (a later copy effect's, CR 707.2) hold an ability
-    -- asking that question, so a plain unit stays equal to every other of its
-    -- type and CR 601.2h's choice of which to spend is asked only where it is
-    -- observable.
-    -- The id dangles by design: a source that changed zones is a new object (CR
-    -- 400.7) that produced none of it.
+    -- object's copiable values (a later copy effect's, CR 707.2) hold an
+    -- ability asking that question, so a plain unit stays equal to every other
+    -- of its type and CR 601.2h's choice of which to spend is asked only where
+    -- it is observable. The id dangles by design (CR 400.7).
     producer :: Maybe ObjectId.ObjectId,
     -- | CR 105.4 / 109.5: somebody other than the activator is still to choose
     -- this mana's color (Parun.Engine.Production.undecided), `manaType` holding

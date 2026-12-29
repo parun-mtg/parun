@@ -8,23 +8,12 @@ import qualified Parun.Types.Format as Format
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Teams as Teams
 
--- | CR 800.2: the options a game was started with -- "a series of options that
--- can be added to a multiplayer game and a number of variant styles of
--- multiplayer play. A single game may use multiple options but only one
--- variant."
+-- | CR 800.2: the options a game was started with. A RECORD of options and not
+-- a sum of format names, because a named format is a preset over these fields
+-- (CR 903.12a).
 --
--- A RECORD of options and not a sum of format names, because that is how the
--- CR factors itself: a named format is a preset over these fields, and CR
--- 903.12a says so outright for the Brawl field ("Brawl is an option for a
--- different style of Commander game"). Each further option -- CR 804's deploy
--- creatures below -- is one more field rather than one more name. CR 802's
--- and CR 803's three attack options share ONE field, because CR 806.2b makes
--- them alternatives rather than independent switches (Parun.Types.AttackOption).
---
--- Settled before the game begins and never written afterwards: nothing in the
--- CR turns an option on mid-game. It is on GameState rather than beside it
--- because every rule that reads it is reading the game it is in -- a subgame
--- (CR 730) and a restarted game (CR 728) each carry their own copy.
+-- Settled before the game begins and never written afterwards. A subgame (CR
+-- 730) and a restarted game (CR 728) each carry their own copy.
 data GameSettings = MkGameSettings
   { -- | CR 903.12a: whether this is a Brawl game. Four rules read it -- CR
     -- 903.12c's designation (Parun.Engine.Commander.soleCommander), CR 903.12f's
@@ -33,36 +22,15 @@ data GameSettings = MkGameSettings
     -- family's (Parun.Legality), which judges the commander as though this
     -- were set.
     brawl :: Bool,
-    -- | CR 806.2b: which of the three attack options this game uses, if any.
-    -- 'AttackOption.MultiplePlayers' by default ('plain'), and read in two
-    -- places, both in Parun.Engine.Combat: attackableOpponents cuts the
-    -- candidate list every other combat rule reaches through
-    -- Parun.Engine.Defender.defendingPlayers, and designateDefenders reads it
-    -- again to decide whether CR 507.1 has a choice to prompt for at all.
+    -- | CR 806.2b: which of the three attack options this game uses, if any;
+    -- 'AttackOption.MultiplePlayers' by default ('plain').
     --
-    -- Nothing is CR 507.1's free choice among every opponent, which a two-player
-    -- game has no use for (CR 506.2) and which CR 806.2b forbids at three or
-    -- more seats. At two seats it and 'AttackOption.MultiplePlayers' coincide --
-    -- the one opponent is the defending player either way -- so the default
-    -- changes nothing there.
+    -- Nothing is CR 507.1's free choice among every opponent, which CR 806.2b
+    -- forbids at three or more seats. At two the default coincides with it.
     attackOption :: Maybe AttackOption.AttackOption,
     -- | CR 808.1: which team each player is on, so that CR 102.3 can take a
-    -- player's teammates out of their opponents.
-    --
-    -- Teams.none by default ('plain'), which is CR 102.4's game that is not
-    -- played between teams -- every game parun started before this field
-    -- existed, and the one CR 806.1's free-for-all reading of "opponent" is
-    -- exact for.
-    -- Parun.Engine.Archenemy.setUp writes CR 904.2's two teams.
-    --
-    -- Parun.Engine.Setup.randomTeamFirst reads it for CR 808.4's starting team.
-    --
-    -- Parun.Engine.Seating.misseated checks CR 808.2's seating. CR 808.3a's
-    -- attack multiple players option is the field above, which is on by
-    -- default, so a game with teams gets it without asking. CR 808.5's resources
-    -- need nothing: none is shared (sharedTeamLife is CR 810's and CR 904's), and
-    -- one player has never been able to touch another's cards. Its review of a
-    -- teammate's hand is Parun.Engine.Visibility.reviewsHandOf.
+    -- player's teammates out of their opponents. Teams.none by default
+    -- ('plain'), CR 102.4's game that is not played between teams.
     teams :: Teams.Teams,
     -- | CR 805.1: whether each team takes its turns together, every member of
     -- the active team being an active player (CR 805.4a, 805.9). Off by

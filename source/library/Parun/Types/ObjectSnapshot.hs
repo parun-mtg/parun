@@ -9,15 +9,10 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Zone as Zone
 
--- | One object as it stood at a recorded moment: its id, its projected
--- characteristics, who controlled it, who owned it and where it was. What
--- Parun.Types.PastActivation keeps of an ability's source and targets, so a later
--- Filter is asked of the object as it WAS (CR 608.2i's posture) rather than of
--- whatever it has since become.
---
--- The id is kept, unlike a look-back event snapshot's, because the record lives
--- one turn and ids are never reused: Filter.IsSource asking "this creature" of a
--- recorded target is asking about the same incarnation (CR 400.7).
+-- | One object as it stood at a recorded moment, so a later Filter is asked of
+-- the object as it WAS (CR 608.2i) rather than of whatever it has since become.
+-- The id is kept because ids are never reused: Filter.IsSource asks about the
+-- same incarnation (CR 400.7).
 data ObjectSnapshot = MkObjectSnapshot
   { object :: ObjectId.ObjectId,
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,

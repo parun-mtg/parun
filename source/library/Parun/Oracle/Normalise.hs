@@ -37,24 +37,19 @@ normalise name =
     . Text.toLower
     . withoutReminders
 
--- | Lowercase text with every way a card names itself written "~": its name,
--- the part of a legendary name before the comma or, for a one-word name
--- before " the " or " of ", that word (CR 201.5c: "Arcanis" for Arcanis the
--- Omnipotent, "Kiora" for Kiora of Fire and Ashes), its first and last words
--- for a name of three or more ("Captain Kirk" for Captain James T. Kirk), such
--- a name less a closing regnal numeral ("King Darien" for King Darien XLVIII), and
--- the words before " of " when two or more ("Jedit Ojanen" for Jedit Ojanen of
--- Efrava), "this creature" and
--- its siblings, which Oracle text uses
--- for the same thing on newer cards (CR 700.7). A named character's "he",
--- "she" or "him" is written "it", the pronoun the renderer gives the source
--- (Edgar, Ancient Bloodlord's "He gains menace"; Scarlet Spider, Kaine's
--- "on him"), and their "his owner" and "her owner" are written "its owner"
--- (Bob, Reluctant HYDRA Agent). "Her" is also a possessive, so it is written
--- "it" only after "counter on" or "counters on" (Mockingbird, Bobbi Morse), and
--- in "put her into" (God-Eternal Bontu). The first of a name's two words stands
--- for it after "counter on" (Ajani Resolute) and in a cost's ": Ajani deals"
--- (Ajani Vengeant).
+-- | Lowercase text with every way a card names itself written "~": its name; a
+-- legendary name's part before the comma, or a one-word one before " the " or "
+-- of " (CR 201.5c: "Arcanis", "Kiora"); its first and last words, for a name of
+-- three or more ("Captain Kirk"); such a name less a closing regnal numeral
+-- ("King Darien"); the words before " of " when two or more ("Jedit Ojanen");
+-- and "this creature" and its siblings (CR 700.7).
+--
+-- A named character's "he", "she" or "him" is written "it", as the renderer
+-- writes the source, and "his owner" and "her owner" "its owner". "Her" is also
+-- a possessive, so it is written "it" only after "counter on" or "counters on"
+-- (Mockingbird, Bobbi Morse) and in "put her into" (God-Eternal Bontu). The
+-- first of a name's two words stands for it after "counter on" (Ajani Resolute)
+-- and in a cost's ": Ajani deals" (Ajani Vengeant).
 selfReferences :: CardName.CardName -> Text.Text -> Text.Text
 selfReferences name =
   let full = Text.toLower (CardName.unwrap name)
@@ -141,17 +136,16 @@ reminders =
    in fmap piece . NonEmpty.groupBy (\(r, c) (q, d) -> r == q && (c == '\n') == (d == '\n')) . go (0 :: Int) . Text.unpack
 
 -- | Oracle text with the flavor word heading each line or mode dropped (CR
--- 207.2d): what precedes a line's first " \8212 ", past a mode's bullet (The
--- Vision), when that is a phrase (it opens with a letter or digit and holds no
--- sentence or reminder punctuation, a thousands separator aside: Jumbo
--- Cactuar's "10,000 Needles"; a mode's heading may hold a comma too: Test of
--- Loyalty's "Plain, Simple Garak") that is neither an ability word (CR 207.2c)
--- nor a Case's, an Attraction's or "Max speed"'s keyword (CR 720.3, CR 702.159a,
--- CR 702.178a), which the renderer prints. A chapter symbol (CR 715.2) or a station symbol (CR 722.2) stays and what heads the text after
--- it goes, for a chapter only a heading in capitalised words (Summon: Bahamut's
--- "IV \8212 Mega Flare"). Only the stamped side goes through this, so a heading
--- the renderer prints that is not an ability word fails the check until it is
--- exempted here.
+-- 207.2d): what precedes a line's first " \8212 ", past a mode's bullet, when
+-- that is a phrase (it opens with a letter or digit and holds no sentence or
+-- reminder punctuation; "10,000 Needles" and, in a mode, "Plain, Simple Garak"
+-- pass) that is neither an ability word (CR 207.2c) nor a keyword the renderer
+-- prints (CR 720.3, 702.159a, 702.178a).
+--
+-- A chapter or station symbol (CR 715.2, 722.2) stays and what heads the text
+-- after it goes, for a chapter only a heading in capitalised words. Only the
+-- stamped side goes through this, so a heading the renderer prints that is not
+-- an ability word fails the check until it is exempted here.
 withoutFlavorWords :: Text.Text -> Text.Text
 withoutFlavorWords = withoutHeadingsBut (abilityWordKeys <> Set.fromList (fmap headingKey anchors <> fmap Text.pack ["boast", "exhaust", "forecast", "maxspeed", "powerup", "solved", "tosolve", "visit", "maxspeed"]))
 

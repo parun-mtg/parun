@@ -5,30 +5,16 @@ module Parun.Types.PayBranch where
 import qualified Numeric.Natural as Natural
 
 -- | CR 118.12's two halves: which side of "[Do something]. If [a player] [does,
--- doesn't, or can't], [effect]" a clause's instructions are.
+-- doesn't, or can't], [effect]" a clause's instructions are. @IfNotPaid@ is CR
+-- 118.12a's "unless", Mana Leak's; @IfPaid@ is Merfolk Seer's "If you do".
 --
--- @IfNotPaid@ is Mana Leak's, reached through CR 118.12a's rewriting of "[Do
--- something] unless [a player does something else]"; @IfPaid@ is the rule's own
--- first reading, Merfolk Seer's "you may pay {1}{U}. If you do, draw a card".
--- One carrier and not two, because the offer is the same offer: CR 118.12 puts
--- the payment at resolution and reads the ANSWER either way, and only the side
--- the instructions hang off differs.
+-- Orthogonal to Parun.Types.PayObligation, whether the payer had a choice:
+-- Standstill is IfPaid and Mandatory, Merfolk Seer IfPaid and Optional.
 --
--- Not a Bool, for Parun.Types.Optionality's reason: @IfPaid@ says which half of
--- the rule is in play where @True@ would say nothing.
---
--- Orthogonal to CR 118.12's OTHER axis, Parun.Types.PayObligation: which branch
--- the instructions are is a separate question from whether the payer had a
--- choice. Standstill is IfPaid and Mandatory; Merfolk Seer is IfPaid and
--- Optional.
---
--- The "may" is not a separate question in either half. CR 118.12a's rewriting
--- makes the "unless" cost an offer -- "[A player may do something else]" -- and
--- the positive half generally prints that "may" itself, so Parun.Types.PayGate's
--- own Prompt.ChooseToPay IS the printed "may" and
--- Parun.Types.Clause.optionality stays Mandatory on both for the payment's own
--- "may". A clause's optionality is the "may" of its "[effect]" instead, asked
--- after the payment: Wandering Archaic's "If they don't, you may copy".
+-- The payment's own "may" is Parun.Types.PayGate's Prompt.ChooseToPay, so
+-- Parun.Types.Clause.optionality stays Mandatory for it. A clause's optionality
+-- is the "may" of its "[effect]", asked after the payment: Wandering Archaic's
+-- "If they don't, you may copy".
 data PayBranch
   = -- | The instructions run when the cost WAS paid -- CR 118.12's "if [a
     -- player] does" -- with the option at this position of

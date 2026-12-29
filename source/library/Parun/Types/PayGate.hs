@@ -14,60 +14,35 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 
--- | CR 118.12's cost, offered to a player as the spell or ability RESOLVES, plus
--- which of that rule's two branches the clause's instructions are.
+-- | CR 118.12's cost, offered to a player as the spell or ability RESOLVES,
+-- plus which of that rule's two branches the clause's instructions are: Mana
+-- Leak's "counter target spell unless its controller pays {3}" is @IfNotPaid@
+-- (CR 118.12a), Merfolk Seer's "you may pay {1}{U}. If you do, draw a card"
+-- @IfPaid@. The act need not spend a resource (CR 701.63a's endure, CR
+-- 702.123a's fabricate).
 --
--- Both branches ride one type because the offer is one offer. CR 118.12a's
--- rewriting reaches the negative one -- "'[Do something] unless [a player does
--- something else]' ... means the same thing as '[A player may do something
--- else]. If [that player doesn't], [do something]'" -- so Mana Leak's "counter
--- target spell unless its controller pays {3}" is the clause's effect list under
--- @IfNotPaid@. Merfolk Seer's "you may pay {1}{U}. If you do, draw a card" is
--- the same offer under @IfPaid@. The "something else" need not spend a resource:
--- CR 701.63a's endure offers putting +1/+1 counters on the permanent (Fortress
--- Kin-Guard), and CR 702.123a's fabricate prints the negative shape with the
--- rewriting already done.
+-- Paid at RESOLUTION, which is why this cannot ride Parun.Types.CastingCosts,
+-- whose costs are announced at CR 601.2b and paid at CR 601.2f-h.
 --
--- CR 118.12 puts the payment at RESOLUTION -- "the action [do something] is a
--- cost, paid when the spell or ability resolves" -- which is the whole reason
--- this cannot ride Parun.Types.CastingCosts.additionalCosts, .additionalCostChoices or
--- .alternativeCosts. Those
--- are announced at CR 601.2b and paid at CR 601.2f-h, as the spell is cast, by
--- its caster.
+-- A field on Parun.Types.Clause rather than an arm of Parun.Types.Effect: an
+-- Effect arm holding other effects would put a BRANCH inside the ISA, which
+-- design.md section 1 keeps out. A CR 608.2f loop's per-member offer is
+-- Parun.Types.ForEach.payGate.
 --
--- A field on Parun.Types.Clause rather than an arm of Parun.Types.Effect, for
--- Parun.Types.Optionality's reason carried over: it gates an instruction list on
--- an answer given as the effect is applied, and an Effect arm holding other
--- effects would put a BRANCH inside the ISA, which design.md section 1 keeps
--- out. The one other place it rides is a CR 608.2f loop's per-member offer,
--- Parun.Types.ForEach.payGate, a field of that loop for the same reason.
---
--- The clause is CR 608.2e's span, so a gate governing only some of an ability's
--- instructions is representable -- Stymied Hopes' "counter target spell unless
--- its controller pays {1}. Scry 1", where the scry happens either way and is a
--- clause carrying no gate at all.
---
--- Two clauses hanging off ONE payment are `offeredAt` below: Don't Make a
--- Sound's "counter target spell unless its controller pays {2}. If they do,
--- surveil 2" is an IfNotPaid clause and an IfPaid clause over one offer.
+-- The clause is CR 608.2e's span, so a gate may govern only some of an
+-- ability's instructions (Stymied Hopes' "Scry 1"). Two clauses hanging off ONE
+-- payment are `offeredAt` below.
 data PayGate = MkPayGate
   { -- | Which players are offered the cost. A Parun.Types.PlayerRef and not a
-    -- slot, because CR 118.12a's rewriting is per player and a card may name
-    -- several at once: Rishadan Cutpurse's "each opponent sacrifices a permanent
-    -- of their choice unless they pay {1}" is one offer to each opponent, and
-    -- CR 101.4 puts them in APNAP order. Every single-payer card in the pool
-    -- writes one of the two slot-reading arms -- Whipstitched Zombie's own
-    -- controller is InSlot "you", Mana Leak's targeted spell's controller is
-    -- HolderOfBound Controller Itself "spell" (CR 109.4, CR 405.4 for a spell).
-    --
-    -- Not the resolving controller, which is the question this card family
-    -- forces: Mana Leak's payer is the TARGETED spell's controller, who controls
-    -- nothing about the resolution.
+    -- slot: CR 118.12a's rewriting is per player and a card may name several
+    -- at once (Rishadan Cutpurse), in APNAP order (CR 101.4). Not the
+    -- resolving controller: Mana Leak's payer is the TARGETED spell's.
     --
     -- Whichever players the gate's answer selects are bound under
-    -- Parun.Engine.Binding.gatePlayers, so the clause's own instructions can say
-    -- "they" -- see Parun.Engine.Resolve.payGateAdmits, and a loop over
-    -- numbers' body likewise (Parun.Engine.Resolve.Arms.Zones.forEachNumber).
+    -- Parun.Engine.Binding.gatePlayers, so the clause's own instructions can
+    -- say "they"; see Parun.Engine.Resolve.payGateAdmits, and
+    -- Parun.Engine.Resolve.Arms.Zones.forEachNumber for a loop over numbers'
+    -- body.
     payer :: PlayerRef.PlayerRef,
     -- | Whether the players `payer` names are offered the cost each alone or
     -- together. Severally is every gate but My Forces Are Innumerable's "your
@@ -90,22 +65,16 @@ data PayGate = MkPayGate
     -- (Parun.Engine.Resolve.Common.payGateAgreed).
     cost :: CostChoice.CostChoice,
     -- | CR 118.6's other kind of cost: one the card DESCRIBES in terms of
-    -- another object rather than printing -- Flash's "unless you pay its mana
-    -- cost reduced by {2}". Nothing is the printed case every other gate in the
-    -- pool writes, and then `cost` above is the whole of the offer.
+    -- another object rather than printing, Flash's "unless you pay its mana
+    -- cost reduced by {2}". Nothing where `cost` above is the whole of the
+    -- offer.
     --
-    -- Beside `cost` and not inside it, because Parun.Types.Cost is the carrier a
-    -- spell's own cost and an activation cost share (CR 601.2f, CR 602.1a) and
-    -- neither has a resolution's slots to name an object with. What it supplies
-    -- is the MANA part alone: a gate writing one states no mana of its own, and
-    -- the components it states are paid beside the derived mana as they are
-    -- beside a printed one.
+    -- It supplies the MANA part alone: a gate writing one states no mana of its
+    -- own in `cost`, and the components it states are paid beside the derived
+    -- mana.
     --
     -- Settled HERE, as the gate is offered, and never a CR 601.2f reduction:
-    -- that rule totals a cost being CAST or ACTIVATED, and rule 118.12's is
-    -- neither -- Parun.Engine.Cost.grantedForetellCost's haddock argues the same
-    -- point for rule 702.143d's derivation, where a reduction carried into rule
-    -- 601.2f would come off a tax instead.
+    -- that rule totals a cost being CAST or ACTIVATED.
     basis :: Maybe CostBasis.CostBasis,
     -- | Which of CR 118.12's branches this clause's instructions are. See
     -- Parun.Types.PayBranch, and Parun.Engine.Resolve.payGateAdmits for where the
@@ -141,33 +110,25 @@ data PayGate = MkPayGate
     -- leaves the {R} single and multiplies no component, so endure X's
     -- counters are one placement (CR 701.63a).
     x :: Maybe GateX.GateX,
-    -- | Which clause of this mode MAKES the offer, when it is not this one --
-    -- CR 118.12 offers a resolution cost once and reads the one answer, so
-    -- Don't Make a Sound's second clause names its first rather than asking
-    -- again. Nothing is the unmarked case and means this clause is the offer.
+    -- | Which clause of this mode MAKES the offer, when it is not this one: CR
+    -- 118.12 offers a resolution cost once and reads the one answer (Don't
+    -- Make a Sound). Nothing means this clause is the offer.
     --
-    -- An explicit ordinal (CR 608.2e's, Parun.Types.ClauseIndex) rather than an
-    -- equality over gates: two adjacent clauses that coincidentally state the
-    -- same cost are two offers and must stay spellable apart from two clauses
-    -- sharing one.
+    -- An ordinal rather than an equality over gates: two adjacent clauses that
+    -- coincidentally state the same cost are two offers.
     --
-    -- The gate a sharing clause carries is a RESTATEMENT of the one it names,
-    -- and it is read rather than ignored: Parun.Engine.Resolve.payGateAdmits
-    -- reuses the recorded answer when there is one and falls back to offering
-    -- this gate when there is not -- which is the case where the named clause
-    -- never reached its own gate, because its CR 701.46a "if" or its CR 603.5
-    -- "may" said no.
+    -- The gate a sharing clause carries RESTATES the one it names, and is
+    -- offered itself where there is no recorded answer: the named clause never
+    -- reached its own gate, its CR 701.46a "if" or CR 603.5 "may" having said
+    -- no (Parun.Engine.Resolve.payGateAdmits).
     offeredAt :: Maybe ClauseIndex.ClauseIndex,
     -- | The act CR 113.7a's source performs on each outcome of this offer,
-    -- recorded as Parun.Types.GameEvent's PermanentActed with the players that
-    -- outcome selects (Parun.Types.PayBranch): IfPaid once anybody pays, with
-    -- the mana every payer spent -- CR 702.30a's echo cost being paid, which
-    -- Shah of Naar Isle watches, and CR 702.24a's cumulative upkeep, which
-    -- Balduvian Fallen counts and Hibernation's End's "you pay" asks the payer
-    -- of; IfNotPaid for the players who did not pay, Heart of Bogardan's "when
-    -- a player doesn't pay". Empty is the case every printed gate writes.
-    -- Recorded once, by the clause that makes the offer, and not read on a
-    -- loop's per-member offer (Parun.Types.ForEach).
+    -- recorded as Parun.Types.GameEvent's PermanentActed with the players
+    -- that outcome selects (Parun.Types.PayBranch): IfPaid once anybody pays,
+    -- with the mana every payer spent (CR 702.30a's echo, CR 702.24a's
+    -- cumulative upkeep); IfNotPaid for the players who did not pay (Heart of
+    -- Bogardan). Recorded once, by the clause that makes the offer, and not
+    -- read on a loop's per-member offer (Parun.Types.ForEach).
     marks :: Map.Map PayBranch.PayBranch PermanentAction.PermanentAction
   }
   deriving (Eq, Ord, Show)

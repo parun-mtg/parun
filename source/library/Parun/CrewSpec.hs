@@ -139,25 +139,18 @@ strongest p = case p of
       (fmap fst (filter (\(_, power) -> power >= 3) candidates))
   _ -> S.identityAnswer p
 
--- CR 702.122d: "can't crew Vehicles" -- an effect that forbids TAPPING a
--- creature to pay a crew cost, carried by Parun.Types.KeywordCostRestriction and
--- gathered by Parun.Engine.KeywordCostRestriction. Revoke Privileges {2}{W} is the
--- pool's printing; its other two clauses ("can't attack, block") are Pacifism's
--- and are proved where Pacifism's are.
---
--- Revoke Privileges' refusal of an enchanted creature's power is
--- data/scenarios/crew/'s CR 702.122d scenarios; what stays here is the half they
--- cannot reach.
+-- CR 702.122d: "can't crew Vehicles" forbids tapping a creature to pay a crew
+-- cost. Revoke Privileges' refusal of an enchanted creature's power is
+-- data/scenarios/crew/'s CR 702.122d scenarios; what stays here is the half
+-- they cannot reach.
 cantCrewSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cantCrewSpec s registry = Spec.describe s "CantCrew" $ do
-  -- CR 702.122d names the CREW cost and nothing else, so the same cost component
-  -- printed outside a crew ability is untouched. Synthetic Crewed Battery's "{T},
-  -- tap another untapped creature you control, tap any number of other untapped
-  -- creatures you control with total power 2 or greater: add {C}" is the pool's
-  -- only such printing, and the enchanted Goblin Piker is the only creature on
-  -- the board whose power can reach that 2 -- Ornithopter's is 0, and it pays the
-  -- exact-count component instead. A prohibition that reached every
-  -- TapForTotalPower would leave the {1} spell uncastable.
+  -- CR 702.122d names the crew cost and nothing else. Synthetic Crewed Battery
+  -- is the pool's only printing of the same cost component outside a crew
+  -- ability, and the enchanted Goblin Piker is the only creature whose power
+  -- can reach its 2: Ornithopter's is 0, and it pays the exact-count component
+  -- instead. A prohibition that reached every TapForTotalPower would leave the
+  -- {1} spell uncastable.
   Spec.it s "CR 702.122d the same component outside a crew ability is untouched" $ do
     battery <- S.printingOf s registry "Synthetic Crewed Battery"
     ornithopter <- S.printingOf s registry "Ornithopter"

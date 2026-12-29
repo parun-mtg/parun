@@ -873,15 +873,10 @@ subtypeWord subtype = case subtype of
   -- constructor reaches the show.
   _ -> Maybe.fromMaybe (Text.pack (show subtype)) (creatureTypeWord subtype)
 
--- | CR 205.3m's list, carrying each creature type's PRINTED word -- the
--- two-word Time Lord and the punctuated Assembly-Worker, C'tan and Shi'ar
--- included -- and Nothing for a subtype of any other family.
---
--- The word is what CR 612.2a needs and a family test cannot supply: a token's
--- NAME is text, so swapping the creature type that defines it means writing the
--- new word out (Parun.Engine.Projection.Rewrite.rewriteCard).
--- Parun.Engine.Subtype.isCreatureType reads this rather than restating the
--- list, so the two cannot drift.
+-- | CR 205.3m's list, carrying each creature type's PRINTED word, and Nothing
+-- for a subtype of any other family. CR 612.2a needs the word, a token's NAME
+-- being text. Parun.Engine.Subtype.isCreatureType reads this, so the two
+-- cannot drift.
 creatureTypeWord :: Subtype -> Maybe Text.Text
 creatureTypeWord subtype = case subtype of
   Advisor -> Just (Text.pack "Advisor")

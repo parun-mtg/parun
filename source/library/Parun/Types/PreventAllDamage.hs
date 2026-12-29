@@ -27,44 +27,33 @@ data PreventAllDamage effect = MkPreventAllDamage
     -- Selfless Squire says only "damage". Nothing is a shield naming no kind,
     -- taking combat and noncombat alike, and is elided rather than written null.
     kind :: Maybe DamageKind.DamageKind,
-    -- | The objects or players this RESOLUTION names -- Selfless Squire's
-    -- "you", swept as the effect is created. Nothing for a
-    -- shield that DESCRIBES its recipients in @whatRecipient@ below instead. A
-    -- card writing both has them read together on either side: beside DealtTo
-    -- each recipient this names gets its own row, which also asks the
-    -- description (Silhouette's "that creature" when "a spell or ability that
-    -- targets" it deals the damage); beside DealtBy this names the SOURCE,
-    -- @whatRecipient@'s own note. A shield writing NEITHER
-    -- covers EVERY recipient (Pay No Heed), the row's Nothing recipient having
-    -- meant that all along; it names a SOURCE instead, since a shield naming
-    -- neither end is Fog's shape and is authored as an Effect.Replace. That is
-    -- Parun.CardSpec's shieldNamingNothingOffends.
-    ref :: Maybe ObjectRef.ObjectRef,
-    -- | CR 611.2c's LIVE description of the objects one shared shield covers --
-    -- Pack Leader's "to Dogs you control", which is not a set swept when the
-    -- effect is created: a prevention effect modifies neither characteristics
-    -- nor controller, so a permanent that BECOMES a Dog you control afterwards is
-    -- covered too and one that stops being one is not. That is the whole reason
-    -- this is not spelled as an @EachMatching@ ref above.
+    -- | The objects or players this RESOLUTION names (Selfless Squire's "you"),
+    -- swept as the effect is created. Nothing for a shield that DESCRIBES its
+    -- recipients in @whatRecipient@ below instead.
     --
-    -- Read on BOTH sides of @direction@: CR 615.1's shield watches a damage
-    -- EVENT, so a card may narrow the source end and the recipient end at once --
-    -- Goblin Furrier's "prevent all damage that this creature would deal to snow
-    -- creatures", printed as a STATIC ability and so carried by
-    -- Parun.Types.PrintedReplacement rather than by this opcode. Beside DealtBy
-    -- this description and @ref@ are the two ends rather than two spellings of
-    -- one, which Synthetic Selective Muzzle is what proves. Beside DealtTo it
-    -- narrows each recipient @ref@ names.
+    -- A card writing both has them read together: beside DealtTo each recipient
+    -- this names gets its own row, which also asks the description; beside
+    -- DealtBy this names the SOURCE. A shield writing NEITHER covers EVERY
+    -- recipient (Pay No Heed) and must name a source (Parun.CardSpec's
+    -- shieldNamingNothingOffends).
+    ref :: Maybe ObjectRef.ObjectRef,
+    -- | CR 611.2c's LIVE description of the objects one shared shield covers: a
+    -- permanent that BECOMES a Dog you control afterwards is covered by Pack
+    -- Leader's "to Dogs you control", and one that stops being one is not. An
+    -- @EachMatching@ ref above would be swept once instead.
+    --
+    -- Read on BOTH sides of @direction@. Beside DealtBy this description and
+    -- @ref@ are the event's two ends, which Synthetic Selective Muzzle proves.
+    -- Beside DealtTo it narrows each recipient @ref@ names.
     whatRecipient :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | The PLAYER half of that same description -- Comeuppance's "dealt to you"
-    -- -- as CR 109.5's relation, DISJOINED with @whatRecipient@ on the one row
-    -- this installs, as Parun.Types.PreventNextDamage's field of the same name
-    -- is. One row rather than two because the rider runs per application
-    -- (Parun.Engine.Resolve.Effect.preventionRuns): one source hitting
-    -- you and your planeswalker at once is one
-    -- application of Comeuppance's shield, and Parun.DamageReplacementSpec's
-    -- Comeuppance group proves the rider runs once for it. Read on the DealtTo
-    -- side only, like @chosenSource@.
+    -- | The PLAYER half of that same description (Comeuppance's "dealt to you")
+    -- as CR 109.5's relation, DISJOINED with @whatRecipient@ on the one row
+    -- this installs. One row rather than two because the rider runs per
+    -- application (Parun.Engine.Resolve.Effect.preventionRuns): one source
+    -- hitting you and your planeswalker at once is one application of
+    -- Comeuppance's shield, and Parun.DamageReplacementSpec's Comeuppance group
+    -- proves the rider runs once for it. Read on the DealtTo side only, like
+    -- @chosenSource@.
     whoRecipient :: Maybe PlayerRelation.PlayerRelation,
     -- | Which SIDE of the damage event the objects @ref@ names sit on -- the
     -- recipients (Inkshield, Selfless Squire) or the SOURCE (Dovin, Hand of
@@ -86,22 +75,14 @@ data PreventAllDamage effect = MkPreventAllDamage
     -- Parun.Engine.Resolve asks the choice only on the DealtTo side.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 609.7b's property-named source: the shield watches every source with
-    -- these characteristics, and NOBODY is asked to choose one -- Scarecrow's
-    -- "by creatures with flying". @chosenSource@ above is the other question
-    -- entirely: that one names the properties CR 609.7a's chooser is held to,
-    -- and the shield then watches the ONE object the choice landed on.
+    -- these characteristics, and NOBODY is asked to choose one (Scarecrow's "by
+    -- creatures with flying").
     --
-    -- `And []` is the trivial predicate, so a shield saying nothing about its
-    -- source needs no "any source" arm and the key is elided -- the shape
-    -- Parun.Types.DamagePattern.whatSource takes, which is where
-    -- Parun.Engine.Resolve writes this. Evaluated at the damage event rather than
-    -- here, which is what makes CR 609.7b's recheck fall out.
+    -- `And []` for a shield saying nothing about its source, and the key is
+    -- then elided. Evaluated at the damage event rather than here, which is
+    -- what makes CR 609.7b's recheck fall out.
     --
-    -- Unlike @chosenSource@ it is read on BOTH sides of @direction@: a property
-    -- is a predicate the row can carry beside a DealtBy ref's id, where a CR
-    -- 609.7a choice beside one would be naming two different sources. No card in
-    -- data\/cards\/ writes it beside DealtBy, so every by-direction row still
-    -- gets the trivial predicate.
+    -- Read on BOTH sides of @direction@, unlike @chosenSource@.
     whatSource :: Filter.Filter Keyword.Keyword,
     -- | CR 615.5's additional effect -- Brace for Impact's "for each 1 damage
     -- prevented this way, put a +1/+1 counter on that creature". Unlike CR

@@ -89,15 +89,10 @@ checkFile s root schema path = do
               -- The file lives where Registry.filedAs says a card with these
               -- faces is filed.
               Spec.assertEqWith s (path <> ": filed as") path (Registry.cardPath root (Registry.filedAs card))
-              -- The loader reads everything the file says and invents nothing:
-              -- re-encoding the loaded printing reproduces the file's meaning. Compared
-              -- up to key order and whitespace, because JSON objects are unordered and
-              -- formatting is not part of the contract. The corpus is committed
-              -- pretty-printed (`jq -S .`) while Common.render emits compact output, so
-              -- this can never quietly regress into a byte comparison: every file would
-              -- fail at once.
-              -- The paths that differ come first, so a failure names the field
-              -- rather than printing both cards whole.
+              -- The loader reads everything the file says and invents nothing.
+              -- Compared up to key order and whitespace, which are not part of
+              -- the contract. The paths that differ come first, so a failure
+              -- names the field rather than printing both cards whole.
               let encoded = Codec.encode Printing.codec p
               Spec.assertEqWith s (path <> ": re-encoded, then on file") (differences "$" encoded value) []
               Spec.assertEqWith s path (CommonSpec.sortKeys encoded) (CommonSpec.sortKeys value)

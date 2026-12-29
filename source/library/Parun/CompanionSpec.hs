@@ -313,9 +313,9 @@ newGames s registry = Spec.describe s "CR 728.1 / 730.2 a new game" $ do
 
 -- CR 730.4: inside a subgame every main-game object is outside the game, so a
 -- companion card alice owns in her main-game HAND is one CR 103.2b lets her
--- reveal. Her sideboard is empty, so that object is the only candidate there is.
--- CR 116.2g's {3} then brings that very object in, which CR 730.4a takes out of
--- the main game once the subgame ends.
+-- reveal; her sideboard is empty, so it is the only candidate. CR 116.2g's {3}
+-- then brings that very object in, which CR 730.4a takes out of the main game
+-- once the subgame ends.
 --
 -- A FACE-DOWN main-game Zirda beside it is the control: CR 708.2 leaves it no
 -- companion ability, so it is never offered.
@@ -348,17 +348,15 @@ mainGameCompanion s registry = Spec.describe s "CR 730.4 a subgame's companion" 
     Spec.assertBool s (Foldable.notElem zirdaInHand (Game.zoneMembers Zone.Hand S.alice (Setup.applyCrossings taken hidden))) "CR 730.4a: and the main game has lost it"
 
 -- alice with `lands` Mountains untapped in her precombat main phase holding
--- priority, TWO Zirdas outside the game, and `chosen` saying whether CR 103.2b's
--- reveal named it. bob is seated and has neither.
+-- priority, TWO Zirdas outside the game, and `chosen` saying whether CR
+-- 103.2b's reveal named it. bob is seated and has neither.
 --
--- TWO copies, which CR 100.4a allows and which is what makes CR 116.2g's
--- once-per-game clause observable at all: with one copy the pool guard in
--- Companion.canTake refuses the second action whatever the flag says, so a board
--- holding one cannot tell the two conjuncts apart.
+-- TWO copies, which makes CR 116.2g's once-per-game clause observable: with one
+-- the pool guard in Companion.canTake refuses the second action whatever the
+-- flag says.
 --
--- Hand-built rather than played on from `setup` above, because CR 116.2g's window
--- is a main phase with an empty stack and a real setup ends before the first
--- turn (CR 103.8).
+-- Hand-built rather than played on from `setup` above, because CR 116.2g's
+-- window is a main phase with an empty stack.
 actionBoard :: Printing.Printing -> Printing.Printing -> Bool -> Int -> (PrintingId.PrintingId, GameState.GameState)
 actionBoard mountain zirda chosen lands =
   let gs0 = S.landsInPlay mountain lands

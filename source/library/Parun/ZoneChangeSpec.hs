@@ -318,16 +318,10 @@ drawersOf gs =
 
 zoneChangeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 zoneChangeSpec s registry = Spec.describe s "ZoneChange" $ do
-  -- CR 121.2c: "If more than one player is instructed to draw cards, the
-  -- active player performs all of their draws first, then each other player
-  -- in turn order does the same." The seat order the players map answers in
-  -- is not that order, so this needs an active player who is not the first
-  -- seat: alice casts an INSTANT on BOB's turn, which makes seat order
-  -- [alice, bob, carol] and turn order [bob, carol, alice] disagree.
-  --
-  -- The draws are read back off the turn-scoped event log -- the same log a
-  -- trigger scans (CR 603.2) -- because that is where the order of the
-  -- individual draws is observable; the hand sizes alone are order-blind.
+  -- CR 121.2c's order needs an active player who is not the first seat: alice
+  -- casts an INSTANT on BOB's turn, so seat order [alice, bob, carol] and turn
+  -- order [bob, carol, alice] disagree. The draws are read back off the event
+  -- log, hand sizes being order-blind.
   Spec.it s "CR 121.2c Vision Skeins draws for the active player first, then in turn order" $ do
     island <- S.printingOf s registry "Island"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -472,30 +466,17 @@ lifeGains gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeGained (LifeChang
 lifeLosses :: GameState.GameState -> [(PlayerId.PlayerId, Natural.Natural)]
 lifeLosses gs = Maybe.mapMaybe (\ev -> case ev of GameEvent.LifeLost (LifeChange.MkLifeChange pid n _ _ _) -> Just (pid, n); _ -> Nothing) (S.eventsOf gs)
 
--- CR 119.5: "If an effect sets a player's life total to a specific number, the
--- player gains or loses the necessary amount of life to end up with the new
--- total." So a set is NOT a third kind of life event: it is a gain or a loss,
--- whichever the arithmetic makes it, and everything that watches gaining or
--- losing life sees it. The whole group exists to hold that reading in place.
+-- CR 119.5: a set life total is NOT a third kind of life event but a gain or a
+-- loss, whichever the arithmetic makes it, and everything that watches gaining
+-- or losing life sees it.
 --
--- Magister Sphinx, {4}{W}{U}{B} Artifact Creature -- Sphinx 5/5 with flying,
--- "When this creature enters, target player's life total becomes 10." The
--- literal, so the SAME card is a gain at one seat and a loss at another -- and
--- the first two cases below are one board differing in nothing but which seat
--- the trigger names. Arbiter of Knollridge's fold and Biorhythm's per-seat
--- count are data/scenarios/zone-change/cr-119-5-*.json.
+-- Magister Sphinx's "becomes 10" is a literal, so the SAME card is a gain at
+-- one seat and a loss at another. Arbiter of Knollridge's fold and Biorhythm's
+-- per-seat count are data/scenarios/zone-change/cr-119-5-*.json.
 --
--- Three seats at 4, 27 and 13 -- distinct, and one above 10 and two below, so the
--- Sphinx cases tell a gain from a loss. Only the CR 119.9 case changes a
--- starting total, moving carol to 10 so that the seat the trigger names is
--- already there.
---
--- The watchers are what make the claim about EVENTS rather than about totals.
--- Ajani's Pridemate ("whenever you gain life, put a +1/+1 counter on this
--- creature") is on the board for the gain side and Mindcrank ("whenever an
--- opponent loses life, that player mills that many cards") for the loss side, so
--- every case asserts which of the two fired -- and a set that wrote Player.life
--- directly would leave both silent while every life total still came out right.
+-- The watchers make the claim about EVENTS rather than totals: Ajani's
+-- Pridemate for a gain and Mindcrank for a loss. A set that wrote Player.life
+-- directly would leave both silent while every total still came out right.
 setLifeTotalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 setLifeTotalSpec s registry =
   let -- Cast, then settle-and-resolve until the stack runs dry: the spell, then
@@ -571,15 +552,11 @@ setLifeTotalSpec s registry =
           Spec.assertEqWith s "alice's Pridemate stayed silent" (countersOn aliceMate after) (Just 0)
           Spec.assertEqWith s "and so did bob's: losing life is not gaining it" (countersOn bobMate after) (Just 0)
 
--- Reverse the Sands, {6}{W}{W} Sorcery: "Redistribute any number of players'
--- life totals. (Each of those players gets one life total back.)" CR 119.7 and
--- CR 119.8 name the action; every seat's new total is CR 119.5's gain or loss,
--- which setLifeTotalSpec above holds in place for one recipient. The choice is
--- the resolving controller's (CR 608.2c-d, and the card's own ruling "you
--- choose which player gets which life total when the spell resolves"). The
--- permutations a game can answer are data/scenarios/zone-change/; what stays
--- here is an answer the scenario runner refuses before the engine sees it, and
--- the offer and the elision, driven through Resolve.applyEffect directly.
+-- Reverse the Sands: "Redistribute any number of players' life totals" (CR
+-- 119.7, 119.8). The permutations a game can answer are
+-- data/scenarios/zone-change/; what stays here is an answer the scenario runner
+-- refuses before the engine sees it, and the offer and the elision, driven
+-- through Resolve.applyEffect directly.
 redistributeLifeTotalsSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 redistributeLifeTotalsSpec s registry =
   let -- setLifeTotalSpec's driver: cast, then settle-and-resolve until the stack
@@ -678,10 +655,8 @@ redistributeLifeTotalsSpec s registry =
           Spec.assertEqWith s "two seats: still a real decision, the swap being legal" (asks two) 1
           Spec.assertEqWith s "one seat: only the identity, so nothing to ask" (asks one) 0
 
--- CR 107.1c / 701.9b: "discard any number of" matching cards -- the discarding
--- player picks the subset, none included, out of the matching cards in their own
--- hand (Parun.Types.Discard's AnyNumber arm), and what moved is bound for the
--- rest of the resolution to count.
+-- CR 107.1c / 701.9b: "discard any number of" matching cards
+-- (Parun.Types.Discard's AnyNumber arm).
 --
 -- A test-local answerer rather than the Board harness, whose vocabulary has no
 -- resolution-time subset choice: each leg pins the subset by position in the
@@ -712,18 +687,12 @@ anyNumberDiscardSpec s registry =
       askedForTargets = Foldable.any (\r -> case r of Response.ChoseTargets _ -> True; _ -> False)
       sortedNames zone pid gs = List.sort (namesIn zone pid gs)
    in Spec.describe s "CR 107.1c discard any number of cards" $ do
-        -- Borborygmos and Fblthp {2}{G}{U}{R}: "whenever Borborygmos and Fblthp
-        -- enters or attacks, draw a card, then you may discard any number of land
-        -- cards. When you discard one or more cards this way, Borborygmos and
-        -- Fblthp deals twice that much damage to target creature."
-        --
-        -- alice holds three Mountains and a Goblin Piker and draws a Piker, so the
-        -- offer is the three lands alone; bob's Wall of Stone is a 0/8, alive
-        -- under every amount below, so its marked damage IS the reading. Three
-        -- legs over one board, differing only in the subset: all three lands, one,
-        -- none. Twice three and twice one separate the count from a literal and
-        -- from the Times; none is CR 603.12's "when you discard one or more"
-        -- staying unarmed.
+        -- alice holds three Mountains and a Goblin Piker and draws a Piker, so
+        -- the offer is the three lands alone; bob's Wall of Stone is a 0/8,
+        -- alive under every amount below, so its marked damage IS the reading.
+        -- The legs differ only in the subset: three lands and one separate the
+        -- count from a literal and from the Times; none is CR 603.12's "when
+        -- you discard one or more" staying unarmed.
         let borborygmosBoard = do
               borborygmos <- S.printingOf s registry "Borborygmos and Fblthp"
               forest <- S.printingOf s registry "Forest"
@@ -756,17 +725,8 @@ anyNumberDiscardSpec s registry =
           Spec.assertEqWith s "nothing discarded" (namesIn Zone.Graveyard S.alice after) []
           Spec.assertBool s (Foldable.any (\r -> case r of Response.ChoseAnyNumberToDiscard _ -> True; _ -> False) responses) "though the choice was put to alice"
 
--- Random discards that need more than the discard itself.
--- Checked against api.scryfall.com, 2026-09-28:
---
--- Rowdy Crew {2}{R}{R} Creature -- Human Pirate 3/3, trample -- "When this
--- creature enters, draw three cards, then discard two cards at random. If two
--- cards that share a card type are discarded this way, put two +1/+1 counters on
--- this creature."
---
--- Rites of Initiation {R} Instant -- "Discard any number of cards at random.
--- Creatures you control get +1/+0 until end of turn for each card discarded this
--- way."
+-- Random discards that need more than the discard itself: Rowdy Crew's shared
+-- card type, and Rites of Initiation's announced count.
 randomDiscardProcessSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 randomDiscardProcessSpec s registry = Spec.describe s "CR 701.9b random discards that share or announce" $ do
   -- Rites of Initiation off one Mountain. alice holds three other cards and

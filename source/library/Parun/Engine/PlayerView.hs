@@ -394,26 +394,22 @@ asLastSeen owner oid c =
       ObjectView.faceDownPile = Nothing
     }
 
--- | CR 110.5: an object's status for anyone; its characteristics (as
--- projected, CR 613, with CR 305.7's strip written in) for a seat that may see
--- them, which for a face-down permanent or spell is every seat (CR 708.2); the
--- card behind a face-down object for a seat that may look at it (CR 406.3,
--- 708.5), and beside whichever of the two the seat gets its characteristics
--- under its own static abilities alone; the cards merged under a merged
--- permanent (CR 731.2); a noncreature permanent's copiable power and
--- toughness (CR 208.3); what a permanent a copy effect changed is beneath it,
--- for a seat that sees it face up (CR 707.2); the physical cards it is, for
--- a seat that may see them; the foretell cost it was given
--- with it (CR 702.143e); what an ability came from; what a stack
--- object targets, the modes and X chosen for it and its division, which CR
--- 601.2b-d / 602.2b / 603.3c-d announce to every seat;
--- and what the object has chosen (CR 607.2d), for a seat that sees it, less a
--- secret choice to all but its chooser and whoever controls them (CR 724.4);
--- its links to other objects (objectLinks), what affects it (affectedBy), for a
--- seat that sees its characteristics, the event it waits for
--- (awaitedEvent) and what it was exiled with before the game (CR 607.2n), for
--- every seat; and, for every seat, a commander's tax (CR 903.8) and a face-down
--- exiled card's pile (CR 406.4).
+-- | CR 110.5: an object's status for anyone; its characteristics (as projected,
+-- CR 613, with CR 305.7's strip written in) for a seat that may see them, which
+-- for a face-down permanent or spell is every seat (CR 708.2); the card behind
+-- a face-down object for a seat that may look at it (CR 406.3, 708.5); its
+-- characteristics under its own static abilities alone; the cards merged under
+-- a merged permanent (CR 731.2); a noncreature permanent's copiable power and
+-- toughness (CR 208.3); what a copy effect changed is beneath it, for a seat
+-- that sees it face up (CR 707.2).
+--
+-- What a stack object targets, its modes, X and division are announced to every
+-- seat (CR 601.2b-d / 602.2b / 603.3c-d). What the object has chosen (CR
+-- 607.2d) is for a seat that sees it, less a secret choice to all but its
+-- chooser and whoever controls them (CR 724.4). The event it waits for
+-- (awaitedEvent), what it was exiled with before the game (CR 607.2n), a
+-- commander's tax (CR 903.8) and a face-down exiled card's pile (CR 406.4) are
+-- for every seat.
 objectView :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
 objectView viewpoint gs oid = do
   object <- Game.lookupObject oid gs
@@ -561,14 +557,13 @@ showsCharacteristics viewpoint gs oid object =
 -- each source and duration, oldest first (CR 613.7), given the board's gathered
 -- effects and the fold of `oid` over them. What an effect does is never read,
 -- only its layer (CR 613.1), or the rule a stored row naming `oid` changes (CR
--- 613.11) or event of `oid` it watches for (CR 614.1), its window open or yet to come. A delayed trigger referring to `oid`
--- (CR 603.7c) is listed with them.
+-- 613.11) or event of `oid` it watches for (CR 614.1). A delayed trigger
+-- referring to `oid` (CR 603.7c) is listed with them.
 --
 -- Left out: its own static abilities, and those of what is attached to it,
--- which its text and `attachedTo` show; and the gathered parts neither a static
--- ability nor a stored effect has (Projection.gEffect): counters, stickers,
--- designations, bestow, cipher and the keywords a spell was cast with; and a
--- stored rule over a class of objects (RestrictedCreatures.Matching).
+-- which its text and `attachedTo` show; the gathered parts neither a static
+-- ability nor a stored effect has (Projection.gEffect); and a stored rule over
+-- a class of objects (RestrictedCreatures.Matching).
 affectedBy :: Viewpoint.Viewpoint -> GameState.GameState -> [Projection.Gathered] -> (ProjectedCharacteristics.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool) -> ObjectId.ObjectId -> Seq.Seq AffectedBy.AffectedBy
 affectedBy viewpoint gs gathered (projected, decided) oid =
   let statics = do

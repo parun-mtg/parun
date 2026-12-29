@@ -15,19 +15,16 @@ import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.CandidateScope as CandidateScopeType
 import qualified Parun.Types.RequirementArity as RequirementArity
 
--- | "object", "while" and "arity" are all ordinary defaulted fields, omitted
--- when the card narrows neither axis and means CR 508.1d's own counting -- one
--- requirement per creature the subject names. "while" is spelled exactly as
--- Parun.Codec.BlockPermission spells the same clause (CR 611.3a) and as
--- Parun.Codec.CombatRestriction spells its opposite, "unless".
+-- | "object", "while" and "arity" are omitted when the card narrows neither
+-- axis and means CR 508.1d's own counting. "while" is spelled as
+-- Parun.Codec.BlockPermission spells the same clause (CR 611.3a).
 --
--- The key is "subject" and not "attacker": CR 508.1d's requirement names the
--- creatures REQUIRED to attack, where CR 509.1c's names the attacker to be
--- blocked. Same shape, opposite axis (Parun.Types.AttackRequirement).
+-- The key is "subject", the creatures REQUIRED to attack (CR 508.1d), where CR
+-- 509.1c's requirement names the attacker to be blocked.
 --
 -- Unprinted: "ifAttacking" beside an "object" or beside AnySubject, and an
--- "ifAttackingAmong" of EveryCandidate without "ifAttacking". Each is
--- refused, and Parun.Codec.AttackRequirementSpec's "rejects" cases prove it.
+-- "ifAttackingAmong" of EveryCandidate without "ifAttacking". Each is refused,
+-- and Parun.Codec.AttackRequirementSpec's "rejects" cases prove it.
 codec :: Codec.Codec AttackRequirement.AttackRequirement
 codec =
   Fields.objectWith conditionalIsPrinted $

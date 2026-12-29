@@ -22,14 +22,8 @@ import qualified Parun.Types.Uses as Uses.Type
 
 -- | A bare object keyed by the record's field names. Naming them is the point:
 -- 'RedirectDamage.from' and 'RedirectDamage.to' are both an ObjectRef, so a
--- positional payload let a card file redirect the damage backwards and still
--- decode.
---
--- CR 609.7a's chosen source is 'Fields.defaulted', as Parun.Codec.PreventAllDamage
--- writes the same field: a redirection naming no source (Turn the Tables) writes
--- exactly the keys it wrote before this field existed. So are CR 614.3's use
--- count, CR 609.7b's described source, the DealtTo direction and the
--- optional flag, for the same reason.
+-- positional payload would let a card file redirect the damage backwards and
+-- still decode.
 codec :: Codec.Codec RedirectDamage.RedirectDamage
 codec =
   Fields.object $

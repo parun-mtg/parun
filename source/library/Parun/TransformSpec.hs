@@ -6,23 +6,21 @@
 -- data/scenarios/transform/. Each case here names what it needs and no scenario
 -- check or move offers:
 --
--- \* CR 712.11a's second sentence: no printed card puts a card that is not
---   double-faced onto the battlefield transformed, so the instruction is issued
---   straight at Parun.Engine.Event.Move.changeZoneEntering.
+-- - CR 712.11a's second sentence: no printed card puts a card that is not
+--   double-faced onto the battlefield transformed.
 --
--- \* CR 701.27f's "each event is read at its own turn": it needs one resolution
---   that turns a permanent over twice, and no printed card does; the
---   transformEveryCreature sweep stands in for it.
+-- - CR 701.27f's "each event is read at its own turn": no printed card turns a
+--   permanent over twice in one resolution, so the transformEveryCreature sweep
+--   stands in.
 --
--- \* CR 604.2 / 801.16's loop attribution, Parun.Engine.Event.Trigger.firesWithout:
---   a unit call on the trigger machinery, which no scenario move or check reaches.
+-- - CR 604.2 / 801.16's loop attribution, a unit call on
+--   Parun.Engine.Event.Trigger.firesWithout.
 --
--- \* CR 712.8's "only the front face is offered from a hand": the back face
+-- - CR 712.8's "only the front face is offered from a hand": the back face
 --   prints no mana cost, so the offered actions read the same either way, and
---   the case asserts Parun.Engine.Card.castableFaces directly, which no scenario
---   check reads.
+--   the case asserts Parun.Engine.Card.castableFaces directly.
 --
--- \* CR 702.146a's granted disturb: its producer, Synthetic Restless Vigil, is a
+-- - CR 702.146a's granted disturb: its producer, Synthetic Restless Vigil, is a
 --   synthetic card, and the Haskell case stays until a printed one is found.
 module Parun.TransformSpec where
 
@@ -118,19 +116,13 @@ gargoyleName = CardName.MkCardName (Text.pack "Thraben Gargoyle")
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Transform" $ do
-  -- CR 712.8: "A double-faced spell is cast with its front face up by default."
-  -- ONE name offered from a hand, where CR 716.3's adventurer card offers two and
-  -- CR 709.3's split card offers two -- the whole difference between the layouts
-  -- at the point of casting.
+  -- CR 712.8: ONE name offered from a hand, where an adventurer card (CR 716.3)
+  -- and a split card (CR 709.3) offer two.
   --
   -- Asserted TWICE, because the offer list alone cannot tell CR 712.8 from an
-  -- accident: Stonewing Antagonizer prints no mana cost, and CR 202.1b's "having
-  -- no mana cost represents an unpayable cost" is not a free one
-  -- (Parun.Engine.Cost.canPay's Nothing arm), so a back face proposed all the way
-  -- to the cost gate would be dropped there and the list would read the same.
-  -- The falsifier -- Parun.Engine.Card.castableFaces answering with the whole
-  -- NonEmpty, as it does for Split and Adventure -- is caught only by asking
-  -- that function directly, so both are here and neither stands alone.
+  -- accident: Stonewing Antagonizer prints no mana cost, so a back face
+  -- proposed all the way to the cost gate would be dropped there (CR 202.1b).
+  -- Asking Parun.Engine.Card.castableFaces directly catches that.
   --
   -- Not Ratchet, whose more than meets the eye offers a second name (CR
   -- 702.162a, data/scenarios/transform).
@@ -145,17 +137,13 @@ spec s registry = Spec.describe s "Transform" $ do
       (fmap Face.name (Card.castableFaces (Printing.card gargoyle)))
       [gargoyleName]
     Spec.assertEqWith s "and the action list offers that one cast" namesOffered [gargoyleName]
-  -- it enters showing the face CR 712.11a names.
-  -- The only board that can tell the SAMPLE from a live read, and the one
-  -- Parun.Types.Transformed's own argument names: a permanent that turns twice
-  -- before the CR 117.5 scan. Two turns is one resolution's two clauses -- CR
-  -- 701.27g's gate is only for a permanent's own ability, and `sweep` is neither
-  -- -- so both events wait for the same scan, at which the board shows the front
-  -- face and nothing else.
+  -- CR 701.27f: a permanent that turns twice before the CR 117.5 scan is the
+  -- only board that can tell the SAMPLE from a live read. Both events wait for
+  -- the same scan, at which the board shows the front face.
   --
-  -- CR 701.27f reads each event at its own turn, so exactly one of the two is a
-  -- turn into a non-Human creature. An arm re-deriving the characteristics at the
-  -- scan sees a Human twice over and makes no Wolf at all.
+  -- Exactly one of the two is a turn into a non-Human creature. An arm
+  -- re-deriving the characteristics at the scan sees a Human twice over and
+  -- makes no Wolf at all.
   Spec.it s "CR 701.27f each event is read at its own turn, not at the scan" $ do
     cult <- S.printingOf s registry "Cult of the Waxing Moon"
     aang <- S.printingOf s registry "Aang, at the Crossroads"
@@ -170,8 +158,8 @@ spec s registry = Spec.describe s "Transform" $ do
   -- event's snapshot on that board. alice's Synthetic Turnabout Brute has its
   -- regenerate ability only while she controls a Demon (CR 604.2), so removing
   -- her Renegade Demon flips the clause while leaving the Brute's
-  -- characteristics as they were, and the Audit's trigger no longer fires. Asked
-  -- of the entry point directly: no mandatory loop in data/cards/ turns a
+  -- characteristics as they were, and the Audit's trigger no longer fires.
+  -- Asked of the entry point directly: no mandatory loop in data/cards/ turns a
   -- permanent over each cycle.
   Spec.it s "CR 604.2 / 801.16 the Audit's trigger does not fire without the Demon" $ do
     audit <- S.printingOf s registry "Synthetic Turnabout Audit"

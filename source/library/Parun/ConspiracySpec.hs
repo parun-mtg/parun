@@ -5,13 +5,6 @@
 -- What data/scenarios/conspiracy/ cannot reach of Parun.Engine.Conspiracy and
 -- CR 702.106's hidden agenda: a restart's and a subgame's reveal as the web log
 -- tells it, which no check kind reads.
--- Everything else is a scenario there.
---
--- Immediate Action (Conspiracy, no mana cost; "Hidden agenda (Start the game
--- with this conspiracy face down in the command zone and secretly choose a card
--- name. You may turn this conspiracy face up any time and reveal that name.)
--- Creatures you control with the chosen name have haste." -- checked against
--- api.scryfall.com 2026-10-11, paper printing `cns`) is CR 702.106's card.
 module Parun.ConspiracySpec where
 
 import qualified Control.Monad.Trans.State.Strict as State

@@ -16,14 +16,13 @@ import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryWindow as EntryWindow.Type
 import qualified Parun.Types.Zone as Zone.Type
 
--- | A bare object keyed by the record's field names, as
--- Parun.Codec.PutIntoZoneTrigger is. The origin zones are defaulted, "from
--- anywhere" naming none, the window is defaulted to this turn, the
--- controller it entered under to any, and the discard to none required.
+-- | A bare object keyed by the record's field names. The origin zones default
+-- to "from anywhere", the window to this turn, the controller it entered
+-- under to any, and the discard to none required.
 --
 -- Unprinted: an @under@ beside a zone other than the battlefield or a window
--- other than this turn, a @discarded@ beside a zone other than the graveyard
--- or a window other than this turn, and a hand beside a window other than this
+-- other than this turn, a @discarded@ beside a zone other than the graveyard or
+-- a window other than this turn, and a hand beside a window other than this
 -- turn. Each is refused, and Parun.Codec.EnteredZoneSpec's "rejects" cases
 -- prove the refusals.
 codec :: Codec.Codec EnteredZone.EnteredZone

@@ -76,54 +76,43 @@ substitutes candidate = case ReplacementCandidate.controller candidate of
     Monad.when exercised (Replacement.consume (ReplacementCandidate.identity candidate))
     pure exercised
 
--- CR 705.1 for flips CR 614's loop has settled, made at once by one player --
--- `proposeFlips`' coins of one instruction, and `proposeDiceRoll`'s for a roll
--- Pokey replaced -- each with the face its flipper called, where the
--- instruction is CR 705.2's win/lose kind. Every flip's every coin lands, one is
--- kept per unit (Krark's Thumb's "ignore one"), CR 705.3's statements are
--- applied, and CR 706.6's lowest units dropped where the coins stand for dice
--- (Pixie Guide's ignore, carried across by Pokey), a coin being low on tails.
+-- CR 705.1 for flips CR 614's loop has settled, made at once by one player,
+-- each with the face its flipper called, where the instruction is CR 705.2's
+-- win/lose kind. Every flip's every coin lands, one is kept per unit (Krark's
+-- Thumb), CR 705.3's statements are applied, and CR 706.6's lowest units
+-- dropped where the coins stand for dice (Pokey), a coin being low on tails.
 -- Answers each coin kept, flip by flip: its face, whether a statement wins it,
 -- and CR 705.1's event, which the caller records -- at once, or with the die a
 -- coin stood in for a reroll of, since CR 706.6 may yet ignore that die
 -- (Parun.Engine.Resolve.Effect.throwSettled's `recordRerolls`).
 --
--- In two steps: the outer makes the calls, the inner lands the coins and
--- leaves the rest to Parun.Engine.Throwing, beside whatever is thrown at the
--- same time (CR 608.2f).
+-- In two steps: the outer makes the calls, the inner lands the coins and leaves
+-- the rest to Parun.Engine.Throwing, beside whatever is thrown at the same time
+-- (CR 608.2f).
 --
 -- The FACE of each coin goes through Game.ask and never Game.choose: nobody
--- decides how a coin lands. WHICH coin is kept goes through Game.choose, because
--- CR 614.1a's replacement does leave a decision. Every coin is flipped before
--- any is kept -- the Thumb's ruling, "you will know the results of all
--- simultaneous flips before choosing which to ignore".
---
--- The coins are flipped even when a statement will discard the result: rule 705.3
--- says to ignore the actual result, not to skip the flip, and an interpreter
--- replaying a transcript must be asked the same questions either way.
+-- decides how a coin lands. WHICH coin is kept goes through Game.choose. Every
+-- coin is flipped before any is kept (the Thumb's ruling), and even when a
+-- statement will discard the result (CR 705.3), so an interpreter replaying a
+-- transcript is asked the same questions either way.
 --
 -- A coin standing for a die is CALLED, each before it is flipped, and won or
--- lost, CR 705.2's second kind, per Pokey's 2024-11-08 ruling: "after the roll,
--- the ability of Tavern Scoundrel would trigger". That holds even where the d20
--- itself stood for a flip that only reads its face. A flip the instruction
+-- lost, CR 705.2's second kind, per Pokey's 2024-11-08 ruling, even where the
+-- d20 itself stood for a flip that only reads its face. A flip the instruction
 -- already called keeps that call; an uncalled one records no outcome, unless a
 -- statement wins it.
 --
--- A dropped unit's coin records nothing: CR 706.6's ignored roll "is considered
--- to have never happened", and the coin stands for that roll.
+-- A dropped unit's coin records nothing (CR 706.6).
 --
--- The coins, once every coin has landed, are open to Goblin Bookie's "reflip
--- any coin" (`reflip`, Parun.Engine.Resolve.Effect.reflipWindow): the coin at
--- the place it answers is flipped again, its first face discarded, and the
--- window opens again over the faces then showing, until it answers none -- all
--- before Krark's Thumb's ignore is chosen, whose ruling has every simultaneous
--- flip known first. It is offered only the coins told apart, `keepCoin`'s
--- posture: one showing what an earlier coin shows, under the same call and in a
--- like unit and flip, is not offered; the scenario
+-- Once every coin has landed they are open to Goblin Bookie's "reflip any coin"
+-- (`reflip`, Parun.Engine.Resolve.Effect.reflipWindow): the coin at the place
+-- it answers is flipped again, and the window opens again over the faces then
+-- showing, until it answers none, all before Krark's Thumb's ignore is chosen.
+-- It is offered only the coins told apart, `keepCoin`'s posture; the scenario
 -- coin/cr-705-1-goblin-bookie-is-asked-once-over-krark-s-thumb-s-coins-showing-the-same-face
--- proves it. Each flip is beside its member, the object or player it is for
--- (Rakdos, the Showstopper's creatures): two members' flips are always told
--- apart, and every question over the coins names whose each is (CR 608.2d).
+-- proves it. Each flip is beside its member, the object or player it is for:
+-- two members' flips are always told apart, and every question over the coins
+-- names whose each is (CR 608.2d).
 -- docs/decisions/what-goblin-bookies-reflip-is.md says why a reflip is neither
 -- a new flip nor called again.
 flipSettled :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [(Maybe Recipient.Recipient, Throw.Throw, Maybe CoinFace.CoinFace)] -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]))

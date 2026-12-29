@@ -5,20 +5,11 @@ module Parun.Types.PlayerCounterTally where
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | The payload of Parun.Types.Quantity's PlayerCounters arm: how many
--- counters of that kind, or of every kind summed for Nothing, a player has (CR
--- 122.1).
+-- | The payload of Parun.Types.Quantity's PlayerCounters arm: how many counters
+-- of that kind, or of every kind summed for Nothing, a player has (CR 122.1).
 --
--- NOT parametric, unlike Parun.Types.Plus and its two siblings: this arm is a
--- LEAF, holding no Quantity, so nothing here can close a cycle with Quantity.
---
--- NOT Parun.Types.PlayerCounters either, despite the arm's tag, and the name
--- differs precisely because the types must not be shared: that record carries a
--- quantity field for Effect's Gain/RemovePlayerCounters arms -- how many
--- counters to move -- and this one asks how many are already there. Its haddock
--- forbids the merge in its own words: a record carrying a field for only some of
--- its users has become an untagged union. The wire tag stays "PlayerCounters",
--- since Quantity's tags and Effect's are separate namespaces.
+-- NOT Parun.Types.PlayerCounters, despite the arm's tag: that record's quantity
+-- is how many counters to move, and this one asks how many are already there.
 data PlayerCounterTally = MkPlayerCounterTally
   { player :: PlayerRef.PlayerRef,
     kind :: Maybe PlayerCounterKind.PlayerCounterKind

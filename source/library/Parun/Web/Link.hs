@@ -369,18 +369,15 @@ data Channel m = MkChannel
 
 -- | The host's side of a guest's seat (Protocol.Exchange): each request sent
 -- with the time banks `clocks` reads then, answered by the reply that comes
--- back, or by what `conceded` gives where the guest concedes, if anything,
--- the reply that follows else, any other
--- message (a Ready toggled
--- as the game began, a rejoining guest's Hello) skipped. Once the channel
--- closes, `rejoin` connects it anew and the guest is sent `places`, the
--- match-up its history names, without the options, which a game under way
--- has no use for, its seat with what `seen` says it has seen and the match
--- it is one of, if any, and the
--- request again, which a guest whose page reloaded needs all of. Where it
--- does not, the end of input: `handOver` run first where the seat is a
--- bot's from now on, which answers the request (Command.answerer), and else
--- the game stops.
+-- back, or by what `conceded` gives where the guest concedes, any other message
+-- skipped.
+--
+-- Once the channel closes, `rejoin` connects it anew and the guest is sent
+-- `places`, without the options, its seat with what `seen` says it has seen,
+-- the match it is one of, if any, and the request again, all of which a guest
+-- whose page reloaded needs. Where it does not reconnect, the end of input:
+-- `handOver` runs first where the seat is a bot's from now on, which answers
+-- the request (Command.answerer), and else the game stops.
 remote :: (Monad m) => m Rejoin.Outcome -> [Place] -> Maybe Series.Series -> m Ending.Seen -> m Banks -> m (Maybe (Either Text.Text R.Reply)) -> m () -> Channel m -> Protocol.Exchange m
 remote rejoin places match seen clocks conceded handOver channel request =
   let asked = clocks >>= send channel . MkAsk request >> replied
@@ -465,14 +462,12 @@ deciding decides = Command.asking (\decider gs depth -> Foldable.traverse_ (\sea
 
 -- | What the guest does with a message from the host once the game is under
 -- way: a request is answered through `local`, its reply what to send back;
--- the end is said; whose decision the game waits on is shown, on the board
--- as the guest's seat then sees it, at that depth, with the clocks then;
--- a change of who plays a seat is logged, one missed while the channel was
--- down read off the match-up told as the guest rejoined ('changesTo');
--- the level a spectator is shown from now on, or the seat they took, is
--- given with what they have seen, theirs to start from again; the seat they
--- are offered is said, or that none is any longer;
--- anything else is ignored.
+-- whose decision the game waits on is shown, on the board as the guest's seat
+-- then sees it; a change of who plays a seat is logged, one missed while the
+-- channel was down read off the match-up told as the guest rejoined
+-- ('changesTo'); the level a spectator is shown from now on, or the seat they
+-- took, is given with what they have seen, theirs to start from again; anything
+-- not listed here is ignored.
 data Heard
   = MkReply Message
   | MkWaitingOn PlayerId.PlayerId PlayerView.PlayerView Natural.Type.Natural Banks
@@ -735,15 +730,15 @@ fillingFromToken token = case Text.unpack <$> Text.Extra.splitOn (pure '-') toke
   ["bot", level, style] -> MkFilledByBot <$> Opponent.named Opponent.difficultyName level <*> Opponent.named Opponent.personaName style
   _ -> Nothing
 
--- | A game dealt from the lobby: each seat's deck as a label and its list's
--- text (the host's first, if it plays), the level the host watches at from
--- no seat, if it does, each seat's name (Parun.Web.Name), if any, the slots
--- (Parun.Web.Lobby.placeAt) players were invited to, those played on the host's screen
--- and how, the options the game is played with (CR 800.2) but its format,
--- which its lists' headers name, the minutes each seat a person plays
--- has on its clock (Parun.Web.Clock), if timed, and the match before it
--- (Parun.Play.Series), if it is one of a match's games, and the round of the
--- event (Parun.Play.Tournament) that match is, from one, if it is one's.
+-- | A game dealt from the lobby: each seat's deck as a label and its list's text
+-- (the host's first, if it plays), the level the host watches at from no seat,
+-- if it does, each seat's name, if any, the slots (Parun.Web.Lobby.placeAt)
+-- players were invited to, those played on the host's screen and how, the
+-- options the game is played with (CR 800.2) but its format, which its lists'
+-- headers name, the minutes each seat a person plays has on its clock, if
+-- timed, the match before it (Parun.Play.Series), if it is one of a match's
+-- games, and the round of the event (Parun.Play.Tournament) that match is, from
+-- one, if it is one's.
 data Dealt = MkDealt
   { seats :: NonEmpty.NonEmpty (Text.Text, Text.Text),
     watching :: Maybe Viewpoint.Viewpoint,

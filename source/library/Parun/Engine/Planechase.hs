@@ -1,14 +1,12 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 901, the Planechase variant: the planar deck, CR 103.7's starting plane,
--- CR 701.31's planeswalk, and CR 901.9's planar die with the two things it can
--- set off -- CR 311.7's chaos and CR 901.8's planeswalking ability.
+-- CR 701.31's planeswalk, and CR 901.9's planar die with what it sets off (CR
+-- 311.7, 901.8).
 --
--- No GameSettings field for the variant itself, Parun.Engine.Vanguard's
--- posture: every rule here is stated of a player's planar deck or a plane card,
--- so having a planar deck is the whole of being in the variant (isPlanechase).
--- CR 901.15's single planar deck option is the one field, an option within it
--- (GameSettings.singlePlanarDeck).
+-- No GameSettings field for the variant itself: having a planar deck is the
+-- whole of being in it (isPlanechase). CR 901.15's single planar deck option is
+-- the one field (GameSettings.singlePlanarDeck).
 module Parun.Engine.Planechase where
 
 import qualified Control.Monad as Monad
@@ -132,8 +130,7 @@ canPlaneswalk pid gs = isPlanechase gs && Foldable.elem pid (Plane.planarControl
 
 -- | CR 901.14a: the Grand Melee turn marker a plane this player turns face up
 -- comes under: the marker of the turn being worked if its planar control is
--- theirs, and otherwise the lowest-numbered one whose is. Nothing outside
--- Grand Melee.
+-- theirs, and otherwise the lowest-numbered one whose is.
 --
 -- Implementation-defined: CR 901.6's heir of a departed holder can carry two
 -- markers' planar control, and the CR does not say under which their plane
@@ -150,18 +147,17 @@ controllerOfFaceUp :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId
 controllerOfFaceUp oid gs = Game.lookupObject oid gs >>= (\x -> Plane.planarControllerOf x gs)
 
 -- | CR 701.31b: put each face-up plane and phenomenon card on the bottom of its
--- owner's planar deck, then turn the top card of this player's planar deck
--- face up -- or, given `to`, each of those cards still in that deck at once,
--- Spatial Merging's "Simultaneously planeswalk to both of them". Given
--- FromPhenomenaOnly, the face-up planes stay (Norn's Seedcore):
+-- owner's planar deck, then turn the top card of this player's planar deck face
+-- up -- or, given `to`, each of those cards still in that deck at once (Spatial
+-- Merging). Given FromPhenomenaOnly, the face-up planes stay:
 -- data/scenarios/planechase/norn-s-seedcore-planeswalks-to-a-revealed-plane-without-leaving-any.json
--- proves it. Nothing for a player CR 701.31a does not let planeswalk. Proposed first as WouldPlaneswalk
--- for this cause (CR 701.31c), so CR 614's replacements see it once.
+-- proves it. Nothing for a player CR 701.31a does not let planeswalk. Proposed
+-- first as WouldPlaneswalk for this cause (CR 701.31c), so CR 614's
+-- replacements see it once.
 --
--- In Grand Melee too every face-up card goes, whoever controls it (CR 701.31b,
--- 901.11c), and the plane turned up comes under this player's marker
--- (markerOf). Parun.PlanechaseSpec's "CR 901.11c a Grand Melee planeswalk
--- walks away from every face-up plane" proves it.
+-- In Grand Melee too every face-up card goes, whoever controls it (CR 901.11c).
+-- Parun.PlanechaseSpec's "CR 901.11c a Grand Melee planeswalk walks away from
+-- every face-up plane" proves it.
 planeswalk :: PlaneswalkCause.PlaneswalkCause -> PlaneswalkAway.PlaneswalkAway -> Maybe [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game ()
 planeswalk cause from to pid = proposed cause pid $ do
   now <- State.get
@@ -227,21 +223,19 @@ setStartingPlanes = do
       then Foldable.for_ (GameState.turnMarkers gs) (\m -> setStartingPlane (Just (TurnMarker.number m)) (TurnMarker.holder m))
       else setStartingPlane Nothing (TurnRegisters.activePlayer (GameState.turn gs))
 
--- | CR 901.10 / 901.10a / 901.14b, run as these players leave the game and
--- read against `before`, the board as it was: if a face-up plane or phenomenon
--- card they own left with them, its planar controller -- already CR 800.4p's
--- heir -- turns up the top card of their planar deck, and if a face-up plane
--- left, every planeswalking ability on the stack ceases to exist. Not a
--- state-based action. The turn-up is a planeswalk (CR 701.31c), proposed for
--- CR 614's replacements, with nothing to put on the bottom: the face-up card
--- has left the game. data/scenarios/planechase/cr-701-31c-susan-foreman-arranges-the-planeswalk-a-plane-s-departing-owner-causes.json
+-- | CR 901.10 / 901.10a / 901.14b, run as these players leave the game and read
+-- against `before`, the board as it was: if a face-up plane or phenomenon card
+-- they own left with them, its planar controller -- already CR 800.4p's heir --
+-- turns up the top card of their planar deck, and if a face-up plane left,
+-- every planeswalking ability on the stack ceases to exist. Not a state-based
+-- action. The turn-up is a planeswalk (CR 701.31c), proposed for CR 614's
+-- replacements.
+-- data/scenarios/planechase/cr-701-31c-susan-foreman-arranges-the-planeswalk-a-plane-s-departing-owner-causes.json
 -- proves it.
 --
 -- A phenomenon leaving alone spares the ability, CR 901.10a naming a plane.
--- Unobserved: a phenomenon is face up beside a planeswalking ability only after
--- a planeswalk in response to one, and no nonplanar card in data/cards can
--- planeswalk then: Path of the Enigma and Start the TARDIS are sorceries, and
--- TARDIS planeswalks only as it attacks (2026-12-22).
+-- Unobserved: no nonplanar card in data/cards can planeswalk in response to a
+-- planeswalking ability (2026-12-22).
 --
 -- The planeswalk walks away from the cards that left and, by CR 901.11c, from
 -- every plane still face up beside them. Parun.PlanechaseSpec's "CR 901.11c a
@@ -314,14 +308,12 @@ isPlaneswalkingAbility oid gs = case fmap Object.source (Game.lookupObject oid g
 
 -- CR 701.31b's second half and CR 901.10's turn-up: move the top card off the
 -- planar deck and turn it face up, which is the planeswalk itself (CR 901.11).
--- It records the GameEvent.TurnedUpOffDeck that CR 312.5's "When you
--- encounter" and CR 701.31d's "When you planeswalk to" and "away from" trigger
--- on, naming the cards `away` held face up, beside the PlayerAction.Planeswalk
--- that "when a player planeswalks" triggers on, and ends every effect lasting
--- "until a player planeswalks" (and, when `walked` says it walked away from a
--- plane, "away from a plane"), marking every CR 610.3 and 610.4 watch on it
--- (Parun.Engine.MoveDuration.markPlaneswalked). CR 103.7's starting plane is turned up by
--- turnUpTop alone, CR 901.5 letting nothing trigger.
+-- Records the GameEvent.TurnedUpOffDeck that "encounter", "planeswalk to" and
+-- "away from" trigger on (CR 312.5, 701.31d), naming the cards `away` held face
+-- up, beside the PlayerAction.Planeswalk that "when a player planeswalks"
+-- triggers on; and ends every effect lasting "until a player planeswalks", and
+-- "away from a plane" when `walked` says so. CR 103.7's starting plane is
+-- turned up by turnUpTop alone, CR 901.5 letting nothing trigger.
 encounterTop :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 encounterTop marker pid walked away = do
   turned <- turnUpTop marker pid
@@ -330,14 +322,12 @@ encounterTop marker pid walked away = do
     State.modify' (planeswalked pid oid away)
     State.modify' (Expiry.sweep (Expiry.Planeswalked walked))
 
--- CR 901.11 for several cards at once: turn each of `cards` still in this
--- player's planar deck face up, then record a GameEvent.TurnedUpOffDeck for
--- each, the first with the one PlayerAction.Planeswalk -- so CR 312.5's and CR
--- 701.31d's "planeswalk to" trigger for every one with all of them face up, and
--- "when a player planeswalks" once -- the first alone naming `away`, so CR 701.31d's
--- "away from" triggers once. Effects lasting "until a player planeswalks" end
--- once. Parun.PlanechaseSpec's "CR 701.31d Spatial Merging planeswalks to two
--- planes at once" proves it.
+-- CR 901.11 for several cards at once: turn all of them face up, then record a
+-- GameEvent.TurnedUpOffDeck for each, so "planeswalk to" triggers for every one
+-- (CR 312.5, 701.31d). The first alone carries the PlayerAction.Planeswalk and
+-- `away`, so "when a player planeswalks" and "away from" trigger once.
+-- Parun.PlanechaseSpec's "CR 701.31d Spatial Merging planeswalks to two planes
+-- at once" proves it.
 encounterAll :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> PlaneswalkedFrom.PlaneswalkedFrom -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 encounterAll marker pid cards walked away = do
   turned <- Monad.filterM (turnUp marker pid) cards
@@ -374,9 +364,8 @@ spentPhenomena waiting gs =
    in filter (\oid -> not (onStack oid) && not (pending oid)) phenomena
 
 -- CR 701.31b's second half: move the top card off the planar deck and turn it
--- face up, which is joining GameState.command. A fresh timestamp (CR
--- 613.7h), which its static abilities' effects share (CR 613.7a). In Grand
--- Melee it comes under the turn marker given (Object.planarMarker).
+-- face up into GameState.command, under a fresh timestamp (CR 613.7h) and, in
+-- Grand Melee, the turn marker given.
 --
 -- Off the communal deck, the card keeps the owner CR 901.15b gave it there:
 -- `pid`, the planar controller at every caller. See
@@ -490,15 +479,12 @@ roll perform pid = do
       rollFor throw PlanarRollCause.SpecialAction pid
 
 -- | CR 901.9 / 901.9a-d: `pid` rolls the planar die, for the special action or
--- an effect (Fractured Powerstone), through CR 614.1a's replacements
--- (Ichor Elixir) and CR 706.2's modifiers from other
--- sources (`throw`, Resolve.Effect.throwRecorded, which records
--- PlayerAction.RollDice, CR 901.9d). The final face records PlanarDieRolled,
--- which CR 901.8's planeswalking ability triggers on, and for the chaos symbol
--- ChaosEnsued, which CR 311.7's chaos abilities trigger on; each reroll
--- recorded a PlanarDieRolled with no face first
--- (Resolve.Effect.throwSettled's `recordRerolls`). Outside a Planechase game
--- nothing is rolled (Fractured Powerstone's ruling).
+-- an effect, through CR 614.1a's replacements and CR 706.2's modifiers
+-- (`throw`, Resolve.Effect.throwRecorded, which records PlayerAction.RollDice,
+-- CR 901.9d). The final face records PlanarDieRolled, which CR 901.8's
+-- planeswalking ability triggers on, and for the chaos symbol ChaosEnsued (CR
+-- 311.7); each reroll recorded a PlanarDieRolled with no face first. Outside a
+-- Planechase game nothing is rolled (Fractured Powerstone's ruling).
 rollFor :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type.Natural])) -> PlanarRollCause.PlanarRollCause -> PlayerId.PlayerId -> Game.Type.Game ()
 rollFor throw cause pid = do
   planechase <- State.gets isPlanechase

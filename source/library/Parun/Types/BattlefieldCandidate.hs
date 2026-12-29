@@ -10,23 +10,15 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
--- | One permanent as CR 603.10's trigger scan needs to see it: who controlled it
--- (CR 603.3a), what it looked like, what was attached to it and its counters at
--- that moment. Parun.Engine.Event's
--- battlefieldCandidates builds these, and
--- Parun.Types.Snapshots.battlefieldWhenTriggered files them per event group with
--- the reasoning for why a sample is needed at all.
+-- | One permanent as CR 603.10's trigger scan needs to see it: who controlled
+-- it (CR 603.3a), what it looked like, what was attached to it and its counters
+-- at that moment. Parun.Types.Snapshots.battlefieldWhenTriggered says why a
+-- sample is needed at all.
 --
--- A record rather than a pair, so neither half can be taken for the other; both
--- were unnamed before, and the controller is the one the live board most often
--- gets wrong.
---
--- PARAMETRIC in what is carried beside the controller, because the scan narrows
--- it: the stored form holds projected characteristics, and the scan maps those
--- to the abilities that function on the battlefield. Neither field is strict --
--- Snapshots.battlefieldWhenTriggered's entries are thunks over the state at that
--- moment, and forcing one here would cost the projection the laziness exists to
--- avoid.
+-- PARAMETRIC because the scan maps the projected characteristics to the
+-- abilities that function on the battlefield. Neither field is strict:
+-- battlefieldWhenTriggered's entries are thunks over the state at that moment,
+-- and forcing one here costs the projection that laziness avoids.
 data BattlefieldCandidate a = MkBattlefieldCandidate
   { controller :: PlayerId.PlayerId,
     characteristics :: a,

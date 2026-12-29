@@ -2,21 +2,12 @@
 
 module Parun.Types.DestructionCause where
 
--- | CR 122.1c: how a would-be-destroyed event came about, at the one grain a
--- destruction replacement narrows by -- whether an EFFECT is what destroys the
--- permanent.
+-- | CR 122.1c: whether an EFFECT is what destroys the permanent. Nothing about
+-- a proposed destruction says so, so the caller carries it in.
 --
--- Parun.Types.CounterCause's shape and its reason: nothing about a proposed
--- destruction says where it came from, since the object and the rule that buries
--- it afterwards are identical either way, so the caller carries it in. Unlike that
--- type neither arm names a player, because rule 122.1c asks only the one question.
---
--- A property of the DESTRUCTION rather than of the permanent, exactly as
--- Parun.Types.Regenerability is, and beside it on the proposed event for the same
--- reason: it decides which candidates are OFFERED the event, so a candidate the
--- cause refuses is also never consumed.
---
--- Read by Parun.Engine.Replacement.admits, and by nothing else.
+-- It decides which candidates are OFFERED the event
+-- (Parun.Engine.Replacement.admits), so one the cause refuses is never
+-- consumed.
 data DestructionCause
   = -- | A resolving spell or ability's effect (CR 609.1) -- Doom Blade's
     -- "destroy target creature", which is Parun.Engine.Event.Destruction.destroy and

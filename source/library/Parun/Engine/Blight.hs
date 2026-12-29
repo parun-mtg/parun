@@ -1,19 +1,12 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.68, "blight N": putting N -1\/-1 counters on a creature the blighting
--- player controls, and the whole of the keyword action.
+-- | CR 701.68, "blight N": putting N -1\/-1 counters on a creature the
+-- blighting player controls. A keyword action, so its procedure lives in the
+-- engine; no caller says which effect or cost it is.
 --
--- Parun.Engine.Amass's sibling, and standing on the same ground: rule 701 is a
--- keyword-action rule exactly as rule 702 is a keyword rule, so the procedure
--- lives in the engine rather than in card data. The closed\/open invariant forbids
--- the rules core casing on an EFFECT's identity, and nothing here does --
--- Parun.Engine.Resolve's Effect.Blight arm and Parun.Engine.Cost's
--- CostComponent.Blight arm both call in without saying which they are.
---
--- ONE module and not two procedures, because rule 701.68a is one rule however the
--- card demands it: CR 601.2f\/602.1a make it a cost, CR 118.12 makes it a cost
--- paid on resolution, and an effect asks for it outright. All three put the same
--- counters on a creature chosen the same way, so all three come here.
+-- ONE module, since a cost (CR 601.2f\/602.1a), a cost paid on resolution (CR
+-- 118.12) and an effect all put the same counters on a creature chosen the same
+-- way (CR 701.68a).
 module Parun.Engine.Blight where
 
 import qualified Control.Monad as Monad
@@ -38,15 +31,10 @@ import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 
--- | CR 701.68a's candidate set: every creature this player controls, UNNARROWED
--- -- the rule qualifies by control and by nothing else, which is the whole
--- difference from bolster's least-toughness pool. Read off the PROJECTION, so a
--- permanent that is a creature only by a continuous effect is a candidate and one
--- that has stopped being one is not.
---
--- ASCENDING, so both `blight`'s single-candidate shortcut and a transcript are
--- deterministic -- Parun.Engine.Amass's posture, and Parun.Engine.Ring.tempt's
--- before it.
+-- | CR 701.68a's candidate set: every creature this player controls. Read off
+-- the PROJECTION, so a permanent that is a creature only by a continuous effect
+-- is a candidate. ASCENDING, so `blight`'s single-candidate shortcut and a
+-- transcript are deterministic.
 candidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 candidates pid gs = List.sort (filter (\oid -> Projection.isCreatureOf oid gs) (Projection.controls pid gs))
 
@@ -64,68 +52,45 @@ payable pid gs = filter (\oid -> not (CounterRestriction.prohibited CounterAct.P
 -- `candidates` where it holds none, so the blight still happens (CR 701.68c and
 -- 701.68d); see
 -- docs/decisions/what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md.
--- Proved by data/scenarios/event-trigger/cr-608-2d-a-mandatory-blight-refuses-the-creature-that-can-t-take-the-counter.json
--- and Parun.EventTriggerSpec's "CR 701.68d Solemnity keeps every counter off and
--- the Chronicler still triggers".
+-- Proved by
+-- data/scenarios/event-trigger/cr-608-2d-a-mandatory-blight-refuses-the-creature-that-can-t-take-the-counter.json.
 instructed :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 instructed pid gs = case payable pid gs of
   [] -> candidates pid gs
   able -> able
 
--- | CR 701.68b: can this player blight at all? "If a player is given the choice
--- to blight but is unable to put N -1\/-1 counters on a creature they control
--- (usually because they control no creatures), they can't choose to blight."
+-- | CR 701.68b: can this player blight at all? Read by
+-- Parun.Engine.Cost.canPayComponent, so a blight COST is unpayable rather than
+-- a no-op: neither an activation (CR 601.2h, 602.2b) nor CR 118.12's resolution
+-- offer is raised.
 --
--- The CLASSIFICATION Parun.Engine.Cost.canPayComponent reads, which is how a blight
--- COST is unpayable rather than a no-op: an activated ability whose cost includes
--- one is never offered (CR 601.2h's "unpayable costs can't be paid", reaching an
--- activation through CR 602.2b), and CR 118.12's resolution offer is never raised
--- (CR 118.3, and rule 118.12's own "does, doesn't, or can't").
---
--- Control and not existence -- an opponent's creatures are not candidates -- and
--- nothing here reads N. Rule 701.68b's "unable to put N counters" has two
--- causes: no creature, the one the rule names, and an effect saying -1\/-1
--- counters can't be put on it (`payable`). No rule caps the counters a creature
--- can bear, so a 1\/1 takes blight 5 as readily as blight 1.
+-- Nothing here reads N: no rule caps the counters a creature can bear, so rule
+-- 701.68b's "unable" has two causes, no creature and an effect saying -1\/-1
+-- counters can't be put on it (`payable`).
 canBlight :: PlayerId.PlayerId -> GameState.GameState -> Bool
 canBlight pid gs = not (Foldable.null (payable pid gs))
 
 -- | CR 701.68a: put N -1\/-1 counters on a creature this player controls.
--- Answers the creature chosen, which is CR 701.68c's "blighted creature" --
--- Nothing is rule 701.68b's board, which CR 101.3 makes a no-op for a mandatory
--- effect and Parun.Engine.Cost turns into an unpaid cost.
+-- Answers the creature chosen, CR 701.68c's "blighted creature", for the caller
+-- to bind; Nothing is a board with none, which CR 101.3 makes a no-op for a
+-- mandatory effect and Parun.Engine.Cost turns into an unpaid cost.
 --
--- The caller binds the answer under the effect's slot for a later clause of the
--- same resolution to read (Grub, Notorious Auntie). The COST callers bind no
--- creature: no printing pays a blight and then names what it blighted.
+-- The pool is `instructed` for a mandatory blight and `payable` for a cost. The
+-- ObjectId is the object the prompt names. The blighting player is read off the
+-- CounterCause (CounterCause.putter): ByPayment for a cost and ByEffect for an
+-- effect; see docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md.
 --
--- The pool is `instructed` for a mandatory blight and `payable` for a cost.
---
--- The ObjectId is the object the prompt names -- the spell or ability resolving,
--- or the one whose cost is being paid. The CounterCause is the caller's, and the
--- blighting player is read off it (CounterCause.putter): rule 701.68a's "you" is
--- the player putting the counters, so one argument cannot disagree with itself.
--- A cost, CR 601.2h's or CR 118.12's, is CounterCause.ByPayment and an effect
--- CounterCause.ByEffect -- one procedure, three provenances; see
--- docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md.
---
--- CHOOSE, not target (CR 701.68a), so there is no CR 608.2b legality to
--- re-check.
+-- CHOOSE, not target, so there is no CR 608.2b legality to re-check.
 --
 -- Asked through Game.chooseAmong, whose repair of a bad answer holds for the
 -- cost callers too: rule 701.68a states no way to fail once a creature exists,
 -- so Parun.Engine.Cost's reject-not-repair would lose a payment the rules do
--- not let fail.
+-- not let fail. N of zero still chooses.
 --
--- N of zero still chooses: CR 701.68c's "blighted creature" is the one chosen
--- whatever N is.
---
--- The kind is Parun.Types.BlightCost.plain's: Just is a plain counter cost
--- (CR 118.1), rule 701.68a's process with the counters of that kind on the
--- caller's pool and without the keyword action, so no CR 701.68d blight is
--- recorded. Proved by the scenarios
--- data/scenarios/hatchet-bully/the-counter-cost-is-not-a-blight.json and
--- data/scenarios/sheltering-ancient/'s.
+-- The kind is Parun.Types.BlightCost.plain's: Just is a plain counter cost (CR
+-- 118.1), the same process without the keyword action, so no CR 701.68d blight
+-- is recorded. Proved by the scenario
+-- data/scenarios/hatchet-bully/the-counter-cost-is-not-a-blight.json.
 blight :: Maybe (CounterKind.CounterKind Keyword.Keyword) -> (PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]) -> CounterCause.CounterCause -> ObjectId.ObjectId -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
 blight plainKind pool cause resolving n = do
   let pid = CounterCause.putter cause
@@ -142,14 +107,10 @@ blight plainKind pool cause resolving n = do
       Monad.when (n > 0) . Monad.void $
         Event.putCounters cause blighted (Maybe.fromMaybe CounterKind.MinusOneMinusOne plainKind) n
       -- CR 701.68d: the blight itself, "regardless of what events actually
-      -- occurred" -- after rule 701.68a's process and outside the `when` above,
-      -- so an N of zero and a blight whose counters a replacement kept off write
-      -- it just the same. Parun.EventTriggerSpec's "CR 701.68d Solemnity keeps
-      -- every counter off and the Chronicler still triggers" proves that.
-      --
-      -- HERE and not at a caller, because this is the one place all three
-      -- provenances meet (the module haddock above): a blight paid as a cost and
-      -- one an effect instructs are both a player blighting.
+      -- occurred" -- outside the `when` above, so an N of zero and a blight
+      -- whose counters a replacement kept off write it just the same.
+      -- Parun.EventTriggerSpec's "CR 701.68d Solemnity keeps every counter off
+      -- and the Chronicler still triggers" proves that.
       Monad.when (Maybe.isNothing plainKind) $
         State.modify' (Event.recordAct PlayerAction.Blight pid)
       pure (Just blighted)

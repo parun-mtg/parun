@@ -62,15 +62,14 @@ import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
--- CR 614.1c / 701.27i / 701.32b: an "as [this permanent] enters" (Stuffy
--- Doll), "as [this permanent] transforms" (Shinryu, Transcendent Rival) or "as
--- you set this scheme in motion" (Bow to My Command) choice of a player in the
--- relation, made by the object's controller other than the earlier ordinals'
--- (Sower of Discord's ruling, 2018-07-13: two different players) and written to
+-- CR 614.1c / 701.27i / 701.32b: an "as [this permanent] enters" (Stuffy Doll),
+-- "as [this permanent] transforms" or "as you set this scheme in motion" choice
+-- of a player in the relation, made by the object's controller, other than the
+-- earlier ordinals' (Sower of Discord's ruling, 2018-07-13). Written to
 -- ObjectChoices.players at the ordinal, replacing it and every later one, NOT
 -- to the copiable snapshot -- see EntryRewrite.ChoosePlayer. Only a `secret`
--- choice (Guardian Archon) is logged, through recordSecretChoice: an open one is
--- there to see on the object.
+-- choice (Guardian Archon) is logged, through recordSecretChoice; an open one
+-- is there to see on the object.
 choosePlayerAs :: ReplacementCandidate.ReplacementCandidate -> ChoiceOrdinal.Type.ChoiceOrdinal -> PlayerRelation.PlayerRelation -> Bool -> ObjectId.ObjectId -> Game.Type.Game ()
 choosePlayerAs candidate ordinal relation secret oid = do
   gs <- State.get
@@ -153,46 +152,38 @@ chooseEntryOptionAs candidate options oid = do
 
 -- CR 614.1c / 607.2d / 608.2d: `chooser` chooses `quality` for `oid`, written
 -- to it under `acquisition` and NOT to the copiable snapshot, replacing any
--- earlier choice, which is what "the last chosen color" reads. Answers what
--- was chosen, for the caller to `announce` or keep secret.
+-- earlier choice, which is what "the last chosen color" reads. Answers what was
+-- chosen, for the caller to `announce` or keep secret.
 --
 -- Colours go one prompt per colour, each offering the CR 105.1 colours not yet
--- chosen ("two colors" are two different ones) and, where the card lists them
--- (Mangara's Equity), only those, so a colour is forced only as the last one left; a
--- range ("the color or colors of your choice") first asks how many, as a
--- Prompt.ChooseNumber, and a fixed count asks nothing. Where colorless is
--- offered too (CR 105.2c, Angelic Intervention), a prompt not yet answered
--- with it offers the six as Prompt.ChooseManaType's types (CR 106.1b names the
--- same six), colorless written to ObjectChoices.colorless.
+-- chosen and, where the card lists them (Mangara's Equity), only those; a range
+-- ("the color or colors of your choice") first asks how many. Where colorless
+-- is offered too (CR 105.2c, Angelic Intervention), a prompt not yet answered
+-- with it offers the six as Prompt.ChooseManaType's types (CR 106.1b),
+-- colorless written to ObjectChoices.colorless.
 --
 -- Unprinted: a colorless pick read other than through a granted protection or
 -- hexproof quality, which Keyword.withChoices bakes -- every other reader of
--- the choice (Filter.Context.sourceChosenColors, Modification.ChosenColor, a
--- mana ability's chosen colour) sees only ObjectChoices.colors.
--- Parun.FilterPositionLintSpec's "CR 105.2c no card reads a choice offering
--- colorless but as a granted protection or hexproof quality" keeps it out of
--- card data.
+-- the choice sees only ObjectChoices.colors. Parun.FilterPositionLintSpec's "CR
+-- 105.2c no card reads a choice offering colorless but as a granted protection
+-- or hexproof quality" keeps it out of card data.
 --
--- A subtype family's
--- members (CR 305.6, 205.3m, 205.3j) are always all legal and
--- distinguishable, so there is no one-option case to elide; where the card
--- lists the types (Eclipsed Realms) only those are offered, and an answer
--- outside them is filtered rather than trusted. Every family
--- writes ObjectChoices.subtype: no printing makes two such choices, and CR
--- 607.2d links each to the ability that reads it. A card type is any of CR
--- 205.2a's, of the card's list, or of those enough cards of an exiled pile have
--- as it stands, none where no type is shared (CR 609.3), less the excepted
--- ones and, where Distinct,
--- the earlier choices (Rite of Ruin's order, its last type forced and so not
--- asked). A parity is written to
--- ObjectChoices.number as 0 (even) or 1 (odd), whose parity it is; a word as
--- its 1-based position among the card's, read by a Quantity.ChosenNumber
--- condition (CR 614.12c); a letter as its position in the alphabet, all 26
--- offered (CR 123.6d), read by NameStickerTest.BeginningWithChosenLetter.
+-- A subtype family's members (CR 305.6, 205.3m, 205.3j), or those the card
+-- lists (Eclipsed Realms), are offered, and an answer outside them is filtered
+-- rather than trusted. Every family writes ObjectChoices.subtype: no printing
+-- makes two such choices. A card type is any of CR 205.2a's, of the card's
+-- list, or of those enough cards of an exiled pile have, none where no type is
+-- shared (CR 609.3), less the excepted ones and, where Distinct, the earlier
+-- choices (Rite of Ruin's order).
 --
--- An exiled card is one of the pile as the ability named `reader` reads it
--- (CR 607.5, Game.linkedPile) that the Filter matches, and is marked on its
--- link, the pile's other cards unmarked (Game.markChosenExile). Proved by
+-- ObjectChoices.number holds a parity as 0 (even) or 1 (odd); a word as its
+-- 1-based position among the card's, read by a Quantity.ChosenNumber condition
+-- (CR 614.12c); and a letter as its position in the alphabet (CR 123.6d), read
+-- by NameStickerTest.BeginningWithChosenLetter.
+--
+-- An exiled card is one of the pile as the ability named `reader` reads it (CR
+-- 607.5, Game.linkedPile) that the Filter matches, and is marked on its link,
+-- the pile's other cards unmarked (Game.markChosenExile). Proved by
 -- data/scenarios/koh-the-face-stealer-has-the-triggered-ability-of-the-last-chosen-card.json.
 --
 -- A card name (CR 201.4) is always asked, its offer being the Oracle card
@@ -357,19 +348,16 @@ revealSecretChoice acquisition secret = do
   State.modify' (Game.recordChoice Chosen.Players acquisition (fmap (Map.delete PlayerChoice.SecretChooser)) (SecretChoice.object secret))
   State.modify' (Record.recordEvent (GameEvent.ChoiceRevealed secret))
 
--- CR 101.4 / 607.2f: each player in `seated`, the caller's APNAP order, chooses one of
--- `offered` for `oid`, its position written under its chooser and
--- `acquisition` to ObjectChoices.numberBy, replacing that player's last.
--- `seated` is the caller's Resolve.Common.apnapDecidersOf, so a departed seat
--- (CR 102.1) and one a Grand Melee plane's "each player" doesn't reach (CR
--- 801.10, 901.13) neither choose nor get a choice recorded. Distinct asks only the
--- players who chose before, each offered every word but their last: Two Streams
--- Facility's "each player who last chose green anchor chooses red waterfall,
--- and vice versa", where the one word left is forced and so not asked
--- (Game.chooseAmong). Each player's exclusion is read before anyone answers,
--- the choices happening simultaneously (CR 101.4). Each word is announced
--- (CR 608.2d): in the open as it is chosen (CR 101.4b), and secretly
--- (Prisoner's Dilemma) once every player has chosen, as in chooseNumberEach.
+-- CR 101.4 / 607.2f: each player in `seated` chooses one of `offered` for
+-- `oid`, its position written under its chooser and `acquisition` to
+-- ObjectChoices.numberBy, replacing that player's last. `seated` is the
+-- caller's Resolve.Common.apnapDecidersOf, in APNAP order, which leaves out a
+-- departed seat (CR 102.1) and one a Grand Melee plane doesn't reach (CR
+-- 801.10, 901.13). Distinct asks only the players who chose before, each
+-- offered every word but their last (Two Streams Facility). Each player's
+-- exclusion is read before anyone answers, the choices being simultaneous (CR
+-- 101.4). Each word is announced (CR 608.2d): in the open as it is chosen (CR
+-- 101.4b), and secretly (Prisoner's Dilemma) once every player has chosen.
 -- Proved by data/scenarios/prisoners-dilemma-*.json.
 chooseWordEach :: [PlayerId.PlayerId] -> Bool -> ChoiceDistinct.ChoiceDistinct -> NonEmpty.NonEmpty Text.Text -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseWordEach seated secret distinct offered acquisition oid = do
@@ -393,14 +381,13 @@ chooseWordEach seated secret distinct offered acquisition oid = do
     then Traversable.traverse ask choosers >>= Foldable.traverse_ settle
     else Foldable.for_ choosers (ask Monad.>=> settle)
 
--- CR 101.4 / 608.2d: each player in `seated`, the caller's APNAP order, chooses a number
--- from `least` through `most` (unbounded above where Nothing) for `oid`,
+-- CR 101.4 / 608.2d: each player in `seated` (chooseWordEach's) chooses a
+-- number from `least` through `most` (unbounded above where Nothing) for `oid`,
 -- written under its chooser and `acquisition` to ObjectChoices.numberBy,
--- replacing that player's last; `seated` is chooseWordEach's. Secretly (Menacing
--- Ogre), card text overriding CR 101.4b (CR 101.1): nothing is recorded or announced until every
--- player has chosen, so no chooser sees an earlier number, and then every
--- number is revealed at once. Proved by data/scenarios/menacing-ogre-*.json
--- and, for two players of three, expert-level-safe-*.json.
+-- replacing that player's last. Secretly (Menacing Ogre), card text overriding
+-- CR 101.4b (CR 101.1): nothing is recorded or announced until every player has
+-- chosen. Proved by data/scenarios/menacing-ogre-*.json and, for two players of
+-- three, expert-level-safe-*.json.
 chooseNumberEach :: [PlayerId.PlayerId] -> Natural.Type.Natural -> Maybe Natural.Type.Natural -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseNumberEach seated least most acquisition oid = do
   chosen <- Traversable.for seated $ \chooser -> do

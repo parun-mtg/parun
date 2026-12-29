@@ -5,28 +5,17 @@
 --
 -- A decoder, an encoder and a schema all come off the arm list, so a tag
 -- string, a payload codec and a payload's structure are each written once
--- (#1461). An arm carries a MATCHER for that -- @a -> Maybe payload@, the
--- inverse of the injection beside it -- so each constructor is one
--- self-contained bidirectional expression and a codec that disagrees with its
--- own payload is a type error rather than a divergence to be spotted by eye.
+-- (#1461).
 --
 -- An arm list cannot itself be checked against the type, so 'tagged' takes a
--- TOTAL tag function beside it: a case over every constructor with no
--- wildcard, which makes a constructor added with no arm a
--- @-Wincomplete-patterns@ error in the codec module. That is the tripwire the
--- arm list does not have; 'Parun.JsonCodec.ArmSpec'\'s "an unmatched value
--- encodes as a document that will not decode" is what pins the remaining gap,
--- a tag function naming a tag the arm list does not carry.
+-- TOTAL tag function beside it, with no wildcard: a constructor added with no
+-- arm is then an @-Wincomplete-patterns@ error in the codec module.
+-- 'Parun.JsonCodec.ArmSpec'\'s "an unmatched value encodes as a document that
+-- will not decode" pins the remaining gap, a tag function naming a tag the arm
+-- list does not carry.
 --
--- The encoder still asks the arm's matcher for the payload, so an arm may
--- decline a value its tag names -- 'Parun.Codec.CostComponent'\'s @DiscardThis@
--- writes only one of its two causes -- and an unmatched value encodes as @{}@,
--- the one shape 'Common.asTagged' cannot read, so that gap fails loudly at the
--- first round trip instead of writing something plausible.
---
--- 'enum' needs no tag function: an ALL-NULLARY type needs no projection at all,
--- so both directions come off @Bounded@ and @Show@ and a new constructor is
--- picked up automatically.
+-- An arm may decline a value its tag names -- 'Parun.Codec.CostComponent'\'s
+-- @DiscardThis@ writes only one of its two causes.
 module Parun.JsonCodec.Arm where
 
 import qualified Data.Foldable as Foldable
@@ -43,16 +32,12 @@ import qualified Parun.JsonSchema.Define as Define
 import qualified Parun.JsonSchema.Name as Name
 import qualified Parun.JsonSchema.Schema as Schema
 
--- | ONE shape for every arm, because all three differ in exactly one thing --
--- what the @value@ key may be -- and agree on the rest. The decoder and the
--- projection are stored with the element codec ALREADY APPLIED, which is what
--- keeps the payload type from escaping into an existential and this from
--- needing one.
+-- | ONE shape for every arm; they differ only in what the @value@ key may be.
+-- The decoder and the projection are stored with the element codec ALREADY
+-- APPLIED, which keeps the payload type from needing an existential.
 --
--- Both directions speak the same @Maybe Value.Value@: 'Nothing' is the bare
--- tag a nullary arm writes and an optional one may, 'Just' is a @value@ key.
--- So encoding is one expression for every arm and decoding is one call, where
--- three constructors needed a case each.
+-- Both directions speak @Maybe Value.Value@: 'Nothing' is a bare tag, 'Just' a
+-- @value@ key.
 data Arm a = MkArm
   { tag :: String,
     -- | The @value@ key if the document had one. What an absence MEANS is the
@@ -99,15 +84,11 @@ payload t c inject project =
     }
 
 -- | A payload arm whose @value@ key may be absent as well as present, both
--- under the same tag -- 'Parun.Codec.Keyword'\'s @Hexproof@ is the first caller:
--- CR 702.11b's bare hexproof omits @value@ entirely and CR 702.11d's
--- "hexproof from [quality]" carries it, and both decode to the one
--- constructor. 'payload' cannot express this, because it needs ONE constructor
--- to accept TWO shapes and a single 'payload' arm only ever accepts one.
+-- under the same tag: CR 702.11b's bare hexproof and CR 702.11d's "hexproof
+-- from [quality]" are one constructor.
 --
--- @project@ answers @Just Nothing@ for the shape that writes a bare tag and
--- @Just (Just b)@ for the one that writes a value, which is the distinction
--- this arm exists to carry; 'Nothing' means some other constructor entirely.
+-- @project@ answers @Just Nothing@ for the bare tag and @Just (Just b)@ for the
+-- one that writes a value; 'Nothing' means some other constructor entirely.
 optionalPayload :: String -> Codec.Codec b -> (Maybe b -> a) -> (a -> Maybe (Maybe b)) -> Arm a
 optionalPayload t c inject project =
   MkArm
@@ -124,16 +105,12 @@ armEncode arm x = fmap (Common.tagged (tag arm)) (projectValue arm x)
 
 -- | 'taggedWith' with the encoder derived from @tagOf@ and the arms' matchers:
 -- the tag function picks the arm, the arm's matcher extracts the payload.
---
--- @tagOf@ is what makes a missing arm visible, since it is the one half a
--- compiler can check. It is deliberately NOT used for decoding or for the
--- schema, which stay derived from the arm list alone (#1461).
+-- @tagOf@ is not used for decoding or for the schema, which derive from the arm
+-- list alone (#1461).
 --
 -- An unmatched value -- no arm under that tag, or an arm whose matcher declines
 -- it -- encodes as @{}@, deliberately the one object 'Common.asTagged' rejects,
--- since it has no @type@ key. That keeps 'encode' total without inventing a
--- plausible-looking wrong answer: the gap fails the moment anything round-trips
--- it, rather than writing a document that decodes to something else.
+-- so the gap fails the moment anything round-trips it.
 tagged :: (Typeable.Typeable a) => (a -> String) -> [Arm a] -> Codec.Codec a
 tagged tagOf arms =
   let byTag = armsByTag arms
@@ -146,23 +123,17 @@ tagged tagOf arms =
 armsByTag :: [Arm a] -> Map.Map Text.Text (Arm a)
 armsByTag arms = Map.fromListWith (\_ earlier -> earlier) (fmap (\arm -> (Text.pack (tag arm), arm)) arms)
 
--- | 'tagged' with the encoder written out instead of derived, for a caller that
--- wants @-Wincomplete-patterns@ to see its constructor list. 'enum' is the one
--- in-tree user: deriving its encoder would make encoding a scan over every
--- constructor, which for Parun.Types.Subtype is several hundred 'Eq' tests per
--- value, where 'show' answers directly.
+-- | 'tagged' with the encoder written out instead of derived. 'enum' uses it
+-- because a derived encoder would scan every constructor, which for
+-- Parun.Types.Subtype is several hundred 'Eq' tests per value.
 --
 -- Assumes distinct tags across @arms@: decoding takes the first arm under a
--- tag, so a duplicate tag is dead code, and 'armSchema' does not dedupe
--- either, so a duplicate emits two identical 'Schema.oneOf' branches that
--- nothing (including the value the decoder accepts) validates against.
+-- tag, and 'armSchema' does not dedupe, so a duplicate emits two identical
+-- 'Schema.oneOf' branches that nothing validates against.
 --
--- A 'payload' tag missing its @value@ reports 'Common.withValue''s
--- @"missing tagged value"@, not an unknown-tag message -- an 'optionalPayload'
--- tag takes the same absence as 'Nothing' instead of failing. Most
--- hand-written codecs fall through their wildcard on a @(tag, mv)@ match
--- instead and report the tag as unknown; converting one to 'tagged' changes
--- that string, deliberately, since the tag genuinely is known here.
+-- A 'payload' tag missing its @value@ reports 'Common.withValue''s @"missing
+-- tagged value"@, not an unknown tag; an 'optionalPayload' tag takes the
+-- absence as 'Nothing'.
 taggedWith :: forall a. (Typeable.Typeable a) => (a -> Value.Value) -> [Arm a] -> Codec.Codec a
 taggedWith enc arms =
   let proxy = Typeable.Proxy :: Typeable.Proxy a
@@ -181,26 +152,14 @@ taggedWith enc arms =
         }
 
 -- | The whole codec for an ALL-NULLARY sum, derived from the datatype: every
--- value is its bare tag, a string, since @{"type": "Red"}@ says nothing
--- @"Red"@ does not (#2171).
+-- value is its bare tag, a string (#2171).
 --
--- @[minBound ..]@ is the arm list and derived 'Show' is the tag, so neither half
--- carries anything the type does not already say. A constructor added to the
--- type is encodable, decodable and in the schema without touching this module or
--- the caller's.
---
--- DERIVED 'Show' BECOMES THE WIRE FORMAT: renaming a constructor renames its
--- tag, and so silently changes every card file that names it. That coupling is
--- not new -- every hand-written arm in the codec layer already spells the tag
--- as the constructor's name, as an unenforced convention -- but this makes it
--- structural, and a rename is now a data migration.
---
--- Only for types whose constructors are ALL nullary. One that grows a payload
--- loses @Enum@, which is a compile error here rather than a silent wrong answer.
+-- DERIVED 'Show' IS THE WIRE FORMAT: renaming a constructor renames its tag,
+-- and so silently breaks every card file that names it.
 --
 -- The decoder also reads the older @{"type": tag}@ object, and the schema
--- admits it, so a document written before the change still loads. A nullary
--- arm of a MIXED sum stays an object: that is 'tagged'\'s format, not this.
+-- admits it. A nullary arm of a MIXED sum stays an object: that is 'tagged'\'s
+-- format, not this.
 enum :: (Bounded a, Enum a, Eq a, Show a, Typeable.Typeable a) => Codec.Codec a
 enum = enumWith show [minBound .. maxBound]
 
@@ -225,16 +184,13 @@ enumWith tagOf values =
                 ]
         }
 
--- | The arms EXTERNALLY tagged: a nullary arm is its bare tag, a payload arm an
--- object whose one key is its tag. For a document people write by hand, where
--- @{"type": "Pass"}@ says nothing @"Pass"@ does not; Parun.Codec.Move is the
--- first caller. The arms, @tagOf@ and an unmatched value behave as in
--- 'tagged'. An 'optionalPayload' arm reads both shapes, bare when it has no
--- value.
+-- | The arms EXTERNALLY tagged, for a document people write by hand: a nullary
+-- arm is its bare tag, a payload arm an object whose one key is its tag. The
+-- arms, @tagOf@ and an unmatched value behave as in 'tagged'. An
+-- 'optionalPayload' arm reads both shapes, bare when it has no value.
 --
--- The schema, like 'armObject'\'s, does not forbid a second key the decoder
--- rejects: two arms' keys in one object match two branches of the @oneOf@ and
--- fail it anyway.
+-- The schema does not forbid a second key the decoder rejects: two arms' keys
+-- in one object match two branches of the @oneOf@ and fail it anyway.
 keyed :: forall a. (Typeable.Typeable a) => (a -> String) -> [Arm a] -> Codec.Codec a
 keyed tagOf arms =
   let codec = keyedAnonymous tagOf arms

@@ -12,19 +12,14 @@ import qualified Parun.Types.NeededAt as NeededAt
 import qualified Parun.Types.ObjectId as ObjectId
 
 -- | What a payment could get out of ONE mana ability: how many times over it
--- could activate it right now, and what each of those activations spends.
--- Parun.Engine.Cost.manaActivations is the answer; Parun.Engine.Mana's supply
--- model is the reader.
+-- could activate it right now, and what each of those activations spends
+-- (Parun.Engine.Cost.manaActivations).
 --
--- CR 118.3 and CR 118.10 are why the resources ride along rather than the count going
--- alone. A count is a fact about one source asked by itself, and the supply model
--- has to add several of them up: two sources whose costs each sacrifice a
--- creature both answer 1 beside one creature, and two whose costs each pay 3 life
--- both answer 2 at 6 life. What stops either pair being counted twice over is
--- the claims, the life, the energy and the counters.
---
--- The claims, the life, the energy and the counters taken are ONE activation's,
--- unscaled, whatever the count -- the reader multiplies by however many it takes.
+-- CR 118.3 and CR 118.10 are why the resources ride along with the count: two
+-- sources whose costs each sacrifice a creature both answer 1 beside one
+-- creature, and the claims, the life, the energy and the counters are what stop
+-- the pair being counted twice over. They are ONE activation's, unscaled,
+-- whatever the count.
 data Activations = MkActivations
   { -- | CR 118.3: how many times in a row this player could pay the cost.
     times :: Natural.Natural,

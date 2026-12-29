@@ -9,21 +9,10 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.ZonePosition as ZonePosition
 
--- | What a Parun.Types.Count folds over: a zone's current residents, the event
--- log, the players themselves, the objects one of the surrounding
--- announcement's slots names, one POSITION in a zone, a zone as the
--- turn began, or every zone at once. Seven domains rather than one because the second reads CR 608.2h
--- last-known information from a stored snapshot, not a live object, the third
--- folds over candidates CR 109.1 says are not objects at all, the fourth takes
--- its candidates from the resolution's bindings rather than from the board, the
--- fifth narrows the first's candidates before the Filter is asked rather than
--- after, the sixth reads a board CR 502.1 and 502.3 have since changed, and
--- the seventh's candidates span zones no one InZone names together.
---
--- A MANA POOL is deliberately not an arm of its own: the pool is none of CR 400.1's
--- zones (CR 106.4 attaches it to a player instead), and a Count's Filter and
--- Aggregation have nothing to say about a mana unit. Parun.Types.ManaCount is the
--- parallel axis, and its haddock carries the argument in full.
+-- | What a Parun.Types.Count folds over. A mana pool is deliberately not an
+-- arm: the pool is none of CR 400.1's zones (CR 106.4), and a Count's Filter
+-- and Aggregation have nothing to say about a mana unit. Parun.Types.ManaCount
+-- is the parallel axis.
 data Scope keyword
   = InZone InZone.InZone
   | -- | CR 608.2i: effects that look back in time.

@@ -38,18 +38,11 @@ data Moved = MkMoved
     -- names the first card that left and this names every one after it, in
     -- Parun.Engine.Event.Merge.meldable's order. Empty for every other move.
     otherDepartures :: Seq.Seq ObjectId.ObjectId,
-    -- | CR 608.2n / 608.3: True only for a spell's own resolution move -- an
-    -- instant or sorcery into its owner's graveyard, or a permanent spell onto
-    -- the battlefield.
-    --
-    -- The one thing that tells those moves apart from a COUNTERED spell's (CR
-    -- 701.6a), a FIZZLED one's (CR 608.2b) and a countered card put onto the
-    -- battlefield instead (Desertion), which share their zone pairs. Written by
-    -- Parun.Engine.Event.Move.changeZoneResolvingReturning and Parun.Engine.Stack's
-    -- CarryOver.Carried move; read by
-    -- PutIntoZoneTrigger.duringResolution and by CR 400.7d's
-    -- look-backs at the cast (Quantity.WasCastFrom, Count's
-    -- becamePermanents).
+    -- | CR 608.2n / 608.3: True only for a spell's own resolution move, to its
+    -- owner's graveyard or the battlefield. It tells those apart from a
+    -- COUNTERED spell's (CR 701.6a), a FIZZLED one's (CR 608.2b) and a
+    -- countered card put onto the battlefield instead (Desertion), which share
+    -- their zone pairs.
     duringResolution :: Bool,
     -- | CR 603.10a / 701.9c: how much of the object the players saw as it left:
     -- revealed as it did (CR 701.20a, 708.9; a hand or a library's top card

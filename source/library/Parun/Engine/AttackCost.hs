@@ -1,20 +1,12 @@
 {-# LANGUAGE Safe #-}
 
--- CR 508.1c / 508.1h / 613.11: the continuous effects that make ATTACKING COST
--- something. One of the modules on the axis CR 613.11 reaches past the layer
--- system (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,
--- Parun.Engine.AttackRequirement and Parun.Engine.CombatRestriction). None is a
--- layer, and no layer of Parun.Engine.Projection rewrites them.
+-- CR 508.1c / 508.1h / 613.11: the continuous effects that make attacking cost
+-- something. Not a layer, and no layer of Parun.Engine.Projection rewrites
+-- them.
 --
--- This module's question is wider than its siblings' by its second argument,
--- which comes from the card read through CR 508.1b's announcement -- Ghostly
--- Prison says "attacking YOU", Onakke Oathkeeper "attacking a planeswalker you
--- control" -- rather than from any rule about costs.
---
--- Parun.Engine.Combat asks this module for COSTS and never learns which card
--- wrote one -- each cost is tagged with the PERMANENT it is printed on, or the
--- object whose resolution installed it (costsOn below), which is an id and not
--- an identity: Combat pays what the tag names and never reads its text.
+-- Parun.Engine.Combat asks this module for costs and never learns which card
+-- wrote one: each is tagged with the id of the permanent it is printed on, or
+-- of the object whose resolution installed it (costsOn below).
 module Parun.Engine.AttackCost where
 
 import qualified Data.Foldable as Foldable
@@ -44,42 +36,31 @@ import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
--- CR 508.1h read for ONE announced attack: what must this creature's controller
--- pay for it to attack THAT target? One entry per printed cost in force,
+-- CR 508.1h read for one announced attack: what must this creature's controller
+-- pay for it to attack that target? One entry per printed cost in force,
 -- unpooled, because CR 508.1h is what totals them.
 --
--- The TARGET is an argument rather than derived from the combat record, because
--- CR 508.1b's announcement is step (b) and the total cost is step (h). Combat
--- asks this of a declaration not yet written to the record, and again of a
--- target no creature has been assigned to -- Combat.attackCeilingGiven applies CR
--- 508.1d's cost clause per (creature, target) pair, so it asks about
--- announcements nobody has made.
+-- The target is an argument rather than derived from the combat record: Combat
+-- asks this of a declaration not yet written to it, and
+-- Combat.attackCeilingGiven applies CR 508.1d's cost clause per (creature,
+-- target) pair, about announcements nobody has made.
 --
--- The "you" -- where the printing has one -- is the source's controller (CR
--- 109.5), or the player a stored row applies to, asked of the TARGET rather than
--- of the defending player. WHICH announcements that covers is the card's own
--- Parun.Types.AttackCostScope: Ghostly Prison's ruling is that a creature that
--- can't attack you can still attack a planeswalker you control, Sphere of Safety
--- taxes both attacks, and Onakke Oathkeeper only the one on the planeswalker (CR
--- 306.6). The direction matters as much as the exemption: a Prison its own
--- controller is attacking WITH taxes nothing.
+-- The "you", where the printing has one, is the source's controller (CR 109.5),
+-- or the player a stored row applies to, asked of the target rather than of the
+-- defending player. Which announcements that covers is the card's own
+-- Parun.Types.AttackCostScope.
 --
--- AttackTarget.OfBattle is untaxed by every PROTECTING cost: attacking a battle
--- someone protects is not attacking that player (CR 310.9b), nor a planeswalker
--- they control. Under EveryAttack it is taxed like any other announcement,
--- Oppressive Rays' sentence naming no player to be protected.
+-- AttackTarget.OfBattle is untaxed by every protecting cost: attacking a battle
+-- someone protects is not attacking that player (CR 310.9b). Under EveryAttack
+-- it is taxed like any other announcement.
 --
--- Each share is TAGGED with the permanent that printed it, and that pairing is
--- the answer to "what object is a cost to attack on?". CR 508.1h adds several
--- printed costs into one total, so the total itself is on no object at all;
--- each PART is on the permanent whose text states it, which is what a component
--- naming "this" (Parun.Types.CostComponent's SacrificeThis, TapThis) would have
--- to mean, and what a criterion's `Not IsSource` frames. Parun.Engine.Cost.payToll
--- is what keeps the tags apart while adding the mana halves together.
+-- Each share is tagged with the permanent that printed it, which is what a
+-- component naming "this" (CostComponent's SacrificeThis, TapThis) and a
+-- criterion's `Not IsSource` mean. Parun.Engine.Cost.payToll keeps the tags
+-- apart while adding the mana halves together.
 --
--- Empty for the board almost every game is played on: the battlefield walk
--- stops at `Face.attackCosts face` for every permanent that prints none, so no
--- projection is forced (#200).
+-- The battlefield walk stops at `Face.attackCosts face` for every permanent
+-- that prints none, so no projection is forced (#200).
 costsOn :: ObjectId.ObjectId -> AttackTarget.AttackTarget -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 costsOn attacker target gs =
   let -- Hoisted out of the walk as CombatRestriction.restricted hoists them, and
@@ -113,15 +94,14 @@ costsOn attacker target gs =
               let changes = Projection.readerTextChanges source gs
                in Foldable.concatMap (fromCost source) (if Foldable.null changes then costs else fmap (Projection.rewriteAttackCost changes) costs)
             else []
-      -- CR 508.1b's announcement judged against the protected player: whose side
-      -- of the board it is on, and which of CR 506.3's kinds it names. A
-      -- planeswalker is on its CONTROLLER's side, and `protected` must EXIST,
+      -- CR 508.1b's announcement judged against the protected player: whose
+      -- side of the board it is on, and which of CR 506.3's kinds it names. A
+      -- planeswalker is on its controller's side, and `protected` must exist,
       -- since two Nothings would otherwise tax an attack on a planeswalker
       -- nobody controls.
       --
-      -- EveryAttack reads NEITHER the target nor the controller: Oppressive Rays
-      -- taxes the creature and not a player, so it covers an attack on a battle
-      -- (CR 310.9b) as readily as one on its own controller.
+      -- EveryAttack reads neither the target nor the controller: Oppressive
+      -- Rays taxes the creature and not a player.
       protects protected ac = case AttackCost.scope ac of
         AttackCostScope.EveryAttack -> True
         AttackCostScope.Protecting kinds ->
@@ -132,22 +112,18 @@ costsOn attacker target gs =
         AttackTarget.OfPlayer pid -> Just pid
         AttackTarget.OfPlaneswalker pw -> Projection.controllerOf pw gs
         AttackTarget.OfBattle _ -> Nothing
-      -- CR 508.1h reads the share LIVE, here, from the board the caller handed
-      -- this function; the lock-in belongs to Parun.Engine.Combat.declareAttackers,
-      -- which binds totalCost's answer once. CR 109.5's "you" for the count is
-      -- the cost's own (fromCostOver), and the source is the taxing object so
-      -- that a Filter.IsSource written inside the count names it.
+      -- CR 508.1h reads the share live from the board the caller handed this
+      -- function; the lock-in is Parun.Engine.Combat.declareAttackers', which
+      -- binds totalCost's answer once. CR 109.5's "you" for the count is the
+      -- cost's own (fromCostOver), and the source is the taxing object so that
+      -- a Filter.IsSource written inside the count names it.
       --
       -- The taxed creature is bound under Binding.attackingCreature, so a count
       -- of "that creature"'s own counters aims there through AgainstSlot (Nils,
-      -- Discipline Enforcer); the bare object stays the source, Myr Prototype's
-      -- "on it".
+      -- Discipline Enforcer).
       --
       -- An unanswerable count contributes no symbols rather than blocking the
-      -- attack -- the honest reading, since a Quantity that cannot say how many
-      -- has not said "many". No printed counted share can reach it: every one
-      -- counts permanents in a zone or counters on a permanent, which always
-      -- answers.
+      -- attack. No printed counted share can reach it.
       shareOf you source ac = case AttackCost.perAttacker ac of
         PerCreature.Fixed cost -> [cost]
         PerCreature.Counted quantity ->
@@ -178,11 +154,12 @@ costsOn attacker target gs =
       -- CR 611.2a: a cost a resolution installed over a player (Forbidding
       -- Spirit's "until your next turn"), which protects that player and
       -- outlives the object that resolved. Its "you" is the row's controller,
-      -- since that object may have left the battlefield; its tag is that object.
+      -- since that object may have left the battlefield; its tag is that
+      -- object.
       --
       -- An EveryAttack row (War Tax) protects nobody, so it is read over the
-      -- one player it charges, the attacker's controller (CR 508.1h), and
-      -- counted once per row rather than once per player it applies to.
+      -- one player it charges, the attacker's controller (CR 508.1h), once per
+      -- row rather than once per player it applies to.
       payer = Projection.controllerOf attacker gs
       fromRows pid =
         Foldable.concatMap
@@ -193,19 +170,12 @@ costsOn attacker target gs =
         <> Foldable.concatMap fromRows (Map.keys (GameState.players gs))
 
 -- CR 508.1h: every printed cost in force on every announced attack, determined
--- together. Ghostly Prison's "{2} for each creature" is performed rather than
--- restated -- the multiplication is the fold, so three taxed attackers owe three
--- shares.
+-- together. A list and not one added-up cost: a non-mana half keeps the
+-- permanent that demanded it. Parun.Engine.Cost.payToll does the adding,
+-- pooling the mana so CR 508.1i opens one window.
 --
--- A LIST and not one added-up cost, which is CR 508.1h read past its mana half:
--- adding {2} to {2} is {4}, and adding "sacrifice a land" to "sacrifice a land"
--- is two sacrifices that keep the permanents that demanded them. The adding is
--- Parun.Engine.Cost.payToll's, which pools the mana so CR 508.1i opens ONE window
--- and pays each non-mana half against its own tag.
---
--- CR 508.1h then locks the total in, which is the CALLER's to honour and cannot
--- be honoured here: this is a pure function of a game state.
--- Combat.declareAttackers calls it once, binds the result, and pays THAT.
+-- CR 508.1h's lock-in is the caller's to honour: Combat.declareAttackers calls
+-- this once, binds the result, and pays that.
 totalCost :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 totalCost declaration gs =
   Foldable.concatMap (\(oid, target) -> costsOn oid target gs) (Map.toList declaration)

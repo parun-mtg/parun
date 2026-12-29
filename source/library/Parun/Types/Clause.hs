@@ -11,23 +11,15 @@ import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PayGate as PayGate
 
 -- | CR 608.2e's own unit: one of the "multiple steps or actions, denoted by
--- separate sentences or clauses" a spell or ability may have. `effects` is a Seq
--- because CR 608.2c resolves in written order and duplicates are allowed.
+-- separate sentences or clauses" a spell or ability may have. `effects` is a
+-- Seq because CR 608.2c resolves in written order and duplicates are allowed.
 --
--- The clause is what a resolution-time rider covers, and the MODE is what a
--- cast-time choice covers. That split is the whole point of this type: CR
--- 601.2b/700.2b fix the modes and CR 601.2c the targets as the spell is cast and
--- never revisit them, while CR 608.2d announces the remaining choices "while
--- applying the effect". Parun.Types.Mode carried both jobs until a card needed
--- them apart (#335).
+-- The clause is what a resolution-time rider covers (CR 608.2d), and the MODE
+-- is what a cast-time choice covers (CR 601.2b-c/700.2b). So no `targetSlots`
+-- here: filling a slot is the mode's business.
 --
--- No `targetSlots` here, and that asymmetry is the design rather than an
--- omission: CR 601.2c fills a target slot as the spell is cast, which is the
--- mode's business, so a clause has no namespace of its own.
---
--- Parametric in `card` for Parun.Types.Effect's reason -- Card embeds the
--- payload, so a concrete `Effect Card` here would make the two modules mutually
--- importing.
+-- Parametric in `card` because Card embeds the payload, so a concrete `Effect
+-- Card` would make the two modules mutually importing.
 data Clause card ability = MkClause
   { -- | CR 118.12's "If you do": the EARLIER clauses of this mode instance this
     -- one hangs off, by CR 608.2e's ordinal, satisfied by ANY of them; or
@@ -67,16 +59,9 @@ data Clause card ability = MkClause
     -- at Parun.RoomSpec's CR 709.5g case.
     orElse :: Maybe OrElse.OrElse,
     -- | CR 603.5's printed "may", covering this clause's effects, and WHO it
-    -- asks -- see Parun.Types.Optionality for why the rider rides a carrier
-    -- rather than wrapping each effect and why the asker rides the rider, and
-    -- Parun.Engine.Resolve.exercises for where the choice is asked.
-    --
-    -- A clause spanning two instructions is ONE question, which is one printed
-    -- "may" read as English (CR 608.2c): "you may draw a card and lose 1
-    -- life" is one clause and one prompt. Two adjacent printed "may"s are two
-    -- clauses and two prompts. That grouping is structural, which is why the
-    -- span is the carrier and an individual instruction is not -- nothing about
-    -- one instruction distinguishes the two cases.
+    -- asks (Parun.Types.Optionality). A clause spanning two instructions is
+    -- ONE question ("you may draw a card and lose 1 life"); two adjacent
+    -- printed "may"s are two clauses and two prompts (CR 608.2c).
     optionality :: Optionality.Optionality,
     -- | CR 118.12's cost paid on resolution, with which of that rule's branches
     -- this clause's effects are: Mana Leak's "unless its controller pays {3}"

@@ -22,20 +22,13 @@ data Discarded = MkDiscarded
   { player :: PlayerId.PlayerId,
     card :: ObjectId.ObjectId,
     cause :: DiscardCause.DiscardCause,
-    -- | CR 702.35a's "exiled this way": the madness ability whose replacement
-    -- redirected this discard into exile, the one CR 616.1 applied where the
-    -- card had several. Nothing for every discard that is not one, which is
-    -- every discard of a card without madness and every discard whose CR 616.1
-    -- choice fell on another row -- Rest in Peace's, which exiles the card
-    -- without madness applying.
+    -- | CR 702.35a's "exiled this way": the madness ability whose replacement,
+    -- applied by CR 616.1, redirected this discard into exile. Nothing where
+    -- another row applied (Rest in Peace's).
     --
-    -- RECORDED at the discard rather than re-read off the exiled card, since
-    -- the trigger fires on this event (CR 603.2): a granted madness whose
-    -- grantor has left by the time triggers are gathered still triggers.
-    --
-    -- A FIELD beside the cause rather than a second event: the act is one
-    -- discard, and rule 702.35a's trigger asks about the replacement applied to
-    -- it, not about a further thing that happened.
+    -- RECORDED at the discard rather than re-read off the exiled card (CR
+    -- 603.2): a granted madness whose grantor has left by the time triggers are
+    -- gathered still triggers.
     madness :: Maybe (KeywordCost.KeywordCost Keyword.Keyword),
     -- | CR 609.1: the spell or ability whose effect made the
     -- discard, Parun.Types.Moved's `causedBy` for the same act.

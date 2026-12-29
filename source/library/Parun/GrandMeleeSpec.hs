@@ -2,15 +2,12 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 807's Grand Melee variant -- Parun.Engine.Setup.randomSeating
--- (CR 807.3), Parun.Engine.GrandMelee's setUp and
--- handOut (CR 807.2, 807.4a-b), its marker handoff through
--- Parun.Engine.Engine.takeNextTurn (CR 807.4c-d, 807.4g, 807.4i-j), its
--- departures through Parun.Engine.Departure (CR 807.4c, 807.4e-f, 807.4h),
--- and eligible through Parun.Engine.Engine.priorityLoop (CR 807.5a, 104.3a).
+-- Covers: CR 807's Grand Melee variant -- Parun.Engine.Setup.randomSeating,
+-- Parun.Engine.GrandMelee, and its hooks in Parun.Engine.Engine and
+-- Parun.Engine.Departure.
 --
--- Seats are PlayerIds 0 to n-1 in turn order, seat 0 starting. Every seat has
--- a library of Forests, so turns can be played whole through Engine.runStep.
+-- Seats are PlayerIds 0 to n-1 in turn order, seat 0 starting. Every seat has a
+-- library of Forests, so turns can be played whole through Engine.runStep.
 module Parun.GrandMeleeSpec where
 
 import qualified Control.Monad as Monad

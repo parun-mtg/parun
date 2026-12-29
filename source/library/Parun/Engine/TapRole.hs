@@ -47,11 +47,10 @@ import qualified Parun.Types.Zone as Zone
 -- answers are equal can trade places in any declaration without changing
 -- whether its costs of these kinds can be paid.
 --
--- Where no text a payment reads asks whether a permanent is tapped or declared
--- (readsStatus), a creature's being tapped is seen only by a cost that taps or
--- untaps it: its own mana ability's, or another's whose claim holds it. A plain
--- source adds the same whichever of its kind is used, unless something else in
--- the payment could take one.
+-- Sound where no text a payment reads asks whether a permanent is tapped or
+-- declared (readsStatus): a creature's being tapped is then seen only by a cost
+-- that taps or untaps it. A plain source adds the same whichever of its kind is
+-- used, unless something else in the payment could take one.
 --
 -- Unprinted: a cost that taps one permanent and untaps another, payable on
 -- neither board.

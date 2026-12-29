@@ -7,13 +7,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 701.9b's discard: EVERY player the reference names discards this many
--- cards, each choosing their own, in CR 101.4's order. Mind Rot's "target player
--- discards two cards" at one seat; Tinybones Joins Up's "any number of target
--- players each discard a card" and Noxious Toad's "each opponent discards a
--- card" at several.
---
--- A PlayerRef, Parun.Types.AnyNumberDiscard's `player`: "each opponent" is no
--- slot a card can declare.
+-- cards, each choosing their own, in CR 101.4's order (Mind Rot, Noxious Toad).
 data CountedDiscard = MkCountedDiscard
   { player :: PlayerRef.PlayerRef,
     quantity :: Quantity.Quantity,

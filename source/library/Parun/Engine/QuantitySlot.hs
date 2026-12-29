@@ -1,16 +1,12 @@
 {-# LANGUAGE Safe #-}
 
 -- Every slot NAME a Parun.Types.Quantity carries: the reads and the rename,
--- each Parun.Engine.Children.quantityChildren run with the visitors it has an
--- opinion about. Structural only -- nothing here touches a GameState, which
--- Parun.Engine.Quantity's evaluation does.
+-- each over Parun.Engine.Children.quantityChildren. Structural only -- nothing
+-- here touches a GameState.
 --
--- A module of its own for a MODULE CYCLE rather than for cohesion.
--- Parun.Engine.Modal is CR 700.2d's per-occurrence rename and sits below
--- Parun.Engine.Card, which Parun.Engine.Game imports; Parun.Engine.Quantity and
--- Parun.Engine.Count both read a board and so sit above Game. Splitting the walk
--- out is the repo's parametric-polymorphism escape one step further along: the
--- rename is a function of the syntax alone, so it belongs where the syntax is.
+-- Its own module to avoid a MODULE CYCLE: Parun.Engine.Modal, which renames,
+-- sits below Parun.Engine.Game, and Parun.Engine.Quantity and
+-- Parun.Engine.Count above it.
 module Parun.Engine.QuantitySlot where
 
 import qualified Data.Functor.Const as Const
@@ -30,21 +26,15 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 
--- The binding slots a quantity READS. The read half of the dataflow lint whose
--- write half is Resolve.definedSlots -- so a card whose "for each ... destroyed
--- this way" names a slot nothing binds is a failing test, not a silent no-op.
+-- The binding slots a quantity READS, the read half of the dataflow lint whose
+-- write half is Resolve.definedSlots: a card whose "for each ... destroyed this
+-- way" names a slot nothing binds is a failing test, not a silent no-op.
 --
--- Binding.variableX is reported like any other slot, which is what #14 bought:
--- the "reads X iff the cost declares {X}" lint is then just the ordinary
--- available-slots comparison, because Parun.CardSpec puts variableX on the
--- AVAILABLE side exactly when the cost prints an {X}. No arm here has to know
--- that X is special, and nothing subtracts it -- the fact lives where it belongs,
--- in what casting makes available.
+-- Binding.variableX is reported like any other slot (#14): Parun.CardSpec puts
+-- it on the AVAILABLE side exactly when the cost prints an {X}.
 --
--- Every slot Parun.Engine.Children's slot visitor reaches: the amount readers
--- and AgainstSlot's object. A PlayerRef's slots name a TARGET slot rather than
--- an amount, so `slots` leaves them to Resolve.slotsOf, and nestedRefs below is
--- what reports them.
+-- A PlayerRef's slots name a TARGET slot rather than an amount, so `slots`
+-- leaves them to nestedRefs below.
 slots :: Quantity.Quantity -> Set.Set SlotName.SlotName
 slots =
   Const.getConst
@@ -68,19 +58,16 @@ assuming amounts quantity =
         Just n -> Quantity.Literal (toInteger n)
         Nothing -> Identity.runIdentity (Children.quantityChildren (Children.descendingQuantities (Identity.Identity . assuming amounts)) quantity)
 
--- Every slot NAME a quantity carries, rewritten -- `slots`' half above
--- and the target slots its nested references name, which nestedRefs below is the
--- reading counterpart of. CR 700.2d's per-occurrence rename is the caller
--- (Parun.Engine.Modal.instanceScope): a target slot's CR 202.3 computed bound may
--- name a SIBLING slot of the same mode, so a mode chosen twice would otherwise
--- judge occurrence 1's bound against occurrence 0's answer. The function it is
--- given is a PARTIAL rename (Modal.ownSlot), so a name the mode does not declare
--- comes back unchanged.
+-- Every slot NAME a quantity carries, rewritten: what `slots` and nestedRefs
+-- read. CR 700.2d's per-occurrence rename (Parun.Engine.Modal.instanceScope)
+-- needs it: a target slot's CR 202.3 computed bound may name a SIBLING slot of
+-- the same mode, so a mode chosen twice would otherwise judge occurrence 1's
+-- bound against occurrence 0's answer. The function it is given is a PARTIAL
+-- rename (Modal.ownSlot), so a name the mode does not declare comes back
+-- unchanged.
 --
--- The Scope says whose zone, which players or which bound slot, a nested
--- quantity may hide a reference of its own, and a nested Count's filter names
--- slots of its own (countFilterSlots). Parun.AbilitySlotLintSpec's "the lint
--- itself catches a chained sibling count" proves the Count arm.
+-- Parun.AbilitySlotLintSpec's "the lint itself catches a chained sibling count"
+-- proves the Count arm.
 renameSlots :: (SlotName.SlotName -> SlotName.SlotName) -> Quantity.Quantity -> Quantity.Quantity
 renameSlots rename =
   let go quantity =
@@ -97,18 +84,11 @@ renameSlots rename =
           renamed -> renamed
    in go
 
--- Every read of a slot this quantity makes that `slots` above does not report: a
--- PlayerRef nested inside it, which names a TARGET slot rather than an amount one
--- and which that function leaves to Resolve.Slots.quantitySlots, the fold that
--- carries it to the D4 dataflow lint -- plus CR 400.7j's Scope.OverBound,
--- which names a slot outright. `Left` is a reference, whose ARITY only the reader
--- knows (Resolve.playerRefSlots); `Right` is a slot named directly.
---
--- Two callers want different halves of it, which is why this is the set of reads
--- rather than a Bool: Parun.Engine.Quantity.slotsAreExhaustive asks whether any of
--- them names a slot at all, and Resolve.targetSlotSlots turns them into the slots a
--- CR 202.3 computed bound reads, so the D4 dataflow lint can see a bound naming a
--- slot its carrier never binds.
+-- Every read of a slot this quantity makes that `slots` above does not report:
+-- a PlayerRef nested inside it, which names a TARGET slot rather than an amount
+-- one, and CR 400.7j's Scope.OverBound, which names a slot outright. `Left` is
+-- a reference, whose ARITY only the reader knows (Resolve.playerRefSlots);
+-- `Right` is a slot named directly.
 nestedRefs :: Quantity.Quantity -> Set.Set (Either PlayerRef.PlayerRef SlotName.SlotName)
 nestedRefs =
   Const.getConst
@@ -119,15 +99,9 @@ nestedRefs =
         }
 
 -- Every Count reachable from a Quantity: a leaf Count directly, plus the ones
--- nested through the arms that compose one (CR 208.2's printed 1+*, CR 107.1a's
--- rounding, a negation, an aggregation's per-member number) and through
--- AgainstSlot's redirected payload.
---
--- ONE enumeration for the readers that must not disagree about where a Count
--- sits: Resolve.Slots.quantitySlots and countFilterSlots read each Count's
--- FILTER, which is card text naming slots like any other (a Filter.IsBound under
--- a fold is a read of the resolving object's bindings), and Parun.CardSpec's
--- Count sweeps ask the same Counts about their scopes and counter kinds.
+-- nested through the arms that compose one and through AgainstSlot's redirected
+-- payload. ONE enumeration, so its readers cannot disagree about where a Count
+-- sits.
 nestedCounts :: Quantity.Quantity -> [Count.Type.Count Quantity.Quantity]
 nestedCounts quantity =
   let own = case quantity of
@@ -135,15 +109,13 @@ nestedCounts quantity =
         _ -> []
    in own <> Const.getConst (Children.quantityChildren (Children.descendingQuantities (Const.Const . nestedCounts)) quantity)
 
--- A scope's own read. Every scope that names players takes a PlayerRef and CR
--- 608.2i's look-back names none of its own (a damage look-back's recipients
--- reach the player visitor through Children.scopeChildren), so the same
--- question as the arms above -- except CR 400.7j's fold, which names a slot
--- rather than a reference.
+-- A scope's own read. Every scope that names players takes a PlayerRef, except
+-- CR 400.7j's fold, which names a slot, and CR 608.2i's look-back, which names
+-- none of its own (a damage look-back's recipients reach the player visitor
+-- through Children.scopeChildren).
 --
--- The OverBound arm's read is PROVEN rather than fenced: Parun.AbilitySlotLintSpec's "the
--- lint itself catches a computed bound naming a slot through a player" plants a
--- bound scoped this way and asserts the slot is reported.
+-- Parun.AbilitySlotLintSpec's "the lint itself catches a computed bound naming
+-- a slot through a player" proves the OverBound arm.
 scopeRefs :: Scope.Scope keyword -> Set.Set (Either PlayerRef.PlayerRef SlotName.SlotName)
 scopeRefs scope = case scope of
   Scope.InZone (InZone.MkInZone _ ref) -> Set.singleton (Left ref)

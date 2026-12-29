@@ -7,13 +7,9 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 -- | CR 603.2: which player's act fires the ability, and which quality the
--- object the act names has to have -- Vengeful Tracker's "whenever an opponent
--- sacrifices an artifact" (CR 701.21a), Waste Not's "whenever an opponent
--- discards a creature card" (CR 701.9a).
---
--- A record because the printed form pairs a subject with a narrowing, and neither half has a default -- Mayhem Devil's
--- unrestricted "whenever a player sacrifices a permanent" spells both out as
--- AnyPlayer and the trivial Filter.
+-- object the act names has to have (CR 701.21a, 701.9a). Neither half has a
+-- default: Mayhem Devil's "whenever a player sacrifices a permanent" spells
+-- both out as AnyPlayer and the trivial Filter.
 data PlayerActsOn = MkPlayerActsOn
   { player :: PlayerRelation.PlayerRelation,
     filter :: Filter.Filter Keyword.Keyword

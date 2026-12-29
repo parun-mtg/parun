@@ -6,56 +6,28 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.UntapHold as UntapHold
 
--- | CR 502.3 / CR 101.2: one printed UNTAP PROHIBITION -- an effect saying a
--- permanent "doesn't untap during its controller's untap step". Tsabo's Web's
--- second sentence is one printing; `untapRestrictions` in data/cards is the rest.
--- Amber Prison's "You may choose not to untap this artifact during your untap
--- step" is the same restriction with the active player's choice holding it
--- (UntapHold.Elective), and Static Orb's "players can't untap more than two
--- permanents" the same restriction with a cap on how many (UntapHold.AtMost).
--- Seedborn Muse's "untap all permanents you control during each other player's
--- untap step" is the same record run the other way, naming what untaps in the
--- step of a player in a relation to its controller
--- (UntapHold.DuringOthersSteps; Horizon Boughs' "each player's" is
--- PlayerRelation.AnyPlayer), and Storage
--- Matrix's "can untap only permanents of the chosen type" the same restriction
--- with the card type the active player chooses (UntapHold.OfChosenType).
--- Blossombind's "can't become untapped" is the one hold reaching past CR 502.3
--- to every untap (UntapHold.Never).
+-- | CR 502.3 / CR 101.2: one printed rule about the untap step's untaps: a
+-- subject and what holds it back, a Parun.Types.UntapHold ("doesn't untap
+-- during its controller's untap step", an elective hold, a cap, a chosen card
+-- type, an untap in another player's step), with the "as long as" it applies
+-- under (CR 611.3a).
 --
--- Outside the layer system for Parun.Types.ObjectRestriction's reason (CR 613.11,
--- 101.2a).
+-- Outside the layer system for Parun.Types.ObjectRestriction's reason (CR
+-- 613.11, 101.2a).
 --
--- CR 101.2 is what gives the prohibition its force over CR 502.3's untap: the
--- turn-based action directs the untap and this states it can't happen, so the
--- "can't" wins. Nothing else in the rules asks -- an untap the ACTIVE PLAYER's
--- untap step does not perform (Effect.Untap, CR 701.26b) is a different action,
--- which this sentence does not name and so does not touch.
---
--- A record rather than a sum, for ObjectRestriction's reason: CR 502.3 is one
--- action, and a restriction names a subject and what holds it back -- an
--- effect's "can't", a cap on how many, its controller's own choice, a chosen
--- card type, or an untap in another player's step (Parun.Types.UntapHold) -- and the "as long as" it applies under (CR 611.3a,
--- Static Orb's "as long as this artifact is untapped").
+-- An untap the untap step does not perform (Effect.Untap, CR 701.26b) is not
+-- touched, but for UntapHold.Never.
 --
 -- Gathered LIVE from the battlefield and the command zone (CR 114.4) at the
 -- untap step and never captured, the posture every sibling carrier takes: a
 -- Tsabo's Web that left lifts its prohibition with nothing to unwind.
 --
--- THE STATIC HALF ONLY, and the "next" is what separates the two: this sentence
--- forbids the untap for as long as the printing is on the battlefield, while
--- Elvish Hunter's "doesn't untap during its controller's NEXT untap step" is a
--- one-shot left behind and outliving its source. That one is
--- Object.doesNotUntapFor, written by Effect.DoesNotUntapNext; CR 508.1g's exert
--- payment writes Object.exertedBy beside it, keyed to the exerting player rather
--- than to the victim's controller (CR 701.43a). Both are stored on the victim and
--- spent by Parun.Engine.Engine.untapAll, which is the one place every carrier is
--- read; the fourth, a resolution's stored row (Parun.Types.ActiveObjectProhibition),
--- reaches it through Parun.Engine.UntapRestriction beside this one.
+-- THE STATIC HALF ONLY: a one-shot "doesn't untap during its controller's NEXT
+-- untap step" is Object.doesNotUntapFor, CR 508.1g's exert payment is
+-- Object.exertedBy, and a resolution's stored row is
+-- Parun.Types.ActiveObjectProhibition.
 --
--- Open-half card data, classified rather than identified:
--- Parun.Engine.UntapRestriction is the only module that may read it, and it
--- answers a set of ids.
+-- Parun.Engine.UntapRestriction is the only module that may read it.
 data UntapRestriction = MkUntapRestriction
   { -- | Which permanents it holds back, or counts under a cap. An Affected, not
     -- a bare ObjectId, so the set is re-derived every untap step -- CR 611.3a's

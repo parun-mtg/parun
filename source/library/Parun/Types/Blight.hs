@@ -16,13 +16,11 @@ data Blight = MkBlight
   { player :: PlayerRef.PlayerRef,
     quantity :: Quantity.Quantity,
     -- | CR 701.68c: the creature the blighting player chose to put the counters
-    -- on, bound for a later effect of the same resolution to name -- Grub,
-    -- Notorious Auntie's "a token that's a copy of the blighted creature".
-    -- Absent for every blight nothing looks back at.
+    -- on, bound for a later effect of the same resolution to name. Absent for
+    -- every blight nothing looks back at.
     --
-    -- ACROSS blighters, since the slot is one name and no reader is per-player:
-    -- one blighted creature takes the single binding every singular reader can
-    -- see and several take the group, which is Parun.Types.Mill's `slot` posture.
+    -- ACROSS blighters, the slot being one name: one blighted creature takes
+    -- the single binding and several take the group.
     slot :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)

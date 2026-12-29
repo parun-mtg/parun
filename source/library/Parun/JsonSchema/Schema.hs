@@ -119,16 +119,12 @@ object :: [Pair.Pair Schema] -> [Text.Text] -> Schema
 object = Object
 
 -- | An object used as a MAP: every value shares one shape and the keys are
--- unconstrained, e.g. @Parun.JsonCodec.Common.textMap@ -- named rather than
--- linked, since the json-schema layer does not import the json-codec layer.
--- Distinct from 'object', which names its properties and requires some of
--- them; this names none.
+-- unconstrained, e.g. @Parun.JsonCodec.Common.textMap@ (not linked, since the
+-- json-schema layer does not import the json-codec layer).
 --
--- No @propertyNames@. The decoder accepts any string as a key, so constraining
--- keys here would make the schema claim more than the decoder guarantees --- the
--- wrong direction, since the decoder is tightened to honour the schema rather
--- than the schema loosened to describe the decoder. 'mapOfKeys' is the sibling
--- for a decoder that does constrain its keys.
+-- No @propertyNames@: the decoder accepts any string as a key, so constraining
+-- keys here would claim more than the decoder guarantees. 'mapOfKeys' is the
+-- sibling for a decoder that does constrain its keys.
 mapOf :: Schema -> Schema
 mapOf = Map Nothing
 

@@ -125,17 +125,10 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
--- The characteristics view of a printed card, from the FACE alone. The axes that
--- only an OBJECT can have are Nothing or empty, and each says so at its field.
---
--- Its readers are Parun.ProjectionSpec's, which ask about a printed face with no
--- game around it, Parun.Engine.Replacement.matchesTokenLot, which asks about a
--- token that is proposed and not yet minted (CR 111.3) through
--- viewOfCardLapsed below, and the readers of a
--- card outside the game -- Parun.Engine.Event.Outside.eligible, referenceAdmits below,
--- Parun.Interpreter.legalCardName. A reader that holds
--- an OBJECT takes viewOfObject instead, in whatever zone the object sits -- see
--- #1911, which moved the last of them.
+-- The characteristics view of a printed card, from the FACE alone. The axes
+-- that only an OBJECT can have are Nothing or empty, and each says so at its
+-- field. A reader that holds an OBJECT takes viewOfObject instead, in whatever
+-- zone the object sits.
 viewOfCard :: Face.Face Card.Type.Card -> Filter.View
 viewOfCard = viewOfCardLapsed Set.empty
 
@@ -390,16 +383,12 @@ viewOfCardLapsed lapsed face =
           -- same sentence.
           Filter.manaSpent = Mana.MkMana [],
           Filter.manaSpentOnX = Mana.MkMana [],
-          -- CR 602.1 / 605.1a off the PRINTED face, through the roster every view
-          -- builder reads (Keyword.activatedAbilitiesOf): the printed abilities
-          -- and rule 702's, battlefield ones included -- a Vehicle card HAS crew
-          -- (CR 702.122a). No text change reaches a printed face, and CR 804.2
-          -- gives its ability to a creature on the battlefield only. Zirda, the
-          -- Dawnwaker's companion condition is read here, since a card outside
-          -- the game has no object to project.
-          --
-          -- CR 305.6's intrinsic ability through the reader every view builder
-          -- shares: a Mountain must answer the same here as it does on the
+          -- CR 602.1 / 605.1a off the PRINTED face, through the roster every
+          -- view builder reads (Keyword.activatedAbilitiesOf): the printed
+          -- abilities and rule 702's, battlefield ones included -- a Vehicle
+          -- card HAS crew (CR 702.122a). Zirda, the Dawnwaker's companion
+          -- condition is read here. CR 305.6's intrinsic ability goes through
+          -- the same reader, so a Mountain answers as it does on the
           -- battlefield.
           Filter.activatedAbilityCosts = activated,
           -- CR 113.1a off the PRINTED face, `activatedAbilityCosts` above among
@@ -476,11 +465,8 @@ printedAbilitiesOf face =
 
 -- CR 108.1 / 400.11: does a card of the Oracle card reference, which no game
 -- holds, match the filter a conjure picks over it by
--- (Parun.Types.ConjureCards.Reference)? Read off the printed card through
--- viewOfCard, Parun.Engine.Event.Outside.eligible's posture for a card outside the game.
--- The amount is the bound an EnclosingAmount operand reads.
---
--- The one judgement both sides make: Parun.Interpreter.lookingUpCards narrows the
+-- (Parun.Types.ConjureCards.Reference)? The amount is the bound an
+-- EnclosingAmount operand reads. Parun.Interpreter.lookingUpCards narrows the
 -- reference by it, and the conjure filters the card it is handed back through
 -- it rather than trusting the answer.
 referenceAdmits :: Teams.Teams -> Maybe Integer -> Filter.Type.Filter Keyword.Type.Keyword -> Card.Type.Card -> Bool
@@ -491,14 +477,13 @@ referenceAdmits teams amount predicate card =
     predicate
 
 -- CR 208.1's PRINTED power box, for a card off the battlefield. Nothing for a
--- face with no power box, since CR 208.3 gives a noncreature object off the
--- battlefield power only if it has one printed.
+-- face with no power box (CR 208.3).
 --
--- CR 208.2b's zero is the STAR's answer here, and only here. Deliberately NOT
--- Quantity.evaluate's Star arm, which stays Nothing: there a star that survived
--- baseCharacteristics is a hole rather than a zero. A face with a characteristicPT
--- answers Nothing here, since CR 208.2a's number is applyCharacteristicPT's, in
--- every zone (CR 604.3).
+-- CR 208.2b's zero is the STAR's answer here, and only here:
+-- Quantity.evaluate's Star arm stays Nothing, since there a star that survived
+-- baseCharacteristics is a hole. A face with a characteristicPT answers Nothing
+-- here, since CR 208.2a's number is applyCharacteristicPT's, in every zone (CR
+-- 604.3).
 printedPower :: Face.Face Card.Type.Card -> Maybe Integer
 printedPower face = case Face.characteristicPT face of
   Just _ -> Nothing
@@ -545,18 +530,14 @@ exileMarksOf obj =
 -- Shared assembly: fill a View from a projection's characteristics, a supplied
 -- controller and supplied counters.
 --
--- Counters and `peers` come in as arguments because CR 109.3's characteristic
--- list holds neither: only the caller knows whether it reads a live object or CR
--- 608.2h's record of one, and only the caller knows how deep the fold it stands
--- in has got. `peers` must be a bounded reader -- a full projection taken here
--- re-enters gather, whose "as long as" gate (CR 611.3a) is object-independent,
--- and loops.
+-- `peers` must be a bounded reader: a full projection taken here re-enters
+-- gather, whose "as long as" gate (CR 611.3a) is object-independent, and loops.
 --
--- A FENCE the compiler cannot keep: filterReadsPeers enumerates the fields filled
--- through `peers` below, so filling a new one -- or repointing an existing one at
--- `peers` -- means giving the atom that reads it a True arm there. Nothing warns
--- if you do not; CR 613.8a's cheap arm in projectDeciding would just start
--- skipping real dependencies.
+-- A FENCE the compiler cannot keep: filterReadsPeers enumerates the fields
+-- filled through `peers` below, so filling a new one -- or repointing an
+-- existing one at `peers` -- means giving the atom that reads it a True arm
+-- there. Nothing warns if you do not; CR 613.8a's cheap arm in projectDeciding
+-- would just start skipping real dependencies.
 viewOfCharacteristics :: Count.ViewOf -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Maybe PlayerId.PlayerId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> GameState.GameState -> Filter.View
 viewOfCharacteristics peers oid pc controller counters gs =
   Filter.MkView
@@ -721,32 +702,23 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 508.1b: the SAME map's last arm, followed to the attacked battle's
       -- own view through `peers`, whose holders IsAttackingBattle reads.
       --
-      -- Battlefield membership guards the read the way Defender.playerOf's battle
-      -- arm does: CR 506.4 stops a departed battle being attacked while CR 506.4c
-      -- keeps the creature attacking, so the honest answer there is Nothing rather
-      -- than a battle.
-      --
+      -- Battlefield membership guards the read: CR 506.4 stops a departed
+      -- battle being attacked while CR 506.4c keeps the creature attacking.
       -- That GUARD is a regression fence: CR 400.7 already leaves a departed
       -- battle no designation to read (Parun.BattleSpec).
       --
-      -- The view is the one the CARD TYPE conjunct below already reads through
-      -- `peers`, at this caller's depth, so its holders re-enter nothing further.
-      --
-      -- The other conjuncts are rule 506.4's battle clauses, arm for arm with the
-      -- planeswalker field above: the PROTECTOR, which CR 310.9d makes the
-      -- defending player while a battle is attacked, compared against the seat
-      -- recorded as this creature joined combat (attackedProtectorHeld), and the
-      -- CARD TYPE through `peers`, since CR 310.9g keeps the designation when a
-      -- permanent stops being a battle. The type conjunct is a regression fence:
-      -- Combat.attackingNothing answers ahead of it on the "CR 506.4 a battle that
-      -- stops being a battle" pair, and dropping it leaves the suite's CR 506.4
-      -- scenarios green.
+      -- The other conjuncts are rule 506.4's battle clauses, as in the
+      -- planeswalker field above: the PROTECTOR, compared against the seat
+      -- recorded as this creature joined combat (attackedProtectorHeld, CR
+      -- 310.9d), and the CARD TYPE, since CR 310.9g keeps the designation when
+      -- a permanent stops being a battle. The type conjunct is a regression
+      -- fence: Combat.attackingNothing answers ahead of it, and dropping it
+      -- leaves the suite's CR 506.4 scenarios green.
       --
       -- The CONTROLLER clause is attackedControllerHeld, and it and the
-      -- PROTECTOR conjunct answer only mid-resolution, as in the planeswalker
-      -- field above: data/scenarios/battle's "steals mid-resolution" and
-      -- "protector changes mid-combat" pairs. The CR 506.4e arms of both fields
-      -- ask it unobserved. Combat.attackingNothing leads, as it does above.
+      -- PROTECTOR conjunct answer only mid-resolution: data/scenarios/battle's
+      -- "steals mid-resolution" and "protector changes mid-combat" pairs. The
+      -- CR 506.4e arms of both fields ask it unobserved.
       Filter.attackingBattle = case Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs))) of
         Just target@(AttackTarget.OfBattle battle)
           | Set.notMember oid (Combat.attackingNothing (TurnRegisters.combat (GameState.turn gs))),
@@ -888,17 +860,16 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 114.5, read off Object.source for the two lines above's reason. False
       -- for an id naming nothing, and for every object that is not an emblem.
       Filter.emblem = Game.isEmblem oid gs,
-      -- CR 113.7: the source's view, through `peers` at this caller's depth while
-      -- it exists (attachedViews' reason) and through CR 113.7a's last known
-      -- information once it has left -- Green Slime countering the ability of an
-      -- artifact sacrificed to activate it still reads "from an artifact source".
-      -- Nothing for anything that is not an ability on the stack. Lazy, so a
-      -- Filter that never names the atom pays nothing.
+      -- CR 113.7: the source's view, through `peers` while it exists and
+      -- through CR 113.7a's last known information once it has left -- Green
+      -- Slime countering the ability of an artifact sacrificed to activate it
+      -- still reads "from an artifact source". Nothing for anything that is not
+      -- an ability on the stack.
       --
-      -- A departed source answers IsInZone from the zone it last existed in,
-      -- which the record keeps: CR 109.2's "an artifact" is a permanent, so
-      -- Kurkesh, Onakke Ancient sees the Mind Stone sacrificed to pay for its
-      -- own draw and not the card Soul of New Phyrexia exiles from a graveyard.
+      -- A departed source answers IsInZone from the zone it last existed in: CR
+      -- 109.2's "an artifact" is a permanent, so Kurkesh, Onakke Ancient sees
+      -- the Mind Stone sacrificed to pay for its own draw and not the card Soul
+      -- of New Phyrexia exiles from a graveyard.
       Filter.abilitySource = Game.abilitySourceOf oid gs >>= Count.orLastZoned peers gs,
       Filter.tapped = Game.isTapped oid gs,
       -- CR 110.5's other status, and CR 708.4's face-down SPELL, off
@@ -908,13 +879,10 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- Tin Street Gossip scenarios in data/scenarios.
       Filter.faceDown = maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs),
       -- CR 708.12's "ignoring any continuous effects", and the only site that
-      -- fills the field: the card representing this object, read off
-      -- Game.faceUpFaceOf so that CR 708.2a's substitution in Game.faceOf does not
-      -- reach it. Nothing where no card is behind the object -- a token (CR 108.2b),
-      -- an ability on the stack -- and Filter.RepresentedByCard is False there.
-      --
-      -- NOT scoped to the battlefield: CR 708.12's read is of a card, which an
-      -- object in any zone either has or has not.
+      -- fills the field: the card representing this object, in any zone, read
+      -- off Game.faceUpFaceOf so that CR 708.2a's substitution in Game.faceOf
+      -- does not reach it. Nothing where no card is behind the object -- a
+      -- token (CR 108.2b), an ability on the stack.
       Filter.representedCard = fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}) (Monad.guard (Game.isCardObject oid gs) *> Game.faceUpFaceOf oid gs),
       -- CR 406.3's rider, and the only site that fills the field. NO zone
       -- conjunct beside it, unlike the line above: Object.exiledFaceDown is
@@ -1009,18 +977,15 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.manaSpent = maybe (Mana.MkMana []) Object.manaSpent (Game.lookupObject oid gs),
       -- CR 107.3 / 601.2h off the record the payment wrote beside it.
       Filter.manaSpentOnX = Maybe.fromMaybe (Mana.MkMana []) (Game.lookupObject oid gs >>= Object.manaSpentOnX),
-      -- CR 602.1 / 605.1a off the PROJECTION like `keywords`: abilities are
-      -- characteristics (CR 109.3) written by layer 6. The whole list the object
-      -- HAS, not the list it can activate here. LAZY -- see the field's own comment
-      -- in Parun.Engine.Filter.
+      -- CR 602.1 / 605.1a off the PROJECTION, since layer 6 writes abilities.
+      -- The whole list the object HAS, not the list it can activate here. LAZY
+      -- -- see the field's own comment in Parun.Engine.Filter.
       --
-      -- CR 305.6's intrinsic ability is a disjunct here and not a member of that
-      -- list, because Count.abilitiesOf mints rule 702's abilities (and CR
-      -- 804.2's) and not rule 305's: what it folds is PC.activatedAbilities plus
-      -- the keyword map, and no layer writes "{T}: Add {R}" onto a Mountain. Read off the
-      -- PROJECTION, so a land that lost its basic land type in layer 4 has lost
-      -- the ability with it (CR 305.7) and one that lost all its abilities in
-      -- layer 6 has too (CR 613.1f).
+      -- CR 305.6's intrinsic ability is a disjunct here because
+      -- Count.abilitiesOf does not mint rule 305's abilities and no layer
+      -- writes "{T}: Add {R}" onto a Mountain. Read off the PROJECTION, so a
+      -- land that lost its basic land type (CR 305.7) or all its abilities (CR
+      -- 613.1f) has lost this one too.
       Filter.activatedAbilityCosts = ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicManaOf pc)) (abilitiesFromCharacteristics peers pc oid gs),
       -- CR 113.1a off the PROJECTION, `activatedAbilityCosts` above among its
       -- disjuncts: a layer-6 grant or wipe moves it (CR 613.1f), and a face-down
@@ -1057,17 +1022,15 @@ attackedControllerHeld attacker target gs =
 
 -- CR 506.4's protector clause, asked live: is the battle this attacker's
 -- announcement names still protected by the player recorded for the attack
--- (Parun.Types.Combat's attackedUnder, CR 310.9d's seat, for a battle
--- announcement and attackedProtectedBy for a planeswalker one)?
--- Parun.Engine.Combat.noteAttackingNothing asks the same at CR 117.5's moments.
--- Where nothing was recorded, a battle announcement -- a combat record built by
--- hand -- falls back on membership in Defender.defendingPlayers, which CR
--- 802.2's several defending players make only an approximation, and a
--- planeswalker one, whose permanent need be no battle, answers True.
+-- (Parun.Types.Combat's attackedUnder for a battle announcement,
+-- attackedProtectedBy for a planeswalker one)? Where nothing was recorded, a
+-- battle announcement -- a combat record built by hand -- falls back on
+-- membership in Defender.defendingPlayers, only an approximation under CR
+-- 802.2, and a planeswalker one, whose permanent need be no battle, answers
+-- True.
 --
 -- data/scenarios/planeswalker-combat's "a Siege whose protector changes" pair
--- proves the planeswalker arm, Synthetic Shifting Allegiance looking for its
--- attackers inside the resolution that moved the protector.
+-- proves the planeswalker arm.
 attackedProtectorHeld :: ObjectId.ObjectId -> AttackTarget.AttackTarget -> GameState.GameState -> Bool
 attackedProtectorHeld attacker target gs =
   let c = TurnRegisters.combat (GameState.turn gs)
@@ -1103,13 +1066,11 @@ modesChosenOf oid pc controller gs = case Game.lookupObject oid gs of
   _ -> Nothing
 
 -- CR 707.2 / 613.1a: an object's layer-1 (copy) result -- its stamped copy
--- snapshot when it has one, the printed base otherwise. Base-or-snapshot only, so
--- counters, pumps, control and ability grants are never part of a copiable value.
--- Not a recursion: a copy of a copy stored resolved values when it was stamped.
+-- snapshot when it has one, the printed base otherwise. Counters, pumps,
+-- control and ability grants are never part of a copiable value.
 --
 -- CR 731.2a's merge arrives on the SAME arm as a copy: the two share layer 1a
--- (CR 613.2a), and whichever stamped LAST is what CR 613.7 leaves. So no reader
--- has to know that a merged permanent is one.
+-- (CR 613.2a), and whichever stamped LAST is what CR 613.7 leaves.
 copiableCharacteristics :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 copiableCharacteristics oid gs =
   let rebuilt owed face =
@@ -1123,27 +1084,24 @@ copiableCharacteristics oid gs =
         Snapshot snapshot
           | hidesCharacteristics oid gs -> noCharacteristics
           | otherwise -> snapshot
-        -- CR 709.5's last sentence puts a copy of a Room on this arm rather than the
-        -- one above, copiableSnapshotOf below answering Nothing for it: the rule copies
+        -- CR 709.5's last sentence puts a copy of a Room here,
+        -- copiableSnapshotOf below answering Nothing for it: the rule copies
         -- the shared type line's two static abilities and which half each
         -- characteristic is in, not the subtraction they produced on the copied
-        -- permanent, and the designations those abilities read are CR 709.5c's, which
-        -- belong to this object. So the copiable values are rebuilt from the copied
-        -- card's halves against THIS object's doors, which is what baseCharacteristics
-        -- does with Game.halvesOf underneath it.
+        -- permanent. So the copiable values are rebuilt from the copied card's
+        -- halves against THIS object's doors (CR 709.5c).
         --
-        -- The stamp's CR 707.9 exceptions are copiable values too (CR 707.9a /
-        -- 707.9b), and so are the abilities a merge grafted onto it (CR 702.140e), so
-        -- both are re-applied over that rebuild rather than lost with the snapshot it
-        -- went around. data/scenarios/room's "CR 707.9a a copy of a Room keeps the
-        -- changeling its copy effect gave it" and
+        -- The stamp's CR 707.9 exceptions (CR 707.9a / 707.9b) and the
+        -- abilities a merge grafted onto it (CR 702.140e) are copiable values
+        -- too, so both are re-applied over that rebuild. data/scenarios/room's
+        -- "CR 707.9a a copy of a Room keeps the changeling its copy effect gave
+        -- it" and
         -- data/scenarios/mutate/cr-702-140e-mutating-under-an-animated-room-keeps-the-abilities-from-under-it-cr.json
         -- prove them.
         --
-        -- The stamp owed is the one copiableSnapshotOf went around for its halves
-        -- (Rebuilt), and none when it answered Nothing for having no stamp or for
-        -- being face down, since CR 708.2's listed characteristics replace them with
-        -- the rest.
+        -- The stamp owed is the one copiableSnapshotOf went around for its
+        -- halves (Rebuilt), and none for an object with no stamp or face down,
+        -- since CR 708.2's listed characteristics replace the exceptions too.
         Rebuilt owed face -> rebuilt (Just owed) face
         Printed face -> rebuilt Nothing face
 
@@ -1165,26 +1123,22 @@ withCopyExceptions this own exceptions pc
 -- CR 707.9b: the exceptions of ONE copy effect that can apply to these copied
 -- values, each judged against the card types the copy has once every exception
 -- of the effect has applied, whatever their order. Run once, as the copy effect
--- applies: the list withCopyExceptions records is already pruned, and a rebuild
--- re-applies it as it stands.
+-- applies: the list withCopyExceptions records is already pruned.
 --
 -- An added or set subtype correlating with none of those types is dropped (CR
--- 205.3d): Glasspool Mimic's ruling (2020-09-25), "it won't be a Shapeshifter
--- Rogue, even if it becomes a creature later".
+-- 205.3d; Glasspool Mimic's ruling, 2020-09-25).
 --
 -- A stated power and toughness is dropped when the copy is no creature and what
--- it copied no Vehicle: "a copy effect can't set the power and toughness of a
--- permanent if being a creature isn't part of that permanent's copiable
--- characteristics" (Mindlink Mech's ruling, 2022-02-18, which excepts a copied
--- Vehicle; Quicksilver Gargantuan's, 2011-01-01). The Vehicle type the effect
--- itself adds does not count, by the same ruling. CR 208.5's 0 then stands if
--- the copy becomes a creature. An ability granted instead of numbers (Colossal
--- Clone Master, CR 707.9a) stays.
+-- it copied no Vehicle (Mindlink Mech's ruling, 2022-02-18; Quicksilver
+-- Gargantuan's, 2011-01-01); a Vehicle type the effect itself adds does not
+-- count. CR 208.5's 0 then stands if the copy becomes a creature. An ability
+-- granted instead of numbers (Colossal Clone Master, CR 707.9a) stays.
 --
--- data/scenarios/'s mindlink-mech-crewed-by-an-animated-mutavault-is-a-0-0-and-dies
--- and mirrorhall-mimic-copying-an-animated-treetop-village-is-no-spirit prove
--- the two, and mirrorhall-mimic-copying-an-animated-room-is-no-spirit the
--- recorded list.
+-- data/scenarios/'s
+-- mindlink-mech-crewed-by-an-animated-mutavault-is-a-0-0-and-dies and
+-- mirrorhall-mimic-copying-an-animated-treetop-village-is-no-spirit prove the
+-- two, and mirrorhall-mimic-copying-an-animated-room-is-no-spirit the recorded
+-- list.
 applicableCopyExceptions :: PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 applicableCopyExceptions copied exceptions =
   let types = Foldable.foldl' typesAfter (PC.cardTypes copied) exceptions
@@ -1220,17 +1174,15 @@ exceptedCardTypes mode stated current = case mode of
   ChangeMode.Replace -> Set.union stated (Set.filter retainedThroughCardTypeSet current)
 
 -- CR 707.9: an exception with the copy effect's context answered, so it means
--- the same thing re-applied later with none. GainThisAbility becomes the ability
--- it pointed at (CR 707.9a), DontCopy the value it retained (CR 707.9c),
--- supertypes as a clear and a re-add, and an Own power and toughness the numbers
--- it read (CR 707.9b); each drops where applyCopyException's own arm does
--- nothing. One arm per constructor, applyCopyException's reason: a new one that
--- reads the context has to be decided here.
+-- the same thing re-applied later with none. GainThisAbility becomes the
+-- ability it pointed at (CR 707.9a), DontCopy the value it retained (CR
+-- 707.9c), supertypes as a clear and a re-add, and an Own power and toughness
+-- the numbers it read (CR 707.9b); each drops where applyCopyException's own
+-- arm does nothing.
 --
 -- Those three arms are a regression fence: only a rebuild of a Room's copied
--- halves (copiableCharacteristics) re-applies a settled list, which Vesuvan
--- Doppelganger, Unstable Shapeshifter and Hulking Metamorph reach by copying an
--- animated Room, and no test builds that board.
+-- halves (copiableCharacteristics) re-applies a settled list, which these
+-- exceptions reach by copying an animated Room, and no test builds that board.
 settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 settleCopyException this own exception = case exception of
   CopyException.GainThisAbility -> foldMap (pure . CopyException.GainAbility) (this >>= thisAbility)
@@ -1389,19 +1341,13 @@ applyCopyException this own snapshot exception = case exception of
   -- than layer 7b. It REPLACES the copied one:
   -- docs/decisions/whether-a-copy-exception-granting-a-power-and-toughness-ability-strips-the-copied-one.md.
   -- The copied boxes stay, since CR 707.9a adds an ability and states no
-  -- number. The scenarios
-  -- colossal-clone-master-copying-tarmogoyf-counts-differently-named-lands and
-  -- colossal-clone-master-s-power-and-toughness-ability-applies-before-godhead-of-awe-s
-  -- prove it.
+  -- number. The colossal-clone-master-* scenarios prove it.
   CopyException.SetPowerToughness (CopyPowerToughness.Defined defined) ->
     snapshot {PC.characteristicPT = Just defined}
   -- CR 707.9b with the subject's own copiable numbers, which on the CR 707.5
   -- entry road are its printed ones, or its inset frame's when cast prototyped
-  -- (CR 719.3b, withPrototype): Hulking Metamorph's ruling, "use the appropriate
-  -- printed power and toughness (either 7/7 or 3/3)". CR 707.9d's strip is the
-  -- Numbers arm's. The scenarios
-  -- hulking-metamorph-cast-prototyped-enters-as-a-3-3-artifact-copy and
-  -- hulking-metamorph-cast-normally-enters-as-a-7-7-artifact-copy prove it, and
+  -- (CR 719.3b, withPrototype; Hulking Metamorph's ruling). CR 707.9d's strip
+  -- is the Numbers arm's. The hulking-metamorph-cast-* scenarios prove it, and
   -- a-clone-of-a-prototyped-hulking-metamorph-copy-is-a-3-3-artifact-too that a
   -- copy of the copy keeps the numbers (CR 707.9b).
   --
@@ -1419,19 +1365,17 @@ applyCopyException this own snapshot exception = case exception of
           PC.baseToughness = PC.toughness mine,
           PC.characteristicPT = Nothing
         }
-  -- CR 707.9a: the gained abilities become part of the copiable values "along
-  -- with any other abilities that were copied", so this ADDS rather than sets.
-  -- unionWith (+) and not a plain union, Replacement.applyEntryOption's reason:
-  -- an instance gained here is a second instance on a copy that already had the
-  -- keyword, and CR 702.105b makes each instance of dethrone trigger separately.
+  -- CR 707.9a: the gained abilities join those copied, so this ADDS rather than
+  -- sets. unionWith (+) and not a plain union: an instance gained here is a
+  -- second instance on a copy that already had the keyword, and CR 702.105b
+  -- makes each instance of dethrone trigger separately.
   --
-  -- Nothing else moves. CR 604.3a(2) makes an ability acquired through a copy
-  -- effect characteristic-defining, and writing it here is what delivers that:
-  -- Projection's layer-4 seed reads these keywords, so an excepted changeling
-  -- reaches applySubtypeDefining (CR 613.3, CR 702.73a) rather than being
-  -- granted in timestamp order. No companion strip either, unlike the arm above
-  -- -- CR 707.9d applies to an exception that provides VALUES for a
-  -- characteristic, and gaining an ability provides none.
+  -- CR 604.3a(2) makes an ability acquired through a copy effect
+  -- characteristic-defining, and writing it here delivers that: Projection's
+  -- layer-4 seed reads these keywords, so an excepted changeling reaches
+  -- applySubtypeDefining (CR 613.3, CR 702.73a) rather than being granted in
+  -- timestamp order. No CR 707.9d strip: gaining an ability provides no VALUES
+  -- for a characteristic.
   CopyException.GainKeywords keywords ->
     snapshot {PC.keywords = Map.unionWith (+) (PC.keywords snapshot) (Map.fromSet (const 1) keywords)}
   -- CR 707.9b: the lost keywords leave the copiable values, so the token enters
@@ -1440,27 +1384,20 @@ applyCopyException this own snapshot exception = case exception of
   CopyException.LoseKeywords keywords ->
     Foldable.foldl' (\pc lost -> keepingKeywords (Keyword.leftAfterLosing lost) pc) snapshot keywords
   -- CR 707.9a over a whole ability rather than a keyword: "this ability" is
-  -- appended to the copied ones for the arm above's reason.
+  -- appended to the copied ones.
   --
-  -- WHICH LIST is CR 113.3's classification of the carrier and never a question
-  -- about which ability it is, so the closed half stays closed: a triggered
-  -- carrier (Unstable Shapeshifter) joins triggeredAbilities and an activated one
-  -- (Dimir Doppelganger) activatedAbilities. Every other arm appends nothing --
-  -- a spell, an emblem and CR 726.2's sourceless trigger have no ability to point
-  -- at, and neither does the CR 707.5 entry road's Nothing.
+  -- WHICH LIST is CR 113.3's classification of the carrier, never which ability
+  -- it is. Every other arm appends nothing: a spell, an emblem and CR 726.2's
+  -- sourceless trigger have no ability to point at, and neither does the CR
+  -- 707.5 entry road's Nothing.
   --
-  -- The ability written here still CONTAINS this exception, which is what makes
-  -- the reference self-renewing: the copy's own instance is what resolves next,
-  -- and it points at itself again. data/scenarios/copy's "CR 707.9a Unstable
-  -- Shapeshifter keeps the ability that copied it and copies a second entering
-  -- creature; a Clone copying the same Piker never had the ability and stays a
-  -- 2/1" and "Dimir Doppelganger's activated ability survives the copy it
-  -- makes" prove it, one road each.
+  -- The ability written here still CONTAINS this exception, which makes the
+  -- reference self-renewing: the copy's own instance is what resolves next, and
+  -- it points at itself again. data/scenarios/copy's Unstable Shapeshifter ("CR
+  -- 707.9a") and Dimir Doppelganger scenarios prove it, one road each.
   --
-  -- CR 604.3a is silent here and that is right: it makes a copy-acquired STATIC
-  -- ability characteristic-defining, and neither a triggered nor an activated
-  -- ability is static or defines a characteristic. CR 707.9d's strip is silent
-  -- for the GainKeywords arm's reason -- an ability provides no values.
+  -- Neither a triggered nor an activated ability is static, so CR 604.3a makes
+  -- nothing here characteristic-defining.
   CopyException.GainThisAbility -> case this of
     Just (Source.OfTrigger triggered) ->
       snapshot {PC.triggeredAbilities = PC.triggeredAbilities snapshot <> [TriggeredAbilitySource.ability triggered]}
@@ -1506,15 +1443,9 @@ applyCopyException this own snapshot exception = case exception of
     GrantedAbility.SelfSpendManaAsThough clause ->
       snapshot {PC.grantedSpendManaAsThough = PC.grantedSpendManaAsThough snapshot <> [clause]}
   -- CR 707.9b / 205.1b: "in addition to its other types", so a UNION over the
-  -- copied type line rather than the replacement CR 205.1a's own sentence would
-  -- make. Phyrexian Metamorph copying a Goblin Piker is an artifact creature.
-  --
-  -- Nothing else moves, and CR 707.9d is why: its strip "does not apply to copy
-  -- effects with exceptions that state the object is a certain card type,
-  -- supertype, and/or subtype 'in addition to its other types'", so unlike the
+  -- copied type line. CR 707.9d's strip excludes that wording, so unlike the
   -- SetPowerToughness arm above this one leaves the copied
-  -- characteristic-defining ability in place. A Metamorph copying a Tarmogoyf
-  -- is an artifact and still recomputes its P/T off the graveyards --
+  -- characteristic-defining ability in place:
   -- data/scenarios/copy/clone-gargantuan-and-metamorph-copy-a-tarmogoyf-each-by-its-own-exception.json
   -- proves it.
   --
@@ -1560,11 +1491,9 @@ applyCopyException this own snapshot exception = case exception of
   -- CR 707.9b / 205.1a's set: every copied subtype of the clause's own families
   -- goes and the clause's come in, so a Food is no Treasure
   -- (shelob-child-of-ungoliant-s-copy-of-goldhound-is-a-food-and-no-treasure).
-  -- Whichever subtypes it states, CR 707.9d strips the abilities that would
-  -- define them: changeling (CR 702.73a), which
-  -- dino-dna-copies-drop-the-copied-land-type-and-changeling and, over a Food,
-  -- cr-707-9d-urza-s-copy-of-shelob-s-food-from-a-changeling-is-only-a-food-soldier
-  -- prove, and a characteristic-defining static ability, which
+  -- CR 707.9d strips the abilities that would define them: changeling (CR
+  -- 702.73a), which dino-dna-copies-drop-the-copied-land-type-and-changeling
+  -- proves, and a characteristic-defining static ability, which
   -- the-scarab-god-s-copies-of-stonework-packbeast-and-mistform-ultimus-are-only-zombies
   -- proves.
   CopyException.SetSubtypes subtypes ->
@@ -1577,21 +1506,16 @@ applyCopyException this own snapshot exception = case exception of
               { PC.keywords = Map.delete Keyword.Type.Changeling (PC.keywords set),
                 PC.staticAbilities = filter (Set.null . definedSubtypes) (PC.staticAbilities set)
               }
-  -- CR 707.9b over CR 205.4a's part of the type line: "except it isn't legendary"
-  -- (Multiversal Recruitment), so a DIFFERENCE rather than an empty set -- the
-  -- clause names one supertype and a copy of a snow legendary permanent is still
-  -- snow.
+  -- CR 707.9b over CR 205.4a's part of the type line: "except it isn't
+  -- legendary", so a DIFFERENCE rather than an empty set: a copy of a snow
+  -- legendary permanent is still snow.
   --
-  -- Into the snapshot for the arms above's reason, which is what makes the
-  -- excepted value survive a second copy (CR 707.2 / 707.9b):
-  -- data/scenarios/copy's "Multiversal Recruitment's token copy is not
-  -- legendary, and neither is a copy of it (CR 707.9b)" is what proves it,
-  -- since a CR 613 layer-4 write over the token would be left behind there and
-  -- CR 704.5j would take one of the two legends.
+  -- Into the snapshot, so the excepted value survives a second copy (CR 707.2 /
+  -- 707.9b): data/scenarios/copy's "Multiversal Recruitment's token copy is not
+  -- legendary, and neither is a copy of it (CR 707.9b)" proves it.
   --
-  -- Nothing else moves. CR 707.9d's strip would drop a characteristic-defining
-  -- ability that defines the excepted characteristic, and none defines a
-  -- supertype (Parun.Types.CopyException's arm).
+  -- No characteristic-defining ability defines a supertype, so CR 707.9d strips
+  -- nothing.
   CopyException.RemoveSupertypes supertypes ->
     snapshot {PC.supertypes = Set.difference (PC.supertypes snapshot) supertypes}
   -- CR 707.9b over CR 201.1's name: "except its name is Sakashima the Impostor",
@@ -1613,13 +1537,10 @@ applyCopyException this own snapshot exception = case exception of
   -- is a UNION over PC.strippedColors, since CR 707.9d strips the colour
   -- indicator and colour-defining ability either way: its carve-out names only
   -- card type, supertype and subtype "in addition to its other types". The
-  -- result is copiable (CR 707.9b), so it is a later strip's starting point
-  -- (the eternalized-token scenario beside the ones below proves it).
+  -- result is copiable (CR 707.9b), so it is a later strip's starting point.
   -- Devoid (CR 702.114a) and PC.characteristicColors are what
   -- Projection.applyColorDefining would read off the snapshot at layer 5.
-  -- data/scenarios/the-jolly-balloon-man-copy-of-a-devoid-creature-is-red-and-black.json
-  -- proves the devoid strip, and the scenarios beside it the indicator's
-  -- (Hook-Haunt Drifter) and the "is all colors" ability's (Transguild Courier).
+  -- data/scenarios/the-jolly-balloon-man-copy-of-* proves each strip.
   CopyException.SetColors mode colors ->
     let set = case mode of
           ChangeMode.Replace -> colors
@@ -1639,33 +1560,25 @@ applyCopyException this own snapshot exception = case exception of
   CopyException.NoManaCost ->
     snapshot {PC.manaCost = Nothing, PC.manaValue = Just 0}
   -- CR 707.9c over CR 105.2: "it doesn't copy that creature's color" (Vesuvan
-  -- Doppelganger), so the copy RETAINS its own colours where SetColors above
-  -- states new ones. `own` is the subject's copiable values read off the
-  -- pre-effect board, which on the CR 707.5 entry road is its printed card and
-  -- on CR 707.4's road whatever a previous copy effect left -- and since that
-  -- previous copy took this same exception, a Doppelganger that has copied
-  -- before is still its printed blue.
+  -- Doppelganger), so the copy RETAINS its own colours. `own` is the subject's
+  -- copiable values read off the pre-effect board: its printed card on the CR
+  -- 707.5 entry road, whatever a previous copy effect left on CR 707.4's.
   --
-  -- The keyword strip is CR 707.9d's: the colour-defining ability is not copied
-  -- either, so devoid (CR 702.114a) and PC.characteristicColors go, which
-  -- Projection.applyColorDefining would read at layer 5. The retained colours
-  -- are copiable (CR 707.9b), so a later strip starts from them:
+  -- CR 707.9d strips the colour-defining ability too, so devoid (CR 702.114a)
+  -- and PC.characteristicColors go. The retained colours are copiable (CR
+  -- 707.9b), so a later strip starts from them:
   -- data/scenarios/the-jolly-balloon-man-copy-of-a-vesuvan-doppelganger-keeps-its-blue.json
-  -- proves it.
-  --
-  -- The strip is a regression fence: no devoid creature is a Doppelganger
-  -- target any test builds.
+  -- proves it. The strip is a regression fence: no devoid creature is a
+  -- Doppelganger target any test builds.
   --
   -- Nothing for `own` is the CR 707.1 token mint, with no earlier object to
   -- retain a value from. No printed card reaches it.
   --
-  -- Supertypes (Bombardment's ruling) are retained whole for CR 205.4b's
-  -- reason: they are independent of the card types the copy changes. No
-  -- characteristic-defining ability defines one, so CR 707.9d strips nothing.
+  -- Supertypes are retained whole, being independent of the card types the copy
+  -- changes (CR 205.4b; Bombardment's ruling):
   -- data/scenarios/bombardment-keeps-a-legendary-card-legendary.json proves it.
-  --
-  -- Names likewise (Sakashima the Impostor Avatar): no parun
-  -- characteristic-defining ability defines one.
+  -- Names likewise (Sakashima the Impostor Avatar). No characteristic-defining
+  -- ability defines either, so CR 707.9d strips nothing.
   CopyException.DontCopy retained -> case own of
     Nothing -> snapshot
     Just mine -> case retained of
@@ -1680,25 +1593,16 @@ applyCopyException this own snapshot exception = case exception of
             PC.characteristicColors = Nothing
           }
 
--- CR 613.2a / 613.2b: an object's LAYER 1a value -- `copiableCharacteristics`
--- above with layer 1b's face-down substitution not yet applied. CR 708.8 names
--- the same value from the other side: it is what a permanent's copiable values
--- revert to when it turns face up.
+-- CR 613.2a / 613.2b / 708.8: an object's LAYER 1a value --
+-- `copiableCharacteristics` above with layer 1b's face-down substitution not
+-- yet applied. Its one use is a merge, which would otherwise freeze CR 708.2a's
+-- nameless 2/2 into the stamp.
 --
--- Its one use is a merge, which folds what layer 1a left each side (CR 613.2a).
--- Read through `copiableCharacteristics` instead, a merge onto a face-down
--- permanent would freeze CR 708.2a's nameless 2/2 into the stamp.
---
--- Written as a COUNTERFACTUAL BOARD rather than as a second seed, which is
--- Parun.Engine.Game.faceUpFaceOf's own posture one module over: the question is
--- "what would this object's layer-1a value be if it were face up", and each of
--- the three forks that answers it -- `copiableSnapshotOf` below, and
--- Game.faceOf and Game.namesOf under `baseCharacteristics` -- reads
--- Object.facing off the board rather than taking it as an argument. One map
--- insert, on the merge road only.
---
--- No CR 613.7f timestamp rides the rewrite, and none should: nothing here turns
--- anything over, and the board is thrown away with the read.
+-- Written as a COUNTERFACTUAL BOARD rather than as a second seed, because each
+-- fork that answers it -- `copiableSnapshotOf` below, and Game.faceOf and
+-- Game.namesOf under `baseCharacteristics` -- reads Object.facing off the
+-- board. No CR 613.7f timestamp rides the rewrite: nothing here turns anything
+-- over, and the board is thrown away with the read.
 copiableCharacteristicsFaceUp :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 copiableCharacteristicsFaceUp oid gs =
   copiableCharacteristics
@@ -1706,19 +1610,12 @@ copiableCharacteristicsFaceUp oid gs =
     gs {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.FaceUp}) oid (GameState.objects gs)}
 
 -- CR 731.2h: `copiableCharacteristicsFaceUp` above asked of a side that is
--- FLIPPED -- "that component's alternative characteristics are used instead of
--- its normal characteristics if the merged permanent is flipped". Equal to the
--- face-up read for a side that is not a flip card, Game.resolveFaceFor's flipped
--- arm needing a Card.flippedFace to fire, so Parun.Engine.Event.Merge.merge asks it of
--- BOTH sides and the rule's "if a merged permanent contains a flip card" falls
--- out rather than being tested.
+-- FLIPPED. Equal to the face-up read for a side that is not a flip card, so
+-- Parun.Engine.Event.Merge.merge asks it of BOTH sides without testing for one.
 --
--- The same COUNTERFACTUAL BOARD the neighbour above is written as, and stacked
--- on it: CR 110.5 makes flipped and face-down two of one rule's status
--- categories, and the question here is what layer 1a would say of this side with
--- both of them settled the way the merge needs. On a side that is already a
--- MERGED permanent the counterfactual reaches `stampedSnapshotOf` below instead,
--- which answers with the flipped reading that merge stamped -- so a merge onto a
+-- The same COUNTERFACTUAL BOARD, stacked on that one (CR 110.5). On a side that
+-- is already a MERGED permanent it reaches `stampedSnapshotOf` below instead,
+-- which answers with the flipped reading that merge stamped, so a merge onto a
 -- merged permanent carries the older merge's flip component forward.
 copiableCharacteristicsFlipped :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 copiableCharacteristicsFlipped oid gs =
@@ -1798,34 +1695,23 @@ lockedHalvesOf oid gs = Maybe.fromMaybe Set.empty $ do
   Monad.guard (Object.zone obj == Zone.Battlefield)
   Card.lockedPositions (Object.unlockedHalves obj) <$> Game.halvesOf oid gs
 
--- CR 707.3's raw stamp: what Parun.Engine.Resolve and Parun.Engine.Event.Core wrote to
--- Binding.copyOf, or a conjured duplicate carries (Game.copyStampOf), before
--- rule 709.5's question is asked of it. The projection's ONE read of that
--- binding, and only copiableSnapshotOf and Game.derivesFromCopiedHalves
--- above call it; Parun.Engine.Game.copiableOf makes the other read in the
--- engine, off the object it already holds.
+-- CR 707.3's raw stamp: what was written to Binding.copyOf, or a conjured
+-- duplicate carries (Game.copyStampOf), before rule 709.5's question is asked
+-- of it.
 --
 -- LAYER 1a IS NOT THE BINDING ALONE. A copy effect that stated a duration is
--- stored rather than stamped (Parun.Types.ActiveCopy), so the object is read as
--- Game.lookupLayerOne leaves it, a stored row laid over its binding. Here rather than in any one reader, for the
--- reason copiableSnapshotOf above gives: a per-reader fork is what that accessor
--- exists to prevent.
+-- stored rather than stamped (Parun.Types.ActiveCopy), so `object` must be as
+-- Game.lookupLayerOne leaves it, a stored row laid over its binding.
 --
 -- CR 731.2h is the one fork: a FLIPPED merged permanent reads the flipped
--- reading its merge nested in the stamp (PC.flipped), so each flip component
--- contributes its alternative characteristics. CR 110.5a keeps status out of the
--- characteristics, which is why this is a choice between two stamped readings
--- rather than a CR 613 layer -- Parun.Types.Object.flipped says the same of the
--- unmerged road, where Game.resolveFaceFor makes the substitution at the face
--- seam a merged permanent's stamp goes around. CR 731.2i needs no fork here:
+-- reading its merge nested in the stamp (PC.flipped). CR 110.5a keeps status
+-- out of the characteristics, which is why this is a choice between two stamped
+-- readings rather than a CR 613 layer. CR 731.2i needs no fork here:
 -- Game.turnFaceOver swaps the turned reading into Binding.copyOf itself.
 --
--- CR 707.3 is the same fork for a COPY of a flip card: a flipped permanent reads
--- the alternative reading its copy stamp carries, and one whose
--- stamp carries none -- CR 110.5c's flipped permanent that became a copy of
--- Runeclaw Bear -- keeps its status to no effect.
---
--- `object` is as Game.lookupLayerOne leaves it.
+-- CR 707.3 is the same fork for a COPY of a flip card: a flipped permanent
+-- whose stamp carries no alternative reading keeps its status to no effect (CR
+-- 110.5c).
 stampedSnapshotOf :: Object.Object -> Maybe PC.ProjectedCharacteristics
 stampedSnapshotOf object =
   let stamped = Game.copyStampOf object
@@ -1868,40 +1754,35 @@ faceAsCast spell face =
         swaps -> Rewrite.rewriteCasting (Rewrite.composeWordChanges (fmap (\swap -> (ChangeWord.from swap, ChangeWord.to swap)) swaps)) wiped
 
 -- CR 707.2 / 608.2: the face a spell on the stack announces against and
--- resolves, its spell abilities and type line read off its COPIABLE values
--- rather than the printed card -- so a spell that became a copy of another
--- resolves the copied text, and CR 716.3d's and 721.3d's riders ask whether the
--- COPY is an Adventure or an Omen (Parun.Engine.Resolve.finishSpell). Equal to
--- Game.faceOf for an object copying nothing, whose copiable values are seeded
--- from that same face. data/scenarios/copy's "CR 707.2 a spell that becomes a
--- copy of a Bolt" and "CR 707.2 an Adventure that becomes a copy of a Bolt"
--- prove it.
+-- resolves, its spell abilities and type line read off its COPIABLE values --
+-- so a spell that became a copy of another resolves the copied text, and CR
+-- 716.3d's and 721.3d's riders ask whether the COPY is an Adventure or an Omen
+-- (Parun.Engine.Resolve.finishSpell). data/scenarios/copy's "CR 707.2 a spell
+-- that becomes a copy of a Bolt" and "CR 707.2 an Adventure that becomes a copy
+-- of a Bolt" prove it.
 spellFaceOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 spellFaceOf oid gs =
   let copiable = copiableCharacteristics oid gs
       typeLine = TypeLine.MkTypeLine (PC.supertypes copiable) (PC.cardTypes copiable) (Subtype.inPrintedOrder copiable)
    in fmap (\face -> face {Face.spell = PC.spell copiable, Face.typeLine = typeLine}) (Game.faceOf oid gs)
 
--- CR 707.2 / 113.6: the face an object OFF the battlefield has its abilities read
--- from -- Game.faceOfObject with its copiable values' abilities, keywords and type
--- line (copiableSnapshotOf) laid over it. The ONE read every reader of "which
--- abilities does this card have where it is" takes: Parun.Engine.Projection's zone
--- gatherers and their prefilters, and Parun.Engine.Event.Trigger's zone
--- candidates. So a conjured duplicate of a Clone copying Anger has Anger's
--- abilities in a graveyard, as the projection says it does. The scenarios
--- data/scenarios/conjure/cr-707-2-113-6b-*, -113-6k-* and -702-35a-* (Anger, Bloodghast and Arrogant
--- Wurm) prove the static, the triggered and the keyword-minted side.
+-- CR 707.2 / 113.6: the face an object OFF the battlefield has its abilities
+-- read from -- Game.faceOfObject with its copiable values' abilities, keywords
+-- and type line (copiableSnapshotOf) laid over it. The ONE read every reader of
+-- "which abilities does this card have where it is" takes, so a conjured
+-- duplicate of a Clone copying Anger has Anger's abilities in a graveyard. The
+-- scenarios data/scenarios/conjure/cr-707-2-113-6b-*, -113-6k-* and -702-35a-*
+-- prove the static, the triggered and the keyword-minted side.
 --
--- PROJECTION-FREE, staticAbilitiesOf's reason: the gatherers run while the
--- projection is being built. Only the fields an ability read asks are laid over,
--- the delayed-ability declarations among them (CR 707.2).
+-- PROJECTION-FREE: the gatherers run while the projection is being built. Only
+-- the fields an ability read asks are laid over, the delayed-ability
+-- declarations among them (CR 707.2).
 --
 -- Walked per card in every hand and library on every projection behind
--- Parun.Engine.Projection.mayStateZone, so an object carrying no stamp on a board
--- storing no copy effect skips copiableSnapshotOf's lookups.
+-- Parun.Engine.Projection.mayStateZone, so an object carrying no stamp on a
+-- board storing no copy effect skips copiableSnapshotOf's lookups.
 --
--- Nothing for a card CR 121.8 keeps face down, baseCharacteristics' reason: it
--- has no abilities to read, including a row it states for a hand.
+-- Nothing for a card CR 121.8 keeps face down: it has no abilities to read.
 -- Parun.CastSpec's face-down Progenitus pair proves it.
 abilityFaceOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 abilityFaceOf oid obj gs
@@ -2003,37 +1884,32 @@ mintsPaidStatics isPaid keyword oid gs = case Game.lookupObject oid gs of
   Just obj | Object.castUsing obj == Just keyword -> maybe True isPaid (Object.castInstance obj)
   _ -> True
 
--- CR 613.1f / 113.3d: the static abilities stored layer-6 grants give `oid`
--- (Streetwise Negotiator's backup), each with the timestamp of the grant, oldest
--- first. Stored effects alone, which keeps this PROJECTION-FREE for
--- staticAbilitiesOf's reason: every stored effect's set is CR 611.2c's
--- TheseObjects, fixed as it began, so no layer has to decide who holds one.
+-- CR 613.1f / 113.3d: the static abilities stored layer-6 grants give `oid`,
+-- each with the timestamp of the grant, oldest first. PROJECTION-FREE, because
+-- every stored effect's set is CR 611.2c's TheseObjects, fixed as it began, so
+-- no layer has to decide who holds one.
 --
 -- An ability sticker's static abilities too (CR 123.7), at the sticker's
--- timestamp (CR 613.7k): its set is the object it is on, as fixed as a stored
--- grant's. data/scenarios/sticker's "CR 123.7 Trained Blessed Mind's threshold
--- sticker" proves it.
+-- timestamp (CR 613.7k). data/scenarios/sticker's "CR 123.7 Trained Blessed
+-- Mind's threshold sticker" proves it.
 --
 -- Read off `oid` itself and never off Game.textBoxOn: a granted ability is not
 -- rules text (CR 612.3), so an exchange of text boxes leaves it where it is.
 --
 -- A stored grant of a KEYWORD whose meaning rule 702 states as a static ability
--- (CR 702.161a's living metal) gives that ability too, minted as
--- staticAbilitiesOf mints a printed one, at the grant's timestamp. Its effect
--- then applies in its own layer (CR 613.1d), not in the grant's.
--- data/scenarios/projection's "CR 702.161a living metal granted by a RESOLUTION"
--- proves it. A STATIC ability's grant of such a keyword mints here once CR
--- 400.7b has stored it against the permanent (Parun.Engine.Stack.carryGrants),
--- which stores a keyword granted at a mana cost already priced: The Caldaia's
--- blitz {3} and Henzie "Toolbox" Torre's. A perpetual grant stays unpriced
--- wherever it goes, so it is priced here: on a permanent cast for that
--- keyword's family, as the instance paid, which a copy effect repricing the
--- grant leaves it (CR 702.152b); at the copiable mana cost otherwise. Where
--- another instance took the payment the grant mints nothing (mintsPaidStatics).
--- The scenarios
--- riveteers-provocateur-perpetually-gives-a-creature-card-in-hand-blitz-at-its-own-mana-cost,
--- riveteers-provocateur-s-blitz-stays-paid-when-cytoshape-reprices-it and
--- riveteers-provocateur-s-blitz-beside-henzie-s-draws-once prove the three.
+-- (CR 702.161a's living metal) gives that ability too, at the grant's
+-- timestamp. Its effect then applies in its own layer (CR 613.1d), not in the
+-- grant's. data/scenarios/projection's "CR 702.161a living metal granted by a
+-- RESOLUTION" proves it.
+--
+-- A STATIC ability's grant of such a keyword mints here once CR 400.7b has
+-- stored it against the permanent (Parun.Engine.Stack.carryGrants), at a mana
+-- cost already priced. A perpetual grant stays unpriced, so it is priced here:
+-- on a permanent cast for that keyword's family, as the instance paid, which a
+-- copy effect repricing the grant leaves it (CR 702.152b); at the copiable mana
+-- cost otherwise. Where another instance took the payment the grant mints
+-- nothing (mintsPaidStatics). The riveteers-provocateur-* scenarios prove the
+-- three.
 --
 -- A quoted static ability another static ability grants is gathered by
 -- Parun.Engine.Projection.withStaticGrants.
@@ -2067,20 +1943,12 @@ grantedStaticAbilitiesOf oid gs =
    in List.sortOn fst (Foldable.concatMap grant (StoredEffects.continuousEffects (GameState.stored gs)) <> stickered)
 
 -- CR 116.2: the special actions this object's copiable rules text grants -- its
--- copy snapshot's when it has one, its printed face's otherwise.
--- staticAbilitiesOf above in every respect, and split from it for the same two
--- structural reasons; the one caller is Parun.Engine.Projection.specialActionsOf.
---
--- CR 707.2a is what puts the snapshot first: the permission is derived from the
--- copied object's rules text, so a permanent that became a copy of Leonin
--- Arbiter offers the {2} its own printed face never mentions, beside the
--- prohibition Parun.Engine.PlayerEffect.playerAbilitiesOf already reads off that
--- same snapshot. data/scenarios/special-action/cr-707-2a-a-copy-of-the-arbiter-*.json
--- proves it.
+-- copy snapshot's when it has one (CR 707.2a), its printed face's otherwise.
+-- data/scenarios/special-action/cr-707-2a-a-copy-of-the-arbiter-*.json proves
+-- it.
 --
 -- CR 116.2e's discard is asked of this too, of a card in HAND
--- (Parun.Engine.Action.discardableCards), where the printed face is the answer
--- unless something made the object a copy.
+-- (Parun.Engine.Action.discardableCards).
 copiableSpecialActionsOf :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 copiableSpecialActionsOf carrier gs =
   case carriedOrFaceOf carrier gs of
@@ -2088,28 +1956,21 @@ copiableSpecialActionsOf carrier gs =
     -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
     Left printed -> foldMap Face.specialActions printed
 
--- CR 613.11: the sixteen rule-affecting ability families this object's copiable
--- rules text gives it -- its copy snapshot's when it has one, its printed face's
--- otherwise. copiableSpecialActionsOf above in every respect, and split out for
--- the same two structural reasons.
+-- CR 613.11: the rule-affecting ability families this object's copiable rules
+-- text gives it -- its copy snapshot's when it has one (CR 707.2a), its printed
+-- face's otherwise.
 --
--- THE reader for all sixteen gatherer modules (Parun.Engine.CombatRestriction and
--- its fourteen siblings), through Parun.Engine.Projection.ruleAbilitiesOf, which
--- is what makes the two rules it settles settle once:
--- CR 707.2a, so a permanent that became a copy of Silent Arbiter limits attackers
--- and its own printed face is never consulted, and CR 702.140e with CR 731.2a, so
--- a merged permanent answers with every component's -- Parun.Engine.Event.Merge.merge
--- having folded them into the snapshot at the merge's timestamp, which is why the
--- components' printed faces are not walked here. A component that was itself a
--- copy therefore contributes what it was a copy OF, which is what rule 731.2a's
--- "copiable" asks for and what a per-component face walk would have got wrong.
---
+-- THE reader for every gatherer module, through
+-- Parun.Engine.Projection.ruleAbilitiesOf. A merged permanent answers with
+-- every component's (CR 702.140e, 731.2a), because
+-- Parun.Engine.Event.Merge.merge folded them into the snapshot; walking the
+-- components' printed faces here would get a component that was itself a copy
+-- wrong.
 -- data/scenarios/mutate/cr-702-140e-a-silent-arbiter-under-a-cubwarden-still-holds-alice-to-one-attacker.json
--- is what proves the merged read.
+-- proves the merged read.
 --
 -- Copiable text only: what a layer-6 grant gave the object is
--- Parun.Engine.Projection.grantedRuleAbilities, which each gatherer reads beside
--- this.
+-- Parun.Engine.Projection.grantedRuleAbilities.
 copiableRuleAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> RuleAbilities.RuleAbilities
 copiableRuleAbilitiesOf carrier gs =
   case carriedOrFaceOf carrier gs of
@@ -2150,14 +2011,11 @@ noCharacteristics =
       PC.damageColors = Nothing,
       -- CR 202.1 reads a mana cost off a card, and there is none to read.
       PC.manaCost = Nothing,
-      -- CR 202.3a all the same: CR 109.1 makes an ability on the stack an
-      -- OBJECT, and an object with no mana cost has mana value 0 -- neither of
-      -- that rule's two exceptions (a nonmodal double-faced back face, a melded
-      -- permanent) is such an object. CR 603.3's "no other
-      -- characteristics" does not take it back: CR 109.3 lists mana COST as a
-      -- characteristic and not mana value, which rule 202.3 derives from it.
-      -- Parun.CounterspellSpec's Synthetic Weigh the Trigger group is what
-      -- proves the number.
+      -- CR 202.3a all the same: an ability on the stack is an OBJECT (CR
+      -- 109.1), and one with no mana cost has mana value 0. CR 603.3's "no
+      -- other characteristics" does not take it back: CR 109.3 lists mana COST
+      -- as a characteristic and not mana value. Parun.CounterspellSpec's
+      -- Synthetic Weigh the Trigger group proves the number.
       PC.manaValue = Just 0,
       PC.power = Nothing,
       PC.toughness = Nothing,
@@ -2241,26 +2099,21 @@ noCharacteristics =
 -- announced X (CR 107.3a), where baseCharacteristics counted 0, and so does a
 -- printed loyalty of X (CR 107.3i). Applied as the layer fold takes the
 -- copiable values up (Projection.projectDecidingFrom), so every layer's filter
--- reads X, and never to copiableCharacteristics itself, so a snapshot holds none:
--- a spell copy counts the X it copied into its own bindings (CR 707.10), and a
--- permanent counts none. A spell cast paying neither its mana cost nor an
--- alternative cost with {X} announced none, so 0 (CR 107.3b). The scenarios
--- keyword-trigger/cr-202-3e-abaddon-reads-a-blaze-s-mana-value-with-its-announced-x and
--- keyword-trigger/cr-202-3e-imoti-reads-a-blaze-s-mana-value-with-its-announced-x
--- prove the layers' reading.
+-- reads X, and never to copiableCharacteristics itself, so a snapshot holds
+-- none: a spell copy counts the X in its own bindings (CR 707.10), and a
+-- permanent counts none. A spell that announced no X counts 0 (CR 107.3b). The
+-- keyword-trigger/cr-202-3e-* scenarios prove the layers' reading, and
+-- cast-permission/cr-601-2e-an-announced-x-that-leaves-the-spell-even-takes-the-cast-back
+-- the stack's.
 --
--- So does a card being cast (Game.beingCast), still in its old zone on a
--- gate's board that binds the X it asks about: CR 601.2f totals the cost of the
--- spell, as Game.asSpell's reason, so Spectacle Mage reads its mana value with
--- X. The scenario
+-- So does a card being cast (Game.beingCast), still in its old zone on a gate's
+-- board that binds the X it asks about, since CR 601.2f totals the cost of the
+-- spell. The scenario
 -- spoils-of-war-at-mana-value-5-is-offered-for-spectacle-mage-s-reduced-cost
 -- proves it.
 --
 -- The zone gate is a regression fence: CR 400.7's new incarnation clears the
 -- bindings off the stack, so dropping it leaves the suite green.
--- The scenario
--- cast-permission/cr-601-2e-an-announced-x-that-leaves-the-spell-even-takes-the-cast-back
--- proves the stack reading.
 withAnnouncedX :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withAnnouncedX oid gs pc = case Game.lookupObject oid gs of
   Just object
@@ -2284,18 +2137,15 @@ baseCharacteristics :: Maybe (Face.Face Card.Type.Card) -> ObjectId.ObjectId -> 
 baseCharacteristics printed oid gs = case printed of
   Nothing -> noCharacteristics
   -- CR 406.3a: a card exiled face down has no characteristics, so the seed CR
-  -- 613.1 starts the layers from holds none either -- the card behind it is
-  -- read only by the readers the rules entitle, Parun.Engine.Cast's offer of a
-  -- play the exiling effect permitted (CR 406.3a) and Projection.projectShown's
-  -- look (CR 406.3), and never this projection. CR 110.5d keeps this apart from
-  -- Object.facing, which is CR 708's face-down PERMANENT and reaches the
-  -- projection through Game.faceOf.
+  -- 613.1 starts the layers from holds none either; the card behind it is read
+  -- only by the readers the rules entitle (Parun.Engine.Cast's offer of a
+  -- permitted play, Projection.projectShown's look), never this projection. Not
+  -- Object.facing, which is CR 708's face-down PERMANENT (CR 110.5d).
   --
   -- CR 121.8: so is a card drawn while a spell is being cast or an ability
   -- activated, until it becomes cast or activated. Parun.Engine.Cost's
-  -- discardCandidates reads this seam, which is how the card "can't be used to
-  -- pay any part of the cost ... that would require ... specific
-  -- characteristics", and a "discard a card" it still pays.
+  -- discardCandidates reads this seam, which bars the card from a cost that
+  -- asks for characteristics and not from a plain "discard a card".
   Just _ | hidesCharacteristics oid gs -> noCharacteristics
   Just face ->
     -- CR 719.3b's swap sits OUTSIDE the record rather than in four of its fields,
@@ -2348,15 +2198,12 @@ baseCharacteristics printed oid gs = case printed of
               -- and CR 202.3c's melded sum is a number no single cost states.
               PC.manaCost = Face.manaCost face,
               -- CR 202.3, derived here so the rest of the fold reads a number.
-              -- Game.manaCostFacesOf rather than `face`: CR 712.6d reads a transformed
-              -- permanent's mana value off its FRONT face's cost, and CR 708.2a's
-              -- face-down face has no mana cost (so CR 202.3a's 0). SUMMED because CR
-              -- 202.3c gives a melded permanent "the combined mana cost of the front
-              -- faces of each card that represents it"; every other object answers
-              -- with one face, whose sum is itself. An object with no card behind it
-              -- never arrives here -- Game.faceOf answers Nothing for it and the arm
-              -- above carries CR 202.3a's 0 -- so an empty Seq here is a printing the
-              -- game does not know (Game.frontFaceOfPrinting), which is Nothing.
+              -- Game.manaCostFacesOf rather than `face`: CR 712.6d reads a
+              -- transformed permanent's mana value off its FRONT face's cost,
+              -- and CR 708.2a's face-down face has no mana cost (so CR 202.3a's
+              -- 0). SUMMED for CR 202.3c's melded permanent. An object with no
+              -- card behind it never arrives here, so an empty Seq is a
+              -- printing the game does not know (Game.frontFaceOfPrinting).
               PC.manaValue = case Game.manaCostFacesOf oid gs of
                 faces | Seq.null faces -> Nothing
                 faces -> Just (Foldable.sum (fmap Quantity.manaValueOf faces)),
@@ -2551,10 +2398,9 @@ inPrototypeFrame frame pc =
 -- CR 719.3: record that this card is cast as a prototyped spell, which
 -- withPrototype reads. A card that carries copiable values other than its
 -- printing's (Game.copyStampOf) has its frame among them (CR 719.2a), so those
--- are restamped in the frame. The restamp is a binding, which lasts as
--- Object.prototyped does: a later copy effect replaces it (CR 707.2), and
--- leaving the battlefield ends it (CR 719.4), uncovering Object.duplicate.
--- data/scenarios/conjure's
+-- are restamped in the frame. The restamp is a binding: a later copy effect
+-- replaces it (CR 707.2), and leaving the battlefield ends it (CR 719.4),
+-- uncovering Object.duplicate. data/scenarios/conjure's
 -- cr-719-2a-a-duplicate-of-a-clone-of-blitz-automaton-is-cast-prototyped proves
 -- both. Idempotent, a gate's board and the cast itself each stamping it.
 stampPrototyped :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -2570,36 +2416,28 @@ stampPrototyped oid gs =
 -- CR 702.140e / 731.2a: the copiable values a MERGE leaves. `base` is the
 -- topmost side's record and `donor` the other's, whose abilities are folded in;
 -- which is which is CR 702.140c's choice, made by
--- Parun.Engine.Event.Merge.merge, the one caller.
+-- Parun.Engine.Event.Merge.merge.
 --
--- OVER RECORDS rather than printed faces: each side contributes what LAYER 1a
--- had left it, so a component that was itself a copy or merged contributes
--- those values (CR 707.2a). STAMPED at the merge rather than derived, since CR
--- 731.2a fixes its timestamp then: an EARLIER copy effect on the target loses
--- to it, a LATER one wins by re-stamping.
---
--- The permanent's TIMESTAMP is untouched (CR 731.2c): a merge that minted a new
+-- OVER RECORDS rather than printed faces, each at LAYER 1a, so a component that
+-- was itself a copy or merged contributes those values (CR 707.2a). STAMPED at
+-- the merge rather than derived, since CR 731.2a fixes its timestamp then: an
+-- EARLIER copy effect on the target loses to it, a LATER one wins by
+-- re-stamping. The permanent's own TIMESTAMP is untouched (CR 731.2c): a new
 -- one would reorder every layer already on it.
 --
 -- The ability fields and no other, beside the record of the graft
 -- (PC.mergedDonors). PC.characteristicPT is one: CR 604.3 makes a
 -- power-and-toughness CDA an ability, and rule 731.2a's topmost box is only the
--- copiable value layer 7a then overrides (CR 613.4a). It stays
--- characteristic-defining rather than a layer-7b static ability:
+-- copiable value layer 7a then overrides (CR 613.4a):
 -- docs/decisions/whether-an-ability-a-merge-grafts-is-still-characteristic-defining.md.
---
 -- data/scenarios/mutate/cr-702-140e-a-cubwarden-merged-over-or-under-tarmogoyf-keeps-its-power-and-tough.json
 -- proves it.
 --
--- Each side arrives at LAYER 1a, through `copiableCharacteristicsFaceUp` above,
--- except a face-down component that stays face down under a face-up topmost
--- one (CR 731.2e), which contributes its face-down characteristics: CR 708.2
--- leaves a face-down object only those its rule lists, so its card's abilities
--- are no abilities of it (Parun.Engine.Event.Merge.merge).
+-- A face-down component that stays face down under a face-up topmost one (CR
+-- 731.2e) contributes its face-down characteristics instead (CR 708.2).
 --
 -- CR 731.2h's flip component arrives here already read the way that rule asks
--- for, Parun.Engine.Event.Merge.merge folding a SECOND result out of both sides'
--- flipped records; this function is the same fold either way.
+-- for: merge folds a SECOND result out of both sides' flipped records.
 withMergedAbilities :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withMergedAbilities donor base =
   let characteristicColors = PC.characteristicColors base <> PC.characteristicColors donor
@@ -2659,11 +2497,8 @@ printedColorsOf face = colorsWithCost face (Face.manaCost face)
 -- printedColorsOf with `cost` in place of the printed mana cost. A
 -- colour-defining ability overrides both (CR 604.3), read here for the readers
 -- of the copiable colours; Projection.applyColorDefining reads it again at the
--- start of layer 5 (CR 613.3), off whichever object has it by then.
---
--- The chosen colour (CR 607.2p) is not here: it is the object's and not its
--- card's, so Projection.applyColorDefining adds it, and a CDA naming only it
--- leaves an object no choice reached colorless (CR 607.5a).
+-- start of layer 5 (CR 613.3), and adds the chosen colour (CR 607.2p), which is
+-- the object's and not its card's.
 colorsWithCost :: Face.Face Card.Type.Card -> Maybe ManaCost.ManaCost -> Set.Set Color.Color
 colorsWithCost face cost = maybe (underlyingColorsWithCost face cost) CharacteristicColors.colors (Face.characteristicColors face)
 
@@ -2779,21 +2614,14 @@ prohibitionStands gs source affected =
    in Map.notMember source (Scratch.enteringSubjects (GameState.scratch gs)) || confined
 
 -- CR 113.6b: does this static ability function from `zone`? THE zone
--- classification -- one question, asked by each of gatherGiven's static-ability
--- walks that HAS a CR 113.6 default to fall back on and by the two battlefield
--- walks beside them
--- (textChangeStaticsGiven and controlGrants), so a permanent's printed
--- ability cannot become a continuous effect through one of those three and not
--- the others.
+-- classification, asked by every static-ability walk that HAS a CR 113.6
+-- default to fall back on, textChangeStaticsGiven and controlGrants among them.
+-- The hand and library walks ask `statesZone` below instead, having no default.
 --
 -- An EMPTY set is an ability that states no zone, and then CR 113.6's own
--- defaults stand -- which is what makes the caller's zone argument the whole
--- answer for nearly every ability in the pool. A stated set is CR 113.6b's
--- "only", so it replaces those defaults rather than adding to them;
--- `fromGraveyardCard` above is the one caller that has to tell the two cases
--- apart, because the default it would otherwise override is CR 113.6f's
--- classification rather than a bare zone. The hand and library walks ask
--- `statesZone` below instead, having no default at all to fall back on.
+-- defaults stand. A stated set is CR 113.6b's "only", so it replaces those
+-- defaults rather than adding to them; `fromGraveyardCard` above is the one
+-- caller that has to tell the two cases apart.
 --
 -- Structural, and deliberately not a Condition: the "as long as" clause (CR
 -- 611.3a) is asked of an ability some walk has already kept, so it could narrow
@@ -2803,14 +2631,13 @@ functionsFromZone zone sa =
   let zones = StaticAbility.functionsFrom sa
    in Set.null zones || Set.member zone zones
 
--- abilitiesGiven with the projection already in hand -- the half
--- viewOfCharacteristics calls. Count.abilitiesOf's roster, which every view
--- builder reads, narrowed by each ability's CR 604.2 grant: where the object
--- is, the grant must function (AbilityZone.grantFunctionsIn, CR 113.6 /
--- 113.6p / 702.178b) and its condition hold.
+-- abilitiesGiven with the projection already in hand. Count.abilitiesOf's
+-- roster narrowed by each ability's CR 604.2 grant: where the object is, the
+-- grant must function (AbilityZone.grantFunctionsIn, CR 113.6 / 113.6p /
+-- 702.178b) and its condition hold.
 --
--- CR 613.1: the gate's board comes in as a parameter. Taking fullView here would
--- not terminate for a caller inside the fold -- it re-enters `gather`, with no
+-- The gate's board comes in as a parameter: taking fullView here would not
+-- terminate for a caller inside the fold, since it re-enters `gather` with no
 -- memo and no descending bound.
 abilitiesFromCharacteristics :: Count.ViewOf -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 abilitiesFromCharacteristics peers pc oid gs =
@@ -2845,27 +2672,24 @@ grantHolds :: Count.ViewOf -> ObjectId.ObjectId -> GameState.GameState -> Condit
 grantHolds peers oid gs = Condition.holds peers (SourceContext.staticContext peers gs (controllerOf oid gs) oid) gs oid
 
 -- CR 115.1: what a stack object TARGETS -- the recipients under its declared
--- target slots, which is CR 601.2c's (602.2b's, 603.3d's) announcement read live
--- off Object.bindings, so a CR 115.7 change of target is seen at once. What
--- Parun.Engine.Filter.View's `targets` is filled from.
+-- target slots, read live off Object.bindings, so a CR 115.7 change of target
+-- is seen at once.
 --
--- RESTRICTED to the declared slots, because Binding.targets is not only a
--- target: Parun.Engine.Binding.toRecipients writes a recipient set for CR
--- 115.10a's non-targets too (a paid slot, a drawn pile). The declared slots are
--- the chosen modes' (CR 700.2) under the instance names Parun.Engine.Modal gives
--- them -- the names Parun.Engine.Cast, Activate and Engine bind under -- plus CR
--- 303.4a's enchant slot for a card-backed spell, by its reserved NAME rather than
--- off the projection: a bestowed grant (CR 702.103b) binds under the same name,
--- and reading `enchantOf` here would run a projection inside every view.
+-- RESTRICTED to the declared slots, because Parun.Engine.Binding.toRecipients
+-- writes a recipient set for CR 115.10a's non-targets too (a paid slot, a drawn
+-- pile). The declared slots are the chosen modes' (CR 700.2) under the instance
+-- names Parun.Engine.Modal gives them, plus CR 303.4a's enchant slot for a
+-- card-backed spell, by its reserved NAME rather than off the projection: a
+-- bestowed grant (CR 702.103b) binds under the same name, and reading
+-- `enchantOf` here would run a projection inside every view.
 --
--- Empty for anything off the stack: CR 115.1 makes a target a property of a
--- spell or ability, and a permanent's bindings are its own resolution's. Empty
--- for the three sources that are never on the stack at all.
+-- Empty for anything off the stack: a permanent's bindings are its own
+-- resolution's.
 --
--- Both the restriction and the zone guard are FENCES rather than proven
--- behaviour: no board in the suite puts a non-target recipient binding on a
--- stack object and then asks a target atom of it, nor asks one of a permanent
--- carrying bindings, so dropping either leaves the suite green.
+-- Both the restriction and the zone guard are regression fences: no board in
+-- the suite puts a non-target recipient binding on a stack object and then asks
+-- a target atom of it, nor asks one of a permanent carrying bindings, so
+-- dropping either leaves the suite green.
 targetsOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Set.Set Recipient.Recipient
 targetsOfStackObject gs oid = Set.unions (Map.elems (targetSlotsOfStackObject gs oid))
 
@@ -2953,13 +2777,8 @@ divisionsOfStackObject gs oid =
 
 -- CR 115.1 one indirection along: a VIEW of each thing the stack object above
 -- targets, which is what Filter.TargetsOnlyOne's and TargetsMatching's nests
--- are matched against. What Parun.Engine.Filter.View's `targetViews` is filled
--- from.
---
--- Through `peers` for an object target, exactly as `attachedToView` is: the
--- reader is bounded, and taking a full projection here would re-enter the fold
--- viewOfCharacteristics stands in. A player target answers Count.playerView,
--- which no projection reaches at all.
+-- are matched against. Through `peers` for an object target: a full projection
+-- here would re-enter the fold viewOfCharacteristics stands in.
 --
 -- A recipient whose object is gone, or whose player has left the game, is
 -- DROPPED rather than mapped to a blank view: CR 115.9b ignores it, and
@@ -2982,21 +2801,16 @@ data ControlGrant = MkControlGrant
   deriving (Eq, Ord, Show)
 
 -- Every layer-2 control-granting STATIC ability on the battlefield, gathered
--- once. NOT `gather`, and PROJECTION-FREE throughout: affects reads controllerOf
--- to supply CR 109.5's "you", so a controlGrants that consulted the layers would
--- be mutually recursive with it. That is why controlNames below reads copiable
--- values rather than the projection, and why no CR 305.7 gate is applied here.
--- Hoisted because `controls` calls
--- controllerOf once per battlefield object.
+-- once and hoisted because `controls` calls controllerOf once per battlefield
+-- object. PROJECTION-FREE throughout: affects reads controllerOf to supply CR
+-- 109.5's "you", so a controlGrants that consulted the layers would be mutually
+-- recursive with it. That is why controlNames below reads copiable values, and
+-- why no CR 305.7 gate is applied here.
 --
 -- The ability list is staticAbilitiesOf, so a copy's control-granting text is
--- read (CR 707.2a) -- which staticAbilitiesOf can supply without breaking the
--- rule above, being projection-free itself. No case observes that: the pool's
--- attachment grants (Confiscate, Control Magic, Synthetic Puppeteer's Yoke) are
--- Auras, and a copy of an Aura would enter attached to nothing and be put into a
--- graveyard by CR 704.5m, while no test stamps a copy binding on Synthetic
--- Goblin Dominion, the one that is not an Aura. A regression fence, kept because
--- the three walks over abilitySources must agree on which list they read.
+-- read (CR 707.2a). A regression fence: no case observes that, since the pool's
+-- attachment grants are Auras, whose copies CR 704.5m puts into a graveyard;
+-- kept so that every walk over abilitySources reads the same list.
 --
 -- The "as long as" clause (CR 611.3a) is carried rather than asked: it is
 -- judged inside layerTwo, where the controllers it reads are the fold's own.
@@ -3074,13 +2888,12 @@ data ControlEffect = MkControlEffect
 
 -- CR 613.1b's layer 2 as one fold: every control effect, applied one at a time
 -- to a running table of controllers, which answers only the objects some effect
--- moved. CR 613.7: in timestamp order. CR 613.8a: an effect waits for another
--- whose application would change what it names or who it hands them to --
--- judged by applying that other effect and asking again -- and CR 613.8c
--- re-asks after every application. CR 613.8b: when every remaining effect waits,
--- the ones on a dependency loop apply in timestamp order, the fallback
--- Parun.Engine.Projection's layer fold takes. Every read inside a step is the
--- running table's, so nothing re-enters this fold.
+-- moved. In timestamp order (CR 613.7), but an effect waits for another whose
+-- application would change what it names or who it hands them to (CR 613.8a),
+-- judged by applying that other effect and asking again, after every
+-- application (CR 613.8c). When every remaining effect waits, the ones on a
+-- dependency loop apply in timestamp order (CR 613.8b). Every read inside a
+-- step is the running table's, so nothing re-enters this fold.
 --
 -- data/scenarios/aura's "CR 613.8b two Confiscates enchanting each other apply
 -- in timestamp order" proves the loop.
@@ -3121,13 +2934,11 @@ layerTwo grants gs =
         Just pid -> Just pid
         Nothing -> fmap defaultControllerOf (Game.lookupObject o gs)
       -- CR 611.3a: a grant whose "as long as" clause is false names nothing.
-      -- The clause is judged at CR 613.6's decision point, its own layer, so
-      -- the view is copiable values and the table's controllers, as
-      -- conditionHolds bounds any other clause; CR 109.5's "you" is the
-      -- source's controller there. Asked through the table, a steal that flips
-      -- the clause is one this effect waits on (CR 613.8a). Parun.AuraSpec's
-      -- "CR 604.2/613.8a a control grant applies only while its as-long-as
-      -- clause holds" proves both.
+      -- The clause is judged in its own layer (CR 613.6), so the view is
+      -- copiable values and the table's controllers, and a steal that flips the
+      -- clause is one this effect waits on (CR 613.8a). Parun.AuraSpec's "CR
+      -- 604.2/613.8a a control grant applies only while its as-long-as clause
+      -- holds" proves both.
       holdsIn ctrl g = case cgCondition g of
         Nothing -> True
         Just cond ->
@@ -3173,15 +2984,11 @@ layerTwo grants gs =
         then Foldable.foldl' apply Map.empty (byTimestamp effects)
         else go Map.empty effects
 
--- CR 801.2d: is this object within @you@'s range of influence -- controlled by a
--- player within range, or a battle protected by one? CR 801.4
--- (Parun.Engine.Target.inRangeGiven), CR 801.6
--- (Parun.Engine.Activatable.activatableGiven) and CR 801.10
--- (Parun.Engine.Projection.affectsWith) read it.
---
--- Nothing is asked under an unlimited range, so a game without CR 801's option
--- never takes the control fold. An object's controller is CR 108.4a's owner off
--- the battlefield and the stack, which controllerOfGiven already answers.
+-- CR 801.2d: is this object within @you@'s range of influence -- controlled by
+-- a player within range, or a battle protected by one? Nothing is asked under
+-- an unlimited range, so a game without CR 801's option never takes the control
+-- fold. An object's controller is CR 108.4a's owner off the battlefield and the
+-- stack.
 objectInRangeGiven :: [ControlGrant] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 objectInRangeGiven grants you oid gs = objectInRangeUnder (\o -> controllerOfGiven grants o gs) (\o -> Battle.protectorOf o gs) you oid gs
 
@@ -3216,26 +3023,19 @@ inSourceRangeUnder ctrl protector source oid gs =
 
 -- Which objects an affected set NAMES, for the CR 613.1b layer-2 control fold,
 -- with every controller it needs read off `ctrl` -- the fold's running table.
--- Parameterized by the source because Affected.Attached asks about the SOURCE's
--- state; a PREDICATE set needs controllers for CR 109.5's "you" and for a filter
--- that asks.
 --
--- MatchingAnywhere and MatchingOffBattlefield stay empty and so grant nothing,
--- which is what the rule asks rather than an elision: CR 109.4 gives a
--- controller only to an object on the battlefield or the stack, so the part of
--- either set a control grant could observe is the part those two arms share
--- with Matching's own.
+-- MatchingAnywhere and MatchingOffBattlefield stay empty, which is what the
+-- rule asks rather than an elision: CR 109.4 gives a controller only to an
+-- object on the battlefield or the stack.
 controlNames :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> GameState.GameState -> ObjectId.ObjectId -> Affected.Affected -> Set.Set ObjectId.ObjectId
 controlNames ctrl gs source a = case a of
   Affected.TheseObjects s -> s
   -- CR 303.4m: the source's own attachment, with no projection needed.
   Affected.Attached -> maybe Set.empty Set.singleton (Game.hostOf source gs)
-  -- CR 611.3a: a static ability's effect is not locked in, so the set is
-  -- re-derived from the battlefield at every projection and a permanent that
-  -- enters later is in it. CR 613.1a/613.2c: layer 2 reads an object's COPIABLE
-  -- values, since layer 1 is the only layer before it and CR 613.8a confines
-  -- dependency to one layer -- so no layer-4 type change feeds this test, which
-  -- is what lets it run without projecting.
+  -- CR 611.3a: not locked in, so the set is re-derived from the battlefield at
+  -- every projection. CR 613.1a/613.2c: layer 2 reads an object's COPIABLE
+  -- values, and CR 613.8a confines dependency to one layer, so no layer-4 type
+  -- change feeds this test, which is what lets it run without projecting.
   --
   -- Unprinted: a control-changing static comparing against other candidates
   -- (Operand.OfEachOtherCandidate) would need a pool here;
@@ -3247,17 +3047,16 @@ controlNames ctrl gs source a = case a of
   -- A rider is stored against the object it names (Event.permissionRiders), and
   -- the template names nothing.
   Affected.PlayedThisWay _ -> Set.empty
-  -- CR 303.4b / 303.4m through a PLAYER: what the enchanted player controls,
-  -- read as Matching's battlefield walk narrowed by the candidate's controller
-  -- in the running table. CR 613.8a: another control effect that moves a
-  -- candidate changes what this one applies to, so layerTwo applies it first;
-  -- data/scenarios/aura's "CR 613.8a/613.8b a permanent already stolen from
-  -- the enchanted player is not handed over again" proves it.
+  -- CR 303.4b / 303.4m through a PLAYER: what the enchanted player controls, by
+  -- the candidate's controller in the running table. Another control effect
+  -- that moves a candidate applies first (CR 613.8a): data/scenarios/aura's "CR
+  -- 613.8a/613.8b a permanent already stolen from the enchanted player is not
+  -- handed over again" proves it.
   --
-  -- The battlefield bound is the arm's own, and it is what answers CR 702.26b
-  -- for a phased-out permanent, which Parun.Engine.Phasing.phaseOut removes from
-  -- that set. Parun.PhasingSpec's "CR 702.26b a phased-out permanent leaves a
-  -- control grant reached through its controller" proves it.
+  -- The battlefield bound answers CR 702.26b for a phased-out permanent, which
+  -- Parun.Engine.Phasing.phaseOut removes from that set. Parun.PhasingSpec's
+  -- "CR 702.26b a phased-out permanent leaves a control grant reached through
+  -- its controller" proves it.
   Affected.AttachedPlayerControls f -> case Game.enchantedPlayerOf source gs of
     Nothing -> Set.empty
     Just pid ->
@@ -3266,14 +3065,12 @@ controlNames ctrl gs source a = case a of
         (GameState.battlefield gs)
 
 -- CR 801.10 for a layer-2 grant: is `oid` within the range of influence of
--- `source`'s controller, both read off the running table? A grant cannot bring
--- an object into its own reach by taking it, since the table holds what the
--- effects before it did. Asked of the limited-range option first, so a game
--- without it takes no control fold. Parun.RangeOfInfluenceSpec's "CR 801.10 a
--- control grant does not take a permanent outside its controller's range"
--- proves it. A planar card's grant cuts nothing (CR 801.18,
--- Plane.exemptFromRange): a regression fence, since no plane in `data/cards/`
--- grants control by a static ability.
+-- `source`'s controller, both read off the running table? Asked of the
+-- limited-range option first, so a game without it takes no control fold.
+-- Parun.RangeOfInfluenceSpec's "CR 801.10 a control grant does not take a
+-- permanent outside its controller's range" proves it. A planar card's grant
+-- cuts nothing (CR 801.18, Plane.exemptFromRange): a regression fence, since no
+-- plane in `data/cards/` grants control by a static ability.
 controlReaches :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
 controlReaches ctrl gs source oid =
   Map.null (RangeOfInfluence.unwrap (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))))
@@ -3284,13 +3081,10 @@ controlReaches ctrl gs source oid =
 -- controlNames explains and with CR 109.5's "you" bound to the SOURCE's
 -- controller? Projection-free throughout, every controller read off `ctrl`.
 --
--- Both of those controller reads are REGRESSION FENCES rather than proved
--- behaviour: a filter only forces either one by asking about control, and
--- neither of `data/cards/`'s two predicate control grants asks -- Synthetic
--- Goblin Dominion's "You control all Goblins" and Synthetic Puppeteer's Yoke's
--- filterless "all permanents". Blanking the perspective leaves the suite green.
--- The card that would prove them is #197's shape, a control-dependent conjunct
--- under a control grant.
+-- Both of those controller reads are regression fences: neither of
+-- `data/cards/`'s two predicate control grants asks about control, and blanking
+-- the perspective leaves the suite green. The card that would prove them is
+-- #197's shape, a control-dependent conjunct under a control grant.
 matchesLeanly :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> GameState.GameState -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 matchesLeanly ctrl gs source f oid =
   Filter.matches

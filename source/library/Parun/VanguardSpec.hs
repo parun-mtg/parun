@@ -75,14 +75,8 @@ declaringAttackers gs =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Vanguard" $ do
-  -- CR 902.7 / CR 313.4, fourth kind: a combat restriction. No printed vanguard
-  -- states one -- every vanguard whose text names attacking or blocking either
-  -- grants a keyword (Lyna's shadow, Two-Headed Giant of Foriys Avatar's menace),
-  -- pumps (Goblin Warchief Avatar), or states a CR 509.1c REQUIREMENT rather than
-  -- a restriction (Sisters of Stone Death Avatar's "must be blocked if able"),
-  -- checked over Scryfall's whole `t:vanguard` list on 2026-09-01 -- so the
-  -- producer is synthetic, which CR 313.4's "any number of static ... abilities"
-  -- is what permits.
+  -- CR 902.7 / CR 313.4: a combat restriction. No printed vanguard states one,
+  -- so the producer is synthetic.
   Spec.it s "CR 902.7 a vanguard's combat restriction functions from the command zone" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"

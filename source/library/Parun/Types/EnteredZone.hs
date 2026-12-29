@@ -8,13 +8,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 400.7: which zone change made the candidate the object it is now, and
--- when -- the payload of Parun.Types.Filter's EnteredThisTurn. Octomancer's
--- "entered the battlefield this turn" names only the destination; No Rest for
--- the Wicked's "put there from the battlefield this turn" names the origin as
--- well; Premature Burial's "entered since your last turn ended" a wider window;
--- Shaile, Dean of Radiance's "entered the battlefield under your control" the
--- controller it entered under; Shadow of the Grave's "cards in your graveyard
--- that you cycled or discarded this turn" the discard that made the move.
+-- when -- the payload of Parun.Types.Filter's EnteredThisTurn.
 data EnteredZone = MkEnteredZone
   { -- | The zone the candidate arrived in.
     to :: Zone.Zone,

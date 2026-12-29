@@ -1,21 +1,16 @@
 {-# LANGUAGE Safe #-}
 
--- Rule 702.139 in the one voice the rest of the engine cannot supply for itself:
--- CR 103.2b's pre-game reveal of a card whose condition this player's starting
--- deck fulfills, and CR 116.2g's special action that pays {3} to put that card
--- into their hand from outside the game.
+-- CR 702.139: CR 103.2b's pre-game reveal of a card whose condition this
+-- player's starting deck fulfills, and CR 116.2g's special action that pays {3}
+-- to put that card into their hand from outside the game.
 --
--- Parun.Engine.Foretell is the same module for rule 702.143 and this one is
--- written to its shape -- a gate, an offer, and a performer that pays before it
--- moves anything. What is different is the ZONE the card comes from: outside the
--- game is not one (CR 400.11), so no object stands for the companion and
--- Parun.Engine.Event.Outside.bringChosen is the door rather than a zone change.
+-- Parun.Engine.Foretell's shape: a gate, an offer, and a performer that pays
+-- before it moves anything. Outside the game is no zone (CR 400.11), so no
+-- object stands for the companion and Parun.Engine.Event.Outside.bringChosen is
+-- the door rather than a zone change.
 --
--- THE INVARIANT: rule 702 is part of the rulebook, so reading Keyword.Companion
--- here is the same closed-half act as reading a Phase. This module never asks
--- which CARD is being revealed -- the condition is data the card carries, and
--- `fulfilled` evaluates a per-card one through the same generic matcher a
--- wish's filter goes through.
+-- The condition is data the card carries; this module never asks which CARD is
+-- being revealed.
 module Parun.Engine.Companion where
 
 import qualified Control.Monad as Monad
@@ -92,41 +87,27 @@ conditionOf printingId gs = do
 
 -- CR 702.139a: does this player's STARTING DECK fulfill the condition?
 --
--- EachCard: every card in it must match, which is what makes one Filter enough
--- to state a condition written "each [subject] card ... [requirement]" -- the
--- implication is an @Or@. Jegantha, the Wellspring's "no card ... has more
--- than one of the same mana symbol in its mana cost" is @EachCard (Not
--- ManaCostRepeatsSymbol)@.
+-- EachCard: every card in it must match. One Filter states "each [subject] card
+-- ... [requirement]", the implication being an @Or@.
 --
 -- DifferentNames: the cards the Filter matches have different names (CR
 -- 201.2b), counting a printing held twice as two cards and comparing CR
 -- 709.4a's names (Card.combinedNames), so a split card shares a name with a
--- card named for either half. Lutri, the Spellchaser's "each nonland card ... has a
--- different name" is @DifferentNames (Not (HasCardType Land))@.
+-- card named for either half.
 --
 -- SharedCardType: some one card type (CR 205.2a) is on every card the Filter
--- matches, vacuously so where it matches none. Umori, the Collector's "each
--- nonland card ... shares a card type" is @SharedCardType (Not (HasCardType
--- Land))@; its ruling's artifact creature, artifact and creature share none.
+-- matches, vacuously so where it matches none.
 --
 -- CardsOverMinimum: the deck's size against the minimum of the game's format
 -- (CR 100.2), and constructed's sixty (CR 100.2a) in a game under no format,
 -- which Yorion, Sky Nomad's ruling of 2020-04-17 calls casual freeform play.
 --
--- Player.startingDeck and never the library, which is rule 702.139b's whole
--- point: the deck as it stood once the sideboard was set aside and before the
--- commander was, not what is left after CR 103.5's opening hands.
---
--- Matched through a BARE Filter.contextFor with no source and no slot bindings,
--- Parun.Engine.Event.Outside.eligible's posture: nothing is resolving before the game
--- begins, so no slot could be bound and no object could be the source.
---
--- Against the PRINTED face, though a starting-deck card does have a library
--- object by the time this runs: CR 103.2b's moment is before the first turn, so
--- no CR 611 continuous effect exists to have changed anything, and the printed
--- face is the whole of what a projection could answer. It is also the only
--- reading available for a Commander game's commander, which CR 702.139b counts
--- and CR 903.6 has already put in the command zone.
+-- Player.startingDeck and never the library (CR 702.139b): the deck once the
+-- sideboard was set aside and before the commander was, not what is left after
+-- opening hands. Matched against the PRINTED face: nothing has changed a
+-- characteristic yet, and a commander is already in the command zone (CR
+-- 903.6). No source and no slot bindings, nothing resolving before the game
+-- begins.
 fulfilled :: CompanionCondition.CompanionCondition Keyword.Keyword -> PlayerId.PlayerId -> GameState.GameState -> Bool
 fulfilled condition pid gs =
   let context = Filter.contextIn gs (Just pid) Nothing
@@ -161,18 +142,15 @@ fulfilled condition pid gs =
           let family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
            in Foldable.sum (fmap snd deck) >= RuleFamily.minimumDeckSize family + extra
 
--- CR 103.2b: the cards this player may reveal as a companion -- the ones they own
+-- CR 103.2b: the cards this player may reveal as a companion: the ones they own
 -- outside the game that have a companion ability whose condition their starting
 -- deck fulfills, in interning order.
 --
--- Player.outsideTheGame and not the sideboard field on the deck, because rule
--- 103.2b runs AFTER rule 103.2a has set the sideboard aside; Parun.Engine.Setup.createDeck
--- is what interns it into the pool this reads.
+-- Player.outsideTheGame and not the deck's sideboard field: rule 103.2b runs
+-- AFTER rule 103.2a has set the sideboard aside.
 --
 -- In a subgame, CR 730.4's main-game objects (GameState.outsideObjects) are
--- outside the game too, so each one this player owns is offered on the same
--- terms -- Parun.Engine.Event.Outside.eligible's two sources. A FACE-DOWN one is not:
--- CR 708.2 leaves it no abilities, so it has no companion ability to reveal.
+-- offered too, but not a FACE-DOWN one, which CR 708.2 leaves no abilities.
 revealable :: PlayerId.PlayerId -> GameState.GameState -> [OutsideCard.OutsideCard]
 revealable pid gs =
   let pool = maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))
@@ -203,17 +181,11 @@ stillOutside pid card gs = case card of
 
 -- CR 103.2b: put the reveal to this player, and record what they revealed.
 --
--- OPTIONAL, which is the rule's own "if any players WISH to reveal": the prompt
--- is raised whenever there is anything to reveal, since declining is a real
--- choice even where only one card is offered -- unlike CR 309.2a's dungeon, where
--- a lone candidate leaves nothing to decide.
+-- OPTIONAL, so the prompt is raised even for one card. FILTERED, NOT TRUSTED:
+-- an answer naming a printing this player may not reveal is read as declining.
 --
--- FILTERED, NOT TRUSTED, Parun.Engine.Dungeon.enter's posture: an answer naming a
--- printing this player may not reveal is read as declining.
---
--- The card is NOT taken out of Player.outsideTheGame, which is rule 103.2b's last
--- sentence: "the revealed card remains outside the game". CR 116.2g is what
--- spends it.
+-- The card is NOT taken out of Player.outsideTheGame (CR 103.2b's last
+-- sentence); CR 116.2g is what spends it.
 reveal :: PlayerId.PlayerId -> Game.Type.Game ()
 reveal pid = do
   gs0 <- State.get
@@ -231,29 +203,19 @@ reveal pid = do
               Map.adjust (\p -> p {Player.companion = chosen}) pid (GameState.players gs)
           }
 
--- CR 116.2g: may this player take the companion special action right now?
+-- CR 116.2g: may this player take the companion special action right now? They
+-- chose a companion, have not taken the action yet this game, are in a main
+-- phase of their own turn with the stack empty (Turn.sorcerySpeedWindow), and
+-- can pay the {3}.
 --
--- Four conjuncts, one per clause of the rule: they chose a companion, they have
--- not taken the action yet this game, the window is a main phase of their own
--- turn with the stack empty (Turn.sorcerySpeedWindow, which is CR 702.170a's
--- window too), and the {3} is payable.
+-- Rule 116.2g leaves implicit that the card is still outside the game: a wish
+-- (CR 400.11b) spends the same pool entry or outside object. In a Commander
+-- game CR 903.11a's limits apply to the card's coming in
+-- (Event.commanderAdmits, CR 702.139d), not to the reveal.
 --
--- A FIFTH that rule 116.2g leaves implicit: the card is still outside the game.
--- It fails where something else brought the revealed card in first -- a wish
--- whose filter admits it (CR 400.11b) spends the same pool entry or outside
--- object.
---
--- A SIXTH in a Commander game: CR 702.139d keeps this road open there, under
--- CR 903.11a's limits (Event.commanderAdmits). The reveal is not barred, only
--- the card's coming in.
---
--- The payability check is Cost.canPay and NOT Cost.total's CR 601.2f
--- adjustments, Parun.Engine.Foretell.canForetell's reason: that rule totals the
--- cost of a spell being cast or an ability being activated, and a special action
--- is neither (#90).
---
--- The PRIORITY clause has no conjunct, for the reason CR 116.2a's land play has
--- none: legalActions is asked only of the priority holder.
+-- Cost.canPay and NOT Cost.total's CR 601.2f adjustments, a special action
+-- being neither a cast nor an activation (#90). The PRIORITY clause has no
+-- conjunct: legalActions is asked only of the priority holder.
 canTake :: PlayerId.PlayerId -> GameState.GameState -> Bool
 canTake pid gs = case Map.lookup pid (GameState.players gs) of
   Nothing -> False
@@ -268,24 +230,17 @@ canTake pid gs = case Map.lookup pid (GameState.players gs) of
 
 -- CR 116.2g / 702.139a: pay {3} and put the companion into this player's hand.
 --
--- REJECT-NOT-REPAIR, and the payment first, Parun.Engine.Foretell.foretell's
--- reasons: a payment that fails restores the state from before it was attempted
--- and the card stays outside the game.
+-- REJECT-NOT-REPAIR, and the payment first: a payment that fails restores the
+-- state from before it was attempted and the card stays outside the game.
 --
--- The cost is priced against an id taken off the supply and given to no object.
--- There is no source object to name, outside the game being no zone (CR 400.11),
--- and rule 116.2g fixes the amount, so nothing a source could contribute is read;
--- the id is a stand-in that makes every object lookup answer Nothing. TAKEN off
--- the supply rather than peeked at, unlike canTake's, because a mana ability
--- activated to pay this cost may mint an object, and the peeked id is exactly the
--- one such an object would be given.
+-- There is no source object to name (CR 400.11), so the cost is priced against
+-- an id given to no object, whose every lookup answers Nothing. TAKEN off the
+-- supply rather than peeked at, unlike canTake's: a mana ability activated to
+-- pay this cost may mint an object, which would be given the peeked id.
 --
--- Event.bringChosen and not a zone change, Event.bringIn's reason: no object
--- stood for the card, so the card is MINTED into the hand. That call spends the
--- pool entry, or for a main-game object records CR 730.4a's crossing, which is
--- CR 702.139c -- the card "remains in the game until the game ends", so a
--- second action could not find it again even if the flag below did not stop
--- one.
+-- Event.bringChosen MINTS the card into the hand, no object having stood for
+-- it. That call spends the pool entry, or for a main-game object records CR
+-- 730.4a's crossing, so a second action could not find it again (CR 702.139c).
 take :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Game.Type.Game ()
 take perform pid = do
   before <- State.get

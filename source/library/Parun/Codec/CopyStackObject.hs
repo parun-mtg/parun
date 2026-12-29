@@ -15,15 +15,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 
--- | CR 707.10's own answer is ELIDED when the card does not print another, the
--- way CreateCopy elides a count of one: a copy carries the original's targets
--- unless the effect says otherwise, so @Copied@ is what most of the shape would
--- repeat. A count of one is elided for the same reason, @copier@ for CR 707.10's
--- own "the player under whose control it was put on the stack", and @exceptions@
--- for Parun.Codec.BecomeCopy's: CR 707.9's "except ..." clause is absent from most
--- printings. @slot@ is elided for CreateCopy's reason: most copies are never
--- named again, and @carrier@ because every copy but Ertai's Meddling's is
--- cardless.
+-- | Each key is ELIDED at its default: CR 707.10's @Copied@ targets, a count of
+-- one, @copier@ for "the player under whose control it was put on the stack",
+-- @exceptions@ and @slot@ where none is printed, and @carrier@.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (CopyStackObject.CopyStackObject ability)
 codec abilityCodec =
   Fields.object $

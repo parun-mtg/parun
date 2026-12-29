@@ -19,22 +19,15 @@ import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.PayGate as PayGate.Type
 
--- | A bare object keyed by the record's field names.
+-- | The effect codec is a parameter so that neither module has to name the
+-- other (Parun.Types.ForEach).
 --
--- The effect codec is a PARAMETER rather than an import, for the reason
--- Parun.Types.ForEach gives: the record is parametric in the effect so that
--- neither module has to name the other.
---
--- The three structural fields are REQUIRED, unlike Parun.Codec.PreventNextDamage's
--- rider: a loop with no body and a loop with no name for its member are both an
--- author's mistake rather than a shorter way of saying something. `individually`
--- is not one of them: CR 608.2f says simultaneous processing is what happens "in
--- most cases", so its False is the rule's own default and a card states only the
--- exception. `members` defaults to LoopMembers.Every for the same reason: "for
--- each" is every member unless the card says "you may". `payGate` defaults to
--- Nothing, Parun.Codec.Clause's posture for the same field, and `order` to
--- CR 101.4's APNAP order. `outcomes` defaults to none, and is
--- refused without a gate or under the gate's own branch, which `body` is.
+-- The structural fields are required: a loop with no body or no name for its
+-- member is an author's mistake. `individually` defaults to False, simultaneous
+-- processing being CR 608.2f's own default, and `members` to LoopMembers.Every,
+-- a card stating only "you may". `payGate` defaults to Nothing and `order` to
+-- CR 101.4's APNAP order. `outcomes` defaults to none, and is refused without a
+-- gate or under the gate's own branch, which `body` is.
 codec ::
   (Eq effect, Typeable.Typeable effect) =>
   Codec.Codec effect ->

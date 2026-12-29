@@ -11,28 +11,17 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 import qualified Parun.Types.Zone as Zone
 
--- | Which recorded events a history count folds over. TurnRegisters.events is cleared
--- at the turn change (Parun.Engine.Engine), an engine choice made under CR 608.2i,
--- so the log's extent IS the window -- "this turn" -- for every shape but
--- SpellCast, AttackerDeclared and CardArrivedIn, which name their own
--- (Parun.Types.CastWindow, Parun.Types.AttackWindow, CardArrivedIn's `turn`).
+-- | Which recorded events a history count folds over. TurnRegisters.events is
+-- cleared at the turn change, so the log's extent is the window, "this turn",
+-- for every shape but SpellCast, AttackerDeclared and CardArrivedIn, which name
+-- their own (Parun.Types.CastWindow, Parun.Types.AttackWindow, CardArrivedIn's
+-- `turn`).
 --
--- Only the zone changes, GameEvent.LeftTheGame, the cast, the attacker
--- declaration, the counter placement and removal, the sacrifice, the tap to pay
--- a cost, the turn face up, combat damage dealt by a source, damage to a
--- permanent and the countering have a shape:
--- every other GameEvent constructor is recorded in the log with no EventShape
--- arm, so a count cannot fold over any of them (#162).
---
--- That is not the same as the log being unreadable for those events, and the
--- readers that exist do not come through here. A fold is the wrong instrument
--- whenever the question is about a PLAYER or about ONE named object rather than
--- about a population of objects, since a member of this fold is a Filter view of
--- an object and the unit counted is an EVENT. Those questions are
--- Parun.Types.Quantity arms instead -- CardsDiscarded,
--- PlayersDealtDamage, EnteredThisTurn, EnteredFrom and WasCastFrom among
--- them -- each of which reads TurnRegisters.events directly through a
--- Parun.Engine.Game accessor.
+-- Every GameEvent constructor with no arm here is recorded in the log, but a
+-- count cannot fold over it (#162). A question about a player or about one
+-- named object is a Parun.Types.Quantity arm instead (CardsDiscarded,
+-- EnteredThisTurn), since a member of this fold is a Filter view of an object
+-- and the unit counted is an event.
 data EventShape keyword
   = -- | CR 700.4: "dies" is MovedBetween Battlefield Graveyard.
     MovedBetween MovedBetween.MovedBetween
@@ -52,16 +41,8 @@ data EventShape keyword
     -- token among them (CR 111.2), as it entered (CR 608.2i), under the
     -- controller it entered under (Iron Man, Master of Machines).
     CardArrivedIn CardArrivedIn.CardArrivedIn
-  | -- | CR 601.2i: a spell became cast. What "for each spell you've cast this
-    -- turn" folds over (Aetherflux Reservoir).
-    --
-    -- ONLY A WINDOW, unlike MovedBetween above, and that asymmetry is the point: a
-    -- zone change is only a shape once its two zones are named, and no Filter atom
-    -- can name a zone. Everything else a cast count narrows by IS a Filter atom --
-    -- "you've cast" is Filter.HeldBy Holder.Controller against the caster CR 601.2a made the
-    -- spell's controller, "instant and sorcery spell" a disjunction of
-    -- Filter.HasCardType -- so putting any of it here would be a second way to
-    -- say what the Count's own filter already says.
+  | -- | CR 601.2i: a spell became cast. Only a window: everything else a cast
+    -- count narrows by is a Filter atom.
     SpellCast CastWindow.CastWindow
   | -- | CR 508.1a / 608.2i: a creature was declared as an attacker -- "you
     -- attacked with a Hero this turn" (Avengers Assemble!). Each member is the

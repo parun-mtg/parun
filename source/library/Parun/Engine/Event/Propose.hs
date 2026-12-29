@@ -58,37 +58,29 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 
--- CR 701.26b: rotate one permanent back upright from a sideways position, and
--- let CR 614 have its say first. The single funnel every route that untaps goes
--- through -- Parun.Engine.Cost.payComponent's UntapThis for CR 107.6's untap
--- symbol, Parun.Engine.Resolve's Effect.Untap opcode, and CR 502.3's turn-based
--- action in Parun.Engine.Engine.untapAll, which calls `proposeUntap` directly so
--- that its own write -- and its own event -- stay simultaneous.
+-- CR 701.26b: untap one permanent, letting CR 614 have its say first. The
+-- single funnel every route that untaps goes through, but for CR 502.3's
+-- turn-based action (Parun.Engine.Engine.untapAll), which calls `proposeUntap`
+-- directly so that its own write and event stay simultaneous.
 --
 -- GameEvent.BecameUntapped is recorded only where `proposeUntap` said the
--- permanent will untap, so rule 701.26b's second sentence and CR 614's
--- replacements both gate the event as well as the write. CR 603.2e's other
--- exclusion is discharged the same way `Core.tap` discharges it: a permanent
--- that ENTERS untapped never comes through here at all.
+-- permanent will untap. A permanent that ENTERS untapped never comes through
+-- here (CR 603.2e).
 untap :: ObjectId.ObjectId -> Game.Type.Game ()
 untap oid = do
   survives <- proposeUntap oid
   Monad.when survives . State.modify' $ \gs ->
     Record.recordEvent (GameEvent.BecameUntapped oid) gs {GameState.objects = Status.writeUntappedIn oid (GameState.objects gs)}
 
--- `untap`'s replacement half, split out so CR 502.3's simultaneous untap can run
--- it over a whole set before writing any of them.
+-- `untap`'s replacement half, split out so CR 502.3's simultaneous untap can
+-- run it over a whole set before writing any of them.
 --
--- Rule 701.26b's SECOND sentence is the guard: "only tapped permanents can be
--- untapped", so an already-untapped permanent proposes nothing. The write on its
--- own is idempotent and the guard would be redundant for it; CR 122.1d's counter
--- is not, and an untapped permanent that shed a stun counter every untap step
--- would be the bug that guard prevents. `Core.tap` states the mirror of this.
+-- An already-untapped permanent proposes nothing (CR 701.26b): otherwise it
+-- would shed a CR 122.1d stun counter every untap step.
 --
 -- False means a replacement took the event and has already done its own work,
 -- or that an effect says the permanent can't become untapped: asked BEFORE the
--- replacements, CR 614.17c leaving a can't-happen event to self-replacement
--- alone, so CR 122.1d's stun counter stays on it.
+-- replacements (CR 614.17c), so the stun counter stays on it.
 proposeUntap :: ObjectId.ObjectId -> Game.Type.Game Bool
 proposeUntap oid = do
   gs <- State.get
@@ -99,31 +91,23 @@ proposeUntap oid = do
           pure (Maybe.isJust (outcome >>= Replacement.asUntap))
     _ -> pure False
 
--- CR 122.1 / 122.6: putCounters' player half -- the ONE place a player's counters
--- go up. Takes a batch of simultaneous placements, one each (cause, player, the
--- kinds and counts one action gives them, which are one event: CR 608.2f), and
--- answers how many of each kind actually landed, which is not what was
--- asked for: the CR 616.1 loop may have grown the placement (Vorinclex, Monstrous
--- Raider's doubling), shrunk it or erased it. Nobody reads the answer yet; it is
--- the shape putCounters already has, and dropping it would make the two funnels
--- disagree about their own event.
+-- CR 122.1 / 122.6: putCounters' player half -- the ONE place a player's
+-- counters go up. Takes a batch of simultaneous placements, one each (cause,
+-- player, the kinds and counts one action gives them; CR 608.2f), and answers
+-- how many of each kind actually landed, which the CR 616.1 loop may have
+-- changed.
 --
 -- Two passes, so the batch's outcome does not depend on its order: every
 -- placement is settled first, then written. A placement that a bar installed by
 -- a SIBLING's replacement now prohibits is not written
--- (docs/decisions/whether-simultaneous-poison-counters-meet-melira-the-living-cures-bar.md):
--- in Two-Headed Giant a teammate settled before alice's Melira applies is
--- stopped as one settled after it, which the gate alone stops. The bar a
--- placement's own replacement installed never stops it (the CounterR arm's
+-- (docs/decisions/whether-simultaneous-poison-counters-meet-melira-the-living-cures-bar.md);
+-- the bar its own replacement installed never stops it (the CounterR arm's
 -- reason). Proved by
 -- data/scenarios/team/cr-810-10c-melira-the-living-cure-s-bar-stops-a-teammate-s-simultaneous-poison*.
 --
 -- One CR 616.1 loop per placement, whatever its kinds (CR 614.5), proved by the
 -- scenario
 -- proliferate-orders-winding-constrictor-and-vorinclex-once-for-every-kind-on-a-player.
---
--- Records GameEvent.PlayerCountersPut, putCounters' CountersPut for a player,
--- which a counter trigger whose holder admits players reads (All Will Be One).
 putPlayerCounters :: [(PlayerId.PlayerId, Map.Map CounterCause.CounterCause (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural))] -> Game.Type.Game ()
 putPlayerCounters placements = do
   settled <- Traversable.for placements $ \(pid, asked) -> do
@@ -179,24 +163,25 @@ resolveCounterLoss settle asOf oid kind n =
       outcome <- Core.applyReplacementsIn settle asOf Set.empty Set.empty (ProposedEvent.WouldLoseCountersToDamage oid kind n)
       pure (maybe 0 (\(_, _, settled) -> settled) (outcome >>= Replacement.asCounterLoss))
 
--- CR 119.3 / 608.2f: settle the losses of life several players have in one event,
--- one proposal each, judged on `board`, the one the event began on; answer each
--- who would lose any with the settled amount, in APNAP order. The life totals are written
--- and the records left to the caller.
+-- CR 119.3 / 608.2f: settle the losses of life several players have in one
+-- event, one proposal each, judged on `board`, the one the event began on;
+-- answer each who would lose any with the settled amount, in APNAP order (CR
+-- 101.4). The life totals are written and the records left to the caller.
 --
--- Teammates share a life total (CR 810.9), so each one's loss counts for the
--- other's floor (CR 810.9a, 120.4d). Every proposal is written first; each
--- player's own comes back off while it settles, so a teammate's loss counts
--- settled if settled already and as proposed if not. A loss that can't happen is
--- never proposed: data/scenarios/team/cr-810-9-archon-of-coronation-* proves it.
--- Players settle in APNAP order (CR 101.4):
--- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
+-- Teammates share a life total, so each one's loss counts for the other's floor
+-- (CR 810.9a, 120.4d). Every proposal is written first; each player's own comes
+-- back off while it settles, so a teammate's loss counts settled if settled
+-- already and as proposed if not
+-- (docs/decisions/how-teammates-life-floors-share-one-damage-event.md). A loss
+-- that can't happen is never proposed:
+-- data/scenarios/team/cr-810-9-archon-of-coronation-* proves it.
 --
--- A row replacing the whole reduction (Replacement.replacesReduction) takes back
--- every sharer's loss, settled or not, so none is left for it to meet again (CR
--- 614.5): docs/decisions/whether-enduring-angel-replaces-both-teammates-losses.md.
--- Where such a row is one of a CR 616.1 choice, whoever settles first makes it, so
--- the active team names its order (CR 805.6): the scenarios
+-- A row replacing the whole reduction (Replacement.replacesReduction) takes
+-- back every sharer's loss, settled or not, so none is left for it to meet
+-- again (CR 614.5):
+-- docs/decisions/whether-enduring-angel-replaces-both-teammates-losses.md.
+-- Where such a row is one of a CR 616.1 choice, whoever settles first makes it,
+-- so the active team names its order (CR 805.6): the scenarios
 -- cr-805-6-the-active-team-names-which-teammate-picks-between-their-enduring-angels
 -- and cr-805-6-one-enduring-angel-for-both-teammates-raises-no-order prove it.
 settleLosses :: Settle.Settle -> GameState.GameState -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId Natural.Type.Natural -> Game.Type.Game [(PlayerId.PlayerId, Natural.Type.Natural)]
@@ -230,33 +215,24 @@ settleLosses settle board cause owed = do
   pure (fmap (\pid -> (pid, Map.findWithDefault 0 pid settled)) seated)
 
 -- CR 119.3 / 119.10 / 120.3f: settle how much life a player actually gains, and
--- answer with the settled amount. resolveLifeLoss the other direction, and the
--- one funnel every gain goes through -- Parun.Engine.Resolve's Effect.GainLife
--- arm and its changeLifeByDelta (the upward side of a set, an exchange and a
--- redistribution alike), Parun.Engine.Damage's CR 120.3f lifelink pass, and the
--- DrawRewrite.GainLife arm above -- so a row cannot reach one road and miss
+-- answer with the settled amount, 0 where a row replaced the gain outright. The
+-- one funnel every gain goes through, so a row cannot reach one road and miss
 -- another.
---
--- The SETTLED amount may differ from what came in: larger where a
--- Parun.Types.LifeGainRewrite scales it, 0 where one replaced the gain outright.
 --
 -- It does not WRITE the life total: every caller owns that write, and the
 -- lifelink one has to keep its record out of a CR 510.2 bracket its caller
 -- opened.
 --
--- Zero proposes nothing (CR 119.10).
---
--- CR 119.7's restriction is asked AHEAD of the proposal, not among the rows:
--- under it no gain happens at all and no replacement of it does anything. The
--- scenario cr-119-7-bob-s-giant-cindermaw-stops-alice-gaining-anything is the
--- proof.
+-- CR 119.7's restriction is asked AHEAD of the proposal: under it no gain
+-- happens at all and no replacement of it does anything. The scenario
+-- cr-119-7-bob-s-giant-cindermaw-stops-alice-gaining-anything is the proof.
 --
 -- `settle` is drawSeries', for the draws Lich makes in the gain's place.
 --
 -- CR 609.1: the gain's cause is the spell or ability whose effect is being
--- performed (Game.gainOrDrawCause), read live since the gain has not happened yet; Nothing
--- for combat damage's lifelink, which no spell or ability causes (Rain of
--- Gore's ruling); see
+-- performed (Game.gainOrDrawCause), read live since the gain has not happened
+-- yet; Nothing for combat damage's lifelink, which no spell or ability causes;
+-- see
 -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 -- The rain-of-gore scenarios in data/scenarios/life-replacement prove it.
 resolveLifeGain :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
@@ -265,16 +241,13 @@ resolveLifeGain settle pid n = do
   Core.resolveLifeGainSpent settle Set.empty cause pid n
 
 -- CR 119.3: each player's losses made at once, answering how much life was lost
--- in all, settled together in APNAP order (settleLosses): the scenarios
--- torment-of-hailfire-s-losses-meet-their-replacements-in-turn-order and
--- torment-of-hailfire-s-loss-of-a-shared-life-total-meets-one-teammate-s-enduring-angel
--- prove it. One proposal for a player's whole loss, since the losses are one event
--- a replacement gets one opportunity to affect (CR 614.5), Damage.processDamage's
--- posture: the scenario
+-- in all, settled together in APNAP order (settleLosses): the scenario
+-- torment-of-hailfire-s-losses-meet-their-replacements-in-turn-order proves it.
+-- One proposal for a player's whole loss, a replacement getting one opportunity
+-- to affect it (CR 614.5): the scenario
 -- rottenmouth-viper-transforms-enduring-angel-once-for-two-blight-counters
 -- proves it. Each loss is still its own to a trigger where the settled whole
--- divides into them: "loses 4 life the appropriate number of times" (Rottenmouth
--- Viper's ruling of 2024-07-26), which
+-- divides into them (Rottenmouth Viper's ruling of 2024-07-26), which
 -- exquisite-blood-triggers-for-each-of-rottenmouth-viper-s-losses proves.
 loseTogether :: Settle.Settle -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId (Seq.Seq Natural.Type.Natural) -> Game.Type.Game Natural.Type.Natural
 loseTogether settle cause losses = do
@@ -307,29 +280,20 @@ settledParts parts settled =
       (scale, rest) = if whole == 0 then (0, settled) else quotRem settled whole
    in Seq.filter (> 0) (if rest == 0 then fmap (* scale) parts else Seq.singleton settled)
 
--- CR 706.1's instruction to roll dice, as a replaceable event. The ONE road every
--- roll in the engine takes: Parun.Engine.Resolve.Effect.proposeDice calls it once per
--- roll, before the first die -- for Effect.RollDie, CR 703.4g's roll to visit and
--- a cost's (CostComponent.RollDie) -- and its CR 706.2b reroll once per die
--- rerolled.
+-- CR 706.1's instruction to roll dice, as a replaceable event. The ONE road
+-- every roll takes: Parun.Engine.Resolve.Effect.proposeDice calls it once per
+-- roll, before the first die, and its CR 706.2b reroll once per die rerolled.
 --
--- HERE rather than in Parun.Engine.Dice, `Core.proposeFlips` and for its reason:
--- the roll is a replaceable event, CR 614's loop lives in this module, and this
--- module is on the importing side of that edge.
+-- HERE rather than in Parun.Engine.Dice: CR 614's loop lives in this module, on
+-- the importing side of that edge.
 --
--- Takes the die, the count and the CR 706.6 ignore the INSTRUCTION named
--- (Berserker's Frenzy's "ignore the lower roll") and answers the settled roll:
--- how many dice to throw, and how many of the lowest rolls CR 706.6 then
--- ignores -- see Parun.Types.Throw.
---
--- A count of ZERO raises nothing: Pixie Guide's "if you would roll one or more
--- dice" is not met.
+-- Takes the die, the count and the CR 706.6 ignore the INSTRUCTION named and
+-- answers the settled roll (Parun.Types.Throw). A count of ZERO raises nothing.
 --
 -- Answers Left where CR 614.6 replaced the roll with a coin flip (Pokey, the
--- Scallywagg): the coins are called HERE, through `Flip.flipSettled`, and landing
--- them is the answer, whose own is the numbers they stand for, each beside its
--- coin's CR 705.1 event for the caller to record. No die was thrown, so the
--- caller records no roll.
+-- Scallywagg): the coins are called HERE, through `Flip.flipSettled`, and the
+-- answer is the numbers they stand for, each beside its coin's CR 705.1 event
+-- for the caller to record. No die was thrown, so the caller records no roll.
 --
 -- A cancelled event is unreachable -- no arm of Parun.Types.DieRollRewrite
 -- replaces the roll with nothing, so the fallback is the instruction's own
@@ -361,30 +325,23 @@ replacedThrow proposed = do
 
 -- CR 705's flips of one instruction, whole: each player's number of coins, all
 -- flipped at once (CR 608.2f), answering coin by coin whether each hit -- was
--- won, or came up heads, per the reading. `Core.proposeFlips` records CR
--- 705.1's events. The ONE road for the flips an effect or a cost makes --
--- Parun.Engine.Resolve's Effect.FlipCoin arm and Parun.Engine.Cost's
--- CostComponent.FlipCoin arm (Karplusan Minotaur) -- so
--- TriggerCondition.FlipsCoin watches a cost's flip and an effect's flip alike.
+-- won, or came up heads, per the reading. The ONE road for the flips an effect
+-- or a cost makes, so TriggerCondition.FlipsCoin watches both alike.
 --
 -- In rule 705.2's own order: every CALL comes first and through Game.choose,
 -- because it is a choice CR 724 lets a controller usurp; the FACES come after
 -- and through Game.ask, because nobody decides how a coin lands. A flip that
--- cares only about its face asks no call, no player winning or losing it.
+-- cares only about its face asks no call.
 --
--- CR 705.3's statements are read once per player, before any coin is recorded:
--- Parun.Engine.Coin.statementsFor says why Edgar's "the first time you flip one
--- or more coins each turn" makes that the difference.
---
--- CR 705.3's stated WIN: the call and the face are both ignored when an effect
--- states this player wins. Its stated FACE is applied inside `Flip.flipSettled`,
--- before the comparison here sees the face, which is why a statement of heads
--- alone still loses this flip against a call of tails.
+-- CR 705.3's statements are read once per player, before any coin is recorded
+-- (Parun.Engine.Coin.statementsFor says why). A stated WIN ignores the call and
+-- the face; a stated FACE is applied inside `Flip.flipSettled`, before the
+-- comparison here sees it, so a statement of heads alone still loses this flip
+-- against a call of tails.
 --
 -- Where Pokey, the Scallywagg rolled instead, the instruction sees the face the
--- roll is read as against the call, and no CR 705.1 event is recorded: Pokey's
--- reminder, "it counts as rolling a die, not flipping a coin", so "whenever you
--- win a coin flip" does not trigger.
+-- roll is read as against the call, and no CR 705.1 event is recorded ("it
+-- counts as rolling a die, not flipping a coin").
 --
 -- Each player flips a coin for each entry of their list: the object or player
 -- the coin is for (Rakdos, the Showstopper), which the questions over it name,
@@ -406,20 +363,11 @@ flipTogether settle reading flippers = do
   pure (fmap (\(seat, _) -> Map.elems (Map.filterWithKey (\(at, _) _ -> at == seat) settled)) (zip [0 ..] flippers))
 
 -- CR 500.11 / 614.10: settle whether a step, phase or turn begins at all, on
--- the turn of `pid`. False means a skip took it, and proceeding past it is then
--- the caller's whole obligation -- CR 614.1b replaces a skipped step with
--- nothing, so there is no rewritten event to carry out. How far past it reaches
--- is the caller's too: one schedule entry for a PhaseSelector.Step, the phase's
--- remaining entries for a whole phase (Engine.runStep, Turn.dropRestOfPhase),
--- the next turn for a whole turn (Engine.takeNextTurn).
+-- the turn of `pid`. False means a skip took it, and proceeding past it,
+-- however far that reaches, is then the caller's whole obligation (CR 614.1b).
 --
--- Answers a Bool rather than the settled event, unlike resolveDestruction, whose
--- `Just` had to carry an identity because a rewrite can redirect which object is
--- destroyed. Nothing can rewrite a WouldBeginPhase: PhaseR is the only effect the
--- class admits and it only ever cancels or leaves the event standing.
---
--- The typed door Parun.Engine.Engine uses, so Engine never cases on a
--- ProposedEvent.
+-- A Bool, since PhaseR is the only effect the class admits and it only ever
+-- cancels or leaves the event standing.
 beginsPhase :: SkipWindow.SkipWindow -> PlayerId.PlayerId -> Game.Type.Game Bool
 beginsPhase selector pid = do
   outcome <- Core.applyReplacements (ProposedEvent.WouldBeginPhase selector pid)

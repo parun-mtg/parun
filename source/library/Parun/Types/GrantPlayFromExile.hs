@@ -16,42 +16,27 @@ import qualified Parun.Types.PlayAllowance as PlayAllowance
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.TapState as TapState
 
--- | The payload of Parun.Types.Effect's GrantPlayFromExile arm: which objects the
--- permission covers, whose it is, how long it lasts, and how its holder may pay
--- for what they cast under it.
+-- | The payload of Parun.Types.Effect's GrantPlayFromExile arm.
 --
--- The objects are the ones `ref` names as the effect resolves, "those cards". "A
--- card exiled with [this object]" reaches cards exiled later too (CR 611.2c) and
--- is a Parun.Types.CastFromZone over PermissionPool.InExiledPile;
+-- The objects are the ones `ref` names as the effect resolves, "those cards".
+-- "A card exiled with [this object]" reaches cards exiled later too (CR 611.2c)
+-- and is a Parun.Types.CastFromZone over PermissionPool.InExiledPile;
 -- Parun.EffectLintSpec's "CR 611.2c no card grants a play over the cards its
 -- pile holds as it resolves" keeps the two apart.
 --
 -- `spending` is CR 118.14's "and mana of any type can be spent to cast that
--- spell", printed on Dire Fleet Daredevil beside the permission itself. It rides
--- the grant rather than the card being exiled, which is rule 118.14's own
--- scoping: the permission is the granting effect's, so the same card cast under
--- some other permission pays its printed colours.
+-- spell", and `alternativeCost` CR 118.9's, both printed in the same sentence
+-- as the permission. They ride the grant rather than the card, so the same card
+-- cast under some other permission pays its printed cost.
 --
--- `alternativeCost` is CR 118.9's alternative cost, printed in the same
--- sentence as the permission -- Extract Power's "without paying its mana cost",
--- Hama, the Bloodbender's waterbend. It rides the grant for `spending`'s
--- reason; Parun.Types.ExilePlayPermission's field of the same name is where it
--- lands.
+-- `player` is WHO may play (CR 601.3), by default CR 109.5's "you", the
+-- resolving controller. "Its owner" is PlayerRef.HolderOfBound Owner, which
+-- Controller does not stand in for once the effect exiled a permanent somebody
+-- else controlled (CR 608.2h).
 --
--- `player` is WHO may play, CR 601.3's "that player" -- Elkin Lair's "THE
--- PLAYER may play that card this turn", the upkeep player the trigger bound,
--- not the Lair's controller. Parun.Types.OfferCast's `caster` is the same field
--- one opcode over, and takes the same default: CR 109.5's "you", the resolving
--- controller. Suspend Aggression's "its owner" is the third spelling, and the
--- one that needs no "you" at all: PlayerRef.HolderOfBound Owner, which Controller
--- does not stand in for once the effect exiled a permanent somebody else
--- controlled (CR 608.2h).
---
--- ONE seat, since Parun.Types.ExilePlayPermission holds one (CR 716.3d: "that
--- card ... that player"). So Parun.Engine.Resolve.Arms.Zones's arm grants nothing for
--- a reference naming nobody, and nothing for one naming several --
--- PlayerRef.InSlot's own collapse. A holder per card is Parun.Types.ForEach's
--- job: Suspend Aggression loops over its one exile's slot.
+-- ONE seat, since Parun.Types.ExilePlayPermission holds one: a reference naming
+-- nobody, or several, grants nothing. A holder per card is
+-- Parun.Types.ForEach's job (Suspend Aggression).
 data GrantPlayFromExile = MkGrantPlayFromExile
   { duration :: Duration.Duration,
     player :: PlayerRef.PlayerRef,

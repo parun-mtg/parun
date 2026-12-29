@@ -49,12 +49,11 @@ ownerChanged obj = Foldable.any (\(_, identity) -> CardIdentity.startingOwner id
 
 -- | CR 108.3 / 407.3: every card whose owner is not the player who began the
 -- game owning it, one row per card: each card of an object in the game, owned
--- by the object's owner, the one owner parun keeps for a merged or melded
--- permanent, and each card that left the game with its owner (CR 800.4a,
--- GameState.departedCards). The scenario "CR 108.3 / 731.2 a merged permanent
--- on the battlefield reports the card whose owner changed" proves the merged
--- case, and "CR 800.4a Tempest Efreet's new owner concedes and the report still
--- lists it" the departed one.
+-- by the object's owner, and each card that left the game with its owner (CR
+-- 800.4a, GameState.departedCards). The scenarios "CR 108.3 / 731.2 a merged
+-- permanent on the battlefield reports the card whose owner changed" and "CR
+-- 800.4a Tempest Efreet's new owner concedes and the report still lists it"
+-- prove it.
 ownershipChanges :: GameState.GameState -> Seq.Seq OwnershipChange.OwnershipChange
 ownershipChanges gs =
   let changed oid obj (printing, identity)
@@ -62,18 +61,17 @@ ownershipChanges gs =
         | otherwise = Nothing
    in foldMap (\(oid, obj) -> Seq.fromList (Maybe.mapMaybe (changed oid obj) (cardsOf obj))) (Map.toAscList (Map.union (GameState.objects gs) (GameState.departedCards gs)))
 
--- | CR 407.2: "at the end of the game, the winner becomes the owner of all the
--- cards in the ante zone", as Departure.settle sets the result. A draw has no
--- winner (CR 104.4a), so every card keeps its owner.
+-- | CR 407.2: the winner becomes the owner of all the cards in the ante zone,
+-- as Departure.settle sets the result. A draw has no winner (CR 104.4a), so
+-- every card keeps its owner.
 --
 -- CR 104.2c: a team's win makes every player on it a winner, a departed one
 -- included, so the team decides which of them takes each card, asked card by
 -- card and elided for a team of one. CR 805.2 gives a team's choice to its
--- primary player; without the shared team turns option no rule names who speaks
--- for a team, and its first seat still playing does
--- (docs/decisions/who-on-a-winning-team-takes-the-ante.md). The scenario "CR
--- 407.2 / 104.2c the winning team's primary player shares out the ante" proves
--- it.
+-- primary player; without the shared team turns option its first seat still
+-- playing answers (docs/decisions/who-on-a-winning-team-takes-the-ante.md). The
+-- scenario "CR 407.2 / 104.2c the winning team's primary player shares out the
+-- ante" proves it.
 payOut :: Game.Type.Game ()
 payOut = do
   gs <- State.get

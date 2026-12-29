@@ -6,17 +6,10 @@ import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCost as KeywordCost
 
--- | CR 701.20a: why a reveal happened. Carried by Parun.Types.GameEvent's Revealed
--- for Parun.Types.DiscardCause's reason -- one logged reveal answers both of the
--- questions the rules ask about it, rather than two log entries describing one
--- showing of one card.
---
--- CR 702.94a and CR 607.2h are what make the distinction load-bearing. Miracle's
--- linked triggered ability (CR 603.11) is worded "when you reveal this card THIS
--- WAY", and Rowen's "whenever you reveal a basic land card this way", so neither
--- may fire when the same card is shown by some other effect. A cause
--- on the event is how the trigger condition asks that, and it is the same shape
--- CR 702.29d needed one rule over.
+-- | CR 701.20a: why a reveal happened, carried by Parun.Types.GameEvent's
+-- Revealed. Miracle's linked trigger (CR 702.94a, CR 603.11) and Rowen's
+-- "whenever you reveal a basic land card this way" (CR 607.2h) may not fire
+-- when some other effect shows the same card.
 data RevealCause
   = -- | CR 701.20a's plain reveal, whatever asked for it: a search's "reveal it",
     -- an activation cost paid from a hidden zone, a library's top card turned

@@ -295,19 +295,13 @@ proliferateSpec s registry = Spec.describe s "Proliferate" $ do
         gs = S.addPlayerCounter PlayerCounterKind.Poison 2 S.bob g0
         after = proliferate proliferatesAll src gs
     Spec.assertEqWith s "alice stays clean" (S.playerCounterOf PlayerCounterKind.Poison S.alice after) 0
-  -- CR 102.1: proliferate reaches "any number of permanents and/or PLAYERS",
-  -- and a player is one of the people in the game -- so a departed seat is
-  -- not a candidate (#279). This is the case that made the filter worth
-  -- writing rather than deferring again: CR 800.4a removes a departing
-  -- player's OBJECTS, and a player counter is not an object (CR 109.1), so
-  -- carol's poison is still sitting on her record for kindsFor to find. The
-  -- engine would offer someone who is not in the game as a choice, which is
-  -- the second invariant's other half -- where the rules leave nothing to
-  -- ask, do not ask.
+  -- CR 102.1 / 800.4a: a departed seat is no proliferate candidate. A player
+  -- counter is not an object (CR 109.1), so carol's poison is still on her
+  -- record for kindsFor to find.
   --
   -- proliferatesAll takes everything offered, so the assertion is exactly
-  -- "carol was not offered". bob is the discriminator: he is poisoned too and
-  -- still in the game, so a filter that dropped every player would fail here.
+  -- "carol was not offered". bob, poisoned too and still in the game, is the
+  -- discriminator.
   Spec.it s "CR 800.4a a player who has left the game is not a proliferate candidate" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (src, g0) = S.addPermanent piker S.alice S.threePlayerGame
@@ -343,22 +337,16 @@ proliferateSpec s registry = Spec.describe s "Proliferate" $ do
     Spec.assertEqWith s "nobody has a counter: nothing to ask" (asks gs) 0
     Spec.assertEqWith s "someone does: one real decision" (asks (S.addCounter CounterKind.PlusOnePlusOne 1 src gs)) 1
 
--- CR 701.22a: "to 'scry N' means to look at the top N cards of your library,
--- then put any number of them on the bottom of your library in any order and
--- the rest on top of your library in any order."
+-- CR 701.22a, through Crystal Ball. Scry two, because scry 1 cannot tell "any
+-- number to the bottom" from all-or-nothing, and neither end's order is a
+-- question when only one card can reach it.
 --
--- Crystal Ball ({3} Artifact, "{1}, {T}: Scry 2") is the producer, and scry TWO
--- is what lets this group discriminate at all: scry 1 cannot tell "any number
--- to the bottom" from all-or-nothing, and neither end's ORDER is a question
--- when only one card can reach it.
+-- Four different printings in alice's library, top-first [piker, maiden,
+-- mountain, forest], since interchangeable cards could not show the chosen
+-- order.
 --
--- Four DIFFERENT printings in alice's library, top-first [piker, maiden,
--- mountain, forest]. Interchangeable cards could not tell "put back in the
--- chosen order" from "put back in the order they were found", which is exactly
--- the reading a scry that ignored its answer would produce.
---
--- `stock` is how many of them to deal, taken from the TOP so a shorter library
--- keeps the same top cards and the elision pair below differs in one card only.
+-- `stock` is how many of them to deal, taken from the top so the elision pair
+-- below differs in one card only.
 scryBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -429,17 +417,13 @@ scryLibrary = Game.zoneMembers Zone.Library S.alice
 
 scrySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 scrySpec s registry = Spec.describe s "Scry" $ do
-  -- Eager Construct -- "{2} Artifact Creature -- Construct 2/2. When this
-  -- creature enters, each player may scry 1." -- at three seats, every seat
-  -- taking the may and bottoming its top card. The answerer runs through the
-  -- Asked seam (Engine.runGameAsked), which the Board harness does not expose,
-  -- because what the case reads is the BOARD each scryer decided over: CR
-  -- 701.22c has every player decide before any card moves, so bob and carol
+  -- CR 701.22c: every player decides before any card moves, so bob and carol
   -- must be asked over libraries alice's answer has not yet changed. Moving
   -- each scryer's card before asking the next leaves every final library the
-  -- same and fails the assertion. The rest of the card is
-  -- data/scenarios/library-order/cr-701-22c-eager-construct-each-player-scries-1-and-bottoms-their-top-card.json;
-  -- no scenario view reads a library at a prompt, which is why this stays here.
+  -- same and fails the assertion. No scenario view reads a library at a prompt
+  -- and the Board harness does not expose the Asked seam (Engine.runGameAsked),
+  -- so this stays here; the rest of the card is
+  -- data/scenarios/library-order/cr-701-22c-eager-construct-each-player-scries-1-and-bottoms-their-top-card.json.
   Spec.it s "CR 701.22c Eager Construct: every scryer decides before any card moves" $ do
     construct <- S.printingOf s registry "Eager Construct"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -640,30 +624,20 @@ revealedNames gs =
         _ -> Nothing
    in Maybe.mapMaybe revealedName (S.eventsOf gs)
 
--- Hakbal of the Surging Soul {2}{G}{U} Legendary Creature -- Merfolk Scout 3/3,
--- "At the beginning of combat on your turn, each Merfolk creature you control
--- explores", on the battlefield under alice with the board sitting in her
--- beginning of combat step -- not yet run, since Engine.runStep is what writes
--- the CR 603.2b StepBegan record the trigger matches.
+-- Hakbal of the Surging Soul under alice, the board sitting in her beginning of
+-- combat step, not yet run, since Engine.runStep writes the CR 603.2b StepBegan
+-- record the trigger matches.
 --
--- alice also controls a Merfolk Spy and a Merfolk Seer when `crowded`, a
--- Darksteel Myr that is no Merfolk either way, and bob controls a Merfolk Spy of
--- his own: the batch is "each Merfolk creature YOU control", so the Myr proves
--- the subtype half and bob's Spy the control half. The three Merfolk are added
--- Hakbal, Spy, Seer, so the engine's canonical order within alice's group --
--- ascending ObjectId -- is that order and a non-identity answer is visibly not
--- it.
+-- alice also controls a Merfolk Spy and a Merfolk Seer when `crowded` and a
+-- Darksteel Myr, and bob a Merfolk Spy: the Myr proves the subtype half of
+-- "each Merfolk creature you control" and bob's Spy the control half. The three
+-- Merfolk are added Hakbal, Spy, Seer, the engine's canonical order (ascending
+-- ObjectId), so a non-identity answer is visibly not it.
 --
--- alice's library is stocked NONLAND, LAND, NONLAND: whoever explores second
--- reveals the Mountain, which CR 701.44a's first sentence sends to hand with no
--- counter, while the first and third grow and bin. Exactly one of the three
--- Merfolk therefore ends bare, and WHICH one is the order CR 701.44d asked for.
--- The Forest beneath is never reached and keeps the library non-empty.
---
--- Hakbal's second printed ability ("whenever Hakbal attacks, you may put a land
--- card from your hand onto the battlefield. If you don't, draw a card") is on the
--- card too; nothing here attacks, so it never triggers.
--- data/scenarios/counterspell/cr-118-12-putting-the-land-* proves it.
+-- alice's library is nonland, land, nonland: whoever explores second reveals
+-- the Mountain and gets no counter (CR 701.44a), so which Merfolk ends bare is
+-- the order CR 701.44d asked for. The Forest beneath is never reached and keeps
+-- the library non-empty.
 hakbalBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -722,24 +696,14 @@ throughCombatStart ::
 throughCombatStart answer gs =
   S.runPure answer (S.runPure answer gs Engine.runStep) Engine.priorityLoop
 
--- CR 701.44d: "if multiple permanents are instructed to explore at the same
--- time, the first player in APNAP order who controls ... one or more of those
--- permanents chooses one of them and it explores. Then this process is repeated
--- for each remaining instruction to explore."
+-- CR 701.44d. Hakbal is the pool's only producer (Scryfall `oracle:/each
+-- .{0,40}explores/`, 2026-08-28).
 --
--- Hakbal is the pool's only producer: no other printing instructs more than one
--- permanent to explore at once (Scryfall `oracle:/each .{0,40}explores/`,
--- 2026-08-28, Hakbal alone). Jadelight Spelunker's "explores X times" is ONE
--- permanent exploring repeatedly, which rule 701.44d does not reach.
---
--- What these cases prove is the SECOND key: the order is asked of a player
--- rather than read off ascending ObjectId. The rule's other two halves are
--- regression fences here rather than proofs, because no card can discriminate
--- them: every printed explore instruction names permanents "you control", so the
--- batch is always the resolving controller's own seat, which makes CR 701.44d's
--- chooser (that seat) and CR 608.2f's (the resolving controller) the same player
--- on every reachable board, and leaves the APNAP grouping across seats with one
--- group to order.
+-- These cases prove that the order is asked of a player rather than read off
+-- ascending ObjectId. The rule's other halves are regression fences: every
+-- printed explore instruction names permanents "you control", so CR 701.44d's
+-- chooser and CR 608.2f's are the same player on every reachable board, and the
+-- APNAP grouping has one group to order.
 exploreOrderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exploreOrderSpec s registry = Spec.describe s "ExploreOrder" $ do
   -- The engine's canonical order, answered as itself. The pair below is the same
@@ -844,14 +808,10 @@ wildsAnswer decision p = case p of
   Prompt.ChooseOptional {} -> decision
   _ -> S.identityAnswer p
 
--- CR 701.20e's look, through Into the Wilds: "At the beginning of your upkeep,
--- look at the top card of your library. If it's a land card, you may put it onto
--- the battlefield."
---
--- The look itself changes NOTHING a board can see, so every case here is about
--- what the clause after it does: the branch has to be taken from the card that
--- was looked at rather than from the library it sits in, which is what the
--- second case pins down.
+-- CR 701.20e's look, through Into the Wilds. The look itself changes nothing a
+-- board can see, so every case is about the clause after it: the branch has to
+-- be taken from the card that was looked at rather than from the library it
+-- sits in.
 lookAtSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lookAtSpec s registry = Spec.describe s "LookAt" $ do
   Spec.it s "CR 701.20e the looked-at land card reaches the battlefield" $ do
@@ -870,14 +830,11 @@ lookAtSpec s registry = Spec.describe s "LookAt" $ do
     let after = runWildsUpkeep (wildsAnswer OptionalDecision.Declines) board
     Spec.assertEqWith s "the library is untouched" (zoneNames Zone.Library after) ["Forest", "Bird Maiden"]
     Spec.assertEqWith s "and nothing entered the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Forest")) S.alice after) 0
-  -- The SIBLING reader of the land test this unit changed, and the reason the
-  -- change did not have to touch it: Into the Wilds asks "if it's a land card"
-  -- as a Filter.HasCardType inside the effect DSL, and that path has read the CR
-  -- 613 projection of a library card since #1552. With Synthetic Fossil Warren
-  -- out, the Goblin Piker it looks at IS a land card and the clause fires --
-  -- the same answer Resolve.exploreOne's own land test now gives. Green before
-  -- this unit's change as well as after: a fence holding the two readers
-  -- together rather than a proof of the change.
+  -- Into the Wilds asks "if it's a land card" as a Filter.HasCardType inside
+  -- the effect DSL, off the CR 613 projection of a library card. With Synthetic
+  -- Fossil Warren out, the Goblin Piker it looks at is a land card and the
+  -- clause fires, the same answer Resolve.exploreOne's own land test gives: a
+  -- regression fence holding the two readers together.
   Spec.it s "CR 613.1d a looked-at card a continuous effect made a land reaches the battlefield" $ do
     warren <- S.printingOf s registry "Synthetic Fossil Warren"
     board <- wildsBoard s registry ["Goblin Piker", "Bird Maiden"]
@@ -921,25 +878,14 @@ kinshipSpec s registry = Spec.describe s "Kinship" $ do
     Spec.assertEqWith s "the Human Warrior was revealed" (revealedNames after) ["Mardu Skullhunter"]
     Spec.assertEqWith s "the Clone entered as a 1/1 copy" (Projection.powerOf copy board) (Just 1)
 
--- CR 401.4: "if an effect puts two or more cards in a specific position in a
--- library at the same time, the owner of those cards may arrange them in any
--- order."
+-- CR 401.4, through Ponder, cast for real. Its own draw makes the arrangement
+-- visible: the card the answer put on top ends up in hand.
 --
--- Ponder ({U} Sorcery, "Look at the top three cards of your library, then put
--- them back in any order. You may shuffle. / Draw a card." -- Oracle text
--- checked on Scryfall, 2026-09-18) is the producer, cast for real. The LOOK
--- shows three and changes nothing; the arrangement is the whole of what a board
--- can see, and Ponder's own draw is what makes it visible from outside the
--- library -- whichever card the answer put on top is the card that ends up in
--- hand.
+-- Four different printings in alice's library, top-first [piker, maiden,
+-- mountain, forest]; the fourth shows that the cards go back at the positions
+-- they already held.
 --
--- Four DIFFERENT printings in alice's library, top-first [piker, maiden,
--- mountain, forest]. Interchangeable cards could not tell a chosen order from
--- the order they were found in, and the fourth is what shows that the cards go
--- back at the positions they already held rather than being stacked onto the
--- library afresh.
---
--- THE SHUFFLE IS DECLINED in every case: rule 701.24a would randomise the order
+-- The shuffle is declined in every case: CR 701.24a would randomise the order
 -- this group exists to read.
 ponderBoard ::
   (Stack.HasCallStack, Monad m) =>
@@ -1052,14 +998,10 @@ playerSacrificesSpec s registry = Spec.describe s "PlayerSacrifices" $ do
     Spec.assertBool s (S.onBattlefield hisPiker keptPiker) "choosing the Rats leaves the Piker"
     Spec.assertBool s (not (S.onBattlefield hisRats keptPiker)) "and the Rats are gone"
     Spec.assertBool s (S.onBattlefield src keptRats) "alice's own creature is never touched"
-  -- CR 701.21a: "A player can't sacrifice ... a permanent they don't control."
-  -- The guard the whole issue is about, reached the only way it can be: an
-  -- interpreter naming a permanent outside the offered set.
+  -- CR 701.21a: an interpreter naming a permanent outside the offered set.
   --
-  -- Bob controls TWO creatures on purpose. With one, candidates <= count and
-  -- the prompt is elided, so the lying answerer is never consulted and the
-  -- test passes without exercising anything -- which is what it did before
-  -- review caught it.
+  -- Bob controls two creatures on purpose. With one, candidates <= count and
+  -- the prompt is elided, so the lying answerer is never consulted.
   Spec.it s "CR 701.21a an answer naming a permanent the player does not control is refused" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     rats <- S.printingOf s registry "Typhoid Rats"
@@ -1096,38 +1038,21 @@ playerSacrificesSpec s registry = Spec.describe s "PlayerSacrifices" $ do
 -- data/scenarios/library-order/'s CR 726.1/726.3 scenario.
 targetedMonarchSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 targetedMonarchSpec s = Spec.describe s "TargetedMonarch" $ do
-  -- The classification half, asserted directly. slotsOf is the READ side of the
-  -- D4 dataflow lint and has no runtime consumer: Resolve.resolveModes re-derives
-  -- CR 608.2b's legality from the card's declared targetSlots, so the gameplay
-  -- scenario passes whatever slotsOf answers.
+  -- slotsOf is the read side of the D4 dataflow lint and has no runtime
+  -- consumer, so the gameplay scenario passes whatever it answers.
   --
-  -- The InSlot line is now ALSO covered by CardSpec's dataflow lint, which since
-  -- #1043 states its equality over an activated ability's modes too -- reverting
-  -- this arm to Set.empty fails Denethor there as well as here, and the
-  -- TheController line is swept the same way, six cards writing that arm (Palace
-  -- Jailer, Queen Marchesa, Custodi Lich, Dawnglade Regent, Entourage of Trest,
-  -- Marchesa's Decree). Kept rather than deleted for the one line the lint cannot
-  -- reach: CR 726.2's crown steal is a rules-minted ability, so
-  -- ControllerOfSource comes from Parun.Engine.Monarch.crownSteal rather than from
-  -- any card file, and an arm wrongly REPORTING a slot for it would be swept by
-  -- nothing. That is the arm-level pin; the first two lines are a locality
-  -- convenience, keeping all three answers in one place.
+  -- CardSpec's dataflow lint covers the InSlot and TheController lines too. The
+  -- ControllerOfSource line is the one it cannot reach: CR 726.2's crown steal
+  -- comes from Parun.Engine.Monarch.crownSteal rather than from any card file.
   Spec.it s "CR 726.1 slotsOf reads the targeted monarch's slot, and only that arm's" $ do
     let slot = SlotName.MkSlotName (Text.pack "player")
     Spec.assertEqWith s "the targeted arm names its slot" (Resolve.slotsOf (Effect.BecomeMonarch (Crowned.MkCrowned Crown.Monarch (MonarchTarget.InSlot slot)))) (Map.singleton slot SlotArity.One)
     Spec.assertEqWith s "the resolving controller names none" (Resolve.slotsOf (Effect.BecomeMonarch (Crowned.MkCrowned Crown.Monarch MonarchTarget.TheController))) Map.empty
     Spec.assertEqWith s "and neither does CR 726.2's crown steal" (Resolve.slotsOf (Effect.BecomeMonarch (Crowned.MkCrowned Crown.Monarch MonarchTarget.ControllerOfSource))) Map.empty
 
--- Palace Jailer's ruling (Scryfall, 2021-03-19): "If you're not the monarch as
--- Palace Jailer's second ability resolves, the creature will be exiled until
--- there's a new monarch and that player is one of your opponents. The creature
--- won't immediately return just because an opponent is the monarch." A companion
--- ruling fixes the same reading from the other side: "Palace Jailer leaving the
--- battlefield won't cause the exiled creature to return. The game will continue
--- to watch for the NEXT TIME an opponent becomes the monarch."
---
--- So the watch is for an EVENT -- a new monarch being crowned who is an opponent
--- -- not for the STATE "an opponent currently holds the crown".
+-- Palace Jailer's rulings (2021-03-19): the watch is for an event, a new
+-- monarch being crowned who is an opponent, not for the state "an opponent
+-- currently holds the crown".
 exileUntilMonarchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 exileUntilMonarchSpec s registry = Spec.describe s "ExileUntilMonarch" $ do
   -- Reachable at two seats: CR 603.3b lets alice order Palace Jailer's two
@@ -1274,15 +1199,14 @@ optionalEffectSpec s registry =
             worthyId,
             creature
           )
-      -- Eccentric Farmer {2}{G} Creature -- Human Peasant 2/3, "When this
-      -- creature enters, mill three cards, then you may return a land card from
-      -- your graveyard to your hand." (checked against Scryfall.) Corpse Churn's
-      -- clause pair on a TRIGGERED ability, so it resolves through
-      -- Resolve.resolveModesWith rather than the spell loop.
+      -- Eccentric Farmer's "mill three cards, then you may return a land card
+      -- from your graveyard to your hand" is Corpse Churn's clause pair on a
+      -- triggered ability, so it resolves through Resolve.resolveModesWith
+      -- rather than the spell loop.
       --
-      -- The Farmer has just entered with its trigger pending, over a three-card
-      -- library of a Forest, a Swamp and a Goblin Piker: two lands, so the
-      -- return's choice is a real one, and a non-land for the filter to exclude.
+      -- The library holds a Forest, a Swamp and a Goblin Piker: two lands, so
+      -- the return's choice is a real one, and a non-land for the filter to
+      -- exclude.
       farmerBoard = do
         farmer <- S.printingOf s registry "Eccentric Farmer"
         piker <- S.printingOf s registry "Goblin Piker"
@@ -1340,17 +1264,13 @@ optionalEffectSpec s registry =
               Spec.assertEqWith s "the trigger left the stack" (Foldable.length (TurnRegisters.stack (GameState.turn after))) (Foldable.length (TurnRegisters.stack (GameState.turn placed)) - 1)
               Spec.assertEqWith s "and no may was ever asked" (filter isOptionalResponse transcript) []
             abilities -> Spec.assertFailure s ("expected one cycling ability, got " <> show (Foldable.length abilities))
-        -- CR 608.2d over CR 608.2e's unit: a "may" covers the CLAUSE it is
-        -- printed on, not the whole mode. Two clauses in one mode -- a mandatory
-        -- Draw and an optional Draw -- and declining the second must still leave
-        -- the first having happened.
+        -- CR 608.2d / 608.2e: a "may" covers the clause it is printed on, not
+        -- the whole mode: a mandatory Draw, then a declined optional one.
         --
-        -- resolveModes is the ABILITY clause loop; a spell's clauses run through
-        -- Resolve.resolveSpellWith's own fold, which the Corpse Churn cases below
-        -- reach through a real cast. Eccentric Farmer's cases below are this
-        -- loop's gameplay-level proof; this one is the only case for the
-        -- two-DRAW shape, where the library count alone separates "declined"
-        -- from "drew".
+        -- resolveModes is the ability clause loop; a spell's clauses run
+        -- through Resolve.resolveSpellWith's own fold. This is the only case
+        -- for the two-Draw shape, where the library count alone separates
+        -- "declined" from "drew".
         Spec.it s "CR 608.2d a declined clause skips only its own effects" $ do
           forest <- S.printingOf s registry "Forest"
           piker <- S.printingOf s registry "Goblin Piker"

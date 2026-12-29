@@ -76,20 +76,10 @@ normalHalf, alternativeHalf :: (Set.Set CardName.CardName, Maybe (Integer, Integ
 normalHalf = (Set.singleton akkiName, Just (1, 1), Set.fromList [Subtype.Goblin, Subtype.Warrior], Set.empty, False)
 alternativeHalf = (Set.singleton tokTokName, Just (2, 2), Set.fromList [Subtype.Goblin, Subtype.Shaman], Set.singleton Supertype.Legendary, True)
 
--- CR 710.2's Example asks two effects about the card, and both go through one
--- predicate: "search your library for a legendary card" and "legendary creatures
--- get +2/+2" each evaluate the supertype the object HAS. Asked here as the
--- filter atom a card's own text compiles to, against the projection's view.
---
--- Read through the filter rather than through a card, because no printing in
--- data/cards/ says either of the Example's two sentences: grepping the corpus
--- for HasSupertype (2026-09-07) returns Kellan Joins Up's enters TRIGGER,
--- Cleopatra, Exiled Pharaoh's target pool, and Undercity's and Synthetic Tidal
--- Waste's nonbasic-land clauses -- a legendary-filtered library search and a
--- static pump over legendary creatures are both absent. A card printing either
--- would refute the claim, not the rule; Cleopatra's "up to two other target
--- legendary creatures" is the nearest the pool comes, and it reaches this same
--- predicate.
+-- CR 710.2's Example: "search your library for a legendary card" and "legendary
+-- creatures get +2/+2" both evaluate the supertype the object HAS. Asked as the
+-- filter atom such text compiles to, against the projection's view, because no
+-- card in data/cards/ says either sentence.
 isLegendary :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isLegendary oid gs =
   Filter.matches

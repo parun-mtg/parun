@@ -101,17 +101,13 @@ onOffer offer prompt answer
 -- 508.1c, 508.1d) or blockers (CR 509.1b, 509.1c) is refused with why, where
 -- the engine's rewind would ask again with no reason and degrade a repeat to a
 -- declaration the player did not make. Attackers are judged before CR 508.1b's
--- announcements, so refused only where no announcement makes them legal; the
--- engine then offers only announcements that keep them legal
--- (Combat.attemptAttackDeclaration). ProtocolSpec's Wind Drake, Bonded
--- Construct, Jace Beleren and Alluring Siren cases are the proof.
+-- announcements, so refused only where no announcement makes them legal
+-- (Combat.attemptAttackDeclaration).
 --
--- A part of a team's one combined declaration (CR 805.10b, 805.10d), offered
--- fewer creatures than the whole (Combat.declarationParts), is judged only on
--- CR 509.1b's pairwise restrictions, the one thing it breaks alone; the
--- engine judges the combined declaration and rewinds it, telling every
--- chooser why. ProtocolSpec's two "a part of a team's one combined" cases are
--- the proof.
+-- A part of a team's one combined declaration (CR 805.10b, 805.10d;
+-- Combat.declarationParts) is judged only on CR 509.1b's pairwise restrictions,
+-- the one thing it breaks alone; the engine judges the whole and rewinds it.
+-- ProtocolSpec's two "a part of a team's one combined" cases are the proof.
 --
 -- A band CR 702.22c or 702.22d does not allow is refused too, where the engine
 -- would drop it (Combat.legalBand). ProtocolSpec's Benalish Hero case is the
@@ -209,25 +205,27 @@ questionOf gs prompt =
     (AskedOf.deciderOf prompt)
 
 -- | CR 734.1: the answer that takes back the spell being cast or the ability
--- being activated (Parun.Engine.Event.Caused.announcing), at a prompt of its own
--- announcement where one does: one the cast's (Parun.Engine.Cast) or
--- activation's (Parun.Engine.Activate) own gate refuses, so CR 601.2e (602.2b)
--- rewinds the announcement. For CR 601.2c's targets it is the object itself,
--- which CR 115.5 makes an illegal target, and for their count one past every
--- recipient offered (Parun.Engine.Target.askChooser); for CR 601.2d's
--- division, none (Parun.Engine.Target.announceDivision); for CR 601.2b's modes,
--- one past every legal mode (CR 700.2a); for its cost, CR 118.6's unpayable
--- one, offered only at that announcement (CostStep.Announcement) and not at a
--- substitute its payment asks; for a splice, the first card offered twice (CR
--- 702.47b); for entwine (CR 702.42a), buyback (CR 702.27a), an optional cost's
--- count (CR 702.33a, 702.33c) and a variable's value (CR 107.3a), their typed
--- withdrawal; and for CR 601.2h's mana payment, shutting the window short
--- where nothing else could pay (Prompt.ChooseManaSource's last field), and not
--- at a nested mana ability's own payment. Offered only to the announcing
--- player's own choice: another chooser's (Parun.Types.TargetSlot's `chooser`,
--- CR 700.2e's mode chooser) is not theirs to withdraw; and for a variable,
--- only to the spell's or ability's own, on the stack, and not to a mana
--- ability's or a special action's X its payment asks.
+-- being activated (Parun.Engine.Event.Caused.announcing), at a prompt of its
+-- own announcement: one the announcement's own gate refuses, so CR 601.2e
+-- (602.2b) rewinds it.
+--
+-- - For CR 601.2c's targets, the object itself, an illegal target by CR 115.5;
+--   for their count, one past every recipient offered.
+-- - For CR 601.2d's division, none.
+-- - For CR 601.2b's modes, one past every legal mode (CR 700.2a).
+-- - For its cost, CR 118.6's unpayable one, only at CostStep.Announcement and
+--   not at a substitute its payment asks.
+-- - For a splice, the first card offered twice (CR 702.47b).
+-- - For entwine (CR 702.42a), buyback (CR 702.27a), an optional cost's count
+--   (CR 702.33a, 702.33c) and a variable's value (CR 107.3a), their typed
+--   withdrawal; a variable's only for the spell's or ability's own, not a mana
+--   ability's or special action's X.
+-- - For CR 601.2h's mana payment, shutting the window short where nothing else
+--   could pay (Prompt.ChooseManaSource's last field), and not at a nested mana
+--   ability's own payment.
+--
+-- Offered only to the announcing player's own choice: another chooser's
+-- (Parun.Types.TargetSlot's `chooser`, CR 700.2e's) is not theirs to withdraw.
 --
 -- A spell an effect makes its caster cast (Scratch.mustCast, CR 608.2g) is not
 -- theirs to take back, but for its mana payment: activating mana abilities is

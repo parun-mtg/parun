@@ -249,17 +249,13 @@ data Prompt r where
   RerollDice :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ThrowResult.ThrowResult -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Set.Set Natural.Natural)
   -- | CR 706.2b's second step: whether an increase-or-decrease modifier a
   -- permanent offers is taken, on which die, and which way (Night Shift of the
-  -- Living Dead's "you may pay 1 life. If you do, increase or decrease the
-  -- result by 1"). Nothing declines; the Natural in the answer indexes the
-  -- results.
+  -- Living Dead). Nothing declines; the Natural in the answer indexes the
+  -- results, and the lone Natural is the amount.
   --
-  -- Asked once the instruction's every die has come up, with all the results
-  -- in roll order, since the printed ruling lets the roller see them all before
-  -- picking the one to shift. The results are Integers, unclamped: the
-  -- instruction's own modifier may have taken one below zero, and CR 706.2
-  -- clamps nothing before the last modifier; the planar die is its face, which
-  -- no amount moves (CR 901.9d). Rethrow's seat and cost, for its
-  -- reasons; the lone Natural is the amount.
+  -- Asked once the instruction's every die has come up, the printed ruling
+  -- letting the roller see them all. The results are Integers, unclamped, CR
+  -- 706.2 clamping nothing before the last modifier; the planar die is its
+  -- face, which no amount moves (CR 901.9d).
   AdjustDieRoll :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Either PlanarDieFace.PlanarDieFace Integer) -> Natural.Natural -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt (Maybe (Natural.Natural, RollAdjustment.RollAdjustment))
   -- | CR 706.2b: which of two or more competing modifiers the player who
   -- rolled applies next, an index into the candidates, each named by the object
@@ -273,23 +269,17 @@ data Prompt r where
   -- | CR 705.2: the face the flipping player calls before the coin comes up;
   -- a face-only flip asks no call.
   CallCoin :: Decider.Decider -> PlayerId.PlayerId -> Prompt CoinFace.CoinFace
-  -- | CR 705.1 / 614.1a: which face the flipper keeps when a replacement settled
-  -- one flip out of several coins (Krark's Thumb's "ignore one"). A choice and
-  -- not a flip, so unlike FlipCoin above it carries a Decider and the seat.
-  --
-  -- The answer is a FACE where ChooseDieResult's indexes its results, because
-  -- rule 705.1 designates only two sides: two coins showing the same face are the
-  -- same answer, so the candidates are the DISTINCT faces that came up and every
-  -- face the prompt is raised with is one of them. Not raised where every coin
-  -- agrees, which no card can tell from either answer.
+  -- | CR 705.1 / 614.1a: which face the flipper keeps when a replacement
+  -- settled one flip out of several coins (Krark's Thumb's "ignore one"). The
+  -- candidates are the DISTINCT faces that came up; not raised where every coin
+  -- agrees.
   --
   -- Beside them, every flip the flipper made at once (CR 608.2f), each as the
-  -- object or player it was made for, where it was for one (Rakdos, the
-  -- Showstopper), beside the faces of the coins flipped for it, and the place
-  -- of the one being decided:
-  -- the Thumb's ruling, "you will know the results of all simultaneous flips
-  -- before choosing which to ignore". Another player's are in
-  -- Parun.Types.Scratch's thrownBeside.
+  -- object or player it was made for, where it was for one, with the faces of
+  -- the coins flipped for it, and then the place of the one being decided: the
+  -- Thumb's ruling, "you will know the results of all simultaneous flips before
+  -- choosing which to ignore". Another player's are in Parun.Types.Scratch's
+  -- thrownBeside.
   ChooseCoinResult :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [(Maybe Recipient.Recipient, [CoinFace.CoinFace])] -> Natural.Natural -> Prompt CoinFace.CoinFace
   -- | CR 514.1 / 701.9b. The [ObjectId] is the hand; the Natural is how many to
   -- discard; the Seq is ChooseSacrifices'.
@@ -404,18 +394,15 @@ data Prompt r where
   -- and zero declines the "may". Not raised for a bound of 0, where that same
   -- rule leaves 0 as the only payable amount.
   ChoosePaidEnergy :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt Natural.Natural
-  -- | CR 107.1c / 608.2d: the number an Effect.ChooseNumber binds as the object
-  -- resolves, the life a life Effect.PayAny pays (CR 119.4), an Effect.Bid's bid, or how many colours a ChosenQuality.Colors
-  -- range picks (CR 105.4), or how many copies of a spell go onto the stack
-  -- ahead of an additional one (Twinning Staff's ruling), or how many cards a
-  -- search chosen at random finds (CR 701.23b), or how much of a damage event
-  -- a ceiling spanning its source's recipients prevents from its open share of
-  -- the surplus (Cover of Winter's ruling, Parun.Engine.Replacement.claimSurplus), or how much of a
-  -- counted row's division goes to the hits settling ahead of the rest (CR 615.7,
-  -- Parun.Engine.Replacement.askAllocation); the Natural is its
-  -- floor, the NumberFloor what that floor means, the Maybe its bound, the
-  -- answer clamped to the bound, and the Set the numbers between them not on
-  -- offer, each chosen before (The Toymaker's Trap). Answers as Response.ChoseNumber.
+  -- | CR 107.1c / 608.2d: a number chosen as something resolves:
+  -- Effect.ChooseNumber's, the life an Effect.PayAny pays (CR 119.4), a bid,
+  -- how many colours, copies or found cards, or how a prevention or division is
+  -- shared out (CR 615.7, Parun.Engine.Replacement.claimSurplus and
+  -- askAllocation).
+  --
+  -- The Natural is its floor, the NumberFloor what that floor means, the Maybe
+  -- its bound, the answer clamped to the bound, and the Set the numbers between
+  -- them not on offer (The Toymaker's Trap). Answers as Response.ChoseNumber.
   ChooseNumber :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> NumberFloor.NumberFloor -> Maybe Natural.Natural -> Set.Set Natural.Natural -> Prompt Natural.Natural
   -- | CR 702.155b / 715.3b: which chapter a Saga with read ahead enters on; the
   -- Natural is the final chapter (CR 715.2d), the answer clamped into the
@@ -443,17 +430,13 @@ data Prompt r where
   -- RevealCardsFromHand's (once per card) while a CR 601.2h one is, where the ObjectId is the
   -- object the cost is on.
   ChooseCardInHand :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt ObjectId.ObjectId
-  -- | CR 608.2d: which card of a bound group a Parun.Types.ObjectRef.ChosenCardFromAmong
-  -- takes, asked once per card with what earlier asks did not take; the
-  -- PlayerId is the ref's chooser. Also CR 707.5: which card off the
-  -- battlefield a mandatory Parun.Types.AsCopy choice copies (Dinosaur
-  -- Headdress's craft materials), the ObjectId the object choosing. Also CR
-  -- 707.10e: which of the objects a replacement made of a copy's stated
-  -- target the copy targets, the ObjectId the resolving effect. Also CR
-  -- 607.2d: which exiled card a ChosenQuality.ExiledCard choice names, the
-  -- ObjectId the object choosing. Also CR 608.2d: which of the copies a
-  -- Parun.Types.OfferNamedCopy made outside the game is chosen, the ObjectId
-  -- the resolving effect.
+  -- | CR 608.2d: which one card of a group: one a
+  -- Parun.Types.ObjectRef.ChosenCardFromAmong takes, asked once per card with
+  -- what earlier asks did not take; the card a mandatory Parun.Types.AsCopy
+  -- choice copies (CR 707.5); a copy's target among what a replacement made of
+  -- the stated one (CR 707.10e); a ChosenQuality.ExiledCard (CR 607.2d); or a
+  -- copy a Parun.Types.OfferNamedCopy made. The ObjectId is the object choosing
+  -- or the resolving effect.
   ChooseCardFromAmong :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt ObjectId.ObjectId
   -- | CR 309.2a \/ 701.49a: which of the dungeon printings they own a venturing
   -- player brings in from outside the game (CR 400.11), there being no object
@@ -469,23 +452,19 @@ data Prompt r where
   -- puts a name sticker's word.
   ChooseNamePosition :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty Natural.Natural -> Prompt Natural.Natural
   -- | CR 103.2b \/ 702.139a: which card, if any, a player reveals from outside
-  -- the game as their companion, before the game begins. An OutsideCard for
-  -- ChooseFromOutsideTheGame's reason: in a subgame a main-game object is
-  -- outside the game too (CR 730.4), and which copy is revealed decides what
-  -- CR 116.2g's {3} later takes out of the main game (CR 730.4a).
+  -- the game as their companion, before the game begins. An OutsideCard because
+  -- in a subgame a main-game object is outside the game too (CR 730.4), and
+  -- which copy is revealed decides what CR 116.2g later takes out of the main
+  -- game (CR 730.4a).
   --
-  -- A Maybe, unlike every other pre-game choice: rule 103.2b's "if any players
-  -- WISH to reveal" makes declining an answer, so the prompt is raised even where
-  -- one card is offered.
+  -- A Maybe, so raised even for one card: rule 103.2b lets a player decline.
   ChooseCompanion :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty OutsideCard.OutsideCard -> Prompt (Maybe OutsideCard.OutsideCard)
   -- | CR 400.11c \/ 730.4: which cards a player brings in from outside the
-  -- game, at least the first Natural and at most the second; an OutsideCard
-  -- rather than a printing because which zone it leaves decides what triggers
-  -- (CR 730.4a). Two copies of one printing are one offer, beside how many
-  -- copies there are, which the answer may name once each. Also a search's find
-  -- outside the game (CR 701.23j),
-  -- asked after its find in the zones, and the opponent's pick among revealed
-  -- cards (Parun.Types.OutsidePick), asked of that opponent.
+  -- game, at least the first Natural and at most the second, each offered
+  -- beside how many copies there are, which the answer may name once each. An
+  -- OutsideCard because which zone it leaves decides what triggers (CR 730.4a).
+  -- Also a search's find outside the game (CR 701.23j), and an opponent's pick
+  -- among revealed cards (Parun.Types.OutsidePick).
   ChooseFromOutsideTheGame :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (OutsideCard.OutsideCard, Natural.Natural) -> Natural.Natural -> Natural.Natural -> Prompt [OutsideCard.OutsideCard]
   -- | CR 309.5a \/ 701.49b: which arrow out of the current room a venturing
   -- player follows; the ObjectId is the dungeon card.
@@ -537,13 +516,11 @@ data Prompt r where
   -- Filtered by Parun.Engine.Combat.dividePiles.
   DividePiles :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Natural.Natural -> Prompt [Set.Set ObjectId.ObjectId]
   -- | CR 510.1 / 702.19b: the assigning creature divides its power among the
-  -- recipients; the first Map is recipient to lethal threshold (0 on the
-  -- blocking side, CR 510.1d), the second how much of each threshold the
-  -- step's attacking creatures announced so far already pay (CR 702.19b-c,
-  -- 702.2c; Damage.paidBy), a recipient paid nothing absent.
-  -- Damage.wellFormedAssignment and Damage.tiersCleared validate. The third
-  -- Map is a hint for a client pre-fill: each recipient's lethal damage from
-  -- this source (0 for a player), read by no validation.
+  -- recipients. The Maps are each recipient's lethal threshold (0 on the
+  -- blocking side, CR 510.1d); how much of it the step's attacking creatures
+  -- announced so far already pay (CR 702.19b-c, 702.2c; Damage.paidBy), a
+  -- recipient paid nothing absent; and a client's pre-fill hint, read by no
+  -- validation. Damage.wellFormedAssignment and Damage.tiersCleared validate.
   AssignCombatDamage :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Natural.Natural -> Prompt (Map.Map Recipient.Recipient Natural.Natural)
   -- | CR 510.1b-c: whether the creature the ObjectId names assigns its
   -- combat damage as the option allows rather than as those rules say. Asked
@@ -592,13 +569,11 @@ data Prompt r where
   -- offered in a loop before the find; one entry per castable half and facing
   -- (CR 709.3, 708.4).
   CastWhileSearching :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)] -> Prompt (Maybe (ObjectId.ObjectId, CardName.CardName, Facing.Facing))
-  -- | CR 601.2b / 602.2b: the value of a variable, before targets -- X, or the
-  -- count a cost announces beside it (March of Wretched Sorrow's cards exiled),
-  -- named by the SlotName it binds under. The Naturals are the least value the
-  -- card permits (CR 101.1's "X can't be 0") and the greatest legally
-  -- announceable now (Cast.affordableX, Activatable.affordableX; Cost.maximumX
-  -- for CR 101.1's card-stated ceiling), or Nothing where a mana ability costing
-  -- nothing pays for every value (CR 605.3a).
+  -- | CR 601.2b / 602.2b: the value of a variable, before targets: X, or the
+  -- count a cost announces beside it, named by the SlotName it binds under. The
+  -- Naturals are the least value the card permits and the greatest legally
+  -- announceable now, or Nothing where a mana ability costing nothing pays for
+  -- every value (CR 605.3a).
   --
   -- Advisory: the answer is filtered against neither. Announcing past what the
   -- player can pay is answered by CR 734.1's reversal of a failed CR 601.2h
@@ -627,37 +602,25 @@ data Prompt r where
   -- there is one, since declining is a distinct outcome even then.
   ChooseLearn :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty LearnMode.LearnMode -> Prompt (Maybe LearnMode.LearnMode)
   -- | CR 701.56a: which of the objects with time counters the time traveller
-  -- chooses, and which way each chosen one goes. The ObjectId is the spell or
-  -- ability resolving; the list is every candidate (Parun.Engine.TimeTravel), and
-  -- an object absent from the answer was not chosen at all.
-  --
-  -- Raised whenever there is ONE candidate, unlike the choose-one prompts beside
-  -- it: rule 701.56a's "any number" leaves a lone candidate three outcomes, so
-  -- performing the action still decides something.
+  -- chooses, and which way each chosen one goes; an object absent from the
+  -- answer was not chosen. The ObjectId is the spell or ability resolving.
+  -- Raised even for ONE candidate, which rule 701.56a leaves three outcomes.
   ChooseTimeTravel :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Prompt (Map.Map ObjectId.ObjectId TimeTravelChoice.TimeTravelChoice)
-  -- | CR 701.30c: which end of their own library a clashing player puts the card
-  -- they revealed on. The first ObjectId is the spell or ability resolving; the
-  -- second is that player's own revealed card.
+  -- | CR 701.30c: which end of their own library a clashing player puts the
+  -- card they revealed on. The first ObjectId is the spell or ability
+  -- resolving; the second is that player's own revealed card. The NonEmpty is
+  -- EVERY card revealed in the clash beside its player, the Seq the earlier
+  -- decisions (CR 101.4b).
   --
-  -- The NonEmpty carries EVERY card revealed in the clash beside the player who
-  -- revealed it, because rule 701.30c's reveal is simultaneous and public: a
-  -- decider sees the other card as well as their own. The Seq is the decisions
-  -- the clashing players before this one already made, in APNAP order, which CR
-  -- 101.4b lets a later decider know.
-  --
-  -- Asked of each clashing player in APNAP order (CR 101.4), and elided only
-  -- where the revealed card is that player's whole library: both ends are then
-  -- the same position (Parun.Engine.Resolve.Common's clash).
+  -- Asked in APNAP order (CR 101.4), and elided only where the revealed card is
+  -- that player's whole library, both ends then being one position.
   ChooseClash :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (PlayerId.PlayerId, ObjectId.ObjectId) -> Seq.Seq (PlayerId.PlayerId, LibraryPosition.LibraryPosition) -> Prompt LibraryPosition.LibraryPosition
-  -- | CR 601.2b: how many times an optional additional cost -- a keyword's
-  -- (kicker, multikicker, squad, offspring, replicate or casualty: CR
-  -- 702.33a/c, 702.157a, 702.175a, 702.56a, 702.153a) or one the face prints
-  -- (CR 118.8b) -- is paid, after ChooseModes and before ChooseCost; the Maybe Natural is the
-  -- limit across the spell's instances of it, Nothing for "any number of
-  -- times", and an answer past it is rejected. The KeywordInstance names the
-  -- one instance asked about where each is asked apart (CR 702.56b, 702.157b,
-  -- 702.174a; Keyword.paidPerInstance), Nothing where the question is about
-  -- them all.
+  -- | CR 601.2b: how many times an optional additional cost, a keyword's (CR
+  -- 702.33a's kicker) or one the face prints (CR 118.8b), is paid, after
+  -- ChooseModes and before ChooseCost. The Maybe Natural is the limit across
+  -- the spell's instances of it, Nothing for "any number of times", and an
+  -- answer past it is rejected. The KeywordInstance names the one instance
+  -- asked about where each is asked apart (Keyword.paidPerInstance).
   ChooseKicker :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> OptionalCostSource.OptionalCostSource -> Maybe KeywordInstance.KeywordInstance -> Maybe Natural.Natural -> Prompt KickerDecision.KickerDecision
   -- | CR 702.27a: whether the spell's buyback cost is paid, after ChooseKicker
   -- and before ChooseCost (CR 601.2b); the Cost is what buying back adds (CR
@@ -705,13 +668,8 @@ data Prompt r where
   ArrangeLibraryArrivals :: Decider.Decider -> PlayerId.PlayerId -> LibraryPosition.LibraryPosition -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 401.4 / 608.2c: the player arranges two or more cards an effect puts
   -- back into their owner's library at the positions those cards already occupy
-  -- (Ponder, Cruel Fate); the answer permutes the indices, reading from the top
-  -- of the library inward.
-  --
-  -- No LibraryPosition, which is the difference from ArrangeLibraryArrivals
-  -- above: nothing arrives, so there is no end for the effect to have stated.
-  -- Asked at two or more cards, rule 401.4's own count being where one order
-  -- stops being the only order.
+  -- (Ponder); the answer permutes the indices, reading from the top of the
+  -- library inward.
   ArrangeLibraryCards :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Prompt [Natural.Natural]
   -- | CR 404.3 / 404.2: the player arranges two or more cards in a graveyard,
   -- from the top down, into the slots they hold: cards put there at once, asked
@@ -775,54 +733,40 @@ data Prompt r where
   ChooseCardType :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty CardType.CardType -> Prompt CardType.CardType
   -- | CR 201.4: the card name a player chooses, as an object enters (CR 614.1c)
   -- or as a resolution instructs (CR 608.2d); the Filter is CR 201.4a's
-  -- restriction, and the PlayerId is the chooser, asked in APNAP order. The Seq
-  -- is the names the choosers before this one already chose (CR 101.4b).
+  -- restriction, and the Seq the names the choosers before this one already
+  -- chose (CR 101.4b).
   --
   -- No candidate list: rule 201.4's offer is every card in the Oracle card
-  -- reference, which is not a set the engine holds. The answer is judged on the
-  -- far side of Parun.Engine.Engine.runGameAsked instead, by
-  -- Parun.Interpreter.policingCardNames, which resolves the name and matches the
-  -- Filter against it. An offer the engine does hold (CR 707.13's names,
-  -- Parun.Types.ChooseCardName's `among`) rides in the Filter as an Or of
-  -- HasName.
+  -- reference, which the engine does not hold.
+  -- Parun.Interpreter.policingCardNames judges the answer instead, outside the
+  -- engine. An offer the engine does hold (Parun.Types.ChooseCardName's
+  -- `among`) rides in the Filter as an Or of HasName.
   ChooseCardName :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Filter Keyword.Keyword -> Seq.Seq (PlayerId.PlayerId, CardName.CardName) -> Prompt CardName.CardName
   -- | CR 608.2c: whether a Guess's proposition, the Filter, holds of cards
   -- hidden from the guesser (CR 400.2), the ObjectId being the guess's source
   -- and never a card; never elided.
   ChooseGuess :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Filter Keyword.Keyword -> Prompt GuessAnswer.GuessAnswer
-  -- | Which opponent a card's text names, as a permanent enters (CR 614.12a),
-  -- which opponent an entering Aura enchants (CR 303.4f; Archnemesis), at
-  -- resolution for CR 701.29a's fateseal, for a resolving
-  -- Parun.Types.Effect.ChoosePlayer whose scope leaves the chooser out
-  -- (Skullwinder), or at CR 601.2c for which opponent ANNOUNCES a slot the
-  -- controller does not (CR 801.5a, Cuombajj Witches), or which chosen opponent
-  -- a proliferate gives their team's shared counter (CR 701.34b); the chooser
-  -- is CR 109.5's "you" at entry, the rule's actor at the fateseal and the
-  -- proliferate, and the ability's controller at the announcement.
+  -- | CR 614.12a / 608.2d: which opponent, wherever the candidates leave the
+  -- chooser out: one a card's text names as a permanent enters, one an entering
+  -- Aura enchants (CR 303.4f), a fateseal's (CR 701.29a), an
+  -- Effect.ChoosePlayer's, the one who ANNOUNCES a slot (CR 601.2c, 801.5a), or
+  -- the one a proliferate gives their team's shared counter (CR 701.34b).
   --
   -- The OpponentPurpose is what the answer is for, where one object can ask
-  -- twice at once: the slot announced (Volcanic Offering), or CR 702.174a's
-  -- promise of one gift instance as its cost is paid. Nothing for every other
-  -- choice.
+  -- twice at once (Volcanic Offering, CR 702.174a's gift); Nothing otherwise.
   ChooseOpponent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe OpponentPurpose.OpponentPurpose -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
   -- | CR 310.9a: which player protects the battle, chosen by its controller as
   -- it enters and again under CR 310.11's state-based action; the candidates
   -- are Parun.Engine.Battle.protectorCandidates. The Seq is ChooseLegend's,
   -- empty as the battle enters.
   ChooseProtector :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty PlayerId.PlayerId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Prompt PlayerId.PlayerId
-  -- | CR 614.1c with CR 614.12a: which player the entering permanent's
-  -- controller chooses (Stuffy Doll), or an entering Aura enchants (CR
-  -- 303.4f; Curse of Death's Hold), or, at resolution, which player a
-  -- resolving effect's chooser picks (CR 608.2d; Stadium Vendors), or which
-  -- active player a banding creature's controller names under CR 805.9
-  -- (Parun.Engine.Damage.blockerChooser), or which winner takes an ante card
-  -- after a team's win (CR 407.2 / 104.2c, Parun.Engine.Ante.payOut), or which
-  -- member a team chooses for a "set each player's life total" (CR 810.9d), or
-  -- which chosen teammate a proliferate gives the team's shared counter (CR
-  -- 701.34b) -- the ObjectId is the entering permanent, the resolving source, the banding
-  -- creature, or the ante card. The candidates
-  -- come from the caller, and this constructor rather than ChooseOpponent above
-  -- is the one raised exactly when they include the chooser.
+  -- | CR 614.12a / 608.2d: which player, where the candidates include the
+  -- chooser; ChooseOpponent above is raised where they do not. Also CR 805.9's
+  -- active player (Parun.Engine.Damage.blockerChooser), the winner who takes an
+  -- ante card (CR 407.2, Parun.Engine.Ante.payOut), and a team's pick for a set
+  -- life total (CR 810.9d) or a proliferate (CR 701.34b). The ObjectId is the
+  -- entering permanent, the resolving source, the banding creature, or the ante
+  -- card.
   ChoosePlayer :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
   -- | CR 726.4 / 727.4 with CR 805.2: which active player takes a departing
   -- holder's monarch, then initiative, under the shared team turns option; or
@@ -865,13 +809,10 @@ data Prompt r where
   -- reason.
   ChooseRedirect :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
   -- | CR 614.1a: whether an optional substitution whose source the ObjectId
-  -- names replaces the player's coin flip or die roll ("you may instead roll a
-  -- d20", Pokey, the Scallywagg), draw ("instead you may skip that draw",
-  -- Island Sanctuary), step or turn (CR 614.10b, Fasting, Time Vault), token
-  -- creation ("you may instead create", Mirrormind Crown) or permanent's entry
-  -- (CR 614.1c, "you may have this land enter tapped", Mariposa Military Base).
-  -- Never elided, ChooseDredge's reason, but where taking it is impossible (CR
-  -- 608.2d, The Mimeoplasm with one creature card to exile).
+  -- names replaces the player's coin flip, die roll, draw, step or turn (CR
+  -- 614.10b), token creation or permanent's entry (CR 614.1c). Never elided but
+  -- where taking it is impossible (CR 608.2d, The Mimeoplasm with one creature
+  -- card to exile).
   ChooseSubstitute :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
   -- | CR 614.1a: which of the token kinds a token replacement whose source the
   -- ObjectId names offers ("that many ... Cat ... or that many ... Dog", Jinnie
@@ -889,25 +830,17 @@ data Prompt r where
   -- cost; ChooseSacrifices' payload, posture and elision.
   ChooseExilesFromGraveyard :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
   -- | CR 702.167a: which objects are exiled as a craft ability's [materials],
-  -- the arm above's payload, posture and elision over TWO zones at once -- the
-  -- payer's battlefield and their graveyard, which CR 702.167b reads one
-  -- criterion across. Its own constructor rather than the arm above, whose name
-  -- states a zone this pool is not confined to.
+  -- the arm above's payload and elision over the payer's battlefield and
+  -- graveyard at once.
   --
-  -- The Bool is rule 702.167a's "one or more": False makes the Natural the exact
-  -- count the arms above state, True makes it a MINIMUM the answer may exceed.
-  -- Carried rather than inferred, because the answerer cannot tell the two apart
-  -- from the pool and the number alone, and an engine that guessed would be
-  -- choosing how many to exile for the payer.
+  -- The Bool is rule 702.167a's "one or more": False makes the Natural the
+  -- exact count, True makes it a MINIMUM the answer may exceed.
   ChooseMaterials :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Natural.Natural -> Bool -> Prompt (Set.Set ObjectId.ObjectId)
   -- | CR 701.59a / 406.2: which objects are exiled to pay a threshold cost,
   -- their CardTally's TOTAL comparing to the first Natural as the Comparison
-  -- says, and at least the second Natural of them. The arm above\'s payload read
-  -- as a threshold, which is ChooseForTotalPower\'s relation to ChooseTaps
-  -- -- and NEVER elided for its reason: whether the answer is forced is a
-  -- question about subsets, so eliding it would decide for the player. Each
-  -- candidate carries its share of it, so the answerer can judge a total without
-  -- reading the board.
+  -- says, and at least the second Natural of them. Each candidate carries its
+  -- share. NEVER elided: whether the answer is forced is a question about
+  -- subsets.
   ChooseExilesTotalling :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardTally.CardTally -> [(ObjectId.ObjectId, TallyShare.TallyShare)] -> Comparison.Comparison -> Natural.Natural -> Natural.Natural -> Prompt (Set.Set ObjectId.ObjectId)
   -- | Any number of the candidates, the empty set included, at most the Natural
   -- where there is one; the AnyNumberOf says what they are and what is done to
@@ -920,28 +853,18 @@ data Prompt r where
   -- | CR 700.3: which of the piles an effect separated objects into the player
   -- takes, any of them possibly empty (CR 700.3d). Elided where the piles are
   -- alike. The object is the effect's source, or the one the choice is for
-  -- (Effect.ChooseGroup's `about`). Answers as Response.ChosePile. The Seq is
-  -- ChooseAnyNumber's. Also CR 406.4: which exiled card, or which face-down pile
-  -- to draw one out of, pays a CostComponent.PutExiledIntoGraveyard or is
-  -- picked at resolution or for an EntryPrice.PutExiledIntoGraveyard, a card the
-  -- payer may name being a pile of one.
+  -- (Effect.ChooseGroup's `about`). The Seq is ChooseAnyNumber's. Also CR
+  -- 406.4: which exiled card, a pile of one, or face-down pile to draw one out
+  -- of is put into a graveyard.
   ChoosePile :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (Set.Set ObjectId.ObjectId) -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Prompt (Set.Set ObjectId.ObjectId)
-  -- | CR 608.2d: which one of the matching permanents a resolving effect acts
-  -- on (Parun.Types.ChosenPermanents at HowMany.Exactly), asked once per pick;
-  -- at none the instruction is impossible (CR 101.3). Not ChooseTargets (CR
-  -- 115.1, CR 115.10a). Also CR
-  -- 509.4: which attacker a creature entering blocking blocks, the ObjectId
-  -- then being that creature. Also CR 701.3a: the one destination a group of
-  -- attachments moves to (Parun.Types.Effect's AttachAll), and the one object
-  -- a chosen Parun.Types.ObjectRef.OneAmong names. Also CR 616.1:
-  -- which Opposition Agent's exile applies to a search's finds. Also CR
-  -- 608.2d: which creature of a paired fight's other group the ObjectId fights
-  -- (Ezuri's Predation). Also which permanent that is a die a "reroll any die"
-  -- rerolls outside a roll (Parun.Types.Effect's Rethrow). Also CR 701.3d:
-  -- which permanent a CostComponent.Unattach cost unattaches. The Seq is
-  -- ChooseAnyNumber's. The counter kind, where there is one, is the one the
-  -- pick puts a counter of (CR 122.6, Exotic Pets' "either of those tokens"
-  -- asked once per kind).
+  -- | CR 608.2d: which one of the matching permanents a resolving effect or a
+  -- cost acts on, asked once per pick. Not ChooseTargets (CR 115.1, CR
+  -- 115.10a). Also which attacker a creature entering blocking blocks (CR
+  -- 509.4), the ObjectId then being that creature, and which Opposition Agent's
+  -- exile applies to a search's finds (CR 616.1).
+  --
+  -- The Seq is ChooseAnyNumber's. The counter kind, where there is one, is the
+  -- one the pick puts a counter of (CR 122.6, Exotic Pets).
   ChoosePermanent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Maybe (CounterKind.CounterKind Keyword.Keyword) -> Prompt ObjectId.ObjectId
   -- | CR 702.122a / 701.21a: which permanents are tapped, or sacrificed where
   -- the TotalPowerAct says so, to reach a total power, the Natural a threshold
@@ -1123,31 +1046,25 @@ data Prompt r where
   -- (CR 103.6b, Parun.Types.HandWindowCap), and each action's own condition
   -- narrows the list.
   OpeningHandAction :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, HandActionIndex.HandActionIndex)] -> Prompt (Maybe (ObjectId.ObjectId, HandActionIndex.HandActionIndex))
-  -- | CR 603.5 / 608.2d: whether the named player exercises a printed "may",
-  -- on the clause the ModeIndex and ClauseIndex name (CR 608.2e), asked of
-  -- each player it covers in APNAP order. Elided where the clause is inert
-  -- (Parun.Engine.Resolve.clauseIsInert) and where CR 608.2d leaves nothing to
-  -- choose because its instructions cannot be carried out at all
-  -- (Parun.Engine.Resolve.Common.clauseIsImpossible), both off the effects'
-  -- classification. The Seq is the answers the players before this one already
-  -- gave (CR 101.4b).
+  -- | CR 603.5 / 608.2d: whether the named player exercises a printed "may", on
+  -- the clause the ModeIndex and ClauseIndex name (CR 608.2e), asked in APNAP
+  -- order. Elided where the clause is inert
+  -- (Parun.Engine.Resolve.clauseIsInert) or its instructions cannot be carried
+  -- out at all (Parun.Engine.Resolve.Common.clauseIsImpossible). The Seq is the
+  -- earlier answers (CR 101.4b).
   ChooseOptional :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Seq.Seq (PlayerId.PlayerId, OptionalDecision.OptionalDecision) -> Prompt OptionalDecision.OptionalDecision
   -- | CR 608.2d's "or": which of a mode's mutually exclusive clauses happens,
   -- announced at resolution once per group, chooser
-  -- (Parun.Types.OrElse.chooser) and member, before ChooseOptional. Carries only the
-  -- branches CR 608.2d leaves to choose, and is elided where one or none
-  -- survives that filter (Parun.Engine.Resolve.chosenBranch) -- except a CR
-  -- 701.55a villainous choice (Parun.Types.OrElse.villainous), where rule 701.55b
-  -- puts both branches and elides nothing and rule 701.55d puts this question to
-  -- one seat at a time, its answer performed before the next seat is asked
-  -- (Parun.Engine.Resolve.villainousPass). Not ChooseModes, which CR 700.2 fixes
-  -- at cast. The Seq is the branches the choosers before this one already
-  -- announced, each with the objects a later player knows they chose for it (CR
-  -- 101.4b). The Bool offers "neither" (Nothing) where every
-  -- branch carries a decline of its own (CR 603.5, CR 118.12), so the one
-  -- answer settles all three outcomes (Parun.Engine.Resolve.chosenBranch). The
-  -- Recipient is the member a choice made per member is for (CR 608.2f,
-  -- Parun.Types.OrElse.forEach).
+  -- (Parun.Types.OrElse.chooser) and member (OrElse.forEach, the Recipient),
+  -- before ChooseOptional. Elided where one branch or none is left to choose
+  -- (Parun.Engine.Resolve.chosenBranch), except a CR 701.55a villainous choice,
+  -- where rule 701.55b elides nothing and rule 701.55d asks one seat at a time,
+  -- its answer performed before the next (Parun.Engine.Resolve.villainousPass).
+  --
+  -- The Seq is the branches the choosers before this one announced, each with
+  -- the objects a later player knows they chose for it (CR 101.4b). The Bool
+  -- offers "neither" (Nothing) where every branch carries a decline of its own
+  -- (CR 603.5, CR 118.12).
   ChooseClause :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> Maybe Recipient.Recipient -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Bool -> Seq.Seq (PlayerId.PlayerId, Maybe ClauseIndex.ClauseIndex, Set.Set ObjectId.ObjectId) -> Prompt (Maybe ClauseIndex.ClauseIndex)
   -- | CR 608.2g: whether the player casts the card a resolving effect allows
   -- them to (CR 310.12b), the CardName being the half CR 712.8a puts on the
@@ -1160,14 +1077,12 @@ data Prompt r where
   -- that copy; never elided.
   OfferedTokenCopy :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Prompt OptionalDecision.OptionalDecision
   -- | CR 601.3 / 709.3 / 712.8b / 716.3: WHICH CAST an OfferedCast makes, from
-  -- those Cast.castableWhenOffered admits; asked before the "may".
+  -- those Cast.castableWhenOffered admits; asked before the "may", and elided
+  -- when only one is admitted.
   --
-  -- An object, a name AND a facing (CR 702.37c, 702.168b) per option, because
-  -- CR 601.3's offer ranges over a set
-  -- of cards (Shell of the Last Kappa's exiled pile) as readily as over the
-  -- halves of one (CR 709.3), and one prompt has to carry both -- a card with two
-  -- castable halves contributes two options naming the same object. Elided when
-  -- only one survives the gate.
+  -- An object, a name AND a facing (CR 702.37c, 702.168b) per option: the offer
+  -- ranges over a set of cards (Shell of the Last Kappa) and over the halves of
+  -- one (CR 709.3).
   ChooseOfferedCastSpell :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (ObjectId.ObjectId, CardName.CardName, Facing.Facing) -> Prompt (ObjectId.ObjectId, CardName.CardName, Facing.Facing)
   -- | CR 702.94a / 121.9: whether the drawn card is revealed for miracle, the
   -- cast being OfferedCast's separate "may"; asked once per miracle ability,
@@ -1180,15 +1095,13 @@ data Prompt r where
   -- add. CR 611.2a: also whether the spell being cast uses up a one-shot row's
   -- (North Star's "for one spell this turn").
   OfferedExtra :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerEffect.PlayerEffect -> Prompt OptionalDecision.OptionalDecision
-  -- | CR 118.12 / 118.12a: whether the named player -- the one the effects are
-  -- aimed at, not the resolving controller -- pays the cost a resolving object
-  -- offers, once per payment in APNAP order; also a draw replacement's offer
-  -- (PayOffer.InsteadOfDraw, CR 614.6) and a combat toll's
-  -- (PayOffer.CombatToll, per charge). Not asked where CR 118.3 leaves
-  -- only declining, nor for CR 118.12's mandatory limb
-  -- (Parun.Types.PayObligation). Parun.ResolveSpec's PayGate group fails if this
-  -- prompt is raised there. The Seq is what the payers before this one answered
-  -- to the same offer, with the option and objects each paid with (CR 101.4b).
+  -- | CR 118.12 / 118.12a: whether the named player pays the cost a resolving
+  -- object offers, once per payment in APNAP order; also a draw replacement's
+  -- offer (PayOffer.InsteadOfDraw, CR 614.6) and a combat toll's
+  -- (PayOffer.CombatToll, per charge). Not asked where CR 118.3 leaves only
+  -- declining, nor for CR 118.12's mandatory limb (Parun.Types.PayObligation),
+  -- which Parun.ResolveSpec's PayGate group proves. The Seq is the earlier
+  -- payers' answers (CR 101.4b).
   ChooseToPay :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> PayOffer.PayOffer -> Cost.Cost Keyword.Keyword -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> Prompt PaymentDecision.PaymentDecision
   -- | CR 601.2b: whether 2 life or mana pays each Phyrexian symbol, one prompt
   -- per symbol in printed order at CR 118.13's moments and for a combat toll
@@ -1201,13 +1114,10 @@ data Prompt r where
   -- ({2\/R}); AnnouncePhyrexianPayment's contract and elision.
   AnnounceHybridPayment :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaType.ManaType -> NonEmpty.NonEmpty HybridPayment.HybridPayment -> Prompt HybridPayment.HybridPayment
   -- | CR 601.2b: which mana type CR 107.4e's colour\/colour hybrid ({G\/U})
-  -- takes; AnnouncePhyrexianPayment's contract, elided when only one half is
-  -- payable and for the degenerate `Hybrid t t`.
-  --
-  -- Both halves spend one mana, so this never changes CR 601.2f's total. What
-  -- it changes is WHICH unit of an oversupplied pool is consumed, and so what
-  -- floats -- proven by data/scenarios/mana-symbol's "CR 601.2b whichever half of {G\/U} is
-  -- announced, the OTHER floats" Gyre Engineer case.
+  -- takes; elided when only one half is payable and for the degenerate `Hybrid
+  -- t t`. Never changes CR 601.2f's total, only which unit of an oversupplied
+  -- pool floats: data/scenarios/mana-symbol's "CR 601.2b whichever half of
+  -- {G\/U} is announced, the OTHER floats".
   AnnounceHybridHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty ManaType.ManaType -> Prompt ManaType.ManaType
   -- | CR 118.7e / 106.8: which half of a hybrid symbol a cost reduction is
   -- applied as at CR 601.2f, or an effect adds, answered with the resulting

@@ -216,13 +216,12 @@ start = do
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
 -- | Where the page's link leads, read once (engine.js passes its query on):
--- another browser's game to join (parun_offer, the link's fragment), at the
--- stage its query names; a replay or the list of them, as the page's query
--- names (parun_query, Parun.Web.Route), but a replay played on that is
--- the game the page kept picks that up; else the game the page kept,
--- played on this build; else the screen the query names. A kept game
--- that does not read is forgotten, as is one its event has counted
--- (Web.Tournament.stale).
+-- another browser's game to join (parun_offer, the link's fragment); a replay
+-- or the list of them, as the page's query names (parun_query,
+-- Parun.Web.Route), but a replay played on that is the game the page kept picks
+-- that up; else the game the page kept, played on this build; else the screen
+-- the query names. A kept game that does not read is forgotten, as is one its
+-- event has counted (Web.Tournament.stale).
 opening :: Shell -> IO Navigate.Next
 opening shell = do
   offered <- Environment.lookupEnv "parun_offer"
@@ -1693,14 +1692,8 @@ importFile shell file = case History.scenarioOf file of
     pure (Right (game, kept))
 
 -- | The seats of a game played from other browsers (Parun.Web.Link), and its
--- spectators, as the game reaches them (elsewhere), the Table screen and what
--- comes after the game: told whose decision the game waits on (decides) and how the
--- game ended (tellAll); who plays each seat (seatingNow); what the host
--- sees, where it watches from no seat (levelNow); their channels
--- closed (closeAll); the seats whose channel is down (downSeats); who
--- watches or is invited (tableNow), changed by the host or by what their
--- channels say (changeTable), each change told everyone; and each seat a
--- guest plays, by whether they are connected (seatedNow).
+-- spectators, as the game reaches them, the Table screen and what comes after
+-- the game.
 data Guests = MkGuests
   { elsewhere :: Hotseat.Others,
     decides :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO (),
@@ -1715,15 +1708,16 @@ data Guests = MkGuests
   }
 
 -- | The guests of a game seated so, each seat another browser plays over the
--- data channel of its number, a guest rejoining (rejoin), or come to a seat
--- during the game, shown the match-up `matchup` gives as the seats are then
--- held (Seating.places), and the match it is one of, `match`, if any, every
--- channel down at first where `resumed`, as in
--- a game picked up, so each guest is asked to rejoin when next asked; and the
--- spectators `watching`, and those invited since, each over the channel of
--- its number and shown its level and nothing above it (Parun.Web.Onlookers).
--- In a game picked up, each guest is told what the host watching from no
--- seat sees (`host`), as it was at the start.
+-- data channel of its number. A guest rejoining (rejoin), or coming to a seat
+-- during the game, is shown the match-up `matchup` gives as the seats are then
+-- held (Seating.places) and the match it is one of, `match`. Every channel is
+-- down at first where `resumed`, so each guest is asked to rejoin when next
+-- asked. The spectators `watching`, and those invited since, are each over the
+-- channel of their number and shown their level and nothing above it
+-- (Parun.Web.Onlookers).
+--
+-- In a game picked up, each guest is told what the host watching from no seat
+-- sees (`host`), as it was at the start.
 guestsOver :: (Stack.HasCallStack) => Shell -> Seating.Seating -> IO [Link.Place] -> Maybe Series.Series -> Table.Table -> Bool -> Maybe Viewpoint.Viewpoint -> IO Guests
 guestsOver shell started matchup match watching resumed host = do
   seatingRef <- IORef.newIORef started
@@ -2393,15 +2387,12 @@ playOnFrom shell game invited watching resuming = opened shell (Link.replayed ga
     Right (Ending.MkFinished ending, _) -> over (Ending.verdict ending) (Ending.said ending)
     Left problems -> stoppedFor guests problems >> over Ending.MkStopped problems
 
--- | The registry and the replay, its title, the game finished here it is,
--- if it is one, and its scenario, handed on once loaded, a message shown
--- meanwhile; else why either did not load. A scenario is titled from its
--- description and described by its rules citation (Web.Replay.titled); a
--- game finished here is titled by its format and players (History.title),
--- waits on no scenarios, and is described by a note where another build
--- played it (History.drift); how it ended waits for the replay's end
--- (Replay.viewer); one imported keeps its file's description. A puzzle is
--- handed on too, its solution as written the scenario, described by its goal.
+-- | The registry and the replay, its title, the game finished here it is, if it
+-- is one, and its scenario, handed on once loaded, a message shown meanwhile;
+-- else why either did not load. A game finished here waits on no scenarios, and
+-- is described by a note where another build played it (History.drift); how it
+-- ended waits for the replay's end (Replay.viewer). A puzzle is handed on too,
+-- its solution as written the scenario, described by its goal.
 opened :: (Stack.HasCallStack) => Shell -> Web.Replay.Source -> (Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Maybe Puzzle.Type.Puzzle -> Scenario.Type.Scenario -> IO Navigate.Next) -> IO Navigate.Next
 opened shell source continue = do
   Browser.display (page shell) (message ["Loading the cards\x2026"])

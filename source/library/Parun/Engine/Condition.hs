@@ -1,36 +1,26 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 603.8 / 603.4 / 611.2b / 611.3a: is this Condition currently true? The
--- only module that may evaluate a Parun.Types.Condition -- the standing
--- Parun.Engine.Expiry has over Parun.Types.Expiry and Parun.Engine.Projection over
--- Modification.
+-- only module that may evaluate a Parun.Types.Condition.
 --
--- Total, so it must collapse the Maybe its two inputs carry: a quantity with no
--- answer on EITHER side makes the condition FALSE. That is an unfilled slot (CR
--- 608.2b) or an object gone with nothing known of it, not a number. An object's
--- missing power or toughness (CR 208.3) is CR 107.2's 0 instead, which Compares
--- asks the Measure arm for (Filter.zeroMissingPowerToughness; One with the Stars'
--- ruling of 2020-01-24).
+-- Total: a quantity with no answer on EITHER side makes the condition FALSE.
+-- That is an unfilled slot (CR 608.2b) or an object gone with nothing known of
+-- it, not a number. An object's missing power or toughness (CR 208.3) is CR
+-- 107.2's 0 instead, which Compares asks the Measure arm for
+-- (Filter.zeroMissingPowerToughness; One with the Stars' ruling of 2020-01-24).
 --
--- The VIEW is the caller's, and picking it is a rules decision rather than a
--- detail. Three answers, one per kind of question:
+-- The VIEW is the caller's, and picking it is a rules decision:
 --
---   * CR 603.4's intervening "if" asks about objects that may no longer exist --
---     the source of a leaves-the-battlefield ability, or the entrant rule
---     702.100a's clause is about -- so Event.interveningHolds and both arms of
---     Parun.Engine.Stack's CR 608.2a re-check (the object-borne one and the
---     inherent one) pass Projection.viewWithLastKnownAnywhere, which owes CR
---     608.2h to every id it is aimed at rather than to one. Nothing here can
---     compensate for the wrong view -- an object read as an empty one simply
---     answers False.
---   * CR 604.7 settles a static ability's "as long as" clause the other way: it
---     "can't use an object's last known information", so
---     Projection.conditionHolds passes a live Projection.viewAdmitting --
---     bounded rather than full, which is a layer question rather than a last-known one.
---   * CR 702.178a's max speed gate is the same static-ability genre and gets a
---     different answer again: Projection.abilitiesGiven asks it OVER the finished
---     projection rather than inside the fold, so there is no layer to bound
---     against and it passes Projection.fullView.
+-- - CR 603.4's intervening "if" asks about objects that may no longer exist, so
+--   Event.interveningHolds and Parun.Engine.Stack's CR 608.2a re-check pass
+--   Projection.viewWithLastKnownAnywhere, which owes CR 608.2h to every id. The
+--   wrong view would simply answer False.
+-- - A static ability's "as long as" clause can't use last known information (CR
+--   604.7), so Projection.conditionHolds passes a live
+--   Projection.viewAdmitting, bounded by layer.
+-- - CR 702.178a's max speed gate is asked OVER the finished projection
+--   (Projection.abilitiesGiven), so there is no layer to bound against and it
+--   passes Projection.fullView.
 module Parun.Engine.Condition where
 
 import qualified Data.Foldable as Foldable
@@ -138,32 +128,20 @@ isNumber kind n = case kind of
 
 -- CR 603.4: the amounts a triggered ability's intervening "if" may read: those
 -- its event bound (Verrak, Warped Sengir's life paid), and CR 107.3m's X off
--- the spell that became its source. Seeded into Filter.Context's boundAmounts by
--- CR 603.4's gather-time check (Parun.Engine.Event.Trigger.interveningHolds) and CR 608.2a's
--- re-check (Parun.Engine.Stack.interveningStillHolds) alike, which is what keeps
--- the two from disagreeing.
+-- the spell that became its source. The gather-time check and CR 608.2a's
+-- re-check both seed Filter.Context's boundAmounts from this, so they cannot
+-- disagree.
 --
--- CASED ON THE TRIGGER'S CONDITION, rule 107.3m's own boundary and the one
--- Parun.Engine.Engine.placeBorne already draws for CR 601.2c's target count: an
--- enters-the-battlefield ability reads the spell's X, "although the value of X for
--- that permanent is 0", so every other ability of the same permanent keeps reading
--- nothing.
+-- CASED ON THE TRIGGER'S CONDITION: only an enters-the-battlefield ability
+-- reads the spell's X (CR 107.3m), so every other ability of the same permanent
+-- reads nothing. Off Object.announcedX, since CR 400.7 mints the permanent with
+-- no bindings.
 --
--- The CHANNEL is boundAmounts rather than the object, for the reason
--- Parun.Engine.Quantity's InSlot arm gives: CR 400.7 mints the permanent with no
--- bindings, so the announcement is off-object here. Object.announcedX is where it
--- landed instead (Parun.Engine.Event.Core.changeZoneAttaching).
+-- ZERO and not an absent key where the permanent carries none, CR 107.3m's own
+-- number: an absent key would leave the comparison unanswerable, which
+-- Condition.holds reads as False.
 --
--- ZERO and not an absent key where the permanent carries none -- a token copy, or
--- one an effect put onto the battlefield -- which is rule 107.3m's own number and
--- Game.announcedXOf's answer for the replacement half of the same keyword.
--- An absent key would leave the comparison unanswerable, which Condition.holds
--- reads as False; that agrees for "5 or more" and would not for a clause naming a
--- smaller threshold.
---
--- data/scenarios/entry-replacement's cr-702-156a pair is what proves it: CR
--- 702.156a's "if X is 5 or more" is the one condition in the pool that reads
--- this.
+-- data/scenarios/entry-replacement's cr-702-156a pair proves it.
 interveningAmounts :: Map.Map SlotName.SlotName Binding.Type.Binding -> TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Integer
 interveningAmounts bindings condition oid gs =
   let amounts = Map.mapMaybe Binding.Type.amount bindings
@@ -173,13 +151,11 @@ interveningAmounts bindings condition oid gs =
         _ -> amounts
 
 -- CR 611.2b: the condition with every slot-reading PlayerRef inside it baked to
--- the seat or object the resolution's chosen recipients name (Quantity.bakeBound,
--- which carries the argument). Applied where a stored condition outlives its
--- resolution -- Parun.Engine.Expiry.arm as a "for as long as" duration begins, and
--- a granted play permission's condition -- and nowhere else: a condition a STATIC
--- ability states (CR 611.3a) is re-derived every projection with no resolution
--- behind it, and an intervening "if" (CR 603.4) is read while the bindings are
--- still reachable.
+-- the seat or object the resolution's chosen recipients name
+-- (Quantity.bakeBound). Only where a stored condition outlives its resolution,
+-- a "for as long as" duration or a granted play permission: a static ability's
+-- condition (CR 611.3a) is re-derived every projection, and an intervening "if"
+-- (CR 603.4) is read while the bindings are still reachable.
 bakeBound :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Condition.Type.Condition -> Condition.Type.Condition
 bakeBound targets condition = case condition of
   Condition.Type.Compares c ->

@@ -130,17 +130,13 @@ import qualified Parun.Types.While as While
 import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 
--- CR 118.3 on the supply side again, for a repeatable ability whose cost spends no
--- OBJECT. Treasonous Ogre ({3}{R} Creature -- Ogre Shaman, dethrone, "Pay 3 life:
--- Add {R}") is the pool's first: its cost holds no {T} for CR 107.5 to bar a
--- second activation and takes nothing out of a zone for the claims to count, so
--- what limits it is CR 119.4's life total and nothing else. Counting it once read a
--- cost only several activations could pay as unpayable, so the cast was never
--- offered (#1132).
+-- CR 118.3 for a repeatable ability whose cost spends no OBJECT. Treasonous
+-- Ogre ("Pay 3 life: Add {R}") has no {T} for CR 107.5 to bar a second
+-- activation, so only CR 119.4's life total limits it. Counted once, a cost
+-- only several activations could pay reads as unpayable.
 --
--- The Ogre is the only mana source on every board below, so every mana comes
--- through it at 3 life apiece and no count here can be met another way. What
--- separates the halves of a case is ONE life, or ONE Ogre, and nothing else.
+-- The Ogre is the only mana source on every board below. What separates the
+-- halves of a case is ONE life, or ONE Ogre.
 treasonousOgreSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 treasonousOgreSpec s registry = Spec.describe s "Treasonous Ogre" $ do
   -- ONE board for both halves, so what separates six red mana from seven is only
@@ -187,13 +183,11 @@ ogreBoard s registry copies life = do
 
 -- CR 118.3's "fully" across TWO mana sources. Ashnod's Altar ("Sacrifice a
 -- creature: Add {C}{C}") and Phyrexian Tower ("{T}: Add {C}", "{T}, Sacrifice a
--- creature: Add {B}{B}") both buy their mana with a creature, and the supply
--- model asked each of them alone against the untouched board -- so one Goblin
--- Piker was counted as a victim twice and the pair read as four mana (#1126).
+-- creature: Add {B}{B}") both buy their mana with a creature, so asking each
+-- alone against the untouched board counts one Goblin Piker twice.
 --
--- Goblin Piker makes no mana, so every mana on these boards comes through the
--- Altar or the Tower and the counts below cannot be met any other way. What
--- separates the two halves of each case is ONE Piker and nothing else.
+-- Goblin Piker makes no mana, so every mana comes through the Altar or the
+-- Tower. What separates the halves of each case is ONE Piker.
 sharedVictimSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedVictimSpec s registry = Spec.describe s "Two mana sources over one creature" $ do
   -- With one Piker the sacrifices are exclusive, so the best board is the
@@ -247,18 +241,14 @@ sharedVictimBoard s registry victims = do
 paysGeneric :: Natural.Natural -> GameState.GameState -> Bool
 paysGeneric n = Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost [ManaSymbol.Generic n])
 
--- CR 118.3's "fully" over the UNTAPPED permanents, which is sharedVictimSpec's
--- question on the other axis (Parun.Types.ClaimAxis). Two Springleaf Drums ("{T},
--- Tap an untapped creature you control: Add one mana of any color") beside ONE
--- untapped creature are one mana and not two: whichever Drum is activated first
--- taps the creature, and the other one's cost then has no candidate. Tapping
--- stated no claim, so the supply model counted the creature twice and menued a
--- two-mana cast (#1718).
+-- CR 118.3's "fully" over the UNTAPPED permanents, sharedVictimSpec's question
+-- on the other axis (Parun.Types.ClaimAxis). Two Springleaf Drums ("{T}, Tap an
+-- untapped creature you control: Add one mana of any color") beside ONE
+-- untapped creature are one mana and not two.
 --
--- Goblin Piker makes no mana, so every mana on these boards comes through a Drum.
--- What separates the halves of each case is ONE Piker and nothing else. Neither
--- Drum is a creature, so CR 302.6 gates nothing here and S.addPermanent settles
--- every permanent besides.
+-- Goblin Piker makes no mana, so every mana comes through a Drum. What
+-- separates the halves of each case is ONE Piker. Neither Drum is a creature,
+-- so CR 302.6 gates nothing here.
 sharedTapSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedTapSpec s registry = Spec.describe s "Two tapping costs over one creature" $ do
   Spec.it s "CR 118.3 one creature cannot pay for both Drums" $ do
@@ -279,27 +269,16 @@ sharedTapBoard s registry creatures = do
   piker <- S.printingOf s registry "Goblin Piker"
   pure (ManaSpec.alicePermanents (drum : drum : replicate creatures piker))
 
--- CR 118.3's "fully" across the tapping components of ONE cost, which is
--- sharedTapSpec's question moved inside a single ability. Synthetic Crewed
--- Battery ("{T}, Tap an untapped creature you control, Tap any number of
--- untapped creatures you control with total power 2 or greater: Add {C}") beside
--- ONE Goblin Piker makes no mana: the counted tap and CR 702.122a's threshold tap
--- both want an untapped creature, and one creature pays one of them. The
--- threshold half stated no claim, so the two were counted against the same Piker
--- twice and the cost read as payable; see #1744.
+-- CR 118.3's "fully" across the tapping components of ONE cost. Synthetic
+-- Crewed Battery ("{T}, Tap an untapped creature you control, Tap any number of
+-- untapped creatures you control with total power 2 or greater: Add {C}")
+-- beside ONE Goblin Piker makes no mana: the counted tap and the threshold tap
+-- both want an untapped creature, and one creature pays one of them.
 --
--- SYNTHETIC because the shape it needs is one COST carrying a threshold tap
--- beside another tapping component, and the printed producers of a threshold tap
--- are crew (CR 702.122a; `data/cards/consulate-dreadnought.json` and
--- `data/cards/mobilizer-mech.json` are those in `data/cards/`) and Mossbridge
--- Troll, in each of which it is the whole of its ability's cost, so nothing
--- contends with it. Scryfall
--- `oracle:"total power" oracle:tap`, 2026-08-18, eight cards -- a printing whose
--- one cost taps for a total power AND taps something counted is what would
--- refute this and let the synthetic go.
---
--- The Battery's own {T} is a third claim, on a pool of one -- itself -- that no
--- other claim meets, so it neither pays nor blocks these two.
+-- SYNTHETIC because every printed threshold tap is the whole of its ability's
+-- cost. A printing whose one cost taps for a total power AND taps something
+-- counted would replace it (Scryfall `oracle:"total power" oracle:tap`,
+-- 2026-08-18).
 crewedBatterySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 crewedBatterySpec s registry = Spec.describe s "A threshold tap and a counted tap in one cost" $ do
   Spec.it s "CR 118.3 one creature cannot pay both tapping components" $ do
@@ -376,36 +355,24 @@ poolOf :: PlayerId.PlayerId -> GameState.GameState -> [ManaUnit.ManaUnit]
 poolOf pid gs = case Game.poolOf pid gs of
   Mana.Type.MkMana units -> units
 
--- CR 106.4's retention on the INLINE road (CR 605.3b), the third clause a mana
--- ability's ManaAddition carries onto the units it adds -- the restriction above
--- and Boseiju's rider being the other two. Shizuko, Caller of Autumn is the same
--- clause on the stack road, and the pair is what proves the two roads agree.
+-- CR 106.4's retention on the INLINE road (CR 605.3b). Shizuko, Caller of
+-- Autumn is the same clause on the stack road, and the pair proves the two
+-- roads agree.
 --
--- SYNTHETIC, and by census rather than by accident: Scryfall
--- o:"as steps and phases end" returns 30 printings on 2026-09-02, and not one
--- puts the clause on an ACTIVATED ability -- they are player-axis statics
--- (Upwelling, Omnath, Leyline Tyrant), triggered abilities (Savage Ventmaw,
--- Shizuko, Branch of Vitu-Ghazi's turn-up trigger, whose own "{T}: Add {C}"
--- carries no rider) or spells (Rousing Refrain, Tundra Fumarole, The Last Agni
--- Kai). All of those resolve off the stack. Nothing in CR 605.1a forbids the
--- printing: its four criteria say nothing about how long the mana lasts.
---
--- Synthetic Lasting Spring ({2} Artifact, "{T}: Add {C}. Until end of turn, you
--- don't lose this mana as steps and phases end") is that card and nothing else,
--- so the only thing the case can read is the retention.
+-- SYNTHETIC because no printing puts the clause on an ACTIVATED ability
+-- (Scryfall o:"as steps and phases end", 2026-09-02). Synthetic Lasting Spring
+-- is {2} Artifact, "{T}: Add {C}. Until end of turn, you don't lose this mana
+-- as steps and phases end".
 lastingSpringSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastingSpringSpec s registry = Spec.describe s "Synthetic Lasting Spring" $ do
-  -- Two boards differing in ONE permanent -- Serum Powder ({3} Artifact, "{T}:
-  -- Add {C}") is the same tap for the same one colourless with no rider on it,
-  -- and its mulligan action is unreachable from the battlefield. Both are tapped
-  -- inline (Cost.tapForMana, the narrowest path to CR 605.3b), both cross the
-  -- same upkeep step's end through Engine.runStep -- so the whole step runs,
-  -- CR 500.5's sweep included, rather than Mana.emptiedManaPools being called --
-  -- and both are then asked the same cast in the same later phase.
+  -- Two boards differing in ONE permanent: Serum Powder ({3} Artifact, "{T}:
+  -- Add {C}") is the same tap with no rider on it. Both are tapped inline
+  -- (Cost.tapForMana, the narrowest path to CR 605.3b) and both cross the
+  -- upkeep step's end through Engine.runStep, so the whole step runs, CR
+  -- 500.5's sweep included.
   --
-  -- Sol Ring ({1}) is the gameplay reading: neither board has a land or any
-  -- other mana source, so the floated {C} is the only way to pay, and the
-  -- control's False says the sweep did run at that boundary.
+  -- Sol Ring ({1}) is the gameplay reading: neither board has any other mana
+  -- source, and the control's False says the sweep did run at that boundary.
   Spec.it s "CR 500.5 the inline mana survives the step's end, and an ordinary {C} does not" $ do
     spring <- S.printingOf s registry "Synthetic Lasting Spring"
     powder <- S.printingOf s registry "Serum Powder"
@@ -456,30 +423,21 @@ aliceMain gs =
 retainedColorless :: ManaUnit.ManaUnit
 retainedColorless = (plainOf ManaType.Colorless) {ManaUnit.retention = ManaRetention.UntilEndOfTurn, ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Artifact)}
 
--- CR 106.6's OTHER subject, and the one no card in the pool reached before: a
--- restriction over ACTIVATIONS rather than over casts. Omen Hawker ({U} 1/1
--- Creature -- Octopus Advisor, "{T}: Add {C}{U}. Spend this mana only to
--- activate abilities") is the printing -- March of the Machine is the paper
--- set -- and it prints no cast half at all, which is why it is the producer: an
--- engine that still read the field as a cast filter cannot come out right here
--- by luck.
+-- CR 106.6 restricting ACTIVATIONS rather than casts. Omen Hawker ("{T}: Add
+-- {C}{U}. Spend this mana only to activate abilities") prints no cast half, so
+-- an engine that read the field as a cast filter cannot come out right here by
+-- luck.
 --
--- Nothing is omitted from the card, so parun's Omen Hawker is neither stricter
--- nor weaker than printed.
---
--- CR 602.2b is the rule that makes the two subjects different payments: an
--- ability's cost is paid under CR 601.2h as a spell's is, but the object it is
--- paid for is the ability's source and not a spell.
+-- CR 602.2b makes the two subjects different payments: the object an ability's
+-- cost is paid for is the ability's source and not a spell.
 omenHawkerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 omenHawkerSpec s registry = Spec.describe s "Omen Hawker" $ do
   -- Kept in Haskell: no scenario view reads `Object.manaSpent` (missing check
   -- kind: a permanent's recorded mana spent). The Hawker's equip activation
   -- (data/scenarios/mana-source/cr-106-6-the-hawker-s-mana-pays-an-equip-cost-and-casts-no-spell.json)
-  -- is the gameplay proof; this pins the BOUNDARY an activation's record must not
-  -- cross. CR 400.7d's record on a PERMANENT is the mana that cast the spell it
-  -- became, and the equip is an activation, whose units go on the CR 602.2a
-  -- ability object instead (Cost.payMana's `record` argument). An implementation
-  -- recording against the SOURCE would have overwritten the Bonesplitter's field.
+  -- is the gameplay proof. This pins that an activation's units go on the CR
+  -- 602.2a ability object (Cost.payMana's `record` argument) and not over CR
+  -- 400.7d's record on the source, the mana that cast it.
   Spec.it s "CR 400.7d the equip records no mana spent on the Bonesplitter" $ do
     hawker <- S.printingOf s registry "Omen Hawker"
     bonesplitter <- S.printingOf s registry "Bonesplitter"
@@ -501,16 +459,13 @@ plainColor :: Color.Color -> ManaUnit.ManaUnit
 plainColor color = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored color, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
 
 -- CR 601.2g's window offers one source per interchangeability class rather than
--- one per permanent (#217): three Llanowar Elves that nothing tells apart are one
--- option, and anything that does tell one apart puts it back on the menu.
+-- one per permanent (#217): three Llanowar Elves that nothing tells apart are
+-- one option, and anything that does tell one apart puts it back on the menu.
 --
--- Llanowar Elves is the issue's own fixture, and each negative below is a board
--- differing from the positive in exactly one thing. Bonesplitter is the owner's
--- minimal falsifier for collapsing by printed card -- tapping the equipped Elf
--- gives up a 3/1 attacker rather than a 1/1 -- and it separates them through the
--- projection. Elvish Hunter's "target creature doesn't untap during its
--- controller's next untap step" separates them where no projection can see it, on
--- Object.doesNotUntapFor.
+-- Each negative below differs from the positive in exactly one thing.
+-- Bonesplitter separates the Elves through the projection; Elvish Hunter's
+-- "target creature doesn't untap during its controller's next untap step" where
+-- no projection can see it, on Object.doesNotUntapFor.
 interchangeableSourcesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana sources" $ do
   Spec.it s "CR 106.6 the acquisition behind a choice does not split the mana baking it" $ do
@@ -629,12 +584,11 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
   -- Object.bindings, the other half of what one object can say about another: a
   -- spell on the stack that took one Elf as its target (CR 601.2c) separates it
   -- from the two it is otherwise identical to, and neither the Elf's own record
-  -- nor its projection carries a word about it.
+  -- nor its projection says so.
   --
   -- Two steps, because a spell's targets reach Object.bindings only once CR
-  -- 601.2i has finished the cast -- the window CR 601.2g opens for that same
-  -- cast runs while they are still a local. The Forest pays for the Giant
-  -- Growth, so all three Elves are still untapped for the window that follows.
+  -- 601.2i has finished the cast. The Forest pays for the Giant Growth, so all
+  -- three Elves are still untapped for the window that follows.
   Spec.it s "CR 601.2g an Elf a spell on the stack targets is a candidate of its own" $ do
     elf <- S.printingOf s registry "Llanowar Elves"
     forest <- S.printingOf s registry "Forest"
@@ -764,14 +718,12 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
   -- CR 120.1 from the recipient's side: two of bob's Grizzly Bears dealt combat
-  -- damage to two of alice's three Elves, 2/2 under Glorious Anthem so they
-  -- live, and the combat is over (CR 511.3 clears its record, so nothing but the
-  -- log remembers it). A damaged Elf's own view says only that it was dealt
-  -- damage; WHICH Bears did it lives in the Bears' view, where Brine Hag's
-  -- "dealt damage to it" reads it with the Elf as the source. Different Bears
-  -- part the two Elves; one Bears damaging both leaves them alike. Damage dealt
-  -- through the funnel rather than an activation, whose CR 602.2 log entry
-  -- names its target and would part the Elves on its own.
+  -- damage to two of alice's three Elves, and nothing but the log remembers it
+  -- (CR 511.3). WHICH Bears did it lives in the Bears' view, where Brine Hag's
+  -- "dealt damage to it" reads it. Different Bears part the two Elves; one
+  -- Bears damaging both leaves them alike. Damage is dealt through the funnel
+  -- rather than an activation, whose CR 602.2 log entry names its target and
+  -- would part the Elves on its own.
   Spec.it s "CR 120.1 Elves damaged by different Bears are candidates of their own" $ do
     elf <- S.printingOf s registry "Llanowar Elves"
     anthem <- S.printingOf s registry "Glorious Anthem"
@@ -1174,25 +1126,16 @@ freeze oid gs =
 plainOf :: ManaType.ManaType -> ManaUnit.ManaUnit
 plainOf manaType = ManaUnit.MkManaUnit {ManaUnit.manaType = manaType, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
 
--- CR 106.6 naming a SPECIAL ACTION rather than a cast or an activation. Overgrown
--- Zealot ({1}{G} Creature -- Elf Druid 0/4, "{T}: Add one mana of any color." /
--- "{T}: Add two mana of any one color. Spend this mana only to turn permanents
--- face up.") is the printing, and its second ability is the sharp case: the whole
--- rider is CR 116.2b's action, so there is no cast half to fall back on.
+-- CR 106.6 naming a SPECIAL ACTION. Overgrown Zealot's second ability ("{T}:
+-- Add two mana of any one color. Spend this mana only to turn permanents face
+-- up.") has only CR 116.2b's action as its rider, with no cast half to fall
+-- back on.
 --
--- Nothing is omitted from the card, so parun's Zealot is neither stricter nor
--- weaker than printed.
---
--- THE BOARD, one permanent at a time:
---
---   * a face-down Kadena's Silencer, put there by a real morph cast (CR 702.37a)
---     off three Islands, which the {3} taps. Its megamorph cost is {1}{U}, and
---     the Zealot's two mana are exactly that.
---   * the Zealot, added AFTER that cast so the cast's mana window cannot have
---     tapped it.
---
--- The Zealot's FIRST ability is unrestricted and adds ONE mana, so there is no
--- unrestricted route to {1}{U} on this board either way.
+-- THE BOARD: a face-down Kadena's Silencer, put there by a real morph cast (CR
+-- 702.37a) off three Islands, which the {3} taps, with megamorph {1}{U}; and
+-- the Zealot, added AFTER that cast so its mana window cannot have tapped it.
+-- The Zealot's unrestricted first ability adds ONE mana, so it cannot pay
+-- {1}{U}.
 overgrownZealotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 overgrownZealotSpec s registry = Spec.describe s "Overgrown Zealot" $ do
   Spec.it s "CR 116.2b the Zealot's two mana turn a face-down creature face up" $ do
@@ -1240,21 +1183,15 @@ zealotBoard s registry = do
     [permanent] -> Just (build permanent)
     _ -> Nothing
 
--- CR 106.6 naming THREE payment kinds in one clause. Creeping Peeper ({1}{U}
--- Creature -- Eye 2/1, "{T}: Add {U}. Spend this mana only to cast an enchantment
--- spell, unlock a door, or turn a permanent face up.") is the printing, and it is
--- what says CR 116.2m's unlock and CR 116.2b's turn-up are two kinds rather than
--- one "special action": a card that meant one would not have to name both.
+-- CR 106.6 naming THREE payment kinds in one clause: Creeping Peeper's "{T}:
+-- Add {U}. Spend this mana only to cast an enchantment spell, unlock a door, or
+-- turn a permanent face up." So CR 116.2m's unlock and CR 116.2b's turn-up are
+-- two kinds rather than one "special action".
 --
--- Nothing is omitted from the card, so parun's Peeper is neither stricter nor
--- weaker than printed.
---
--- THE BOARD: two Peepers, three Reliquary Towers ("{T}: Add {C}", the pool's
--- unrestricted colourless land) and a Roaring Furnace // Steaming Sauna with both
--- doors shut. Steaming Sauna's unlock cost is {3}{U}{U} (CR 709.5e: the locked
--- half's mana cost), which the three Towers and the two Peepers pay exactly --
--- and Roaring Furnace's {1}{R} is unpayable on it, so the offered list is one
--- door rather than two.
+-- THE BOARD: two Peepers, three Reliquary Towers ("{T}: Add {C}") and a Roaring
+-- Furnace // Steaming Sauna with both doors shut. The Towers and Peepers pay
+-- Steaming Sauna's {3}{U}{U} (CR 709.5e) exactly, and Roaring Furnace's {1}{R}
+-- is unpayable, so one door is offered.
 creepingPeeperSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 creepingPeeperSpec s registry = Spec.describe s "Creeping Peeper" $ do
   Spec.it s "CR 116.2m the Peeper's mana pays an unlock cost" $ do

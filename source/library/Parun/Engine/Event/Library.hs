@@ -107,14 +107,14 @@ shuffleLibraryExcept leftOut pid = do
   State.modify' (Record.recordAct PlayerAction.Shuffle pid)
 
 -- Write a whole new order back to a player's library: CR 701.22a's scry, CR
--- 701.25a's surveil and CR 701.29a's fateseal, CR 401.4's arrangement and CR
+-- 701.25a's surveil, CR 701.29a's fateseal, CR 401.4's arrangement and CR
 -- 701.30a's clash.
 --
--- `placed` is the cards the instruction put back, wherever they land -- the
--- reordered ones of CR 701.20d / 701.20e, each of which becomes a new object if
--- it was revealed or looked at (forgetShown), as a card put into the
--- library it is already in does (stayPut). Parun.ClashSpec's "CR 701.20d a
--- card the clash bottoms" case is the proof.
+-- `placed` is the cards the instruction put back, wherever they land, each of
+-- which becomes a new object if it was revealed or looked at (CR 701.20d /
+-- 701.20e, forgetShown), as a card put into the library it is already in does
+-- (stayPut). Parun.ClashSpec's "CR 701.20d a card the clash bottoms" case
+-- proves it.
 reorderLibrary :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 reorderLibrary pid placed order gs =
   Reveal.forgetAllShown placed gs {GameState.library = Map.insert pid (Seq.fromList order) (GameState.library gs)}
@@ -129,19 +129,17 @@ topCards n pid gs =
    in (looked, filter (\x -> Foldable.notElem x looked) (Game.zoneMembers Zone.Library pid gs))
 
 -- CR 701.22a: one player's scry DECISION, answered with the cards looked at,
--- the library order it makes and how many went to the bottom -- Nothing where
--- there was nothing to look at. A
--- short library is looked at as far as it goes; rule 701.22 states no penalty
--- for scrying more than there is. The move and the CR 701.22d event come after every scryer has
--- decided (CR 701.22c): the Scry arm's, or scryInstruction's for its one.
+-- the library order it makes and how many went to the bottom; Nothing where
+-- there was nothing to look at. A short library is looked at as far as it goes.
+-- The move and the CR 701.22d event come after every scryer has decided (CR
+-- 701.22c).
 --
--- The library is REWRITTEN rather than funnelled through changeZone:
--- nothing crosses a zone boundary, so CR 400.7 mints no new incarnation and the
--- ids the prompt named still move; CR 701.20e's new objects come after
--- (reorderLibrary). Looking mints nothing either (CR 701.20b).
+-- The library is REWRITTEN rather than funnelled through changeZone: nothing
+-- crosses a zone boundary, so the ids the prompt named still move; CR 701.20e's
+-- new objects come after (reorderLibrary).
 --
--- Every card looked at is logged (look) before the question, and where
--- none is asked: the look is the rule's, the question the engine's.
+-- Every card looked at is logged (look) before the question, and where none is
+-- asked: the look is the rule's, the question the engine's.
 decideScry :: Integer -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId, Maybe Scried)
 decideScry n pid = do
   gs <- State.get

@@ -1,43 +1,33 @@
 {-# LANGUAGE Safe #-}
 
--- | The effect DSL's one walk, answering questions of a tree -- an effect,
--- an ability, a replacement, a cost, a duration, a card -- through the leaves
--- an Asking names: whether it might name one object, which
--- Parun.Engine.Interchangeable asks of every stored row; which of the turn's
--- history it reads (CR 733.3), which Parun.Engine.Fragmented asks of every
--- printing; whether it reads what its source's prevention effect stopped
--- (CR 615.13), which Parun.Engine.Replacement.choose asks of a waiting ability;
--- which combined back faces it carries (CR 713.1a), which
--- Parun.Interpreter.chosenFace asks of the reference (CR 201.4e); whether
--- it refers to its source's host or its granter (CR 609.7a), which
--- Parun.Engine.Referent asks of an ability going on the stack; and whether it
--- asks if a permanent is tapped (CR 110.5), which Parun.Engine.TapRole asks of a
--- board.
+-- | The effect DSL's one walk, answering questions of a tree -- an effect, an
+-- ability, a replacement, a cost, a duration, a card -- through the leaves an
+-- Asking names: whether it might name one object, say, or which of the turn's
+-- history it reads (CR 733.3).
 --
--- One function per type, each matching every constructor POSITIONALLY, so a
--- new constructor is a missing-pattern error here and a new field an arity
--- error, rather than an ObjectId or a history read this silently stops
--- reading. A field whose type can hold no ObjectId, slot name, Filter or
--- history read is a named discard, and that is the one site nothing forces: a
--- type that later gains one owes every discard of it here a function. A type
--- with a traversal in Parun.Engine.Children is matched there instead, its leaf
--- types discarded there.
+-- One function per type, each matching every constructor POSITIONALLY, so a new
+-- constructor is a missing-pattern error here and a new field an arity error,
+-- rather than an ObjectId or a history read this silently stops reading. A
+-- field whose type can hold no ObjectId, slot name, Filter or history read is a
+-- named discard, and that is the one site nothing forces: a type that later
+-- gains one owes every discard of it here a function. A type with a traversal
+-- in Parun.Engine.Children is matched there instead, its leaf types discarded
+-- there.
 --
 -- A tree names an object in three ways: an ObjectId it holds outright, a slot
 -- it reads (slotNames), and a Filter atom (filterNames). A Card it holds is
--- printed data and names nothing -- Parun.FilterPositionLintSpec's "CR
--- 702.119c no card writes IsObject" keeps the one runtime atom out of it --
--- so Parun.Engine.Interchangeable passes `const mempty` for it, a token's own
--- text apart (its textNames: CR 201.5a's creator, baked by id), and
+-- printed data and names nothing -- Parun.FilterPositionLintSpec's "CR 702.119c
+-- no card writes IsObject" keeps the one runtime atom out of it -- so
+-- Parun.Engine.Interchangeable passes `const mempty` for it, a token's own text
+-- apart (its textNames: CR 201.5a's creator, baked by id), and
 -- Parun.Engine.Fragmented cardNames. A type parameter is answered by the
 -- function the caller passes for it.
 --
 -- A tree reads the history through the arm of the construct whose engine read
--- site consults TurnRegisters.events or TurnRegisters.activationsThisTurn -- and a
--- keyword's keywordLooksBack in Parun.Engine.Children, where the engine
--- EXPANDS the keyword into one or gates its cost on one (Parun.Engine.Keyword,
--- Parun.Engine.Cost.candidateCostsGiven), and a cost component's costLooksBack
--- there likewise.
+-- site consults TurnRegisters.events or TurnRegisters.activationsThisTurn --
+-- and through Parun.Engine.Children's keywordLooksBack and costLooksBack, for a
+-- keyword the engine EXPANDS into one or whose cost it gates on one, and for a
+-- cost component.
 module Parun.Engine.Interchangeable.Mentions where
 
 import qualified Data.Foldable as Foldable
@@ -513,31 +503,27 @@ contextNames = context
 --
 -- Two objects equal whole bar the timestamp, projecting alike, named by no
 -- other object, relation, stored row or combat assignment, present every atom
--- the same Parun.Engine.Filter.View in all but three respects, so an atom reading
--- none of them answers the same of both, now and after either is chosen:
+-- the same Parun.Engine.Filter.View in all but three respects, so an atom
+-- reading none of them answers the same of both, now and after either is
+-- chosen:
 --
---   * IDENTITY: IsObject names an id outright.
---   * The turn's EVENT LOG: the look-back atoms (DeclaredThisTurn,
---     LeftLibraryThisTurn, DealtDamageThisTurn, ActivatedThisTurn, ActedThisTurn,
---     EnteredThisTurn, TappedForManaThisTurn, the
---     crewed/convoked/saddled-the-source atoms, BecameSource), EnteredWithSource
---     (GameState.enteredWith), CounterLinkedToSource
---     (GameState.counteredWith), CouldAttackThisTurn
---     (TurnRegisters.couldAttackThisTurn) and Measure.CastOrdinal read a
---     record kept per object id, answered by Asking's keyed -- and the
---     look-back atoms and the cast ordinal by its history too.
---   * A RESOLUTION CONTEXT: the slot atoms, the slot and amount operands, the
---     attach and search subject atoms, CantPayKeywordCost and
---     AttachedNoLaterThanSource's baked set, answered by slotNames and
---     contextNames.
+-- - IDENTITY: IsObject names an id outright.
+-- - A record kept per object id: the turn's EVENT LOG for the look-back atoms,
+--   GameState.enteredWith, GameState.counteredWith,
+--   TurnRegisters.couldAttackThisTurn and Measure.CastOrdinal, answered by
+--   Asking's keyed -- and the look-back atoms and the cast ordinal by its
+--   history too.
+-- - A RESOLUTION CONTEXT: the slot atoms, the slot and amount operands, the
+--   attach and search subject atoms, CantPayKeywordCost and
+--   AttachedNoLaterThanSource's baked set, answered by slotNames and
+--   contextNames.
 --
 -- No atom reads a timestamp. The source comparisons read the row's source,
 -- which Parun.Engine.Interchangeable checks is neither object; the combat atoms
 -- read the combat it searches; the attachment atoms read the candidate's own
 -- attachedTo, which whole-object Eq compares, or another object's, which
--- namedByAnother searches. A nested Filter is asked of some OTHER object -- a
--- host, a target, a source, a represented card, an attacher, a permanent a
--- player counts -- which may be one of the two, so it is recursed into.
+-- namedByAnother searches. A nested Filter is asked of some OTHER object, which
+-- may be one of the two, so it is recursed into.
 filterNames :: (Monoid r) => Asking r -> Filter.Filter Keyword.Keyword -> r
 filterNames asking criterion = case criterion of
   -- CR 609.7a: Orvar, the All-Form's "other permanents you control" it targets

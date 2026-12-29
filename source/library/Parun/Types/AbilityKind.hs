@@ -3,19 +3,9 @@
 module Parun.Types.AbilityKind where
 
 -- | CR 605.1a's classification of one ACTIVATED ability, as a cost adjustment
--- has to ask it: Suppression Field's "Activated abilities cost {2} more to
--- activate unless they're mana abilities".
---
--- The rulebook's own division and not an effect: what the closed half compares
--- here is which side of CR 605.1a the ability being activated falls on
--- (Parun.Engine.ManaAbility.isManaAbility), never what that ability does. The
--- same posture Parun.Types.KeywordFamily takes for rule 702.
---
--- A TYPE and not a Bool, and read at two different scales, which is why one type
--- serves both: Parun.Engine.PlayerEffect.activationCostAdjustmentsGiven is told
--- which kind the ability being adjusted IS, and
--- Parun.Types.ActivationCriteria.whichKind says which kind an adjustment
--- APPLIES to.
+-- asks it: Suppression Field's "unless they're mana abilities". Both what an
+-- ability IS (Parun.Engine.ManaAbility.isManaAbility) and what an adjustment
+-- APPLIES to (Parun.Types.ActivationCriteria.whichKind).
 data AbilityKind
   = -- | CR 605.1a's four criteria all met.
     ManaAbility

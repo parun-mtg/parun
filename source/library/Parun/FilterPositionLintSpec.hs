@@ -366,14 +366,8 @@ canHostSubjects =
 
 -- Every ATOM inside ONE Filter, each handed to `leaf` and the answers combined:
 -- under And/Or/Not and into every nest a card author can write a Filter into,
--- the keyword payloads included (CR 702.29e). The typed walk the per-atom lints
--- share (canHostSubjects, Parun.AbilitySlotLintSpec's exile-pile names).
---
--- A keyword is never EVALUATED against a candidate -- HasKeyword asks whether
--- the key is present in the projection's keyword map -- but it is still a
--- Filter position a card author can write an atom into, through CR 702.29e's
--- typecycling predicate or a Sacrifice component of a Cost it names, and
--- CR 122.1b's keyword counter hides one a level further down.
+-- the keyword payloads included (CR 702.29e's typecycling, a Sacrifice
+-- component of a Cost it names, CR 122.1b's keyword counter).
 filterAtomsOf :: (Monoid m) => (Filter.Type.Filter Keyword.Keyword -> m) -> Filter.Type.Filter Keyword.Keyword -> m
 filterAtomsOf leaf predicate =
   leaf predicate
@@ -461,19 +455,12 @@ canHostSubjectCounts card =
    in (total True, total False)
 
 -- Every occurrence of one atom's codec tag in an ENCODED face. The completeness
--- witness for the traversal above: Parun.Codec.Face visits every field of a Face
--- and every type under it, and Parun.CardsSpec round-trips it per card, so a
--- Filter position cardFilters forgets is one this still sees.
+-- witness for the traversal above: Parun.Codec.Face visits every field of a
+-- Face, and Parun.CardsSpec round-trips it per card, so a Filter position
+-- cardFilters forgets is one this still sees.
 --
--- A tag and not a name: Parun.Codec.Filter spells a nullary atom
--- `Common.nullary "CanHostSubject"`, so the only string equal to one of these in
--- a card's encoding is that tag (a card NAMED "CanHostSubject" would be a false
--- positive, and a loud one rather than a silent miss).
---
--- Parameterized because several atoms want it: CR 701.3a's and CR 709.4a's,
--- counted here for their traversal cross-checks, and CR 702.134a's OfSource
--- operand, which a card may carry only in a wish, a trigger condition or a
--- pairwise combat restriction.
+-- The only string equal to a nullary atom's tag in a card's encoding is that
+-- tag; a card of that NAME would be a loud false positive.
 jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
 
@@ -1155,17 +1142,14 @@ wishFilterAtoms needle value = case value of
 isTargetTag :: Text.Text
 isTargetTag = Text.pack "IsTarget"
 
--- How many Filter.IsTarget atoms sit OUTSIDE a cost an announcement pays, or
--- a damage recipient's qualifier (an object with a "matching" beside a
--- "cardType") or a damage shield's described recipient ("whatRecipient"), the
--- only positions Binding.announcedTargets is stamped for: a spell's additional
--- costs, an activated ability's cost (an object with a "cost" beside a
--- "modal"), the components a cost modifier's CostChange.Add adds, and the
--- deal-time targets of the damage's source or cause respectively
--- (Parun.Engine.Filter.dealtTargetsContext). Anywhere else -- a triggered
--- ability's effects above all, which are never stamped -- the atom is a silent
--- False, isBoundOffends' offence one atom over. Counted off the encoding, so a
--- grant nested inside an effect is reached too.
+-- How many Filter.IsTarget atoms sit OUTSIDE the positions
+-- Binding.announcedTargets is stamped for: a spell's additional costs, an
+-- activated ability's cost (an object with a "cost" beside a "modal"), the
+-- components a cost modifier's CostChange.Add adds, a damage recipient's
+-- qualifier (a "matching" beside a "cardType") and a damage shield's described
+-- recipient ("whatRecipient"). Anywhere else -- a triggered ability's effects
+-- above all -- the atom is a silent False. Counted off the encoding, so a grant
+-- nested inside an effect is reached too.
 isTargetStrays :: Value.Value -> Int
 isTargetStrays value = case value of
   Value.Object o ->
@@ -1295,24 +1279,15 @@ permissionCeilings criterion = case criterion of
 cantPayKeywordCostTag :: Text.Text
 cantPayKeywordCostTag = Text.pack "CantPayKeywordCost"
 
--- How many CR 202.3 computed-bound atoms sit inside a target slot that NAMES an
--- amount, counted off the encoding rather than off cardFilters: the position this
--- atom needs is a property of the enclosing SLOT rather than of the Framing, and
--- a Framing tag cannot say which slot a filter came out of.
+-- How many CR 202.3 computed-bound atoms sit inside a position that NAMES an
+-- amount, counted off the encoding because that is a property of the enclosing
+-- SLOT, which a Framing tag cannot say.
 --
--- "pool" is the key that identifies a target slot -- Parun.Codec.TargetSlot and
--- Parun.Codec.CastFromZone are the only codecs in the tree that write one, and
--- the second names no "filter" -- and "amount" beside it is the slot
--- naming its bound. The other positions that fill the bound are a conjure's
--- reference pick (Parun.Types.FromReference), the "Reference" arm of
--- Parun.Codec.ConjureCards and the "AtRandom" arm of Parun.Codec.CopyOriginal,
--- whose values carry the same two keys, and a combat
--- restriction's affected set beside its "amount" (Parun.Types.AffectedUnless,
--- Ensnaring Bridge), and an enter-as-copy offer's eligible filter beside its
--- (Parun.Types.AsCopy, Mockingbird), and an off-battlefield affected set beside
--- its (Parun.Types.Affected, Abaddon the Despoiler). Only that position's own subtree is
--- counted, which is sound because neither holds a target slot, a reference pick
--- or a restriction: nothing nests below it to be double-counted.
+-- "pool" is the key that identifies a target slot (Parun.Codec.TargetSlot; the
+-- only other writer, Parun.Codec.CastFromZone, names no "filter"), and "amount"
+-- beside it names its bound. The arms below are the other positions that fill
+-- one. Only that position's own subtree is counted, which is sound because
+-- nothing nests below it to be double-counted.
 amountedSlotAtoms :: Value.Value -> Int
 amountedSlotAtoms value = case value of
   Value.Array a -> Foldable.sum (fmap amountedSlotAtoms (Array.unwrap a))
@@ -1354,20 +1329,14 @@ amountedAtoms key value = case value of
      in if Foldable.null (keyed "amount") then 0 else Foldable.sum (fmap (jsonAtoms enclosingAmountTag) (keyed key))
   _ -> 0
 
--- How many CR 202.3 computed-bound operands this card carries in a target slot,
--- reference pick, combat restriction, free-cast grant, cast permission, cast ban, enter-as-copy offer or off-battlefield affected set that names an amount, and how many
--- anywhere else. The second
--- number is the offence; the first is what Celestine, the Living Saint
--- legitimately has one of.
+-- How many CR 202.3 computed-bound operands this card carries in a position
+-- that names an amount (amountedSlotAtoms), and how many anywhere else. The
+-- second number is the offence.
 --
--- Parun.Engine.Target.slotContext fills Filter.Context.slotAmount off the SLOT's
--- own Quantity (Parun.Engine.CombatRestriction.amountFrame off a restriction's,
--- Parun.Engine.PlayerEffect.amountFramed off a free-cast grant's, a cast
--- permission's or a cast ban's, Parun.Engine.Event.Copy.becomeCopyAs off an enter-as-copy offer's,
--- Parun.Engine.Projection.affectsCandidate off an affected set's),
--- so the operand in a slot that names none -- or in a Count filter, a
--- battlefield affected set, a search filter, a cost criterion -- is a silent False
--- rather than a rejected card. This is where that is made loud.
+-- Filter.Context.slotAmount is filled off the position's own Quantity
+-- (Parun.Engine.Target.slotContext and its kin), so the operand in a slot that
+-- names none -- or in a Count filter, a battlefield affected set, a search
+-- filter, a cost criterion -- is a silent False. This makes it loud.
 enclosingAmountCounts :: CardSpec.Surveyed -> (Int, Int)
 enclosingAmountCounts card
   | CardSpec.surveyedAtoms enclosingAmountTag card == 0 = (0, 0)
@@ -1415,20 +1384,12 @@ otherCandidateTag :: Text.Text
 otherCandidateTag = Text.pack "OfEachOtherCandidate"
 
 -- How many of those operands sit in a position that gathers a pool, and how
--- many anywhere else. Filter.amongCandidates is the one filler of
--- Filter.Context.candidateMeasures, called for an edict's pool, a battlefield
--- choice's, a target slot's (Parun.Engine.Target.admittedListGiven), a choice
--- out of a hand, one out of graveyards the controller makes
--- (Parun.Engine.Resolve.Common.graveyardCards), a group's matches
--- (Parun.Engine.Resolve.Slots.matchingFromAmong), and a leaves-the-battlefield
--- trigger's (Parun.Engine.Event.Match.leaves), and beside it
--- Parun.Engine.Projection.affectsFramed for a static ability's Matching set
--- -- so the operand anywhere else,
--- a choice out of exile or the chooser's own zones and any other trigger's
--- filter included, is a silent False. Counted off the encoding for
--- amountedSlotAtoms' reason: the position is the enclosing PlayerSacrifices,
--- ChoosePermanents, ChosenPermanents, ChosenCardInHand, ChosenCardInGraveyard,
--- EachCardFromAmong, Leaves trigger, target slot or static ability, which no Framing names.
+-- many anywhere else. Filter.Context.candidateMeasures is filled only by
+-- Filter.amongCandidates' callers and by Parun.Engine.Projection.affectsFramed
+-- for a static ability's Matching set, so the operand anywhere else, a choice
+-- out of exile or the chooser's own zones and any trigger's filter but a
+-- leaves-the-battlefield one's included, is a silent False. Counted off the
+-- encoding for amountedSlotAtoms' reason.
 otherCandidateCounts :: CardSpec.Surveyed -> (Int, Int)
 otherCandidateCounts card
   | CardSpec.surveyedAtoms otherCandidateTag card == 0 = (0, 0)
@@ -1632,18 +1593,13 @@ hostOfSubjectCardTypeTag :: Text.Text
 hostOfSubjectCardTypeTag = Text.pack "HostOfSubjectHasCardType"
 
 -- How many CR 205.2a subject's-host atoms this card carries in a position an
--- attach frames, and how many anywhere else. The second number is the offence;
--- the first is what Enchantment Alteration legitimately has two of, one per card
--- type its "of that type" ranges over.
+-- attach frames, and how many anywhere else. The second number is the offence.
 --
 -- The SAME position set canHostSubjectCounts admits, because
 -- Parun.Engine.Attach.hostsFor is the one filler of
--- Filter.Context.subjectHostCardTypes as it is of the view's `canHostSubject`.
--- Admitted at CR 614.1c's entry choice and refused at CR 303.4k's turn-up rider
--- for that reason alone, and not because either can ANSWER it: a permanent
--- entering the battlefield and an Aura being turned face up are each attached
--- to nothing yet, so the set is empty and the atom is False at both. Only a
--- resolving attach has a subject with a host.
+-- Filter.Context.subjectHostCardTypes as of the view's `canHostSubject`. CR
+-- 614.1c's entry choice is admitted for that reason alone: the atom is False
+-- there, the entering permanent being attached to nothing yet.
 hostOfSubjectCardTypeCounts :: CardSpec.Surveyed -> (Int, Int)
 hostOfSubjectCardTypeCounts card
   | CardSpec.surveyedAtoms hostOfSubjectCardTypeTag card == 0 = (0, 0)
@@ -1668,28 +1624,17 @@ hasChosenNameTag :: Text.Text
 hasChosenNameTag = Text.pack "HasChosenName"
 
 -- How many CR 201.4 chosen-name atoms this card carries inside one of the
--- ADMITTED positions -- a CR 701.23 search's filter, a CR 701.17 mill's tally,
--- an amount an effect counts (CardSpec.ResolutionAmountFramed), a guess's proposition, a hand sweep's own filter, an EFFECT's ObjectRef, a mode's target slot, a player
--- effect's own Filter,
--- printed or stored, a static ability's affected set (Projection.affectedContext),
--- a mode clause's own "if", which Parun.Engine.Resolve.gateHolds reads through
--- Resolve.Slots.effectContext, a trigger condition's own Filter, which
--- Parun.Engine.Event.Match reads through Projection.sourceContext, or a CR 614.1 /
--- 615.1 replacement row's own Filter, which Parun.Engine.Replacement.candidateContext
--- frames by the row's source (Gideon's Intervention) -- and how many
--- anywhere else. The second number is the offence.
+-- ADMITTED positions below, and how many anywhere else. The second number is
+-- the offence.
 --
--- SourceHostFramed and not `hostFramed`: since #3320 that tag means an effect's
--- ObjectRef and nothing else, which is what makes it admissible here. The
--- positions it used to share the tag with carry StandingHostFramed and are
--- REJECTED, though Parun.Engine.SourceContext fills their contexts: no card asks
--- a chosen name in a CR 604.2 or CR 603.4 clause yet. The self-test below plants
--- the atom in a static condition and expects the offence.
+-- StandingHostFramed positions are REJECTED, though Parun.Engine.SourceContext
+-- fills their contexts: no card asks a chosen name in a CR 604.2 or CR 603.4
+-- clause yet. The self-test below plants the atom in a static condition and
+-- expects the offence.
 --
--- An ALLOWLIST rather than "wherever Filter.Context.sourceChosenNames is filled",
--- framedNameCounts' posture and for its reason: since #2992 the field is
--- filled by Parun.Engine.Resolve.Slots.effectContext itself, so every position a
--- RESOLUTION reaches has it, and this rejects the atom in positions that would in
+-- An ALLOWLIST rather than "wherever Filter.Context.sourceChosenNames is
+-- filled": Parun.Engine.Resolve.Slots.effectContext fills it for every position
+-- a RESOLUTION reaches, so this rejects the atom in positions that would in
 -- fact answer. Widen it when a card wants one of them.
 hasChosenNameCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenNameCounts card
@@ -1698,29 +1643,18 @@ hasChosenNameCounts card
       let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.ResolutionAmountFramed, CardSpec.HandSweepFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
        in (total True, total False)
 
--- CR 201.4's chosen name is answerable only where Filter.Context.sourceChosenNames
--- is filled: every source-framed position (`sourceFramed`). Read
--- through a bare Filter.contextFor it is a silent False rather than a rejected
--- card, and this is where that is made loud.
---
--- The positions hasChosenNameCounts admits are narrower than that, on
--- purpose: see its own note. So a card rejected here is not necessarily one the
--- engine would answer wrong.
---
--- SearchFramed is the framing canAttachToSubjectOffends fences, and for a
--- different rule: that atom needs the search arm's own VIEW as well as its
--- context, so it is admitted in that one position where this atom is admitted in
--- three.
+-- CR 201.4's chosen name is answerable only where
+-- Filter.Context.sourceChosenNames is filled (`sourceFramed`). Read through a
+-- bare Filter.contextFor it is a silent False; this makes it loud. The
+-- positions hasChosenNameCounts admits are narrower than that, on purpose: see
+-- its note.
 --
 -- Two offences under one name, for canHostSubjectOffends' two reasons: the
--- traversal found the atom outside those positions, or the traversal and the codec
--- disagree about how many the card holds -- the second being a blind spot in
--- cardFilters, in which an atom would be reported as zero rather than as an
--- offence. Unlike its three siblings' the second disjunct is PROVED here rather
--- than a regression fence: Effect.ChooseCardName's own restriction is a Filter
--- position cardFilters walks, so the self-test's fixture for it goes to (0, 0)
--- when effectFilters stops reporting it and the codec half is what still catches
--- the atom.
+-- traversal found the atom outside those positions, or the traversal and the
+-- codec disagree about how many the card holds, a blind spot in cardFilters.
+-- The second disjunct is PROVED here rather than a regression fence: the
+-- self-test's Effect.ChooseCardName fixture goes to (0, 0) when effectFilters
+-- stops reporting it, and the codec half still catches the atom.
 hasChosenNameOffends :: CardSpec.Surveyed -> Bool
 hasChosenNameOffends card =
   let (framed, elsewhere) = hasChosenNameCounts card
@@ -1742,27 +1676,22 @@ hasChosenCardTypeTag = Text.pack "HasChosenCardType"
 -- A SPELL's own positions are moved to the second number although they are
 -- admitted: the context reads the answer off the source, and a spell is never
 -- the object CR 614.1c's "as this enters" choice was made for, nor attached to
--- anything, so the atom there would be a silent False. The exception is a
--- spell whose own resolution makes a choice `answers` admits (Effect.ChooseQuality,
--- Persecute): the filters its mode reads AFTER the choice (CR 608.2c's "in the
--- order written") read it, though its target slots, chosen before it resolves
--- (CR 601.2c), still cannot, nor can a filter ahead of it or in another mode.
--- An Unframed position after the choice reads it too, as an ability's does
--- below: a Draw quantity's Count (Harmonized Crescendo's scenario).
+-- anything. The exception is a spell whose own resolution makes a choice
+-- `answers` admits (Effect.ChooseQuality): the filters its mode reads AFTER the
+-- choice (CR 608.2c) read it, unframed ones included, though its target slots,
+-- chosen before it resolves (CR 601.2c), cannot, nor can a filter ahead of it
+-- or in another mode.
 --
--- So is a spell whose additional cost makes the choice (Behold.chosenType,
--- Celestial Reunion): the cost's own criterion reads it, and so does every
--- filter of the resolution, though no target slot, announced before the cost is
--- paid (CR 601.2c).
+-- So is a spell whose additional cost makes the choice (Behold.chosenType): the
+-- cost's own criterion and every filter of the resolution read it, though no
+-- target slot, announced before the cost is paid (CR 601.2c).
 --
 -- A printed triggered or activated ability whose own resolution makes such a
 -- choice is admitted after it in EVERY position, unframed ones included:
 -- Parun.Engine.Resolve.Slots.effectContext frames the resolution's reads by the
--- source's live choices, so a Create quantity's Count reads the type the
--- clause before it chose (Orcrist, Goblin-cleaver's scenario). So is every
--- such ability of a permanent that made the choice as it entered (CR 614.1c's
--- EntryRewrite.ChooseQuality): the same live choice, whoever made it, so a
--- mana ability's AddMana count reads it (Three Tree City's scenario).
+-- source's live choices. So is every such ability of a permanent that made the
+-- choice as it entered (EntryRewrite.ChooseQuality), a mana ability's AddMana
+-- count included.
 chosenValueCounts :: (CardSpec.Framing -> Bool) -> (ChosenQuality.ChosenQuality Keyword.Keyword -> Bool) -> Text.Text -> CardSpec.Surveyed -> (Int, Int)
 chosenValueCounts admitted answers tag card
   | CardSpec.surveyedAtoms tag card == 0 = (0, 0)
@@ -1877,17 +1806,12 @@ hasChosenColorCounts card =
       granted = grantedChosen bareColor (CardSpec.surveyedFace card)
    in (framed + granted, elsewhere - granted)
 
--- CR 607.2d's "protection from the chosen color", or CR 702.11d's hexproof
--- from it, granted by a STATIC ability
--- or by a resolution's ModifyTarget: the keyword positions the colour is
--- answered at, since Parun.Engine.Keyword.withChoices bakes the choice
--- into a BARE quality -- as Parun.Engine.Projection applies a static grant
--- (Cho-Manno's Blessing), and as freezeQuantities stores a resolution's (CR
--- 608.2h, Stave Off). The atom buried in a quality stays an offence.
--- CR 702.14a's "landwalk of the chosen type" likewise (Traveler's Cloak), the
--- criterion its subtype twin, bare or a conjunct (Barbarian Guides), as is a
--- protection quality (Riders of Gavony), and CR 702.16a's "protection from
--- the chosen card type" (Serra's Emissary).
+-- CR 607.2d's "protection from the chosen color", CR 702.11d's hexproof from
+-- it, CR 702.14a's "landwalk of the chosen type" (bare or a conjunct) and CR
+-- 702.16a's "protection from the chosen card type", granted by a STATIC ability
+-- or by a resolution's ModifyTarget: Parun.Engine.Keyword.withChoices bakes the
+-- choice into a BARE quality only, so the atom buried in a quality stays an
+-- offence.
 grantedChosen :: (Keyword.Keyword -> Bool) -> Face.Face Card.Type.Card -> Int
 grantedChosen bareKeyword card =
   let bare m = case m of
@@ -2002,31 +1926,22 @@ carrierCounts tag card =
    in (total True, total False)
 
 -- CR 123.6's carrier stickers are answerable only where
--- Filter.Context.carrierStickers is filled; the four fillers are the four
--- positions rule 702.16 reads a protection QUALITY in
--- (Parun.Engine.Replacement.candidateContext, Parun.Engine.Target.targetable,
--- Parun.Engine.AttachRestriction.barredBy,
--- Parun.Engine.CombatRestriction.cantBeBlockedBy). Every one of them takes the
--- filter off a keyword, so a target slot, an affected set, a Count filter or a
--- cost criterion asking this atom is a silent False rather than a rejected card.
--- This is where that is made loud.
+-- Filter.Context.carrierStickers is filled, by the four readers of a rule
+-- 702.16 protection QUALITY. Each takes the filter off a keyword AS A KEYWORD,
+-- so the atom in a target slot, an affected set, a Count filter or a cost
+-- criterion is a silent False. This makes it loud.
 --
--- Every one of them takes the filter off a keyword AS A KEYWORD, which is why
 -- CR 702.6c's equip quality is not in this bucket: rule 702.6a's minted ability
--- carries that payload into a target slot answered by
--- Parun.Engine.Target.slotContext, which leaves carrierStickers empty. It
--- arrives as MintedTargetSlot rather than KeywordFramed and so offends here,
--- which is the point of that framing; the "CR 123.6 an equip quality is not a
--- protection quality" case below is what proves it.
+-- carries it into a target slot, whose context leaves carrierStickers empty. It
+-- arrives as MintedTargetSlot rather than KeywordFramed and so offends here;
+-- the "CR 123.6 an equip quality is not a protection quality" case below proves
+-- it.
 --
--- The frame is KEYWORD rather than PROTECTION, which is wider: it admits CR
--- 702.14a's landwalk, whose criterion Parun.Engine.Combat.landwalkAllowsGiven
--- matches through a plain Filter.contextFor, vacuously. No printing can reach
--- it, rule 702.14a's quality being a list with no name on it.
+-- The frame is KEYWORD rather than PROTECTION, which also admits CR 702.14a's
+-- landwalk, vacuously. No printing can reach it, that quality being a list with
+-- no name on it.
 --
--- Two offences under one name, for hasChosenNameOffends' two reasons: the
--- traversal found the atom outside a keyword, or the traversal and the codec
--- disagree about how many the card holds.
+-- Two offences under one name, for hasChosenNameOffends' two reasons.
 carrierOffends :: Text.Text -> CardSpec.Surveyed -> Bool
 carrierOffends tag card =
   let (framed, elsewhere) = carrierCounts tag card
@@ -2089,67 +2004,39 @@ pooledAtom atom = case atom of
   _ -> False
 
 -- How many CR 709.4a atoms this card carries in one of the ADMITTED positions
--- -- a MODE's target slot filter (Harness the Storm), a CR 701.23 search filter
--- (Bifurcate), a CR 608.2c hand sweep's (Hour of Glory), a resolution's
--- amount's Count filter (Grim Reminder's CR 119.3 life loss), an effect's own object
--- (Legion's End), a CR 603.4 intervening "if" (Spellweaver Helix), a mode
--- clause's own "if" (Jester's Scepter, read by Parun.Engine.Resolve.gateHolds
--- through effectContext), a RepeatIf's condition (Tainted Pact, read by
--- Parun.Engine.Resolve.Arms.Zones.repeatIf through effectContext) or a stored
--- player effect's filter (Reflector Mage,
--- whose row Parun.Engine.PlayerEffect.contextFor frames by the slots it
--- captured) -- and how many anywhere else. The second number is the offence.
+-- and how many anywhere else. The second number is the offence.
 --
--- An ALLOWLIST rather than "wherever Filter.Context.slotNames is filled",
--- which is the wider set: every position a resolution
--- reaches through Parun.Engine.Resolve.Slots.effectContext has the names -- an
--- ObjectRef's own affected set among them, which is SourceHostFramed inside an
--- effect (Resolve.battlefieldMatching), admitted since Legion's End wanted it. So
--- this rejects the atom in positions that would in fact answer, and only in that
--- direction -- widen it when a card wants one of them, which is the posture sweptForSingularSlots takes at
--- SlotlessCostFramed and what the hand sweep's own entry is.
+-- An ALLOWLIST rather than "wherever Filter.Context.slotNames is filled", which
+-- is the wider set, so this rejects the atom in positions that would in fact
+-- answer, and only in that direction -- widen it when a card wants one of them.
 --
 -- Two positions are admitted INSIDE a framing rather than as one: an activated
--- ability's CR 701.9a discard cost criterion (Key to the Side-Door), whose pool
+-- ability's CR 701.9a discard cost criterion, which
 -- Parun.Engine.Cost.discardCandidates frames through
 -- Parun.Engine.Projection.contextWithSlots, and a ChoosePermanents choice's
--- filter (Spellweaver Helix, choiceCriteria). The rest of ActivationCostFramed is
--- not, since Cost.xValue and Cost.tapForManaWith read a bare source context.
+-- filter (choiceCriteria). The rest of ActivationCostFramed is not, since
+-- Cost.xValue and Cost.tapForManaWith read a bare source context.
 --
--- A third admits the pooled atoms alone: a printed CR 601.2i cast trigger's
--- spell filter (Volo, Guide to Monsters, castTriggerCriteria), which
--- Parun.Engine.Event.Match reads through framedByBindings off the game the
--- cast left (`atEvent`).
--- A Bound name there reads the trigger's bindings, empty for a printed
--- trigger, so it stays an offence. So does a pooled atom in a trigger that
--- also counts casts: Match.castOrdinal matches the earlier casts against the
--- live pools, not `atEvent`'s.
+-- The rest admit only some atoms:
 --
--- A fourth admits them alone too: a CR 608.2g cast offer's restriction (Twinning
--- Glass, offerRestrictionCriteria), which Parun.Engine.Resolve.Effect.offerCastOnce
--- matches per half (CR 709.3a, 716.3a) in the context its reference was gathered
--- through.
---
--- A fifth admits the battlefield pool's atoms alone (permanentPoolAtoms): a
--- static ability's or a restriction's affected set (Konda's Banner), which
--- Parun.Engine.Projection.affectedContext frames through
--- Parun.Engine.SourceContext.framedWith; and the cast pool's or the
--- battlefield pool's alone in a static player effect (Mana Maze, Cornered
--- Market), which Parun.Engine.PlayerEffect.contextFor frames through it. Every other
--- source-framed position answers them too, and stays refused until a card
--- wants one.
---
--- A sixth admits one pooled atom alone: a static ability's granted bare
--- protection quality, Color or ManaValue at AnyObject's Permanents including
--- the candidate (grantedShared: Empty-Shrine Kannushi, Rebbec, Architect of
--- Ascension), which
--- Parun.Engine.Keyword.grantedBy bakes in the granter's frame.
---
--- A seventh: a printed triggered ability's AddMana count (Sasaya's Essence,
--- triggeredManaCounts), which both its readers frame by the trigger's
--- bindings: Parun.Engine.Mana.triggerAdds for a triggered mana ability's yield
--- and Parun.Engine.Resolve.Arms.Damage's AddMana arm. An activated ability's
--- is not, Production.manaOptionsOfGiven reading its count in a bare source context.
+-- - A printed CR 601.2i cast trigger's spell filter (castTriggerCriteria), the
+--   pooled atoms alone. A Bound name there reads the trigger's bindings, empty
+--   for a printed trigger, so it stays an offence; so does a pooled atom in a
+--   trigger that also counts casts, Match.castOrdinal matching the earlier
+--   casts against the live pools rather than `atEvent`'s.
+-- - A CR 608.2g cast offer's restriction (offerRestrictionCriteria), the pooled
+--   atoms alone, matched per half (CR 709.3a, 716.3a).
+-- - A static ability's or a restriction's affected set, the battlefield pool's
+--   atoms alone (permanentPoolAtoms); a static player effect, the cast pool's
+--   or the battlefield pool's alone. Every other source-framed position answers
+--   them too, and stays refused until a card wants one.
+-- - A static ability's granted bare protection quality, Color or ManaValue at
+--   AnyObject's Permanents including the candidate (grantedShared), baked in
+--   the granter's frame.
+-- - A printed triggered ability's AddMana count (triggeredManaCounts), which
+--   both its readers frame by the trigger's bindings. An activated ability's is
+--   not, Production.manaOptionsOfGiven reading its count in a bare source
+--   context.
 framedNameCounts :: CardSpec.Surveyed -> (Int, Int)
 framedNameCounts card
   | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
@@ -2163,18 +2050,13 @@ framedNameCounts card
               + Foldable.sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
        in (total True + inside, total False - inside)
 
--- CR 702.16a's "protection from each color among permanents you control"
--- granted by a STATIC ability, a bare Shares Color quality at AnyObject's
--- Permanents including the candidate, its "each mana value among artifacts you
--- control" (Rebbec, Architect of Ascension), a bare Shares ManaValue quality at
--- the same anchor, and CR 607.2a's "each of the exiled
--- card's card types" (Mirror Golem), a bare Shares CardType quality at
--- AnyObject's ExiledCards including the candidate, and CR 702.16a's "each of
--- its colors" (Earnest Fellowship), a bare Shares Color quality at Evaluated,
--- the receiver: the keyword positions those anchors are answered at, since
--- Parun.Engine.Projection bakes them in through Parun.Engine.Keyword.grantedBy.
--- A printed keyword, a resolution's grant, or the atom buried in a quality
--- stays an offence; an evaluated or unread atom in a group filter too
+-- The bare protection qualities granted by a STATIC ability that
+-- Parun.Engine.Projection bakes in through Parun.Engine.Keyword.grantedBy (CR
+-- 702.16a, 607.2a): Shares Color or ManaValue at AnyObject's Permanents
+-- including the candidate, Shares CardType at AnyObject's ExiledCards including
+-- the candidate, and Shares Color at Evaluated, the receiver. A printed
+-- keyword, a resolution's grant, or the atom buried in a quality stays an
+-- offence; an evaluated or unread atom in a group filter too
 -- (grantedReceiverShared).
 grantedShared :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 grantedShared card = do
@@ -2251,31 +2133,15 @@ discardCostCriteria card =
     pure (DiscardCards.whichCards discard)
 
 -- CR 709.4a's framed name comparisons (framedNameAtoms) are answerable only
--- where Filter.Context.slotNames and battlefieldViews are filled, which these
--- callers do, all through Parun.Engine.Projection.framedBySlots:
--- Parun.Engine.Target.admittedGiven, matching a MODE's target slot Filter,
--- Parun.Engine.Resolve.Slots.effectContext, which all but one of a resolution's
--- positions go through -- the search filter and the mill tally among them --
--- and Parun.Engine.PlayerEffect.contextFor, a stored player effect's row.
--- Filter.contextFor leaves both empty, so
--- either atom in a Count filter read outside a resolution, an
--- affected set or a cost criterion is a silent False rather than a rejected card. This is where that is made loud.
+-- where Filter.Context.slotNames and battlefieldViews are filled, through
+-- Parun.Engine.Projection.framedBySlots. Filter.contextFor leaves both empty,
+-- so either atom in a Count filter read outside a resolution, an affected set
+-- or a cost criterion is a silent False. This makes it loud. The positions
+-- framedNameCounts admits are narrower than that, on purpose: see its note.
 --
--- The positions framedNameCounts admits are narrower than that, on
--- purpose: see its own note. So a card rejected here is not necessarily one the
--- engine would answer wrong.
---
--- Two offences under one name, for canHostSubjectOffends' two reasons: the
--- traversal found the atom outside those positions, or the traversal and the codec
--- disagree about how many the card holds -- the second being a blind spot in
--- cardFilters, in which an atom would be reported as zero rather than as an
--- offence.
---
--- The second disjunct is a REGRESSION FENCE rather than a proved behaviour, as
--- canHostSubjectOffends' is: every position a fixture can reach today is caught by
--- the first, so neutralizing the cross-check leaves the suite green. What would
--- observe it is a future Face field cardFilters forgets, which is the thing that
--- cannot be written down yet.
+-- Two offences under one name, for canHostSubjectOffends' two reasons. The
+-- second disjunct, the traversal and the codec disagreeing, is a REGRESSION
+-- FENCE: what would observe it is a future Face field cardFilters forgets.
 framedNameOffends :: CardSpec.Surveyed -> Bool
 framedNameOffends card =
   let (slotted, elsewhere) = framedNameCounts card
@@ -2310,17 +2176,12 @@ yourCommanderOffends card =
   let (framed, elsewhere) = yourCommanderCounts card
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedWalk (Text.pack "Shares") yourCommanderAtoms card
 
--- How many CR 205.3m atoms this card carries in a resolution's own positions --
--- an effect's ObjectRef (Heirloom Blade), a clause's "if" (Mudbutton Clanger), a
--- search, a mill tally, a hand sweep or an amount (Shared Animosity), each read through
--- Parun.Engine.Resolve.Slots.effectContext -- in a target slot (Unbury), read
--- through Parun.Engine.Target.slotContext, or in a pool matched through
--- Projection.contextWithSlots over the same slots, a CR 118.12 gate's cost
--- (Braids, Arisen Nightmare) or a CR 701.21a edict's filter (Fatal Grudge), or
--- CR 303.4f's host filter, matched through Resolve.Slots.matchingFromAmong
--- (Reins of the Vinesteed): the fillers of
--- Filter.Context.slotCreatureTypes, slotCardTypes and slotColors. And how many anywhere else, where the atom
--- is a silent True. The second number is the offence.
+-- How many CR 205.3m atoms this card carries in the positions that fill
+-- Filter.Context.slotCreatureTypes, slotCardTypes and slotColors: a
+-- resolution's own, a target slot, and a pool matched over the same slots, a CR
+-- 118.12 gate's cost, a CR 701.21a edict's filter or CR 303.4f's host filter.
+-- And how many anywhere else, where the atom is a silent True. The second
+-- number is the offence.
 boundCreatureTypeCounts :: CardSpec.Surveyed -> (Int, Int)
 boundCreatureTypeCounts card
   | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
@@ -2354,14 +2215,11 @@ boundCreatureTypeOffends card =
 ofBoundTag :: Text.Text
 ofBoundTag = Text.pack "OfBound"
 
--- How many bound-object operands this card carries in a resolution's own
--- positions or a target slot and how many anywhere else, boundCreatureTypeCounts'
--- shape one Filter.Context field over: Parun.Engine.Resolve.Slots.effectContext
--- and Parun.Engine.Target.slotContext fill Filter.Context.slotMeasures too, as
--- does Parun.Engine.Event.Match for an AttachingHostFramed Filter, and
--- Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a literal in a
--- StoredPlayerEffectFramed one, so the operand is a silent False elsewhere. The
--- second number is the offence.
+-- How many bound-object operands this card carries in a position that fills
+-- Filter.Context.slotMeasures (a resolution's own, a target slot, an
+-- AttachingHostFramed Filter) or bakes it to a literal
+-- (StoredPlayerEffectFramed), and how many anywhere else, where the operand is
+-- a silent False. The second number is the offence.
 ofBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 ofBoundCounts card
   | CardSpec.surveyedAtoms ofBoundTag card == 0 = (0, 0)
@@ -2381,14 +2239,12 @@ ofBoundOffends card =
 relatesToBoundAtoms :: Hop.Hop -> Value.Value -> Int
 relatesToBoundAtoms hop = decodedAtoms "ControllerRelatesToBound" (\atom -> case atom of Filter.Type.ControllerRelatesToBound _ h _ -> h == hop; _ -> False)
 
--- How many CR 110.2-of-the-host atoms (Hop.Host) this card carries in a resolution's own
--- positions and how many anywhere else, ofBoundCounts' shape one
--- Filter.Context field over -- Parun.Engine.Resolve.Slots.effectContext is the
--- one filler of Filter.Context.slotHostControllers too. The ATTACH DESTINATION
--- is admitted alongside its siblings and they do not admit it: that position
--- became a resolution's own when Parun.Engine.Attach.hostsFor started taking its
--- Context from the caller, and it is the only one of these six a card writes
--- this atom in (Simic Guildmage). The second number is the offence.
+-- How many CR 110.2-of-the-host atoms (Hop.Host) this card carries in a
+-- resolution's own positions, which fill Filter.Context.slotHostControllers,
+-- and how many anywhere else. The ATTACH DESTINATION is admitted here and not
+-- by its siblings: Parun.Engine.Attach.hostsFor takes its Context from the
+-- caller, and Simic Guildmage writes this atom there. The second number is the
+-- offence.
 hostRelatesToBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 hostRelatesToBoundCounts card
   | CardSpec.surveyedAtoms (Text.pack "ControllerRelatesToBound") card == 0 = (0, 0)
@@ -2404,16 +2260,13 @@ hostRelatesToBoundOffends card =
    in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedWalk (Text.pack "ControllerRelatesToBound") (relatesToBoundAtoms Hop.Host) card
 
 -- How many CR 301.5a "attached to that creature" atoms this card carries in a
--- mode's target slot, the position a joint check stands behind, or in an
--- amount a resolution reads, a search's filter or an effect's ObjectRef, where
+-- mode's target slot, the position a joint check stands behind, or in an amount
+-- a resolution reads, a search's filter or an effect's ObjectRef, where
 -- Resolve.Slots.effectContext keys slotControllers by every bound slot, a
--- player's included (Curse of Surveillance's and Curse of Thirst's "Curses
--- attached to that player", Curse of Misfortunes' "a Curse attached to
--- enchanted player", Witchbane Orb's "all Curses attached to you"); and how
--- many anywhere else.
--- The second number is the offence: elsewhere the atom's unanswered slot is a
--- silent True (Parun.Engine.Filter.attachedAnchored). An effect's object
--- attached to an OBJECT a slot holds says it with ObjectRef.AttachedToBound.
+-- player's included; and how many anywhere else. The second number is the
+-- offence: elsewhere the atom's unanswered slot is a silent True
+-- (Parun.Engine.Filter.attachedAnchored). An effect's object attached to an
+-- OBJECT a slot holds says it with ObjectRef.AttachedToBound.
 attachedToBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 attachedToBoundCounts card
   | CardSpec.surveyedAtoms (Text.pack "IsAttachedTo") card == 0 = (0, 0)
@@ -2444,22 +2297,15 @@ controllerRelatesToBoundCounts card
        in (total True, total False)
 
 -- CR 110.2's shared-controller comparison is answerable only where
--- Filter.Context.slotControllers is filled: Parun.Engine.Target.slotContext, the
--- one site that matches a MODE's target slot Filter, and
--- Parun.Engine.Resolve.Slots.effectContext, which an attach effect's destination
--- and an effect's ObjectRef are matched against, a clause's if (CR 608.2c) is
--- evaluated in, a resolution's amount is read in (Weight of Spires), and which
--- Parun.Engine.Resolve.Common.storedClass bakes a stored class's atom from. EntryAttachDestination's bare Context is not one. This is framedNameOffends' sweep one characteristic over, and
--- the one place the two differ is what makes it load-bearing rather than tidy:
--- that atom is a silent False outside its position and this one is a silent TRUE,
--- so an atom in a Count filter read outside a resolution, an affected set or a
--- search filter would ADMIT
--- what the card excludes rather than nothing at all.
+-- Filter.Context.slotControllers is filled: Parun.Engine.Target.slotContext and
+-- Parun.Engine.Resolve.Slots.effectContext, and
+-- Parun.Engine.Resolve.Common.storedClass, which bakes a stored class's atom.
+-- EntryAttachDestination's bare Context is not one. Unlike framedNameOffends'
+-- atom, this one is a silent TRUE outside its position, so it would ADMIT what
+-- the card excludes.
 --
--- Two offences under one name, framedNameOffends' two: the traversal found
--- the atom outside a target slot, or the traversal and the codec disagree about
--- how many the card holds. The second disjunct is a REGRESSION FENCE for that
--- function's reason.
+-- Two offences under one name, framedNameOffends' two, the second a REGRESSION
+-- FENCE for that function's reason.
 controllerRelatesToBoundOffends :: CardSpec.Surveyed -> Bool
 controllerRelatesToBoundOffends card =
   let (slotted, elsewhere) = controllerRelatesToBoundCounts card
@@ -2516,16 +2362,14 @@ hostOfSourceTag = Text.pack "IsHostOfSource"
 hostOfSourceCounts :: CardSpec.Surveyed -> (Int, Int)
 hostOfSourceCounts = chosenValueCounts hostFramed (const False) hostOfSourceTag
 
--- The source-framed positions the host atom is admitted in, the ones a card
--- in the pool writes it in. A stored combat restriction's class is read through
--- Projection.sourceContext, so a source sacrificed as a cost answers the host it
--- had (CR 608.2h, Wings of Hubris); its blocker half is not. A trigger
--- condition is outside: CR 704.5n leaves an Equipment unattached on the
--- battlefield before a CR 603.10a look-back is matched, and "when enchanted
--- creature leaves the battlefield" is TriggerCondition.Leaves of LeavingPermanent.Attached.
--- A departed permanent's Filter is inside: Event.Match.leaves reads the host
--- off the board before the event, provided it is a creature there (Unscythe,
--- Killer of Kings).
+-- The source-framed positions the host atom is admitted in, the ones a card in
+-- the pool writes it in. A stored combat restriction's class is read through
+-- Projection.sourceContext, so a source sacrificed as a cost answers the host
+-- it had (CR 608.2h, Wings of Hubris); its blocker half is not. A trigger
+-- condition is outside: CR 704.5n leaves an Equipment unattached before a CR
+-- 603.10a look-back is matched. A departed permanent's Filter is inside:
+-- Event.Match.leaves reads the host off the board before the event, provided it
+-- is a creature there.
 hostFramed :: CardSpec.Framing -> Bool
 hostFramed framing = case framing of
   CardSpec.SourceHostFramed -> True
@@ -2549,18 +2393,13 @@ hostFramed framing = case framing of
   CardSpec.InTargetSlot -> True
   _ -> False
 
--- CR 303.4b's "enchanted" is answerable only where Filter.Context.sourceAttachedTo
--- is filled: the positions `hostFramed` admits, where a source that has left
--- answers the host it had (CR 608.2h). Filter.contextFor leaves it Nothing, so
--- Filter.IsHostOfSource elsewhere is a silent False rather than a rejected card.
--- This is where that is made loud.
+-- CR 303.4b's "enchanted" is answerable only where
+-- Filter.Context.sourceAttachedTo is filled: the positions `hostFramed` admits,
+-- where a source that has left answers the host it had (CR 608.2h).
+-- Filter.IsHostOfSource elsewhere is a silent False. This makes it loud.
 --
--- Two offences under one name, for canHostSubjectOffends' two reasons: the
--- traversal found the atom outside those positions, or the traversal and the
--- codec disagree about how many the card holds -- the second being a blind spot in
--- cardFilters, in which an atom would be reported as zero rather than as an
--- offence. The second disjunct is a REGRESSION FENCE for framedNameOffends'
--- reason.
+-- Two offences under one name, for canHostSubjectOffends' two reasons, the
+-- second a REGRESSION FENCE for framedNameOffends' reason.
 hostOfSourceOffends :: CardSpec.Surveyed -> Bool
 hostOfSourceOffends card =
   let (framed, elsewhere) = hostOfSourceCounts card
@@ -2945,14 +2784,12 @@ printedFellowship fellowship =
 isBoundTag :: Text.Text
 isBoundTag = Text.pack "IsBound"
 
--- How many CR 115.10a bound-object atoms this card carries in a position with no
--- resolution behind it -- a WISH's filter or CR 201.4a's naming restriction,
+-- How many CR 115.10a bound-object atoms this card carries in a position with
+-- no resolution behind it -- a WISH's filter or CR 201.4a's naming restriction,
 -- which share OutsideTheGameFramed; a KEYWORD's own; a COST paid with no
 -- announcement behind it; or the target slot of an ability rule 702 mints --
--- and how many anywhere else. The FIRST
--- number is the offence here, which is the sibling position lints turned around:
--- the atom is answerable in every position whose evaluator supplies the
--- resolution's slots, and unanswerable in the four that supply none.
+-- and how many anywhere else. The FIRST number is the offence here, the sibling
+-- position lints turned around.
 isBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 isBoundCounts card
   | CardSpec.surveyedAtoms isBoundTag card == 0 = (0, 0)
@@ -2960,26 +2797,19 @@ isBoundCounts card
       let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms isBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.OutsideTheGameFramed, CardSpec.KeywordFramed, CardSpec.SlotlessCostFramed, CardSpec.MintedTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
        in (total True, total False)
 
--- CR 400.11c's candidates are cards outside the game, which no spell or ability
--- affects, so no slot of the resolution names one -- and
--- Parun.Engine.Projection.View.viewOfCard, the view they are matched through, fills no
--- `identity` for Filter.IsBound to compare in any case. The atom in a wish's
--- filter is therefore a silent False rather than a rejected card. CR 201.4a's
--- naming restriction is matched through the same view by
--- Parun.Interpreter.legalCardName, so it is silent there too. This is where that
--- is made loud.
+-- CR 400.11c's candidates are cards outside the game, which no slot of the
+-- resolution names, and Parun.Engine.Projection.View.viewOfCard fills no
+-- `identity` for Filter.IsBound to compare. The atom in a wish's filter is
+-- therefore a silent False, as it is in CR 201.4a's naming restriction, matched
+-- through the same view (Parun.Interpreter.legalCardName). This makes it loud.
 --
 -- Two offences under one name, for hostOfSourceOffends' two reasons turned
--- around: the traversal found the atom inside a wish's filter, or the traversal
--- and the codec disagree about how many the card holds. The second disjunct is a
--- REGRESSION FENCE for framedNameOffends' reason.
+-- around, the second a REGRESSION FENCE for framedNameOffends' reason.
 --
--- Only IsBound, of the atoms that read a Context's slots. Shares Name Bound is
--- fenced to a mode's target slot by its own lint, so a wish's filter already
--- rejects it; IsControllerOfBound is False wherever Parun.Engine.Filter.matches
--- reaches it -- a fact about every position but a Scope.OverPlayers count's, not
--- about this one -- and HeldByBound is False of a card with no controller (CR
--- 108.4).
+-- Only IsBound, of the atoms that read a Context's slots: Shares Name Bound is
+-- fenced by its own lint, IsControllerOfBound is False wherever
+-- Parun.Engine.Filter.matches reaches it, and HeldByBound is False of a card
+-- with no controller (CR 108.4).
 isBoundOffends :: CardSpec.Surveyed -> Bool
 isBoundOffends card =
   let (wished, elsewhere) = isBoundCounts card
@@ -2990,13 +2820,12 @@ timesPaidTag :: Text.Text
 timesPaidTag = Text.pack "TimesPaid"
 
 -- Every designator a Quantity.TimesPaid carries in an ENCODED face, as the
--- codec wrote it. Read off the encoding for canHostSubjectOffends' reason turned to a
--- payload: this module's three Quantity traversals answer in Counts and Filters,
--- neither of which can carry a Keyword, so the arm is invisible to all three.
+-- codec wrote it. Read off the encoding because this module's Quantity
+-- traversals answer in Counts and Filters, neither of which can carry a
+-- Keyword.
 --
--- The tagged arm and not the bare tag, jsonAtoms' distinction: only an object
--- whose "type" is the tag contributes, and what it contributes is the "value"
--- beside it -- Parun.JsonCodec.Common's shape for an Arm.payload.
+-- Only an object whose "type" is the tag contributes the "value" beside it
+-- (Parun.JsonCodec.Common's Arm.payload).
 timesPaidDesignators :: Value.Value -> [Value.Value]
 timesPaidDesignators value = case value of
   Value.Array a -> Foldable.concatMap timesPaidDesignators (Array.unwrap a)
@@ -3024,22 +2853,18 @@ taggedValues tag value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
--- CR 601.2b's per-keyword tally, which CR 702.33c makes payable more than once
--- for a multikicker. Parun.Engine.Quantity joins TimesPaid's Keyword to
+-- CR 601.2b / 702.33c: Parun.Engine.Quantity joins TimesPaid's Keyword to
 -- Parun.Engine.Cast's tally by structural equality, and that tally is keyed by
--- Parun.Engine.Keyword.optionalCosts of the face's own keywords -- so a keyword
+-- the face's own keywords (Parun.Engine.Keyword.optionalCosts) -- so a keyword
 -- this face never prints, or the same symbols in another order, reads 0 for the
--- life of the game with nothing red. This is where that is made loud.
+-- life of the game with nothing red. This makes it loud.
 --
--- Compared as ENCODINGS rather than as Keywords so the two sides come off the one
--- codec Parun.CodecIntegrationSpec round-trips; the Keyword's own Eq is what the
--- engine joins on, and the codec is injective, so the two agree.
+-- Compared as ENCODINGS rather than as Keywords; the codec is injective, so
+-- that agrees with the Eq the engine joins on.
 --
--- Stated about the PRINTED keywords, which is what a card file can be wrong
--- about. Every Kicker or Multikicker in data/cards/ sits at a face's own
--- `keywords`; Wicker Picker's granted StickerKicker is named by no TimesPaid.
--- A Printed designator offends on a face printing no keyword it links to (CR
--- 607.2i, 702.33e), since it too would read 0 for the life of the game.
+-- Stated about the PRINTED keywords: no TimesPaid names a granted one. A
+-- Printed designator offends on a face printing no keyword it links to (CR
+-- 607.2i, 702.33e).
 timesPaidOffends :: CardSpec.Surveyed -> Bool
 timesPaidOffends surveyed =
   let card = CardSpec.surveyedFace surveyed
@@ -3055,28 +2880,22 @@ timesPaidOffends surveyed =
    in CardSpec.surveyedAtoms timesPaidTag surveyed /= 0
         && (Foldable.any (\x -> Foldable.notElem x printed) (timesPaidKeywords encoded) || Foldable.any (\x -> Foldable.notElem x linked) (filter isPrinted (timesPaidDesignators encoded)))
 
--- Three things a TriggerCondition.AnyOf may not contain, checked at every depth so
--- that a nested one cannot smuggle any in.
+-- Three things a TriggerCondition.AnyOf may not contain, at any depth.
 --
 -- A CR 603.8 STATE trigger, because the two kinds of condition are gathered by
--- different scans: Parun.Engine.Event.Trigger.stateTriggers walks the battlefield (and the
--- command zone) asking
--- whether the state holds, and Event.matchesTrigger walks the event log. An
--- ability that was both would be gathered by stateTriggers whenever any clause
--- held (that arm answers `any`), and CR 603.8's "not again until the ability has
--- left the stack" would then hold back the EVENT clauses too. Nothing else in the
--- tree catches this: both classifications compile, and each is individually
--- defensible.
+-- different scans: Parun.Engine.Event.Trigger.stateTriggers walks the
+-- battlefield, Event.matchesTrigger the event log. An ability that was both
+-- would be gathered by stateTriggers whenever any clause held, and CR 603.8's
+-- "not again until the ability has left the stack" would then hold back the
+-- EVENT clauses too. Nothing else in the tree catches this.
 --
--- A NESTED AnyOf, because a flat list says everything a nested one could and the
--- nesting only multiplies the shapes the classifications above have to be right
--- for.
+-- A NESTED AnyOf, because a flat list says everything a nested one could.
 --
--- And a CausedBy around a state trigger, at any depth: it narrows an event to
--- one an effect caused (CR 609.1), and a CR 603.8 state has no event. Unprinted, so
--- Parun.Engine.Event.Binding.stateBindingSlots reads `became` off a bare StateIs
--- alone. Nor one narrowed to the causer's controller over a condition that names
--- no player (CausedBy.toController), which nothing could satisfy.
+-- And a CausedBy around a state trigger: it narrows an event to one an effect
+-- caused (CR 609.1), and a CR 603.8 state has no event. Unprinted, so
+-- Parun.Engine.Event.Binding.stateBindingSlots reads `became` off a bare
+-- StateIs alone. Nor one narrowed to the causer's controller over a condition
+-- that names no player (CausedBy.toController), which nothing could satisfy.
 anyOfOffends :: TriggerCondition.TriggerCondition -> Bool
 anyOfOffends condition =
   let inside c = case c of
@@ -3171,12 +2990,10 @@ untaggedTagOffends face =
 
 -- How many Filter.IsFaceDown atoms an encoding asks of an object that may have
 -- left a zone other than the battlefield, read off its CR 608.2h record
--- (Count.lastKnownView): a Count over a slot's bound objects, a look-back over
--- departures from such a zone, and a card-zone leaves trigger's card. A
--- Count's payload and a Parun.Types.KeywordTally (mobilize's N, a pick's
--- OnePer.CardType) both encode as an untagged {scope, filter}, so one arm
--- reads both. The OverBound arm also refuses a battlefield departure and a
--- live arrival, the safe direction: no card asks IsFaceDown there either.
+-- (Count.lastKnownView). A Count's payload and a Parun.Types.KeywordTally both
+-- encode as an untagged {scope, filter}, so one arm reads both. The OverBound
+-- arm also refuses a battlefield departure and a live arrival, the safe
+-- direction.
 departedFaceDownReads :: Value.Value -> Int
 departedFaceDownReads value =
   let tagged tag o = Foldable.elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)
@@ -3233,13 +3050,9 @@ attackLookBackMisreads value =
 filterPositionLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 603.2's event triggers and CR 603.8's state triggers are gathered by two
-  -- different scans, so one ability may not be both. See anyOfOffends for the
-  -- shapes this rejects and why each would be incoherent rather than merely odd.
-  --
-  -- Swept over the pool, with the non-vacuity assertion its neighbours carry: a
-  -- pool with no AnyOf at all would pass this without examining anything.
-  -- The pool's AnyOf cards -- Balemurk Leech, Bartered Cow and their like -- are
-  -- all ACCEPTED here.
+  -- different scans, so one ability may not be both; see anyOfOffends. The
+  -- non-vacuity assertion is there because a pool with no AnyOf would pass
+  -- unexamined.
   Spec.it s "CR 603.2 no AnyOf mixes in a state trigger or nests another AnyOf, and no CausedBy wraps a state trigger or asks after a player its condition lacks" $ do
     ps <- S.allPrintings s corpus
     let conditions c = fmap TriggeredAbility.condition (Face.triggeredAbilities c)
@@ -3580,30 +3393,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       (searchZoneSets (CardSpec.survey (S.combinedFace moogle)))
       [Set.fromList [Zone.Library, Zone.Graveyard]]
     Spec.assertBool s (Foldable.length (Foldable.concatMap searchZoneSets (Foldable.concatMap snd pool)) > 5) "and the pool gives the sweep other searches to be about"
-  -- CR 709.4a's Filter.Shares Name, at Bound or AnyPermanent, is in CR 701.3a's
-  -- position one axis over: answerable only where Filter.Context.slotNames and
-  -- battlefieldViews are filled (Projection.framedBySlots), and unanswerable --
-  -- a silent False -- everywhere else. The positions ADMITTED here are a MODE's
-  -- target slot, a CR 701.23 search filter, a CR 608.2c hand sweep's own filter,
-  -- a resolution's amount (CR 119.3's, CR 608.2h's), an effect's own object, a mode clause's own
-  -- "if" (Jester's Scepter's scenarios), a RepeatIf's condition (Tainted Pact's
-  -- scenarios) and a CR 603.4
-  -- intervening "if" (framedByBindings, Spellweaver Helix), the six before it since
-  -- their arms take their context from the resolution (Parun.ResolveSpec's
-  -- Bifurcate, Hour of Glory and Grim Reminder cases; Legion's End's scenario),
-  -- a stored player effect's filter, its row framed by the slots it captured
-  -- (PlayerEffect.contextFor; Reflector Mage's scenarios),
-  -- an activated ability's discard cost criterion (framedNameCounts; Key to
-  -- the Side-Door's scenario), and, for the pooled atoms alone, the spell
-  -- filter of a cast trigger with no ordinal (castTriggerCriteria; Volo, Guide
-  -- to Monsters's scenarios), for the battlefield pool's atoms alone, a
-  -- static ability's affected set (Konda's Banner's scenario), and, for the
-  -- cast or battlefield pool's atoms alone, a static player effect's filter
-  -- (Mana Maze's and Cornered Market's scenarios). That set
-  -- is narrower than the set that would answer -- framedNameCounts says why
-  -- -- so this rejects in the safe direction only. See framedNameOffends
-  -- for the two offences and Framing for why CR 303.4a's enchant slot is not one
-  -- of the safe positions.
+  -- CR 709.4a's Filter.Shares Name, at Bound or AnyPermanent, is answerable
+  -- only where Filter.Context.slotNames and battlefieldViews are filled, and a
+  -- silent False everywhere else. See framedNameCounts for the positions
+  -- admitted, which are narrower than the set that would answer, so this
+  -- rejects in the safe direction only; framedNameOffends for the two offences;
+  -- and Framing for why CR 303.4a's enchant slot is not one of the safe
+  -- positions.
   Spec.it s "CR 709.4a no card asks a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if, a repeat's condition, a stored player effect, a discard cost, a cast trigger's spell, a cast offer's restriction, an affected set, a static player effect or a static protection grant" $ do
     let offenders = fmap fst (filter (Foldable.any framedNameOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in a target slot's, a search's, a hand sweep's, a resolution's amount's, an effect object's, a clause if's, a repeat condition's, a stored player effect's, a discard cost's, a cast trigger spell's, a cast offer restriction's, an affected set's, a static player effect's or a static protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4085,27 +3881,26 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 601.3a's lookahead (Parun.Engine.Filter.manaValueThresholds) bounds its
   -- sample by the mana value LITERALS a prohibition compares against, so a
   -- player effect comparing a mana value against any other operand would leave
-  -- the sample too short with nothing failing. The position lints above keep the
-  -- source and enclosing-amount operands out of a player effect, and the
-  -- bound-object one out of a printed one; this keeps the rest out too. A printed free-cast grant's spells are exempt:
-  -- Parun.Engine.PlayerEffect's freeCastAdmits reaches neither choiceCouldEscape
-  -- nor choiceCouldApply,
-  -- and CR 107.3b fixes an announced X at 0 under the grant, so the hand's mana
-  -- value is the spell's, while a defined X's every value is asked (CR 107.3c)
-  -- (Omnipresence's EnclosingAmount). So is a cast permission's upper
-  -- bound on the mana value beside an `amount` (permissionCeilings): an X only
-  -- raises the mana value, so the view as it stands, which castPermissionsFrom
-  -- samples, is the bound's most lenient, and admitsUnder re-judges the
-  -- announced X against it (CR 601.2e; Maralen, Fae Ascendant). So is a cast ban's lower bound on the
-  -- mana value beside an `amount` (castBanFloors): an X only raises the mana
-  -- value, so choiceCouldEscape has nothing to sample, and prohibitsAtManaValue
-  -- re-judges the announced X against the bound (Lavinia, Azorius Renegade). So
-  -- is a cast ban on the one mana value its source's chosen number names
-  -- (castBanPoints): some sampled X always escapes it, and prohibitsAtManaValue
-  -- judges the announced one (Sanctum Prelate). So
-  -- is a stored player effect's bound
-  -- operand: Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a
-  -- literal before any lookahead reads it (Living Breakthrough).
+  -- the sample too short with nothing failing. The position lints above keep
+  -- some operands out of a player effect; this keeps the rest out too. The
+  -- exemptions:
+  --
+  -- - A printed free-cast grant's spells: freeCastAdmits reaches neither
+  --   choiceCouldEscape nor choiceCouldApply, and CR 107.3b fixes an announced
+  --   X at 0 under the grant, while a defined X's every value is asked (CR
+  --   107.3c).
+  -- - A cast permission's upper bound beside an `amount` (permissionCeilings):
+  --   an X only raises the mana value, so the view as it stands is the bound's
+  --   most lenient, and admitsUnder re-judges the announced X against it (CR
+  --   601.2e).
+  -- - A cast ban's lower bound beside an `amount` (castBanFloors): likewise
+  --   nothing to sample, and prohibitsAtManaValue re-judges the announced X.
+  -- - A cast ban on the one mana value its source's chosen number names
+  --   (castBanPoints): some sampled X always escapes it, and
+  --   prohibitsAtManaValue judges the announced one.
+  -- - A stored player effect's bound operand:
+  --   Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a literal
+  --   before any lookahead reads it.
   Spec.it s "CR 601.3a no player effect compares a mana value against anything but a literal" $ do
     let encode = Codec.encode (Filter.Codec.codec Keyword.Codec.codec)
         freeCastSpells c =
@@ -4184,14 +3979,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         flooredMaralen = (S.combinedFace maralen) {Face.playerAbilities = fmap floored (Face.playerAbilities (S.combinedFace maralen))}
     Spec.assertEqWith s "Maralen's ceiling is exempt" (inPlayerEffects nonLiteral (CardSpec.survey (S.combinedFace maralen))) 0
     Spec.assertEqWith s "a cast permission's floor is counted" (inPlayerEffects nonLiteral (CardSpec.survey flooredMaralen)) 1
-  -- CR 202.3's computed bound is CR 709.4a's atom one axis over once more, and the
-  -- axis is the SLOT rather than the Framing: Parun.Engine.Target.slotContext fills
-  -- Filter.Context.slotAmount off the target slot's own Quantity, so an
-  -- EnclosingAmount operand in a slot naming no amount -- or anywhere that is not
-  -- a target slot, a conjure's or a copy's reference pick, a combat restriction's affected
-  -- set or blockers, a free-cast grant's spells, a cast permission's criterion, an
-  -- enter-as-copy offer's eligible filter or an off-battlefield affected set at all --
-  -- is a silent False. See enclosingAmountCounts.
+  -- CR 202.3's computed bound: Filter.Context.slotAmount is filled off the
+  -- enclosing position's own Quantity, so an EnclosingAmount operand in one
+  -- naming no amount is a silent False. See enclosingAmountCounts.
   Spec.it s "CR 202.3 no card compares against an enclosing amount outside a slot that names one" $ do
     let offenders = fmap fst (filter (Foldable.any enclosingAmountOffends . snd) pool)
     Spec.assertEqWith s "the operand sits only where the slot supplies the bound" (fmap (S.nameOf . Printing.card) offenders) []
@@ -4496,14 +4286,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "the atom in the controller's graveyard choice is accepted" (otherCandidateCounts (CardSpec.survey (fromGraveyard Chooser.TheController))) (1, 0)
     Spec.assertEqWith s "and in each scoped player's is an offence" (otherCandidateCounts (CardSpec.survey (fromGraveyard Chooser.EachInScope))) (0, 1)
-  -- CR 303.4b / 607.2d's source player as IsAttackingPlayer and HeldBy name it is
-  -- answerable only where Filter.Context.sourcePlayers is filled, which
-  -- Parun.Engine.SourceContext fills: the positions `sourceFramed` admits.
-  -- Their InSlot and Among relations name a resolution's
-  -- players, which no filter is baked with, so a card writing either is an
-  -- offence too, but for an attacked player a slot names in an effect's own
-  -- ObjectRef or an intervening "if", or the trigger's own in a target slot. See
-  -- attackedPlayerOffends.
+  -- CR 303.4b / 607.2d's source player as IsAttackingPlayer and HeldBy name it
+  -- is answerable only where Filter.Context.sourcePlayers is filled: the
+  -- positions `sourceFramed` admits. Their InSlot and Among relations name a
+  -- resolution's players, which no filter is baked with, so a card writing
+  -- either is an offence too, with the exceptions attackedPlayerOffends states.
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
@@ -5119,14 +4906,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (timesPaidOffends (CardSpec.survey (S.combinedFace scrapshooter)))) "the control: Scrapshooter's Printed Gift reading is accepted"
     Spec.assertBool s (timesPaidOffends (CardSpec.survey ((S.combinedFace scrapshooter) {Face.keywords = Map.empty}))) "and rejected on a face printing no gift"
   -- CR 702.122d's and 702.196b's Filter.CantPayKeywordCost is the one atom here
-  -- that no card may write ANYWHERE, rather than one admitted at some positions:
-  -- it is answerable only where Parun.Engine.Cost.tapCandidates gathers the
-  -- prohibition, and it is minted only by the keywords' own cost builders
-  -- (Parun.Engine.Keyword's `crew`, Parun.Engine.Cost's `beamedUp`) -- which is
-  -- what confines each rule to its keyword's cost, the same cost components being
-  -- printable outside one (data/cards/synthetic-crewed-battery.json, Meloku the
-  -- Clouded Mirror). A card writing it would read as a keyword cost prohibition
-  -- in a position that gathers none.
+  -- that no card may write ANYWHERE: it is answerable only where
+  -- Parun.Engine.Cost.tapCandidates gathers the prohibition, and is minted only
+  -- by the keywords' own cost builders, which confines each rule to its
+  -- keyword's cost, the same cost components being printable outside one
+  -- (data/cards/synthetic-crewed-battery.json).
   Spec.it s "CR 702.122d no card asks CantPayKeywordCost" $ do
     ps <- S.allPrintings s corpus
     let atomsOf tag = jsonAtoms tag . CardSpec.encodeFace . S.combinedFace
@@ -5145,11 +4929,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       (Foldable.sum (fmap (atomsOf (Text.pack "HasCardType")) ps) > 0)
       "and the sweep reaches the filters a card does write"
-  -- CR 115.10a's Filter.IsBound is the position lints' MIRROR: it is answerable
-  -- wherever the evaluator hands over the resolution's slots and the candidate is
-  -- an object, and unanswerable in the one card-authored position whose
-  -- candidates are not objects in the game -- CR 400.11c's wish filter, matched
-  -- against a printed face. See isBoundOffends for the two offences.
   -- CR 601.2c: Filter.IsTarget reads the targets a cast or an activation
   -- stamped, so it is answerable in the cost that announcement pays, and in a
   -- damage recipient's qualifier or a damage shield's described recipient,
@@ -5167,6 +4946,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let planted = (S.combinedFace piker) {Face.spell = Mint.oneMode (Seq.singleton (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.Not Filter.Type.IsTarget)) Regenerability.Regenerable Nothing Nothing Nothing)))}
     Spec.assertBool s (isTargetOffends (CardSpec.survey planted)) "the same atom in an effect's filter is an offence"
+  -- CR 115.10a's Filter.IsBound is unanswerable in CR 400.11c's wish filter,
+  -- whose candidates are printed faces rather than objects in the game. See
+  -- isBoundOffends for the two offences.
   Spec.it s "CR 400.11c no card asks IsBound in a wish's filter" $ do
     let offenders = fmap fst (filter (Foldable.any isBoundOffends . snd) pool)
     Spec.assertEqWith s "no card names a bound slot where the candidate is a card outside the game" (fmap (S.nameOf . Printing.card) offenders) []
@@ -5276,14 +5058,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       (fmap (isBoundCounts . CardSpec.survey) [ignoring, ending, attacking, blocking])
       [(1, 0), (1, 0), (1, 0), (1, 0)]
     Spec.assertBool s (Foldable.all (isBoundOffends . CardSpec.survey) [ignoring, ending, attacking, blocking]) "and the lint says so at all four"
-  -- CR 702 / CR 122.1b: a keyword's own Filter is read off a continuous effect or
-  -- off the printed face, through Parun.Engine.Filter.contextFor, which fills
-  -- neither the resolution's slots nor the source's host. keywordFilters tags it
-  -- KeywordFramed at the LEAF that produces it rather than at the position that
-  -- quotes it, so a quoting position's promise is not inherited by the keyword's
-  -- text -- which matters because counterKindFilters is reached from positions
-  -- that promise more than a keyword can keep: a CR 614.1 replacement ROW, whose
-  -- `hostFramed` is True, and a MODE's target-slot amount, which is InTargetSlot.
+  -- CR 702 / CR 122.1b: a keyword's own Filter is read through
+  -- Parun.Engine.Filter.contextFor, which fills neither the resolution's slots
+  -- nor the source's host. keywordFilters tags it KeywordFramed at the LEAF
+  -- that produces it, so a quoting position's promise is not inherited by the
+  -- keyword's text: counterKindFilters is reached from positions that promise
+  -- more than a keyword can keep.
   Spec.it s "CR 702 a keyword's own filter is framed by the keyword and not by whatever quotes it" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let base = S.combinedFace piker
@@ -5397,23 +5177,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Shares Name AnyPermanent in the slot's own filter", framedNameAtoms (CardSpec.encodeFace groupSlot))
           ]
     Spec.assertEqWith s "each planted face encodes exactly one atom" authored (fmap (fmap (const 1)) authored)
-  -- CR 122.1b lets a counter's KIND be a whole Keyword, and a keyword may carry a
-  -- Filter of its own -- CR 702.11d's "hexproof from Goblins", CR 702.29e's
-  -- typecycling predicate, the components of any Cost a keyword names. So every
-  -- card-authored counter-kind position holds card text, and the traversals above
-  -- have to walk it or the position lints read the wrong number.
+  -- CR 122.1b lets a counter's KIND be a whole Keyword, and a keyword may carry
+  -- a Filter of its own (CR 702.11d, 702.29e, any Cost it names), so the
+  -- traversals above have to walk every counter-kind position (#2728).
   --
-  -- What that costs, exactly: NOT silence. Every position lint above carries a
-  -- codec cross-check -- "the traversal and the codec disagree" -- and a Filter
-  -- the traversal cannot see makes both counts zero against a non-zero
-  -- `jsonAtoms`, so the card was rejected all the same. What was wrong is the
-  -- CLASSIFICATION: the offence reported was a blind spot in cardFilters rather
-  -- than the atom's position, and an atom that was legitimately placed would have
-  -- been rejected by the same arithmetic. #2728 records the enumeration; this is
-  -- what holds it.
-  --
-  -- Proved position by position on the TRAVERSALS rather than on the offence
-  -- boolean, which was True before this walk existed and is True after it.
+  -- A Filter they miss is still rejected, by each position lint's codec
+  -- cross-check, but MISCLASSIFIED: a blind spot in cardFilters rather than the
+  -- atom's position, and a legitimately placed atom rejected by the same
+  -- arithmetic. So this is proved on the TRAVERSALS and not on the offence
+  -- boolean, which is True either way.
   Spec.it s "CR 122.1b a Filter under a keyword counter is walked at every counter-kind position" $ do
     let -- Buried under all three combinators, so a walk reading only the top of a
         -- keyword's own Filter would miss it.
@@ -5632,29 +5404,13 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       ]
   -- A comparison against the SOURCE's measures, names (CR 702.60a's ripple),
   -- colours (CR 702.78a's conspire) or creature types (CR 702.38a's amplify) is
-  -- answerable only where the CONTEXT supplies them:
-  -- Parun.Engine.Projection.withCharacteristicsOf fills them together, for every context Projection.sourceContext frames and for CR
-  -- 509.1b's pairwise walks, and they are empty inside the CR 613 layer fold
-  -- (but for the names Projection.modificationContext fills, which Marvin,
-  -- Murderous Mimic's static lend reads, and what Projection.affectedContext
-  -- fills) and in a bare Filter.contextFor -- so
-  -- the atom in a card's affected set or static condition would be a silent
-  -- False. Outside a face's own pairwise position
-  -- (Spitfire Handler's, Ironclaw Curse's, Okk's company), a wish's filter (Synthetic Wishful
-  -- Djinn's), a triggered ability's own condition (Kami of Mourning's) and a
-  -- target slot's filter (Stone Giant's, which Parun.Engine.Target.slotContext
-  -- frames through Projection.framedWith), an effect-stated alternative cost's
-  -- payment (Dream Halls', which Parun.Engine.Cost.discardCandidates frames
-  -- through Projection.framedBy), a search's filter (Kasmina, Enigma Sage's,
-  -- which Resolve.Slots.effectContext frames through Projection.framedWith),
-  -- a static lend's lenders, names only
-  -- (Marvin, Murderous Mimic's), and the affected set of a static applied
-  -- after every layer, measures and names only (Baeloth Barrityl,
-  -- Entertainer's and Mocking Doppelganger's), and a
-  -- printed cost modifier's spells or permanents (Mistform Warchief's, which
-  -- Parun.Engine.PlayerEffect.contextFor frames through Projection.framedWith),
-  -- only Parun.Engine.Keyword's keywords and Parun.Engine.Ring's emblem write them, and
-  -- this is what keeps that true.
+  -- answerable only where Parun.Engine.Projection.withCharacteristicsOf has
+  -- filled the context. They are empty inside the CR 613 layer fold (but for
+  -- the names Projection.modificationContext fills and what
+  -- Projection.affectedContext fills) and in a bare Filter.contextFor, so the
+  -- atom in a card's affected set or static condition would be a silent False.
+  -- Outside the positions admitted below, only Parun.Engine.Keyword's keywords
+  -- and Parun.Engine.Ring's emblem write them, and this keeps that true.
   Spec.it s "CR 702.134a / 702.60a / 702.78a no card compares against the source outside the positions that fill it" $ do
     let ofSource = Value.String (String.MkString (Text.pack "OfSource"))
         needles = ofSource : fmap (\trait -> atomJson (Filter.Type.Shares trait Anchor.Source)) [Trait.Name, Trait.Color, Trait.Sector, Trait.CreatureType, Trait.Attacked]
@@ -5887,14 +5643,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 ]
             }
     Spec.assertEqWith s "a planted atom in an affected set is seen" (outside (CardSpec.survey planted)) 1
-  -- CR 702.22c: the SOURCE's bandmates are filled where what it crewed is
-  -- (Projection.withCharacteristicsFrom), and in a replacement row's own Filters
-  -- (Replacement.candidateContext, Camel's recipient); empty in the CR 613 layer
-  -- fold and a bare Filter.contextFor, so a card's affected set would be a
-  -- silent False.
+  -- CR 702.22c: the SOURCE's bandmates are filled in
+  -- Projection.withCharacteristicsFrom and in a replacement row's own Filters
+  -- (Replacement.candidateContext), and empty in the CR 613 layer fold and a
+  -- bare Filter.contextFor, so a card's affected set would be a silent False.
+  --
   -- IsBlockPartnerOf Source needs no fence: its sourceBlocked half is only the
   -- departed source's fallback, and the live half reads Context.source, which
-  -- every position fills (Alms Beast's affected set).
+  -- every position fills.
   Spec.it s "CR 702.22c no card asks its source's bandmates outside the positions that fill them" $ do
     let atoms = decodedAtoms "BandmateOfSource" (const True)
         admitted c =
@@ -5998,37 +5754,30 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures (Just buried))) Seq.empty
             }
     Spec.assertEqWith s "a planted atom is seen" (atoms planted) 1
-  -- CR 508.5's atom is answerable only where the CONTEXT supplies a defending
-  -- player, and these callers fill Filter.Context.defendingPlayers:
-  -- Parun.Engine.Target.admittedGiven for a target slot (CR 702.39a's provoke,
-  -- Sensational Spider-Man, Yare), Parun.Engine.CombatRestriction.inForce for a
-  -- CR 508.1c gate (Armored Galleon) and Parun.Engine.SourceContext.framedWith,
-  -- which answers only for a source that is itself attacking or was removed from
-  -- combat, so a static ability affecting just its source (Gaea's Liege) and the
-  -- source's own "whenever this creature attacks" ability (Swathcutter Giant).
-  -- Parun.Engine.Projection.applyModification answers for a static ability of
-  -- a source with no attack from each attacking creature it applies to (CR
-  -- 508.5a), so the modifications of one affecting its source's host
-  -- (Snowblind), never its condition or affected set.
-  -- Parun.Engine.Projection.framedBySlots answers for a source with no attack
-  -- from the attacking creature its ability bound, so a damage trigger binding
-  -- one damager (Batching.EachOccurrence; Kusari-Gama), and otherwise from the
-  -- defending player its controller chose as it resolved (Parun.Engine.Resolve's
-  -- chooseDefendingPlayer). A
-  -- combat restriction GRANTED as a Rules ability is inForce's too, through
-  -- Projection.grantedRuleAbilities (Veiled Serpent).
-  -- Parun.Engine.ActivationRestriction.onlyIfHolds answers for an activation
-  -- restriction of a source with no attack from CR 506.2's defending players
-  -- (Kjeldoran Guard). Any OTHER position -- an
-  -- Aura's or anthem's static, a search filter, another triggered ability -- goes
-  -- unproved and may be a silent False. This is the lint that keeps that true:
-  -- what it sweeps is the atom outside a combat restriction and those abilities,
-  -- by re-encoding each face with those dropped, and outside a mode's target slot
-  -- or a granted combat restriction, by subtracting what each holds. A target
-  -- slot of a trigger on ANOTHER creature attacking or blocking is swept too:
-  -- the slot reads the source's attack or the controller's choice, where CR
-  -- 508.5 names the trigger's own attacker's defending player, which that trigger
-  -- binds as `thatPlayer` (Elite Scaleguard, Heart-Piercer Bow).
+  -- CR 508.5's atom is answerable only where the CONTEXT supplies
+  -- Filter.Context.defendingPlayers:
+  --
+  -- - a target slot (Parun.Engine.Target.admittedGiven);
+  -- - a CR 508.1c gate, and a combat restriction GRANTED as a Rules ability
+  --   (Parun.Engine.CombatRestriction.inForce);
+  -- - a source that is itself attacking or was removed from combat, so a static
+  --   ability affecting just its source and the source's own "whenever this
+  --   creature attacks" ability (Parun.Engine.SourceContext.framedWith);
+  -- - the modifications of a static ability affecting its source's host, never
+  --   its condition or affected set (CR 508.5a,
+  --   Parun.Engine.Projection.applyModification);
+  -- - a damage trigger binding one damager (Batching.EachOccurrence), or the
+  --   defending player its controller chose as it resolved
+  --   (Parun.Engine.Projection.framedBySlots);
+  -- - an activation restriction of a source with no attack
+  --   (Parun.Engine.ActivationRestriction.onlyIfHolds).
+  --
+  -- Any OTHER position -- an Aura's or anthem's static, a search filter,
+  -- another triggered ability -- goes unproved and may be a silent False; this
+  -- sweeps the atom out of them. A target slot of a trigger on ANOTHER creature
+  -- attacking or blocking is swept too: the slot reads the source's attack or
+  -- the controller's choice, where CR 508.5 names the trigger's own attacker's
+  -- defending player, which that trigger binds as `thatPlayer`.
   Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source, a modification of its source's host, a damage trigger, an activation restriction or a target slot not of another creature's attack trigger" $ do
     let needle = atomJson (Filter.Type.ControlledByRole PlayerRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
@@ -6200,16 +5949,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             }
     Spec.assertEqWith s "Yare's slot settles the choice" (unsettled (CardSpec.survey (S.combinedFace yare))) 0
     Spec.assertEqWith s "and a negated atom does not" (unsettled (CardSpec.survey planted)) 1
-  -- CR 603.2's baked half is in Modification.SetController's position rather
-  -- than CR 702.39a's: a PlayerId that only a resolution can know, round-tripped
-  -- by a total codec, so nothing but this keeps card JSON from naming a seat
-  -- (#199). The UNBAKED atom beside it is card data and is not swept -- Trygon
-  -- Predator writes it, and Parun.Engine.Resolve.Slots.modeSlots is what checks the slot
-  -- it names is one the ability's condition binds.
   -- CR 508.5's role asked of a PLAYER candidate is printed only in a CR 508.1c
-  -- gate (Vantress Gargoyle), which Parun.Engine.CombatRestriction.inForce reads
-  -- once per defending player; "target defending player" is unprinted (MTGJSON
-  -- AtomicCards, 2026-11-18, no hit), and no other position is proved to fill
+  -- gate (Vantress Gargoyle), which Parun.Engine.CombatRestriction.inForce
+  -- reads once per defending player; "target defending player" is unprinted
+  -- (MTGJSON AtomicCards, 2026-11-18), and no other position is proved to fill
   -- Filter.Context.defendingPlayers for a player.
   Spec.it s "CR 508.5 no card writes IsPlayerInRole Defending outside a combat restriction" $ do
     let needle = atomJson (Filter.Type.IsPlayerInRole PlayerRole.Defending)
@@ -6260,6 +6003,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a literal operand is accepted" (measuredCounterAtoms (CardSpec.survey (planted (Operand.Literal 3)))) 0
     Spec.assertEqWith s "an other-candidates operand is seen" (measuredCounterAtoms (CardSpec.survey (planted (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.EveryCandidate))))) 1
     Spec.assertEqWith s "and a source one" (measuredCounterAtoms (CardSpec.survey (planted (Operand.OfSource Measure.ManaValue)))) 1
+  -- CR 603.2's baked half: a PlayerId that only a resolution can know,
+  -- round-tripped by a total codec, so nothing but this keeps card JSON from
+  -- naming a seat (#199). The UNBAKED atom beside it is card data and is not swept
+  -- (Parun.Engine.Resolve.Slots.modeSlots checks the slot it names).
   Spec.it s "CR 603.2 no card writes HeldByPlayer" $ do
     let atomsIn = jsonAtoms (Text.pack "HeldByPlayer")
         atoms = atomsIn . CardSpec.encodeFace
@@ -6486,14 +6233,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let quality = Filter.Type.OfSpecificPlayer (PlayerId.MkPlayerId 1)
         planted = (S.combinedFace piker) {Face.keywords = Map.singleton (Keyword.Protection (Protection.MkProtection quality Nothing)) 1}
     Spec.assertEqWith s "a planted atom is seen" (atoms planted) 1
-  -- CR 611.2b's baked half, in exactly the position the atom above holds: a
-  -- PlayerId only a resolution can know, written by Parun.Engine.Condition.bakeBound
-  -- as a "for as long as" duration begins and round-tripped by a total codec
-  -- (Parun.Codec.Expiry serialises a whole stored condition), so nothing but this
-  -- keeps card JSON from naming a seat. The UNBAKED PlayerRef.InSlot beside it is
-  -- card data -- Garland, Royal Kidnapper writes it -- and is not swept.
-  -- HolderOfObject is the same baked half for an object slot, and swept beside it,
-  -- as is ObjectRef.Specific, which shares the tag.
+  -- CR 611.2b's baked half: a PlayerId only a resolution can know, written by
+  -- Parun.Engine.Condition.bakeBound and round-tripped by a total codec, so
+  -- nothing but this keeps card JSON from naming a seat. The UNBAKED
+  -- PlayerRef.InSlot beside it is card data and is not swept. HolderOfObject is
+  -- the same baked half for an object slot, and swept beside it, as is
+  -- ObjectRef.Specific, which shares the tag.
   Spec.it s "CR 611.2b no card writes a Specific PlayerRef or ObjectRef" $ do
     ps <- S.allPrintings s corpus
     let atoms c = Foldable.sum (fmap (\tag -> jsonAtoms (Text.pack tag) (CardSpec.encodeFace c)) ["Specific", "HolderOfObject"])
@@ -6516,20 +6261,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.ForAsLongAs crowned WhileLimit.Unlimited) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
             }
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
-  -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
-  -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling), a draw's, a counted or random discard's, a coin flip's or
-  -- a token creation's, whose arms take the named players as a set (CR 101.4,
-  -- Cait, Cage Brawler's "you and defending player each"; Zurzoth, Chaos
-  -- Rider's "you and those players each"; Mana Clash; CR 608.2f,
-  -- Thran Spider's "you and target opponent each"), or a pay gate's payer or a
-  -- quality's choosers, a "may"'s deciders or an either-or's choosers, whose readers
-  -- (Resolve.Common.apnapDecidersOf) ask once per seat (CR 118.12, Rhystic
-  -- Lightning's "that permanent's controller or that player"; CR 101.4,
-  -- Expert-Level Safe's "you and target opponent each"; CR 603.5, Model of
-  -- Unity's "you and each opponent ... may"; CR 608.2d, Eumidian Wastewaker's
-  -- "you and defending player each discard a card or sacrifice a permanent");
-  -- another reader may act once per naming, as a mill's does.
+  -- Unprinted: a PlayerRef.Together anywhere but where its reader handles a
+  -- player named twice: an Effect.GainLife's player, summed into one event (CR
+  -- 119.3, Angel of Destiny's ruling); a draw's, a counted or random discard's,
+  -- a coin flip's or a token creation's, whose arms take the named players as a
+  -- set (CR 101.4, 608.2f); or a pay gate's payer, a quality's or an
+  -- either-or's choosers or a "may"'s deciders, asked once per seat
+  -- (Resolve.Common.apnapDecidersOf). Another reader may act once per naming,
+  -- as a mill's does.
   Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted or random discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
     Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted or random discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
@@ -6679,17 +6418,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Skullbriar's own is accepted" (Foldable.length (found base)) 0
     Spec.assertEqWith s "one over creatures is seen" (Foldable.length (found (planted (Affected.MatchingAnywhere (Filter.Type.HasCardType CardType.Creature))))) 1
     Spec.assertEqWith s "one of the battlefield alone is seen" (Foldable.length (found (planted (Affected.Matching Filter.Type.IsSource)))) 1
-  -- The sweep above passes VACUOUSLY for every card but Aura Graft, and Aura
-  -- Graft only exercises the ACCEPTING direction, so the rejecting direction is
-  -- proven here instead -- hand-built, never a card file, because a card that
-  -- offends a lint must not be loadable.
+  -- The rejecting direction, which no pool card exercises -- hand-built,
+  -- because a card that offends a lint must not be loadable.
   --
-  -- Every fixture plants the atom BURIED under all three combinators rather than
-  -- bare, so an implementation that looked only at the top of a Filter would
-  -- accept every one of them. And each is asserted through canHostSubjectCounts
-  -- as well as through the predicate: the counts say the TRAVERSAL found it in
-  -- that position, where the predicate alone would also be satisfied by the codec
-  -- half of the cross-check noticing an atom the traversal missed entirely.
+  -- Every fixture plants the atom BURIED under all three combinators, so an
+  -- implementation that looked only at the top of a Filter would accept it.
+  -- Each is asserted through canHostSubjectCounts as well as the predicate: the
+  -- counts say the TRAVERSAL found it, where the predicate alone is also
+  -- satisfied by the codec half noticing an atom the traversal missed.
   Spec.it s "the lint itself catches CanHostSubject outside an attach's destination" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
@@ -6944,15 +6680,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "and the ungrafted base card carries no atom at all"
       (canHostSubjectOffends (CardSpec.survey base), canHostSubjectCounts (CardSpec.survey base))
       (False, (0, 0))
-  -- The rejecting direction for CR 709.4a, for the reason the test above gives:
-  -- Harness the Storm only exercises the ACCEPTING one, and a card that offends a
-  -- lint must not be loadable, so the offenders are hand-built rather than filed.
-  --
-  -- Every fixture buries the atom under all three combinators, so an
-  -- implementation reading only the top of a Filter would accept all of them, and
-  -- each is asserted through framedNameCounts as well as the predicate -- the
-  -- counts say the TRAVERSAL put it in that position, where the predicate alone is
-  -- also satisfied by the codec half noticing an atom the traversal missed.
+  -- The rejecting direction for CR 709.4a, hand-built, buried under all three
+  -- combinators and asserted through framedNameCounts as well as the predicate,
+  -- for the reasons the test above gives.
   Spec.it s "the lint itself catches a framed Shares Name outside a mode's target slot, a search filter, a hand sweep, a resolution's amount, an effect's object, a clause's if or a discard cost" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"

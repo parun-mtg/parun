@@ -20,19 +20,13 @@ import qualified Parun.Types.CounterName as CounterName
 codec :: Codec.Codec CounterName.CounterName
 codec = Common.wrapper unreserved CounterName.UnsafeMkCounterName CounterName.unwrap
 
--- | 'Common.text' with its decoder tightened to CR 122.1's interchangeability
--- sentence -- a record update, so the encoder and the schema stay shared. A card
--- naming a spelling 'Parun.Types.CounterKind' already has a constructor for fails
--- to DECODE, so the corpus cannot hold two kinds for one rules object. It goes
--- through 'make' rather than restating the test, so there is one door and one
--- invariant.
+-- | 'Common.text' with its decoder tightened by 'make': a card naming a
+-- spelling 'Parun.Types.CounterKind' already has a constructor for fails to
+-- DECODE, so the corpus cannot hold two kinds for one rules object (CR 122.1).
 --
--- The schema still says only "string": 'reserved' is a blocklist rather than a
--- pattern, so the decoder is STRICTER than the schema claims -- the reverse of
--- the governing principle in 'Parun.JsonCodec.Common', and deliberate. Stating it
--- in the schema means a negative regex with one alternative per reserved
--- spelling, regenerated whenever a kind is added, which is a second copy of the
--- same list.
+-- The schema still says only "string", so the decoder is deliberately STRICTER
+-- than the schema claims, against 'Parun.JsonCodec.Common''s principle: stating
+-- 'reserved' there would be a second copy of the list.
 unreserved :: Codec.Codec Text.Text
 unreserved =
   Common.text
@@ -56,37 +50,25 @@ make text
         )
   | otherwise = Right (CounterName.UnsafeMkCounterName text)
 
--- | The spellings a card may NOT name, because 'Parun.Types.CounterKind' already
--- has a constructor for each: a card writing @Named "flying"@ while another
--- writes @Keyword Flying@ would make two Map keys on @Object.counters@ for one
--- rules object, and every count read would split between them. CR 122.1 says
--- those two counters are interchangeable, so representing them apart is a
--- rules-observable divergence rather than an inconvenience.
+-- | The spellings a card may NOT name, because 'Parun.Types.CounterKind'
+-- already has a constructor for each: @Named "flying"@ beside @Keyword Flying@
+-- would be two Map keys on @Object.counters@ for one rules object (CR 122.1),
+-- and every count read would split between them. DERIVED from 'spellings', so a
+-- new kind cannot be missed.
 --
--- DERIVED, not hand-kept. 'CounterKindFamily.CounterKindFamily' derives Bounded
--- and Enum, so the fold below is over every constructor the compiler knows of;
--- 'spellings' is exhaustive over that type and 'familyOf' is exhaustive over
--- 'CounterKind.CounterKind', so a new kind cannot reach a card without someone
--- answering what a card would print for it.
---
--- A blocklist fences only what it can name, and CR 122.1b's list of keyword
--- counters ends in "as well as any variants of those keywords" -- an open clause,
--- so no enumeration written here can be complete. 'spellings' reserves the
--- fifteen the rule spells out, and a variant spelling -- "hexproof from black" --
--- goes through. That is a standing property of a blocklist against an open rule
--- rather than a slot left unbuilt: a card naming a variant is caught where the
--- card is reviewed.
+-- A blocklist cannot be complete against CR 122.1b's "any variants of those
+-- keywords": 'spellings' reserves the fifteen keywords the rule spells out, and
+-- a variant ("hexproof from black") goes through, to be caught in card review.
 reserved :: Set.Set Text.Text
 reserved = foldMap spellings [minBound .. maxBound]
 
--- | What a card prints for each kind, and the reason 'reserved' cannot go stale:
--- the case is exhaustive and takes no wildcard, so a new family has to be
+-- | What a card prints for each kind. No wildcard, so a new family has to be
 -- spelled here before this module compiles.
 --
--- 'CounterKindFamily.Named' answers the empty set rather than a spelling: those
--- are the names 'make' checks, so reserving one would reserve every name at
--- once. 'CounterKindFamily.PowerToughness' is the other empty arm, its open set
--- of spellings rejected by 'powerToughnessSpelling' instead.
+-- 'CounterKindFamily.Named' answers the empty set, since reserving the names
+-- 'make' checks would reserve every name. 'CounterKindFamily.PowerToughness'
+-- does too, its open set of spellings rejected by 'powerToughnessSpelling'
+-- instead.
 spellings :: CounterKindFamily.CounterKindFamily -> Set.Set Text.Text
 spellings family =
   let one = Set.singleton . Text.pack
@@ -133,19 +115,13 @@ spellings family =
         CounterKindFamily.Named -> Set.empty
 
 -- | Parun.Engine.Keyword.familyOf's twin, one layer down because 'reserved' is
--- needed here. Exhaustive and wildcard-free: this is the link that makes a new
+-- needed here. Exhaustive and wildcard-free: it makes a new
 -- 'CounterKind.CounterKind' constructor a compile error rather than a silently
 -- unreserved spelling.
 --
--- PARAMETRIC in the keyword, since the answer never reads the payload -- CR
--- 122.1b's arm reserves all fifteen spellings at once, and CR 122.1's named arm
--- reserves none.
---
--- No production caller; the spec is its only user, and that is deliberate.
--- Deleting it as unused removes the only thing that asks a new kind for its
--- spelling, silently reopening #2062. Nothing else will catch that: this
--- module has no export list (project-wide -Wno-missing-export-lists), so no
--- unused-binding warning ever fires here.
+-- No production caller, deliberately; the spec is its only user. Deleting it as
+-- unused silently reopens #2062, and no unused-binding warning fires here (the
+-- module has no export list).
 familyOf :: CounterKind.CounterKind keyword -> CounterKindFamily.CounterKindFamily
 familyOf kind = case kind of
   CounterKind.PlusOnePlusOne -> CounterKindFamily.PlusOnePlusOne

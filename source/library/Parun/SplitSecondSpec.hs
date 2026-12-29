@@ -57,11 +57,8 @@ spec s registry = Spec.describe s "SplitSecond" $ do
 -- alice's own precombat main phase, empty stack.
 --
 -- The subject is Sudden Shock for the printed cases and Molten Disaster for the
--- granted ones; nothing else about the board changes between them.
---
--- Eight Mountains a seat is four times any cost here, so no case below can turn
--- on affordability -- and both boards the cases compare are built from THIS one,
--- so they cannot differ in it either.
+-- granted ones. Eight Mountains a seat is far more than any cost here, so no
+-- case below can turn on affordability.
 data Board = MkBoard
   { subject :: ObjectId.ObjectId,
     aliceBolt :: ObjectId.ObjectId,

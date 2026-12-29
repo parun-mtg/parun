@@ -544,17 +544,16 @@ moving seatRef breathRef mine bot seat gs depth = do
 keepingLevel :: IORef.IORef Stops.Stops -> IORef.IORef Seat.Seat -> IO a -> IO a
 keepingLevel levelRef seatRef run = Exception.finally run (IORef.readIORef seatRef >>= IORef.writeIORef levelRef . Seat.level)
 
--- | One request answered on the page, as values (Protocol.Exchange): a reply the seat is never asked
--- for, or auto's next source or its mana once the seat chose auto for this payment, at
--- once; else after a hand-off when the screen last faced another seat but
--- for one the same person plays (Web.Question.handsOver), the
--- question's form until it answers, a card tapped showing its text from the
--- card data through `lookUp`, and the home screen through `leave` while
--- the seat is asked, given the board the question shows; each tap made
--- while the board was only watched handled as then (heedTaps), a
--- concession among them given to `concede`. A concession that
--- leaves at once where it can (Web.Question.MkConceded) goes to `concede`,
--- and answers nothing where it did, else passes.
+-- | One request answered on the page, as values (Protocol.Exchange). A reply the
+-- seat is never asked for, or auto's next source or its mana once the seat
+-- chose auto for this payment, is given at once; else the question's form shows
+-- until it answers, after a hand-off when the screen last faced a seat another
+-- person plays (Web.Question.handsOver). A card tapped shows its text through
+-- `lookUp`, and the home screen is through `leave`, given the board the
+-- question shows. Each tap made while the board was only watched is handled as
+-- then (heedTaps). A concession that leaves at once where it can
+-- (Web.Question.MkConceded) goes to `concede`, and answers nothing where it
+-- did, else passes.
 exchange :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO Bool) -> Protocol.Exchange IO
 exchange lookUp page seatRef leave concede request =
   let -- The taps made while the seat watched, handled as then (Seat.heed).
@@ -748,14 +747,13 @@ onlooking lookUp page (change, held) relevelled leave =
         _ -> pure ()
    in (draw, tap)
 
--- | The page while the game waits on others, drawn and taking a tap: the
--- board the seat the screen faces sees (Seat.current), the seats `deciders`
--- names as those the game waits on; a card tapped there shows its text
--- through `lookUp`, kept as the screen last drawn's (Seat.reread), an auto-pass
--- level tapped is kept, the menu leaves for the home screen through
--- `leave`, and a concession is
--- kept for that seat's next concession question (exchange) and given to
--- `concede` at once.
+-- | The page while the game waits on others, drawn and taking a tap: the board
+-- the seat the screen faces sees (Seat.current), `deciders` naming the seats
+-- the game waits on. A card tapped there shows its text through `lookUp`, kept
+-- as the screen last drawn's (Seat.reread), an auto-pass level tapped is kept,
+-- the menu leaves for the home screen through `leave`, and a concession is kept
+-- for that seat's next concession question (exchange) and given to `concede` at
+-- once.
 watcher :: (Stack.HasCallStack) => (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Browser.Page Screen.Event -> IORef.IORef Seat.Seat -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> (PlayerId.PlayerId -> IO ()) -> (Seat.Seat -> [PlayerId.PlayerId]) -> (IO (), (Screen.Event, Text.Text) -> IO ())
 watcher lookUp page seatRef leave concede deciders =
   let draw = do

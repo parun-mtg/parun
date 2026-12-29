@@ -13,23 +13,18 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Throw as Throw
 
--- | What the roads below Parun.Engine.Resolve reach of the resolver: the
--- zone-change funnel, CR 614's loop and every instruction under them. A
+-- | What the roads below Parun.Engine.Resolve reach of the resolver. A
 -- PARAMETER rather than an import because Resolve sits above them in the module
--- graph, Parun.Types.ManaAbilityPerformer's reason; that record carries one for
--- the payment path.
---
--- Built by Parun.Engine.Resolve.Effect.settleWith around CR 730.1a's subgame
--- runner. A road with no resolver to reach passes `none`.
+-- graph. Built by Parun.Engine.Resolve.Effect.settleWith; a road with no
+-- resolver to reach passes `none`.
 data Settle = MkSettle
   { -- | CR 614.11a: run what a replacement queued in an event's place
     -- (Resolve.runReplacementEffects).
     queued :: Game.Game (),
     -- | CR 614.1c with CR 616.1g's Voice of All example: run the effects the
-    -- entries so far queued whose EntryRun the predicate admits
-    -- (Resolve.runEntryEffects), so a member of a batch acts as it enters,
-    -- before the next member's entry applies; the rest wait, and
-    -- EntryRun.ThenByPutter's while an event is open.
+    -- entries so far queued whose EntryRun the predicate admits, so a member of
+    -- a batch acts as it enters, before the next member's entry applies. The
+    -- rest wait, EntryRun.ThenByPutter's while an event is open.
     --
     -- Called too as each EntryRun.AsEnters rewrite applies (CR 616.1f,
     -- Parun.Engine.Event.Entry.runEntryEffectNow).

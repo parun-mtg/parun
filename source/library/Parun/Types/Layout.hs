@@ -39,18 +39,10 @@ data Layout
     --
     -- FIRST face normal, the rest alternative (CR 710.1a).
     Flip
-  | -- | CR 716.1: a card with "a two-part card frame, with a smaller frame
-    -- inset within their text box". CR 716.2 makes the inset frame's text a set
-    -- of ALTERNATIVE characteristics the object may have while it is a spell,
-    -- which is what separates this from Split: a split card's halves are peers
-    -- and CR 709.4 combines them, where CR 716.4 says an adventurer card has
-    -- only its NORMAL characteristics everywhere but the stack.
-    --
-    -- FIRST face normal, the rest alternative. The rules give the two frames
-    -- fixed positions (CR 716.2's inset frame on the left, the card's own on the
-    -- right) rather than names, so the order Parun.Types.Card.faces already
-    -- carries is what says which is which -- the same positional reading CR
-    -- 712.6a's front face takes below.
+  | -- | CR 716.1: an adventurer card. FIRST face normal, the rest the inset
+    -- frame's ALTERNATIVE characteristics (CR 716.2). Not Split, whose halves
+    -- CR 709.4 combines: off the stack this has only its normal characteristics
+    -- (CR 716.4).
     Adventure
   | -- | CR 721.1: an omen card, Adventure's shape above: everywhere but the
     -- stack, and on the stack when not cast as an Omen, it has only its normal
@@ -69,23 +61,11 @@ data Layout
     --
     -- FIRST face normal, the rest alternative (CR 723.2).
     Preparation
-  | -- | CR 712.2: a NONMODAL double-faced card -- one Magic card face on each
-    -- side, with an ability on one or both faces that turns the card over. The
-    -- constructor keeps the name CR 712.1 records as the older one for the same
-    -- kind of card ("previously called 'transforming double-faced cards'"),
-    -- since turning over is exactly what separates it from CR 712.3's modal kind
-    -- here: CR 712.8b lets a player choose which face of a MODAL card they cast,
-    -- where CR 712.8 casts this one with its front face up by DEFAULT. Not
-    -- always -- CR 712.8a's cast "transformed" or "converted" puts a back face
-    -- on the stack, and CR 702.162a's more than meets the eye and CR 702.146a's
-    -- disturb are the abilities a card prints to reach it -- but the default is
-    -- what CR 712.8b displaces and so is what separates the two layouts.
-    --
-    -- FIRST face front, the rest back -- the positional reading Adventure above
-    -- already takes. CR 712.2a/712.2b give the two faces printed SYMBOLS rather
-    -- than an order, so Parun.Types.Card.faces' printed order is what stands in
-    -- for them, and CR 712.6a/712.6c is what makes the front face the one
-    -- Parun.Engine.Card.combined answers with.
+  | -- | CR 712.2: a NONMODAL double-faced card, FIRST face front, the rest
+    -- back. The name is the older one CR 712.1 records. Cast with its front
+    -- face up by default (CR 712.8), though CR 712.8a's cast "transformed" or
+    -- "converted" puts a back face on the stack, where CR 712.8b lets a player
+    -- choose a MODAL card's face.
     Transforming
   | -- | CR 712.3: a MODAL double-faced card. Unlike Transforming above, a
     -- player chooses which face they are casting (CR 712.8b), and CR 712.6d's

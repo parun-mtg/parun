@@ -17,40 +17,23 @@ import qualified Parun.Types.TotalCap as TotalCap
 -- candidates are drawn from, what among it may be picked, HOW MANY, and WHO
 -- picks.
 
--- A SLOT rather than a zone, which is the whole difference from
--- Parun.Types.ChosenCardInGraveyard and Parun.Types.ChosenCardInHand: the
--- candidates are the cards an EARLIER effect of this same resolution named --
--- Commune with the Gods' revealed five (CR 701.20a), Carth the Lion's looked-at
--- seven (CR 701.20e) -- and where those cards are is whatever the effect that
--- bound them left them. A library batch is the case no zone-keyed arm can reach:
--- Parun.Types.ObjectRef.EachCardInHiddenZone's filtered library sweep names every match
--- in the whole zone rather than the handful an earlier clause bound, and
--- Parun.Types.ObjectRef.TopOfLibraryUntil's walk stops at the match that completes
--- its count rather than collecting every one of them.
+-- A slot rather than a zone: the candidates are the cards an earlier effect of
+-- this same resolution named (Commune with the Gods' revealed five, CR
+-- 701.20a), wherever that effect left them.
 --
--- The COUNT is Parun.Types.ChosenPermanents' HowMany: Ancestral Memories' exact
--- two, Uncovered Clues' "up to two". CR 609.3 covers the shortfall -- a group
--- holding fewer matches than the count gives what it has, and one holding none
--- yields nothing, that share of the instruction being ignored (CR 101.3).
+-- The count is Parun.Types.ChosenPermanents' HowMany. CR 609.3 covers the
+-- shortfall, and a group holding no match yields nothing (CR 101.3).
 --
--- The CHOOSER is a PlayerRef naming ONE seat, and CR 608.2c's default is the
--- resolving controller, which is what Relative You spells. Animal Magnetism's "an
--- opponent chooses a creature card from among them" is Relative Opponent, the
--- seat the controller names (CR 801.5c's hand-off included,
--- Parun.Engine.Resolve.Common.askedChooser), and Intuition's "target opponent
--- chooses" a target slot. A PlayerRef rather than Parun.Types.Chooser: that type's arms fold
--- over a PlayerScope of GRAVEYARDS, one per chooser, where a group is one pile
--- however many seats are in play.
+-- The chooser is a PlayerRef naming one seat, CR 608.2c's default being
+-- Relative You. Relative Opponent is the seat the controller names (CR 801.5c's
+-- hand-off included, Parun.Engine.Resolve.Common.askedChooser).
 --
--- Nothing here says the chooser has SEEN the group. A reveal is public (CR
--- 701.20a) and a look is not (CR 701.20e): a GameEvent.Looked names its
--- audience, so an opponent-chooser over a looked-at group chooses among cards
--- its log never showed it, as a pile chooser does over a face-down pile. The
--- prompt names them by id alone, and the chooser's view shows none of them
--- (Parun.Engine.Driver.seated). A shown card a shuffle moves has a fresh id
--- (Event.shuffleLibrary), so a chooser can't tell it apart.
---
--- The fields are named rather than positional for ChosenCardInHand's reason.
+-- Nothing here says the chooser has seen the group: a look is not public (CR
+-- 701.20e), so an opponent-chooser over a looked-at group chooses among cards
+-- its log never showed it. The prompt names them by id alone, and the chooser's
+-- view shows none of them (Parun.Engine.Driver.seated). A shown card a shuffle
+-- moves has a fresh id (Event.shuffleLibrary), so a chooser can't tell it
+-- apart.
 data ChosenCardFromAmong = MkChosenCardFromAmong
   { slot :: SlotName.SlotName,
     filter :: Filter.Filter Keyword.Keyword,

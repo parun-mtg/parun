@@ -3,17 +3,10 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Expiry and Parun.Types.Expiry: the printed Duration -> stored Expiry
--- arming (CR 611.2), and the sweeps that end a duration (CR 514.2, 500.5, 611.2a,
--- 611.2b). The whole-card cases (Master Thief, Hag of Inner Weakness, Garland,
--- Palace Jailer, Jade Statue with Desert, Brazen Cannonade, Dovin's -1 aimed at
--- an own permanent, Pearl Collector) are scenarios under data/scenarios/expiry,
--- as are Soulfire Eruption's and Titania's Song's.
---
--- Suspend Aggression's "until the end of their next turn" counted against a seat
--- a reference names, and the two floating-replacement durations (Dovin, Hand of
--- Control's -1 for CR 611.2a's turn-relative one, Old Fat Spider Can't See Me's
--- chapter II for CR 611.2b's conditional one), stay here at the bottom of the file.
+-- Covers Parun.Engine.Expiry and Parun.Types.Expiry: the printed Duration ->
+-- stored Expiry arming (CR 611.2), and the sweeps that end a duration (CR
+-- 514.2, 500.5, 611.2a, 611.2b). The whole-card cases are scenarios under
+-- data/scenarios/expiry.
 module Parun.ExpirySpec where
 
 import qualified Data.Foldable as Foldable
@@ -523,23 +516,18 @@ untilEndOfCombatSpec s registry = Spec.describe s "UntilEndOfCombat" $ do
     Spec.assertEqWith s "cleanup keeps it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
     Spec.assertEqWith s "the turn handoff keeps it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
     Spec.assertEqWith s "and so does the CR 611.2b sweep" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)))) 1
-  -- CR 500.5's ORDER, which no other test can reach: "those effects expire. THEN
-  -- any unspent mana left in a player's mana pool empties."
+  -- CR 500.5's ORDER: "those effects expire. THEN any unspent mana left in a
+  -- player's mana pool empties."
   --
-  -- PlayerEffect.DontLoseUnspentMana (Upwelling's, CR 106.4) is read LIVE by
-  -- Mana.emptiedManaPools, so an entry that expires as the combat phase ends keeps
-  -- nothing, while the same entry swept AFTERWARDS would keep the pool for a
-  -- phase it no longer covers. That is the whole of the ordering, made visible.
+  -- PlayerEffect.DontLoseUnspentMana (CR 106.4) is read LIVE by
+  -- Mana.emptiedManaPools, so an entry that expires as the combat phase ends
+  -- keeps nothing, while the same entry swept AFTERWARDS would keep the pool
+  -- for a phase it no longer covers.
   --
-  -- The stored effect is installed directly rather than printed by a card. The
-  -- card that joins an end-of-combat duration to mana retention -- Avatar Roku,
-  -- Firebender, CR 702.189a firebending's shape spelled out -- carries it on the
-  -- UNIT (Parun.Types.ManaRetention), which Parun.ManaSpec's group of that name
-  -- proves and which is a different carrier from the CR 613.11 player axis this
-  -- case installs. Scryfall o:"unspent mana" o:"end of combat", 2026-08-23: no
-  -- hit; a card printing Upwelling's template scoped to the combat phase would
-  -- refute this. The Never-scoped control in the same test is what keeps this
-  -- from passing for the wrong reason.
+  -- Installed directly, since no card prints Upwelling's template scoped to the
+  -- combat phase (Scryfall, 2026-08-23); Avatar Roku, Firebender carries it on
+  -- the UNIT instead (Parun.ManaSpec). The Never-scoped control keeps this from
+  -- passing for the wrong reason.
   Spec.it s "CR 500.5 an end-of-combat retention effect expires BEFORE the pool empties" $ do
     mountain <- S.printingOf s registry "Mountain"
     let staged expiry =
@@ -641,33 +629,19 @@ cannonadeSpec s = Spec.describe s "BrazenCannonade" $ do
     Spec.assertEqWith s "bob's alone ends at his seat" (remaining [S.bob]) 0
     Spec.assertEqWith s "every seat's survives it" (remaining [S.alice, S.bob, S.carol]) 1
 
--- Suspend Aggression {1}{R}{W} Instant (Secrets of Strixhaven,
--- data/cards/suspend-aggression.json; name, cost, type line and Oracle text
--- checked against api.scryfall.com) -- "Exile target nonland permanent and the
--- top card of your library. For each of those cards, its owner may play it
--- until the end of their next turn."
---
--- The pool's producer of CR 611.2a's window counted against a seat a REFERENCE
--- names, which Soulfire Eruption (data/scenarios/expiry) is the exact contrast
--- for: that card's "until the end of YOUR next turn" is CR 109.5's controller
--- and can only ever be the caster's, where this one is the exiled card's owner
--- and so is bob's on the leg alice aims at him.
---
--- "Its owner" is written as PlayerRef.HolderOfBound Owner. Bob owns and controls
--- the permanent here; the scenario
+-- Suspend Aggression: CR 611.2a's window counted against a seat a REFERENCE
+-- names (PlayerRef.HolderOfBound Owner), where Soulfire Eruption's "YOUR next
+-- turn" is the caster's. The scenario
 -- suspend-aggression-lets-a-stolen-creatures-owner-play-it-until-the-end-of-their-next-turn
--- has the two come apart (CR 608.2h).
+-- has owner and controller come apart (CR 608.2h).
 --
--- ALICE CASTS ON BOB'S TURN, which is what makes the two readings disagree at
--- gameplay level. The spell resolves on turn 2, so the window is bob's turn 4
--- under the printed reading and alice's turn 3 under a reading that took CR
--- 109.5's "you" -- and bob's own sorcery-speed cast of the exiled creature is
--- offered on turn 4 under the first and never under the second.
+-- ALICE CASTS ON BOB'S TURN, so the two readings disagree: the window is bob's
+-- turn 4 under the printed reading and alice's turn 3 under CR 109.5's "you",
+-- and bob's sorcery-speed cast of the exiled creature is offered on turn 4 only
+-- under the first.
 --
--- TWO EXILED CARDS with DIFFERENT owners, which is the whole of what the
--- reference buys: one Effect.ForEach over the slot the single exile bound
--- grants bob the permission on one card and alice on the other, the grant and
--- its Duration reading each card's owner through the loop's own slot.
+-- TWO EXILED CARDS with DIFFERENT owners: one Effect.ForEach grants bob the
+-- permission on one card and alice on the other.
 suspendAggressionBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 suspendAggressionBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
@@ -738,24 +712,13 @@ suspendAggressionSpec s registry = Spec.describe s "SuspendAggression" $ do
     Spec.assertEqWith s "bob's permanent is bob's to play" (permissionOn pikerId resolved) (Just S.bob)
     Spec.assertEqWith s "and the card off alice's library is hers" (permissionOn mineId resolved) (Just S.alice)
 
--- Dovin, Hand of Control ({2}{W/U} Legendary Planeswalker -- Dovin, loyalty 5,
--- War of the Spark; name, cost, type line and Oracle text checked against
--- api.scryfall.com): "Artifact, instant, and sorcery spells your opponents cast
--- cost {1} more to cast." / "-1: Until your next turn, prevent all damage that
--- would be dealt to and dealt by target permanent an opponent controls."
+-- Dovin, Hand of Control: a turn-relative duration on a floating REPLACEMENT
+-- (CR 611.2a's sweep over StoredEffects.replacements), where the Hag above is
+-- the same duration on the other carrier.
 --
--- The pool's producer of a turn-relative duration on a floating REPLACEMENT:
--- every other Effect.Replace in data/cards/ arms to AtCleanup or Never, so
--- CR 611.2a's sweep over StoredEffects.replacements was reached only by hand before
--- this card. The Hag above is the same duration on the other carrier, which is
--- the contrast that makes this group worth its own board.
---
--- The printed clause states BOTH directions, and parun's card writes one
--- Effect.PreventAllDamage per direction over the one target slot: the "dealt to"
--- half bakes the target into DamagePattern.whichRecipient, and the "dealt by"
--- half bakes it into whichSource and names no recipient at all. The last two
--- cases below are the two halves, and the by-direction one is what proves the
--- second row watches a source rather than a recipient.
+-- The -1 states BOTH directions, one Effect.PreventAllDamage each over the one
+-- target slot: "dealt to" bakes the target into DamagePattern.whichRecipient,
+-- "dealt by" into whichSource. The last two cases below are the two halves.
 dovinAbility :: Printing.Printing -> [ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 dovinAbility p = take 1 (Face.activatedAbilities (S.combinedFace p))
 
@@ -768,19 +731,16 @@ aimedAtObject oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, candidates) -> Set.filter (\r -> Recipient.objectOf r == Just oid) candidates) sets
   _ -> S.identityAnswer p
 
--- alice casts Dovin off three Plains and activates the -1 at bob's Goblin Piker.
--- Returns the shielded permanent, bob's War Mammoth, alice's own Piker, and the
--- board.
+-- alice casts Dovin off three Plains and activates the -1 at bob's Goblin
+-- Piker. Returns the shielded permanent, bob's War Mammoth, alice's own Piker,
+-- and the board.
 --
--- bob's War Mammoth earns its place twice: it is the SECOND candidate the CR
--- 601.2c choice picks between (CR 602.2b routes an ability's targets through
--- that rule), so the prompt is a real choice rather than one
--- elided for having exactly as many candidates as it needs, and it is the
--- unshielded recipient every batch below hits alongside the shielded one -- the
--- control leg, on the same board, differing from it in nothing but the shield.
+-- bob's War Mammoth is the SECOND candidate the CR 601.2c choice picks between,
+-- so the prompt is not elided, and the unshielded control every batch below
+-- hits alongside the shielded one.
 --
--- Dovin is CAST rather than placed: CR 306.5b's replacement is what puts the
--- five loyalty counters on him, and the -1 cannot be paid without one.
+-- Dovin is CAST rather than placed: CR 306.5b's replacement puts the loyalty
+-- counters on him, and the -1 cannot be paid without one.
 dovinBoard :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 dovinBoard plains piker warMammoth dovin =
   let (shielded, gs1) = S.addPermanent piker S.bob (S.landsInPlay plains 3)
@@ -865,29 +825,13 @@ dovinSpec s registry = Spec.describe s "DovinHandOfControl" $ do
       Spec.assertEqWith s "and alice takes none of the 4 aimed at her" (S.lifeOf S.alice after) (Just 20)
       Spec.assertEqWith s "so one event of the three happened" (amounts after) [2]
 
--- Old Fat Spider Can't See Me {2}{U} Enchantment -- Saga (The Hobbit; name,
--- cost, type line and Oracle text checked against api.scryfall.com): "I --
--- Target creature you control gains hexproof for as long as this Saga remains on
--- the battlefield." / "II -- Prevent all damage that would be dealt by up to one
--- target creature for as long as this Saga remains on the battlefield." / "III,
--- IV -- Draw a card."
+-- Old Fat Spider Can't See Me: CR 611.2b's conditional duration on a floating
+-- REPLACEMENT (Expiry.While in StoredEffects.replacements, through
+-- Resolve.installDamageRow). Chapter I is the same duration off the same source
+-- on the CONTINUOUS-EFFECT carrier, which the group's last case reads.
 --
--- The pool's producer of CR 611.2b's conditional duration on a floating
--- REPLACEMENT: every other Effect.PreventAllDamage in data/cards/ arms to end of
--- turn or to a turn boundary, so Expiry.While reached StoredEffects.replacements
--- only through a hand-built fixture before this card, and no card at all walked
--- Resolve.installDamageRow into Expiry.arm. Chapter I is the same duration off
--- the same source on the CONTINUOUS-EFFECT carrier, which is the contrast the
--- group's last case reads.
---
--- CR 715.4's sacrifice after the final chapter is what gives the condition an
--- ending inside one game, and the card supplies it itself: the shield goes up at
--- chapter II and the Saga is gone two chapters later, so both halves of CR
--- 611.2b -- the duration holding, and the duration over -- are read off one
--- board and one batch of damage.
---
--- "III, IV --" is CR 715.2c's shorthand for two abilities sharing one effect, so
--- parun's card writes the two entries that rule says it means.
+-- CR 715.4's sacrifice after the final chapter ends the condition, so both
+-- halves of CR 611.2b are read off one board and one batch of damage.
 
 -- One precombat main phase of alice's: CR 505.4 / 715.3c's turn-based action puts
 -- the next lore counter on, and the priority loop resolves the chapter that
@@ -914,20 +858,15 @@ isWhile expiry = case expiry of
   _ -> False
 
 -- alice's Saga at one lore counter, bob's two creatures, and a library to draw
--- chapters III and IV from (CR 104.3c). Returns the Saga, the creature chapter II
--- shields, bob's other creature, and the board one precombat main phase on --
--- that phase is what puts the second lore counter on and fires chapter II.
+-- chapters III and IV from (CR 104.3c). Returns the Saga, the creature chapter
+-- II shields, bob's other creature, and the board one precombat main phase on,
+-- which puts the second lore counter on and fires chapter II.
 --
--- bob's War Mammoth earns its place twice, Dovin's board's reasons: it is the
--- SECOND candidate chapter II's target choice picks between (CR 603.3d puts a
--- triggered ability's targets through CR 601.2c), so the prompt is a real choice
--- rather than one elided for offering exactly what it needs, and it is the
--- unshielded dealer every batch below runs alongside the shielded one -- the
--- control leg, on the same board, differing in nothing but the shield.
+-- bob's War Mammoth is there for Dovin's board's two reasons: the second
+-- candidate, and the unshielded control.
 --
--- The Saga is PLACED with its first lore counter rather than cast, so chapter I
--- never fires and the hexproof grant is not also standing; the last case casts it
--- instead, which is where chapter I is read.
+-- The Saga is PLACED rather than cast, so chapter I never fires and the
+-- hexproof grant is not also standing; the last case casts it instead.
 spiderBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 spiderBoard island piker warMammoth spider =
   let (sagaId, gs1) = S.addPermanent spider S.alice (Setup.emptyGame S.bothPlayers)
@@ -1006,14 +945,13 @@ spec s registry = Spec.describe s "Parun.Engine.Expiry" $ do
   oldFatSpiderSpec s registry
 
 -- CR 116.2c's duration, which no sweep of this module ends: the unit-level half
--- of the Gliding Licid pair, Parun.AuraSpec's and data/scenarios/aura's. The
--- offer that DOES end it is Parun.Engine.EndEffect's, and it is proved there at
--- gameplay level.
+-- of the Gliding Licid pair. The offer that DOES end it is
+-- Parun.Engine.EndEffect's, proved at gameplay level by Parun.AuraSpec and
+-- data/scenarios/aura.
 --
--- The cost {U} is arbitrary here and is asserted to travel unchanged, since the
--- price is what the offer later quotes. What arming DOES decide is the seat: CR
--- 109.5's "you" for an activated ability is the player who activated it, so it is
--- baked once here rather than re-read off the source's controller.
+-- Arming decides the seat: CR 109.5's "you" for an activated ability is the
+-- player who activated it, baked once here rather than re-read off the source's
+-- controller.
 whenPaidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 whenPaidSpec s = Spec.describe s "WhenPaid" $ do
   Spec.it s "CR 611.2a / 116.2c a pay-to-end duration arms to WhenPaid, carrying the price and CR 109.5's seat" $ do

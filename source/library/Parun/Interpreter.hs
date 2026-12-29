@@ -2,14 +2,10 @@
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE Safe #-}
 
--- The far side of Parun.Engine.Engine.runGameAsked: what an answerer needs that
--- the rules engine deliberately cannot supply itself.
---
--- The engine layer has no edge to the registry layer, so nothing inside it
--- can answer "what card is this name?"; it asks Prompt.LookUpCard instead. An
--- interpreter holds a registry by construction, which is why a question about
--- the Oracle card reference is settled here rather than there: this module
--- depends on both halves, and neither half depends on it.
+-- The far side of Parun.Engine.Engine.runGameAsked: what an answerer needs
+-- that the rules engine cannot supply itself. The engine layer has no edge to
+-- the registry layer, so nothing inside it can answer "what card is this
+-- name?"; it asks Prompt.LookUpCard instead.
 module Parun.Interpreter where
 
 import qualified Data.Foldable as Foldable
@@ -35,29 +31,23 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 
--- CR 201.4: is this a name in the Oracle card reference, which the registry IS,
--- and does the card it names match the characteristics the effect asked for (CR
--- 201.4a)?
+-- CR 201.4: is this a name in the Oracle card reference, which the registry
+-- IS, and does the card it names match the characteristics the effect asked
+-- for (CR 201.4a)?
 --
 -- A file registry looks a name up by its SLUG (Parun.Registry.slugFor), so
 -- "goblin-piker" fetches the Goblin Piker without being a name in the
--- reference. Card.faceNamed is the exact comparison that refuses it, the one
--- Parun.Engine.Filter's HasChosenName makes later.
+-- reference. Card.faceNamed is the exact comparison that refuses it.
 --
--- That face IS the judgement's subject, which is CR 201.4b and CR 201.4d in one
--- step: a split card's half and a double-faced card's back face are each keyed
--- in Parun.Registry.index under their own name, and rule 201.4a is put to "only
--- that half's" or "only the back face's" characteristics. The alternative names
--- CR 201.4c and CR 201.4f allow are judged the same way, and so is CR 201.4e's
--- combined back face, which chosenFace finds. Nothing here reaches the
--- combined view's joined rendering, which is no name the card has (CR 709.4a) and
--- so is not choosable at all (CR 201.4b's "but not both").
+-- That face IS the judgement's subject (CR 201.4b, CR 201.4d): a split card's
+-- half and a double-faced card's back face are each keyed in
+-- Parun.Registry.index under their own name. CR 201.4e's combined back face is
+-- chosenFace's. The combined view's joined rendering is no name the card has
+-- (CR 709.4a), so it is not choosable.
 --
--- Matched through Parun.Engine.Projection.View.viewOfCard off the printed face,
--- Parun.Engine.Companion.fulfilled's posture and for its reason: a card outside
--- the game has no object to project (CR 400.11), and rule 201.4a asks about
--- Oracle text rather than about anything on the board. The chooser is the
--- context's perspective, since they are the player the restriction is put to.
+-- Matched through Parun.Engine.Projection.View.viewOfCard off the printed
+-- face: a card outside the game has no object to project (CR 400.11). The
+-- chooser is the context's perspective.
 --
 -- A lookup reaching a card file the registry cannot use goes to `failed`, the
 -- host's answer to a broken corpus, rather than reading as no such card.
@@ -139,31 +129,22 @@ chosenCard registry name = do
     answer -> pure answer
 
 -- CR 201.4's "the player must choose the name of a card", enforced over an
--- interpreter's own answerer: an illegal name is not recorded, the same question
--- is put again, and only a legal answer reaches the engine.
+-- interpreter's own answerer: an illegal name is not recorded and the same
+-- question is put again.
 --
--- ASKED AGAIN rather than replaced: Prompt.ChooseCardName offers no candidate
--- list to fall back to, and picking a legal name on the answerer's behalf would
--- be making a player's choice. An answerer that never answers legally never
--- returns, so Parun.Engine.Replay.defaultAnswer, which answers rule 201.4
--- illegally on purpose, must not be wrapped.
+-- ASKED AGAIN rather than replaced, since picking a legal name on the
+-- answerer's behalf would be making a player's choice. An answerer that never
+-- answers legally never returns, so Parun.Engine.Replay.defaultAnswer, which
+-- answers CR 201.4 illegally on purpose, must not be wrapped.
 --
--- A wrapper an interpreter installs rather than a check inside the engine: the
--- engine holds no reference to judge a name against, and asks one
--- (Prompt.LookUpCard) only for the card behind a name already chosen. Every
--- road to a chosen name --
--- Parun.Engine.Resolve's Effect.ChooseCardName arm (CR 608.2c),
--- Parun.Engine.Event's EntryRewrite.ChooseCardNames arm (CR 614.1c) and
--- Parun.Engine.Event.Choice.chooseQuality's CardName arm (CR 614.1c, 607.2d)
--- among them -- raises this one Prompt, so covering the Prompt covers them all.
+-- A wrapper rather than a check inside the engine, which holds no reference to
+-- judge a name against. Every road to a chosen name raises this one Prompt.
+-- Over Asked rather than Prompt because CR 201.4a's match needs the asking
+-- game's teams for its Filter context.
 --
--- Over Asked rather than Prompt because rule 201.4a's match needs the asking
--- game's teams for its Filter context, and Asked is where that state is.
---
--- data/scenarios/cast-prohibition's "CR 201.4 a slug the registry answers to is not a
--- card's name" proves it; the "CR 201.4" and "CR 201.4a" scenarios under
--- data/scenarios/cast-prohibition prove admitsName, which the scenario runner
--- judges a chosen name by too.
+-- data/scenarios/cast-prohibition's "CR 201.4 a slug the registry answers to
+-- is not a card's name" proves it; the "CR 201.4" and "CR 201.4a" scenarios
+-- there prove admitsName.
 policingCardNames ::
   (Monad m) =>
   Registry.Registry m ->
@@ -181,9 +162,8 @@ policingCardNames registry failed answer asked = case Asked.prompt asked of
   _ -> answer asked
 
 -- CR 108.1: Prompt.LookUpCard, Prompt.ReferenceCards and Prompt.ReferenceNames
--- answered from the registry, the reference an interpreter holds; every other
--- prompt goes to the answerer beneath. Installed beside policingCardNames, whose
--- registry it shares.
+-- answered from the registry; every other prompt goes to the answerer beneath.
+-- Installed beside policingCardNames, whose registry it shares.
 --
 -- A reference card is named by its FIRST face, which is the name
 -- Prompt.LookUpCard then fetches it back by. The pick among the names is not
@@ -191,16 +171,14 @@ policingCardNames registry failed answer asked = case Asked.prompt asked of
 -- Prompt.ReferenceNames asks about every NAME instead, each judged by the view
 -- its NameReading pairs it with.
 --
--- Parun.CastProhibitionSpec's Spy Kit case, where Runed Halo names a card in
--- no zone, is what proves the lookup; the scenario
+-- Parun.CastProhibitionSpec's Spy Kit case proves the lookup; the scenario
 -- a-conjure-from-the-reference-offers-the-creature-cards-at-2-plus-the-exiled-mana-value
--- proves the enumeration; Parun.DamageSpec's two legendary Spy Kit hosts prove
--- the face names, a back face's among them.
+-- the enumeration; Parun.DamageSpec's two legendary Spy Kit hosts the face
+-- names.
 --
 -- A registry that reaches a card file it cannot use is answered by `failed`,
--- the host's decision; the engine only ever sees a card or none.
--- Parun.CastProhibitionSpec's "CR 108.1 a lookup the registry cannot answer goes
--- to the host's handler" is what proves it.
+-- the host's decision: Parun.CastProhibitionSpec's "CR 108.1 a lookup the
+-- registry cannot answer goes to the host's handler" proves it.
 lookingUpCards ::
   (Monad m) =>
   Registry.Registry m ->

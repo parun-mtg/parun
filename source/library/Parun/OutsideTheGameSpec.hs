@@ -340,17 +340,13 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     -- CR 400.11a / 400.11: the sideboard is outside the game, and outside the game
     -- is not a zone -- so setup mints no object for any of it.
     Spec.assertEqWith s "and no object was minted for any of them" (Map.size (GameState.objects after)) 0
-  -- CR 400.11c and CR 115.10a: what the filter CANNOT see. Filter.IsBound asks
-  -- whether the candidate is an object the resolution bound, and a card outside
-  -- the game is never one -- rule 400.11c keeps every spell and ability from
-  -- affecting it, and nothing mints an object for it until `bringInto` does. So
-  -- the bare Filter.contextFor `eligible` builds is honest: handing it the
-  -- resolution's slots could not change an answer here. Parun.FilterPositionLintSpec's
-  -- "CR 400.11c no card asks
-  -- IsBound in a wish's filter" is what keeps a card out of the position.
+  -- CR 400.11c and CR 115.10a: Filter.IsBound asks whether the candidate is an
+  -- object the resolution bound, and a card outside the game never is, nothing
+  -- minting an object for it until `bringInto`. So the bare Filter.contextFor
+  -- `eligible` builds is enough. Parun.FilterPositionLintSpec's "CR 400.11c no
+  -- card asks IsBound in a wish's filter" keeps a card out of the position.
   --
-  -- The pair differs in exactly one thing: the same board, the same bound slot,
-  -- the same card-type conjunct, and the atom present or absent.
+  -- The pair differs only in the atom being present or absent.
   Spec.it s "CR 400.11c a wish's filter cannot see what the resolution bound" $ do
     mountain <- S.printingOf s registry "Mountain"
     wish <- S.printingOf s registry "Burning Wish"
@@ -425,25 +421,19 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "alice's hand stays empty: bob's creature is not hers to reach" (printingsIn Zone.Hand S.alice after) []
     Spec.assertEqWith s "and bob's card is untouched" (Map.member bobsBearId (GameState.outsideObjects after)) True
   -- CR 708.2 over CR 730.4: what a subgame's wish sees of a FACE-DOWN main-game
-  -- permanent. alice casts Soul Summons ({1}{W} sorcery, "Manifest the top card
-  -- of your library") in the main game over Sign in Blood, so the permanent
-  -- standing outside the subgame is a card whose PRINTED face and whose CR 708.2a
-  -- face-down characteristics disagree about every card type it has: a sorcery
-  -- underneath, a 2/2 creature with no name on the table.
+  -- permanent. alice's Soul Summons manifests a Sign in Blood in the main game:
+  -- a sorcery underneath, a nameless 2/2 creature on the table (CR 708.2a).
   --
-  -- TWO WISHES over the SAME board, which is what makes the reading falsifiable
-  -- in both directions. Living Wish's creature-or-land filter must reach the
-  -- manifest and did not before; Burning Wish's sorcery filter must NOT reach it
-  -- and did before. The Soul Summons in alice's main-game graveyard is the
-  -- control the second leg needs -- a FACE-UP sorcery outside the subgame, so
-  -- "the sorcery wish brought nothing in" cannot pass for the right answer, and
-  -- the answerer below asks for the manifest by id and settles for the graveyard
-  -- card only because the manifest is not on offer.
+  -- TWO WISHES over the SAME board: Living Wish's creature-or-land filter must
+  -- reach the manifest, and Burning Wish's sorcery filter must not. The Soul
+  -- Summons in alice's main-game graveyard is a FACE-UP sorcery outside the
+  -- subgame, so "the sorcery wish brought nothing in" cannot pass; the answerer
+  -- asks for the manifest by id and settles for the graveyard card only when
+  -- the manifest is not on offer.
   --
-  -- The two Plains are lands outside the subgame, so the creature-or-land leg
-  -- offers three candidates for one pick and cannot short-circuit. The Goblin
-  -- Piker under Sign in Blood keeps CR 104.3c off the board and leaves the
-  -- library non-empty for CR 730.2 to move.
+  -- The two Plains give the creature-or-land leg three candidates for one pick,
+  -- so it cannot short-circuit. The Goblin Piker under Sign in Blood keeps CR
+  -- 104.3c off the board and the library non-empty for CR 730.2.
   Spec.it s "CR 708.2/730.4 a manifested main-game sorcery is offered to a subgame's wish as a creature and not as a sorcery" $ do
     summons <- S.printingOf s registry "Soul Summons"
     plains <- S.printingOf s registry "Plains"
@@ -481,17 +471,15 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "the creature-or-land wish was offered the manifest beside alice's two main-game Plains" (Foldable.length (offeredOuter creatureOrLand), Foldable.elem manifestedId (offeredOuter creatureOrLand)) (3, True)
     Spec.assertEqWith s "and the sorcery wish was offered the graveyard card alone" (Foldable.elem manifestedId (offeredOuter (Filter.HasCardType CardType.Sorcery)), Foldable.length (offeredOuter (Filter.HasCardType CardType.Sorcery))) (False, 1)
   -- CR 713.5c over CR 730.4: a melded main-game permanent is ONE object outside
-  -- the subgame (CR 701.42a), offered by its combined face. Granted (Fae of
-  -- Wishes' Adventure, "You may reveal a noncreature card you own from outside
-  -- the game and put it into your hand.") is the one printed wish whose filter
-  -- tells the combined face from the two front faces: Hanweir, the Writhing
-  -- Township is a creature, while Hanweir Battlements is a land.
+  -- the subgame (CR 701.42a), offered by its combined face. Granted ("a
+  -- noncreature card you own from outside the game") tells the faces apart:
+  -- Hanweir, the Writhing Township is a creature, while Hanweir Battlements is
+  -- a land.
   --
-  -- A PAIR differing in the meld alone, cast and resolved inside the subgame.
-  -- Unmelded, Granted takes the Battlements; melded, the township is not on
-  -- offer and no Hanweir card arrives. The answerer pins the Hanweir object by
-  -- id and falls back to the head of the offer, which holds alice's main-game
-  -- Mountains on both legs.
+  -- A PAIR differing in the meld alone: unmelded, Granted takes the
+  -- Battlements; melded, no Hanweir card arrives. The answerer pins the Hanweir
+  -- object by id and falls back to the head of the offer, which holds alice's
+  -- main-game Mountains on both legs.
   Spec.it s "CR 713.5c/730.4 Granted cannot see a melded Hanweir, whose combined face is a creature, and takes an unmelded Battlements" $ do
     mountain <- S.printingOf s registry "Mountain"
     island <- S.printingOf s registry "Island"
@@ -600,15 +588,14 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "and each top card is one of Hanweir's" (Foldable.all (\x -> Foldable.elem x [Just (S.nameOf (Printing.card battlements)), Just (S.nameOf (Printing.card garrison))]) [asOffered, reversedOrder]) True
     Spec.assertEqWith s "CR 713.8: both cards arrive on each leg" (offeredCount, reversedCount) (2, 2)
     Spec.assertBool s (Maybe.isJust townshipId) "the meld happened"
-  -- CR 731.3 over CR 730.4: a merged permanent rides the same door. Cubwarden
-  -- merged over alice's Goblin Piker is one object outside the subgame, offered
-  -- by its topmost component (CR 731.2a), and both cards arrive. Hand-built
-  -- through Object.source rather than cast, since the merge itself is
-  -- Parun.MutateSpec's subject. Two more boards put a token on top, which CR
-  -- 731.2d makes a token and so no card a wish can bring in, and a token
-  -- underneath, which is no card to bring. The Piker is one alice won from bob
-  -- (CR 108.3), so each card arriving with its own identity is what lets the
-  -- subgame's ownership report name it and not the Cubwarden.
+  -- CR 731.3 over CR 730.4: Cubwarden merged over alice's Goblin Piker is one
+  -- object outside the subgame, offered by its topmost component (CR 731.2a),
+  -- and both cards arrive. Hand-built through Object.source, since the merge
+  -- itself is Parun.MutateSpec's subject. Two more boards put a token on top,
+  -- which CR 731.2d makes a token and so no card a wish can bring in, and a
+  -- token underneath, which is no card to bring. The Piker is one alice won
+  -- from bob (CR 108.3), so the subgame's ownership report must name it and not
+  -- the Cubwarden.
   Spec.it s "CR 731.3/730.4 a wish cast in a subgame takes a merged main-game permanent, and both its cards arrive" $ do
     cubwarden <- S.printingOf s registry "Cubwarden"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -636,14 +623,14 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "the merged board's entry is offered by its topmost component" (fmap OutsideObject.printing (Map.lookup mergedId (GameState.outsideObjects (Setup.subgameStateFrom S.alice merged)))) (Just cubwardenPrinting)
   -- CR 713.8 / 730.4a / 730.5 at gameplay level: alice casts Shahrazad over a
   -- melded Hanweir, the Writhing Township, and inside the subgame Living Wish
-  -- takes the township. One permanent leaves the main game (CR 713.8e), and
-  -- its two cards are what the subgame hands back to her main-game library.
+  -- takes the township. One permanent leaves the main game (CR 713.8e), and its
+  -- two cards are what the subgame hands back to her main-game library.
   --
   -- The sizing is the Death Wish scenario's
-  -- (outside-the-game/cr-604-2-730-4a-gameplay-death-wish-takes-titania-s-song-out-of-the-main-game-and-its-effect.json): one wish and eight Forests, so she
-  -- holds the wish by turn 5 with three lands down, and bob decks on turn 6.
-  -- Her main-game Plains and Mountains are lands outside the subgame too, so
-  -- the offer has a choice in it; the answerer pins the township by id.
+  -- (outside-the-game/cr-604-2-730-4a-gameplay-death-wish-takes-titania-s-song-out-of-the-main-game-and-its-effect.json):
+  -- one wish and eight Forests, so she holds the wish by turn 5 with three
+  -- lands down, and bob decks on turn 6. The answerer pins the township by id,
+  -- since her main-game lands are on offer too.
   Spec.it s "CR 713.8/730.4a gameplay: Living Wish takes a melded Hanweir out of the main game, and both its cards come back to her library" $ do
     plains <- S.printingOf s registry "Plains"
     forest <- S.printingOf s registry "Forest"
@@ -689,11 +676,10 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 730.4a: it is gone from the main game" (Map.member township (GameState.objects after)) False
     Spec.assertEqWith s "and neither card is on her battlefield" (hanweirIn Zone.Battlefield) []
     Spec.assertEqWith s "CR 730.1b: alice won the subgame, so only bob paid" (S.lifeOf S.alice after, S.lifeOf S.bob after) (Just 20, Just 10)
-  -- CR 601.2a over CR 730.4: Spawnsire of Ulamog's {20} casts Eldrazi cards
-  -- alice owns from outside the game, and in a subgame that reaches her
-  -- main-game permanents. A melded Hanweir, the Writhing Township is an Eldrazi
-  -- Ooze, but one object of two cards, and a cast moves one card: nothing
-  -- stands in for it
+  -- CR 601.2a over CR 730.4: Spawnsire of Ulamog casts Eldrazi cards alice owns
+  -- from outside the game, which in a subgame reaches her main-game permanents.
+  -- A melded Hanweir, the Writhing Township is an Eldrazi Ooze, but one object
+  -- of two cards, and a cast moves one card
   -- (docs/decisions/whether-a-subgames-play-permission-reaches-a-merged-main-game-permanent.md).
   -- Her main-game Breaker of Armies is one card, and is cast. The answerer
   -- casts the township whenever it is offered.
@@ -734,20 +720,18 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertBool s (Maybe.isJust townshipId) "the meld happened"
     Spec.assertEqWith s "the township and the Breaker were outside the subgame as it began" (fmap (\x -> Map.member x (GameState.outsideObjects sub)) townshipId, Map.member breakerId (GameState.outsideObjects sub)) (Just True, True)
     Spec.assertEqWith s "CR 730.4a: the cast Breaker is spent from the main game" (outside breakerId) False
-  -- CR 730.4a's wider half: main-game abilities "trigger on objects leaving a
-  -- main-game ZONE", not only the battlefield. alice's Spirit Mascot ({R}{W}
-  -- creature, "Whenever one or more cards leave your graveyard, put a +1/+1
-  -- counter on this creature.") watches her main-game graveyard, which holds a
-  -- Sign in Blood. Inside the subgame Burning Wish takes a sorcery she owns from
-  -- outside the game, and CR 730.4 offers it two: the Sign in Blood, and the
-  -- resolving Shahrazad on the main game's stack.
+  -- CR 730.4a: main-game abilities trigger on objects leaving a main-game ZONE,
+  -- not only the battlefield. alice's Spirit Mascot ("Whenever one or more
+  -- cards leave your graveyard, put a +1/+1 counter on this creature.") watches
+  -- her main-game graveyard, which holds a Sign in Blood. Inside the subgame CR
+  -- 730.4 offers her Burning Wish that card and the resolving Shahrazad on the
+  -- main game's stack.
   --
-  -- A PAIR differing in the answer alone. Taking the graveyard card is a card
-  -- leaving her graveyard, and the Mascot gets its counter once the main game
-  -- resumes; taking Shahrazad is a card leaving the STACK, and it gets none.
+  -- A PAIR differing in the answer alone: taking the graveyard card gets the
+  -- Mascot its counter once the main game resumes; taking Shahrazad, which
+  -- leaves the STACK, does not.
   --
-  -- The sizing is the Shahrazad-taking scenario's, which this board's second
-  -- leg repeats:
+  -- The sizing is the Shahrazad-taking scenario's:
   -- outside-the-game/cr-730-5-gameplay-a-wish-that-takes-the-resolving-shahrazad-itself-still-finishes-resolving.json.
   Spec.it s "CR 730.4a gameplay: Burning Wish takes a card out of a main-game graveyard and Spirit Mascot sees it leave" $ do
     plains <- S.printingOf s registry "Plains"
@@ -798,19 +782,19 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "the Mascot starts with no counters" (plusOneCounters mascotId before) 0
     Spec.assertEqWith s "CR 730.1b: alice won the subgame on both legs, so only bob paid" (fmap (\gs -> (S.lifeOf S.alice gs, S.lifeOf S.bob gs)) [tookGraveyardCard, tookShahrazad]) [(Just 20, Just 10), (Just 20, Just 10)]
 
-  -- CR 730.5 again, against the two readers that looked the resolving spell up
-  -- by id: Synthetic Subgame Tithe ({W}{W} sorcery: players play a subgame,
-  -- then roll a six-sided die, you gain life equal to the result, then 1 life
-  -- for each player who didn't win). A synthetic because no printed subgame
-  -- card reads an amount it bound or counts "each player except the winner";
-  -- issue 2493 records the Scryfall query. Burning Wish inside the subgame takes
-  -- the resolving Tithe, so both gains are read off a spell whose object is
-  -- gone: the die's 4 through Quantity.InSlot, and bob's 1 through
-  -- Count.playersFor's EachPlayerExcept arm.
+  -- CR 730.5 again, against two readers that could look the resolving spell up
+  -- by id: Synthetic Subgame Tithe (play a subgame, then roll a six-sided die,
+  -- gain life equal to the result, then 1 life for each player who didn't win).
+  -- A synthetic because no printed subgame card reads an amount it bound or
+  -- counts "each player except the winner"; issue 2493 records the Scryfall
+  -- query. Burning Wish inside the subgame takes the resolving Tithe, so both
+  -- gains are read off a spell whose object is gone: the die's 4 through
+  -- Quantity.InSlot, and bob's 1 through Count.playersFor's EachPlayerExcept
+  -- arm.
   --
-  -- A PAIR differing in the wish's "may" alone: declined, the Tithe stays on
-  -- the stack and the same gains are read off a live object. The sizing is the
-  -- Shahrazad-taking scenario's, named in the Spirit Mascot case above.
+  -- A PAIR differing in the wish's "may" alone: declined, the same gains are
+  -- read off a live object. The sizing is the Shahrazad-taking scenario's,
+  -- named in the Spirit Mascot case above.
   Spec.it s "CR 730.5 gameplay: a subgame spell whose card a wish took still reads the die it rolled and counts who didn't win" $ do
     plains <- S.printingOf s registry "Plains"
     mountain <- S.printingOf s registry "Mountain"
@@ -849,17 +833,16 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "the declined wish left it to finish into her graveyard" (Foldable.length (filter (== tithe) (printingsIn Zone.Graveyard S.alice left))) 1
     Spec.assertEqWith s "bob lost nothing either way" (S.lifeOf S.bob taken, S.lifeOf S.bob left) (Just 20, Just 20)
 
-  -- CR 603.12 in CR 730.5's resumed resolution: Synthetic Subgame Levy ({W}{W}
-  -- sorcery: players play a subgame, then each opponent loses life equal to the
-  -- number of cards in your hand; when they do, you gain 3 life). A synthetic
-  -- because no printed subgame card has a reflexive. Burning Wish takes the
-  -- resolving Levy, so the loss's tally is filed in GameState.detachedBindings,
-  -- and a tally of zero there must not arm the reflexive
-  -- (Resolve.Common.happenedBetween).
+  -- CR 603.12 in CR 730.5's resumed resolution: Synthetic Subgame Levy (play a
+  -- subgame, then each opponent loses life equal to the number of cards in your
+  -- hand; when they do, you gain 3 life). A synthetic because no printed
+  -- subgame card has a reflexive. Burning Wish takes the resolving Levy, so the
+  -- loss's tally is filed in GameState.detachedBindings, and a tally of zero
+  -- there must not arm the reflexive (Resolve.Common.happenedBetween).
   --
   -- A PAIR differing in alice's main-game hand alone: a Plains, so bob loses 1
-  -- and the reflexive arms, or empty, so he loses nothing and it must not. The
-  -- sizing is the Subgame Tithe case above's.
+  -- and the reflexive arms, or empty, so it must not. The sizing is the Subgame
+  -- Tithe case above's.
   Spec.it s "CR 603.12 / 730.5 gameplay: a zero tally a wish-taken spell files detached arms no reflexive" $ do
     plains <- S.printingOf s registry "Plains"
     mountain <- S.printingOf s registry "Mountain"
@@ -894,17 +877,17 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 603.12: bob lost nothing, so the reflexive never armed" (S.lifeOf S.alice none, S.lifeOf S.bob none) (Just 20, Just 20)
     -- What the pair rests on.
     Spec.assertEqWith s "CR 730.4/730.5: on both legs the wish took the Levy, which came back to alice's main-game library" (fmap (Foldable.length . filter (== levy) . printingsIn Zone.Library S.alice) [lost, none]) [1, 1]
-  -- CR 616.1 / 616.1e: Synthetic Wishful Djinn ({3}{U}{U} Creature -- Djinn 3/3,
-  -- "If you would draw a card, instead put a card you own from outside the game
-  -- with power less than this creature's power into your hand"), synthetic: no
-  -- printing replaces a draw with a wish that names its source -- Scryfall
-  -- o:"outside the game" o:"would draw", 2026-10-09, Ring of Ma'rûf alone.
+  -- CR 616.1 / 616.1e: Synthetic Wishful Djinn (3/3, "If you would draw a card,
+  -- instead put a card you own from outside the game with power less than this
+  -- creature's power into your hand"), synthetic because no printing replaces a
+  -- draw with a wish that names its source (Scryfall o:"outside the game"
+  -- o:"would draw", 2026-10-09).
   --
   -- Two Djinns, one carrying a +1/+1 counter, both apply to her draw; once one
-  -- applies the draw is gone (CR 616.1f), so which she picks decides the card.
-  -- The pool holds one Hill Giant (power 3): the 4-power Djinn reaches it and
-  -- the 3-power one reaches nothing. Each run names one Djinn, so whichever the
-  -- engine would take unasked, one of the two runs disagrees with it.
+  -- applies the draw is gone (CR 616.1f). The pool holds one Hill Giant (power
+  -- 3): the 4-power Djinn reaches it and the 3-power one reaches nothing. Each
+  -- run names one Djinn, so whichever the engine would take unasked, one of the
+  -- two runs disagrees with it.
   Spec.it s "CR 616.1 two Djinns of different power are a choice, and the answer decides what arrives" $ do
     plains <- S.printingOf s registry "Plains"
     djinn <- S.printingOf s registry "Synthetic Wishful Djinn"
@@ -1009,14 +992,12 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     Spec.assertEqWith s "CR 407.3 and it is still in alice's main-game ante" (Set.member signId (GameState.ante after), fmap Object.zone (Game.lookupObject signId after)) (True, Just Zone.Ante)
     Spec.assertEqWith s "CR 730.1a the subgame did not decide the main game, so nobody decked out" (GameState.result after) Nothing
   -- CR 108.3 / 730.4a / 730.5: an ownership change survives a card's trip
-  -- through a subgame. In the main game alice's Tempest Efreet trades
-  -- ownership with bob's one card in hand, a Sign in Blood (CR 407.3), which
-  -- goes to her hand. Then she casts Shahrazad, and inside the subgame (the
-  -- CR 407.3/730.4 case's sizing) Burning Wish takes that Sign in Blood out of
-  -- her main-game hand. CR 730.5 sends it home to her main-game library, and
-  -- the ownership report still names bob as the player who began the game
-  -- with it, beside the Efreet that went the other way and the subgame ante
-  -- card alice won (CR 407.2).
+  -- through a subgame. In the main game alice's Tempest Efreet trades ownership
+  -- with bob's one card in hand, a Sign in Blood (CR 407.3), which goes to her
+  -- hand. Inside her Shahrazad's subgame (the CR 407.3/730.4 case's sizing)
+  -- Burning Wish takes it, and CR 730.5 sends it home to her main-game library.
+  -- The ownership report still names bob as the player who began the game with
+  -- it, beside the Efreet and the subgame ante card alice won (CR 407.2).
   Spec.it s "CR 108.3/730.4a gameplay: a card whose owner changed keeps its history through a subgame wish" $ do
     plains <- S.printingOf s registry "Plains"
     mountain <- S.printingOf s registry "Mountain"
@@ -1073,16 +1054,15 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         outsideOf zone = let (oid, placed) = S.addObjectIn zone sign S.alice parent in Map.member oid (GameState.outsideObjects (Setup.subgameStateFrom S.alice placed))
     Spec.assertEqWith s "CR 407.3 the ante card is not outside the subgame" (outsideOf Zone.Ante) False
     Spec.assertEqWith s "CR 730.4 the same card in exile is" (outsideOf Zone.Exile) True
-  -- CR 702.26b/730.4: alice's Breezekeeper phased out in her untap step, and
-  -- in her main phase she casts Shahrazad. Inside the subgame Living Wish ("a
-  -- creature or land card") is not offered the Breezekeeper: a phased-out
-  -- permanent is treated as though it does not exist, CR 730.4 does not name
-  -- one, and the wish's ruling of 2007-09-16 says it can't acquire one. The
-  -- answerer takes the Breezekeeper if offered, so the reading the rule rejects
-  -- reddens every assertion below.
+  -- CR 702.26b/730.4: alice's Breezekeeper phased out in her untap step, and in
+  -- her main phase she casts Shahrazad. Inside the subgame Living Wish ("a
+  -- creature or land card") is not offered it: a phased-out permanent is
+  -- treated as though it does not exist, CR 730.4 does not name one, and the
+  -- wish's ruling of 2007-09-16 says it can't acquire one. The answerer takes
+  -- the Breezekeeper if offered, so the wrong reading reddens every assertion
+  -- below.
   --
-  -- The sizing is the Death Wish scenario's: one {1}{G} wish and eight Forests for
-  -- alice, castable on her turn 3, and bob decks on turn 6.
+  -- The sizing is the Death Wish scenario's, castable on alice's turn 3.
   Spec.it s "CR 702.26b/730.4 gameplay: a subgame's Living Wish is not offered a phased-out Breezekeeper" $ do
     plains <- S.printingOf s registry "Plains"
     forest <- S.printingOf s registry "Forest"
@@ -1318,14 +1298,11 @@ preferringRow preferred p = case p of
     maybe 0 Int.toNaturalSaturating (List.findIndex ((== preferred) . ReplacementEntry.source) entries)
   _ -> S.identityAnswer p
 
--- alice with five untapped lands, a Ring of Ma'rûf on the battlefield, two
--- library cards of one printing and one card of another outside the game, with
--- the Ring's ability activated and resolved when `arm` is True and untouched when
--- it is False. One builder for both legs, so the two boards differ in that alone.
---
--- Five lands for the {5}, with the {T} and the exile beside it; CR 113.6m is what
--- keeps that ability working on the battlefield alone. The ObjectId returned is
--- the Ring's, so a case can read what the cost did to it.
+-- alice with five untapped lands for the Ring's {5}, the Ring on the
+-- battlefield, two library cards of one printing and one card of another
+-- outside the game, with the Ring's ability activated and resolved only when
+-- `arm` is True, the one difference between the two legs. The ObjectId returned
+-- is the Ring's.
 ringBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (GameState.GameState, ObjectId.ObjectId)
 ringBoard plains ring stock outside arm =
   let (ringId, g1) = S.addPermanent ring S.alice (S.landsInPlay plains 5)

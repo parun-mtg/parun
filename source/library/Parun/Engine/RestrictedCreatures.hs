@@ -20,14 +20,12 @@ import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.StoredEffects as StoredEffects
 
--- Which of `candidates` a stored row's subject covers. A Named row is the id the
--- resolution froze; a Matching row is CR 611.2c's class, re-read against the
--- LIVE board each time it is asked, so a permanent that entered or changed
--- control after the effect began is inside it.
+-- Which of `candidates` a stored row's subject covers. A Named row is the id
+-- the resolution froze; a Matching row is CR 611.2c's class, re-read against
+-- the LIVE board each time.
 --
--- CR 109.5's "you" in the Filter is the STORED controller, not the source's
--- projected one: the source is a sorcery in a graveyard by now, with no
--- controller to project (Parun.Types.ActivePlayerEffect's argument).
+-- CR 109.5's "you" in the Filter is the STORED controller: the source may be a
+-- sorcery in a graveyard by now, with no controller to project.
 covered :: PlayerId.PlayerId -> ObjectId.ObjectId -> RestrictedCreatures.RestrictedCreatures ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
 covered controller source affected candidates gs = case affected of
   RestrictedCreatures.Named oid -> filter (== oid) candidates

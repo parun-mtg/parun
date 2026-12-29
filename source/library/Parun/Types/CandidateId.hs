@@ -5,32 +5,23 @@ module Parun.Types.CandidateId where
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 
--- | CR 614.5's identity: what counts as ONE replacement effect for the rule that
--- an effect gets only one opportunity to affect an event. Without it Hardened
--- Scales and Corpsejack Menace re-fire on each other's output forever -- a
--- termination condition, not an optimization.
+-- | CR 614.5's identity: what counts as one replacement effect for the rule
+-- that an effect gets only one opportunity to affect an event, without which
+-- Hardened Scales and Corpsejack Menace re-fire on each other's output forever.
 --
 -- A permanent's static replacement ability is identified by (source, effect
--- VALUE, ordinal among EQUALS), NOT (source, list index). Index identity would
--- break CR 616.2: a Clone applies its own `EntryR AsCopy` at index 0, replacing
--- its copiable snapshot with a Primal Plasma's, whose `EntryR (ChoiceOf ...)` is
--- then also index 0, so the newly-acquired ability would be mistaken for the one
--- already used.
---
--- The ordinal is what CR 702.136b needs -- "if a permanent has multiple
--- instances of riot, each works separately" -- and it counts only rows EQUAL in
--- (source, effect), so it is immune to the shuffle that sinks a list index: the
--- Clone above acquires and loses whole abilities between iterations without ever
--- renumbering a surviving one. Parun.Engine.Replacement.collect assigns it.
+-- value, ordinal among equals), not (source, list index), which would break CR
+-- 616.2: a Clone applies its own `EntryR AsCopy` at index 0, replacing its
+-- copiable snapshot with a Primal Plasma's, whose `EntryR (ChoiceOf ...)` is
+-- then also index 0. The ordinal is what CR 702.136b needs, and counts only
+-- rows equal in (source, effect), so gaining and losing whole abilities never
+-- renumbers a surviving one. Parun.Engine.Replacement.collect assigns it.
 --
 -- A copied row equal to one the object had before the copy is told from it by
 -- Parun.Engine.Event.Step.spentUnlessCopied, not here.
 --
--- Two Doubling Seasons are still two opportunities: different SOURCES.
---
--- A floating replacement is identified by (source, timestamp): GameState's
--- timestamp counter is monotone, so two Fogs are two instances even from one
--- source object.
+-- A floating replacement is identified by (source, timestamp): the counter is
+-- monotone, so two Fogs are two instances even from one source object.
 data CandidateId
   = OfPermanent PermanentCandidate.PermanentCandidate
   | OfFloating FloatingCandidate.FloatingCandidate

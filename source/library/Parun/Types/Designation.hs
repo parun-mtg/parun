@@ -2,46 +2,26 @@
 
 module Parun.Types.Designation where
 
--- | A designation A PERMANENT can have and nothing else about it: CR 702.112b's
--- renowned, CR 701.37b's monstrous, CR 701.60b's suspected, CR 720.3b's solved,
--- CR 723.3a's prepared, CR 702.171b's saddled and CR 701.64b's harnessed. Those
--- rules word the mark alike -- only a permanent can have it, and it is "neither
--- an ability nor part of the permanent's copiable values", where CR 723.3a
--- leaves that half to CR 707.2's definition -- so they are one
--- payload rather than a field, an opcode and a read atom apiece
--- (Parun.Types.Object's `designations`, Effect.Designate,
--- Quantity.HasDesignation, Filter.HasDesignation). CR 702.158b makes its three
--- sectors permanent-only and not copiable too, so they join them, and so do the
--- Unstable FAQ's three sprockets, which only an assembled Contraption has. CR
--- 702.128b's embalmed is no characteristic (CR 109.3) and so not copiable
--- either, and joins them on that ground.
+-- | A designation A PERMANENT can have and nothing else about it, neither an
+-- ability nor part of its copiable values: CR 702.112b's renowned, CR 701.37b's
+-- monstrous, CR 701.60b's suspected, CR 720.3b's solved, CR 723.3a's prepared,
+-- CR 702.171b's saddled, CR 701.64b's harnessed, CR 702.158b's three sectors,
+-- CR 702.128b's embalmed and the Unstable FAQ's three sprockets.
 --
--- WHERE THE MARK ENDS is the one axis they do not share, and it is a sweep
--- rather than a field: all but saddled and the sectors last until the permanent
--- leaves the battlefield, which CR 400.7's new object gives for free, and CR
--- 702.171b adds "or the end of the turn" to saddled alone --
--- Parun.Engine.Expiry.dropAtCleanup's clearedSaddles. That is not the objection
--- that keeps goaded out below, which is per-PLAYER as well as expiring. CR
--- 702.158b ends a sector earlier still, once no player controls a space
--- sculptor (Parun.Engine.SpaceSculptor.lapse).
+-- WHERE THE MARK ENDS is a sweep rather than a field: most last until the
+-- permanent leaves the battlefield, which CR 400.7's new object gives for free.
+-- Saddled also ends with the turn (Parun.Engine.Expiry.dropAtCleanup), and a
+-- sector once no player controls a space sculptor
+-- (Parun.Engine.SpaceSculptor.lapse).
 --
--- CR 701.37c's X rides alongside rather than inside: Object.designationValues
--- keys a number by which mark set it, and Quantity.DesignationValue reads one
--- back. Only "monstrosity X" writes one, so it is a second field and not a
--- payload on this type.
---
--- A payload and not a constructor apiece, by Parun.Types.Scaling's argument:
--- what separates renown from monstrosity is WHICH mark, which is a value.
+-- CR 701.37c's X rides alongside in Object.designationValues, which only
+-- "monstrosity X" writes.
 --
 -- NOT here, their shapes differing: the Ring-bearer (per player,
--- Object.ringBearerFor), the monarch (GameState.crowns), the city's blessing and
--- enduring story (Player.designations), day and night (Parun.Types.Daytime),
--- goaded (per player and expiring, Object.goadedBy), and a Class level, a number
--- (Object.classLevel).
---
--- Suspected alone carries rules of its own beyond the mark (CR 701.60c), read off
--- this constructor by Parun.Engine.Projection and Parun.Engine.CombatRestriction;
--- Prepared alone has a rule gating the gain (CR 723.3a, Parun.Engine.Prepare).
+-- Object.ringBearerFor), the monarch (GameState.crowns), the city's blessing
+-- and enduring story (Player.designations), day and night
+-- (Parun.Types.Daytime), goaded (per player and expiring, Object.goadedBy), and
+-- a Class level, a number (Object.classLevel).
 data Designation
   = -- | CR 702.112b: renowned, the marker rule 702.112a's renown ability sets.
     Renowned
@@ -58,18 +38,10 @@ data Designation
     -- resolution. Renowned's shape in what sets it and the only mark here that
     -- also ends at end of turn -- see the note above.
     Saddled
-  | -- | CR 723.3b: prepared, which CR 723.3a's "becomes prepared" instruction
-    -- sets and which CR 723.3b lets a rule or effect take away again --
-    -- Suspected's shape rather than Renowned's.
-    --
-    -- Two clauses of CR 723.3a are gates the other marks have no counterpart for,
-    -- and Parun.Engine.Prepare holds both: "a permanent can't gain this
-    -- designation unless it has a prepare spell", and it may not gain one it
-    -- already has -- which is Effect.Designate's standing transition guard.
-    -- Gaining it is not only a write, either: CR 723.3c mints a copy of the
-    -- permanent in exile at the same moment, which is
-    -- Parun.Engine.Prepare.mintOnDesignated, run in the same breath as the
-    -- set-insert the others take alone.
+  | -- | CR 723.3a: prepared, which only a permanent with a prepare spell may
+    -- gain and which mints a copy in exile as it does (CR 723.3c,
+    -- Parun.Engine.Prepare). CR 723.3b lets a rule or effect take it away
+    -- again.
     Prepared
   | -- | CR 701.64b: harnessed, which CR 701.64a's harness instruction sets and CR
     -- 702.186b's infinity ability is gated on.

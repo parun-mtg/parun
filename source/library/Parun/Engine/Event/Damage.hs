@@ -260,13 +260,12 @@ movedDamage before after = case (before, after) of
   _ -> Nothing
 
 -- CR 120.8: a damage event an amount rewrite left at 0 is no event at all, so
--- nothing later in the CR 616.1 loop has one to replace and nothing downstream
--- deals, marks or triggers on it. The arms of `apply` that can answer 0
--- without preventing anything go through here -- Scale, and
--- RedirectNext's share where CR 615.7's allocation gave the event none; the
--- prevention arms already answer Nothing at 0 (CR 615.6). Proved for Scale by
--- data/scenarios/damage-replacement's Benevolent Unicorn case; the other two
--- are regression fences.
+-- nothing later in the CR 616.1 loop replaces it and nothing downstream deals,
+-- marks or triggers on it. The arms of `apply` that can answer 0 without
+-- preventing anything go through here; the prevention arms already answer
+-- Nothing at 0 (CR 615.6). Proved for Scale by
+-- data/scenarios/damage-replacement's Benevolent Unicorn case; the rest are
+-- regression fences.
 dealing :: DamageEvent.DamageEvent -> Maybe ProposedEvent.ProposedEvent
 dealing de = if DamageEvent.amount de == 0 then Nothing else Just (ProposedEvent.WouldDealDamage de)
 
@@ -289,9 +288,8 @@ asThough gs de = withRiders (Map.fromListWith (+) (fmap (\keyword -> (keyword, 1
 
 -- CR 120.4b: damage is dealt once replacement and prevention effects have
 -- finished, so the riders of a source the batch turned face up (CR 708.8) are
--- read again then (damageEvent): settling one of its events turns it up for all
--- of them, with no row left to meet the rest. Every other event keeps the riders
--- it was built with, and every amount stays as modified (CR 614.6). Proved by the
+-- read again then (damageEvent). Every other event keeps the riders it was
+-- built with, and every amount stays as modified (CR 614.6). Proved by the
 -- scenarios
 -- reverse-polarity-counts-every-event-of-a-source-turned-face-up-dealing-them and
 -- cr-702-2b-a-masked-vampire-nighthawk-dealt-damage-first-fights-with-deathtouch-and-lifelink.
@@ -305,17 +303,14 @@ asDealt before after de =
 
 -- Which threads settle this round. A row that adds damage or moves it (CR
 -- 614.9), is its event's only effect and that nobody may decline asks no one
--- anything (CR 616.1's "two or more"), so it goes ahead of every question.
--- Otherwise the adding thread's first question or choice -- its chooser's CR
--- 616.1 choice, else the row's "may" (Blood of the Martyr) -- takes its APNAP
--- turn (CR 101.4): the earliest such seat's adding threads settle, behind
--- every thread whose first question or choice is an earlier seat's
--- (`threadShapes`). A thread with neither waits, its shield free to meet what
--- is added.
+-- anything (CR 616.1), so it goes ahead of every question. Otherwise the adding
+-- thread's first question or choice (its chooser's CR 616.1 choice, else the
+-- row's "may") takes its APNAP turn (CR 101.4), behind every thread whose first
+-- question or choice is an earlier seat's (`threadShapes`). A thread with
+-- neither waits, its shield free to meet what is added.
 -- docs/decisions/whether-damage-a-replacement-adds-joins-a-division-already-owed.md.
--- Seats rank by `order` (settleThreads). Proved for a "may" by the scenarios
--- blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-battletide-alchemist
--- and blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-order-choice.
+-- Seats rank by `order` (settleThreads). Proved for a "may" by the scenario
+-- blood-of-the-martyr-lone-waits-for-an-earlier-seat-s-battletide-alchemist.
 settlesFirst :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> Replacement.DamageThread -> Bool
 settlesFirst order tally gs threads =
   let (adds, lone, _, _, turn) = threadShapes order tally gs threads
@@ -403,23 +398,13 @@ threadRows affecting tally gs (de, spent) =
    in Replacement.withoutPassedOver gs tally event (filter (\row -> not (Set.member (ReplacementCandidate.identity row) spent || Replacement.declinedEarlier tally row event)) (Replacement.applicable affecting Nothing gs event))
 
 -- CR 805.6: whether the order these active teammates settle in changes the
--- game. Which of two teammates ranks first decides whether the second's
--- thread waits for what the first's adds or moves (settlesFirst), and that is
+-- game. Which of two teammates ranks first decides whether the second's thread
+-- waits for what the first's adds or moves (settlesFirst), and that is
 -- observable only where the damage lands on a recipient whose thread holds a
--- question of the second's (CR 616.1, `landsFor`) or, choosing there, rows whose
--- order shows (Replacement.interchangeable): a lone row nobody may decline
--- goes ahead of every question, damage landing elsewhere meets none of the
--- second's choices, and rows that commute are no choice. The first is the
--- teammate whose turn the adding thread takes, its decliner where only a
--- "may" asks there (Blood of the Martyr): the team scenarios
--- cr-805-6-damage-blood-of-the-martyr-on-an-opponent-s-creature-raises-the-order
--- and cr-805-6-damage-blood-of-the-martyr-on-a-teammate-s-creature-raises-no-order
--- prove it. The team scenarios
--- cr-805-6-damage-eye-for-an-eye-adds-elsewhere-raises-no-order,
--- cr-805-6-damage-eye-for-an-eye-adds-onto-its-own-chooser-raises-no-order,
--- cr-805-6-damage-onto-a-teammate-s-commuting-furnaces-raises-no-order,
--- cr-805-6-damage-a-lone-eye-for-an-eye-raises-no-order and
--- cr-805-6-damage-a-teammate-with-no-choice-raises-no-order prove each.
+-- question of the second's (CR 616.1, `landsFor`) or, choosing there, rows
+-- whose order shows (Replacement.interchangeable). The first is the teammate
+-- whose turn the adding thread takes, its decliner where only a "may" asks
+-- there. The team scenarios named cr-805-6-damage-* prove it.
 teamOrderMatters :: Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> [PlayerId.PlayerId] -> Bool
 teamOrderMatters tally gs threads team =
   let (_, lone, chooses, askers, _) = threadShapes (Game.apnapOrder gs) tally gs threads
@@ -458,22 +443,17 @@ landsFor gs pid de row =
     || Foldable.any Replacement.redirects (Replacement.damageRewriteOf row)
 
 -- CR 701.19c: a standing prohibition (Hurr Jackal) or a printed static one
--- (RestrictedAction.Regenerate, Bone Shaman's granted "can't be regenerated
--- this turn") forbids regeneration of the permanent it names, so the
--- destruction this funnel is about to propose is one that can't be
--- regenerated whatever its cause supplied. The rule's own reading
--- -- the shield is still created and simply "not applied" -- is what makes this
--- the right seam: Replacement.admits refuses the candidate, so CR 616.1 never
+-- (RestrictedAction.Regenerate) forbids regeneration of the permanent it names,
+-- whatever the destruction's cause supplied. The shield is still created and
+-- "not applied": Replacement.admits refuses the candidate, so CR 616.1 never
 -- offers it and the shield is never spent.
 --
--- One-directional. A prohibition can only turn Regenerable into
--- CantBeRegenerated; nothing in CR 701.19 permits the converse, so Terror's
--- clause survives an empty store.
+-- One-directional: a prohibition can only turn Regenerable into
+-- CantBeRegenerated.
 --
--- Read off the board applyReplacementsIn is about to gather from -- `asOf` when
--- the caller supplied one (CR 704.3's whole pass, Event.destroyInBatch), the
--- live state otherwise -- so a CR 608.2f batch cannot see the prohibition and
--- the replacement pass disagree about which board they are on.
+-- Read off the board applyReplacementsIn is about to gather from (`asOf` when
+-- the caller supplied one, else the live state), so a CR 608.2f batch cannot
+-- see the two disagree about which board they are on.
 strengthen :: GameState.GameState -> ObjectId.ObjectId -> Regenerability.Regenerability -> Regenerability.Regenerability
 strengthen gs oid regenerability =
   if Set.member oid (RestrictedCreatures.prohibited Prohibition.Regenerate [oid] gs)

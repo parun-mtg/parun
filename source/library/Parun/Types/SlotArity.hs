@@ -2,24 +2,19 @@
 
 module Parun.Types.SlotArity where
 
--- | HOW MANY recipients an effect can read out of one slot -- the arity half of
--- the D4 dataflow lint's read side (Parun.Engine.Resolve.Slots.slotsOf).
+-- | HOW MANY recipients an effect can read out of one slot
+-- (Parun.Engine.Resolve.Slots.slotsOf).
 --
--- CR 601.2c lets one instance of the word "target" take several, so a slot's
--- binding is a set; but most opcodes name one object or one player and have
--- nowhere to put a second. Reading a two-target slot through one of those would
--- silently affect nothing, which no compiler catches, so the read is classified
--- here and Parun.CardSpec rejects the card that would do it.
+-- CR 601.2c lets a slot hold several targets, but most opcodes name one object
+-- or one player. Reading a two-target slot through one of those would silently
+-- affect nothing, so Parun.CardSpec rejects the card that would do it.
 --
 -- Ordered so that `min` is the conservative join: a slot read BOTH ways by
 -- different effects of one card can hold only one.
 --
--- Not two answers but three, because Parun.Types.SlotName is one flat namespace:
--- a read may be of the slot's amount rather than of the objects it names, and
--- that read is not an arity claim about this slot at all. Presence and arity are
--- one map -- Parun.Engine.Resolve.Slots.modeSlots' keys are the D4 dataflow lint's read
--- side and its values are the count lint's -- so the third answer is how the map
--- reports a read while claiming nothing about how many recipients it sees.
+-- Not two answers but three: Parun.Types.SlotName is one flat namespace, so a
+-- read may be of the slot's amount, which is no arity claim at all. Presence
+-- and arity are one map, Parun.Engine.Resolve.Slots.modeSlots.
 data SlotArity
   = -- | The reader takes one recipient, or none -- most bare SlotName fields, and
     -- every PlayerRef.InSlot.

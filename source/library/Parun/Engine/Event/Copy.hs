@@ -58,13 +58,12 @@ import qualified Parun.Types.Zone as Zone
 -- CR 707.5 / 707.4: the copying process an AsCopy rewrite performs, on each
 -- event class it rides (CR 614.1c's entry, CR 614.1e's turning face up, CR
 -- 701.3a's becoming attached): the object's controller chooses what to copy,
--- and the copiable values are written onto it. Answers the copied object and the CR 707.9e counters of the clauses
--- that applied, or Nothing where no copy was made.
--- Clone's "may" is real: Nothing leaves the object as its printed self (a 0/0,
--- which CR 704.5f then buries).
+-- and the copiable values are written onto it. Answers the copied object and
+-- the CR 707.9e counters of the clauses that applied, or Nothing where no copy
+-- was made, the object staying its printed self.
 --
--- `batch` is the entering siblings the offer excludes (CR 614.12a), empty for
--- a turning-over or an attachment.
+-- `batch` is the entering siblings the offer excludes (CR 614.12a), empty for a
+-- turning-over or an attachment.
 becomeCopyAs :: Set.Set ObjectId.ObjectId -> ReplacementCandidate.ReplacementCandidate -> AsCopy.AsCopy (GrantedAbility.Type.GrantedAbility Card.Type.Card) (Effect.Type.Effect Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> ObjectId.ObjectId -> Game.Type.Game (Maybe (ObjectId.ObjectId, [WithCounters.WithCounters]))
 becomeCopyAs batch candidate asCopy oid = do
   Replacement.consume (ReplacementCandidate.identity candidate)
@@ -76,16 +75,14 @@ becomeCopyAs batch candidate asCopy oid = do
     Nothing -> pure Nothing
     Just controller -> do
       let decider = Decide.deciderFor controller gs
-      -- The eligible set is the CARD's, not this function's (#1512): Clone says
-      -- "any creature" and Copy Enchantment "any enchantment", and the
-      -- battlefield walk that supplies "on the battlefield" is
-      -- legalCopyTargets'. Read in the replacement's own context, so Essence of
-      -- the Wild's "this creature" names Essence rather than what enters.
+      -- The eligible set is the CARD's (#1512). Read in the replacement's own
+      -- context, so Essence of the Wild's "this creature" names Essence rather
+      -- than what enters.
       --
       -- CR 202.3 / 601.2h: the offer's own amount, evaluated against the
       -- replacement's source and handed to the Measures atom's EnclosingAmount
       -- operand (Mockingbird's "the amount of mana spent to cast this
-      -- creature", read off the entering object, CR 400.7d).
+      -- creature", CR 400.7d).
       let context = Replacement.candidateContext gs candidate
           bounded = context {Filter.slotAmount = const (AsCopy.amount asCopy >>= Quantity.evaluate (Projection.fullView gs) context gs (ReplacementCandidate.source candidate))}
           eligible = Replacement.legalCopyTargets bounded batch (AsCopy.eligible asCopy) (AsCopy.among asCopy) oid gs
@@ -138,23 +135,17 @@ becomeCopyAs batch candidate asCopy oid = do
         Nothing -> pure []
         Just src2 -> do
           g0 <- State.get
-          -- CR 707.9: the exceptions are applied to the snapshot on the
-          -- way in, so they are part of the copy's own copiable values
-          -- (CR 707.9b) rather than an effect layered over them. Only on
-          -- this branch: a declined copy is no copying process, so its
-          -- exceptions do not happen either.
-          -- Nothing for "this ability": the copy effect here is a
-          -- replacement effect, and no printed one points at itself --
-          -- applyCopyExceptions records the query.
+          -- CR 707.9b: the exceptions are applied to the snapshot on the way
+          -- in, so they are part of the copy's own copiable values. Only on
+          -- this branch: a declined copy is no copying process.
           --
-          -- The object's OWN copiable values ride along for CR 707.9c's
-          -- "retain their original values" (Vesuvan Doppelganger). Read here,
-          -- off the same board the copied snapshot is: an entering object is
-          -- materialized with no copy binding yet, so this is its printed
-          -- card's reading.
-          -- The object becoming the copy: this one (CR 707.5), or what it is
-          -- attached to (CR 303.4m / 301.5f), whose own values CR 707.9c's
-          -- exceptions read. Onto its host, the copy is Metamorphic
+          -- Nothing for "this ability": the copy effect here is a replacement
+          -- effect, and no printed one points at itself (applyCopyExceptions).
+          --
+          -- The object becoming the copy is this one (CR 707.5), or what it is
+          -- attached to (CR 303.4m / 301.5f), and CR 707.9c's "retain their
+          -- original values" reads its OWN copiable values, off the same board
+          -- as the copied snapshot. Onto its host, the copy is Metamorphic
           -- Alteration's static ability (CopyCoverage.SourceHost): it applies
           -- to whatever the Aura enchants (CR 611.3a), with the copiable values
           -- fixed as it first applies (CR 707.2c), which is now (CR 611.3c).
@@ -168,18 +159,14 @@ becomeCopyAs batch candidate asCopy oid = do
               stampOnto pc g = Game.supersedeStoredCopies (Set.singleton copier) g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setCopy pc (Object.bindings o)}) copier (GameState.objects g)}
               clauses = AsCopy.clauses asCopy
               -- CR 707.9f: a conditional clause applies only if its condition
-              -- holds of the permanent as the copy effect would make it
-              -- without that clause, "taking into account any other exceptions
-              -- that effect includes" -- so judged on a board where the
-              -- unconditional clauses are stamped and none of the conditional
-              -- ones is. That reads "other exceptions" as the unconditional
-              -- ones; the two agree wherever no conditional clause changes what
-              -- another's condition reads, which holds of every one in
-              -- data/cards (Spark Double's and Moritte of the Frost's add
-              -- counters or changeling, which no condition there reads). The
+              -- holds of the permanent as the copy effect would make it without
+              -- that clause, so judged on a board where the unconditional
+              -- clauses are stamped and none of the conditional ones is. That
+              -- reads "other exceptions" as the unconditional ones, which
+              -- agrees with the rule wherever no conditional clause changes
+              -- what another's condition reads, as in all of data/cards. The
               -- source is this permanent, and Binding.copiedObject names what
-              -- it copies (Undercover Operative's "if you control that
-              -- creature").
+              -- it copies (Undercover Operative).
               hypothetical = stampOnto (stampWith (foldMap CopyClause.exceptions (filter (Maybe.isNothing . CopyClause.condition) clauses))) g0
               framing = candidate {ReplacementCandidate.slots = Map.insert Binding.copiedObject (Set.singleton (Recipient.ToObject src2)) (ReplacementCandidate.slots candidate)}
               holds = Condition.holds (Projection.fullView hypothetical) (Replacement.candidateContext hypothetical framing) hypothetical copier
@@ -190,16 +177,14 @@ becomeCopyAs batch candidate asCopy oid = do
             Nothing -> case AsCopy.recipient asCopy of
               CopyRecipient.ThisObject -> stampOnto stamped g
               -- CR 611.3b: a static ability's copy applies while its source is
-              -- on the battlefield, so the row has no expiry of its own. It is
-              -- read only while the source is phased in (Game.copyCovers),
-              -- since phasing is no zone change (CR 702.26d), and dropped once
-              -- the source is gone (Expiry.sweepConditional).
+              -- on the battlefield, so the row has no expiry of its own: read
+              -- only while the source is phased in (Game.copyCovers, CR
+              -- 702.26d), and dropped once it is gone
+              -- (Expiry.sweepConditional).
               --
-              -- CR 607.2d: the row replaces one an earlier choice of this source
-              -- wrote, the copy being of "the last chosen card" (Dinosaur
-              -- Headdress, which chooses each time it becomes attached). A
-              -- regression fence: the new row is prepended, so it wins
-              -- latestStoredCopy's tie with the old one either way.
+              -- CR 607.2d: the row replaces one an earlier choice of this
+              -- source wrote (Dinosaur Headdress). A regression fence: the new
+              -- row is prepended, so it wins latestStoredCopy's tie either way.
               CopyRecipient.ItsHost ->
                 let (ts, g1) = Game.freshTimestamp g
                     row = ActiveCopy.MkActiveCopy {ActiveCopy.source = oid, ActiveCopy.timestamp = ts, ActiveCopy.expiry = Expiry.Type.Never, ActiveCopy.covers = CopyCoverage.SourceHost Map.empty, ActiveCopy.snapshot = stamped, ActiveCopy.turned = Nothing, ActiveCopy.up = Nothing}
@@ -272,9 +257,8 @@ copiedAlone pc =
 -- boards: the snapshot is the source's copiable values UNFLIPPED, and a source
 -- whose values include a flip card's alternative half (Game.hasFlipHalf) adds
 -- its flipped reading as PC.flipped, which the copy's own status then picks (CR
--- 707.3). So a Clone of a flipped Tok-Tok is Akki Lavarunner and can flip later.
--- Face-down status is the exception rule 707.2 names, and rides both boards
--- unchanged.
+-- 707.3). Face-down status is the exception rule 707.2 names, and rides both
+-- boards unchanged.
 facedSnapshot :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 facedSnapshot src gs =
   let stampedOn = copiedReading src
@@ -297,16 +281,13 @@ copiedReading src gs =
   let snapshot = Projection.copiableCharacteristics src gs
    in snapshot {PC.prototyped = PC.prototyped snapshot || Foldable.any Object.prototyped (Game.lookupObject src gs)}
 
--- CR 608.2h: `copiedSnapshot` for an object that may already be gone -- the
--- record filed as it ceased, copied alone, which is the same value this function
--- would have returned an instant earlier. Game.cardOfWithLastKnown is the twin fallback for
--- the card behind it, and a copy effect needs both.
+-- CR 608.2h: `copiedSnapshot` for an object that may already be gone, off the
+-- record filed as it ceased.
 --
--- A separate name rather than widening `copiedSnapshot`, for
--- Game.cardOfWithLastKnown's reason: the live reader is asked by the CR 614.1c
--- entry rewrite, whose copier and zone-domain original are present by
--- construction, and answering there for an object that is not would resurrect
--- it. Only a slot's original may be gone (becomeCopyAs's CopyDomain.InSlot).
+-- A separate name because the live reader is asked by the CR 614.1c entry
+-- rewrite, whose copier and original are present by construction; answering
+-- there for an object that is not would resurrect it. Only a slot's original
+-- may be gone (becomeCopyAs's CopyDomain.InSlot).
 copiedSnapshotWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 copiedSnapshotWithLastKnown oid gs = case Game.lastKnownOf oid gs of
   Just lk -> copiedAlone (LastKnown.copiable lk)
@@ -326,13 +307,12 @@ copiedToken oid gs = case Game.lastKnownOf oid gs of
 -- CR 707.1 / 707.8a: `copiedToken` off the object itself: its copiable values,
 -- and for a double-faced object the face it shows and its other face's values,
 -- read off a board with it turned over (Game.withFaceTurned), so a copy effect
--- over it carries to both faces. Such a token is a double-faced permanent of its
--- own, so its back face has its front face's mana value (CR 202.3b, 712.6d):
--- docs/decisions/what-mana-value-a-transformed-token-copy-has.md.
--- Neither for an object that would not turn (Game.turnedObject): a one-faced
--- card, a face-down one (CR 712.12a), a meld; nor for a merged permanent, which
--- is not double-faced (CR 731.2i) and whose copy is minted on one face
--- (`copiedTokenCard`).
+-- over it carries to both faces. Its back face has its front face's mana value
+-- (CR 202.3b, 712.6d):
+-- docs/decisions/what-mana-value-a-transformed-token-copy-has.md. Neither for
+-- an object that would not turn (Game.turnedObject), nor for a merged
+-- permanent, which is not double-faced (CR 731.2i) and whose copy is minted on
+-- one face (`copiedTokenCard`).
 liveCopiedToken :: ObjectId.ObjectId -> GameState.GameState -> TokenCopy.TokenCopy
 liveCopiedToken oid gs =
   let turning = Game.lookupObject oid gs >>= \object -> if Seq.null (Game.mergeComponentsOf (Object.source object)) then object <$ Game.turnedObject object gs else Nothing

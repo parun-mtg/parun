@@ -16,24 +16,15 @@ newtype CardName = MkCardName
   }
   deriving (Eq, Ord, Show)
 
--- A RENDERING of several names as one string, and never a name an object has --
--- CR 709.4a's plural axis is Parun.Types.ProjectedCharacteristics.names, which
--- every rules question about a name goes through.
--- data/comprehensive-rules.txt's own Examples write a split card's name joined
--- by "//", unspaced -- "Fire//Ice" (lines 3890, 5765) and "Assault//Battery"
--- (line 5764). CR 709.4a itself gives no example.
+-- A RENDERING of several names as one string, and never a name an object has:
+-- every rules question about a name goes through
+-- Parun.Types.ProjectedCharacteristics.names (CR 709.4a).
 --
--- Unspaced rather than the printed "Wax // Wane" is a decision already made,
--- not an open question: Parun.Slug.fromText maps '/' to a space and splits on
--- words, so "Wax//Wane" and "Wax // Wane" both slugify to "wax-wane" --
--- the file name check cannot diverge either way, whichever this writes.
+-- Unspaced, as data/comprehensive-rules.txt's own Examples write a split
+-- card's name ("Fire//Ice"). Parun.Slug.fromText slugifies "Wax//Wane" and the
+-- printed "Wax // Wane" alike, so the file name check cannot diverge.
 --
--- Here rather than in Parun.Engine.Card because `registry` sits BEFORE `engine`
--- in the layer order and cannot reach it, while both sit after `types`.
--- Two consumers ask for this string for unrelated reasons:
--- Parun.Engine.Card.combined, because CR 709.4's combined view shows both names
--- at once, and Parun.Registry.filedAs, because that is what a card's FILE is
--- named. They no longer have to agree -- a lookup is by a name the card has,
--- never by the two joined (#649).
+-- Here rather than in Parun.Engine.Card because `registry` sits BEFORE
+-- `engine` in the layer order and cannot reach it.
 join :: NonEmpty.NonEmpty CardName -> CardName
 join names = MkCardName (Text.intercalate (Text.pack "//") (fmap unwrap (NonEmpty.toList names)))

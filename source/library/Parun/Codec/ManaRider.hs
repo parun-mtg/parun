@@ -12,14 +12,9 @@ import qualified Parun.Types.ManaRider as ManaRider
 
 -- | CR 106.6's additional effect, as an object of two keys.
 --
--- @condition@ is DEFAULTED to Parun.Types.Filter's trivial @And []@, and the
--- default is the printed wording rather than a convenience: Delighted
--- Halfling's "and that spell can't be countered" narrows nothing, so a card
--- that writes no condition means every object the mana could have paid for.
--- Boseiju, Who Shelters All's "if that mana is spent on an instant or sorcery
--- spell" is the printing that writes the key.
---
--- @effect@ is REQUIRED: a rider with no payload is not a rider.
+-- @condition@ is defaulted to Parun.Types.Filter's trivial @And []@, every
+-- object the mana could have paid for: Delighted Halfling's "and that spell
+-- can't be countered" narrows nothing. @effect@ is required.
 codec :: Codec.Codec ManaRider.ManaRider
 codec =
   Fields.object $

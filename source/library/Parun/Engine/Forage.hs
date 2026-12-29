@@ -1,19 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.61, forage: "Exile three cards from your graveyard or sacrifice a
--- Food", and the whole of the keyword action.
---
--- Parun.Engine.Blight's sibling, and standing on the same ground: rule 701 is a
--- keyword-action rule exactly as rule 702 is a keyword rule, so the procedure
--- lives in the engine rather than in card data. The closed\/open invariant forbids
--- the rules core casing on an EFFECT's identity, and nothing here does --
--- Parun.Engine.Resolve.Arms.Counters's Effect.Forage arm calls in without saying which
--- it is.
---
--- ONE module and not two procedures, for Parun.Engine.Blight's reason: rule
--- 701.61a is one rule however a card demands it. CR 602.1a makes it an
--- activation cost (Thornvault Forager) and an effect asks for it outright
--- (Treetop Sentries); both come here.
+-- | CR 701.61, forage, however a card demands it: as an activation cost (CR
+-- 602.1a, Thornvault Forager) or outright by an effect (Treetop Sentries).
 module Parun.Engine.Forage where
 
 import qualified Control.Monad as Monad
@@ -51,64 +39,43 @@ exileCandidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectI
 exileCandidates = Game.cardsIn Zone.Graveyard
 
 -- | CR 701.61a's second candidate set: every permanent this player controls with
--- the Food subtype. Read off the PROJECTION (CR 613), so a permanent that is a
--- Food only by a continuous effect is a candidate and one that has stopped being
--- one is not.
---
--- Subtype and not card type: Food is an artifact type (CR 205.3g), and a creature
--- carrying it (Gingerbrute) is as much a Food as a bare artifact is.
---
--- ASCENDING, so the single-Food shortcut below and a transcript are
--- deterministic -- Parun.Engine.Blight.candidates' posture.
+-- the Food subtype, read off the PROJECTION (CR 613). Subtype and not card
+-- type: a creature carrying it (Gingerbrute) is a Food too. Ascending, so that
+-- the single-Food shortcut below and a transcript are deterministic.
 foodCandidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 foodCandidates pid gs =
   List.sort (filter (\oid -> Set.member Subtype.Food (Projection.subtypesOf oid gs)) (Projection.controls pid gs))
 
--- | CR 608.2d: can this player forage at all? Neither half of rule 701.61a can
--- be carried out by a player holding fewer than three cards in their graveyard
--- and controlling no Food, so "you may forage" is not offered to them.
+-- | CR 608.2d: can this player forage at all? With fewer than three cards in
+-- their graveyard and no Food neither half can be carried out, so "you may
+-- forage" is not offered. Parun.Engine.Resolve.Common.effectIsImpossible reads
+-- it.
 --
--- The CLASSIFICATION Parun.Engine.Resolve.Common.effectIsImpossible reads. Rule
--- 701.61a states no gate of its own the way CR 701.59b does for collecting
--- evidence; what refuses the offer is CR 608.2d's "the player can't choose an
--- option that's illegal or impossible".
---
--- `admitted` says which Foods the sacrifice half may take, those CR 101.2 leaves
--- sacrificeable: for an effect's forage Parun.Engine.Resolve.Common.sacrificeable,
--- for a cost's Parun.Engine.Cost.admitsFood, over the filter
+-- `admitted` says which Foods the sacrifice half may take, those CR 101.2
+-- leaves sacrificeable: for an effect's forage
+-- Parun.Engine.Resolve.Common.sacrificeable, for a cost's
+-- Parun.Engine.Cost.admitsFood, over the filter
 -- Parun.Engine.Cost.withoutForbiddenPayments narrows (Yasharn, Implacable
 -- Earth).
 canForage :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
 canForage admitted pid gs = Foldable.length (exileCandidates pid gs) >= 3 || Foldable.any admitted (foodCandidates pid gs)
 
 -- | CR 701.61a: exile three cards from this player's graveyard, or sacrifice a
--- Food they control. Answers whether the forage happened -- False is the board
--- canForage refuses, which CR 101.3 makes a no-op.
+-- Food they control. Answers Nothing where it was not carried out (CR 101.3),
+-- else the Food sacrificed, if one was.
 --
--- The ObjectId is the object the prompts name -- the spell or ability resolving,
--- or the one whose activation cost is being paid.
+-- `resolving` is the object the prompts name: the spell or ability resolving,
+-- or the one whose activation cost is being paid. `admitted` is canForage's.
 --
--- THREE PROMPTS in all, each raised only where the rules leave something to ask.
--- Which half, where both halves can be carried out; which three cards, where the
--- graveyard holds more than three; which Food, where the player controls more
--- than one. A half that cannot be carried out is not offered (CR 608.2d), which
--- is what makes a lone half no question at all.
+-- Up to three prompts, each raised only where the rules leave something to ask:
+-- which half, which three cards, which Food. A half that cannot be carried out
+-- is not offered (CR 608.2d). Nothing is targeted, so there is no CR 608.2b
+-- re-check.
 --
--- CHOOSE, not target: rule 701.61a says "three cards from your graveyard" and "a
--- Food" without saying "target", so nothing was declared on the stack (CR
--- 601.2c) and there is no CR 608.2b legality to re-check.
---
--- FILTERED, NOT TRUSTED: an answer naming something never offered falls back to
--- the offered set's own front, the Food through Game.chooseAmong. That holds
--- for the COST caller too, where the alternative would be Parun.Engine.Cost's
--- reject-not-repair: rule 701.61a states no way to fail once canForage holds, so
--- a payment lost to a bad answer would be a refusal the rules do not offer.
---
--- `admitted` is canForage's: a Food it refuses is not a candidate, so a board
--- whose only Foods it refuses offers the exile half alone.
---
--- Answers Nothing where it was not carried out, else the Food sacrificed, if one
--- was.
+-- Filtered, not trusted: an answer naming something never offered falls back to
+-- the offered set's own front. For the COST caller too, against
+-- Parun.Engine.Cost's reject-not-repair: rule 701.61a states no way to fail
+-- once canForage holds.
 forage :: Settle.Settle -> (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Maybe ObjectId.ObjectId))
 forage settle admitted pid resolving = do
   gs <- State.get
@@ -142,14 +109,9 @@ forage settle admitted pid resolving = do
       -- CR 701.21a, through the one funnel a sacrifice goes through.
       Foldable.for_ food (Event.sacrifice settle pid)
       pure (fmap Just food)
-  -- CR 701.61a's forage itself, for "whenever you forage" (Corpseberry
-  -- Cultivator) to watch. HERE and not at a caller, Parun.Engine.Blight's reason:
-  -- this is the one place every provenance meets, so an effect's forage and a
-  -- cost's write the same event.
-  --
-  -- Only where the action was carried out. Rule 701.61 has no counterpart to CR
-  -- 701.54d's "even if some or all of those actions were impossible", so the
-  -- board CR 608.2d refuses writes nothing -- and neither half's own Moved event
-  -- could stand in for this one, a forage being one action however it was taken.
+  -- For "whenever you forage" (Corpseberry Cultivator). Here and not at a
+  -- caller, so an effect's forage and a cost's write the same event. Only where
+  -- the action was carried out: rule 701.61 has no counterpart to CR 701.54d's
+  -- "even if some or all of those actions were impossible".
   Monad.when (Maybe.isJust did) (State.modify' (Event.recordAct PlayerAction.Forage pid))
   pure did

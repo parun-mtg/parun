@@ -1,17 +1,14 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 607.2d / 109.5: the Filter.Context a source's OWN ability is matched in,
--- with every answer the board gives about that source filled in one place --
--- its host (CR 303.4b), its owner (CR 108.3), what it put onto the battlefield
--- (CR 400.7), what its effects moved counters on (CR 607.1), what it exiled
--- (CR 607.2a) and every choice it made as it entered (CR 614.1c) or while
--- resolving (CR 608.2d) -- so no position can fill one and forget another.
+-- with every answer the board gives about that source filled in one place, so
+-- no position can fill one and forget another.
 --
 -- Not the source's power, toughness, mana value, colours or names: those are
--- projected characteristics, and this module sits below Parun.Engine.Projection,
--- whose layer fold (CR 613) builds its own contexts here.
--- Parun.Engine.Projection.sourceContext, framedBy and framedWith add them, and
--- every caller outside the fold goes through those instead.
+-- projected characteristics, and this module sits below
+-- Parun.Engine.Projection, whose layer fold (CR 613) builds its own contexts
+-- here. Parun.Engine.Projection.sourceContext, framedBy and framedWith add
+-- them, and every caller outside the fold goes through those instead.
 module Parun.Engine.SourceContext where
 
 import qualified Control.Monad as Monad
@@ -52,15 +49,13 @@ sourceContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId 
 sourceContext viewOf gs perspective source =
   framedBy viewOf source gs (Filter.contextIn gs perspective (Just source))
 
--- | sourceContext for one of `source`'s STATIC abilities (CR 604.1): an "as
--- long as" clause (CR 611.3a) or a characteristic-defining P/T (CR 604.3). A
--- static ability has no resolution to bind a slot, so its slot objects are the
--- ones the engine stamped on the object itself: Wood Elemental's
--- Binding.sacrificedAsEntered, Hellkite Hatchling's Binding.devoured -- and
--- CR 113.7's source slot (Count.withSourceSlot), so Entropic Specter's CDA reads
--- the player it chose; data/scenarios/entropic-specter-is-as-big-as-the-hand-of-the-opponent-it-chose.json
--- proves it. Parun.AbilitySlotLintSpec's "every slot a static ability reads is
--- one its frame seeds" holds a condition to them.
+-- | sourceContext for one of `source`'s STATIC abilities (CR 604.1). With no
+-- resolution to bind a slot, its slot objects are the ones the engine stamped
+-- on the object itself (Binding.sacrificedAsEntered, Binding.devoured), and CR
+-- 113.7's source slot (Count.withSourceSlot);
+-- data/scenarios/entropic-specter-is-as-big-as-the-hand-of-the-opponent-it-chose.json
+-- proves the last. Parun.AbilitySlotLintSpec's "every slot a static ability
+-- reads is one its frame seeds" holds a condition to them.
 staticContext :: Count.ViewOf -> GameState.GameState -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Context
 staticContext viewOf gs perspective source =
   Count.withSourceSlot (sourceContext viewOf gs perspective source) {Filter.slotObjects = foldMap (Binding.slotObjects . Object.bindings) (Game.lookupObject source gs)}
@@ -203,16 +198,11 @@ sourcePlayersOf viewOf which oid gs = case which of
   SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs
   SourcePlayer.Owner -> foldMap (Set.singleton . Object.owner) (Game.lookupObject oid gs)
 
--- | CR 805.10c: the attacking players an ability of this creature may mean:
--- the controllers of the attackers it is blocking, of those it was blocking as
--- it left (CR 608.2h), of any it has blocked this combat, or, blocking none,
--- every attacking player. The ability's controller chooses among several. The
--- second read is a fence: no scenario moves a block and then kills the blocker,
--- where the third would answer too widely. The
--- scenarios cr-805-10c-souls-of-the-faultless-drains-the-controller-of-the-attacker-it-blocks,
--- cr-608-2h-souls-of-the-faultless-killed-by-its-attacker-still-drains-that-attacker-s-controller,
--- cr-805-10c-souls-of-the-faultless-drains-the-controller-of-an-attacker-removed-from-combat
--- and cr-805-10c-an-attacking-souls-of-the-faultless-has-its-controller-choose-the-attacking-player
+-- | CR 805.10c: the attacking players an ability of this creature may mean: the
+-- controllers of the attackers it is blocking, of those it was blocking as it
+-- left (CR 608.2h, a regression fence), of any it has blocked this combat, or,
+-- blocking none, every attacking player. The ability's controller chooses among
+-- several. The souls-of-the-faultless scenarios cr-805-10c-* and cr-608-2h-*
 -- prove it.
 attackingPlayersOf :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 attackingPlayersOf viewOf oid gs =

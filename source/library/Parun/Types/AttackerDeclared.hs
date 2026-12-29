@@ -13,28 +13,20 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- player who declared it, and the creature as it attacked.
 
 -- The count is carried rather than counted out of the log, because CR 702.83b
--- scopes "alone" to a given combat phase while the log is cleared per TURN: a
--- creature in the second combat phase of an extra-combat turn would otherwise not
--- be alone.
+-- scopes "alone" to a combat phase while the log is cleared per TURN.
 --
--- `defender` and `target` are both here because CR 508.3a's two sentences ask
--- different questions of one declaration: the first resolves through CR 508.5's
--- defending player, and the second through CR 508.1b's announcement, which is a
--- player, a planeswalker or a battle. Neither derives from the other here -- a
--- battle's protector (CR 310.9d) is a seat the target does not name, and CR
--- 506.4c can take the announced permanent out of combat while the creature stays
--- in it.
+-- `defender` is CR 508.5's defending player and `target` CR 508.1b's
+-- announcement (CR 508.3a). Neither derives from the other: a battle's
+-- protector (CR 310.9d) is a seat the target does not name, and CR 506.4c can
+-- take the announced permanent out of combat while the creature stays in it.
 --
--- `attackingPlayer` is the creature's controller as it was declared. The active
--- player in every game but one using the shared team turns option, where each
--- player on the active team is an attacking player (CR 805.10a) and "you
--- attacked" asks about one of them (CR 805.10c).
+-- `attackingPlayer` is the creature's controller as it was declared, which the
+-- shared team turns option can make other than the active player (CR 805.10a,
+-- 805.10c).
 --
--- `snapshot` is read as the declaration is recorded, after CR 508.1k: Desert
--- Were-Worm's "total power" counts its power there and never again (its ruling
--- of 2026-06-29), and a later declaration this turn reads an earlier one's off
--- the log; CR 608.2i's "attacked with a Hero this turn" asks its subtypes as
--- they were then (Avengers Assemble!).
+-- `snapshot` is read as the declaration is recorded, after CR 508.1k, for a
+-- later look back at it: Desert Were-Worm's "total power" (its ruling of
+-- 2026-06-29), CR 608.2i's "attacked with a Hero this turn".
 data AttackerDeclared = MkAttackerDeclared
   { attacker :: ObjectId.ObjectId,
     defender :: PlayerId.PlayerId,

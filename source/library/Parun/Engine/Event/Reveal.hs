@@ -171,14 +171,12 @@ reachedSeat :: Object.Object -> Bool
 reachedSeat obj = Object.exposed obj || not (Set.null (Object.revealed obj))
 
 -- A library card swapped into the same place in its pile under a fresh id,
--- through Object.newIncarnation. Not a zone change, so nothing is logged, but
--- the old id's CR 608.2h record is filed, naming the new one: a trigger scanned
--- later reads the card a logged move put into the library (CR 603.10), as
+-- which is answered. Not a zone change, so nothing is logged, but the old id's
+-- CR 608.2h record is filed, naming the new one: a trigger scanned later reads
+-- the card a logged move put into the library (CR 603.10), as
 -- Parun.LeavesTriggerSpec's "a Wan Shi Tong token shuffled away" cases prove. A
--- perpetual effect follows it (perpetuated), as it follows a card across a zone
--- change. Answers the id the card now has. The scenario
--- cr-701-20e-the-kavu-mine-security-conjured-keeps-its-perpetual-0-through-a-shuffle
--- is the proof.
+-- perpetual effect follows it (perpetuated), proved by the scenario
+-- cr-701-20e-the-kavu-mine-security-conjured-keeps-its-perpetual-0-through-a-shuffle.
 remint :: ObjectId.ObjectId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 remint oid gs = case Game.lookupObject oid gs of
   Just obj ->
@@ -202,21 +200,14 @@ remint oid gs = case Game.lookupObject oid gs of
   Nothing -> (oid, gs)
 
 -- | CR 401.6: a card a player effect revealed atop its library at the last
--- settle that is no longer revealed there -- a card is over it, or nothing
--- reveals it now -- is re-minted where it lies (remint), so it is a new object
--- once revealed again; then each library's revealed top is recorded
--- (Visibility.revealedTop), and each top card any seat sees, a look's audience
--- included, is exposed (CR 701.24a, forgetShown), and each card seen in
--- another player's hand noted (noteHandSights). Settled at CR 117.5 and after
--- each instruction (Parun.Engine.Resolve.Effect.applyEffectWith), so a run that
--- ends and resumes within one resolution is seen.
---
--- data/scenarios/conspicuous-snoop-a-goblin-back-on-top-after-another-card-is-a-new-object.json
--- proves a run that ends under another card,
--- data/scenarios/conspicuous-snoop-a-goblin-covered-and-uncovered-in-one-resolution-is-a-new-object.json
--- one that ends and resumes within one resolution, and
--- data/scenarios/conspicuous-snoop-a-goblin-shuffled-back-on-top-is-a-new-object.json
--- one that a shuffle ends (forgetShown).
+-- settle that is no longer revealed there is re-minted where it lies (remint),
+-- so it is a new object once revealed again. Then each library's revealed top
+-- is recorded (Visibility.revealedTop), each top card any seat sees is exposed
+-- (CR 701.24a, forgetShown), and each card seen in another player's hand noted
+-- (noteHandSights). Settled at CR 117.5 and after each instruction
+-- (Parun.Engine.Resolve.Effect.applyEffectWith), so a run that ends and resumes
+-- within one resolution is seen. The data/scenarios/conspicuous-snoop-* files
+-- prove it.
 settleShown :: GameState.GameState -> GameState.GameState
 settleShown gs =
   let printed = PlayerEffect.printedRows gs
@@ -264,15 +255,14 @@ noteHandSights printed gs =
 forgetAllShown :: (Foldable t) => t ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 forgetAllShown reordered gs = Foldable.foldl' (\g oid -> snd (forgetShown oid g)) gs reordered
 
--- | CR 708.9: the reveals a face-down permanent's or face-down spell's owner
--- owes as it leaves the game, read off `asOf`, the board it is leaving; and CR
--- 702.143f's for a face-down foretold card in exile and CR 702.106e's for a
--- face-down conspiracy, plain reveals. Nothing for anything else, including a
--- phased-out permanent (CR 702.26b, GameState.battlefield membership).
+-- | CR 708.9: the reveals a face-down permanent's or spell's owner owes as it
+-- leaves the game, read off `asOf`, the board it is leaving; and CR 702.143f's
+-- for a face-down foretold card in exile and CR 702.106e's for a face-down
+-- conspiracy, plain reveals. Nothing for a phased-out permanent (CR 702.26b).
 -- Parun.FaceDownSpec's "CR 708.9 a face-down spell is revealed when its owner
--- leaves the game", data/scenarios/exile's "CR 702.143f a face-down foretold card is
--- revealed when its owner leaves the game" and the cr-702-106e scenarios in
--- data/scenarios/conspiracy/ prove the halves past permanents.
+-- leaves the game", data/scenarios/exile's "CR 702.143f a face-down foretold
+-- card is revealed when its owner leaves the game" and the cr-702-106e
+-- scenarios in data/scenarios/conspiracy/ prove the halves past permanents.
 --
 -- A face-up merged permanent's face-down components are `componentReveals`'.
 leavingReveals :: GameState.GameState -> ObjectId.ObjectId -> [GameEvent.GameEvent]
@@ -296,20 +286,13 @@ leavingReveals asOf oid =
 leavingSeen :: GameState.GameState -> ObjectId.ObjectId -> Bool
 leavingSeen asOf oid = Visibility.seenByEveryone oid asOf || not (Foldable.null (leavingReveals asOf oid))
 
--- | CR 708.9: "a face-down component of a merged permanent", revealed by its
--- owner as the permanent leaves the battlefield, as its owner leaves the game,
--- or as the game ends, read off `asOf`: one reveal per face-down component of a
--- FACE-UP merged permanent on the battlefield, a face-down one being revealed
--- whole (RevealCause.LeavingFaceDown).
--- data/scenarios/mutate/cr-708-9-a-face-down-component-is-revealed-as-its-face-up-pile-is-destroyed-cr-7.json
--- and
--- data/scenarios/mutate/cr-708-9-a-face-down-component-is-revealed-as-its-owner-leaves-the-game-cr-800-4.json
--- prove it.
+-- | CR 708.9: one reveal per face-down component of a FACE-UP merged permanent
+-- on the battlefield, read off `asOf`; a face-down one is revealed whole
+-- (RevealCause.LeavingFaceDown). data/scenarios/mutate's
+-- cr-708-9-a-face-down-component-is-revealed-* files prove it.
 --
--- The snapshot is the component card itself (CR 701.20a): the object made to
--- represent that component alone, face up, as CR 731.3's split would make it
--- (Game.representComponent), and out of any stored copy effect on the pile,
--- which made the permanent a copy and never the card.
+-- The snapshot is the component card itself (CR 701.20a), represented alone and
+-- face up (Game.representComponent), out of any stored copy effect on the pile.
 componentReveals :: GameState.GameState -> ObjectId.ObjectId -> [GameEvent.GameEvent]
 componentReveals asOf oid =
   let alone obj shown =
@@ -335,11 +318,10 @@ endOfGameReveals gs = case Foldable.concatMap (leavingReveals gs) (Map.keys (Gam
 -- CR 121.8: the spell became cast (CR 601.2i) or the ability activated (CR
 -- 602.2b), so the cards drawn meanwhile turn face up and a reveal they were
 -- offered "as it's being drawn" is offered now, CR 121.9's look included. Only
--- to a card still in the hand it was drawn into: one paid away as a "discard a
--- card" has left it, and CR 702.94a reveals from the hand. For such a card each
--- draw-time reveal that applied to the draw records that it never showed it
--- (GameEvent.KeptDrawUnrevealed), which Sea of Sand's nonland trigger reads
--- (data/scenarios/planechase/cr-121-8-sea-of-sand-loses-life-for-a-card-drawn-face-down-and-discarded-to-the-spell.json).
+-- to a card still in the hand (CR 702.94a): for one paid away, each draw-time
+-- reveal that applied to the draw records that it never showed it
+-- (GameEvent.KeptDrawUnrevealed), proved by
+-- data/scenarios/planechase/cr-121-8-sea-of-sand-loses-life-for-a-card-drawn-face-down-and-discarded-to-the-spell.json.
 turnUpKeptDraws :: Game.Type.Game ()
 turnUpKeptDraws = do
   kept <- State.gets (Scratch.keptFaceDown . GameState.scratch)
@@ -365,10 +347,7 @@ offerDrawReveals pid drawn nth timing = do
 -- and God-Eternal Kefnet's "you may reveal ... as you draw it", one reveal per
 -- ability (Kefnet's ruling, 2019-05-03; CR 607.1), each under the object whose
 -- ability it is, so only that object's linked trigger fires (CR 607.2h). A
--- "may" is asked through Prompt.OfferedExtra, after CR 121.9's look.
---
--- CR 701.20a's window is miracle's: until a player would next receive priority,
--- then until a trigger the reveal caused leaves the stack (Engine.placeBorne).
+-- "may" is asked after CR 121.9's look. CR 701.20a's window is miracle's.
 revealUnderStatics :: PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Type.Natural -> RevealTiming.RevealTiming -> Game.Type.Game ()
 revealUnderStatics pid drawn nth timing = do
   gs <- State.get
@@ -383,39 +362,26 @@ revealUnderStatics pid drawn nth timing = do
       reveal (RevealCause.AsDrawnUnder (DrawnUnder.MkDrawnUnder source timing)) pid drawn
       stampReveal RevealWindow.UntilPriority drawn
 
--- CR 702.94a's static half, and CR 121.9's window: "you may reveal this card from
--- your hand as you draw it". Asked of the card that just arrived in the hand, and
--- only when it has a miracle ability to ask about -- CR 702.94a is the whole of
--- what puts a question here, so an ordinary draw of an ordinary card raises
--- nothing.
+-- CR 702.94a's static half, and CR 121.9's window. The FIRST-DRAW gate is the
+-- caller's, since it is the ordinal the draw already carries.
 --
--- The FIRST-DRAW gate is the caller's, since it is the ordinal the draw already
--- carries. Dropping it would make parun's miracle cards WEAKER than printed, which
--- is the direction that is never admissible.
---
--- CR 121.9's "may look at that card as they draw it before choosing" is logged
--- as a look before the first offer, and only when there is an offer to make.
--- The prompt names the card to the one player CR 121.9 lets look at it, so it
--- names nothing hidden from its answerer.
---
--- The reveal goes through the ordinary funnel with CR 702.94a's cause, which is
--- what makes the linked trigger (CR 603.11) findable: `eventTriggers`' hand source
--- reads that event and nothing else knows a miracle happened.
+-- CR 121.9's look is logged before the first offer, and only when there is an
+-- offer to make. The reveal carries CR 702.94a's cause, which is all
+-- `eventTriggers`' hand source reads to find the linked trigger (CR 603.11).
 --
 -- The miracle ability is read through the projection (CR 613.1), since it
--- functions in the hand (CR 113.6b) and an effect may grant it there --
--- Molecule Man's "nonland cards in your hand have miracle {0}".
+-- functions in the hand (CR 113.6b) and an effect may grant it there.
 -- data/scenarios/event-trigger's cr-702-94a-molecule-man-* pair proves it.
 --
 -- A card drawn while a spell is being cast or an ability activated is offered
 -- here only once that is done (CR 121.8, `turnUpKeptDraws`).
 --
--- CR 702.94b's lasting reveal is CR 701.20a's for a reveal that causes an ability
--- to trigger: from the reveal until the next time a player would receive
--- priority (RevealWindow.UntilPriority), and then until the ability leaves the
--- stack (Engine.placeBorne's stamp). The card leaving the hand ends both with
--- the incarnation. Parun.VisibilitySpec's "CR 701.20a a miracle card is revealed
--- while an earlier-placed trigger chooses its targets" is the proof.
+-- CR 702.94b's lasting reveal is CR 701.20a's: until the next time a player
+-- would receive priority (RevealWindow.UntilPriority), and then until the
+-- triggered ability leaves the stack (Engine.placeBorne's stamp). The card
+-- leaving the hand ends both. Parun.VisibilitySpec's "CR 701.20a a miracle card
+-- is revealed while an earlier-placed trigger chooses its targets" is the
+-- proof.
 offerMiracleReveal :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 offerMiracleReveal pid drawn = do
   gs <- State.get

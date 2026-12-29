@@ -2,17 +2,13 @@
 
 -- CR 115 / 101.2 / 613.11: the continuous effects that FORBID targeting an
 -- object with one kind of spell or ability, other than shroud, hexproof and
--- protection, which are keywords the object has (CR 702.18a, 702.11b, 702.16b)
--- and are read off its projection by Parun.Engine.Target.targetable; and CR
--- 601.2c's converse, the effects that REQUIRE one such object be chosen. One
--- of the modules on the axis CR 613.11 reaches past the layer system,
--- alongside Parun.Engine.KeywordCostRestriction and its siblings.
+-- protection, which are keywords the object has and are read off its projection
+-- by Parun.Engine.Target.targetable; and CR 601.2c's converse, the effects that
+-- REQUIRE one such object be chosen.
 --
--- The reader of a PRINTED Parun.Types.TargetRestriction; a resolved one riding a
--- player effect (Autumn's Veil) is Parun.Engine.PlayerEffect.forbidsTargeting's.
--- Its caller asks whether one object is stopped for one kind of spell or
--- ability, or which requirements bind one, and never learns which card states
--- either.
+-- The reader of a PRINTED Parun.Types.TargetRestriction; a resolved one riding
+-- a player effect (Autumn's Veil) is
+-- Parun.Engine.PlayerEffect.forbidsTargeting's.
 module Parun.Engine.TargetRestriction where
 
 import qualified Data.Foldable as Foldable
@@ -92,15 +88,16 @@ stops pcs grants rowsInForce aimer requirements aimerView candidate gs =
     (\r -> Projection.affectsOn pcs grants (source r) candidate (affected r) gs)
     (binding TargetStance.CantBeChosen rowsInForce aimer requirements aimerView gs)
 
--- CR 601.2c: the requirements a spell or ability of this kind, whose
--- projection is `aimerView`, must obey, each as the test of whether a chosen
--- object meets it. Matched as `stops` matches, so its aimers are the
--- requiring permanent's to read (Standard Bearer's "an opponent").
+-- CR 601.2c: the requirements a spell or ability of this kind, whose projection
+-- is `aimerView`, must obey, each as the test of whether a chosen object meets
+-- it. Matched as `stops` matches, so its aimers are the requiring permanent's
+-- to read (Standard Bearer's "an opponent").
 --
--- CR 801.10: a requirement binds the choosing player, so only where that player
--- is within the range of influence of the requiring permanent's controller.
+-- CR 801.10: a requirement binds the choosing player only where that player is
+-- within the range of influence of the requiring permanent's controller.
 -- data/scenarios/target's
--- standard-bearer-does-not-bind-a-player-outside-its-controller-s-range proves it.
+-- standard-bearer-does-not-bind-a-player-outside-its-controller-s-range proves
+-- it.
 demands :: Strict.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [Row] -> StackObjectKind.StackObjectKind -> [TargetSlot.TargetSlot] -> Filter.View -> GameState.GameState -> [ObjectId.ObjectId -> Bool]
 demands pcs grants rowsInForce aimer requirements aimerView gs =
   let reaches r = Foldable.and ((\you chooser -> Game.inRangeOf you chooser gs) <$> Projection.controllerOf (source r) gs <*> Filter.controller aimerView)

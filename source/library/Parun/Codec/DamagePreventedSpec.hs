@@ -17,14 +17,9 @@ import qualified Parun.Types.Timestamp as Timestamp
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.DamagePrevented" $ do
-  -- CR 615.1 / 615.13: which prevention effect stopped it, how much it stopped
-  -- for each recipient the damage was headed for, and what would have dealt it.
-  --
-  -- TWO sources, and TWO recipients under one of them, which is the shape one
-  -- application can have (Comeuppance stops several attackers; Divine
-  -- Deflection covers a player and the permanents they control): ascending by
-  -- source, and each source's map a 'Common.multiset' ascending by recipient, so
-  -- ToCreature precedes ToPlayer.
+  -- CR 615.1 / 615.13: TWO sources, and TWO recipients under one of them.
+  -- Ascending by source, and each source's map a 'Common.multiset' ascending by
+  -- recipient, so ToCreature precedes ToPlayer.
   Spec.it s "MkDamagePrevented, every key" $
     CommonSpec.assertCodec
       s

@@ -79,14 +79,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
       Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
       Spec.assertEq s (Foldable.concat rendered) []
 
-    -- The check above passes over a card that does not render, so each card
-    -- that does not has an empty marker, data/oracle-unrendered/SLUG.txt, one
-    -- path per card so that parallel branches cannot conflict: a card that
-    -- stops rendering fails here, and so does a marker naming no pool card. A
-    -- card that renders may keep its marker, since a renderer change and a card
-    -- can land in either order; `parun oracle` syncs them. A listed card's
-    -- rendered abilities go unchecked until parsing and rendering are
-    -- revisited; see #5488.
+    -- The check above passes over a card that does not render, so each has an
+    -- empty marker, data/oracle-unrendered/SLUG.txt, one path per card so that
+    -- parallel branches cannot conflict. A card that renders may keep its
+    -- marker, since a renderer change and a card can land in either order;
+    -- `parun oracle` syncs them. A listed card's rendered abilities go
+    -- unchecked; see #5488.
     Spec.it s "each card that does not render is listed and each marker names a pool card" $ do
       let root = Registry.rootIn dataRoot
       markers <- Directory.listDirectory (root <> "/../oracle-unrendered")

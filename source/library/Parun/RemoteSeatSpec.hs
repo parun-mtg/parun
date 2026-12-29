@@ -975,19 +975,16 @@ onOneScreen s registry = do
 handedOver :: Set.Set PlayerId.PlayerId -> [Request.Request] -> [Request.Request]
 handedOver yours requests = fmap snd (filter (\(before, request) -> Question.Web.handsOver yours (Just before) (Question.seat (Request.question request))) (zip (fmap (Question.seat . Request.question) requests) (drop 1 requests)))
 
--- Every page and the channels between them: the lines the host has yet to
--- read from each guest, the seat of each request each page (Nothing for the
--- host's, a guest's seat for its own) answered and whose view it carried,
--- and the end each guest was told; how many more lines each guest's channel
--- carries before it drops once, how many times a guest rejoined, and each
--- match-up and seat a guest was sent again; the seat each guest was last
--- told decides (Link.telling), everything each was told, latest first, and
--- every prompt's seat, latest first; each decision's seat and board as each
--- guest's seat sees it, and each level's, Nothing at its own, latest first, a repeat dropped; and what each seat's page saw, a
--- guest's from what it was sent as it last rejoined, as a page reloaded
--- would (Link.MkStart), and what the host saw it sent each guest
--- (Link.seeing); and each change of who plays a seat each guest was told,
--- in order.
+-- Every page and the channels between them. The lists are latest first.
+--
+-- `inbox` is what the host has yet to read from each guest. `asked` is the seat
+-- of each request a page answered and whose view it carried, under Nothing for
+-- the host's page. `dropping` is how many more lines a guest's channel carries
+-- before it drops once. `sentAgain` is each match-up and seat a guest was sent
+-- again. `owed` is each decision's seat and board as each guest's seat sees it,
+-- and each level's, Nothing at its own, a repeat dropped. `pageSeen` is what
+-- each seat's page saw, a guest's only since it last rejoined, as a page
+-- reloaded would; `hostSeen` is what the host saw it sent.
 data Wire = MkWire
   { inbox :: Map.Map PlayerId.PlayerId [Text.Text],
     asked :: Map.Map (Maybe PlayerId.PlayerId) [(PlayerId.PlayerId, Maybe PlayerId.PlayerId)],
@@ -1118,17 +1115,14 @@ threeSeats :: Natural.Natural -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck
 threeSeats n matchup = cut n (matchup <> pure (S.carol, snd (NonEmpty.head matchup)))
 
 -- A game whose seats change hands, as the host's page keeps it
--- (Parun.Browser.Hotseat.game): the steps kept to make again, and all made;
--- who plays each seat; the host's side of what it sends; the links whose
--- channel is down; what each link was sent, in order, and each card in a
--- hand or a library its seat does not see whose id was in a line sent it,
--- or that it does; the game as it stood when someone new came, by link; what
--- each guest's seat has seen; the seat
--- and kind of each prompt a seat answers, by how many steps were made
--- before it, and of each the host's page is asked; the time and the clocks; the seats asked concession questions
--- just before the prompt pending (Command.concessionRun); the seat that
--- conceded; the hands seats are yet to change to; and what is yet to be done at
--- the host's Table screen.
+-- (Parun.Browser.Hotseat.game).
+--
+-- `toMake` is the steps kept to make again. `unseenSent` is each card in a hand
+-- or a library whose id was in a line sent to a link whose seat does not see
+-- it, `ownSent` one whose seat does. `joinedAt` is the game as it stood when
+-- someone new came, by link. `prompts` and `pageAsked` are keyed by how many
+-- steps were made before the prompt. `concessions` is the seats asked
+-- concession questions just before the prompt pending (Command.concessionRun).
 data Table = MkTable
   { toMake :: [Link.Step],
     made :: [(Link.Step, Link.Banks)],

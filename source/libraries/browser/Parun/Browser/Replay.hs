@@ -82,19 +82,19 @@ data Exit
     MkPlayOn Natural.Type.Natural PlayerId.PlayerId
 
 -- | The scenario at a position as a seat sees it (the player's of a game
--- finished here, `played`, else the first), replayed afresh at each
--- position the page goes to, each told to `moved`, until the page leaves
--- it, stepping on by itself while played, until the end; a game finished
--- here names each seat by who played it (History.seatNames) and by its
--- name (History.naming), and says how it ended at the end; a scenario names each by its number, and its lines
--- name each as the table does (Web.Replay.tableNames). The state at each
+-- finished here, `played`, else the first), replayed afresh at each position
+-- the page goes to, each told to `moved`, until the page leaves it, stepping on
+-- by itself while played, until the end; a game finished here names each seat
+-- by who played it (History.seatNames) and by its name (History.naming), and
+-- says how it ended at the end; a scenario names each by its number, and its
+-- lines name each as the table does (Web.Replay.tableNames). The state at each
 -- position a turn begins is kept once reached, and the log each seat read
 -- through it once read, for the log of every later position
--- (Web.Replay.earlier); so is what each run keeps for the next to resume
--- from (Scenario.replay). A puzzle's (`solution`) is not played on from.
--- While no tap waits, the runs go on ahead a few positions at a time, so a
--- later position is kept before it is asked for; a step's taps
--- queued while the engine works add up to one move.
+-- (Web.Replay.earlier); so is what each run keeps for the next to resume from
+-- (Scenario.replay). A puzzle's (`solution`) is not played on from. While no
+-- tap waits, the runs go on ahead a few positions at a time, so a later
+-- position is kept before it is asked for; a step's taps queued while the
+-- engine works add up to one move.
 viewer :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (Natural.Type.Natural -> IO ()) -> Registry.Registry Identity.Identity -> Text.Text -> Maybe History.Game -> Bool -> Scenario.Type.Scenario -> Natural.Type.Natural -> IO Exit
 viewer page moved registry name played solution scenario given = do
   kept <- IORef.newIORef Map.empty

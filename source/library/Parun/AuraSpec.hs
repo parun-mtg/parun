@@ -6,23 +6,14 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Stack's Aura branch and Parun.Engine.Resolve.targetsAllIllegal -- a
--- resolving Aura spell either fizzles (CR 608.2b) or enters the battlefield
--- already attached to its target (CR 303.4) -- together with the rest of the
--- attachment substrate that shares Object.attachedTo: Parun.Engine.Resolve's Attach
--- opcode over Parun.Engine.Attach (CR 701.3) and Parun.Engine.Sba's three attachment
--- state-based actions (CR 704.5m, 704.5n, 704.5p). Resolution is not the only door
--- onto the battlefield: CR 303.4f's Aura entering from anywhere else has its host
--- chosen inside Parun.Engine.Event.Core.changeZoneAttaching, which data/scenarios/aura's Replenish scenarios prove,
--- and a search whose destination NAMES the host seeds that same funnel instead,
--- which data/scenarios/aura's Sovereigns of Lost Alara scenario proves.
--- Rule 701.3's OTHER caller, CR 303.4k's attachment as an Aura is turned face up,
--- is Parun.FaceDownSpec's: CR 708.11 puts it inside the turning-over rather than in
--- a resolution.
+-- Covers Aura spells resolving (CR 608.2b, 303.4) and the attachment substrate:
+-- Parun.Engine.Attach (CR 701.3) and Parun.Engine.Sba's attachment state-based
+-- actions (CR 704.5m, 704.5n, 704.5p). CR 303.4f's Aura entering from anywhere
+-- else is data/scenarios/aura's; CR 303.4k's Aura turned face up is
+-- Parun.FaceDownSpec's.
 --
 -- Also Parun.Engine.Replacement's CR 614.1c as-enters basic-land-type choice,
--- since the pool's one producer of it is an Aura (Convincing Mirage) and
--- proving it needs a real cast through this file's machinery.
+-- whose producer is an Aura (Convincing Mirage).
 module Parun.AuraSpec where
 
 import Control.Monad ((<=<))
@@ -135,15 +126,12 @@ equipmentSpec s registry = Spec.describe s "Equipment" $ do
     Spec.assertEqWith s "unequipped, the Piker is 2/1" (Projection.powerOf creature gs) (Just 2)
     Spec.assertEqWith s "equipped, it is 4/1" (Projection.powerOf creature attached) (Just 4)
     Spec.assertEqWith s "toughness is untouched by +2/+0" (Projection.toughnessOf creature attached) (Just 1)
-  -- CR 608.2h / 113.7a: Bewitching Leechcraft ({1}{U} Aura, "When this Aura
-  -- enters, tap enchanted creature.", Scryfall 2026-10-13) destroyed in response
-  -- to its own enters trigger. The trigger still taps the creature the Aura
-  -- enchanted as it left (Parun.Types.LastKnown.host). Bob's second Piker is the
-  -- bystander: it stays untapped, and while the trigger waits it is no longer
-  -- interchangeable with the enchanted one (Parun.Engine.Interchangeable's
-  -- namedByAnother), since only one of them is about to be tapped. A third
-  -- Piker the Aura never touched is the control leg, alike with the bystander.
-  -- The gameplay case is data/scenarios/aura's Leechcraft scenario.
+  -- CR 608.2h / 113.7a: the Leechcraft is destroyed in response to its own
+  -- enters trigger, which still taps the creature it enchanted as it left
+  -- (Parun.Types.LastKnown.host). Bob's second Piker is not interchangeable
+  -- with that one while the trigger waits (Parun.Engine.Interchangeable's
+  -- namedByAnother); a third Piker the Aura never touched is the control. The
+  -- gameplay case is data/scenarios/aura's Leechcraft scenario.
   Spec.it s "CR 608.2h a departed Aura's enters trigger still names the creature it enchanted" $ do
     island <- S.printingOf s registry "Island"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -192,15 +180,12 @@ equipmentSpec s registry = Spec.describe s "Equipment" $ do
     Spec.assertBool s (Set.member equip (GameState.battlefield after)) "the Equipment survives"
     Spec.assertEqWith s "and is unattached" (fmap Object.attachedTo (Game.lookupObject equip after)) (Just Nothing)
 
--- alice's board for the fortify cases: Dryad Arbor (a land that is also a
--- creature), Tower of the Magistrate, Darksteel Garrison, and four Forests to
--- pay with. Sorcery-speed timing is set here rather than left to
--- Setup.emptyGame's untap step, because CR 702.67a's "activate only as a
--- sorcery" is a real gate (CR 307.5).
+-- alice's board for the fortify cases, with four Forests to pay with. The
+-- timing is set by hand because CR 702.67a's "activate only as a sorcery" is a
+-- real gate (CR 307.5).
 --
--- The Arbor is left UNTAPPED and is never tapped by any case below: Darksteel
--- Garrison's own "whenever fortified land becomes tapped" trigger would
--- otherwise fire and put a second object on the stack.
+-- Never tap the Arbor: Darksteel Garrison's "becomes tapped" trigger would put
+-- a second object on the stack.
 fortifyBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 fortifyBoard s registry = do
   forest <- S.printingOf s registry "Forest"
@@ -230,34 +215,16 @@ fortifyBoard s registry = do
 protectionFromArtifacts :: Keyword.Keyword
 protectionFromArtifacts = Keyword.Protection Protection.MkProtection {Protection.quality = Filter.Type.HasCardType CardType.Artifact, Protection.spares = Nothing}
 
--- CR 301.6 / 702.67: Fortifications, the Equipment group above one card type
--- over -- a Fortification attaches to a LAND, and CR 301.6 says the two are
--- otherwise the same rule ("rules 301.5a-f apply to Fortifications in relation
--- to lands just as they apply to Equipment in relation to creatures").
---
--- Darksteel Garrison ({2} Artifact -- Fortification, "Fortified land has
--- indestructible." / "Whenever fortified land becomes tapped, target creature
--- gets +1/+1 until end of turn." / "Fortify {3}", checked against Scryfall on
--- 2026-08-27) is the producer, and Dryad Arbor the host: rule 301.6 wants a
--- land, and CR 702.16d's clause below wants that land to be able to gain
--- protection, which no grant in the pool offers anything but a creature: Tower
--- of the Magistrate targets one, and Synthetic Emblem Forge's emblem and
--- Synthetic Grave Bulwark's graveyard ability both name creatures you control.
---
--- Tower of the Magistrate ("{T}: Add {C}." / "{1}, {T}: Target creature gains
--- protection from artifacts until end of turn.", same fetch) is the grant. The
--- Garrison is a colorless artifact, so "artifacts" is the one quality of it a
--- printed card can name.
+-- CR 301.6 / 702.67: Fortifications. Dryad Arbor is the host because CR 702.16d
+-- needs a land that can gain protection, and the pool's grants reach only
+-- creatures. Tower of the Magistrate is the grant: the Garrison is a colorless
+-- artifact, so "artifacts" is the one quality of it a printed card can name.
 fortificationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fortificationSpec s registry = Spec.describe s "Fortification" $ do
-  -- CR 702.16b, and NOT rule 702.16d's first sentence, which is why the
-  -- state-based case above is the one that proves this unit: a Fortification is
-  -- the source of its own fortify ability, so a land already protected from
-  -- artifacts is out of rule 702.67a's offered set on the TARGETING rule before
-  -- rule 702.16d's "can't be fortified" is reached. The two readings agree here
-  -- and attachRestrictionSpec's header says why nothing in this pool separates
-  -- them. Same board and same two activations as the case above, in the other
-  -- order.
+  -- CR 702.16b, not rule 702.16d's first sentence: a Fortification is the
+  -- source of its own fortify ability, so a protected land is refused as a
+  -- TARGET before "can't be fortified" is reached. The two readings agree here
+  -- (attachRestrictionSpec's header).
   Spec.it s "CR 702.16b a land with protection from artifacts is not offered to the fortify ability" $ do
     (arborId, towerId, garrisonId, gs) <- fortifyBoard s registry
     case (Projection.abilitiesOf garrisonId gs, Projection.abilitiesOf towerId gs) of
@@ -320,28 +287,16 @@ enchantPlayerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> 
 enchantPlayerSpec s registry = Spec.describe s "EnchantPlayer" $ do
   -- SYNTHETIC. "Synthetic Puppeteer's Yoke" {3}{U}{U} Enchantment - Aura:
   -- "Enchant player. You control all permanents enchanted player controls." The
-  -- control-granting twin of Curse of Death's Hold, and the only shape that
-  -- reaches Affected.AttachedPlayerControls through the CR 613.1b layer-2 fold
-  -- rather than through a later layer.
+  -- only shape that reaches Affected.AttachedPlayerControls through the CR
+  -- 613.1b layer-2 fold; nothing printed hands control over through the
+  -- enchanted player (Scryfall, 2026-09-08).
   --
-  -- Scryfall with a User-Agent, 2026-09-08: o:"you control all permanents",
-  -- o:"permanents enchanted player controls" and o:"controls all permanents"
-  -- match nothing at all, and the eight hits for o:"enchanted player controls"
-  -- -o:"gain control" -t:instant -t:sorcery are every one of them
-  -- characteristic-modifying or triggered -- Curse of Death's Hold, Curse of
-  -- Conformity, Overwhelming Splendor, Trespasser's Curse and the rest. Nothing
-  -- printed hands control over through the enchanted player. Curse of Death's
-  -- Hold would refute this the moment its text said "you control" instead of
-  -- "get -1/-1".
+  -- Two card types, so a creature-only filter fails. CR 302.6: the Piker
+  -- settles under bob first, so only alice's own untap step lets her attack
+  -- with it.
   --
-  -- Gameplay-level, and over two card types: bob's Piker moves and so does his
-  -- Forest, which is what "all permanents" says and a creature-only filter could
-  -- not show. CR 302.6: the Piker settles under bob first, so only alice's own
-  -- untap step lets her attack with it.
-  --
-  -- THREE SEATS, because the set is "enchanted player controls" and a two-player
-  -- board collapses that onto "not the Aura's controller": carol's own Piker is
-  -- what a set that dropped the controller conjunct would sweep up too.
+  -- THREE SEATS: carol's Piker is what a set that dropped the controller
+  -- conjunct would sweep up too.
   Spec.it s "CR 613.1b/303.4m a static grant reached through the enchanted player hands over every permanent they control" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     forest <- S.printingOf s registry "Forest"
@@ -373,17 +328,13 @@ enchantPlayerSpec s registry = Spec.describe s "EnchantPlayer" $ do
         stolen = S.giveControl creature S.bob (S.attachTo aura (Recipient.ToPlayer S.bob) withAura)
     Spec.assertEqWith s "alice controls carol's Piker" (Projection.controllerOf creature stolen) (Just S.alice)
 
--- Crime // Punishment: "Put target creature or enchantment card from an
--- opponent's graveyard onto the battlefield under your control." / "Destroy each
--- artifact, creature, and enchantment with mana value X." CR 303.4f's Aura
--- entering under a player who does not own it: alice takes bob's Archnemesis
--- ("Enchant opponent"), so CR 109.5's "you" on its enchant ability and CR
--- 702.16k's "Auras that player controls" are both alice, never bob, its owner.
+-- CR 303.4f's Aura entering under a player who does not own it: alice takes
+-- bob's Archnemesis ("Enchant opponent") with Crime, so CR 109.5's "you" and CR
+-- 702.16k's "that player controls" are both alice, never bob, its owner.
 --
--- A PAIR differing in bob's Absolute Virtue alone. Without it, bob is alice's
--- one opponent and the Aura enchants him; with it, he has protection from her,
--- so nothing is legal and CR 303.4g leaves the card where it was. Judged as
--- bob's, the Aura would go onto alice in both, and CR 704.5m would bury it.
+-- A PAIR differing in bob's Absolute Virtue alone: without it the Aura enchants
+-- bob, with it nothing is legal and CR 303.4g leaves the card where it was.
+-- Judged as bob's, the Aura would go onto alice in both.
 crimeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 crimeSpec s registry =
   let crime = CardName.MkCardName (Text.pack "Crime")
@@ -440,15 +391,12 @@ spec s registry = Spec.describe s "Parun.Engine.Aura" $ do
   groupAttachSpec s registry
   auraSwapSpec s registry
 
--- The battlefield permanents attached to `host`. How a test finds the Aura a
--- resolved Aura SPELL entered as: CR 400.7 mints a fresh id for the battlefield
--- incarnation, so the spell's own id names nothing afterwards.
+-- The battlefield permanents attached to `host`: how a test finds a resolved
+-- Aura spell, whose own id names nothing afterwards (CR 400.7).
 --
--- Compared through Recipient.objectOf rather than against a fixed tag, because
--- the tag is the enchant slot's, not the host's: a Pool.Creatures slot stores
--- ToCreature and Convincing Mirage's Pool.Permanents slot stores ToObject. This
--- read only wants to know WHICH object is named, which is exactly the question
--- Affected.Attached asks (Parun.Engine.Projection.affects).
+-- Compared through Recipient.objectOf because the stored tag is the enchant
+-- slot's, not the host's: a Pool.Creatures slot stores ToCreature, a
+-- Pool.Permanents slot ToObject.
 attachedTo :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 attachedTo host gs =
   filter
@@ -480,17 +428,11 @@ aimAtOffered oid p = case p of
 -- attached to a creature to another creature".
 reattachSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 reattachSpec s registry = Spec.describe s "Reattach" $ do
-  -- CR 303.4b through the target slot: "target Aura ATTACHED TO A CREATURE"
-  -- is Pool.Permanents narrowed by `And [HasSubtype Aura, AttachedTo (HasCardType
-  -- Creature)]`, so the narrowing has to do real work. The same Aura is offered when it
-  -- sits on the Piker and withheld when it sits on a Mountain -- nothing
-  -- about the Aura itself differs between the two boards, which is what makes
-  -- the pair discriminating.
+  -- CR 303.4b through the target slot: the same Aura is offered on the Piker
+  -- and withheld on a Mountain, so AttachedTo's narrowing does the work.
   --
-  -- An Aura on a noncreature permanent is hand-built here, as the CR 704.5p
-  -- land case above hand-builds its attachment: CR 704.5m would bury such an
-  -- Aura on the next state-based-action pass, so no sequence of card plays
-  -- leaves one standing for a player to look at.
+  -- The Aura on a noncreature permanent is hand-built: CR 704.5m would bury it
+  -- on the next state-based-action pass.
   Spec.it s "CR 303.4b Crown of the Ages offers an Aura on a creature and not one on a land" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -510,15 +452,12 @@ reattachSpec s registry = Spec.describe s "Reattach" $ do
     -- Not vacuous for a second reason: the slot rejects the Crown itself on
     -- the very board where it accepts the Aura.
     Spec.assertEqWith s "and the Crown is never a candidate" (admits crownObj onCreature) (Just False)
-  -- CR 303.4j: "If an effect attempts to attach an Aura on the battlefield to
-  -- an object or player it can't legally enchant, the Aura doesn't move." A
-  -- FAILURE MODE, not a fizzle: the ability resolved, and the only thing that
-  -- did not happen is the move.
+  -- CR 303.4j: a FAILURE MODE, not a fizzle -- the ability resolved and only
+  -- the move did not happen.
   --
-  -- The case where the destination is not a CREATURE at all, which no card in
-  -- the pool reaches. A destination chosen on resolution is only ever one the
-  -- Aura may enchant (CR 608.2d), so the destination is a slot's, driven
-  -- directly the way the Effect.Attach cases in the Equipment group above are.
+  -- No card in the pool reaches a destination that is not a creature: one
+  -- chosen on resolution is only ever one the Aura may enchant (CR 608.2d). So
+  -- the destination is a slot's, driven directly.
   Spec.it s "CR 303.4j attaching an Aura to something it cannot enchant leaves it where it was" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -551,31 +490,21 @@ reattachSpec s registry = Spec.describe s "Reattach" $ do
     -- state-based actions then punish -- it is still on a legal host.
     Spec.assertBool s (Set.member aura (GameState.battlefield settled)) "and the Aura is not buried afterwards"
 
--- CR 303.4e's half of the CR 701.3 Attach work: an effect that changes the AURA's
--- own controller and moves it in one resolution. Aura Graft is the proving card --
--- "Gain control of target Aura that's attached to a permanent. Attach it to
--- another permanent it can enchant" -- and each of its three clauses is a
--- different thing from Crown of the Ages' above.
+-- CR 303.4e: an effect that changes the AURA's own controller and moves it in
+-- one resolution (Aura Graft).
 --
--- "target Aura THAT'S ATTACHED TO A PERMANENT" is wider than the Crown's "attached
--- to a creature" and narrower than "attached to anything": CR 303.4 attaches an
--- Aura to "an object or player", so an enchant-player Aura is out.
---
--- "another permanent IT CAN ENCHANT" is a destination restriction the card states
--- in its own text, and it asks about the SUBJECT's enchant ability rather than
--- about the candidate -- Filter.CanHostSubject. Not the same thing as CR 303.4j,
--- which is the backstop for a destination nobody chooses on resolution.
+-- "attached to a permanent" excludes an enchant-player Aura (CR 303.4).
+-- "another permanent IT CAN ENCHANT" is Filter.CanHostSubject, a restriction on
+-- the choice, unlike CR 303.4j's backstop for a destination nobody chooses on
+-- resolution.
 auraGraftSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraGraftSpec s registry = Spec.describe s "AuraGraft" $ do
-  -- The window CR 704.3 leaves open between a host leaving and the pass that
-  -- buries the Aura (CR 704.5m): the attachment is still recorded, and it
-  -- still names an object, but that object is no longer on the battlefield --
-  -- and CR 110.1 makes only a battlefield object a permanent. So "attached to
-  -- a permanent" is False, and the atom has to read the battlefield rather
-  -- than stopping at the stored recipient.
+  -- Between a host leaving and the pass that buries the Aura (CR 704.5m), the
+  -- recorded attachment names an object no longer on the battlefield, which CR
+  -- 110.1 says is no permanent. So the atom has to read the battlefield rather
+  -- than stop at the stored recipient.
   --
-  -- Not reachable while a player holds priority, because CR 704.3 runs the
-  -- pass first -- which is exactly why the state has to be built by hand here.
+  -- Hand-built, since CR 704.3 runs the pass before a player gets priority.
   Spec.it s "CR 110.1 an Aura whose host has left the battlefield is not attached to a permanent" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     unholyStrength <- S.printingOf s registry "Unholy Strength"
@@ -675,14 +604,12 @@ auraSpec s registry = Spec.describe s "Aura" $ do
     Spec.assertBool s (Combat.canAttack S.bob creature (onTurnOf S.bob withoutForest)) "with no Forest of alice's, bob keeps his Piker"
     Spec.assertBool s (Combat.canAttack S.bob creature (onTurnOf S.bob confiscated)) "once bob confiscates alice's Forest, bob has his Piker back"
   -- CR 302.6 across turns (#62): control from an Aura is INDEFINITE, so alice
-  -- still holds the creature when her own untap step arrives. Engine.settleAll
-  -- iterates Projection.controls, so it settles for the controller, and the
-  -- creature can attack. Act of Treason could never test this -- its control ends
-  -- at cleanup (CR 514.2), long before the thief's untap step.
+  -- still holds the creature at her own untap step, where Engine.settleAll must
+  -- settle it for its controller. Act of Treason cannot test this: its control
+  -- ends at cleanup (CR 514.2).
   --
-  -- The whole span, with nothing forced: the Piker settles under bob, the
-  -- steal makes it sick again for alice, and only HER untap step settles it
-  -- for her. The middle assertion is what #198 got wrong.
+  -- Nothing is forced. The middle assertion, that the steal makes the Piker
+  -- sick again for alice, is what #198 got wrong.
   Spec.it s "CR 302.6 (#62): a creature held under indefinite control settles at the thief's untap step" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     controlMagic <- S.printingOf s registry "Control Magic"
@@ -696,41 +623,24 @@ auraSpec s registry = Spec.describe s "Aura" $ do
     Spec.assertBool s (not (Combat.canAttack S.alice creature stolen)) "the turn she steals it, it cannot attack"
     Spec.assertBool s (Combat.canAttack S.alice creature settled) "and it has settled under her control, so it can attack"
 
--- CR 303.4's last sentence -- "other effects can limit what a permanent can be
--- enchanted by" -- and CR 301.5's equivalent for an Equipment, which
--- Parun.Types.AttachRestriction carries and Parun.Engine.AttachRestriction reads.
--- Consecrate Land ("enchanted land ... can't be enchanted by other Auras") and
--- Goblin Brawler ("this creature can't be equipped") are the pool's two printings
--- of it, and between them they reach both places the answer is asked: CR 701.3a's
--- move and destination offer (Parun.Engine.Attach.attachmentFor) and CR
--- 704.5m/303.4c's re-check (Parun.Engine.Sba.fallsOff).
+-- CR 303.4's last sentence and CR 301.5's equivalent for an Equipment
+-- (Parun.Engine.AttachRestriction). Consecrate Land and Goblin Brawler between
+-- them reach both places the answer is asked: the move
+-- (Parun.Engine.Attach.attachmentFor, CR 701.3a) and the state-based re-check
+-- (Parun.Engine.Sba.fallsOff, CR 704.5m/303.4c).
 --
--- TARGETING is deliberately absent, and both cards' Gatherer rulings say so --
--- Goblin Brawler's outright ("you can activate an equip ability that targets
--- Goblin Brawler, but the Equipment will fail to move onto it"). CR 702.5a gives
--- the enchant ability the targeting job and this restriction is not it; only
--- protection also forbids the targeting, in a clause of its own (CR 702.16b),
--- which Parun.Engine.Target.targetable answers.
+-- TARGETING is deliberately not restricted, as both cards' Gatherer rulings
+-- say; only protection forbids it, by CR 702.16b.
 --
--- Protection is also the pool's one MINTED producer of this restriction (CR
--- 702.16c, CR 702.16d), so its cases come from a keyword rather than from a
--- face; Parun.Engine.Sba.becomesUnattached's Equipment clause is proved by
--- data/scenarios/aura/'s "CR 702.16c/702.16d" Unstable Shapeshifter board, and
--- its Fortification clause is fortificationSpec's. What stays here is what a
--- scenario cannot build: a second White Ward (a placement refuses an Aura the
--- host is protected from) and a Nemesis whose choice follows the attachment.
+-- Protection also mints this restriction (CR 702.16c, 702.16d). What stays here
+-- is what a scenario cannot build: a second White Ward (a placement refuses an
+-- Aura the host is protected from) and a Nemesis whose choice follows the
+-- attachment.
 --
--- Rule 702.16d's ATTACH GATE is not proved here: on the equip and fortify road
--- the ability's source is the attaching permanent itself, so a black Equipment
--- aimed at a creature with protection from black -- or Darksteel Garrison aimed
--- at a land with protection from artifacts, which fortificationSpec above shows
--- -- is refused by CR 702.16b before rule 702.16d is reached and the two
--- readings agree. Separating them needs an attach whose SOURCE is neither the
--- mover nor the destination, which is Effect.AttachBound: data/scenarios/aura/'s
--- "CR 702.16b/702.16d whole cards" board targets a protected creature with an
--- enchantment's ability and then watches rule 702.16d refuse the artifact. The
--- state-based half below covers the same sentence from the other side, and
--- fortificationSpec's is its Fortification half.
+-- Rule 702.16d's ATTACH GATE is not proved here: an equip or fortify ability's
+-- source is the attaching permanent itself, so CR 702.16b refuses the target
+-- first. data/scenarios/aura/'s "CR 702.16b/702.16d whole cards" board proves
+-- it through Effect.AttachBound, whose source is a third object.
 attachRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
   -- CR 301.5b's last sentence, at the MOVE: "if an effect attempts to attach an
@@ -799,21 +709,17 @@ attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
         afterPaired = S.settleSba paired
     Spec.assertBool s (not (S.onBattlefield firstWard afterPaired) && not (S.onBattlefield secondWard afterPaired)) "CR 702.16n: each Ward's protection from white buries the other"
     Spec.assertBool s (S.onBattlefield firstWard afterAlone) "and a lone Ward stays on the creature it protects"
-  -- CR 702.16k's Aura sentence: "Such a permanent or player ... can't be
-  -- enchanted by Auras that player controls." True-Name Nemesis, whose quality is
-  -- Filter.OfChosenPlayer, baked to the player as its static ability grants it
-  -- (Parun.Engine.Keyword.withChoices) and read by
-  -- Parun.Engine.AttachRestriction.barredBy.
+  -- CR 702.16k's Aura sentence, by True-Name Nemesis's Filter.OfChosenPlayer
+  -- (Parun.Engine.Keyword.withChoices,
+  -- Parun.Engine.AttachRestriction.barredBy).
   --
-  -- THREE SEATS and a pair of boards differing only in WHOM the Nemesis chose.
-  -- alice's Pacifism is an ordinary white Aura with no quality of its own, so
-  -- nothing but who CONTROLS it can decide the case, and two seats would collapse
-  -- "the chosen player" onto alice.
+  -- THREE SEATS and a pair of boards differing only in WHOM the Nemesis chose:
+  -- only who CONTROLS the Pacifism can decide the case, and two seats would
+  -- collapse "the chosen player" onto alice.
   --
-  -- The choice ARRIVES AFTER the attachment, the road the case below already
-  -- takes: the attach gate would otherwise refuse the pairing and there would be
-  -- no standing Aura for CR 704.5m to bury. The stamp stands in for the entry
-  -- choice, whose own road is proved by Parun.DamageSpec's True-Name Nemesis group.
+  -- The choice ARRIVES AFTER the attachment, since the attach gate would
+  -- otherwise refuse the pairing. The stamp stands in for the entry choice,
+  -- which Parun.DamageSpec's True-Name Nemesis group proves.
   Spec.it s "CR 702.16k whole cards: a Nemesis that chose alice buries her Aura, and one that chose carol keeps it" $ do
     nemesis <- S.printingOf s registry "True-Name Nemesis"
     pacifism <- S.printingOf s registry "Pacifism"
@@ -844,34 +750,17 @@ aimRecipient recipient p = case p of
 handNames :: PlayerId.PlayerId -> GameState.GameState -> [CardName.CardName]
 handNames pid gs = Maybe.mapMaybe (fmap S.nameOf . flip Game.cardOf gs) (Game.zoneMembers Zone.Hand pid gs)
 
--- CR 702.103: bestow, a choice made while casting that changes what the spell
--- IS. Nyxborn Rollicker ({R} 1/1, "Bestow {1}{R}") is the producer, its other
--- clause a bare +1/+1.
+-- CR 702.103: bestow. ONE board and two answerers, so only the candidate CR
+-- 601.2b's announcement settles on differs. TWO creatures to enchant: a board
+-- with one cannot tell "the granted enchant slot was consulted" from "the host
+-- was hardcoded".
 --
--- ONE board and two answerers, so mana, seats, timing and stock cannot be the
--- difference, only which candidate CR 601.2b's announcement settles on. Both
--- costs are payable off the same four Mountains.
+-- CR 702.103d: Thalia, Guardian of Thraben (CR 601.2f, 118.9d) and Aether Storm
+-- (CR 601.3a) judge the Aura the spell becomes rather than the creature it
+-- prints.
 --
--- TWO creatures to enchant, so CR 601.2c's target choice is a real one -- a board
--- with one collapses it, and then nothing separates "the granted enchant slot was
--- consulted" from "the host was hardcoded".
---
--- CR 702.103d brings two more cards, and each is judged on the Aura the bestow
--- ability makes of the spell rather than on the creature it prints: Thalia,
--- Guardian of Thraben ("noncreature spells cost {1} more to cast", CR 601.2f and
--- CR 118.9d) and Aether Storm ({3}{U} Enchantment, "Creature spells can't be
--- cast", CR 601.3a). Aether Storm's second ability carries its printed "Any
--- player may activate this ability" (ActivatedAbility.activator); nothing in
--- these cases activates it, and Parun.ActivateSpec's "Any player may activate"
--- group is where an opponent does.
---
--- CR 702.103c's copy of a bestowed Aura spell is data/scenarios/copy's
--- (Lithoform Engine copying a bestowed Rollicker).
---
--- The LAST case is the one board shape the paragraph above does not describe: no
--- creature at all, and then one, because what it measures is whether CR 601.2c
--- leaves the bestow candidate on offer. Which host the choice falls on is not its
--- question -- the cases above own that -- so one creature is enough there.
+-- The LAST case has no creature and then one: it measures whether CR 601.2c
+-- leaves the bestow candidate on offer, not which host is chosen.
 bestowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 bestowSpec s registry = Spec.describe s "Bestow" $ do
   -- CR 702.103d through CR 601.3's search exception: the bestow candidate is
@@ -938,18 +827,13 @@ theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
 -- effect."
 licidSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 licidSpec s registry = Spec.describe s "Licid" $ do
-  -- The SCOPE of the removal, as a pair of boards differing in exactly one thing:
-  -- the NAME the removal carries. Gliding Licid's own resolution cannot show this
-  -- -- (Modification.LoseAllAbilities Nothing) in place of the named arm is observably
-  -- identical on that board, since the Licid's other printed ability is a static
-  -- one that CR 613.6 spares from a layer-6 strip (Projection.permanentParts'
-  -- `removed`) and the enchant the same sentence grants carries a later timestamp
-  -- than the removal, so CR 613.9's first Example lands it on top. So the arm's
-  -- narrowness is proved HERE instead, by a name that matches nothing.
+  -- The SCOPE of the removal: two boards differing only in the NAME the removal
+  -- carries. Gliding Licid's own resolution cannot show it, since
+  -- (Modification.LoseAllAbilities Nothing) is identical there: CR 613.6 spares
+  -- the Licid's other ability from a layer-6 strip, and the enchant the same
+  -- sentence grants has a later timestamp than the removal (CR 613.9).
   --
-  -- Gameplay level on both boards: whether alice may activate the ability at all,
-  -- with the mana to pay for it either way, so a negative cannot pass for being
-  -- broke (CR 602.2).
+  -- alice can pay on both boards, so a negative cannot pass for being broke.
   Spec.it s "CR 613.1f the removal reads the NAME: one that matches nothing removes nothing" $ do
     island <- S.printingOf s registry "Island"
     licid <- S.printingOf s registry "Gliding Licid"
@@ -1022,30 +906,17 @@ announcingOneAt oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> S.preferring ((==) (Just oid) . Recipient.objectOf) sets
   _ -> S.identityAnswer p
 
--- Preston Garvey, Minuteman {2}{R}{G}{W} Legendary Creature -- Human Soldier 4/4:
--- "At the beginning of combat on your turn, create a green Aura enchantment token
--- named Settlement attached to up to one target land you control. It has enchant
--- land and 'Enchanted land has \"{T}: Add one mana of any color.\"' / Whenever
--- Preston Garvey attacks, untap each enchanted permanent you control." (Oracle
--- text checked 2026-09-16.)
+-- CR 303.4i by Preston Garvey, Minuteman, whose "up to one target land" lets a
+-- seat announce none, leaving EntryRiders.attachedTo undefined: "If the Aura is
+-- a token, it isn't created."
 --
--- The pool's producer of CR 303.4i: an effect that NAMES what the Aura it puts
--- onto the battlefield arrives attached to (EntryRiders.attachedTo), which is
--- what makes the rule's "an object ... that is undefined" reachable -- the slot
--- is "up to one target", so a seat may announce none. CR 303.4i's last sentence
--- and CR 303.4g's are the same sentence, and this is the board that reaches it:
--- "If the Aura is a token, it isn't created."
+-- TWO LANDS, so an attachment by CR 303.4f's entry choice and one by the
+-- effect's own target land in different places.
 --
--- TWO LANDS, so the attachment is a real choice: with one land, a token attached
--- by CR 303.4f's entry choice and one attached by the effect's own target would
--- land in the same place and no assertion could part them.
---
--- READ BEFORE THE STATE-BASED ACTIONS, which is the whole of what makes the
--- negative case discriminate: an Aura token created unattached would be buried by
--- CR 704.5m and cease to exist by CR 111.7 on the very next check, so a board read
--- after that pass cannot tell "never created" from "created and buried". So the
--- trigger is resolved with Stack.resolveTop alone and the tokens counted there;
--- the settled board is read afterwards, where the attached token must still stand.
+-- READ BEFORE THE STATE-BASED ACTIONS: an Aura token created unattached would
+-- be buried by CR 704.5m and cease to exist by CR 111.7 on the next check, so a
+-- later read cannot tell "never created" from "created and buried". The trigger
+-- is therefore resolved with Stack.resolveTop alone.
 auraTokenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraTokenSpec s registry =
   let combatStep = Phase.Combat CombatStep.BeginningOfCombat
@@ -1096,18 +967,10 @@ auraTokenSpec s registry =
               Spec.assertBool s (Set.member token (GameState.battlefield settled)) "CR 704.5m: legally attached, so the token survives the state-based actions"
             other -> Spec.assertFailure s ("expected exactly one Aura token, got " <> show (Foldable.length other))
 
--- Animate Dead {1}{B} Enchantment -- Aura -- "Enchant creature card in a
--- graveyard / When this Aura enters, if it's on the battlefield, it loses
--- 'enchant creature card in a graveyard' and gains 'enchant creature put onto the
--- battlefield with this Aura.' Return enchanted creature card to the battlefield
--- under your control and attach this Aura to it. When this Aura leaves the
--- battlefield, that creature's controller sacrifices it. / Enchanted creature
--- gets -1/-0." (Oracle text checked against api.scryfall.com, 2026-09-25.)
---
--- Bob's Goblin Piker (2/1) is the target, so "under your control" and the
--- owner's graveyard it is sacrificed into are two different players. Between
--- the Aura entering and its trigger resolving it enchants a graveyard card,
--- which CR 303.4c / 704.5m must not bury: settleSba runs in that window.
+-- Animate Dead. Bob's Goblin Piker is the target, so "under your control" and
+-- the owner's graveyard it is sacrificed into are two different players.
+-- Between the Aura entering and its trigger resolving it enchants a graveyard
+-- card, which CR 303.4c / 704.5m must not bury: settleSba runs in that window.
 animateDeadSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
   let setUp = do
@@ -1144,26 +1007,17 @@ animateDeadSpec s registry = Spec.describe s "Animate Dead" $ do
       ([], 1)
 
 -- Effect.AttachAll: every permanent an ObjectRef names moves to ONE destination
--- chosen as the effect resolves (CR 701.3a). Oracle text re-fetched from
--- Scryfall 2026-09-27 for all five cards.
+-- chosen as the effect resolves (CR 701.3a). Glamer Spinners' 2008-05-01
+-- rulings say the receiver must be able to be enchanted by ALL the Auras.
 --
--- Glamer Spinners {4}{W/U} 2/4: "When this creature enters, attach all Auras
--- enchanting target permanent to another permanent with the same controller."
--- Its 2008-05-01 rulings: the receiver "can't be the targeted permanent, it must
--- have the same controller as the targeted permanent, and it must be able to be
--- enchanted by all the Auras ... If you can't choose a permanent that meets all
--- those criteria, the Auras won't move."
---
--- THE BOARD, in ObjectId order, since the offer is ascending and the answerer
--- takes it by index. Alice's Goblin Piker first: an unfilled
--- Filter.Context.slotControllers makes Filter.ControllerRelatesToBound vacuously
--- TRUE and would offer it. Bob's Island next, which no Aura here can enchant.
--- Then bob's Apostle of Purifying Light, protection from black (CR 702.16c): it
--- could host Pacifism but not Unholy Strength, so a per-Aura reading of the
--- ruling offers it and the "all" reading does not. Then the target, bob's
--- Foriysian Brigade ("another"). Only then bob's Hill Giant and Berserkers of
--- Blood Ridge, the two receivers the ruling admits -- two, so the choice is
--- really asked.
+-- THE BOARD, in ObjectId order, since the answerer takes the ascending offer by
+-- index. Alice's Goblin Piker first: an unfilled Filter.Context.slotControllers
+-- makes Filter.ControllerRelatesToBound vacuously TRUE and would offer it. Then
+-- bob's Island, which no Aura here can enchant, and his Apostle of Purifying
+-- Light, whose protection from black (CR 702.16c) admits Pacifism but not
+-- Unholy Strength, so a per-Aura reading offers it. Then the target, bob's
+-- Foriysian Brigade ("another"). Last the two legal receivers, two so that the
+-- choice is really asked.
 groupAttachSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 groupAttachSpec s registry =
   let -- Targets FILTERED out of the offer, never built; the destination by INDEX.
@@ -1232,15 +1086,12 @@ groupAttachSpec s registry =
           Spec.assertEqWith s "the Apostle took nothing" (S.powerToughnessOf warded after) (Just (2, 1))
           Spec.assertEqWith s "and the trigger did resolve" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
 
--- CR 702.65 / 701.12d: aura swap. Arcanum Wings {1}{U} Enchantment -- Aura,
--- "Enchant creature" / "Enchanted creature has flying." / "Aura swap {2}{U}"
--- (Oracle checked against api.scryfall.com, 2026-09-30).
+-- CR 702.65 / 701.12d: aura swap, by Arcanum Wings.
 --
--- alice's Wings enchants the Goblin Piker, and Russet Wolves is a second
--- creature, so CR 303.4f's host question would be a real prompt were the
--- exchange to ask it; the answerer then names the Wolves. Her hand holds
--- Pacifism and Wild Growth (enchant land), so the hand choice is a real prompt
--- too. A test-local answerer, since no scenario move answers ChooseOptional or
+-- Russet Wolves is a second creature, so CR 303.4f's host question would be a
+-- real prompt were the exchange to ask it; the answerer then names the Wolves.
+-- alice's hand holds two Auras, so the hand choice is a real prompt too. A
+-- test-local answerer, since no scenario move answers ChooseOptional or
 -- ChooseCardInHand.
 auraSwapSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraSwapSpec s registry =
@@ -1319,19 +1170,13 @@ auraSwapSpec s registry =
               Spec.assertEqWith s "Pacifism enchants the Piker" (fmap (\x -> hostOf x after) (namedOnBattlefield "Pacifism" after)) [Just pikerId]
             Nothing -> Spec.assertFailure s "the Wings have not exactly one ability"
 
--- auraSwapSpec's text-change board. Synthetic Enchanted Evolution ({U}
--- Instant, "Change the text of target spell or permanent by replacing all
--- instances of one enchantment type with another. (This effect lasts
--- indefinitely.)") is Artificial Evolution's shape over CR 205.3h's enchantment
--- types: no printing changes one (Scryfall `o:"change the text"
--- include:extras`, 2026-10-06), and CR 612.2's word classes are examples. Four
--- Islands, the Piker wearing alice's Arcanum Wings, the Wolves, and Pacifism,
--- Wild Growth, the two named cards and the Evolution in her hand -- two of each
--- kind, so the hand choice is a real prompt either way. The Evolution resolves
--- onto the Wings with `swap`, state-based actions run, and the Wings' ability is
--- activated and resolved. Returns the Wings, the board the Evolution left, and,
--- when the Wings still have their one ability there, the Piker, the two Auras,
--- the two named cards, every ChooseCardInHand offer in order, and the board.
+-- auraSwapSpec's text-change board. Synthetic Enchanted Evolution is Artificial
+-- Evolution's shape over CR 205.3h's enchantment types: no printing changes one
+-- (Scryfall, 2026-10-06), and CR 612.2's word classes are examples. Her hand
+-- holds two cards of each kind, so the hand choice is a real prompt either way.
+-- Returns the Wings, the board the Evolution left, and, when the Wings still
+-- have their one ability there, the Piker, the two Auras, the two named cards,
+-- every ChooseCardInHand offer in order, and the board after the swap.
 textChangedSwap :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> (String, String) -> (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState, Maybe (ObjectId.ObjectId, (ObjectId.ObjectId, ObjectId.ObjectId), (ObjectId.ObjectId, ObjectId.ObjectId), [[ObjectId.ObjectId]], GameState.GameState))
 textChangedSwap s registry (firstName, secondName) (from, to) = do
   wings <- S.printingOf s registry "Arcanum Wings"

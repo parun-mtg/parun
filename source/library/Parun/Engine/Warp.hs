@@ -1,24 +1,12 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.185b's designation in the one voice the rest of the engine cannot
--- supply for itself: the stamp that makes an exiled card a WARPED one. Rule
--- 702.185b defines it by provenance -- "a warped card in exile is one that was
--- exiled by the delayed triggered ability created by a warp ability" -- so the
--- one route into this stamp is Effect.MakeWarped, which is the second effect of
--- that ability (Parun.Engine.Keyword.warpExile), and its arm sits in
--- Parun.Engine.Resolve and calls becomeWarped here.
+-- CR 702.185b: the stamp that makes an exiled card a WARPED one, defined by
+-- provenance, so the one route to it is Effect.MakeWarped, in warp's own
+-- delayed ability (Parun.Engine.Keyword.warpExile). CR 702.185a's permission is
+-- read off the stamp by Parun.Engine.Cast.permitsCastWarped.
 --
--- The rule's other half lives where every other casting question does. CR
--- 702.185a's permission -- "its owner may cast this card after the current turn
--- has ended for as long as it remains exiled" -- is read by
--- Parun.Engine.Cast.permitsCastWarped off the Object.warped stamp this module
--- writes, and priced by Parun.Engine.Cost.candidateCostsGiven's `_` arm, that
--- permission stating no cost of its own.
---
--- Parun.Engine.Plot is the same module one designation over and this one is
--- written to its shape. No event is recorded beside the stamp, where rule
--- 702.170a's route records GameEvent.Plotted: nothing triggers on a card
--- becoming warped, rule 702.185b stating a designation and no trigger condition.
+-- No event is recorded beside the stamp: nothing triggers on a card becoming
+-- warped.
 module Parun.Engine.Warp where
 
 import qualified Data.Map.Strict as Map
@@ -27,17 +15,10 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
--- CR 702.185b: what makes it a warped card, stamped with the turn the warp
--- ability's delayed trigger exiled it on -- which is what CR 702.185a's "after
--- the current turn has ended" is compared against.
---
--- Read AFTER the move, Parun.Engine.Plot.stamp's reading: nothing in a zone change
--- ends a turn, so the two numbers agree, and reading the board the stamp is
--- written to is what keeps them from drifting apart if one ever could.
---
--- Takes an ObjectId and nothing else, Parun.Engine.Plot's invariant: it never asks
--- which CARD is being warped, so the opcode's arm hands it CR 400.7's exiled
--- incarnation rather than the permanent that left the battlefield.
+-- CR 702.185b: stamp a card with the turn the warp ability's delayed trigger
+-- exiled it on, which CR 702.185a's "after the current turn has ended" is
+-- compared against. Takes CR 400.7's exiled incarnation, not the permanent that
+-- left the battlefield.
 becomeWarped :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 becomeWarped newId gs =
   gs

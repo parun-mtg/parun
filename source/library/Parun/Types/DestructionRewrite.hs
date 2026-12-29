@@ -27,22 +27,15 @@ data DestructionRewrite effect
     -- 701.19a). "As the result of an effect" is
     -- Parun.Engine.Replacement.admits', off Parun.Types.DestructionCause.
     RemoveShieldCounter
-  | -- | CR 702.89a: "if enchanted permanent would be destroyed, instead remove
-    -- all damage marked on it and destroy this Aura". Engine-minted from
-    -- Parun.Types.Keyword's UmbraArmor onto the AURA (Parun.Engine.Keyword's
-    -- mintedReplacementsFor), never authored.
+  | -- | CR 702.89a. Engine-minted from Parun.Types.Keyword's UmbraArmor onto
+    -- the AURA (Parun.Engine.Keyword's mintedReplacementsFor), never authored.
     --
-    -- The first arm that is not self-scoped: the two above replace their own
-    -- source's destruction, where this one replaces the destruction of whatever
-    -- its source is attached to. Parun.Engine.Replacement.scopes is where that
-    -- difference lives, so the Aura stays the row's source and CR 616.1's choice
-    -- between two umbra armors is a choice between two candidates.
+    -- Replaces the destruction of whatever its source is attached to
+    -- (Parun.Engine.Replacement.scopes), so the Aura stays the row's source and
+    -- CR 616.1's choice between two umbra armors is between two candidates.
     --
-    -- Does none of regeneration's other work (CR 701.19a): rule 702.89a removes
-    -- the damage and stops, so the permanent keeps its tap state and its place
-    -- in combat. It states no restriction on which destructions it reaches
-    -- either, so Parun.Engine.Replacement.admits refuses it neither cause nor an
-    -- unregeneratable destruction.
+    -- Unlike regeneration (CR 701.19a), the permanent keeps its tap state and
+    -- its place in combat, and an unregeneratable destruction is replaced too.
     UmbraArmor
   | -- | CR 614.1a / 701.69a: "remove all damage marked on it instead" (Pyramids),
     -- first removing every counter of the kind given (Dr. McCoy, Surly Surgeon).

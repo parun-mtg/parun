@@ -2983,20 +2983,18 @@ asking kind offer = (requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAc
 
 -- | Every kind of question the scenario corpus answers has a form of its own,
 -- none falling back to a reply typed as JSON or labelling an option in JSON,
--- and the engine takes what each form sends (untaken),
--- but Concede, which the hotseat answers itself: one case per kind
--- (PromptKind), replaying the kind's shortest scenario, as a rule the
--- cheapest, to the stops about its first answer to the kind (a stop counts
--- entries, not prompts, so a few either side); a kind no scenario answers
--- passes. One more case holds every kind the scenarios answer to the list, so
--- none escapes its case. The corpus scan runs once per process, shared by
--- every case here.
+-- and the engine takes what each form sends (untaken), but Concede, which the
+-- hotseat answers itself. One case per kind (PromptKind), replaying the kind's
+-- shortest scenario to the stops about its first answer to the kind (a stop
+-- counts entries, not prompts); a kind no scenario answers passes. One more
+-- case holds every kind the scenarios answer to the list. The corpus scan runs
+-- once per process.
 --
--- The per-kind cases never enumerate the card pool (CR 108.1's reference,
--- which CR 612.7's names and a random card read): a scenario that would gives
--- way to its kind's next shortest, and a kind all of whose scenarios would is
--- left to the last case, which replays it over the pool of the cards it names
--- ('namedPool'), so no case's budget pays the whole pool's parse.
+-- The per-kind cases never enumerate the card pool (CR 108.1's reference): a
+-- scenario that would gives way to its kind's next shortest, and a kind all of
+-- whose scenarios would is left to the last case, which replays it over the
+-- pool of the cards it names ('namedPool'), so no case's budget pays the whole
+-- pool's parse.
 corpusSpec :: (Stack.HasCallStack, MonadIO.MonadIO n) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 corpusSpec dataRoot s registry = Spec.describe s "WebQuestion" $ do
   let root = Load.rootIn dataRoot

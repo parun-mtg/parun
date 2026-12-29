@@ -4,16 +4,10 @@
 -- event, which is one one-shot effect with a duration rather than a pair of
 -- abilities.
 --
--- Two halves live here: the EVENT -- has the duration's specified event
--- happened? -- which the resolver's CR 610.3a/b and 610.4b/c gates and both
--- sweeps ask, and rule 610.3's SECOND ONE-SHOT EFFECT, for every watch in
--- GameState.movedUntil, written by Parun.Engine.Resolve's MoveToZone arm whatever
--- the duration. Rule 610.4's is Parun.Engine.Phasing.phaseInDue, over the
--- PhasedOut.Until rows the PhaseOut arm writes.
---
--- THE INVARIANT: the closed half. Nothing here reads which card or which effect
--- moved the object -- a MoveDuration is a classification the resolver hands over,
--- and the sweep sees only ids and zones.
+-- Two halves live here: the EVENT -- has it happened? -- and rule 610.3's
+-- SECOND ONE-SHOT EFFECT, for every watch in GameState.movedUntil. Rule 610.4's
+-- is Parun.Engine.Phasing.phaseInDue. Nothing here reads which card or which
+-- effect moved the object.
 module Parun.Engine.MoveDuration where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -55,16 +49,12 @@ import qualified Parun.Types.Zone as Zone
 -- | CR 610.3's specified event, as a question about the board: has this object
 -- left the battlefield?
 --
--- The object's own zone rather than membership of GameState.battlefield, and the
--- two differ for exactly one board: CR 702.26d says phasing changes no zone, so a
--- phased-out source has NOT left and the objects it moved stay where they are,
--- where the battlefield set excludes it (CR 702.26b).
+-- The object's own zone rather than membership of GameState.battlefield:
+-- phasing changes no zone (CR 702.26d), so a phased-out source has NOT left,
+-- though the battlefield set excludes it (CR 702.26b).
 --
--- An id GameState.objects no longer answers for HAS left: CR 400.7 deletes the
--- old incarnation and mints a new one at the destination, so a permanent that
--- left and came back is a different object and cannot re-arm a watch. That is
--- also what makes this exact for CR 610.3b, whose question is whether the event
--- has happened since the ability triggered.
+-- An id GameState.objects no longer answers for HAS left: a permanent that left
+-- and came back is a different object (CR 400.7) and cannot re-arm a watch.
 hasLeftTheBattlefield :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hasLeftTheBattlefield oid gs = case Game.lookupObject oid gs of
   Nothing -> True
@@ -83,23 +73,20 @@ watchedObject watched source legal = case watched of
     _ -> Nothing
 
 -- | CR 610.3a / 610.3b: has this duration's specified event already happened,
--- so the move it would make is declined? Asked by the resolver, of the
--- resolving object `resolving` and its `source`, `legal` slots and
--- `controller`, before it gathers anything to move.
+-- so the move it would make is declined? Asked by the resolver before it
+-- gathers anything to move.
 --
--- A crowning is an EVENT, so it is looked for in the log: a GameEvent.BecameMonarch
--- of an opponent of the controller, logged in or after the event group
--- TurnRegisters.stackedIn holds for the resolving object -- the first after it was
--- put on the stack, or for a triggered ability the first after its trigger
--- event. The log is this turn's, and no stack object outlives a turn. An
--- effect with no stack object behind it has nothing to have happened since.
+-- A crowning is an EVENT, so it is looked for in the log: a
+-- GameEvent.BecameMonarch of an opponent of the controller, logged in or after
+-- the event group TurnRegisters.stackedIn holds for the resolving object -- the
+-- first after it was put on the stack, or for a triggered ability the first
+-- after its trigger event. The log is this turn's, and no stack object outlives
+-- a turn.
 --
 -- data/scenarios/trigger/cr-610-3b-a-crowning-ahead-of-palace-jailers-exile-keeps-the-creature.json
--- is the proof: Jared Carthalion's trigger crowns bob ahead of Palace Jailer's
--- exile, and the creature stays. Its sibling
+-- is the proof, and its sibling
 -- cr-610-3b-a-crowning-while-palace-jailers-exile-waits-for-the-stack-keeps-the-creature.json
--- proves a crowning among the state-based actions before the exile reaches
--- the stack.
+-- that a crowning before the exile reaches the stack counts.
 hasHappened :: MoveDuration.Type.MoveDuration -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> Bool
 hasHappened duration resolving source legal controller gs = case duration of
   MoveDuration.Type.UntilLeavesTheBattlefield watched -> maybe True (\x -> hasLeftTheBattlefield x gs) (watchedObject watched source legal)
@@ -175,48 +162,38 @@ dueIn ending gs = case ending of
 -- Parun.Engine.Monarch.crown with the crowning's event group.
 --
 -- Runs after every action of a resolution (Resolve.Common.observeAction), since
--- a later instruction reads the board it leaves (CR 608.2c), after each part of a
--- cost paid outside one (Cost.payPart, CR 601.2h), and in the settle loop for
+-- a later instruction reads the board it leaves (CR 608.2c), after each part of
+-- a cost paid outside one (Cost.payPart, CR 601.2h), and in the settle loop for
 -- every other event. Austere Command's scenario
 -- cr-610-3-austere-command-destroys-the-creature-its-first-mode-returned-from-banishing-light
--- proves the first. What it is NOT is a triggered ability -- rule 610.3 gives
--- nobody a window to respond, and a return that used the stack could be
--- countered or removed -- see #2626.
+-- proves the first. NOT a triggered ability: nobody gets a window to respond.
 --
 -- CR 610.3d: the returns created after one event are one event too, whichever
--- ending they watched, so every due return is keyed by the event group of
--- its specified event -- the crowning's, or the logged departure of the
--- object a move watches (a GameEvent.Moved, or the GameEvent.LeftTheGame of CR
--- 800.4a) -- and each group moves as one (Event.changeZonesTogether), earlier
--- events first. Watched objects with no logged departure return theirs
+-- ending they watched, so every due return is keyed by the event group of its
+-- specified event and each group moves as one (Event.changeZonesTogether),
+-- earlier events first. Watched objects with no logged departure return theirs
 -- together, after the rest. data/scenarios/simultaneous-moves' Banisher Priest
--- and Palace Jailer boards prove one register's group, and its concession board
--- a Jailer's and a Priest's prisoner returning as one, and
+-- and Palace Jailer boards prove one group,
 -- monarch-losing-frees-jailer-prisoner-before-priest-prisoner the order across
--- groups. Its Heart-Shaped Herb board proves a payment's returns precede the
+-- groups, and its Heart-Shaped Herb board that a payment's returns precede the
 -- effect paid for.
 --
--- CR 603.4 / 603.10: each event's returns come after it, so the board it left is
--- filed before they change it, an earlier group's returns included.
+-- CR 603.4 / 603.10: each event's returns come after it, so the board it left
+-- is filed before they change it, an earlier group's returns included.
 -- data/scenarios/trigger's Lifeline, Planar Void and Slaughterhouse Bouncer
 -- scenarios prove it for a departure; filing between groups is a regression
 -- fence.
 --
 -- The entry goes whether or not the move happened (CR 614.6, or an id no longer
--- in the zone it was moved to): its duration has ended all the same, and rule
--- 610.3 creates the second one-shot effect once.
+-- in the zone it was moved to): its duration has ended all the same.
 --
 -- CR 610.3c needs nothing here: the move names no controller, so the object
--- comes back to its owner. The board-effect scenario "CR 610.3c Banisher
--- Priest: the Priest's death returns the Giant to bob" is a fence for it, not a
--- proof, a ReturnWatch recording no controller to mutate against. Who puts it
--- back is the watch's putter (CR 110.2a,
+-- comes back to its owner. Who puts it back is the watch's putter (CR 110.2a,
 -- docs/decisions/the-controller-of-an-until-move-puts-the-object-back.md),
 -- proved by data/scenarios/land-equilibrium's Banisher Priest scenario.
 --
--- Parun.Engine.Event.Leave.leaveTheGame drops a watch whose KEY (the moved object)
--- leaves the game, never one whose source or controller does, so either
--- duration survives its controller's departure.
+-- Parun.Engine.Event.Leave.leaveTheGame drops a watch whose KEY (the moved
+-- object) leaves the game, never one whose source or controller does.
 returnDue :: Settle.Settle -> Game.Type.Game Bool
 returnDue settle = do
   gs <- State.get
@@ -240,14 +217,13 @@ returnDue settle = do
         State.modify' (\g -> Foldable.foldl' linkArrival g (zip (fmap (ReturnWatch.link . snd) batch) arrived))
       pure True
 
--- CR 610.3 / 607.5: the second one-shot effect is the move's source's effect
--- too, so what it puts onto the battlefield is linked to that source
--- (Filter.EnteredWithSource) -- Lagrella, the Magpie's "this way", which
+-- CR 610.3 / 607.5: what the second one-shot effect puts onto the battlefield
+-- is linked to the move's source (Filter.EnteredWithSource), which
 -- data/scenarios/trigger/lagrella-the-magpie-counters-only-what-returns-under-your-control.json
 -- proves. Each batch member gets its own watch's link: Lagrella's
 -- dying-beside-banisher-priest scenario proves the alignment. The link names
--- the resolution that made the move, so each delayed ability reads only its
--- own creator's returns (SourceContext.readsEntrant): Lagrella's
+-- the resolution that made the move, so each delayed ability reads only its own
+-- creator's returns (SourceContext.readsEntrant): Lagrella's
 -- twice-counters-each-instance-s-own-return scenario proves it.
 linkArrival :: GameState.GameState -> (EntryLink.EntryLink, Seq.Seq ObjectId.ObjectId) -> GameState.GameState
 linkArrival gs (link, arrivals) =

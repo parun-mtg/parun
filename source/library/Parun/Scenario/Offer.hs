@@ -35,15 +35,13 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Reply as R
 
--- | An action as fields: its constructor, the object it acts on, then what
--- tells it from the constructor's other offers on that object: the face or
--- half a Play, Cast or Unlock names, a face-down Cast's reason (CR 708.6), an
+-- | An action as fields: its constructor, the object it acts on, then what tells
+-- it from the constructor's other offers on that object: the face or half a
+-- Play, Cast or Unlock names, a face-down Cast's reason (CR 708.6), an
 -- Activate's place among its source's abilities (Projection.abilitiesOf, as a
--- scenario's Activation names it) and its Oracle text where that renders (a
--- keyword's ability as its keyword), and
--- the choice a TurnFaceUp, Ignore or Plot
--- carries. An EndEffect's `offer` is its 1-based place among one source's
--- offers to one seat (CR 116.2c).
+-- scenario's Activation names it) and its Oracle text where that renders, and
+-- the choice a TurnFaceUp, Ignore or Plot carries. An EndEffect's `offer` is
+-- its 1-based place among one source's offers to one seat (CR 116.2c).
 offer :: Reply.Namer -> GameState.GameState -> Action.Action -> R.Reply
 offer namer gs action =
   let (kind, rest) = case action of

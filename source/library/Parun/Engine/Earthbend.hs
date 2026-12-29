@@ -1,28 +1,14 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.66, "earthbend N": the whole of the keyword action, as the three
--- instructions rule 701.66a spells it out as.
+-- | CR 701.66, "earthbend N". A keyword action's procedure is rulebook, so it
+-- lives here, written as Effects that Parun.Engine.Resolve.Arms.Counters's
+-- Effect.Earthbend arm runs through the same executor. The one thing card data
+-- cannot write is the delayed ability, which is filed on Parun.Engine.Keyword's
+-- minted roster.
 --
--- Parun.Engine.Blight's and Parun.Engine.Amass's sibling, standing on the same
--- ground: rule 701 is a keyword-action rule exactly as rule 702 is a keyword
--- rule, so the procedure lives in the engine rather than in card data. The
--- closed\/open invariant forbids the rules core casing on an EFFECT's identity,
--- and nothing here does -- Parun.Engine.Resolve.Arms.Counters's Effect.Earthbend arm
--- calls in without saying which effect it is.
---
--- What is DIFFERENT from those two is that rule 701.66a's three instructions are
--- already in the effect vocabulary: an animation (CR 611, layers 4, 6 and 7b), a
--- counter placement (CR 122.6) and a CR 603.7 delayed ability. So this module
--- writes them as Effects and lets the same executor run them, rather than
--- reaching past it into the board. The one thing it cannot write as card data is
--- the delayed ability itself, which is why that lives here and is filed on
--- Parun.Engine.Keyword's minted roster.
---
--- CR 701.66b's "whenever a player earthbends" is written from
--- Parun.Engine.Resolve.Arms.Counters's Effect.Earthbend arm rather than from here, since
--- rule 701.66b puts the moment at the CREATION of the delayed ability 'arm'
--- mints and this module only describes it. GameEvent.PlayerActed is the entry and
--- TriggerCondition.PlayerActs reads it.
+-- CR 701.66b's "whenever a player earthbends" is written from that arm rather
+-- than from here, since the rule puts the moment at the CREATION of the delayed
+-- ability.
 module Parun.Engine.Earthbend where
 
 import qualified Data.Sequence as Seq
@@ -62,26 +48,17 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.66a's first two sentences, in written order (CR 608.2c): the
--- animation, then the counters. Handed to Parun.Engine.Resolve.Arms.Counters's executor
--- one at a time, so each runs exactly as the same instruction printed on a card
--- would.
+-- animation, then the counters.
 --
--- THREE Modifications and so three continuous effects, where the rule prints one
--- sentence. CR 613 is what makes that indistinguishable: the three sit in layers
--- 4, 7b and 6, and a timestamp orders only effects competing within one layer,
--- so no third effect can be interleaved between them. Parun.Types.Modification is
--- one modification per effect and a sum over them would be a new type for this
--- one sentence.
+-- THREE Modifications and so three continuous effects, where the rule prints
+-- one sentence. Indistinguishable, since the three sit in layers 4, 7b and 6
+-- and a timestamp orders only effects competing within one layer (CR 613).
 --
--- NO Land card type is added. Rule 701.66a says "0\/0 land creature", and the
--- object is already a land -- rule 701.66a's own "target land you control" is
--- what guarantees it, and CR 608.2b re-checks that at resolution. An
--- InAddition CardType Land would be a layer-4 no-op on every board that reaches here.
+-- NO Land card type is added: the object is already a land (rule 701.66a's
+-- target, re-checked by CR 608.2b).
 --
--- Duration.Indefinite and not UntilEndOfTurn: rule 701.66a states no duration,
--- so CR 611.2a leaves the effect running until the game ends -- which in
--- practice means until the land leaves the battlefield and CR 400.7 makes it a
--- new object the frozen CR 611.2c set no longer names.
+-- Duration.Indefinite and not UntilEndOfTurn: rule 701.66a states no duration
+-- (CR 611.2a).
 instructions :: Earthbend.Earthbend -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions earthbend =
   let ref = Earthbend.ref earthbend
@@ -128,18 +105,14 @@ returnName = AbilityName.MkAbilityName (Text.pack "earthbend")
 -- battlefield tapped under your control".
 --
 -- The condition names Parun.Engine.Binding.earthbentLand, which the arming
--- resolution stamped onto the resolving object: CR 603.7c captures that whole
--- environment, so the entry still remembers which land it was about long after
--- the spell has gone.
+-- resolution stamped onto the resolving object (CR 603.7c).
 --
--- The payload acts on Binding.became and NOT on the earthbent land, which is the
--- CR 400.7 incarnation split undying and persist meet one rule over: the id the
+-- The payload acts on Binding.became and NOT on the earthbent land: the id the
 -- condition matched is the battlefield permanent, which no longer exists, while
--- `became` is the card in the graveyard or in exile that the return has to move.
+-- `became` is the card in the graveyard or in exile (CR 400.7).
 --
--- EntryRiders.under is its default, the instructed player, which is CR 110.2a read literally: rule
--- 701.66a states otherwise -- "under your control" -- and "you" is the delayed
--- ability's controller (CR 603.7d), the player who earthbent.
+-- EntryRiders.under is its default, the delayed ability's controller (CR
+-- 603.7d), the player who earthbent.
 returnAbility :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 returnAbility =
   let effect =

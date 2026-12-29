@@ -3,20 +3,18 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: Parun.Engine.Initiative (CR 727, the initiative), the GameState field it
--- writes, Parun.Engine.Resolve's Effect.TakeTheInitiative arm and the CR 727.4
--- clause Parun.Engine.Departure runs.
+-- Covers Parun.Engine.Initiative (CR 727), Effect.TakeTheInitiative and the CR
+-- 727.4 clause Parun.Engine.Departure runs.
 --
 -- The cases a real combat or concession reaches are scenarios under
 -- data/scenarios/initiative. These stay in Haskell: each hand-writes a combat
--- damage event from a creature whose controller is not the active player, and
--- no scenario move deals combat damage from a non-attacking player's creature
--- (CR 508.1a: only the active player's creatures attack).
+-- damage event from a creature whose controller is not the active player, which
+-- no scenario move can (CR 508.1a).
 --
--- Gameplay-level throughout: the designation is taken by resolving Aarakocra
--- Sneak's entry trigger, and every venture CR 727.2 causes is read off the
--- dungeon card in the command zone and its venture marker (CR 309.4a) rather than
--- by calling Parun.Engine.Dungeon directly.
+-- The designation is taken by resolving Aarakocra Sneak's entry trigger, and
+-- every venture CR 727.2 causes is read off the dungeon card in the command
+-- zone and its venture marker (CR 309.4a) rather than by calling
+-- Parun.Engine.Dungeon directly.
 module Parun.InitiativeSpec where
 
 import qualified Data.Foldable as Foldable
@@ -131,19 +129,17 @@ combatDamageTo holder damager =
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Initiative" $ do
-  -- CR 727.2 makes the hand-off "controlled by the player who had the initiative
-  -- at the time the abilities triggered", so when the damage that triggers it
-  -- also kills the holder, CR 800.4d keeps it off the stack and CR 727.4 alone
-  -- moves the initiative -- to the ACTIVE player, not the damager's controller.
-  -- The Court of Grace ruling says the same of the monarch's twin; #3148 claimed
-  -- the opposite.
+  -- CR 727.2's hand-off is controlled by the player who had the initiative, so
+  -- when the damage that triggers it also kills the holder, CR 800.4d keeps it
+  -- off the stack and CR 727.4 alone moves the initiative, to the ACTIVE
+  -- player, not the damager's controller. The Court of Grace ruling says the
+  -- same of the monarch's twin (see #3148).
   --
   -- Three seats with the damager's controller NOT the active player is the only
   -- board where the two readings differ, and no real combat reaches it (CR
-  -- 508.1a: only the active player's creatures attack; CR 506.4: a controller
-  -- change removes a creature from combat), so the damage is `combatDamageTo`'s
-  -- hand-written event and bob's life total is written down by hand at what the
-  -- 2 it records would have left him with.
+  -- 508.1a, 506.4), so the damage is `combatDamageTo`'s hand-written event and
+  -- bob's life total is written down by hand at what the 2 it records would
+  -- have left him with.
   Spec.it s "CR 727.4/800.4d lethal combat damage to the holder hands the initiative to the active player, not the damager's controller" $ do
     island <- S.printingOf s registry "Island"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -164,14 +160,13 @@ spec s registry = Spec.describe s "Initiative" $ do
     Spec.assertEqWith s "CR 704.5a bob lost the game" (Game.stillPlaying after) [S.alice, S.carol]
     Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []
 
-  -- CR 727.2's grouping is by CONTROLLER, so two players' creatures connecting in
-  -- ONE damage step are TWO triggers, both controlled by the holder (CR 727.2's
-  -- "the player who had the initiative at the time the abilities triggered"). CR
-  -- 603.3b lets her order her own two, and the stack resolves them last-first, so
-  -- the take recorded LAST is the one that stands.
+  -- CR 727.2's grouping is by CONTROLLER, so two players' creatures connecting
+  -- in ONE damage step are TWO triggers, both controlled by the holder. CR
+  -- 603.3b lets her order her own two, and the stack resolves them last-first,
+  -- so the take recorded LAST is the one that stands.
   --
-  -- The case above the previous one -- two of ONE player's creatures -- is the
-  -- paired control: same shape, one controller, one trigger.
+  -- The paired control is the case above the previous one, two of ONE player's
+  -- creatures: one trigger.
   Spec.it s "CR 727.2 two players' creatures connecting in one step are two takes, and the last one stands" $ do
     island <- S.printingOf s registry "Island"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -192,13 +187,13 @@ spec s registry = Spec.describe s "Initiative" $ do
     Spec.assertEqWith s "alice's own marker did not move" (markerOf S.alice after) (Just RoomIndex.topmost)
 
   -- CR 510.4 / CR 727.2: a first-strike damage step and the regular one are TWO
-  -- batches, and each ends in a settle -- so the hand-off from the first has
-  -- already resolved when the second is scanned, and the second is asked about the
-  -- NEW holder. Two batches, two takes.
+  -- batches, each ending in a settle, so the hand-off from the first has
+  -- already resolved when the second is scanned, and the second is asked about
+  -- the NEW holder.
   --
-  -- The paired control is the same two damage events delivered in ONE batch, where
-  -- carol's creature hits a bob who does not yet have the initiative and triggers
-  -- nothing. The boards differ in nothing but the batching.
+  -- The paired control is the same two damage events delivered in ONE batch,
+  -- where carol's creature hits a bob who does not yet have the initiative and
+  -- triggers nothing.
   Spec.it s "CR 727.2 two damage batches are two takes, where the same two hits in one batch are one" $ do
     island <- S.printingOf s registry "Island"
     piker <- S.printingOf s registry "Goblin Piker"

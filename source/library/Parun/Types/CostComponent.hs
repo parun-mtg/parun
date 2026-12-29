@@ -33,22 +33,16 @@ import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapPermanents as TapPermanents
 
--- | One component of a Parun.Types.Cost's non-mana part, alongside its mana part
--- (CR 601.2f).
+-- | One component of a Parun.Types.Cost's non-mana part (CR 601.2f).
 --
 -- Open-half card data. Parun.Engine.Cost is where every reading of it lives but
--- one: CR 605.1a's "its cost and effect don't move any card to or from a
--- library" is Parun.Engine.ManaAbility.costMovesLibraryCard, which cannot route
--- through Parun.Engine.Cost without a module cycle (see that function).
--- Parun.Engine.Children.costComponentChildren cases on it too and reads
--- nothing -- the structural walks' traversal, which reconstructs every arm.
+-- one: CR 605.1a's library clause is
+-- Parun.Engine.ManaAbility.costMovesLibraryCard, which cannot route through
+-- Parun.Engine.Cost without a module cycle. What the rules core takes from it
+-- is a classification (can this be paid? does it touch a library?) and never
+-- the identity of a component.
 --
--- Either way what the rules core takes from it is a CLASSIFICATION (can this be
--- paid? does it require the tap symbol? does it touch a library?) and never the
--- identity of a component.
---
--- PARAMETRIC in the keyword for the Filter it carries, and for that type's
--- reason alone -- see Parun.Types.Filter.
+-- Parametric in the keyword for the Filter it carries; see Parun.Types.Filter.
 data CostComponent keyword
   = -- | CR 107.5: tap this permanent; one already tapped can't pay the cost.
     -- CR 302.6 gates it on summoning sickness.
@@ -134,44 +128,30 @@ data CostComponent keyword
   | -- | CR 118.1 as a cost / The Serpent Society's ward: the paying player gets
     -- this many counters of one kind (CR 122.1).
     PutCountersOnPayer CountersOnPayer.CountersOnPayer
-  | -- | CR 701.68a as a cost / Bogslither's Embrace, Dawnhand Dissident: the paying
-    -- player puts N -1\/-1 counters on a creature they control, and can't pay at
-    -- all where they control none (CR 701.68b). Soul Immolation's "blight X"
-    -- announces N; its printed ceiling rides Parun.Types.Face.maximumX (CR 101.1).
-    -- Hatchet Bully's non-keyword "Put a -1\/-1 counter on a creature you
-    -- control" and Sheltering Ancient's "Put a +1\/+1 counter on a creature an
-    -- opponent controls" are this with a BlightCost.plain form.
+  | -- | CR 701.68a as a cost: the paying player puts N -1\/-1 counters on a
+    -- creature they control, and can't pay at all where they control none (CR
+    -- 701.68b). A non-keyword "Put a -1\/-1 counter on a creature you control"
+    -- is this with a BlightCost.plain form.
     --
-    -- BINDS N under Parun.Engine.Binding.blightCost, which is what "if this
-    -- spell's additional cost was paid" is read off through Quantity.WasBound
-    -- (Cinder Strike); CR 118.8b's optional "you may blight" is an option of a
-    -- Parun.Types.CostChoice whose other option is empty.
+    -- Binds N under Parun.Engine.Binding.blightCost, for "if this spell's
+    -- additional cost was paid" (Quantity.WasBound); CR 118.8b's optional "you
+    -- may blight" is an option of a Parun.Types.CostChoice whose other option
+    -- is empty.
     Blight (BlightCost.BlightCost keyword)
-  | -- | CR 701.61a as a cost / Thornvault Forager, Camellia, the Seedmiser: the
-    -- paying player forages, and can't pay at all where neither half of rule
-    -- 701.61a can be carried out (CR 118.3, Parun.Engine.Forage.canForage).
+  | -- | CR 701.61a as a cost: the paying player forages, and can't pay at all
+    -- where neither half can be carried out (CR 118.3,
+    -- Parun.Engine.Forage.canForage).
     --
     -- The Filter narrows the Foods the sacrifice half may take, and only the
     -- engine writes it: card data decodes to Filter.And [], and
     -- Parun.Engine.Cost.withoutForbiddenPayments takes out the Foods an effect
-    -- says can't be sacrificed (Yasharn, Implacable Earth). Parun.Types.Effect's
-    -- Forage arm is the same instruction from the other provenance, and
-    -- Parun.Engine.Forage.forage is the one procedure both reach.
+    -- says can't be sacrificed (Yasharn, Implacable Earth).
     Forage (Filter.Filter keyword)
-  | -- | CR 705.1 as a cost / Karplusan Minotaur's "Cumulative upkeep--Flip a
-    -- coin": the paying player flips one coin of CR 705.2's win/lose kind, and
-    -- can always pay -- a coin is not one of CR 118.3's resources, so no board
-    -- lacks it.
-    --
-    -- The OUTCOME is not part of the payment. Rule 705.2's win or loss is a
-    -- property of the flip that other abilities watch
-    -- (TriggerCondition.FlipsCoin), not a condition on whether the
-    -- cost was paid; a lost flip pays the cost exactly as a won one does.
-    --
-    -- Nullary, rule 705.1 fixing everything but the flipper's call.
-    -- Parun.Types.Effect's FlipCoin arm is the same instruction from the other
-    -- provenance and binds a tally for a later effect to read, where this cost
-    -- binds nothing; Parun.Engine.Event.Propose.flipTogether is the one procedure both reach.
+  | -- | CR 705.1 as a cost (Karplusan Minotaur): the paying player flips one
+    -- coin of CR 705.2's win/lose kind, and can always pay. A lost flip pays
+    -- the cost exactly as a won one does; other abilities watch the outcome
+    -- (TriggerCondition.FlipsCoin). Binds nothing, unlike Parun.Types.Effect's
+    -- FlipCoin.
     FlipCoin
   | -- | CR 706.1 as a cost: roll one die with this many sides, binding the result
     -- (CR 706.2) under Parun.Engine.Binding.rollTotal -- Clay Golem's "Roll a d8".
@@ -185,18 +165,13 @@ data CostComponent keyword
     -- CR 108.4), which the payer chooses, or every one, or put them on the bottom
     -- of their library.
     MoveCardsFromGraveyard (MoveCardsFromGraveyard.MoveCardsFromGraveyard keyword)
-  | -- | CR 702.167a's [materials] / Tithing Blade: exile this many objects --
-    -- or, where the payload says so, at least this many -- matching the Filter
-    -- from among the permanents the paying player controls and the cards in their
-    -- own graveyard, which the payer chooses.
+  | -- | CR 702.167a's [materials]: exile this many objects, or, where the
+    -- payload says so, at least this many, matching the Filter from among the
+    -- permanents the paying player controls and the cards in their own
+    -- graveyard (one criterion over both zones, CR 702.167b;
+    -- Parun.Engine.Cost.materialCandidates).
     --
-    -- A TWO-ZONE choice, Behold's shape below one zone over, and that is why this
-    -- is not MoveCardsFromGraveyard with a wider criterion: rule 702.167b makes
-    -- ONE criterion read over the battlefield and the graveyard at once, an
-    -- exception to rule 109.2. Parun.Engine.Cost.materialCandidates is the union
-    -- and Prompt.ChooseMaterials the ask.
-    --
-    -- BINDS the exiled materials for CR 702.167c's "the exiled cards used to
+    -- Binds the exiled materials for CR 702.167c's "the exiled cards used to
     -- craft it" (Parun.Engine.Binding.craftMaterials).
     ExileMaterials (ExileMaterials.ExileMaterials keyword)
   | -- | CR 406.2 in its fixed form / Circling Vultures, Spinning Darkness: exile
@@ -206,20 +181,13 @@ data CostComponent keyword
     -- matching the Filter into its owner's graveyard, chosen by the payer or, out
     -- of a face-down pile they may not look at, drawn at random.
     PutExiledIntoGraveyard (Filter.Filter keyword)
-  | -- | CR 701.59a as a cost / Forensic Researcher: the paying player exiles any
-    -- number of cards from their own graveyard whose total mana value reaches
-    -- this amount.
+  | -- | CR 701.59a as a cost: the paying player exiles any number of cards from
+    -- their own graveyard whose total mana value reaches this amount, and can't
+    -- pay below it (CR 701.59b).
     --
-    -- A THRESHOLD on an aggregate and not a count, TapForTotalPower's shape one
-    -- zone over: how many cards a payment exiles is not settled until the payer
-    -- picks them, which is why this is not MoveCardsFromGraveyard with a number.
-    -- CR 701.59b is what makes it unpayable below the threshold.
-    --
-    -- BINDS the exiled cards under Parun.Engine.Binding.collectedEvidence, which
-    -- is what CR 701.59c's "if evidence was collected" is read off through
-    -- Quantity.WasBound; CR 118.8b's optional "you may collect evidence" is a
-    -- Parun.Types.CostChoice, Behold's shape below. Incinerator of the Guilty's
-    -- "collect evidence X" is this with an announced amount (CR 107.3f). The role
+    -- Binds the exiled cards under Parun.Engine.Binding.collectedEvidence, for
+    -- CR 701.59c's "if evidence was collected" (Quantity.WasBound); CR 118.8b's
+    -- optional "you may collect evidence" is a Parun.Types.CostChoice. The role
     -- says whether CR 701.59c's link reaches it, which an alternative cost's
     -- evidence is no part of (Conspiracy Unraveler).
     CollectEvidence CostRole.CostRole CostAmount.CostAmount
@@ -240,21 +208,15 @@ data CostComponent keyword
     -- payer chooses, or all of them (Sasaya, Orochi Ascendant). CR 701.20b leaves the cards in the hand, so this component
     -- spends nothing.
     RevealCardsFromHand (CardsFromHand.CardsFromHand keyword)
-  | -- | CR 701.4a as a cost / Caustic Exhale, Kindle the Inner Flame: the paying
-    -- player beholds this many distinct objects matching the Filter, each either
-    -- a matching card revealed from their hand or a matching permanent they
-    -- control.
+  | -- | CR 701.4a as a cost: the paying player beholds this many distinct
+    -- objects matching the Filter, each either a card revealed from their hand
+    -- or a permanent they control (Parun.Engine.Cost.beholdCandidates).
     --
-    -- A TWO-ZONE choice, which is why this is not RevealCardsFromHand with a wider
-    -- criterion: rule 701.4a offers the hidden hand OR the battlefield, and the
-    -- payer picks which. Parun.Engine.Cost.beholdCandidates is the union and
-    -- Prompt.ChooseBehold the ask.
-    --
-    -- BINDS the beheld objects under Parun.Engine.Binding.beheldObject, which is
-    -- what CR 701.4b's "if a [quality] was beheld" is read off through
-    -- Quantity.WasBound; CR 118.8b's optional "you may behold" is an option of a
-    -- Parun.Types.CostChoice whose other option is empty. "Choose a creature
-    -- type and behold two creatures of that type" is Behold.chosenType.
+    -- Binds the beheld objects under Parun.Engine.Binding.beheldObject, for CR
+    -- 701.4b's "if a [quality] was beheld" (Quantity.WasBound); CR 118.8b's
+    -- optional "you may behold" is an option of a Parun.Types.CostChoice whose
+    -- other option is empty. "Choose a creature type and behold two creatures
+    -- of that type" is Behold.chosenType.
     Behold (Behold.Behold keyword)
   | -- | CR 701.4a then CR 406.2 / Champion of the Weird: the paying player
     -- beholds one object matching the Filter and exiles it, linking the card to
@@ -286,16 +248,11 @@ data CostComponent keyword
   | -- | CR 613.1b as a cost / Herald of Leshrac: the paying player gains control,
     -- indefinitely, of one permanent matching the Filter, which the payer chooses.
     GainControl (Filter.Filter keyword)
-  | -- | CR 702.174a as a cost / Scrapshooter: the paying player chooses an
-    -- opponent to promise this gift to, recorded on the object the cost is on in
-    -- ObjectChoices.players so that CR 400.7d's exception carries it to the
-    -- permanent the spell becomes.
-    --
-    -- The gift and nothing else: rule 702.174a fixes every word of this cost but
-    -- the payer's own call, and the gift says which keyword's promise it is,
-    -- Parun.Engine.Cost.nextPromise which instance's.
-    -- Unpayable only where the payer has no opponent left (CR 102.2, CR 104.2a),
-    -- which is what keeps it a cost rather than a no-op.
+  | -- | CR 702.174a as a cost: the paying player chooses an opponent to promise
+    -- this gift to, recorded in ObjectChoices.players so that CR 400.7d carries
+    -- it to the permanent the spell becomes. The gift says which keyword's
+    -- promise it is, Parun.Engine.Cost.nextPromise which instance's. Unpayable
+    -- only where the payer has no opponent left (CR 102.2, CR 104.2a).
     ChooseOpponent Gift.Gift
   | -- | CR 601.2h / Caller of the Hunt, Liquid Fire: the paying player chooses this quality, recorded on the object the cost is on as Parun.Engine.Event.chooseQuality writes it; CR 400.7d carries a subtype to the permanent the spell becomes. A cast cost's alone, Behold.chosenType's reason.
     --

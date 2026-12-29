@@ -44,32 +44,21 @@ atLevel oid level gs =
         Map.adjust (\o -> o {Object.classLevel = Just (ClassLevel.MkClassLevel level)}) oid (GameState.objects gs)
     }
 
--- CR 717.2a's rider is "Activate only if this Class is level N-1", and CR 602.5
--- makes that a prohibition on activating an ability the object HAS. The other
--- reading -- ActivatedAbility.condition, which GRANTS the bar only at level N-1 --
--- refuses the same activations, so the two come apart only where a card reads the
--- abilities an object has rather than what it may do (CR 602.1).
+-- CR 717.2a's rider "Activate only if this Class is level N-1" is a prohibition
+-- on activating an ability the object HAS (CR 602.5), not a grant of it, which
+-- only a card reading the abilities an object has can tell apart (CR 602.1).
+-- Paladin Class at level THREE is where they differ: under the grant gate it
+-- would have neither bar.
 --
--- Paladin Class at level THREE is where they differ most sharply: its ladder is
--- spent, so under the grant gate neither bar is among its abilities and the Class
--- has none, while rule 717.2a leaves both bars on it, prohibited.
+-- Synthetic Ability Audit is the reader: "Creatures get +1/+0 for each
+-- permanent with an activated ability that isn't a mana ability". Synthetic
+-- because no printing asks that question of an enchantment. The Enigma Jewel's
+-- craft, "four or more nonlands with activated abilities", is the real card
+-- that can replace it.
 --
--- Synthetic Ability Audit is the reader -- "Creatures get +1/+0 for each permanent
--- with an activated ability that isn't a mana ability", which is
--- Filter.HasActivatedAbility (Just NonManaAbility) over the battlefield. Synthetic because no
--- printing asks that question of an enchantment: Tsabo's Web and Ravager Wurm ask
--- it of LANDS, Magewright's Stone of a creature, and Zirda, the Dawnwaker of the
--- CARDS in a starting deck, which Parun.Engine.Projection.View.viewOfCard answers
--- off the printed face with no gate to apply, so both readings agree there. The
--- Enigma Jewel's craft, "four or more nonlands with activated abilities", asks
--- Filter.HasActivatedAbility Nothing of a permanent, and is the real card that can
--- replace this one.
---
--- bob owns the Piker so that Paladin Class's own level-2 section -- "Creatures you
--- control get +1/+1" -- cannot reach it, leaving the audit the only thing that
--- moves a number; and the audit moves POWER only, so a modification landing on
--- both axes could not pass for it. No land is on the board, so nothing but the
--- Class can carry an activated ability of any kind.
+-- bob owns the Piker so that Paladin Class's own "Creatures you control get
+-- +1/+1" cannot reach it. No land is on the board, so nothing but the Class can
+-- carry an activated ability.
 barsHadSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 barsHadSpec s registry = Spec.describe s "Bars the Class has" $ do
   Spec.it s "CR 717.2a / CR 602.1 a Class has its level bars at every level, activatable or not" $ do

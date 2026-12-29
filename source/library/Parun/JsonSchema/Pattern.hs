@@ -3,11 +3,9 @@
 -- | A JSON Schema @pattern@, held as a tree rather than as text, so a schema
 -- can carry only a pattern this module can match.
 --
--- Deliberately NOT a regular expression engine. 'Node' has exactly the
--- constructs the patterns this project writes use --- alternation, grouping,
--- character classes with ranges, literals, and postfix @*@ --- and 'render'
--- anchors every pattern at both ends, so JSON Schema's partial match and this
--- module's whole-string match agree.
+-- Deliberately NOT a regular expression engine: 'Node' has only the constructs
+-- this project's patterns use. 'render' anchors every pattern at both ends, so
+-- JSON Schema's partial match and this module's whole-string match agree.
 module Parun.JsonSchema.Pattern where
 
 import qualified Data.Foldable as Foldable

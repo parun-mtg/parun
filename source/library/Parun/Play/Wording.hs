@@ -646,14 +646,11 @@ manaRun view run =
 gotMana :: Naming.Naming -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> [Text.Text] -> Text.Text
 gotMana naming reader pid sources = acts naming reader pid "gets mana from" <> Text.pack " " <> listing sources <> Text.pack "."
 
--- | The entries a log tells, less those another entry beside them already
--- tells or no seat acts on: a search's looks at the cards it searches (CR
--- 701.23a), told by the search; a drawn card's move to its owner's hand,
--- which a seat sees where every player sees that hand (Visibility.witnessed),
--- told by the draw after it (CR 121.1); the life a player loses to damage just
--- dealt them (CR 120.3a), told by the damage; and the crime committed (CR
--- 700.13) and mana spent on spells (CR 700.14), which only an ability
--- reading them asks after.
+-- | The entries a log tells, less those another entry beside them already tells
+-- or no seat acts on: a search's looks (CR 701.23a), told by the search; a
+-- drawn card's move to a hand the seat sees, told by the draw (CR 121.1); life
+-- lost to damage (CR 120.3a), told by the damage; and the crime committed (CR
+-- 700.13) and mana spent on spells (CR 700.14).
 kept :: [LoggedEvent.LoggedEvent] -> [LoggedEvent.LoggedEvent]
 kept =
   let -- The player whose search the looks that follow are part of, and the

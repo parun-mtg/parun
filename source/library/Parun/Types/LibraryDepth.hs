@@ -4,17 +4,13 @@ module Parun.Types.LibraryDepth where
 
 import qualified Numeric.Natural as Natural
 
--- | How far down a library a conjured card lands, counted from the top (CR
--- 401.2's ordered pile). Conjure is digital-only and in no rule of the CR, so
--- the authority is the printed sentence.
---
--- A depth rather than a 'Parun.Types.LibraryPosition.LibraryPosition' end: that
--- type is two-valued by design, and "seventh from the top" is neither end. The
--- top itself is @FromTop 1@.
+-- | How far down a library a conjured card lands, counted from the top, which
+-- is @FromTop 1@. Conjure is digital-only and in no rule of the CR, so the
+-- authority is the printed sentence.
 --
 -- A depth past the bottom lands on the bottom: Seq.insertAt's clamp, and
--- Approach of the Second Sun's printed ruling for the same "seventh from the
--- top" wording.
+-- Approach of the Second Sun's ruling for the same "seventh from the top"
+-- wording.
 data LibraryDepth
   = -- | Calim, Djinn Emperor\'s "into your library seventh from the top": the
     -- card is this many cards down, 1 being the top.

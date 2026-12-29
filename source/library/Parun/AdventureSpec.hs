@@ -50,24 +50,19 @@ shieldbreakerName = CardName.MkCardName (Text.pack "Embereth Shieldbreaker")
 
 spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Adventure" $ do
-  -- CR 702.85a's SECOND condition, which an adventurer card is the only thing in
-  -- the pool that can tell from its first: "you may cast that card without paying
-  -- its mana cost IF THE RESULTING SPELL's mana value is less than this spell's
-  -- mana value". Rule 716.3's two halves have two mana values -- the creature's 2
-  -- and the Adventure's 1 -- so a bound of 3 admits both and a bound of 2 admits
-  -- only the Adventure, which is the offer's restriction being asked per half (CR
-  -- 709.3a's posture).
+  -- CR 702.85a: "if the resulting spell's mana value is less than this spell's
+  -- mana value", asked per half. Rule 716.3's two halves have two mana values,
+  -- the creature's 2 and the Adventure's 1, so a bound of 3 admits both and a
+  -- bound of 2 only the Adventure.
   --
-  -- ONE board and ONE answerer through both legs, differing in that number alone;
-  -- the answerer always prefers the creature half, so what accounts for the two
-  -- outcomes is which halves were offered. TWO artifacts, so the Adventure has a
-  -- legal target either way and an absent offer is never about targeting.
+  -- ONE board and ONE answerer through both legs, differing in that number
+  -- alone; the answerer always prefers the creature half. TWO artifacts, so an
+  -- absent offer is never about targeting.
   --
-  -- Parun.Engine.Resolve.Effect.offerCast directly, so the bound is a parameter and
-  -- one board reads both sides of it. data/scenarios/keyword-trigger's "CR 702.85a
-  -- cascading into an adventurer card withholds the half the bound refuses" is the
-  -- same rule through a real cascade, where the bound is the cascading spell's own
-  -- mana value and only one side of it can be shown.
+  -- Parun.Engine.Resolve.Effect.offerCast directly, so the bound is a
+  -- parameter. data/scenarios/keyword-trigger's "CR 702.85a cascading into an
+  -- adventurer card withholds the half the bound refuses" is the same rule
+  -- through a real cascade.
   Spec.it s "CR 702.85a an offer's restriction is asked of each castable half" $ do
     shieldbreaker <- S.printingOf s registry "Embereth Shieldbreaker"
     mountain <- S.printingOf s registry "Mountain"

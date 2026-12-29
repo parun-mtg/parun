@@ -24,17 +24,13 @@ import qualified Parun.Types.Zone as Zone
 data SpellCast = MkSpellCast
   { spell :: ActingPermanent.ActingPermanent,
     scope :: TurnScope.TurnScope,
-    -- | CR 601.2a's "moves it from where it is to the stack": which zone that
-    -- was. Nothing for the overwhelming majority of cast triggers, which watch
-    -- every cast whatever zone it came from.
+    -- | CR 601.2a: the one zone the spell was cast from, Nothing for any. Not a
+    -- conjunct of the Filter above: CR 400.7 mints the spell as a new object
+    -- with no memory of the zone it left, so the event carries it
+    -- (Parun.Types.SpellWasCast.zone).
     --
-    -- NOT a conjunct of the Filter above, and for the reason the TurnScope beside
-    -- it is not either: CR 400.7 mints the spell as a new object with no memory
-    -- of the zone it left, so no characteristic of the candidate can answer the
-    -- question. The event carries it instead (Parun.Types.SpellWasCast.zone).
-    --
-    -- ONE zone, not a set and not a negation: Ghostly Pilferer's "from anywhere
-    -- other than their hand" negates in the Filter, off Filter.WasCastFrom.
+    -- Ghostly Pilferer's "from anywhere other than their hand" negates in the
+    -- Filter, off Filter.WasCastFrom.
     zone :: Maybe Zone.Zone,
     -- | Clarion Spirit's "your SECOND spell each turn": the cast fires the
     -- ability only when it is the nth one of the turn (CR 601.2i) matching

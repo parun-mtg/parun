@@ -82,26 +82,14 @@ data Response
   | Shuffled [ObjectId.ObjectId]
   | -- | CR 730.2: the player randomness picked to go first in a subgame.
     DeterminedFirstPlayer PlayerId.PlayerId
-  | -- | The object randomness named for a
-    -- Parun.Types.ObjectRef.RandomCard -- Merfolk Spy's "a card at random from
-    -- their hand", Gate to Seatower's seek -- or for a
-    -- Parun.Types.ObjectRef.RandomCardInGraveyard, Ghoulraiser's "a Zombie card
-    -- at random from your graveyard", or for a Parun.Types.ObjectRef.OneAmong at random,
-    -- Capricious Efreet's "one of them".
-    --
-    -- Its own constructor rather than ChoseCardInHand reused, though both may
-    -- name one card in one hand: this type's rule at the top, and here the
-    -- difference is the whole point -- a transcript of a player DECIDING must not
-    -- satisfy a prompt that asked randomness, which is CR 701.9b's distinction.
+  | -- | CR 701.9b: the object randomness named for a
+    -- Parun.Types.ObjectRef.RandomCard, RandomCardInGraveyard, or OneAmong at
+    -- random. Not ChoseCardInHand: a transcript of a player deciding must not
+    -- satisfy a prompt that asked randomness.
     SelectedAtRandom ObjectId.ObjectId
-  | -- | The player randomness named for a
-    -- Parun.Types.Effect.ChoosePlayerAtRandom (Ruhan of the Fomori's "choose an
-    -- opponent at random", Strax, Sontaran Nurse's "choose a player at random").
-    --
-    -- Its own constructor rather than ChosePlayer reused, though both name one
-    -- player: this type's rule at the top, and here the difference is the whole
-    -- point -- a transcript of a player DECIDING must not satisfy a prompt that
-    -- asked randomness, which is CR 701.9b's distinction.
+  | -- | CR 701.9b: the player randomness named for a
+    -- Parun.Types.Effect.ChoosePlayerAtRandom. Not ChosePlayer, for
+    -- SelectedAtRandom's reason.
     SelectedPlayerAtRandom PlayerId.PlayerId
   | -- | The branch of a CR 608.2d group randomness drew; ChoseClause's
     -- payload, its own constructor for SelectedPlayerAtRandom's reason.
@@ -109,14 +97,8 @@ data Response
   | -- | The target randomness named for a slot filled at random; ChoseTargets'
     -- recipients, its own constructor for SelectedPlayerAtRandom's reason.
     SelectedTargetAtRandom Recipient.Recipient
-  | -- | The card randomness named out of a printed spellbook (Tome of the
-    -- Infinite's "conjure a random card from Tome of the Infinite's
-    -- spellbook").
-    --
-    -- Its own constructor rather than ChoseCardName reused, though both carry
-    -- one name: this type's rule at the top, and here the difference is the
-    -- whole point -- a transcript of a player DECIDING must not satisfy a prompt
-    -- that asked randomness, which is CR 701.9b's distinction.
+  | -- | CR 701.9b: the card randomness named out of a printed spellbook. Not
+    -- ChoseCardName, for SelectedAtRandom's reason.
     SelectedCardAtRandom CardName.CardName
   | -- | The card a player chose out of a printed spellbook (Follow the Tracks's
     -- "conjure a card of your choice from Follow the Tracks's spellbook").
@@ -219,13 +201,8 @@ data Response
   | -- | CR 701.54a: the creature a tempted player chose as their Ring-bearer.
     ChoseRingBearer ObjectId.ObjectId
   | -- | CR 701.39a: the creature a bolstering player chose to put the +1\/+1
-    -- counters on.
-    --
-    -- Its own constructor rather than ChoseRingBearer reused, for
-    -- ChoseCardInGraveyard's reason: every prompt gets its own response so a decode
-    -- can reject one that does not match the prompt asked, and these two questions
-    -- offer different candidates -- every creature its chooser controls against
-    -- only those tied for the least toughness.
+    -- counters on. Not ChoseRingBearer: every prompt gets its own response, so a
+    -- decode can reject one that does not match the prompt asked.
     ChoseBolster ObjectId.ObjectId
   | -- | CR 701.47a: the Army creature an amassing player chose to put the +1\/+1
     -- counters on.
@@ -284,14 +261,9 @@ data Response
     -- arbitrary sweep of the battlefield, which can coincide with any of the
     -- object choices above.
     ChoseVote (Maybe (BallotChoice.BallotChoice ObjectId.ObjectId))
-  | -- | CR 107.14: how much {E} a player chose to pay to an
-    -- energy Effect.PayAny.
-    --
-    -- Its own constructor and not ChoseX below, though both carry one Natural:
-    -- that one is CR 601.2b's announcement, made while CASTING, and this one is
-    -- made mid-resolution. A transcript of one replaying as the other is exactly
-    -- what ChoseBolster's reason forbids, and Harnessed Lightning off a
-    -- Hatred-style announcement would be a silent wrong answer rather than a
+  | -- | CR 107.14: how much {E} a player chose to pay to an energy
+    -- Effect.PayAny. Not ChoseX, which carries a Natural too: a transcript of
+    -- one replaying as the other would be a silent wrong answer rather than a
     -- desync.
     ChosePaidEnergy Natural.Natural
   | -- | CR 107.1c / 608.2d: the number a player chose for an Effect.ChooseNumber.
@@ -305,32 +277,15 @@ data Response
     -- permanent ENTERS (CR 614.12a), and a transcript of one replaying as
     -- another would be a silently wrong answer rather than a desync.
     ChoseReadAheadChapter Natural.Natural
-  | -- | CR 609.7a: the damage source a player chose for a prevention effect that
-    -- names one.
-    --
-    -- Its own constructor for ChoseBolster's reason: the candidates are neither
-    -- of the counter-placing pools -- CR 609.7a's set spans the battlefield, the
-    -- SPELLS on the stack, the face-up command zone and every object those three
-    -- plus the waiting replacement rows and delayed triggers refer to, and is not
-    -- scoped to the chooser at all.
+  | -- | CR 609.7a: the damage source a player chose for a prevention effect
+    -- that names one. Its own constructor for ChoseBolster's reason.
     ChoseDamageSource ObjectId.ObjectId
   | -- | CR 603.7b: which simultaneous occurrence of its trigger event the
     -- controller of a duration-less delayed triggered ability chose, as a
     -- position in the candidates the prompt offered.
-    --
-    -- Its own constructor and not ChoseReadAheadChapter or ChosePaidEnergy,
-    -- though all three carry one Natural, for ChoseReadAheadChapter's reason: a
-    -- transcript of one replaying as another would be a silently wrong answer
-    -- rather than a desync.
     ChoseDelayedTriggerEvent Natural.Natural
   | -- | CR 706.4: which of one roll instruction's results the roller chose, as
     -- a position in the results the prompt offered.
-    --
-    -- Its own constructor and not ChoseDelayedTriggerEvent, whose payload and
-    -- indexing posture it shares, for ChoseReadAheadChapter's reason: the
-    -- candidates are numbers rather than events, so a transcript of one
-    -- replaying as the other would be a silently wrong answer rather than a
-    -- desync.
     ChoseDieResult Natural.Natural
   | -- | CR 706.8b: how many of each stored result a player chose to reroll.
     ChoseStoredRerolls (Map.Map StoredResult.StoredResult Natural.Natural)
@@ -387,17 +342,8 @@ data Response
     -- reason.
     ChosePlacedCounterOrNone (Maybe (CounterKind.CounterKind Keyword.Keyword))
   | -- | CR 608.2d: the graveyard card a player chose for an
-    -- Parun.Types.ObjectRef.ChosenCardInGraveyard. One of these per card picked,
-    -- so a transcript of Exhume resolving holds one for each stocked graveyard
-    -- and one of Fall of the Thran's chapter II holds two per stocked graveyard.
-    --
-    -- Its own constructor rather than ChoseRingBearer reused, though both name
-    -- one object: Parun.Engine.Replay gives every prompt its own response so a
-    -- decode can reject one that does not match the prompt asked, and the two
-    -- questions differ in what the candidates ARE -- permanents on the
-    -- battlefield against cards in a graveyard, the split
-    -- Prompt.ChooseExilesFromGraveyard already draws against
-    -- Prompt.ChooseSacrifices.
+    -- Parun.Types.ObjectRef.ChosenCardInGraveyard, one of these per card
+    -- picked.
     ChoseCardInGraveyard ObjectId.ObjectId
   | -- | CR 608.2d: the card a player chose out of their own hand for an
     -- Parun.Types.ObjectRef.ChosenCardInHand, or out of the same hand to pay CR
@@ -450,14 +396,9 @@ data Response
     ChoseCompanion (Maybe OutsideCard.OutsideCard)
   | -- | CR 103.2d: the sheet position randomness drew.
     SelectedStickerSheetAtRandom Natural.Natural
-  | -- | CR 400.11c \/ 730.4: the cards a player chose to bring in from outside the
-    -- game -- either CR 103.2a's sideboard pool or, from inside a subgame, CR
-    -- 730.4's main game. Parun.Types.OutsideCard's header comment gives the full
-    -- reason it names one or the other rather than carrying a bare PrintingId.
-    --
-    -- Its own constructor rather than ChoseDungeon reused, for the reason that one
-    -- is not ChoseRoom: rule 309.2a admits a dungeon card and a wish admits what
-    -- its own filter says, and a transcript of one must not satisfy the other.
+  | -- | CR 400.11c \/ 730.4: the cards a player chose to bring in from outside
+    -- the game, either CR 103.2a's sideboard pool or, from inside a subgame, CR
+    -- 730.4's main game (Parun.Types.OutsideCard).
     ChoseFromOutsideTheGame [OutsideCard.OutsideCard]
   | -- | CR 309.5a: the room a venturing player chose to move their marker into.
     ChoseRoom RoomIndex.RoomIndex
@@ -709,15 +650,9 @@ data Response
   | -- | CR 701.21a: the permanents a player chose to sacrifice to pay a cost.
     ChoseSacrifices (Set.Set ObjectId.ObjectId)
   | -- | CR 406.2: the cards a player chose to exile from their own graveyard to
-    -- pay a cost. A separate constructor from ChoseSacrifices above, for
-    -- ChoseTaps' reason below: replaying a transcript against the wrong one
-    -- would sacrifice what it should have exiled.
-    --
-    -- Shared by Prompt.ChooseExilesFromGraveyard and Prompt.ChooseExilesTotalling,
-    -- which is ChoseTaps' relation to its two prompts: the two ask for the same
-    -- cards out of the same zone and differ only in whether the Natural beside
-    -- them counts the cards or totals their mana values, so a transcript replayed
-    -- against the other exiles from the graveyard either way.
+    -- pay a cost. Shared by Prompt.ChooseExilesFromGraveyard and
+    -- Prompt.ChooseExilesTotalling, which ask for the same cards out of the
+    -- same zone.
     ChoseExilesFromGraveyard (Set.Set ObjectId.ObjectId)
   | -- | CR 702.167a: the objects a player chose to exile as a craft ability's
     -- [materials]. A separate constructor from ChoseExilesFromGraveyard above,
@@ -818,14 +753,9 @@ data Response
     -- offered them (Prompt.OfferedTokenCopy).
     ChoseOfferedTokenCopy OptionalDecision.OptionalDecision
   | -- | CR 601.3 / 709.3 / 712.8b / 716.3: which cast a player chose to make
-    -- when a resolving effect offered them several -- the object, the half and
-    -- the facing.
-    -- Distinct from ChoseOfferedCast, which records whether that cast was taken
-    -- at all: the two are asked one after the other about the same object, so
-    -- both in one replay are not a duplicate. Distinct from CastWhileSearched,
-    -- which carries a Maybe because CR 601.3's library offer may be declined
-    -- outright, and from ChoseCardName, which is a name named out of the whole
-    -- card pool rather than one picked from an offer already made.
+    -- when a resolving effect offered them several: the object, the half and
+    -- the facing. ChoseOfferedCast then records whether that cast was taken at
+    -- all, so both in one replay are not a duplicate.
     ChoseOfferedCastSpell (ObjectId.ObjectId, CardName.CardName, Facing.Facing)
   | -- | CR 702.94a / CR 121.9: whether a player revealed the card they were
     -- drawing as they drew it. Distinct from ChoseOfferedCast, which records the
@@ -881,14 +811,8 @@ data Response
   | -- | CR 702.132a's answer: which other player the caster chose to assist the
     -- spell, Nothing where they chose nobody.
     ChoseAssistant (Maybe PlayerId.PlayerId)
-  | -- | CR 702.132a's answer: how much of the generic mana in the total cost the
-    -- assisting player paid.
-    --
-    -- Its own constructor and not ChosePaidEnergy or ChoseX, though all three
-    -- carry one Natural, for ChosePaidEnergy's reason: this one is made by the
-    -- ASSISTING player once the mana windows have closed, and a transcript of
-    -- one replaying as another would be a silently wrong answer rather than a
-    -- desync.
+  | -- | CR 702.132a's answer: how much of the generic mana in the total cost
+    -- the assisting player paid.
     ChoseAssistAmount Natural.Natural
   | -- | CR 903.9a's answer: whether the commander goes to the command zone.
     ReturnedCommander CommandZoneDecision.CommandZoneDecision

@@ -7,10 +7,9 @@ module Parun.Types.PlayerInstruction where
 -- Parun.Types.InstructionR's rows name it (CR 614.1a). Each constructor's
 -- comment names the funnel that raises it.
 --
--- A sibling of Parun.Types.PlayerAction rather than more of its arms: that type
--- is what a CR 603.2 trigger watches, recorded as GameEvent.PlayerActed, and a
--- draw, a mill or a coin flip is recorded as an event of its own carrying the
--- result -- so a PlayerActs trigger on one would decode and never fire.
+-- Not more arms of Parun.Types.PlayerAction: a draw, a mill or a coin flip is
+-- recorded as an event of its own, so a PlayerActs trigger on one would decode
+-- and never fire.
 data PlayerInstruction
   = -- | CR 121.2a: draw this many cards. Raised once per drawer before any of
     -- CR 121.2's individual draws -- rule 616.1g's containment: the instruction

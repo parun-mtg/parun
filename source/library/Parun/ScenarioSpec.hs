@@ -996,14 +996,12 @@ loadSpec dataRoot s = Spec.describe s "Parun.Scenario.Load" $ do
     missing <- Monad.filterM (fmap not . Directory.doesFileExist . (\name -> root <> "/" <> Text.unpack name <> ".json")) (Foldable.concat (Map.elems themes))
     Spec.assertEqWith s "the names with no file" missing []
 
--- A run looks up the cards it places and the names the engine asks, nothing
--- else: over a root holding a malformed file, a lookup that misses reaches
--- that file (Parun.Registry.fileRegistry's whole-root fallback) and the run
--- fails with MkInvalidCorpus naming it. The board places Goblin Piker; every
--- other string (seats, steps, zones, a label, a card the final check counts)
--- is no card the pool holds, and looking any of them up would fail the run.
--- The control places a card no file holds, whose lookup misses and so reaches
--- the file.
+-- A run looks up only the cards it places and the names the engine asks: over a
+-- root holding a malformed file, a lookup that misses reaches that file
+-- (Parun.Registry.fileRegistry's whole-root fallback) and the run fails with
+-- MkInvalidCorpus naming it. Every string here but Goblin Piker is no card the
+-- pool holds, so looking any of them up would fail the run. The control places
+-- a card no file holds, whose lookup misses and so reaches the file.
 referenceSpec :: (Stack.HasCallStack, Monad n) => DataRoot.DataRoot -> Spec.Spec IO n -> n ()
 referenceSpec dataRoot s = Spec.describe s "Scenario reference" $ do
   Spec.it s "a run looks up only the cards its scenario names" $ do

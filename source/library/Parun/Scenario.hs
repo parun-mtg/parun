@@ -330,12 +330,11 @@ catchHalt progress handler = case progress of
 -- written as data: whole steps (CR 500.1) until the timeline is spent, the game
 -- is over, or the turn passes the last one the timeline names. A game from
 -- decks is set up first (CR 103) and runs to its result or to where its
--- recording stops. Its final checks then run on that state.
+-- recording stops.
 --
 -- The run is pure, so the engine's card lookups (CR 108.1) are answered from
 -- the cards fetched so far. A lookup of any other name halts the run, which
--- fetches that name and runs again from the start: a run looks up the names
--- the engine asks and nothing else a scenario says. A lookup reaching a card
+-- fetches that name and runs again from the start. A lookup reaching a card
 -- file the registry cannot use fails the run with MkInvalidCorpus.
 -- Parun.ScenarioSpec's "a run looks up only the cards its scenario names"
 -- proves both. A ReferenceCards prompt halts it likewise, once, for the whole
@@ -404,30 +403,25 @@ keeping :: Kept
 keeping = unkept {keepingSteps = True}
 
 -- | `run`, stopped once it has taken that many entries, before it takes
--- another, or at the end when it is Nothing or more than it takes: the web
--- client's replay (Parun.Browser.Replay), which reaches a position the way
--- the test runner does. A failure on the way fails the replay.
+-- another, or at the end when it is Nothing or more than it takes. A failure on
+-- the way fails the replay.
 --
 -- It starts from what earlier replays `kept`, and gives back what it holds
--- after (#9655): the run resumes at the latest step start kept that had
--- taken no more entries than the stop asks, else at the start, and the
--- reference fetched answers the lookups as fetching it again would. The
--- run from a step start is the one that reached it, since between whole
--- steps the game is its state and the run its Rehearsal, the budget
--- counted on from the steps run before. Parun.RecordSpec's "a replay
+-- after (#9655): The run from a step start is the one that reached it, since
+-- between whole steps the game is its state and the run its Rehearsal, the
+-- budget counted on from the steps run before. Parun.RecordSpec's "a replay
 -- resumed from the steps kept stops where a fresh one does" proves it.
 --
--- A run paused at a kept stop no further than this one, and no earlier than
--- the step start it would resume at, goes on instead to the first pause at
--- this stop or past it (#9818): a pause stops nothing, so the rest of the
--- run is the one a later stop's run takes, and a run stopped at a position
--- stops at the first entry it takes there. A halt on the way leaves it to
--- the run from the step start. Parun.RecordSpec's "a replay going on from a
--- kept pause stops where a fresh one does" proves it. So does one paused
--- on the way to an earlier stop (keptMarks): a run kept pauses at every
--- markEvery entries it passes, which a later stop goes on from (#10657);
--- Parun.RecordSpec's "a replay going back within a step goes on from a mark"
--- proves it.
+-- A run paused at a kept stop no further than this one, and no earlier than the
+-- step start it would resume at, goes on instead to the first pause at this
+-- stop or past it (#9818): a pause stops nothing, so the rest of the run is the
+-- one a later stop's run takes, and a run stopped at a position stops at the
+-- first entry it takes there. A halt on the way leaves it to the run from the
+-- step start. Parun.RecordSpec's "a replay going on from a kept pause stops
+-- where a fresh one does" proves it. So does one paused on the way to an
+-- earlier stop (keptMarks): a run kept pauses at every markEvery entries it
+-- passes, which a later stop goes on from (#10657); Parun.RecordSpec's "a
+-- replay going back within a step goes on from a mark" proves it.
 replay :: (Monad m) => Registry.Registry m -> Kept -> Maybe Natural.Type.Natural -> Scenario.Scenario -> m (Kept, Either Failure.ScenarioFailure Stop.Stop)
 replay registry kept stop scenario = maybe (fresh registry kept stop scenario) pure (stop >>= goOn kept)
 
@@ -520,12 +514,12 @@ data Branching
 -- | The scenario run as `replay` runs it to the stop at `at`, then played on
 -- from that stop, every later question put to `onward`, until the game has a
 -- result, `halting` holds between two whole steps played on, or a whole game's
--- steps (replayBudget) have passed: the web client's
--- branch (Parun.Play.Command.branch). The stop past the last entry is where
--- `replay` ends: a board's run at the end of the step its timeline is spent
--- in, a recording's at the first question past it. A name looked up is
--- fetched and the question asked again, where `run` starts over, which takes
--- the same answers to the same question.
+-- steps (replayBudget) have passed: the web client's branch
+-- (Parun.Play.Command.branch). The stop past the last entry is where `replay`
+-- ends: a board's run at the end of the step its timeline is spent in, a
+-- recording's at the first question past it. A name looked up is fetched and
+-- the question asked again, where `run` starts over, which takes the same
+-- answers to the same question.
 branch :: (Monad m) => Registry.Registry m -> Natural.Type.Natural -> (GameState.GameState -> Bool) -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Scenario.Scenario -> m (Either Failure.ScenarioFailure GameState.GameState)
 branch registry at halting onward scenario =
   let -- A board's run hands over where `replay` ends it, and may halt from the next step on.

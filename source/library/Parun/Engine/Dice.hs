@@ -45,36 +45,23 @@ import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- | The CR 706.2 modifiers in force over the rolls `pid` is making, read fresh
--- for EACH die rather than once for the instruction: rule 706.2 words a modifier
--- against "the roll" singular, and a reroll of the first die can move the board
--- the second die's offer is read off.
---
--- Parun.Engine.Coin.statementsFor's sibling, and deliberately NOT its
--- once-per-instruction posture: that one is Edgar, King of Figaro's printed
--- "the first time you flip one or more coins each turn", plain card text with no
--- rule behind it, and no printing of a die-roll modifier says anything like it.
+-- for EACH die rather than once for the instruction: a reroll of the first
+-- die can move the board the second die's offer is read off.
+-- Parun.Engine.Coin.statementsFor deliberately differs.
 modifiersFor :: PlayerId.PlayerId -> Game.Type.Game [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)]
 modifiersFor pid = fmap (PlayerEffect.rollModifiers pid) State.get
 
 -- | CR 706.2b's first step: which of the modifiers in force offer a REROLL of a
--- die of `sides` that came up the natural result `natural`, each still tagged
--- with the object that states it.
+-- die of `sides` that came up `natural`, each still tagged with the object
+-- that states it. The NATURAL result, because rerolls come before any
+-- increase or decrease. The matching modifiers and not a Bool, because each
+-- carries its own COST and payer (CR 706.2a).
 --
--- The NATURAL result, because rule 706.2b considers rerolls before any increase
--- or decrease -- so nothing has moved the number when this is asked, and an
--- implementation that read the instruction's own modifier in first would gate
--- Clam-I-Am's "if you roll a 3" on a number no die showed.
---
--- The matching modifiers and not a Bool, because CR 706.2a lets each one carry
--- its own COST and name its own payer, and two offers that differ in either are
--- two different questions.
---
--- An unstated `sides` or `natural` matches every roll -- Wall of Fortune's bare
--- "a die" -- rather than none.
+-- An unstated `sides` or `natural` matches every roll (Wall of Fortune).
 --
 -- `reach` picks the offers that reach that many dice (Parun.Types.RerollReach).
--- `natural` is Nothing where the offer is over several dice at once, and then
--- a modifier stating a number is not one of them; no printing states both.
+-- `natural` is Nothing where the offer is over several dice at once, and then a
+-- modifier stating a number is not one of them; no printing states both.
 rerollOffers :: RerollReach.RerollReach -> Natural.Natural -> Maybe Natural.Natural -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)] -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)]
 rerollOffers reach sides natural modifiers =
   let matches modifier =
@@ -83,12 +70,11 @@ rerollOffers reach sides natural modifiers =
           && Foldable.all (\stated -> natural == Just stated) (ModifiedRoll.natural modifier)
    in filter (matches . snd) modifiers
 
--- | Pippa, Duchess of Dice's ruling ("Die creatures ... can be rerolled at any
--- time ... by effects of cards like Wall of Fortune"): each reroll modifier
--- reaching a permanent that is a die outside any roll, with the object stating
--- it, the die, and the player who rerolls it -- the die's owner, who rolled it
--- (docs/decisions/who-rolled-a-die-creatures-die.md). Only a modifier reaching
--- that die alone and stating no number, `rerollOffers`'s Nothing:
+-- | Each reroll modifier reaching a permanent that is a die outside any roll
+-- (Pippa, Duchess of Dice's ruling), with the object stating it, the die, and
+-- the player who rerolls it, the die's owner
+-- (docs/decisions/who-rolled-a-die-creatures-die.md). Only a modifier
+-- reaching that die alone and stating no number:
 -- docs/decisions/whether-monitor-monitor-rerolls-a-die-creature-outside-a-roll.md.
 -- One with no object behind it has no payer and is not offered.
 shownDieRerolls :: GameState.GameState -> [(ObjectId.ObjectId, ModifiedRoll.ModifiedRoll, ObjectId.ObjectId, PlayerId.PlayerId)]
@@ -123,10 +109,9 @@ adjustOffers sides modifiers =
 -- die one player's own effect reaches, `roller` being that player (CR 608.2d,
 -- throwSettled's `offeringAll`).
 --
--- Asked whenever two or more stand, the roller's own included (the scenario
--- "CR 706.2b the roller picks among their own modifiers").
---
--- FILTERED, NOT TRUSTED: an index past the end takes the first.
+-- Asked whenever two or more stand, the roller's own included (the scenario "CR
+-- 706.2b the roller picks among their own modifiers"). FILTERED, NOT TRUSTED:
+-- an index past the end takes the first.
 pickModifier :: PlayerId.PlayerId -> (a -> Maybe (Natural.Natural, ThrowResult.ThrowResult)) -> [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)] -> Game.Type.Game (Maybe ((PlayerId.PlayerId, Maybe ObjectId.ObjectId, a), [(PlayerId.PlayerId, Maybe ObjectId.ObjectId, a)]))
 pickModifier roller dieOf candidates = case candidates of
   [] -> pure Nothing
@@ -159,12 +144,10 @@ withinLimit gs payer stated modifier =
         PermissionLimit.OncePerEffect -> False
 
 -- | Whether two offers state the same question to the same payer, so asking
--- both is asking among options nothing tells apart. Two free offers always
--- are: either throws the same die. Two with a CR 706.2a cost are where the
--- modifier is the same and unbudgeted (`withinLimit` then reads no object),
--- and paying the cost reads nothing of the object stating it: Wall of
--- Fortune's "tap an untapped Wall you control" taps any Wall, whichever Wall
--- states it. The scenario
+-- both is asking among indistinguishable options. Two free offers always are.
+-- Two with a CR 706.2a cost are where the modifier is the same and unbudgeted
+-- (`withinLimit` then reads no object), and paying the cost reads nothing of
+-- the object stating it. The scenario
 -- cr-706-2b-offers-from-walls-nothing-tells-apart-are-one-question proves it.
 sameOffer :: (PlayerId.PlayerId, Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll) -> (PlayerId.PlayerId, Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll) -> Bool
 sameOffer (payer, stated, offer) (payer', stated', offer') =

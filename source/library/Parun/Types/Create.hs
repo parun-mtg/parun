@@ -15,10 +15,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- entering how, and under what name the rest of the instruction list may read
 -- them.
 --
--- Parametric in @card@ for 'Parun.Types.Effect.Effect'\'s reason: the token's
--- card is card DATA nested inside card data, and the parameter is what keeps
--- 'Parun.Types.Effect' from naming a concrete card type; @ability@ is the
--- riders' (EntryRiders).
+-- Parametric in @card@ for 'Parun.Types.Effect.Effect'\'s reason; @ability@ is
+-- the riders' (EntryRiders).
 data Create card ability = MkCreate
   { quantity :: Quantity.Quantity,
     card :: card,
@@ -28,17 +26,10 @@ data Create card ability = MkCreate
     -- | The slot the created tokens are bound to, when a later effect in the
     -- same list reads them. Absent when nothing does.
     slot :: Maybe SlotName.SlotName,
-    -- | CR 111.2: "the player who creates a token is its owner. The token enters
-    -- the battlefield under that player's control." CR 109.5's "you" is the
-    -- default and covers almost every printing, so the key is elided; a card
-    -- says otherwise when the creator is somebody the sentence identifies --
-    -- Rampage of the Clans' "for each permanent destroyed this way, ITS
-    -- CONTROLLER creates a 3/3 green Centaur creature token", where the
-    -- reference is a PlayerRef.HolderOfBound over the loop's own member.
-    --
-    -- A PlayerRef and not a PlayerId: only a resolution knows a seat. A
-    -- reference naming SEVERAL players creates the tokens for each of them, in
-    -- APNAP order (CR 608.2f); one naming nobody creates none (CR 101.3).
+    -- | CR 111.2: who creates the tokens, and so owns them. CR 109.5's "you" is
+    -- the default, elided in the codec. A reference naming SEVERAL players
+    -- creates the tokens for each of them, in APNAP order (CR 608.2f); one
+    -- naming nobody creates none (CR 101.3).
     creator :: PlayerRef.PlayerRef,
     -- | CR 607.2c: does another ability of the source refer to these tokens?
     -- Parun.Types.CreateCopy's `linked`. Tetravus' scenarios prove it.
@@ -63,9 +54,8 @@ data Create card ability = MkCreate
     -- (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).
     individually :: Bool,
     -- | CR 608.2f: the other kinds of token this one instruction makes, in the
-    -- same action, by the same creators and under the same riders: Bestial
-    -- Menace's "a 2/2 green Wolf creature token, and a 3/3 green Elephant
-    -- creature token". Empty for one kind. A second "create" is its own Create
+    -- same action, by the same creators and under the same riders (Bestial
+    -- Menace). A second "create" is its own Create
     -- (docs/decisions/whether-two-create-instructions-joined-by-and-are-one-creation.md).
     --
     -- Unprinted: further kinds beside `investigate`, `individually`, `die`,

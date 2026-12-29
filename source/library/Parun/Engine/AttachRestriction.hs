@@ -1,53 +1,30 @@
 {-# LANGUAGE Safe #-}
 
--- CR 303.4 / 301.5 / 101.2 / 613.11: the continuous effects a DESTINATION puts on
--- what may become attached to it. One of the modules on the axis CR 613.11
--- reaches past the layer system (alongside Parun.Engine.PlayerEffect,
--- Parun.Engine.BlockRequirement, Parun.Engine.AttackRequirement,
--- Parun.Engine.CombatRestriction, Parun.Engine.AttackCost,
--- Parun.Engine.ObjectRestriction and Parun.Engine.UntapRestriction). None is a
--- layer, and no layer of Parun.Engine.Projection rewrites them.
+-- CR 303.4 / 301.5 / 101.2 / 613.11: the continuous effects a DESTINATION puts
+-- on what may become attached to it. Outside the layer system.
 --
--- FOUR places ask, and all four are needed for the reason
--- Parun.Engine.ObjectRestriction's header gives about its own two: CR 101.2
--- makes the "can't" beat the "can", so a refused pairing must neither be
--- ATTACHED (Parun.Engine.Attach.attachmentFor, which every CR 701.3 move and every
--- Filter.CanHostSubject offer goes through) nor be left STANDING once it somehow
--- is, by a restriction that began later. CR 608.3c's Aura spell goes through no
--- attachmentFor, so Parun.Engine.Stack asks `refuses` itself before it enters.
+-- A refused pairing must neither be ATTACHED
+-- (Parun.Engine.Attach.attachmentFor, and Parun.Engine.Stack for CR 608.3c's
+-- Aura spell, which goes through no attachmentFor) nor be left STANDING by a
+-- restriction that began later (Parun.Engine.Sba: fallsOff buries an Aura, CR
+-- 704.5m, and becomesUnattached detaches an Equipment, CR 704.5n).
 --
--- The STANDING half is two askers rather than one because the two outcomes the
--- rulebook states are two state-based actions: an Aura is buried
--- (Parun.Engine.Sba.fallsOff, CR 704.5m with CR 303.4c and CR 702.16c) and an
--- Equipment merely detaches (Parun.Engine.Sba.becomesUnattached, CR 704.5n with
--- CR 301.5c and CR 702.16d). Nothing here knows which is which: `removesGiven`
--- answers one Bool about a pair, and Sba's own classification picks the outcome.
+-- TWO ENTRY POINTS, for CR 702.16n: an Aura that says "this effect doesn't
+-- remove Auras" spares them from the two state-based actions and says nothing
+-- about what may become attached, so `refuses` and `removesGiven` differ in
+-- whether a row's `spares` is read and in nothing else.
 --
--- TWO ENTRY POINTS rather than one, and rule 702.16n is the whole reason: an
--- Aura that says "this effect doesn't remove Auras" spares them from the two
--- state-based actions and says nothing about what may become attached, so
--- `refuses` and `removesGiven` differ in whether a row's `spares` is read and
--- in nothing else. Guardian Beast prints the same sentence on its own row.
---
--- TARGETING is not one of the four, and that is the rule rather than an
--- omission: CR 702.5a gives the enchant ability both jobs and this restriction is
--- neither, so an Aura spell may still target a permanent that refuses it (CR
--- 608.2b keeps it legal, and it is put into the graveyard as it resolves:
--- docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md).
--- Protection is the one quality that also forbids the
--- targeting, in a clause of its own (CR 702.16b), which
--- Parun.Engine.Target.targetable answers off Keyword.Protection -- and, for a
--- player, off Parun.Engine.PlayerEffect.protectedFrom.
+-- TARGETING is deliberately not asked here: an Aura spell may still target a
+-- permanent that refuses it, and is put into the graveyard as it resolves
+-- (docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md).
+-- Protection's targeting clause (CR 702.16b) is
+-- Parun.Engine.Target.targetable's.
 --
 -- TWO SOURCES of rows: a face's own Face.attachRestrictions, and the rows rule
 -- 702 MINTS for a permanent holding a keyword
--- (Parun.Engine.Keyword.mintedAttachRestrictionsOf), which is protection's CR
--- 702.16c and CR 702.16d.
---
--- Rule 702.16c's PLAYER half is not here and cannot be: this type's two
--- positions are ObjectIds, and a player has no keywords to mint from. It rides
--- Parun.Engine.PlayerEffect.protectedFrom, which Attach.attachmentFor and
--- Sba.fallsOff ask beside the two calls above.
+-- (Parun.Engine.Keyword.mintedAttachRestrictionsOf; CR 702.16c, 702.16d). Rule
+-- 702.16c's PLAYER half rides Parun.Engine.PlayerEffect.protectedFrom, a player
+-- not being an ObjectId.
 module Parun.Engine.AttachRestriction where
 
 import qualified Data.Foldable as Foldable
@@ -68,55 +45,30 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
--- CR 303.4's last sentence and CR 301.5 with CR 101.2: does any effect in force
--- right now say `subject` can't become attached to `host`? Consecrate Land's
--- "can't be enchanted by other Auras" and Goblin Brawler's "can't be equipped".
+-- CR 303.4 and CR 301.5 with CR 101.2: does any effect in force right now say
+-- `subject` can't become attached to `host`?
 --
--- A Bool about a PAIR, where Parun.Engine.ObjectRestriction answers a set of
--- ids: this question has two object positions, so there is no one set to hand
--- back. Every caller holds the pair already.
+-- As Parun.Engine.ObjectRestriction.restricted, the CR 305.7 and CR 613.1f
+-- ability losses are asked of the RESTRICTING permanent, the CR 612.1 word swap
+-- is applied to the affected set AND the attachers filter, and the affected set
+-- is read against the FULL projection (CR 613.11).
 --
--- Parun.Engine.ObjectRestriction.restricted's body, gate for gate, plus
--- the second position: the same CR 305.7 and CR 613.1f ability losses are asked
--- of the RESTRICTING permanent, the same CR 612.1 word swap is applied -- to the
--- affected set AND to the attachers filter, since both are words on that one
--- card, which is Parun.Engine.CombatRestriction.cantBeBlockedBy's posture toward
--- its own two halves -- and CR 613.11 is why the affected set is read against the
--- FULL projection rather than a layer-bounded one.
---
--- The filter's frame is the RESTRICTING permanent: its id is Filter.IsSource, so
--- Consecrate Land's "other Auras" is a Not over that atom, and its controller is
--- CR 109.5's "you". The subject is matched through its own projection, so an Aura
--- that has lost the subtype under CR 613's layer 4 is barred by nothing.
---
--- For a MINTED row that frame is the HOST, which is what makes rule 702.16c and
--- rule 702.16d expressible in this shape at all: the restricting permanent is
--- the destination itself, as it is for Goblin Brawler or a Tetravite, where most
--- printed producers are a third permanent.
+-- The filter's frame is the RESTRICTING permanent: its id is Filter.IsSource
+-- (Consecrate Land's "other Auras") and its controller CR 109.5's "you". For a
+-- MINTED row that is the HOST. The subject is matched through its own
+-- projection.
 refuses :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 refuses = barredBy id Map.empty
 
 -- CR 704.5m and CR 704.5n's question rather than CR 701.3a's: does anything in
 -- force right now REMOVE `subject` from `host`, once it is attached anyway? The
--- same rows as `refuses`, each narrowed by its `spares` -- CR 702.16n's "this
--- effect doesn't remove [those Auras]" parts the two (`removal`). Two askers,
--- both in Parun.Engine.Sba, for the reason this module's header gives.
+-- same rows as `refuses`, each narrowed by its `spares` (CR 702.16n;
+-- `removal`).
 --
--- Against a pre-computed projection, Parun.Engine.Projection's own
--- hasKeywordGiven/hasKeyword pairing: Parun.Engine.Sba asks this once per attached
--- permanent on every state-based pass and already holds the CR 704.3 pre-pass map,
--- so the host's keywords come out of that map rather than out of a fresh gather
--- per attached permanent per pass -- fallsOff's haddock names that cost for its
--- own enchant read. Parun.Engine.Attach.attachmentFor holds no such map and passes
--- Map.empty to `refuses`, exactly as every other *Of/*Given pair in the tree does.
---
--- Threading one down to it was considered and declined; see #2396. No caller of
--- attachmentFor holds a map either, and attachmentFor projects the same host
--- again beside that call (Projection.isCreatureOf, Projection.cardTypesOf) where
--- Attach.hostsFor projects it a third time (Projection.viewOfObject), so a map
--- there would drop one projection of several. Measured 2026-09-01 by making
--- `refuses` throw: no Parun.Benchmark scenario reaches it, the Aura pair included,
--- since an Aura spell resolved without asking `refuses` then.
+-- Against a pre-computed projection: Parun.Engine.Sba asks this once per
+-- attached permanent on every state-based pass and already holds the CR 704.3
+-- pre-pass map. Threading one down to Parun.Engine.Attach.attachmentFor, which
+-- passes Map.empty to `refuses`, was considered and declined; see #2396.
 removesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 removesGiven = barredBy removal
 
@@ -183,32 +135,16 @@ barredBy narrow pcs subject host gs =
                 subjectView
                 (if Foldable.null changes then attachers else WordSwap.rewrite changes attachers)
          in inForce && named && barred
-      -- CR 702: the rows rule 702 gives the HOST for holding a keyword, which
-      -- until protection (CR 702.16c, CR 702.16d) nothing produced -- every row
-      -- here was printed card data.
-      -- That mint is mintedAttachRestrictionsOf, beside the one that gives rule
-      -- 702.16f its combat restriction; `narrow` asks its rows as either question.
-      --
-      -- Only the HOST's keywords, where the printed rows walk the whole
-      -- battlefield: rule 702.16c and rule 702.16d put the prohibition on the
-      -- protected permanent itself, and no keyword in rule 702 says anything
-      -- about what may be attached to somebody ELSE. A walk would find the same
-      -- rows and then throw all but the host's away, since `named` is
-      -- Filter.IsSource.
-      --
-      -- NO short-circuit of the kind Parun.Engine.CombatRestriction.inForce takes
-      -- before its own minted rows, and the difference is that one host is not a
-      -- board: that gate exists to avoid projecting EVERY permanent, and asks a
-      -- whole-board walk to decide it, which here would cost more than the one
-      -- projection it saves. The `pcs` argument is the affordance instead.
+      -- CR 702: the rows rule 702 gives the HOST for holding a keyword
+      -- (mintedAttachRestrictionsOf; CR 702.16c, 702.16d). Only the HOST's: no
+      -- keyword says anything about what may be attached to somebody ELSE.
+      -- `narrow` asks its rows as either question.
       --
       -- Read off the PROJECTION rather than the printed face, so a granted or
-      -- removed keyword is seen (CR 613.1f). That is also why these rows skip the
-      -- three gates the printed ones take -- CR 305.7's subtype set, CR 613.1f's
-      -- ability removal and CR 612.1's word swap: the projection has already
-      -- applied the first two in layer order, and what a keyword MEANS is rule
-      -- 702's text, which CR 612.2 does not reach. The empty change list below is
-      -- that third point.
+      -- removed keyword is seen (CR 613.1f). That is also why these rows skip
+      -- the gates the printed ones take: the projection has already applied CR
+      -- 305.7's and CR 613.1f's losses, and CR 612.2 does not reach what a
+      -- keyword MEANS, hence the empty change list below.
       fromKeywords =
         Foldable.any
           (fromRestriction host [])

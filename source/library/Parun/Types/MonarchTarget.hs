@@ -4,15 +4,9 @@ module Parun.Types.MonarchTarget where
 
 import qualified Parun.Types.SlotName as SlotName
 
--- | Which player an Effect.BecomeMonarch names. CR 726.1 says only that "an
--- effect instructs a player to become the monarch" and leaves the naming to the
--- card, so this enumerates the three ways the pool and the rulebook do it.
---
--- Its own sum rather than a Parun.Types.PlayerRef, which would widen this
--- opcode to references naming several players -- meaningless for a designation
--- CR 726.3 gives to exactly one player at a time. Each arm is resolved as the
--- PlayerRef it means (Parun.Engine.Resolve.Common's oneSeat), so the seat is
--- read the way every other reference reads it.
+-- | Which player an Effect.BecomeMonarch names (CR 726.1). Not a
+-- Parun.Types.PlayerRef, which may name several players, where CR 726.3 gives
+-- the designation to one.
 data MonarchTarget
   = -- | "you become the monarch" (Palace Jailer's ETB): the resolving controller.
     TheController

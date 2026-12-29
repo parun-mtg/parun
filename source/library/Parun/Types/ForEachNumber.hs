@@ -22,14 +22,10 @@ data ForEachNumber effect = MkForEachNumber
     slot :: SlotName.SlotName,
     -- | The instructions run once per number, in written order (CR 608.2c).
     body :: Seq.Seq effect,
-    -- | CR 118.12a's "unless [a player] pays", offered once PER NUMBER, the
-    -- body running for a number only where the gate's branch selects someone --
-    -- Delaying Shield's "for each delay counter removed this way, you lose 1
-    -- life unless you pay {1}{W}". Offered as Parun.Types.ForEach's gate is,
-    -- every offer before the first body runs. The players the branch selects for
-    -- a number are bound for its body under Parun.Engine.Binding.gatePlayers,
-    -- Rottenmouth Viper's "each opponent loses 4 life unless that player ...".
-    -- Nothing is the ungated loop.
+    -- | CR 118.12a's "unless [a player] pays", offered once PER NUMBER, every
+    -- offer before the first body runs; the body runs for a number only where
+    -- the gate's branch selects someone. Those players are bound for that body
+    -- under Parun.Engine.Binding.gatePlayers. Nothing is the ungated loop.
     -- Proved by the scenario
     -- delaying-shield-loses-1-life-per-delay-counter-left-unpaid.
     payGate :: Maybe PayGate.PayGate,

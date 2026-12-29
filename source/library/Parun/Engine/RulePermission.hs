@@ -1,19 +1,13 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 509.1a / 508.1f / 122.2 / 613.11:
--- the continuous effects that let a creature attack past defender or summoning
--- sickness, block past flying, shadow, landwalk or being tapped, have its {T}
--- and {Q} abilities activated past summoning sickness, keep its damage
--- through cleanup, attack without tapping, or keep its counters as it changes
--- zones. Printed rows and the rows a
--- resolution stored (Parun.Types.ActiveRuleWaiver) alike. One of the modules on the axis CR 613.11 reaches past
--- the layer system, alongside Parun.Engine.BlockPermission and
--- Parun.Engine.CombatRestriction; none is a layer.
+-- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 509.1a / 508.1f /
+-- 122.2 / 613.11: the continuous effects that lift a rule for an object
+-- (Parun.Types.RuleWaiver), printed rows and the rows a resolution stored
+-- (Parun.Types.ActiveRuleWaiver) alike. On the axis CR 613.11 reaches past
+-- the layer system; not a layer.
 --
--- The only reader of Parun.Types.RulePermission. Parun.Engine.Combat,
--- Parun.Engine.Cost, Parun.Engine.Damage and Parun.Engine.Event.Carry ask for a
--- map of waivers, a set of block pairs or a yes, and never learn which card
--- produced one.
+-- The only reader of Parun.Types.RulePermission: callers never learn which card
+-- produced a waiver.
 module Parun.Engine.RulePermission where
 
 import qualified Control.Monad as Monad
@@ -47,19 +41,20 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- CR 702.3b / 302.6: which of `candidates` an effect in force right now lifts
 -- which rule for, and at which CR 508.1b announcements: Nothing is every one,
 -- Just the (defending player, kind) pairs a target-bound permission names
--- (Frenzied Saddlebrute). Two permissions lifting one rule reach the union, an
--- unbound one absorbing the rest. Parun.Engine.KeywordCostRestriction.prohibited's body,
--- gate for gate: the same CR 305.7 and CR 613.1f ability losses asked of the
--- source, the same CR 612.1 word swap over its affected set, read against the
--- FULL projection (CR 613.11).
+-- (Frenzied Saddlebrute). Two permissions lifting one rule reach the union,
+-- an unbound one absorbing the rest. The same CR 305.7 and CR 613.1f ability
+-- losses are asked of the source as in
+-- Parun.Engine.KeywordCostRestriction.prohibited, the same CR 612.1 word
+-- swap, read against the FULL projection (CR 613.11).
 waivers :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)))
 waivers candidates gs = Map.fromListWith (liftA2 Set.union) (fmap (\(candidate, waiver, reach, _) -> ((candidate, waiver), reach)) (granted candidates gs))
 
--- CR 702.9b / 702.17b / 702.28b / 702.14c: which (blocker, attacker) pairs among
--- `blockers` and `attackers` a permission in force lifts `waiver`'s evasion for
--- (Dragon Hunter's flying, Aetherflame Wall's shadow, Street Savvy's landwalk), its attackers filter matched in the blocker's context (CR 509.1a), as
--- Parun.Engine.BlockCost matches its own. CombatRestriction.barredBlocks reads
--- each pair's blocker with reach too (CR 609.4).
+-- CR 702.9b / 702.17b / 702.28b / 702.14c: which (blocker, attacker) pairs
+-- among `blockers` and `attackers` a permission in force lifts `waiver`'s
+-- evasion for (Dragon Hunter's flying, Aetherflame Wall's shadow, Street
+-- Savvy's landwalk), its attackers filter matched in the blocker's context
+-- (CR 509.1a). CombatRestriction.barredBlocks reads each pair's blocker with
+-- reach too (CR 609.4).
 --
 -- Unprinted: an against on this waiver would need a reach keyed by the
 -- attacker's defending player; Parun.FilterPositionLintSpec's "CR 508.1b no
@@ -80,10 +75,9 @@ blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
   pure ((blocker, attacker), Set.singleton picked)
 
 -- CR 122.2: does an ability of `oid` keep its counters on it as it leaves the
--- zone it is in on `gs`? Asked of the object's OWN rows alone, wherever it is:
--- the ability works "only if it has that ability in the zone it's moving from"
--- (Skullbriar, the Walking Grave's ruling, 2011-09-22). A card exiled face down
--- has no characteristics (CR 406.3a), so no ability to keep them with.
+-- zone it is in on `gs`? Asked of the object's OWN rows alone, wherever it is
+-- (Skullbriar, the Walking Grave's ruling, 2011-09-22). A card exiled face
+-- down has no characteristics (CR 406.3a), so no ability to keep them with.
 --
 -- Unprinted: a permission keeping another object's counters, which
 -- Parun.FilterPositionLintSpec's "CR 122.2 no card keeps the counters on

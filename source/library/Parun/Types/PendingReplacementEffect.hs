@@ -18,22 +18,12 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 614.1a: the effects a replacement ran in an event's place and has not
--- run yet -- Kill-Suit Cultist's "destroy that creature instead"
--- (DamageRewrite.RunEffects), Kalitas, Traitor of Ghet's Zombie
--- (ZoneChangeR.riders), Lich's Mirror's reset (GameLossR), Forbidden
--- Crypt's loss of the game (DrawRewrite.FromGraveyardOrLose) and Island
--- Sanctuary's restriction (DrawRewrite.RunEffects), Time Vault's untap
--- (PhaseRewrite.MaySkipFor, StoredEffects.pendingSkipEffects), and Sephiroth,
--- One-Winged Angel's emblem (TransformRewrite.RunEffects, CR 701.27i).
--- Parun.Types.PendingEntryEffect's twin one event class over, and queued for the
--- same reason: the module that applies a replacement (Parun.Engine.Event.Core) is
--- below the module that can run a card's effects.
+-- run yet (Kill-Suit Cultist's "destroy that creature instead"). Queued because
+-- the module that applies a replacement (Parun.Engine.Event.Core) is below the
+-- module that can run a card's effects.
 --
--- A program plus the environment it must resolve in, kept together because the
--- environment cannot be re-derived at the drain: the installing spell or ability
--- is long gone (CR 400.7), so neither the slots it named nor CR 109.5's "you"
--- survive on the board. The same posture Parun.Types.PreventionRider takes, and
--- for the same reason.
+-- A program plus the environment it must resolve in, which cannot be re-derived
+-- at the drain: the installing spell or ability is long gone (CR 400.7).
 --
 -- `targets` is Parun.Types.ActiveReplacement.slots, which is what makes "that
 -- creature" nameable turns later; `controller` is who performs the effects,

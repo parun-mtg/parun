@@ -19,30 +19,20 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 
--- | CR 405.6c: how the closed half runs the NON-MANA effects of a mana ability
--- -- the ability's source, its controller, and the effects themselves. CR 605.3b
--- gives such an ability no stack object, so nothing above resolves it and the
--- payment path has to run it where it stands.
+-- | CR 405.6c: how the closed half runs the NON-MANA effects of a mana ability.
+-- CR 605.3b gives such an ability no stack object, so the payment path has to
+-- run it where it stands.
 --
 -- A PARAMETER rather than an import because Parun.Engine.Resolve sits ABOVE
--- Parun.Engine.Cost in the module graph, so importing back would close a cycle.
--- Resolve.resolveSpellWith takes its subgame runner and Parun.Engine.Mulligan its
--- hand-action performer the same way (Parun.Types.HandActionPerformer).
+-- Parun.Engine.Cost in the module graph. Built by
+-- Parun.Engine.Resolve.Effect.performManaAbility around CR 730.1a's subgame
+-- runner, which a triggered mana ability can need (CR 605.4a).
 --
--- Built by Parun.Engine.Resolve.Effect.performManaAbility around CR 730.1a's
--- subgame runner, which a triggered mana ability can need (CR 605.4a);
--- Parun.Engine.Engine.performManaAbility is the live loop's, and every module
--- below the loop takes the record or the runner as a parameter.
+-- Deliberately has NO default: one would silently drop the damage Ancient Tomb
+-- charges for its mana at whichever call site forgot it.
 --
--- Deliberately has NO default: "no performer" is not a real state of the world,
--- and one would silently drop the damage Ancient Tomb charges for its mana at
--- whichever call site forgot it.
---
--- A RECORD rather than one function, so that CR 605.4a's triggered mana ability,
--- CR 118.12's resolution cost and the Parun.Types.Settle a cost's zone changes
--- and coin flips take ride the same injection: the payment path needs them, and all live in
--- Parun.Engine.Resolve, so a parameter of each own would have to be threaded
--- through every caller of Parun.Engine.Cost.pay for no gain.
+-- A RECORD, so that everything else the payment path needs from Resolve rides
+-- the same injection.
 data ManaAbilityPerformer = MkManaAbilityPerformer
   { -- | CR 405.6c / 608.2c: the ability's source, its name (CR 613.1f), its
     -- controller, the slots its earlier clauses bound, and the non-mana

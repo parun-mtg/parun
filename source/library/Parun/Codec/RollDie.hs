@@ -12,22 +12,10 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.RollDie as RollDie
 
--- | A bare object keyed by the record's field names, the shape
--- Parun.Codec.AgainstSlot takes: `sides` and `slot` are required, since a die
--- with no stated size is not a die CR 706.1a can describe and a roll nothing
--- reads is an effect with no observable outcome.
---
--- CR 706.2's modifier is ELIDED when absent, as Draw's slot is: most rolls
--- print none, and a card that does write one (Diviner's Portent) carries the
--- Quantity the instruction adds. CR 706.1's `count` elides to one and `other`
--- to nothing, and `reading` to the choice, for the same reason: every roll but
--- the Endeavor cycle's and Neverwinter Hydra's throws one die and reads one
--- result. CR 706.1's `roller` elides to the controller and `extreme` to
--- nothing: only Chaos Dragon and Ricochet have every player roll, and only GO TO
--- JAIL names one player. CR 706.8a's `store` elides
--- to nothing: only Centaur of Attention stores its results. CR 706.6's `keep`
--- elides to nothing: only Berserker's Frenzy and Iron Mastiff ignore rolls of
--- their own.
+-- | A bare object keyed by the record's field names. `sides` and `slot` are
+-- required: a die with no stated size is not one CR 706.1a can describe, and a
+-- roll nothing reads has no observable outcome. Every other key is elided at
+-- its default, one die rolled by the controller.
 codec :: Codec.Codec RollDie.RollDie
 codec =
   Fields.object $

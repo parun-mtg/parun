@@ -1,32 +1,20 @@
 {-# LANGUAGE Safe #-}
 
--- CR 101.2 / 122.6 / 613.11: the continuous effects that FORBID counters being put
--- on an object or removed from one. One of the modules on the axis CR 613.11 reaches past the layer
--- system (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,
--- Parun.Engine.AttackRequirement, Parun.Engine.CombatRestriction,
--- Parun.Engine.AttackCost, Parun.Engine.ObjectRestriction,
--- Parun.Engine.UntapRestriction, Parun.Engine.AttachRestriction and
--- Parun.Engine.EntryRestriction). None is a layer, and no layer of
+-- CR 101.2 / 122.6 / 613.11: the continuous effects that FORBID counters being
+-- put on an object or removed from one. Not a layer, and no layer of
 -- Parun.Engine.Projection rewrites them.
 --
--- The only reader of Parun.Types.CounterRestriction. Its callers ask a Bool about
--- one object, one kind and one act, and never learn which card produced it.
+-- A refused PLACEMENT must neither be WRITTEN (CR 122.6's two roads:
+-- Parun.Engine.Event.Core.putCountersTogether, and
+-- Parun.Engine.Replacement.matchingEnteringCounters as an object enters, with
+-- Event.settleCounters fencing both), nor be reached around by CR 122.5's move,
+-- where gating only the write would still take the counter OFF the source, nor
+-- be paid as a cost (CR 118.3, Parun.Engine.Cost.canPayComponent).
 --
--- Of a PLACEMENT two places ask, for the reason Parun.Engine.ObjectRestriction's header gives
--- about its own two: CR 101.2 makes the "can't" beat the "can", so a refused
--- placement must neither be WRITTEN (CR 122.6's two roads: counters put on a
--- permanent already on the battlefield, Parun.Engine.Event.Core.putCountersTogether,
--- and counters an object is given as it enters,
--- Parun.Engine.Replacement.matchingEnteringCounters, with Event.settleCounters
--- fencing both) nor be reached around by CR 122.5's move, whose third impossibility is "the second object
--- can't have counters put onto it" (Parun.Engine.Resolve's Effect.MoveCounters
--- arm). Gating only the first would still take the counter OFF the source, which
--- rule 122.5 forbids outright. A third, CR 118.3's: a cost putting counters on
--- the object can't be paid (Parun.Engine.Cost.canPayComponent).
---
--- Of a REMOVAL (CR 122.1) one place refuses it, Event.Counters.removeCountersPure,
--- and every cost, prompt and move that takes counters off reads `removable`, so
--- none offers a counter that would stay (CR 118.3, 122.5, 608.2d).
+-- A REMOVAL (CR 122.1) is refused in one place,
+-- Event.Counters.removeCountersPure, and every cost, prompt and move that takes
+-- counters off reads `removable`, so none offers a counter that would stay (CR
+-- 118.3, 122.5, 608.2d).
 --
 -- Asked AHEAD of CR 616.1's replacement loop: a placement that can't happen
 -- admits only a self-replacement (CR 614.17c), and no CounterR is one.
@@ -51,21 +39,14 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
--- CR 101.2 with CR 122.6: does an effect in force right now say that counters of
--- `kind` CAN'T BE PUT ON `oid`, or can't be removed from it? Solemnity's second
--- sentence, Melira, Sylvok Outcast's second, and Suncleanser's first mode; Fear
--- of Sleep Paralysis's third for a removal.
+-- CR 101.2 with CR 122.6: does an effect in force right now say that counters
+-- of `kind` CAN'T BE PUT ON `oid` (Solemnity), or can't be removed from it
+-- (Fear of Sleep Paralysis)?
 --
--- Parun.Engine.EntryRestriction.prohibited's body, gate for gate, and every step of
--- its argument holds here unchanged: the same CR 305.7 and CR 613.1f ability
--- losses are asked of the SOURCE, the same CR 612.1 word swap is applied to its
--- affected set, and CR 613.11 is why the set is read against the FULL projection
--- rather than a layer-bounded one.
---
--- A Bool about ONE object and ONE kind rather than a set over a candidate list,
--- which is the shape of the question rather than a narrowing: the kind is a
--- property of the individual placement or removal, and every caller holds exactly
--- one.
+-- Parun.Engine.EntryRestriction.prohibited's body, gate for gate: the CR 305.7
+-- and CR 613.1f ability losses are asked of the SOURCE, the CR 612.1 word swap
+-- is applied to its affected set, and CR 613.11 is why the set is read against
+-- the FULL projection rather than a layer-bounded one.
 prohibited :: CounterAct.CounterAct -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Keyword -> GameState.GameState -> Bool
 prohibited act oid kind live =
   let -- CR 614.17a: with what left in the event `oid` is entering in.

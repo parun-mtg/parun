@@ -21,22 +21,12 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb.Type
 import qualified Parun.Types.PlayerRef as PlayerRef.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | A bare object keyed by the record's field names, with the riders elided when
--- they are the default -- MoveToZone's posture with its EntryRiders.
+-- | Every key defaults, and every default is the narrow reading: any other
+-- would silently change every offer already written. An offer of nothing, with
+-- neither `ref` nor `outsideTheGame`, is refused.
 --
--- Every key defaults, and every default is the narrow reading: the
--- resolving controller casts, they may decline, one card is cast, and the card
--- itself is what goes on the stack. A defaulted Mandatory would silently turn
--- every existing offer into an instruction, a defaulted AnyNumber would turn
--- every one of them into a repeated offer, and a defaulted True on `copied`
--- would make CR 707.12's copy of every one of them. Likewise `verb` defaults to
--- Cast, `controlWhileResolving` to no control, `slot` to binding nothing, and
--- `outsideTheGame` to the game's own objects. An offer of nothing, with neither
--- `ref` nor `outsideTheGame`, is refused.
---
--- Unprinted: an offer to cast a card as an Adventure. It is refused, and
--- Parun.Codec.OfferCastSpec's "rejects casting as an Adventure" proves the
--- refusal.
+-- Unprinted: an offer to cast a card as an Adventure. Refused;
+-- Parun.Codec.OfferCastSpec's "rejects casting as an Adventure" proves it.
 codec :: Codec.Codec OfferCast.OfferCast
 codec =
   Fields.objectWith verbIsPrinted $

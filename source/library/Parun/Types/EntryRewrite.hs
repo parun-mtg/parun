@@ -25,28 +25,24 @@ import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.WithCounters as WithCounters
 
--- | CR 614.1c-d: how an entry replacement modifies the entry. Each arm names its
--- own producer below.
+-- | CR 614.1c-d: how an entry replacement modifies the entry.
 --
 -- AsCopy, ChoiceOf, ChoiceByCoinFlip and ActOnPermanents's size write into the
--- object's COPIABLE snapshot, which is what makes CR 707.2 fall out with no further machinery -- and CR 707.9b puts
--- AsCopy's exceptions in the same place, since the excepted value "becomes part
--- of the copiable values of the copy". CR 707.5's second half is
--- load-bearing here too: a copied "as [this] enters" ability takes effect, so a
--- Clone of a Primal Plasma runs the COPIED choice rather than skipping it.
+-- object's COPIABLE snapshot (CR 707.2, CR 707.9b). CR 707.5: a copied "as
+-- [this] enters" ability takes effect, so a Clone of a Primal Plasma runs the
+-- COPIED choice rather than skipping it.
 --
--- Parametric in the EFFECT, for the reason Parun.Types.DamageR gives: RunEffects
--- below carries a card's effects, and neither module may name the other. And in
--- the ABILITY for Parun.Types.CopyException's GainAbility, which AsCopy carries.
+-- Parametric in the EFFECT, which RunEffects carries, since neither module may
+-- name the other, and in the ABILITY for Parun.Types.CopyException's
+-- GainAbility.
 --
 -- ActOnPermanents, ExileFromGraveyard, OrTapped's life price, PayAnyLife and
--- PayToEnter are the constructors whose choice SPENDS something. Each is paid inside the
--- entry loop that made it, so the next member of a batch cannot choose what an
--- earlier one already spent (CR 614.13a). The first four cannot be left owing
--- what they cannot pay; PayToEnter's fixed sacrifice can, so its arm carries
--- CR 614.12b's forward check -- Parun.Engine.Event.Core states it. CR 614.13a is a
--- separate exclusion and does NOT fall out with it --
--- Parun.Engine.Replacement.graveyardCandidates writes it.
+-- PayToEnter SPEND something. Each is paid inside the entry loop that made it,
+-- so the next member of a batch cannot choose what an earlier one already
+-- spent (CR 614.13a). Only PayToEnter's fixed sacrifice can be left owing what
+-- it cannot pay, so its arm carries CR 614.12b's forward check
+-- (Parun.Engine.Event.Core). CR 614.13a's separate exclusion is
+-- Parun.Engine.Replacement.graveyardCandidates's.
 data EntryRewrite ability effect
   = -- | CR 707.5 / 614.1c / Clone, Vesuva: "you may have this permanent enter as a
     -- copy of ...", the payload carrying which permanents the printed noun phrase
@@ -104,17 +100,16 @@ data EntryRewrite ability effect
     -- and written to Object.enteredUnder -- You for Gather Specimens, Opponent
     -- for Captive Audience.
     UnderControlOf PlayerRelation.PlayerRelation
-  | -- | CR 614.1c / 614.13a / Shimatsu the Bloodcloaked: sacrifice any number of
-    -- permanents matching the Filter as this enters, or each of them (CR 614.1a,
-    -- Sheltered Valley), or remove every counter from them (Sin, Unending
-    -- Cataclysm). The count buys the counters the
-    -- payload's CounterKind names, is read back through a
-    -- characteristic-defining ability (Wood Elemental), or sets the entering
-    -- permanent's size (Dracoplasm).
+  | -- | CR 614.1c / 614.13a / Shimatsu the Bloodcloaked: sacrifice any number
+    -- of permanents matching the Filter as this enters, or each of them (CR
+    -- 614.1a, Sheltered Valley), or remove every counter from them (Sin,
+    -- Unending Cataclysm). The count buys the counters the payload's
+    -- CounterKind names, is read back through a characteristic-defining
+    -- ability (Wood Elemental), or sets the entering permanent's size
+    -- (Dracoplasm).
     --
-    -- CR 702.82a's devour is this shape with a per-permanent multiplier, minted
-    -- from the projection by Parun.Engine.Keyword.mintedReplacementsFor rather
-    -- than written by a card.
+    -- CR 702.82a's devour is minted into this shape by
+    -- Parun.Engine.Keyword.mintedReplacementsFor.
     ActOnPermanents ActOnPermanents.ActOnPermanents
   | -- | CR 614.1a / 614.12 / Heart of Yavimaya, Mox Diamond: sacrifice permanents
     -- or discard cards, a fixed count, or be put into its owner's graveyard instead of entering.
@@ -136,14 +131,11 @@ data EntryRewrite ability effect
   | -- | CR 702.98a via CR 614.1c: unleash's first static ability, minted from the
     -- projection -- riot's arm with the declining half deleted.
     Unleash
-  | -- | CR 702.44a via CR 614.1c: sunburst, minted from the projection -- riot's
-    -- position with no prompt in it.
-    --
-    -- Nullary where Bloodthirst carries a count: rule 702.44a's number and its
-    -- counter kind are both read off the ENTERING object -- the colors of mana
-    -- spent (CR 702.44b) and whether it is entering as a creature -- and the mint
-    -- is handed a keyword and a count, never a board. Parun.Engine.Event.Core reads
-    -- both where the row applies.
+  | -- | CR 702.44a via CR 614.1c: sunburst, minted from the projection.
+    -- Nullary because its number and its counter kind are both read off the
+    -- ENTERING object where the row applies (Parun.Engine.Event.Core): the
+    -- colors of mana spent (CR 702.44b) and whether it is entering as a
+    -- creature.
     Sunburst
   | -- | CR 702.43a / 702.44c via CR 614.1c: Modular--Sunburst's entry, a +1/+1
     -- counter for each color of mana spent to cast it, whatever its card types.
@@ -155,15 +147,10 @@ data EntryRewrite ability effect
     -- cards from hand as this enters, for +1/+1 counters per card revealed.
     -- Amplify's row is minted from the projection (Parun.Engine.Keyword).
     RevealAnyNumber RevealAnyNumber.RevealAnyNumber
-  | -- | CR 702.104a via CR 614.1c: tribute N, minted from the projection --
-    -- Unleash's offer made to somebody else. The entering permanent's controller
-    -- chooses an opponent (CR 702.104a), and THAT opponent decides whether the N
-    -- counters go on -- the one arm here whose "may" is answered by somebody other
-    -- than the entering permanent's controller.
-    --
-    -- The opponent's answer is stamped on Object.tributePaid rather than read back
-    -- off the counters: CR 702.104b defines "tribute wasn't paid" by the DECISION,
-    -- so a later counter-placing effect must not change the answer.
+  | -- | CR 702.104a via CR 614.1c: tribute N, minted from the projection. An
+    -- opponent the entering permanent's controller chooses decides whether
+    -- the N counters go on. The answer is stamped on Object.tributePaid
+    -- rather than read back off the counters (CR 702.104b).
     Tribute Natural.Natural
   | -- | CR 702.150a via CR 614.1c: compleated, minted from the projection. The
     -- payload is the number of Phyrexian mana symbols life was paid for (CR

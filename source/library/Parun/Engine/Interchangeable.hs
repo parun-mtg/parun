@@ -1,14 +1,10 @@
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE Safe #-}
 
--- | Whether two objects are the same option -- the question a prompt has to
--- answer before it may offer one of them in place of both.
---
--- The engine never makes a player's choice, so an elision is legitimate only
--- where the options are genuinely indistinguishable. CR 733.2a puts a shortcut
--- in the hands of the player with priority rather than the game, so nothing in
--- the rules AUTHORISES this; what it does say is that a shortcut is sound only
--- when its results are predictable, which is the bar met here.
+-- | Whether two objects are the same option, the question to answer before a
+-- prompt may offer one of them in place of both. The engine never makes a
+-- player's choice, so an elision is legitimate only where the options are
+-- genuinely indistinguishable.
 module Parun.Engine.Interchangeable where
 
 import qualified Control.Monad as Monad
@@ -138,31 +134,24 @@ import qualified Parun.Types.Zone as Zone
 -- CONSERVATIVE IN FOUR WAYS, because a wrong answer here silently makes a
 -- player's choice for them.
 --
---   * The objects are compared WHOLE, by Object's derived Eq over every field
---     but the timestamp, an identity's serial and, on a pair without echo, the
---     control clock. A field added to that record
---     is therefore compared by default, and can only ever make this answer
---     False -- the opposite posture to a hand-kept list of fields that must
---     agree, which a new field would leave unread. The timestamp and the serial
---     are the two fields two distinct objects never share; what reads the
---     timestamp is layeredBetween's question below, and what reads the serial
---     is the commander designation, compared beside them. The clock's one
---     reader is echo's own trigger (sameClock).
---   * The projections must agree, which is what an Equipment or an Aura shows up
---     in -- Bonesplitter's +2/+0 makes one Llanowar Elves a 3/1 and the other a
---     1/1. So must what their two Filter views read off the turn's log (CR
---     608.2i: attacked, dealt damage, entered this turn) and the damage each
---     dealt and was dealt, so no Filter or Quantity anywhere -- printed or
---     stored -- answers a look-back atom differently of the two;
---     what the log says OTHER objects did to each (actedOnBy), which a
---     relation atom reads off the other object's view; and what it says befell
---     each that no view carries (Happened).
---   * Nothing else may name either object: no other object (namedByAnother),
---     no id-keyed relation (namedByRelation), and no stored row or combat
---     assignment (namedByStored). Each of those SEARCHES for the two ids, so a
---     row about some third object leaves the pair alike.
---   * The board must be QUIET: the entry bookkeeping, which no traversal here
---     reads, is required EMPTY instead.
+-- - The objects are compared WHOLE, by Object's derived Eq over every field but
+--   the timestamp, an identity's serial and, on a pair without echo, the
+--   control clock, so a field added to that record is compared by default. The
+--   timestamp and the serial are never shared by two distinct objects; what
+--   reads them is layeredBetween's question and the commander designation,
+--   compared beside them. The clock's one reader is echo's own trigger
+--   (sameClock).
+-- - The projections must agree, and so must what their two Filter views read
+--   off the turn's log (CR 608.2i), so no Filter or Quantity anywhere answers a
+--   look-back atom differently of the two; what the log says OTHER objects did
+--   to each (actedOnBy); and what it says befell each that no view carries
+--   (Happened).
+-- - Nothing else may name either object: no other object (namedByAnother), no
+--   id-keyed relation (namedByRelation), and no stored row or combat assignment
+--   (namedByStored). Each SEARCHES for the two ids, so a row about some third
+--   object leaves the pair alike.
+-- - The board must be QUIET: the entry bookkeeping, which no traversal here
+--   reads, is required EMPTY instead.
 objects :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
 objects pcs gs = objectsAmong pcs gs []
 
@@ -262,14 +251,9 @@ lone pcs grants parents targeted gs oid =
       -- What Filter.BeforeMove's nest reads: the record of what it was before
       -- this turn's move, and any slot naming an earlier id, which no search
       -- for the two ids would find. Every earlier id the whole game's log
-      -- knows, since a FromAnywhere ref follows a slot bound on an earlier
-      -- turn (CR 400.7j, 603.7c): Rescue from the Underworld's upkeep return.
-      -- The scenario pair
-      -- rescue-from-the-underworld-returns-the-sacrificed-card-after-its-twin-pays-for-shock
-      -- and rescue-from-the-underworld-returns-only-the-target-after-the-sacrificed-card-pays-for-shock
-      -- proves the whole game's ids, named by the trigger on the stack, and
-      -- rescue-from-the-underworld-returns-only-the-target-after-the-sacrificed-card-pays-in-time-walk
-      -- the stored row's.
+      -- knows, since a FromAnywhere ref follows a slot bound on an earlier turn
+      -- (CR 400.7j, 603.7c). The rescue-from-the-underworld- scenarios prove
+      -- the ids named by the trigger on the stack and by the stored row.
       before = Count.departedAs gs oid
       -- A logged move can name one id at both ends, so the walk stops at an
       -- id it has already seen.
@@ -381,18 +365,15 @@ alike pcs stamps gs x y =
         && not (layeredBetween pcs stamps a b gs)
 
 -- CR 608.2i from the other end: which objects the turn's log, or an earlier
--- turn's (Game.damageBeforeThisTurn), says dealt this one damage (CR
--- 120.1), crewed it (CR 702.122c), convoked it or the spell it was (CR
--- 702.51c, 400.7d), and was tapped to pay for its abilities (CR 602.2b,
--- 702.171c). Each is a relation atom's
--- answer read off ANOTHER object's view with this one as the source --
--- DealtDamageTo's Source party, ActedOnThisTurn's Crew (an exploited creature is
--- gone, CR 702.110b, so never a candidate),
--- ConvokedSourceThisTurn, TappedToPaySourceThisTurn -- so two candidates whose own
--- views agree are still different options when these differ. Compared rather
--- than searched, so two objects the same creature damaged stay alike.
+-- turn's (Game.damageBeforeThisTurn), says dealt this one damage (CR 120.1),
+-- crewed it (CR 702.122c), convoked it or the spell it was (CR 702.51c,
+-- 400.7d), and was tapped to pay for its abilities (CR 602.2b, 702.171c). A
+-- relation atom reads each off ANOTHER object's view, so two candidates whose
+-- own views agree are still different options when these differ. Compared
+-- rather than searched, so two objects the same creature damaged stay alike.
+--
 -- Parun.ManaSourceSpec's "CR 120.1 Elves damaged by different Bears" case
--- proves the damage arm, both ways; the other three are regression fences.
+-- proves the damage arm; the other three are regression fences.
 actedOnBy :: ObjectId.ObjectId -> GameState.GameState -> (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily))
 actedOnBy oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
@@ -437,122 +418,85 @@ representatives picked pcs gs candidates =
         [] -> candidates
         first : rest -> first :| rest
 
--- Whether the board stores no entry bookkeeping, the one thing this module
--- does not search.
+-- Whether the board stores no entry bookkeeping, the one thing this module does
+-- not search.
 --
 -- The lists here, in namedByRelation and in namedByStored are HAND-KEPT, and
--- nothing forces a new GameState field into any of them, so the account below
--- covers the rest of the record. The fields NOT read anywhere in this module,
--- and why each is safe to leave unread:
+-- nothing forces a new GameState field into any of them. The fields NOT read
+-- anywhere in this module, and why each is safe to leave unread:
 --
---   * The zones and GameState.objects hold every object symmetrically, and what
---     one object says about another is namedByAnother's question.
---   * GameState.players, GameState.pendingControl,
---     GameState.control (keyed by a player, and every PlayerControl on the stack
---     names a Decider, a lifetime and rule 724.7's restriction -- no object),
---     GameState.crowns, GameState.initiative, GameState.drewFromEmpty,
---     GameState.loopInvolvement, GameState.extraTurns,
---     GameState.awaitingExtraTurns, GameState.turnMarkers,
---     TurnRegisters.turnResume
---     and the per-player
---     counters (landsPlayed, departedThisTurn, turnsBegun,
---     resolvedNames, expiredLastTurns) are keyed by or valued
---     at a PLAYER and name no object.
---   * Snapshots.lastKnown is about objects that have LEFT, bar the host each
---     record names, which namedByAnother searches, and what a re-minted library
---     card became (LastKnown.remintedAs), which lone follows back.
---     Snapshots.stackArchive is keyed by stack objects that have left too, and
---     its bindings are read on behalf of a stack object or a delayed trigger
---     (CR 608.2h), which namedByAnother and namedByStored already cover, bar
---     Game.targetedBy's read by a trigger's source, which loneTargeted
---     compares. GameState.departedCards holds cards that have left the game (CR
---     800.4a), read only by the ownership report and CR 730.5's return.
---   * Snapshots.boardAsCast is keyed by permanents (CR 400.7d), but is read
---     only for the source of an ability reading Quantity.AsCast
---     (Projection.withCastBoard), and the one battlefield reader is a
---     triggered ability (Orator of Ojutai) whose source binding names that
---     permanent, so namedByAnother already separates it.
---   * Snapshots.waitingPeriods is keyed by stack objects, and a condition in it
---     names only what that object's bindings do, which namedByAnother searches.
---   * Snapshots.handSights is keyed by cards that are or were in hands and is
---     bookkeeping, as Object.exposed is: who has seen a card changes no rule's
---     answer
---     (docs/decisions/whether-identical-cards-are-two-options-because-one-was-seen.md).
---   * GameState.damagePreventedBy is read only for the source of the ability
---     resolving, a spell already gone from the stack, never for a candidate.
---   * TurnRegisters.drawsThisTurn names cards, and is read here through the same two
---     views (Filter.LeftLibraryThisTurn), where a draw shows as a look-back.
---   * TurnRegisters.events is read here through the two Filter views objects
---     compares, which is where a Filter's look-back atoms read it, and through
---     actedOnBy, the relations those views hold from the other end, and
---     Happened, which no view holds; an event
---     the choice itself writes names whichever object was chosen, alike.
---     Its rider triggerings are read by namedByRelation too, for the granter
---     their ability is named for (Binding.acquiredFrom), as are the counted
---     activations of TurnRegisters.activatedThisTurn and Object.activatedOnce.
---     TurnRegisters.couldAttackThisTurn is read through the same two views.
---     Snapshots.controlSample (CR 603.2's control diff), Snapshots.controlBarred,
---     Snapshots.battlefieldWhenTriggered (CR 603.10's look-back) and
---     GameState.cardsPlayed (CR 305.1, every permanent a play made) are keyed
---     by permanents alike, so objects COMPARES the two entries in each
---     rather than searching for the ids, and searches only a sample's
---     attachers.
---   * GameState.parkedTurns holds each parked Grand Melee turn's copy of the
---     turn fields (CR 807.4b), read beside the live ones by namedByStored,
---     namedByRelation and actedOnBy; its stacks are a zone, as
---     TurnRegisters.stack is. The two views read its look-back fields too, a
---     history read taking every running turn's (Turn.eventsThisTurn).
---   * History.pastTurns holds every finished turn's log. Its newest is read
---     by the per-seat view and by the "last turn" tallies (Quantity's
---     SpellsCast and LifeChanged), which count per PLAYER and name no object,
---     so no choice between objects can turn on it. The older ones are read
---     for their casts (Game.castsThisGame), which are about objects that have
---     LEFT: their spells were cast on an earlier turn, and CR 500.2 ends no
---     step while the stack holds one. They are read for their damage too
---     (Game.damageBeforeThisTurn), through the two views objects compares
---     and through actedOnBy. Each player's own last turn
---     (Game.ownLastTurn) is read for its attacks, and every turn since each
---     player's last upkeep for its attacks and blocks (CR 503.1), by
---     namedByRelation. Every
---     one is read, through Game.turnLog ThisGame, for its mutations
---     (Quantity's TimesHappened Mutated), which are keyed by a merged
---     permanent still on the battlefield, so Mentions' turnHistory reads
---     them as a history read; and for its discards (TurnTally.CardsDiscarded),
---     which count per PLAYER. The newest is read for its arrivals too
---     (Count's Scope.InHistory CardArrivedIn, its turn LastTurn, through
---     Game.turnLog LastTurn), which no choice this turn can change and which
---     name an object only through IsSource, the reading ability's source:
---     Ephara, God of the Polis's upkeep trigger, read as it triggers, when no
---     choice is open, and as it resolves, when its source binding names that
---     permanent, so namedByAnother already separates it. Every one is read
---     for its arrivals by a FromAnywhere ref (Game.currentIncarnations and
---     publicIncarnations, through Game.turnLog ThisGame; CR 400.7j), which a
---     delayed trigger reads on a later turn (CR 603.7c, Rescue from the
---     Underworld): lone follows each candidate back through the same log
---     (Game.departures) and shuffles (Game.remintedFrom), and asks whether
---     another object or a stored row names any earlier id. Nothing else reads them yet; a reader owes a line here.
---   * History.endedGames, the final turns' logs of the games that ended into
---     this one (CR 728.1, 730.1a), is read by the per-seat view alone, so no
---     choice can turn on it.
---   * TurnRegisters.asTurnBegan is keyed by every permanent and hand card, but no
---     choice this turn can change it and its objects are read only by a Count
---     over the whole record, so what two candidates' entries say cannot separate
---     them. Its life totals and designations name players and no object.
---   * Snapshots.departedHoldings can key a permanent its departed controller only
---     borrowed, and is read as asTurnBegan is, by a Count over a whole record.
---   * GameState.outsideObjects (CR 730.4) is keyed by ids belonging to a game
---     this one is nested inside, and its value names no object -- an owner, a
---     printing and a face-up/face-down status (CR 110.5); the id supplies of
---     the two games are disjoint (Setup.funnelBack takes the max), so no key of
---     it can be a candidate.
---   * Scratch.ambientAmounts is keyed by slot and valued at a number, and
---     Bookkeeping.referenceNames and Bookkeeping.referenceCards are keyed by a
---     Filter and valued at names and printings.
---   * Scratch.putting names a player and no object (CR 110.2a), and is empty
---     outside a door, as Scratch.enteringPutters is outside an entry loop.
---   * The turn, phase, priority, result, daytime, signal, supply, printing,
---     event-group, scan-cursor, subgame and die-roll fields describe the GAME
---     rather than any object.
+-- - The zones and GameState.objects hold every object symmetrically, and what
+--   one object says about another is namedByAnother's question.
+-- - GameState.players, pendingControl, control, crowns, initiative,
+--   drewFromEmpty, loopInvolvement, extraTurns, awaitingExtraTurns,
+--   turnMarkers, TurnRegisters.turnResume and the per-player counters
+--   (landsPlayed, departedThisTurn, turnsBegun, resolvedNames,
+--   expiredLastTurns) are keyed by or valued at a PLAYER and name no object.
+-- - Snapshots.lastKnown is about objects that have LEFT, bar the host each
+--   record names, which namedByAnother searches, and what a re-minted library
+--   card became (LastKnown.remintedAs), which lone follows back.
+--   Snapshots.stackArchive is keyed by departed stack objects too, and its
+--   bindings are read on behalf of a stack object or a delayed trigger (CR
+--   608.2h), which namedByAnother and namedByStored cover, bar
+--   Game.targetedBy's read by a trigger's source, which loneTargeted compares.
+--   GameState.departedCards holds cards that have left the game (CR 800.4a).
+-- - Snapshots.boardAsCast is keyed by permanents (CR 400.7d), but is read only
+--   for the source of an ability reading Quantity.AsCast, and the one
+--   battlefield reader is a triggered ability (Orator of Ojutai) whose source
+--   binding names that permanent, so namedByAnother already separates it.
+-- - Snapshots.waitingPeriods is keyed by stack objects, and a condition in it
+--   names only what that object's bindings do, which namedByAnother searches.
+-- - Snapshots.handSights is bookkeeping, as Object.exposed is: who has seen a
+--   card changes no rule's answer
+--   (docs/decisions/whether-identical-cards-are-two-options-because-one-was-seen.md).
+-- - GameState.damagePreventedBy is read only for the source of the ability
+--   resolving, a spell already gone from the stack.
+-- - TurnRegisters.drawsThisTurn names cards, and is read here through the two
+--   views (Filter.LeftLibraryThisTurn).
+-- - TurnRegisters.events is read here through the two Filter views objects
+--   compares and through actedOnBy and Happened; an event the choice itself
+--   writes names whichever object was chosen, alike. namedByRelation reads its
+--   rider triggerings too, for the granter their ability is named for
+--   (Binding.acquiredFrom), and the counted activations of
+--   TurnRegisters.activatedThisTurn and Object.activatedOnce.
+--   TurnRegisters.couldAttackThisTurn is read through the same two views.
+-- - Snapshots.controlSample (CR 603.2), Snapshots.controlBarred,
+--   Snapshots.battlefieldWhenTriggered (CR 603.10) and GameState.cardsPlayed
+--   (CR 305.1) are keyed by permanents alike, so objects COMPARES the two
+--   entries in each, and searches only a sample's attachers.
+-- - GameState.parkedTurns holds each parked Grand Melee turn's copy of the turn
+--   fields (CR 807.4b), read beside the live ones by namedByStored,
+--   namedByRelation, actedOnBy and the two views; its stacks are a zone, as
+--   TurnRegisters.stack is.
+-- - History.pastTurns holds every finished turn's log, and a new reader of it
+--   owes a line here. Its SpellsCast, LifeChanged and CardsDiscarded tallies
+--   count per PLAYER. Casts on older turns (Game.castsThisGame) are about
+--   spells that have LEFT (CR 500.2). Damage (Game.damageBeforeThisTurn) is
+--   read through the two views and actedOnBy, and attacks and blocks
+--   (Game.ownLastTurn, CR 503.1) by namedByRelation. Mutations are keyed by a
+--   merged permanent still on the battlefield, so Mentions' turnHistory reads
+--   them as a history read. Last turn's arrivals (Count's Scope.InHistory
+--   CardArrivedIn) name an object only through IsSource (Ephara, God of the
+--   Polis), whose trigger's source binding namedByAnother already separates. A
+--   FromAnywhere ref reads every turn's arrivals (Game.currentIncarnations and
+--   publicIncarnations; CR 400.7j, 603.7c): lone follows each candidate back
+--   through the same log (Game.departures) and shuffles (Game.remintedFrom),
+--   and asks whether another object or a stored row names any earlier id.
+-- - History.endedGames (CR 728.1, 730.1a) is read by the per-seat view alone.
+-- - TurnRegisters.asTurnBegan is keyed by every permanent and hand card, but no
+--   choice this turn can change it and its objects are read only by a Count
+--   over the whole record. Snapshots.departedHoldings is read the same way.
+-- - GameState.outsideObjects (CR 730.4) is keyed by ids belonging to a game
+--   this one is nested inside, disjoint from this game's (Setup.funnelBack
+--   takes the max), and its value names no object.
+-- - Scratch.ambientAmounts is keyed by slot and valued at a number, and
+--   Bookkeeping.referenceNames and Bookkeeping.referenceCards are keyed by a
+--   Filter and valued at names and printings.
+-- - Scratch.putting names a player and no object (CR 110.2a), and is empty
+--   outside a door, as Scratch.enteringPutters is outside an entry loop.
+-- - The turn, phase, priority, result, daytime, signal, supply, printing,
+--   event-group, scan-cursor, subgame and die-roll fields describe the GAME
+--   rather than any object.
 --
 -- StoredEffects.evasions and StoredEffects.ruleWaivers are searched
 -- (namedByStored) although their rows name a class rather than an object (CR
@@ -560,13 +504,13 @@ representatives picked pcs gs candidates =
 --
 -- The Scratch fields, GameState.detachedBindings and GameState.broughtIn below
 -- hold ObjectIds, but each is empty outside the event, check or subgame it
--- tracks, so no board reaches this with one naming an object. Listed because
--- requiring a field empty is the direction that cannot make a player's choice.
+-- tracks. Listed because requiring a field empty is the direction that cannot
+-- make a player's choice.
 --
--- Scratch.arrivals is required to hold no arrival rather than to be closed: an
--- open scope with none names no object, and every simultaneous move opens one
--- (Event.simultaneously), Restamp.order's batches included. Scratch.owedDraws
--- likewise, which every damage batch opens (Event.holdingDraws).
+-- Scratch.arrivals is required to hold no arrival rather than to be closed:
+-- every simultaneous move opens a scope (Event.simultaneously), and an open one
+-- with no arrival names no object. Scratch.owedDraws likewise
+-- (Event.holdingDraws).
 quiet :: GameState.GameState -> Bool
 quiet gs =
   Seq.null (GameState.broughtIn gs)
@@ -595,23 +539,18 @@ quiet gs =
 -- error here rather than an ObjectId this silently stops reading.
 --
 -- A row's SOURCE is read alongside its subject, since the source frames the
--- row's Filters (IsSource, the source comparisons) and a row whose source is
--- one of the two treats the pair differently through it.
+-- row's Filters (IsSource, the source comparisons).
 --
--- The trees a row holds -- an effect, an ability, a condition, a cost -- are
--- read through Parun.Engine.Interchangeable.Mentions. A replacement, a delayed
--- trigger, a later payment and the three pending queues store the environment
--- their slots read (a pending entry effect reads none), which the same traversal
--- searches, so they are asked as `searched`;
--- every other row stores none, so a slot it reads might name anything
--- (`unread`).
+-- The trees a row holds are read through Parun.Engine.Interchangeable.Mentions.
+-- A replacement, a delayed trigger, a later payment and the three pending
+-- queues store the environment their slots read, so they are asked as
+-- `searched`; every other row stores none, so a slot it reads might name
+-- anything (`unread`).
 --
--- Parun.ManaSourceSpec proves the replacement arm (Mending Hands, through
--- DamagePattern's recipient) and the delayed-trigger arm (Salt Road Skirmish,
--- through its bindings); guardian-angel-a-creature-it-names-is-not-interchangeable
--- proves the later payment's. The pending queues are regression fences: no board
--- in the suite reaches a mana-source window with one non-empty. They are
--- searched by construction, since rowNames answers every kind of row.
+-- Parun.ManaSourceSpec proves the replacement arm (Mending Hands) and the
+-- delayed-trigger arm (Salt Road Skirmish);
+-- guardian-angel-a-creature-it-names-is-not-interchangeable proves the later
+-- payment's. The pending queues are regression fences.
 namedByStored :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByStored oid gs =
   combatNames oid (TurnRegisters.combat (GameState.turn gs))
@@ -679,11 +618,11 @@ unread oid =
 
 -- CR 613.7a: an object's static abilities apply at its own timestamp, so what
 -- is stamped strictly BETWEEN the two can apply after one's abilities and
--- before the other's -- and which of the two is left once the other is gone can
--- then change what the board projects. A stored layered row is asked whether or
--- not either object has a static ability at all; another object's application
--- only where it shares a layer with one of theirs. Conservative: two effects of
--- one layer may still commute.
+-- before the other's, and which of the two is left can then change what the
+-- board projects. A stored layered row is asked whether or not either object
+-- has a static ability at all; another object's application only where it
+-- shares a layer with one of theirs. Conservative: two effects of one layer may
+-- still commute.
 --
 -- A twin of the pair standing between them is passed over: the same effects
 -- applied in any order are the same.
@@ -866,58 +805,28 @@ affectedNames oid source gs affected = case affected of
   -- and Parun.Engine.Projection applies this template to nothing.
   Affected.PlayedThisWay _duration -> False
 
--- Whether one of the board's ID-KEYED RELATIONS names this object. Each is
--- a Map from an object to what the game remembers about it, so the ids a row
--- names are its KEY plus whatever ids its value holds -- and both are read here,
--- which is what makes searching them exact rather than merely likely.
+-- Whether one of the board's ID-KEYED RELATIONS names this object. The ids a
+-- row names are its KEY plus whatever ids its value holds, and both are read
+-- here. The less obvious rows:
 --
---   * GameState.phasedOut (CR 702.26b), keyed by the phased-out permanent, its
---     value the player it phased out under and, for a CR 610.4 row, the event
---     that phases it in.
---   * GameState.movedUntil (CR 610.3), keyed by the object a move with a
---     duration put in another zone, its value the event that brings it back --
---     a source leaving the battlefield, or CR 726's watching player and whether
---     the crown has moved -- plus the zone it came from.
---   * GameState.haunting (CR 702.55b), keyed by the haunting card in exile, its
---     value the object that card haunts.
---   * GameState.encoded (CR 702.99b), keyed by the card with cipher in exile,
---     its value the creature it is encoded on.
---   * GameState.exiledWith (CR 607.2), keyed by the exiled card, its value
---     naming the object CR 607.2a's or CR 607.2b's link names.
---   * GameState.exilePiles (CR 406.4), keyed by the card in exile face down, its
---     value the stamp of the pile it is in.
---   * GameState.exiledBeforeGame (CR 607.2n), keyed by the card in exile, its
---     value a card name. A fence, as exilePiles' arm is.
---   * GameState.enteredWith (CR 400.7), keyed by the permanent, its values
---     naming the sources whose effects put it onto the battlefield or
---     assimilated it.
---   * GameState.counteredWith (CR 607.1), keyed by the object, its values
---     naming the sources whose effects moved counters on it.
---   * The per-object budgets and notes: TurnRegisters.activatedThisTurn (CR
---     602.5b), castPermissionsUsedThisTurn (CR 601.3), rollModifiersUsedThisTurn
---     (CR 706.2), freeCastsUsedThisTurn (CR 118.9), namedCopyChoices (CR
---     707.13), notedCards (CR 707.14), notes (CR 607.1, 607.2e), keptFaceDown
---     (CR 121.8), announcedTops and actionTops (CR 401.5), loopPicks (CR
---     101.4b), repeatPicks (CR 733.3), revealedTops (CR 401.6) and
---     outsideCopies (CR 400.11), each keyed by the object it is about; and
---     the logs triggeredThisGame (a "triggers only once" rider's spent
---     triggerings), instructionsTakenThisTurn (CR 603.2h),
---     activationsThisTurn (CR 602.2), rollsThisTurn (CR 706.1) and each
---     player's own last turn's attacks
---     (Game.attacksInOwnLastTurn, CR 508.1a) and the earlier turns' attacks,
---     blocks and blocked attackers since each player's last upkeep
---     (declaredBeforeThisTurn, CR 503.1) and each player's last combat's
---     attacks (CR 506.1), by the object each entry names.
+-- - GameState.phasedOut (CR 702.26b): the value may hold a CR 610.4 row's event
+--   that phases it in.
+-- - GameState.movedUntil (CR 610.3), keyed by the object a move with a duration
+--   put in another zone: the value holds the event that brings it back. A
+--   source it names IS on the battlefield while the watch stands, so a
+--   permanent that owes an exiled card its return is not interchangeable with
+--   one that owes nothing.
+-- - GameState.enteredWith (CR 400.7): the values name the sources whose effects
+--   put the permanent onto the battlefield or assimilated it.
+-- - GameState.counteredWith (CR 607.1): the values name the sources whose
+--   effects moved counters on the object.
+-- - The per-object budgets and notes, keyed by the object each is about, and
+--   the logs, including each player's own last turn's attacks
+--   (Game.attacksInOwnLastTurn, CR 508.1a), the earlier declarations since each
+--   player's last upkeep (declaredBeforeThisTurn, CR 503.1) and each player's
+--   last combat's attacks (CR 506.1), by the object each entry names.
 --
--- phasedOut and a crowning or planeswalk watch can never name a CANDIDATE
--- through their keys in the one caller (Parun.Engine.Cost's mana-source window):
--- each keys on an object not on the battlefield, and only a source-leaves ending
--- holds an object at all. A source-leaves watch is the opposite case on its value side and the reason it is searched
--- rather than assumed inert: the source it names IS on the battlefield while the
--- watch stands, so a permanent that owes an exiled card its return is not
--- interchangeable with one that owes nothing. They are searched
--- rather than required empty all the same, because "this row is about some other
--- object" is the honest reading of the rule and requiring emptiness makes an
+-- Searched rather than required empty, because requiring emptiness makes an
 -- unrelated phased-out permanent decide a pair it says nothing about.
 --
 -- The haunting arm's VALUE side is proved by the scenario "an Elf a haunting
@@ -925,10 +834,7 @@ affectedNames oid source gs affected = case affected of
 -- (data/scenarios/mana-source/), the last turn's attacks by halls-of-mist's
 -- ...-a-distinct-mana-source, and GameState.notes' by
 -- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted.
---
--- The KEY side, exiledWith's value side, the encoded, exilePiles and
--- counteredWith arms, and the other budgets, notes and logs are regression
--- fences: do not read a green suite as coverage.
+-- The rest are regression fences: do not read a green suite as coverage.
 namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByRelation oid gs =
   let relates :: (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool
@@ -1140,36 +1046,27 @@ attackedLastTurnNames oid entry = case entry of
     attacker == oid || attackTargetNames oid target
 
 -- Whether any OTHER object names this one: an Aura or Equipment attached to it,
--- which Object.attachedTo stores on the rider rather than on the host, an emblem
--- it created (CR 607.1d, Object.creator), a copy of its prepare spell (CR
--- 723.3c, Object.preparedCopyOf), a creature it marked damage on (CR
--- 120.3e, Object.damageBySource), an object whose text names it as a
+-- which Object.attachedTo stores on the rider rather than on the host, an
+-- emblem it created (CR 607.1d), a copy of its prepare spell (CR 723.3c), a
+-- creature it marked damage on (CR 120.3e), an object whose text names it as a
 -- token's creator (CR 201.5a, textNames), a spell or ability on the stack that
 -- took it as a target (CR 601.2c) or that named it as something an instruction
 -- produced, and a spell whose gift promise is for the instance it grants (CR
--- 702.174a, Parun.Types.KeywordInstance) or that was cast for the blitz it
--- grants (CR 702.152b, Object.castInstance). Binding's other three fields carry no
--- object -- an amount, a Seq of mode indices, and a copiable-values snapshot,
--- but for a copied or merged token's creator, which textNames reads off the
--- stamp.
+-- 702.174a) or that was cast for the blitz it grants (CR 702.152b). Binding's
+-- other three fields carry no object, but for a copied or merged token's
+-- creator, which textNames reads off the stamp.
 --
--- The promise, creator, damage and blitz arms are regression fences: no board
--- in the suite asks them of a mana source (Cost.chooseSource).
+-- The promise, creator, damage and blitz arms are regression fences.
+-- Parun.ManaSourceSpec's "an Elf a spell on the stack targets is a candidate of
+-- its own" proves the target arm, and data/scenarios/mana-source/'s "an Elf
+-- enchanted by an Aura that changes nothing about it is still a candidate of
+-- its own" the attachment one.
 --
--- A spell's targets reach Object.bindings at CR 601.2c (Cast.castProposed), so
--- the window CR 601.2g opens for that same cast sees them, as it does every
--- earlier spell's. Parun.ManaSourceSpec's "an Elf a spell on the stack targets
--- is a candidate of its own" case drives an earlier spell's.
---
--- The ATTACHMENT arm is proved by the scenario "an Elf enchanted by an Aura
--- that changes nothing about it is still a candidate of its own"
--- (data/scenarios/mana-source/): the three Elves project identically.
---
--- The attachment of an object that has LEFT too: CR 608.2h hands an ability
--- whose Aura is gone the host the Aura had (Parun.Types.LastKnown.host), so
--- Bewitching Leechcraft's enters trigger still taps the creature it enchanted.
--- Every record is searched, not only those a pending ability's source names,
--- which can only keep a choice the engine would otherwise have elided.
+-- The attachment of an object that has LEFT counts too: CR 608.2h hands an
+-- ability whose Aura is gone the host the Aura had
+-- (Parun.Types.LastKnown.host), so Bewitching Leechcraft's enters trigger still
+-- taps the creature it enchanted. Every record is searched, which can only keep
+-- a choice the engine would otherwise have elided.
 namedByAnother :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByAnother oid gs =
   let names (other, obj) =

@@ -54,14 +54,12 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- Chaos Charm's three modes, in printed order (CR 700.2 / data/cards/chaos-charm.json):
+-- Chaos Charm's three modes, in printed order (CR 700.2):
 --   0. destroy target Wall
 --   1. deal 1 damage to target creature
 --   2. target creature gains haste until end of turn
--- An answerer that always chooses `idx` and, when asked for a target, aims
--- every slot at `recipient` -- Chaos Charm's modes each have exactly one slot,
--- so a single fixed recipient is unambiguous. Everything else defers to
--- S.identityAnswer.
+-- An answerer that always chooses `idx` and aims every target slot at
+-- `recipient`; each mode has exactly one slot.
 chooseModeAt :: ModeIndex.ModeIndex -> Recipient.Recipient -> Prompt.Prompt r -> r
 chooseModeAt idx recipient p = case p of
   Prompt.ChooseModes {} -> Seq.singleton idx
@@ -151,28 +149,21 @@ modalReaderSpec s = Spec.describe s "Modal reader" $ do
 -- Parun.TargetSpec's CR 700.2d cases and in the two synthetic groups below.
 repeatedModeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 repeatedModeSpec s registry = Spec.describe s "RepeatedModes (CR 700.2d)" $ do
-  -- CR 700.2d's exception on a TRIGGERED ability, which is the case the two
-  -- printings cannot reach: every printing of "you may choose the same
-  -- mode more than once" is an instant or a sorcery (Scryfall
-  -- o:"the same mode more than once", 2026-09-01, 22 cards, all instants and
-  -- sorceries), so only a synthetic puts the repeat where CR 603.2's event
-  -- bindings exist at all. Synthetic Goading Refrain {2}{R} Creature -- Goblin
-  -- Rogue 2/2 (data/cards/synthetic-goading-refrain.json) is Seifer, Balamb
-  -- Rival's second line under that instruction: "Whenever you attack a player,
-  -- choose two. You may choose the same mode more than once. -- Goad target
-  -- creature that player controls. -- Draw a card."
+  -- CR 700.2d's exception on a TRIGGERED ability, which no printing reaches:
+  -- every "you may choose the same mode more than once" is an instant or a
+  -- sorcery (Scryfall o:"the same mode more than once", 2026-09-01, 22 cards).
+  -- Synthetic Goading Refrain {2}{R} Creature -- Goblin Rogue 2/2: "Whenever
+  -- you attack a player, choose two. You may choose the same mode more than
+  -- once. -- Goad target creature that player controls. -- Draw a card."
   --
-  -- What it discriminates: "that player" is CR 603.2's bound `thatPlayer`, which
-  -- is NOT one of the mode's own slots, so CR 700.2d's per-occurrence rename must
-  -- leave it alone. Renaming it makes occurrence 1's atom name `thatPlayer#1`,
-  -- which no binding is keyed by: announcement offers bob's Giants (the
-  -- announcement path bakes before it renames) and CR 608.2b then admits nobody,
-  -- so the second Giant is silently dropped and goes ungoaded (#2835).
+  -- "That player" is CR 603.2's bound `thatPlayer`, which is NOT one of the
+  -- mode's own slots, so CR 700.2d's per-occurrence rename must leave it
+  -- alone. Renamed to `thatPlayer#1`, which no binding is keyed by, it would
+  -- make CR 608.2b silently drop the second Giant (#2835).
   --
-  -- TWO GIANTS rather than two printings: the occurrences are then
-  -- indistinguishable except by slot, so identity is the only thing separating
-  -- them, and alice's own attacker beside them is what says the atom is read at
-  -- all rather than every creature admitted.
+  -- TWO GIANTS rather than two printings, so identity is the only thing
+  -- separating the occurrences, and alice's own attacker beside them says the
+  -- atom is read at all.
   Spec.it s "CR 700.2d a repeated mode on a trigger keeps reading the trigger's own bound player" $ do
     elvesPrinting <- S.printingOf s registry "Llanowar Elves"
     refrainPrinting <- S.printingOf s registry "Synthetic Goading Refrain"

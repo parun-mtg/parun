@@ -6,23 +6,14 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 
--- | CR 701.42a's keyword action, and only it: "to meld the two cards in a meld
--- pair, put them onto the battlefield with their back faces up and combined. The
--- resulting permanent is a single object represented by two cards."
+-- | CR 701.42a's keyword action, and only it. The EXILE Hanweir Battlements
+-- prints before it is the card's own earlier instruction, an
+-- 'Parun.Types.Effect.MoveToZone' binding both cards to a slot this opcode
+-- names, so when the gate refuses, the cards stay where that instruction put
+-- them (CR 701.42c).
 --
--- The EXILE is not part of this. Hanweir Battlements prints "exile them, then
--- meld them", and the exile is the card's own earlier instruction -- an ordinary
--- 'Parun.Types.Effect.MoveToZone' binding both cards to a slot this opcode then
--- names. Keeping the two apart is what makes CR 701.42c come out right without a
--- rollback: "if an effect instructs a player to meld objects that can't be
--- melded, they stay in their current zone", which is rule 701.42c's own Graf Rats
--- example -- when the gate below refuses, this opcode does nothing at all and the
--- cards are left wherever the earlier instruction put them.
---
--- The gate is CR 701.42b's: "only two cards belonging to the same meld pair can
--- be melded. Tokens, cards that aren't meld cards, or meld cards that don't form
--- a meld pair can't be melded." Parun.Engine.Resolve reads it off each named
--- object -- a CARD (CR 108.2, so not a token and not a copy) whose layout is
+-- The gate is CR 701.42b's, which Parun.Engine.Resolve reads off each named
+-- object: a CARD (CR 108.2, so not a token and not a copy) whose layout is
 -- 'Parun.Types.Layout.Meld', all sharing one owner, each naming another as its
 -- counterpart.
 data Meld card ability = MkMeld

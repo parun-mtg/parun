@@ -35,178 +35,124 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.TapState as TapState
 
+-- The RESERVED SLOTS. No card's targetSlots may name one (lint-enforced), and
+-- none is a target (CR 115.10a), so CR 608.2b has nothing to re-validate:
+-- Resolve's legalSlot answers True for a slot that declares no target.
+
 -- CR 601.2b: the reserved slot under which a spell's single chosen X is stored.
--- No card's targetSlots may name it (lint-enforced): X is not a target, so it
--- needs a key the target namespace cannot collide with.
 variableX :: SlotName.SlotName
 variableX = SlotName.MkSlotName (Text.pack "X")
 
 -- CR 700.2: the reserved slot under which a modal spell's chosen modes are
--- stored. No card's targetSlots may name it (lint-enforced): a mode is not a
--- target. Distinct from variableX.
+-- stored. Distinct from variableX.
 chosenModes :: SlotName.SlotName
 chosenModes = SlotName.MkSlotName (Text.pack "modes")
 
--- CR 700.2e: the reserved slot under which the player who chose a spell's
--- modes is bound, Fatal Lore's "that player". Stamped only for a face whose
--- Face.modeChooser is not @You@. No card's targetSlots may name it: the chooser
--- is not a target.
+-- CR 700.2e: the reserved slot under which the player who chose a spell's modes
+-- is bound, Fatal Lore's "that player". Stamped only for a face whose
+-- Face.modeChooser is not @You@.
 modeChooser :: SlotName.SlotName
 modeChooser = SlotName.MkSlotName (Text.pack "modeChooser")
 
 -- CR 707.5: the reserved slot under which an object's copy snapshot is stored.
--- No card's targetSlots may name it: a copy source is not a target.
 copySource :: SlotName.SlotName
 copySource = SlotName.MkSlotName (Text.pack "copySource")
 
 -- CR 111.3 / 731.2a: the reserved slot under which an object's OWN copiable
 -- values are stored where a stamp rather than a card holds them -- a token's or
 -- a copy's as it was created, a merged permanent's merge -- so a later copy
--- effect stamped under `copySource` above covers them without erasing them. No
--- card's targetSlots may name it: an object's own values are not a target.
+-- effect stamped under `copySource` above covers them without erasing them.
 ownCopySource :: SlotName.SlotName
 ownCopySource = SlotName.MkSlotName (Text.pack "ownCopySource")
 
 -- CR 731.2i / 707.8a / 707.10g: the reserved slot under which an object's own
 -- values with it turned over are stored, beside `ownCopySource` above -- a
 -- MERGED permanent's merge with each double-faced component turned, or a
--- double-faced token copy's or spell copy's other face -- its CR 731.2h
--- flipped reading nested as PC.flipped as the current one's is. No card's
--- targetSlots may name it: an object's own values are not a target.
+-- double-faced token copy's or spell copy's other face -- its CR 731.2h flipped
+-- reading nested as PC.flipped as the current one's is.
 turnedCopySource :: SlotName.SlotName
 turnedCopySource = SlotName.MkSlotName (Text.pack "turnedCopySource")
 
 -- CR 731.2e / 731.2f: the reserved slot under which a face-up MERGED permanent
 -- holding a face-down component keeps the reading of its merge with every
 -- component face up, while `ownCopySource` above holds the one in force
--- (`setMergeCopy`). No card's targetSlots may name it: a merge is not a target.
+-- (`setMergeCopy`).
 upMergeSource :: SlotName.SlotName
 upMergeSource = SlotName.MkSlotName (Text.pack "upMergeSource")
 
 -- CR 701.20a / 731.2a: the reserved slot under which a MERGED permanent's
 -- reading of its merge with each side's copy effects left out is stored, where
 -- it differs from `ownCopySource`'s -- what a reveal of the face-down pile
--- shows. No card's targetSlots may name it: a merge is not a target.
+-- shows.
 shownMergeSource :: SlotName.SlotName
 shownMergeSource = SlotName.MkSlotName (Text.pack "shownMergeSource")
 
 -- CR 613.2a: the reserved slot recording that `ownCopySource` above holds an
 -- as-enters shape's values, and what it held before: a stamp, or none where the
--- object's own card gave them (`setEntryShape`). No card's targetSlots may name
--- it: an object's own values are not a target.
+-- object's own card gave them (`setEntryShape`).
 beneathShape :: SlotName.SlotName
 beneathShape = SlotName.MkSlotName (Text.pack "beneathShape")
 
 -- CR 702.165d: the reserved slot under which a triggered ability's SOURCE's
 -- copiable values (CR 707.2) are stamped as the ability is put on the stack
 -- (Parun.Engine.Engine.placeBorne), so what backup grants is fixed then rather
--- than read off the source at resolution. No card's targetSlots may name it: a
--- source is not a target.
+-- than read off the source at resolution.
 placedSourceCopy :: SlotName.SlotName
 placedSourceCopy = SlotName.MkSlotName (Text.pack "placedSourceCopy")
 
--- CR 113.7: the reserved slot under which a triggered ability's SOURCE object
--- (the object whose ability triggered) is bound as the ability is placed, so
--- "this creature" / "this enchantment" is a slot read rather than a
--- self-referential opcode. No card's targetSlots may name it (lint-enforced): a
--- source is not a target.
+-- CR 113.7: the reserved slot for a triggered ability's SOURCE object, bound as
+-- the ability is placed.
 --
--- Stamped on a SPELL too, and by the same name, because CR 201.5 says the same
--- thing about one: "text that refers to the object it's on by name means just
--- that particular object", and what CR 608.2 resolves a spell's instructions
--- against is the object on the stack. Parun.Engine.Cast.castSpell writes CR
--- 601.2a's incarnation here alongside `you` below, so Chronomantic Escape's
--- "exile Chronomantic Escape with three time counters on it" is the read a
--- kinship card's "this creature" is. A COPY of a spell re-stamps it with the
--- copy's own id, where a copy of an ABILITY keeps the original's under CR
--- 707.10b -- Parun.Engine.Resolve.Arms.Objects's CopyStackObject arm draws that
--- line, and data/scenarios/resolve's cr-201-5-the-escape-exiles-itself-* and
+-- Stamped on a SPELL too (CR 201.5), by Parun.Engine.Cast.castSpell with CR
+-- 601.2a's incarnation. A COPY of a spell re-stamps it with the copy's own id,
+-- where a copy of an ABILITY keeps the original's (CR 707.10b):
+-- data/scenarios/resolve's cr-201-5-the-escape-exiles-itself-* and
 -- cr-707-10-a-copy-of-the-escape-* prove both.
 --
--- Parun.CardSpec's lint of declared slots against read ones covers abilities' modes
--- too, so modalSlotsOffend SUBTRACTS the reserved names its carrier binds from
--- the READ side before comparing. Loosening it to a subset check would silently
--- retire its "declared but never read" half.
+-- Parun.CardSpec's lint of declared slots against read ones SUBTRACTS the
+-- reserved names a carrier binds from the READ side before comparing. Loosening
+-- it to a subset check would silently retire its "declared but never read"
+-- half.
 triggerSource :: SlotName.SlotName
 triggerSource = SlotName.MkSlotName (Text.pack "self")
 
--- CR 109.5: the reserved slot under which a spell's or an ability's CONTROLLER
--- is bound ("you"), so a targetless self-referential clause -- Sarcomancy's
--- "deals 1 damage to you" -- is a slot read rather than a new opcode.
+-- CR 109.5: the reserved slot for a spell's or an ability's CONTROLLER ("you"):
+-- the caster (CR 601.2i), the activator, or the controller as the ability
+-- triggered. CR 726.2 names the controller of the monarch's sourceless
+-- abilities itself.
 --
--- Stamped on ALL THREE carriers, because rule 109.5 defines the word for all
--- three. "The words 'you' and 'your' on an object refer to the object's
--- controller, its would-be controller (if a player is attempting to play, cast,
--- or activate it)" covers a spell, and Parun.Engine.Cast.castSpell answers it at
--- CR 601.2i with the caster, who is the spell's controller. "For an activated
--- ability, this is the player who activated the ability. For a triggered
--- ability, this is the controller of the object when the ability triggered"
--- covers the other two: Parun.Engine.Activate.activateAbility answers the first,
--- Parun.Engine.Engine.placeBorne the second. CR 726.2's monarch pair is the fourth
--- stamp site (Parun.Engine.Engine.placeSourceless): those abilities have no object
--- for CR 109.5's triggered-ability sentence to name a controller of, and CR 726.2
--- supplies one itself -- "controlled by the player who was the monarch at the
--- time the abilities triggered".
---
--- Most spells that say "you" never touch this slot: they say it through an
--- opcode carrying a PlayerRef, which Parun.Engine.Resolve answers from the
--- resolving controller with no slot involved. The shape that needs the slot is
--- damage, whose recipient is an ObjectRef whose only player-reaching arm is a
--- bound one -- Char's "and 2 damage to you" (data/scenarios/cast's "CR
--- 109.5/120.3a Char deals 4 to bob and 2 to its caster").
---
--- "No card's targetSlots may name it" is lint-enforced as for the names above,
--- and reaches spells and abilities alike: a card declaring a "you" target slot
--- would be prompted for a target and have the answer clobbered by setYou.
+-- Needed for damage, whose recipient is an ObjectRef (data/scenarios/cast's "CR
+-- 109.5/120.3a Char deals 4 to bob and 2 to its caster"); other opcodes say
+-- "you" with a PlayerRef.
 you :: SlotName.SlotName
 you = SlotName.MkSlotName (Text.pack "you")
 
--- CR 603.2: the reserved slot under which the PLAYER an event trigger's event
--- names is bound -- "that player" in CR 702.70a's poisonous. Stamped by
--- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered, so the ability's
--- payload reads an ordinary slot rather than a "the damaged player" opcode.
+-- CR 603.2: the reserved slot for the PLAYER an event trigger's event names,
+-- "that player" in CR 702.70a's poisonous. Not `you`: it is generally an
+-- opponent, and in a multiplayer game the controller doesn't settle which.
 --
--- Distinct from `you` (CR 109.5, the ability's CONTROLLER): the player the
--- event names is generally an opponent, and in a multiplayer game which
--- opponent is not derivable from the controller at all.
+-- Parun.Engine.Event.Binding.eventBindingSlots enumerates the conditions that
+-- stamp it, and reading it under any other is a failing test.
 --
--- Not a target (nothing was chosen), so CR 608.2b has nothing to re-validate --
--- Resolve's legalSlot answers True for any slot that declares no target, which
--- is how this stays readable at resolution. `you`'s "no card's targetSlots may
--- name it" rule applies here too, under the same sweep. That an effect reading
--- this slot sits under a condition that binds it is enforced by
--- Parun.Engine.Event.Binding.eventBindingSlots, whose arms are the enumeration of the
--- conditions that stamp it -- CR 400.3's owner under the returned-to-hand
--- condition among them. Reading it under any other is a failing test.
---
--- The attack conditions name two DIFFERENT players under the one slot, and the
--- slot is the printed PHRASE rather than the fact: CR 508.3a's is the defending
--- player CR 508.5 resolves, and rule 508.3b's is the player attacked, which CR
--- 508.1b announced. Each is what "that player" means on the card that reads it.
--- The former moves with a reselected attack (CR 508.7;
--- Parun.Engine.Event.Binding.reseatDefendingPlayer).
+-- The attack conditions name two DIFFERENT players under it, each what "that
+-- player" means on the card: CR 508.3a's is the defending player CR 508.5
+-- resolves, which moves with a reselected attack (CR 508.7;
+-- Event.Binding.reseatDefendingPlayer), and CR 508.3b's the player attacked.
 --
 -- Two binders are no trigger: CR 614.1a's DamageRewrite.RunEffects stamps the
--- player a replaced damage event would have dealt damage to, Undead Alchemist's
--- "instead that player mills that many cards" (Parun.Engine.Event.Core), and
--- DrawRewrite.RunEffects the player who would have drawn, Uba Mask's "that
--- player exiles that card".
+-- player a replaced damage event would have dealt damage to, and
+-- DrawRewrite.RunEffects the player who would have drawn.
 triggerPlayer :: SlotName.SlotName
 triggerPlayer = SlotName.MkSlotName (Text.pack "thatPlayer")
 
--- CR 802.2a: the reserved slot under which the defending player a spell or
--- ability CHOSE is bound, where it has no attacking creature to resolve
--- "defending player" by -- Yare's "target creature defending player controls".
--- Choosing the target is that choice, so it is the defending player
--- controlling the targets read against the role, stamped as they are announced
--- (Parun.Engine.Target.stampDefendingPlayers) so that CR 608.2b re-checks a
--- target against the player chosen rather than against every defending player.
--- An ability reading the role outside a target slot, with no attacking
--- creature to resolve it, binds its controller's choice here as it resolves
--- (Parun.Engine.Resolve's chooseDefendingPlayer; Kusari-Gama).
---
--- Not a target, so CR 608.2b re-validates nothing -- `gatePlayers`' posture,
--- and the same "no card's targetSlots may name it" sweep applies.
+-- CR 802.2a: the reserved slot for the defending player a spell or ability
+-- CHOSE, where it has no attacking creature to resolve "defending player" by
+-- (Yare). Choosing the target is that choice, so it is stamped as the targets
+-- are announced (Parun.Engine.Target.stampDefendingPlayers) and CR 608.2b
+-- re-checks a target against the player chosen rather than against every
+-- defending player. An ability reading the role outside a target slot binds its
+-- controller's choice here as it resolves (Parun.Engine.Resolve's
+-- chooseDefendingPlayer; Kusari-Gama).
 chosenDefendingPlayers :: SlotName.SlotName
 chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers")
 
@@ -214,8 +160,8 @@ chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers"
 -- answer SELECTED are bound -- the printed word "they" in Rishadan Cutpurse's
 -- "each opponent sacrifices a permanent of their choice unless they pay {1}".
 -- Stamped by Parun.Engine.Resolve.payGateAdmits as the gate is answered, so the
--- clause's own instructions read an ordinary slot rather than a "the players who
--- didn't pay" opcode.
+-- clause's own instructions read an ordinary slot rather than a "the players
+-- who didn't pay" opcode.
 --
 -- Which players are in it depends on Parun.Types.PayBranch: the IfNotPaid
 -- branch gets the offered players who did not pay, the IfPaid branch the ones
@@ -234,122 +180,83 @@ chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers"
 -- where one of three seats paid.
 --
 -- Not a target (nothing was chosen), so CR 608.2b has nothing to re-validate --
--- Resolve's legalSlot answers True for any slot that declares no target. `you`'s
--- "no card's targetSlots may name it" rule applies here too, under the same
--- sweep, and Parun.CardSpec's dataflow lint answers a read of it only for a mode
--- one of whose clauses states a gate. A loop over numbers with a gate binds
--- it for its own body alone (Parun.Types.ForEachNumber).
+-- Resolve's legalSlot answers True for any slot that declares no target.
+-- Parun.CardSpec's dataflow lint answers a read of it only for a mode one of
+-- whose clauses states a gate. A loop over numbers with a gate binds it for its
+-- own body alone (Parun.Types.ForEachNumber).
 gatePlayers :: SlotName.SlotName
 gatePlayers = SlotName.MkSlotName (Text.pack "thosePlayers")
 
--- CR 603.5: the reserved slot under which the players who TOOK a clause's
--- printed "may" are bound -- the word "they" in a sentence whose "may" is not
--- the resolving controller's. Jungle Wayfinder's "each player may search THEIR
--- library" is the producer; its search names this slot as its searcher.
+-- CR 603.5: the reserved slot for the players who TOOK a clause's printed
+-- "may", the word "they" in a sentence whose "may" is not the resolving
+-- controller's (Jungle Wayfinder). Stamped by Parun.Engine.Resolve.exercises.
 --
--- Stamped by Parun.Engine.Resolve.exercises as the "may" is answered, which is
--- `gatePlayers` one question over -- and a separate name for that reason rather
--- than for tidiness: one clause may carry both a printed "may" and a CR 118.12
--- gate, and sharing the name would have the second answer overwrite the first.
+-- Not `gatePlayers`: one clause may carry both a printed "may" and a CR 118.12
+-- gate, and a shared name would have the second answer overwrite the first.
 --
--- SEVERAL players, and readable as several: PlayerRef.EachInSlot is the arm that
--- takes them all, where PlayerRef.InSlot reads one and so reads NOBODY out of a
--- slot holding two seats.
---
--- Not a target, so CR 608.2b re-validates nothing -- `gatePlayers`' posture, and
--- the same "no card's targetSlots may name it" sweep applies. Parun.CardSpec's
--- dataflow lint answers a read of it only for a mode one of whose clauses prints
--- a "may".
+-- SEVERAL players: PlayerRef.EachInSlot takes them all, where PlayerRef.InSlot
+-- reads NOBODY out of a slot holding two seats. Parun.CardSpec's dataflow lint
+-- admits a read of it only for a mode one of whose clauses prints a "may".
 mayPlayers :: SlotName.SlotName
 mayPlayers = SlotName.MkSlotName (Text.pack "thoseWhoMay")
 
--- CR 608.2d / 701.55d: the reserved slot under which the players who ANNOUNCED
--- a branch of an either-or are bound while that branch is performed -- the
--- words "that player" and "their choice" in a limb aimed at its chooser rather
--- than at the resolving controller. The Dalek Emperor's villainous "that player
--- sacrifices a creature of their choice" and The Pit's "each player creates
--- their choice of" a token are the producers.
+-- CR 608.2d / 701.55d: the reserved slot for the players who ANNOUNCED a branch
+-- of an either-or while that branch is performed, "that player" in a limb aimed
+-- at its chooser (The Dalek Emperor).
 --
 -- Stamped by Parun.Engine.Resolve.chosenBranch, every seat that announced the
 -- branch at once (CR 608.2e), and by villainousPass, one seat at a time (CR
--- 701.55d), so PlayerRef.EachInSlot reads it. It is `mayPlayers` one question
--- over, and a separate name for that reason: a limb may carry a printed "may" of
--- its own, and sharing the name would have the second answer overwrite the
--- first.
---
--- Not a target, so CR 608.2b re-validates nothing -- `gatePlayers`' posture, and
--- the same "no card's targetSlots may name it" sweep applies. Parun.CardSpec's
--- dataflow lint answers a read of it only for a mode one of whose clauses is
--- half of an either-or.
+-- 701.55d), so PlayerRef.EachInSlot reads it. Not `mayPlayers`: a limb may
+-- carry a printed "may" of its own, whose answer would overwrite this.
+-- Parun.CardSpec's dataflow lint admits a read of it only for a mode one of
+-- whose clauses is half of an either-or.
 facingPlayers :: SlotName.SlotName
 facingPlayers = SlotName.MkSlotName (Text.pack "thoseFacing")
 
 -- CR 400.7e / CR 603.6c: the reserved slot for "it", the object the EVENT
--- names, whichever condition placed the ability: a departure's new incarnation
--- (Endless Cockroaches), an entrant (Aether Flash), a permanent turned face up
--- (Pine Walker) or given counters (Auntie Ool, Cursewretch), and CR 400.7f's
--- Aura card (Screams from Within). It may be gone by resolution (CR 608.2h), so
--- an effect reading it must tolerate a dead id.
+-- names, whichever condition placed the ability: a departure's new incarnation,
+-- an entrant, a permanent turned face up or given counters, and CR 400.7f's
+-- Aura card. It may be gone by resolution (CR 608.2h), so an effect reading it
+-- must tolerate a dead id.
 --
 -- For a departure it is not `triggerSource`: that is CR 113.7a's SOURCE as it
 -- last existed, for what the ability says ABOUT itself; this is the CARD where
--- the move put it, for what it DOES to itself.
+-- the move put it, for what it DOES to itself. Collapsing them either way is a
+-- silent wrong answer: every such effect a no-op on a dead id, or every
+-- viewWithLastKnown quantity read off the graveyard card.
 --
--- Collapsing them either way is a silent wrong answer, not a type error:
--- binding only the source makes every such effect a no-op on a dead id, and
--- rebinding the source to the arrival redirects every viewWithLastKnown
--- quantity read onto the graveyard card's printed characteristics.
+-- Two writers are not eventBindings. An ability whose own effect performs the
+-- move binds the arrival here through Effect.MoveToZone's slot (CR 400.7; CR
+-- 310.12b, Parun.Engine.Battle.siegeDefeat), and
+-- Parun.Engine.Resolve.Effect.runPreventionRider binds the recipient of the
+-- prevented damage for a CR 615.5 rider. No CARD may bind it (Parun.CardSpec's
+-- reservedBindings sweep).
 --
--- A SECOND writer, and the same notion of "it" from the other side: an ability
--- whose own effect performs the move binds the arrival here too, through
--- Effect.MoveToZone's CR 400.7 slot. Rule 310.12b's "exile it, then you may cast
--- it" is that shape (Parun.Engine.Battle.siegeDefeat), and the two writers cannot
--- collide -- eventBindings stamps this slot only for the conditions
--- Event.eventBindingSlots names, and a counter-removal condition is not one.
--- A THIRD writer: Parun.Engine.Resolve.Effect.runPreventionRider binds the
--- recipient of the prevented damage here, Vigor's "that creature", the event
--- a CR 615.5 rider follows naming it as a damage trigger's event does.
--- No CARD may bind it, which Parun.CardSpec's reservedBindings sweep enforces.
+-- A condition that binds it only SOMETIMES is in
+-- Event.eventBindingSlotsSometimes: CR 400.7e withholds it when the destination
+-- is hidden (CR 400.2), and the ability then finds nothing. An object's trigger
+-- keeps it only where it reads it (CR 609.7a, Event.Trigger.arrivalsIfRead).
 --
--- Stamped by Parun.Engine.Event.Binding.eventBindings alongside `triggerPlayer`, and not
--- a target -- same CR 608.2b posture as that slot, including the "no card's
--- targetSlots may name it" sweep and the eventBindingSlots check on reads. A
--- condition that binds it only SOMETIMES is accepted by that same lint through
--- Event.eventBindingSlotsSometimes: CR 400.7e withholds this slot when the
--- destination is hidden (CR 400.2), so the wider leaves-the-battlefield
--- condition binds it for a death and not for a bounce, and the rule's own answer
--- there is that the ability finds nothing. An object's trigger keeps it only
--- where it reads it (CR 609.7a, Event.Trigger.arrivalsIfRead).
---
--- ONE object usually, SEVERAL for a melded permanent leaving the battlefield:
--- CR 713.8c makes an effect that finds what it became find both cards. The
--- shape follows -- a recipient for one (setBecame), a group for several
--- (setBecameGroup) -- and Parun.Engine.Event.Binding.setArrivals is where the
--- choice is made and justified. CR 701.62a's "a card you put into your
--- graveyard this way" (Paranormal Analyst) is another plural: a CR 701.40f
--- refusal puts both looked-at cards there. A OneOrMore batch is the third (CR
--- 603.2c): Dunbarrow Revivalist's entrants, Hedge Shredder's milled lands, Rinoa,
--- Angel Wing's dead.
+-- ONE object usually (setBecame), SEVERAL as a group (setBecameGroup) for a
+-- melded permanent leaving the battlefield (CR 713.8c), a refused manifest
+-- dread (CR 701.62a, 701.40f) or a OneOrMore batch (CR 603.2c).
+-- Parun.Engine.Event.Binding.setArrivals makes the choice.
 became :: SlotName.SlotName
 became = SlotName.MkSlotName (Text.pack "became")
 
 -- The card a zone change put into a HAND, the arrival CR 400.7e withholds from
 -- `became` because a hand is hidden (CR 400.2). Bound for the digital effects
--- that reach it anyway -- Kithkin Brinefarer's "conjure a duplicate of that
--- card", Volatile Rift's "it perpetually gets +X/+0" -- so the paper rule on
--- `became` stands unchanged. Stamped by Parun.Engine.Event.Binding.eventBindings
--- for TriggerCondition.LeavesZone, and for a ZoneChangeR rider by
--- Parun.Engine.Resolve.Effect.runDamageRewriteEffect, whose replacement names
--- the card itself (Firestorm Phoenix's "that card"); reserved and not a
--- target, `became`'s posture.
+-- that reach it anyway (Kithkin Brinefarer's "conjure a duplicate of that
+-- card") and for a ZoneChangeR rider whose replacement names the card itself
+-- (Firestorm Phoenix, Parun.Engine.Resolve.Effect.runDamageRewriteEffect).
 handArrival :: SlotName.SlotName
 handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 
 -- CR 603.2: the reserved slot under which the AMOUNT an event trigger's event
 -- names is bound -- the printed words "that much". Stamped by
--- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered, so the payload
--- reads an ordinary Quantity.InSlot rather than a "how much was prevented" or
--- "how much was gained" opcode.
+-- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered, so the
+-- payload reads an ordinary Quantity.InSlot rather than a "how much was
+-- prevented" or "how much was gained" opcode.
 --
 -- ONE slot for every event that supplies a number, `became`'s posture.
 -- Parun.Engine.Event.Binding.eventBindingSlots tells the card lint which
@@ -360,10 +267,8 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 -- and runDamageRewriteEffect write it for a rider with no object to be bound on
 -- (CR 615.5).
 --
--- Not a target, so the same CR 608.2b posture and "no card's targetSlots may
--- name it" sweep as `became`. Swept on the BINDING side too (Parun.CardSpec's
--- reservedBindings): a card binding this name would overwrite the event's
--- amount.
+-- Swept on the BINDING side too (Parun.CardSpec's reservedBindings): a card
+-- binding this name would overwrite the event's amount.
 eventAmount :: SlotName.SlotName
 eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 
@@ -385,85 +290,52 @@ offeredDamage = SlotName.MkSlotName (Text.pack "thatDamage")
 rollTotal :: SlotName.SlotName
 rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
 
--- CR 615.5 / 615.13 / 120.1: the reserved slot under which a prevention's
--- SOURCE is bound -- the object that would have dealt the damage, which
--- Deflecting Palm's and New Way Forward's "that source's controller" reads
--- through PlayerRef.HolderOfBound. Two writers, one per carrier, both off
--- the sources keying the prevention's `amounts`: a CR 615.13 trigger's is
--- Parun.Engine.Event.Binding.eventBindings, alongside `eventAmount`, binding
--- every source its Filter admits at once (Judgment of Alexander's "that
--- creature" over two attackers); a CR 615.5 rider's is
--- Parun.Engine.Resolve.Effect.runPreventionRider, binding one source per run.
+-- CR 615.5 / 615.13 / 120.1: the reserved slot for a prevention's SOURCE, the
+-- object that would have dealt the damage ("that source's controller", through
+-- PlayerRef.HolderOfBound). A CR 615.13 trigger binds every source its Filter
+-- admits at once; a CR 615.5 rider
+-- (Parun.Engine.Resolve.Effect.runPreventionRider) one source per run.
 --
--- Distinct from `triggerSource` (CR 113.7a), which names the ability's own
--- source: the bearer here is the card that shielded, and the object that would
--- have dealt the damage is somebody else's. Distinct from `triggerPlayer` for
--- the reason Parun.Types.PlayerRef.HolderOfBound gives: the printed sentence
--- names a player through an OBJECT, and CR 108.4's controller is read as the
--- payload runs rather than snapshotted as the damage was stopped.
+-- Not `triggerSource` (CR 113.7a), the card that shielded.
 --
--- ROUTINELY DEAD by the time a trigger's payload runs -- the source may have
--- been a spell that has since resolved (CR 609.7a admits one) -- which is
--- `blockingCreature`'s posture and the payload's problem: every read of it goes
--- through last known information, HolderOfBound's own
--- Projection.controllerWithLastKnown among them.
---
--- A CHARACTERISTIC of it reads its last known information through
--- Parun.Engine.Resolve.Slots.effectViewOf, like any slot's object -- Comeuppance's
--- "damage from a creature source", through ObjectRef.EachCardFromAmong.
---
--- Not a target (CR 115.10a; nothing was chosen), so the same CR 608.2b posture
--- and the same "no card's targetSlots may name it" sweep as `became`, and the
--- binding-side sweep `eventAmount` has.
+-- ROUTINELY DEAD by the time a trigger's payload runs (CR 609.7a admits a spell
+-- that has since resolved), so every read of it goes through last known
+-- information.
 preventedDamageSource :: SlotName.SlotName
 preventedDamageSource = SlotName.MkSlotName (Text.pack "thatDamageSource")
 
--- CR 122.6 / 603.2: the reserved slot under which a counter trigger's event
--- binds the kinds of counter it moved and how many of each (Binding.kinds), a
--- batch's the sum of its members' (Parun.Engine.Event.Binding.batchBindings).
--- Aragorn, Company Leader's "those kinds of counters" reads the kinds through
--- Parun.Types.CounterKindsFrom.KindsBound; Captain Marvel, Apex Avenger's "the
--- same number and kind of counters" the tally through Effect.PutCountersFrom.
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as eventAmount.
+-- CR 122.6 / 603.2: the reserved slot for the kinds of counter a counter
+-- trigger's event moved and how many of each (Binding.kinds), a batch's the sum
+-- of its members' (Parun.Engine.Event.Binding.batchBindings).
+-- Parun.Types.CounterKindsFrom.KindsBound reads the kinds and
+-- Effect.PutCountersFrom the tally.
 thoseKinds :: SlotName.SlotName
 thoseKinds = SlotName.MkSlotName (Text.pack "thoseKinds")
 
 -- CR 614.1c: the reserved slot under which a permanent records the permanents
--- sacrificed as it entered, by every as-enters sacrifice it has -- its own row
--- and devour's alike (CR 702.82a), so Wood Elemental's "the number of Forests
--- sacrificed as it entered" counts a Forest Jund's granted devour ate. A group
--- of DEPARTURES (CR 400.7), so its Scope.OverBound count reads each one's CR
--- 608.2h last known information:
+-- sacrificed as it entered, by every as-enters sacrifice it has, devour's
+-- included (CR 702.82a). A group of DEPARTURES (CR 400.7), so its
+-- Scope.OverBound count reads CR 608.2h's last known information:
 -- data/scenarios/planechase/wood-elemental-under-jund-counts-a-devoured-forest-token-by-last-known-information.json
--- proves it. Stamped by Parun.Engine.Event's EntryRewrite.ActOnPermanents
--- arm on the entering permanent itself, which is where its static abilities
--- read it (Parun.Engine.SourceContext.staticContext): a trigger's slot objects
--- are its own, and Parun.AbilitySlotLintSpec's triggered lint rejects one
--- naming this slot: a trigger counting what it devoured reads `devoured`.
+-- proves it. The permanent's static abilities read it
+-- (Parun.Engine.SourceContext.staticContext). A trigger's slot objects are its
+-- own, and Parun.AbilitySlotLintSpec's triggered lint rejects one naming this
+-- slot: a trigger counting what it devoured reads `devoured`.
 --
--- Stamped on the PERMANENT and not on the spell that made it: CR 400.7 mints a
--- new object on every zone change, so the record belongs to the incarnation
--- that entered, and one that has not entered counts nothing (CR 208.2a).
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as eventAmount.
+-- Stamped on the PERMANENT and not on the spell that made it: the record
+-- belongs to the incarnation that entered (CR 400.7), and one that has not
+-- entered counts nothing (CR 208.2a).
 sacrificedAsEntered :: SlotName.SlotName
 sacrificedAsEntered = SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered")
 
 -- CR 702.82b: the reserved slot under which a permanent records the permanents
--- it devoured -- every one sacrificed to any devour instance it has (Jund's
--- granted devour beside a printed one), and no other as-enters sacrifice, which
--- `sacrificedAsEntered` holds. Stamped on the permanent like that record, kept
--- in CR 608.2h's (LastKnown.record), and carried onto each ability the
--- permanent triggers that reads it (Parun.Engine.Event.Trigger.bearerRecord):
--- Marrow Chomper's "each creature it devoured" counts it, Voracious Dragon's
--- "Goblins it devoured" counts its members' last known information by a
--- quality (data/scenarios/voracious-dragon-*). Its static abilities read it off
--- the permanent (Parun.Engine.SourceContext.staticContext): Hellkite
--- Hatchling's "if it devoured a creature" (data/scenarios/hellkite-hatchling-*).
--- Not a target: the same sweep as eventAmount.
+-- it devoured, by every devour instance it has, and no other as-enters
+-- sacrifice (`sacrificedAsEntered`). Stamped on the permanent, kept in CR
+-- 608.2h's record (LastKnown.record), and carried onto each ability the
+-- permanent triggers that reads it (Parun.Engine.Event.Trigger.bearerRecord;
+-- data/scenarios/voracious-dragon-*). Its static abilities read it off the
+-- permanent (Parun.Engine.SourceContext.staticContext;
+-- data/scenarios/hellkite-hatchling-*).
 devoured :: SlotName.SlotName
 devoured = SlotName.MkSlotName (Text.pack "thatDevoured")
 
@@ -475,32 +347,22 @@ devoured = SlotName.MkSlotName (Text.pack "thatDevoured")
 devouredThisWay :: SlotName.SlotName
 devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 
--- CR 701.21a: the reserved slot under which the permanent a COST payment
--- sacrificed is bound -- "the sacrificed creature" in Jarad, Golgari Lich Lord's
--- "each opponent loses life equal to the sacrificed creature's power". Stamped
--- by Parun.Engine.Activate as the activation's payment returns (CR 601.2h at the
--- position CR 602.2b gives it), which is why the ability object holds it and its
--- source permanent does not. Parun.Engine.Cast stamps a SPELL's payment onto the
--- spell the same way, which is how Fling's "the sacrificed creature's power"
--- reads it off its own additional cost -- proved by data/scenarios/cost's "CR 601.2h a
--- creature sacrificed to pay a cast's additional cost is still readable when the
--- spell resolves". A CR 118.12 cost paid AS a spell or ability resolves is
--- folded onto the resolving object (Parun.Engine.Resolve.Common.foldPaid), which
--- is Feed the Pack's "the sacrificed creature's toughness". An as-enters
--- sacrifice binds it for the size it sets alone (Dracoplasm), in the context
--- that size is evaluated in and never on the permanent, so another as-enters
--- sacrifice's creatures are not counted.
+-- CR 701.21a: the reserved slot for the permanent a COST payment sacrificed,
+-- "the sacrificed creature". Stamped on the ability object or spell the payment
+-- was for (CR 601.2h, 602.2b), and on the resolving object for a CR 118.12 cost
+-- paid as one resolves (Parun.Engine.Resolve.Common.foldPaid).
+-- data/scenarios/cost's "CR 601.2h a creature sacrificed to pay a cast's
+-- additional cost is still readable when the spell resolves" proves the
+-- spell's.
 --
--- The permanent is in a graveyard by the time the ability resolves, so every
--- read of it is CR 608.2h's last known information; Parun.Engine.Resolve.Slots.effectViewOf
--- is what licenses that for this slot.
+-- An as-enters sacrifice binds it for the size it sets alone (Dracoplasm), in
+-- the context that size is evaluated in and never on the permanent, so another
+-- as-enters sacrifice's creatures are not counted.
 --
--- Not needed for "sacrifice this": CR 113.7's `triggerSource` already names that
--- permanent, and Projection.viewWithLastKnown answers a gone SOURCE by rule
--- 608.2h without any of this.
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedAsEntered above.
+-- The permanent is gone by the time the ability resolves, so every read of it
+-- is CR 608.2h's last known information
+-- (Parun.Engine.Resolve.Slots.effectViewOf). "Sacrifice this" needs no slot:
+-- `triggerSource` names it.
 sacrificedPermanent :: SlotName.SlotName
 sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 
@@ -547,92 +409,56 @@ setSacrificed oids
   | Set.null oids = id
   | otherwise = Map.union (paidObjects sacrificedPermanent (Set.map Recipient.ToObject oids))
 
--- CR 702.119a / 702.119c: the reserved slot under which Parun.Engine.Cast binds
--- the permanent sacrificed for the spell's emerge cost (Cost.emergeVictim) --
--- Adipose Offspring's "the sacrificed creature's toughness". Apart from
--- sacrificedPermanent, which names every permanent the spell's own costs
--- sacrificed. Kept by the permanent the spell becomes (paidCostRecord), and
--- copied with the rest of the bindings by a copy of the spell (CR 707.10).
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- CR 702.119a / 702.119c: the reserved slot for the permanent sacrificed for
+-- the spell's emerge cost (Cost.emergeVictim). Apart from sacrificedPermanent,
+-- which names every permanent the spell's own costs sacrificed. Kept by the
+-- permanent the spell becomes (paidCostRecord), and by a copy of the spell (CR
+-- 707.10).
 emergeSacrifice :: SlotName.SlotName
 emergeSacrifice = SlotName.MkSlotName (Text.pack "thatEmergeSacrifice")
 
--- CR 601.2h: the reserved slot under which the permanents a COST payment
--- returned to hand are bound -- what CR 702.49c's "the creature that was
--- returned to its owner's hand" names. sacrificedPermanent's route and its
--- posture: the permanent is a new object in a hand by the time the ability
+-- CR 601.2h: the reserved slot for the permanents a COST payment returned to
+-- hand (CR 702.49c). Each is a new object in a hand by the time the ability
 -- resolves (CR 400.7), so every read is CR 608.2h's last known information.
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedPermanent above.
 returnedPermanent :: SlotName.SlotName
 returnedPermanent = SlotName.MkSlotName (Text.pack "thatReturnedPermanent")
 
--- CR 601.2h: the reserved slot under which the permanents a COST payment
--- exiled are bound -- Food Chain's "the exiled creature". returnedPermanent's
--- posture: the ids as they were BEFORE the move, so every read is CR 608.2h's
--- last known information of the permanent. The card in exile is exiledCard's.
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedPermanent above.
+-- CR 601.2h: the reserved slot under which the permanents a COST payment exiled
+-- are bound -- Food Chain's "the exiled creature". returnedPermanent's posture:
+-- the ids as they were BEFORE the move, so every read is CR 608.2h's last known
+-- information of the permanent. The card in exile is exiledCard's.
 exiledPermanent :: SlotName.SlotName
 exiledPermanent = SlotName.MkSlotName (Text.pack "thatExiledPermanent")
 
--- CR 601.2h: the reserved slot under which the card a COST payment exiled the
--- object the cost is on is bound -- what CR 702.167a's "Return this card to the
--- battlefield" names after craft's "Exile this permanent".
--- sacrificedPermanent's route: Parun.Engine.Activate folds the payment's bound
--- slots onto the ability object, and Parun.Engine.Cast onto the spell (Corpse
--- Explosion's "the exiled card's power"), so the later clause reads it like any
--- other slot.
+-- CR 601.2h: the reserved slot for the card a COST payment exiled, what CR
+-- 702.167a's "Return this card to the battlefield" names after craft's "Exile
+-- this permanent". Folded onto the ability object or the spell.
 --
--- The EXILE incarnation rather than the id the object had before the move, which
--- is the other way round from sacrificedPermanent: CR 400.7 makes the exiled
--- card a new object, and it is that object the printed sentence goes on to move,
--- so a plain read is CURRENT information (CR 608.2h's first clause) and
+-- The EXILE incarnation, the other way round from sacrificedPermanent: that new
+-- object (CR 400.7) is what the printed sentence goes on to move, so a plain
+-- read is CURRENT information (CR 608.2h) and
 -- Parun.Engine.Resolve.Slots.effectViewOf needs no arm. "The exiled card's
 -- power" is the card as it last was in the graveyard, read through
 -- BoundReading.BeforeMove instead (Corpse Explosion's 2022-04-29 ruling;
 -- corpse-explosion-reads-lhurgoyf-s-power-as-it-last-was-in-the-graveyard).
 --
--- Bound by Parun.Engine.Cost.payComponent's MoveThisFrom arm's exile, the
--- component that exiles the object the cost is on, and by its
--- MoveCardsFromGraveyard, MoveCardsFromHand, MoveTopOfLibrary and
--- ExilePermanents arms' exiles (CR 400.7j) -- Lamplight Phoenix's "exile it"
--- names the card its dies trigger's `became` found, Jhoira of the Ghitu's "the
--- exiled card" the one from hand, Phyrexian Devourer's the one from the library,
--- Primordial Mist's "that card" the permanent's. A cost holding several binds
--- them all (The Book of Vile Darkness's "the exiled cards"); Say Its Name does
--- and reads none. Left UNBOUND where nothing arrived in exile -- a replacement
--- effect may have sent the object elsewhere, and a slot naming the object that
--- did not arrive would be read as CR 608.2h information the rules never granted.
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedPermanent above.
+-- A cost exiling several binds them all. Left UNBOUND where nothing arrived in
+-- exile: a replacement effect may have sent the object elsewhere, and a slot
+-- naming the object that did not arrive would be read as CR 608.2h information
+-- the rules never granted.
 exiledCard :: SlotName.SlotName
 exiledCard = SlotName.MkSlotName (Text.pack "thatExiledCard")
 
--- CR 702.167c: the reserved slot under which a CostComponent.ExileMaterials
--- payment binds the materials' EXILE incarnations, exiledCard's reason. Folded
--- onto the craft ability by Parun.Engine.Activate, and read by
--- Parun.Engine.Resolve.Arms.Zones's MoveToZone arm, which links each card still in
--- exile to the permanent that ability returns (GameState.exiledWith).
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedPermanent above.
+-- CR 702.167c: the reserved slot for a CostComponent.ExileMaterials payment's
+-- EXILE incarnations, exiledCard's reason. Parun.Engine.Resolve.Arms.Zones's
+-- MoveToZone arm links each card still in exile to the permanent the craft
+-- ability returns (GameState.exiledWith).
 craftMaterials :: SlotName.SlotName
 craftMaterials = SlotName.MkSlotName (Text.pack "thoseCraftMaterials")
 
--- CR 601.2h: the reserved slot under which a CostComponent.ExileCardsTotalling
--- payment binds the cards' EXILE incarnations, craftMaterials' reason -- Baron
--- Helmut Zemo's "copy those exiled cards". Folded onto the ability by
--- Parun.Engine.Activate, or by Parun.Engine.Resolve.Common.foldPaid for a CR
--- 118.12 cost (Winter, Cynical Opportunist), as every payment's slots are.
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedPermanent above.
+-- CR 601.2h: the reserved slot for a CostComponent.ExileCardsTotalling
+-- payment's EXILE incarnations, exiledCard's reason (Baron Helmut Zemo's "copy
+-- those exiled cards").
 totalledExiles :: SlotName.SlotName
 totalledExiles = SlotName.MkSlotName (Text.pack "thoseExiledCards")
 
@@ -704,10 +530,7 @@ asWritten name = case name of
 
 -- | CR 607.5: the ability a name stated inside the ability `reader` means. A
 -- reader acquired from a lending card means that card's ability of the name,
--- as acquired beside it (acquiredFrom); any other reader the name as
--- written. Synthetic Split Reliquary's "the cards exiled with warden" and
--- Gliding Licid's "loses this ability" are the readers, the second only for
--- its own object (Parun.Engine.Resolve.Arms.Damage's ModifyTarget).
+-- as acquired beside it (acquiredFrom); any other reader the name as written.
 -- data/scenarios/myr-welder-ignores-what-its-acquired-warden-exiled.json is
 -- the proof.
 nameAsRead :: Maybe AbilityName.AbilityName -> AbilityName.AbilityName -> AbilityName.AbilityName
@@ -715,12 +538,11 @@ nameAsRead reader name = maybe name (\x -> qualified x name) (pairOf reader)
 
 -- | CR 603.7 / 613.1f: the delayed abilities a name stated inside the ability
 -- `reader` can mean, out of those its source declares. A reader acquired from
--- a lending card means that card's, which Projection's GainCardAbilities arm
--- files beside it under acquiredFrom's name, ahead of the holder's own of
--- the same name; any other reader the declarations as they stand.
+-- a lending card means that card's, filed under acquiredFrom's name, ahead of
+-- the holder's own of the same name; any other reader the declarations as
+-- they stand.
 -- data/scenarios/koh-the-face-stealer-arms-the-delayed-trigger-of-the-chosen-card.json
--- is the proof. The precedence is a regression fence: no board in the suite
--- has a holder and its lending card declare one name.
+-- is the proof. The precedence is a regression fence.
 delayedAsRead :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName a -> Map.Map AbilityName.AbilityName a
 delayedAsRead reader declared = case pairOf reader of
   Nothing -> declared
@@ -743,21 +565,19 @@ delayedAsRead reader declared = case pairOf reader of
 -- Only a link filed under the reader's own acquisition: a pair a copy effect
 -- brought is linked to no ability the object had before (CR 607.5).
 --
--- OfCreator reads creatorLink alone, the view linkAsSeenBy gives a token or
--- an emblem of what its creator exiled, under the acquisition it entered with
--- (CR 607.5), never an acquired ability's: the source's other abilities,
--- copied or not, are linked to none of it, nor that pile to what they exiled
--- (CR 607.1).
+-- OfCreator reads creatorLink alone, the view linkAsSeenBy gives a token or an
+-- emblem of what its creator exiled, under the acquisition it entered with,
+-- never an acquired ability's; the source's other abilities are linked to none
+-- of it (CR 607.1).
 -- data/scenarios/hofri-ghostforge-s-crab-spirit-keeps-the-crab-card-apart-from-the-exiled-land.json
 -- is the proof.
 --
 -- OwnAbilities is every exiling ability paired with the reader: a reader
--- acquired from a lending card (isAcquired) is linked only to the
--- abilities acquired from that card; every other reader -- printed, or
--- "printed" by CR 607.1a's grant -- only to exiling abilities that were not
--- acquired that way. OfAbility names one exiling ability as the reader means
--- it (nameAsRead); AsItEntered and CraftMaterials the reserved ones under
--- entryExileLink and craftLink.
+-- acquired from a lending card (isAcquired) is linked only to the abilities
+-- acquired from that card, every other reader only to exiling abilities that
+-- were not acquired that way (CR 607.1a). OfAbility names one exiling ability
+-- as the reader means it (nameAsRead); AsItEntered and CraftMaterials the
+-- reserved ones under entryExileLink and craftLink.
 isLinkedExile :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ExiledPile.ExiledPile -> ObjectId.ObjectId -> ExileLink.ExileLink -> Bool
 isLinkedExile reader acquisition pile src link =
   ExileLink.source link == src && ExileLink.acquisition link == acquisition && case pile of
@@ -812,14 +632,12 @@ qualified card name = AbilityName.MkAbilityName (AbilityName.unwrap card <> Text
 acquiredPrefix :: Text.Text
 acquiredPrefix = Text.pack "acquiredFrom"
 
--- | CR 607.1a / 707.9a: the name an activated ability a copy effect's
--- exception let `holder` keep ("and has this ability") carries, drawn from the
--- holder's id and, for a named one, its own name, so it reads under the
--- holder's own acquisition (Parun.Engine.Game.acquisitionFor) and a second
--- instance the copy brought does not. Reserved, as craftLink is.
--- CR 607.1a: the kept ability counts as printed on the holder, so CR 607.2b's pair
--- holds; CR 607.5 gives a second instance the copy brought only its own pair.
--- Volatile Chimera's 2016-08-23 ruling is the neighbouring case (CR 607.2n).
+-- | CR 607.1a / 707.9a: the name of an activated ability a copy effect's
+-- exception let `holder` keep ("and has this ability"), drawn from the
+-- holder's id and, for a named one, its own name. It counts as printed on the
+-- holder, so it reads under the holder's own acquisition
+-- (Parun.Engine.Game.acquisitionFor; CR 607.2b), and a second instance the
+-- copy brought does not (CR 607.5). Reserved, as craftLink is.
 keptAbility :: ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> AbilityName.AbilityName
 keptAbility holder =
   let kept = AbilityName.MkAbilityName (keptPrefix <> Text.pack (show (ObjectId.unwrap holder)))
@@ -835,77 +653,47 @@ isKeptOn holder name =
 keptPrefix :: Text.Text
 keptPrefix = Text.pack "keptByCopy"
 
--- CR 400.7j: the reserved slot under which the cards a DiscardThis or
--- DiscardCards COST payment discarded are bound, as the objects they became in
--- the graveyard -- Calim, Djinn Emperor's "return this card from your graveyard
--- to the battlefield tapped" after "Discard this card", Necromancer's Stockpile's "the
--- discarded card". exiledCard's route and posture: the new incarnation, so every
--- read is CURRENT information, and unbound where the card did not arrive in a
--- public zone.
+-- CR 400.7j: the reserved slot for the cards a DiscardThis or DiscardCards COST
+-- payment discarded, as the objects they became in the graveyard. The new
+-- incarnation, so every read is CURRENT information, and unbound where the card
+-- did not arrive in a public zone, as exiledCard is.
 --
--- Carried onto the permanent a spell becomes by paidCostRecord (CR 400.7d), where
--- its entry replacement reads it: Dralnu's Pet's "the discarded card's mana value".
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedPermanent above.
+-- Carried onto the permanent a spell becomes by paidCostRecord (CR 400.7d),
+-- where its entry replacement reads it (Dralnu's Pet).
 discardedCard :: SlotName.SlotName
 discardedCard = SlotName.MkSlotName (Text.pack "thatDiscardedCard")
 
 -- CR 400.7j: the reserved slot under which the card a PutExiledIntoGraveyard
 -- COST payment put into a graveyard is bound, as the object it became there --
 -- Jester's Scepter's "that card". discardedCard's route and posture.
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedPermanent above.
 graveyardedCard :: SlotName.SlotName
 graveyardedCard = SlotName.MkSlotName (Text.pack "thatGraveyardedCard")
 
 -- CR 701.17c: the reserved slot under which the cards a MoveTopOfLibrary COST
 -- payment milled are bound, as the objects they became in the graveyard --
 -- Charmed Pendant's "the milled card". discardedCard's route and posture.
---
--- Not a target, so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as sacrificedPermanent above.
 milledCard :: SlotName.SlotName
 milledCard = SlotName.MkSlotName (Text.pack "thatMilledCard")
 
--- CR 601.2f: the reserved slot under which the permanents a COST payment TAPPED
--- are bound -- "the tapped creature" in Unerring Sling's "deals damage equal to
--- the tapped creature's power". Stamped by Parun.Engine.Activate off the payment
--- CR 601.2h makes, sacrificedPermanent's route exactly. Parun.Engine.Cast stamps a
--- spell's payment the same way, so the slot is readable on either carrier; no
--- printing puts this component on a spell's additional cost, so nothing reads it
--- there.
+-- CR 601.2f: the reserved slot for the permanents a COST payment TAPPED, "the
+-- tapped creature" (Unerring Sling). Still on the battlefield, so every read is
+-- CURRENT information (CR 608.2h) and Parun.Engine.Resolve.Slots.effectViewOf
+-- needs no arm. {T} needs no slot: CR 107.5 taps the SOURCE, `triggerSource`.
 --
--- Unlike sacrificedPermanent, the permanent is still on the battlefield when the
--- ability resolves -- CR 601.2h taps it, and tapping is not a zone change -- so
--- CR 608.2h's first clause applies and every read is CURRENT information.
--- Parun.Engine.Resolve.Slots.effectViewOf needs no arm for this slot; the ordinary
--- Projection.viewWithLastKnown road answers it.
---
--- Not needed for {T}: CR 107.5 taps the SOURCE, which CR 113.7's `triggerSource`
--- already names.
---
--- CostComponent.TapForTotalPower is deliberately NOT bound here. Its chosen set
--- answers a different question -- CR 702.122a's crewing creatures -- and merging
--- the two into one name would make Binding.onlyOne answer Nothing on a cost
--- carrying both components, which data/cards/synthetic-crewed-battery.json
--- prints. That set is `tappedForTotalPower` below.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as sacrificedPermanent above.
+-- CostComponent.TapForTotalPower is deliberately NOT bound here but under
+-- `tappedForTotalPower`: merging the two would make Binding.onlyOne answer
+-- Nothing on a cost carrying both components, which
+-- data/cards/synthetic-crewed-battery.json prints.
 tappedPermanent :: SlotName.SlotName
 tappedPermanent = SlotName.MkSlotName (Text.pack "thatTappedPermanent")
 
 -- CR 113.7 / 602.2 / 201.5a: in the cost, an effect or a clause's condition of
 -- an ability a static ability or a copy effect's exception (CR 707.9a,
--- Parun.Engine.Replacement.boundToGranter) grants, the object granting it, where
--- IsSource is the receiver -- Fishing Pole's "Tap Fishing Pole", Trusty
--- Boomerang's "Return Trusty Boomerang", Archery Training's "the number of
--- arrow counters on Archery Training". Parun.Engine.Projection's GainAbility
--- arm bakes it into the granter's id, so two Poles grant two abilities, each
--- naming its own. An ability reading it by slot is named for its granter there
--- too, and setGranter binds it as the ability is activated or put on the stack.
+-- Parun.Engine.Replacement.boundToGranter) grants, the object granting it,
+-- where IsSource is the receiver (Fishing Pole's "Tap Fishing Pole").
+-- Parun.Engine.Projection's GainAbility arm bakes it into the granter's id, so
+-- two Poles grant two abilities, each naming its own. An ability reading it by
+-- slot has it bound by setGranter as it is activated or put on the stack.
 grantingPermanent :: SlotName.SlotName
 grantingPermanent = SlotName.MkSlotName (Text.pack "thatGrantingPermanent")
 
@@ -923,120 +711,64 @@ tapStatePermanent status = case status of
   TapState.Tapped -> tappedPermanent
   TapState.Untapped -> untappedPermanent
 
--- CR 707.9g: the object a CR 707.5 entry copied, bound for the triggered ability
--- linked to that replacement -- Wall of Stolen Identity's "the copied
--- creature". Stamped by Parun.Engine.Event.Copy.becomeCopyAs as it arms the ability,
--- and framed there for a clause's CR 707.9 condition too (Undercover
--- Operative's "that creature") and, by Parun.Engine.Event.Core, for its counters'
--- amounts (The Mimeoplasm's "the other card"). Not a target, so the same "no card's
--- targetSlots may name it" sweep as tappedPermanent above.
+-- CR 707.9g: the object a CR 707.5 entry copied, bound for the triggered
+-- ability linked to that replacement -- Wall of Stolen Identity's "the copied
+-- creature". Stamped by Parun.Engine.Event.Copy.becomeCopyAs as it arms the
+-- ability, and framed there for a clause's CR 707.9 condition too (Undercover
+-- Operative's "that creature") and, by Parun.Engine.Event.Core, for its
+-- counters' amounts (The Mimeoplasm's "the other card").
 copiedObject :: SlotName.SlotName
 copiedObject = SlotName.MkSlotName (Text.pack "thatCopiedObject")
 
--- CR 601.2f again, for the OTHER tapping component: the permanents a
--- CostComponent.TapForTotalPower payment tapped. Stamped by Parun.Engine.Activate
--- off the payment CR 601.2h makes, tappedPermanent's route exactly.
+-- CR 601.2f: the reserved slot for the permanents a
+-- CostComponent.TapForTotalPower payment tapped, apart from tappedPermanent's
+-- for the reason given there.
 --
--- Its own name rather than tappedPermanent's, for the reason that slot gives: a
--- cost carrying both components (data/cards/synthetic-crewed-battery.json) would
--- otherwise answer Binding.onlyOne Nothing for either question.
---
--- CR 702.122b and CR 702.171c are what read it: a creature "crews a Vehicle" or
--- "saddles" a Mount when it is tapped to pay that ability's cost, and
--- Parun.Engine.Activate puts this set on GameEvent.Crewed or GameEvent.Saddled as
--- the payment completes so that Gearshift Ace's "whenever this creature crews a
--- Vehicle" can find itself in it. The component is not those two keywords' alone,
--- so the slot is named for the component; on any other cost nothing reads it.
--- CR 702.122c's look-back reads that same event rather than this slot
+-- CR 702.122b and CR 702.171c read it: Parun.Engine.Activate puts this set on
+-- GameEvent.Crewed or GameEvent.Saddled as the payment completes. CR 702.122c's
+-- look-back reads that event rather than this slot
 -- (Parun.Engine.Count.actedOnThisTurn), the relation outliving the payment.
 --
--- SET-VALUED and read as a set: CR 702.122a's "any number" is a set by
--- construction, so a reader taking Binding.onlyOne of it would go quiet on every
+-- SET-VALUED: a reader taking Binding.onlyOne of it would go quiet on every
 -- crew paid by more than one creature.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as tappedPermanent above.
 tappedForTotalPower :: SlotName.SlotName
 tappedForTotalPower = SlotName.MkSlotName (Text.pack "thatTappedForTotalPower")
 
--- CR 702.51c: the reserved slot under which the creatures that convoked a spell
--- are bound, off the substitutes its payment made (Parun.Engine.Cast) --
--- Everything Comes to Dust's "a creature that convoked this spell". An ordinary
--- slot, so each reads as it exists or last existed (CR 608.2h), and a copy of
--- the spell names the original's (CR 707.10), where Filter.ConvokedSourceThisTurn
--- asks only the permanents still there.
+-- CR 702.51c: the reserved slot for the creatures that convoked a spell, off
+-- the substitutes its payment made (Parun.Engine.Cast). Each reads as it exists
+-- or last existed (CR 608.2h), and a copy of the spell names the original's (CR
+-- 707.10), where Filter.ConvokedSourceThisTurn asks only the permanents still
+-- there.
 --
--- Bound only on a spell whose text reads it, arrivalsIfRead's reason: unread,
--- the convokers would be sources the spell refers to (CR 609.7a).
---
--- Not a target (CR 115.10a), so the same "no card's targetSlots may name it"
--- sweep as tappedPermanent above.
+-- Bound only on a spell whose text reads it: unread, the convokers would be
+-- sources the spell refers to (CR 609.7a).
 convokers :: SlotName.SlotName
 convokers = SlotName.MkSlotName (Text.pack "thoseThatConvokedIt")
 
--- CR 601.2h, for the component that CHOOSES a card and moves nothing:
--- the cards a CostComponent.RevealCardsFromHand payment revealed -- "the revealed
--- card" in Living Destiny's "you gain life equal to the revealed card's mana
--- value". Stamped by Parun.Engine.Cast off the payment CR 601.2h makes, which is
--- sacrificedPermanent's route on the CASTING side rather than the activating one.
---
--- The card is still in the payer's hand when the spell resolves -- CR 701.20b
--- moves nothing, and CR 701.20a keeps it revealed until the spell leaves the
--- stack -- so CR 608.2h's last-known clause is never reached: the card neither
--- left the zone it was expected in nor was moved out of a public one. Every read
--- is CURRENT information, tappedPermanent's posture rather than
--- sacrificedPermanent's, and Parun.Engine.Resolve.Slots.effectViewOf needs no arm.
---
--- Every card the payment revealed; Living Destiny reveals one, so Binding.onlyOne
--- answers its read.
+-- CR 601.2h: the reserved slot for the cards a
+-- CostComponent.RevealCardsFromHand payment revealed (Living Destiny). The card
+-- is still in the payer's hand when the spell resolves (CR 701.20a, 701.20b),
+-- so every read is CURRENT information and
+-- Parun.Engine.Resolve.Slots.effectViewOf needs no arm.
 --
 -- Carried onto the permanent the spell becomes by paidCostRecord (CR 400.7d),
--- where only Quantity.WasBound reads it: Orator of Ojutai's "if you revealed a
--- Dragon card".
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as the slots above.
+-- where only Quantity.WasBound reads it.
 revealedCard :: SlotName.SlotName
 revealedCard = SlotName.MkSlotName (Text.pack "thatRevealedCard")
 
--- CR 607.2h: the reserved slot under which Parun.Engine.Event.Binding.eventBindings
--- binds "that card" -- the card a TriggerCondition.RevealedThisWay trigger's
--- linked static revealed (God-Eternal Kefnet). Not revealedCard, which the
--- permanent's cast-time record carries onto every ability it triggers (CR
--- 400.7d): a permanent cast for a reveal that becomes a Kefnet copy keeps both.
--- That card CAN leave the hand before the trigger resolves, and
--- Parun.Engine.Resolve.Common.castableCopy then reads its last known
--- information (CR 608.2h).
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no card's
--- targetSlots may name it" sweep as the slots above.
+-- CR 607.2h: the reserved slot for "that card", which a
+-- TriggerCondition.RevealedThisWay trigger's linked static revealed
+-- (God-Eternal Kefnet). Not revealedCard, which the permanent's cast-time
+-- record carries onto every ability it triggers (CR 400.7d): a permanent cast
+-- for a reveal that becomes a Kefnet copy keeps both. It CAN leave the hand
+-- before the trigger resolves, and Parun.Engine.Resolve.Common.castableCopy
+-- then reads its last known information (CR 608.2h).
 revealedThisWay :: SlotName.SlotName
 revealedThisWay = SlotName.MkSlotName (Text.pack "thatCardRevealedThisWay")
 
--- CR 701.4a: the reserved slot under which the objects a CostComponent.Behold
--- payment beheld are bound -- what CR 701.4b's "if a [quality] was beheld" asks
--- after (Osseous Exhale). revealedCard's route exactly: Parun.Engine.Cast folds
--- the payment's bound slots onto the spell, and no printing puts this component
--- on an activation cost.
---
--- Read by Quantity.WasBound and by nothing else, which is what rule 701.4b asks
--- for: the phrase is about whether the action was taken, not about the object,
--- so the reader must not go back to the board for the quality it had. That is
--- also why the binding spans both of rule 701.4a's zones without a reader
--- needing to know which one it came out of.
---
--- One object per behold, so a cost beholding three binds three (Kindle the
--- Inner Flame); WasBound asks only whether the slot is bound.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
--- CR 601.2b: the reserved slot under which Parun.Engine.Activate binds the
--- card its activator chose as X would be announced, where that choice defines
--- X (DefinedX.choice) -- Caller of the Untamed's "that card", read by the
--- defined X and by the effect alike.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- CR 601.2b: the reserved slot for the card its activator chose as X would be
+-- announced, where that choice defines X (DefinedX.choice): Caller of the
+-- Untamed's "that card", read by the defined X and by the effect alike.
 definingCard :: SlotName.SlotName
 definingCard = SlotName.MkSlotName (Text.pack "thatDefiningCard")
 
@@ -1044,95 +776,64 @@ definingCard = SlotName.MkSlotName (Text.pack "thatDefiningCard")
 -- the permanent its activator chose to unattach for the cost, where a target
 -- slot divides a number read off it (Parun.Engine.Cost.unattachChoices) --
 -- Captain America, First Avenger's "that Equipment's mana value".
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
 unattachedPermanent :: SlotName.SlotName
 unattachedPermanent = SlotName.MkSlotName (Text.pack "thatUnattachedPermanent")
 
+-- CR 701.4a: the reserved slot for the objects a CostComponent.Behold payment
+-- beheld, one per behold. Read by Quantity.WasBound and by nothing else: CR
+-- 701.4b asks whether the action was taken, not about the object, so a reader
+-- must not go back to the board for the quality it had.
 beheldObject :: SlotName.SlotName
 beheldObject = SlotName.MkSlotName (Text.pack "thatBeheldObject")
 
--- CR 701.59a: the reserved slot under which the cards a
--- CostComponent.CollectEvidence payment exiled are bound -- what CR 701.59c's
--- linked "if evidence was collected" asks after, through Quantity.WasBound.
--- beheldObject's route onto a spell, and carried onto the permanent the spell
--- becomes by paidCostRecord below.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above. Nor a CR 609.7a
--- referent: Parun.Engine.Resolve.Common.referentsOfBindings drops it.
+-- CR 701.59a: the reserved slot for the cards a CostComponent.CollectEvidence
+-- payment exiled, what CR 701.59c's linked "if evidence was collected" asks
+-- after, through Quantity.WasBound. Carried onto the permanent the spell
+-- becomes by paidCostRecord. Not a CR 609.7a referent:
+-- Parun.Engine.Resolve.Common.referentsOfBindings drops it.
 collectedEvidence :: SlotName.SlotName
 collectedEvidence = SlotName.MkSlotName (Text.pack "thatCollectedEvidence")
 
--- CR 701.67a: the reserved slot under which a CostComponent.Waterbend payment
--- binds the waterbend cost's amount -- what "if this spell's additional cost
--- was paid" asks after through Quantity.WasBound (Spirit Water Revival), and
--- carried onto the permanent by paidCostRecord below (Katara, Seeking
--- Revenge). An AMOUNT, since rule 701.67a's payment may tap nothing.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- CR 701.67a: the reserved slot for a CostComponent.Waterbend payment's amount,
+-- what "if this spell's additional cost was paid" asks after through
+-- Quantity.WasBound, carried onto the permanent by paidCostRecord. An AMOUNT,
+-- since rule 701.67a's payment may tap nothing.
 waterbendCost :: SlotName.SlotName
 waterbendCost = SlotName.MkSlotName (Text.pack "thatWaterbendCost")
 
--- CR 701.68a: the reserved slot under which a CostComponent.Blight payment
--- binds the N it blighted -- what "if this spell's additional cost was paid"
--- asks after through Quantity.WasBound (Cinder Strike), waterbendCost's shape.
--- An AMOUNT and not the blighted creature: the phrase asks whether the cost was
--- paid, and a creature the counter killed is still a cost paid.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- CR 701.68a: the reserved slot for the N a CostComponent.Blight payment
+-- blighted, what "if this spell's additional cost was paid" asks after through
+-- Quantity.WasBound. An AMOUNT and not the blighted creature: a creature the
+-- counter killed is still a cost paid.
 blightCost :: SlotName.SlotName
 blightCost = SlotName.MkSlotName (Text.pack "thatBlightCost")
 
--- CR 118.9 / 601.2b: the reserved slot under which Parun.Engine.Cast binds,
--- as an amount, the index of the PRINTED alternative cost a spell was cast for
--- (CandidateCost.printedAlternative) -- what "if the {1}{B} cost was paid" asks
--- after through Quantity.WasBound (Baleful Mastery). Unbound for a spell cast
--- for any other cost, a granted alternative or "without paying its mana cost"
--- included. Copied with the rest of the bindings by a copy of the spell (CR
--- 707.10).
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- CR 118.9 / 601.2b: the reserved slot for the index, as an amount, of the
+-- PRINTED alternative cost a spell was cast for
+-- (CandidateCost.printedAlternative), what "if the {1}{B} cost was paid" asks
+-- after through Quantity.WasBound. Unbound for any other cost, a granted
+-- alternative or "without paying its mana cost" included.
 printedAlternativeCost :: SlotName.SlotName
 printedAlternativeCost = SlotName.MkSlotName (Text.pack "thatAlternativeCost")
 
--- CR 118.8b / 601.2b: the reserved slot under which Parun.Engine.Cast binds,
--- as an amount, how many times the face's printed optional cost at this index
--- into CastingCosts.optionalCosts was paid -- what Taste of Paradise's "for each
--- additional {1}{G} you paid" and Undergrowth's "if this spell's additional cost
--- was paid" read. Bound, zero included, for every cast of a face printing one,
--- and copied with the rest of the bindings by a copy of the spell (CR 707.10).
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- CR 118.8b / 601.2b: the reserved slot for how many times, as an amount, the
+-- face's printed optional cost at this index into CastingCosts.optionalCosts
+-- was paid. Bound, zero included, for every cast of a face printing one.
 optionalCostPaid :: Natural.Natural -> SlotName.SlotName
 optionalCostPaid index = SlotName.MkSlotName (Text.pack ("thatOptionalCost" <> show (index + 1)))
 
--- CR 118.8 / 601.2b / 607.2i: the reserved slot under which Parun.Engine.Cast
--- binds, as an amount, the index of the option chosen for the face's printed
--- cost choice at this index into CastingCosts.additionalCostChoices -- what Lethal
--- Throwdown's "if the modified creature was sacrificed" reads, the choice and
--- not the creature deciding it. Bound for every cast of a face printing one,
--- and copied with the rest of the bindings by a copy of the spell (CR 707.10).
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- CR 118.8 / 601.2b / 607.2i: the reserved slot for the index, as an amount, of
+-- the option chosen for the face's printed cost choice at this index into
+-- CastingCosts.additionalCostChoices. Lethal Throwdown's "if the modified
+-- creature was sacrificed" reads the choice and not the creature. Bound for
+-- every cast of a face printing one.
 additionalCostChosen :: Natural.Natural -> SlotName.SlotName
 additionalCostChosen index = SlotName.MkSlotName (Text.pack ("thatAdditionalCostChoice" <> show (index + 1)))
 
--- CR 118.1 / 601.2h: the reserved slot under which a
--- CostComponent.RemoveCounters payment binds HOW MANY counters it took
--- off -- Ooze Flux's "the number of +1\/+1 counters removed this way", which
--- the payer settles while paying (CounterSpread.FromAmongAtLeast), so it can be
--- read off nothing but the payment. An amount and nothing else, folded onto the
--- ability by Parun.Engine.Activate as every payment's slots are.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- CR 118.1 / 601.2h: the reserved slot for HOW MANY counters, as an amount, a
+-- CostComponent.RemoveCounters payment took off, which the payer settles while
+-- paying (CounterSpread.FromAmongAtLeast), so nothing but the payment records
+-- it.
 removedCounters :: SlotName.SlotName
 removedCounters = SlotName.MkSlotName (Text.pack "thatManyCountersRemoved")
 
@@ -1143,22 +844,14 @@ removedCounters = SlotName.MkSlotName (Text.pack "thatManyCountersRemoved")
 loyaltyRemoved :: SlotName.SlotName
 loyaltyRemoved = SlotName.MkSlotName (Text.pack "thatManyLoyaltyRemoved")
 
--- CR 400.7d: the part of a spell's binding environment the permanent it
--- becomes keeps -- "information about the spell ... including what costs were
--- paid to cast that spell". Parun.Engine.Event.Core.changeZoneAttaching writes it
--- onto the permanent, and Parun.Engine.Event.Trigger stamps
--- triggeredRecord below onto every ability that permanent triggers.
--- Vitu-Ghazi Inspector is the reader.
+-- CR 400.7d: the part of a spell's binding environment the permanent it becomes
+-- keeps. Parun.Engine.Event.Core.changeZoneAttaching writes it onto the
+-- permanent, and Parun.Engine.Event.Trigger stamps triggeredRecord below onto
+-- every ability that permanent triggers.
 --
--- collectedEvidence, waterbendCost (Katara, Seeking Revenge), revealedCard
--- (Orator of Ojutai, Scaleguard Sentinels), and returnedPermanent and
--- discardedCard, which a permanent's own entry replacement reads through
--- Parun.Engine.Replacement.collect (Scarlet Spider, Ben Reilly; Dralnu's Pet's
--- kicker): beheldObject
--- is the other slot a cost binds for a later "if" to read, and Scryfall
--- `o:beheld -t:instant -t:sorcery`, 2026-09-25, returns no permanent that reads
--- it. A permanent printing "if a [quality] was beheld" would want it here.
--- emergeSacrifice is Adipose Offspring's.
+-- beheldObject is left out: Scryfall `o:beheld -t:instant -t:sorcery`,
+-- 2026-09-25, returns no permanent that reads it. A permanent printing "if a
+-- [quality] was beheld" would want it here.
 paidCostRecord :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 paidCostRecord bindings = Map.restrictKeys bindings paidCostRecordSlots
 
@@ -1189,70 +882,37 @@ triggeredRecord reads_ bindings =
     (permanentRecord bindings)
     (Set.union (Set.fromList [returnedPermanent, discardedCard]) (Set.difference (Set.fromList [emergeSacrifice, devoured]) reads_))
 
--- CR 702.122b / 702.171c: the reserved slot under which the VEHICLE a creature
--- just crewed, or the MOUNT it just saddled, is bound -- the "that Vehicle" in
--- Gearshift Ace's "whenever this creature crews a Vehicle, that Vehicle gains
--- first strike until end of turn", and Canyon Vaulter's "that Mount or
--- Vehicle". Stamped by Parun.Engine.Event.Binding.eventBindings as the trigger
--- is gathered, manaSource's route rather than a payment's.
+-- CR 702.122b / 702.171c: the reserved slot for the VEHICLE a creature just
+-- crewed, or the MOUNT it just saddled ("that Vehicle"). Not `triggerSource`
+-- (CR 113.7), which is the CREWER.
 --
--- Not `triggerSource` (CR 113.7): the bearer is the CREWER and the Vehicle is the
--- other side of rule 702.122c's relation (the saddler and the Mount likewise),
--- which is exactly the pair the crewer-side wording keeps apart.
---
--- Every read is CURRENT information (CR 608.2h's first clause), tappedPermanent's
--- reason: the Vehicle is on the battlefield when it is crewed, and a
--- Vehicle that has left by the time the trigger resolves is one this effect
--- modifies nothing of. Parun.Engine.Resolve.Slots.effectViewOf needs no arm.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- Every read is CURRENT information (CR 608.2h): a Vehicle that has left by the
+-- time the trigger resolves is one this effect modifies nothing of.
 crewedOrSaddled :: SlotName.SlotName
 crewedOrSaddled = SlotName.MkSlotName (Text.pack "thatCrewedOrSaddled")
 
--- CR 702.122e's rider: the reserved slot under which the creatures that paid
--- THAT crew activation's cost are bound -- Mighty Servant of Leuk-o's "if it was
--- crewed by exactly two creatures", which is an intervening "if" and so must
--- mean only the crewers of the activation that caused the trigger. Stamped by
--- Parun.Engine.Event.Binding.eventBindings off GameEvent.BecameCrewed, which
--- Parun.Engine.Resolve carries the set on for exactly this reason.
+-- CR 702.122e: the reserved slot for the creatures that paid THAT crew
+-- activation's cost (Mighty Servant of Leuk-o's intervening "if"), off
+-- GameEvent.BecameCrewed.
 --
--- Not `tappedForTotalPower` above, though the two hold the same ids: that slot
--- is the PAYMENT's, folded onto the ability object and gone with it (CR 608.2n),
--- while this one rides the trigger onto the stack. Rule 702.122e's rider is
--- about which activation, so a Vehicle crewed twice in a turn has two triggers
--- and each reads its own set here.
+-- Not `tappedForTotalPower` above, though the two hold the same ids: that one
+-- is gone with the ability object (CR 608.2n), while this rides the trigger
+-- onto the stack, so a Vehicle crewed twice in a turn has two triggers and each
+-- reads its own set.
 --
--- SET-VALUED for tappedForTotalPower's reason and bound as a GROUP
--- (Binding.objects) rather than as recipients: rule 702.122a's "any number" is a
--- set, and these are named, never targeted (CR 115.10a). The set carries no
--- order the game gives it, so nothing may read it positionally; the only reader
--- in the pool counts it.
+-- Bound as a GROUP (Binding.objects). Unordered; nothing may read it
+-- positionally.
 crewers :: SlotName.SlotName
 crewers = SlotName.MkSlotName (Text.pack "thoseThatCrewedIt")
 
--- CR 106.12a: the reserved slot under which the permanent that was TAPPED FOR
--- MANA is bound -- the "its" in Wild Growth's "whenever enchanted land is tapped
--- for mana, its controller adds an additional {G}", read through
--- PlayerRef.HolderOfBound. Stamped by
--- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered.
---
--- Distinct from `tappedPermanent` above, which is a COST slot Parun.Engine.Activate
--- stamps off CR 601.2h's payment: that one names what an activation's cost
--- tapped, this one what CR 106.12's activation was made OF. Merging them would
+-- CR 106.12a: the reserved slot for the permanent that was TAPPED FOR MANA, the
+-- "its" in Wild Growth's "its controller". Not `triggerSource` (CR 113.7),
+-- which is the Aura. Not `tappedPermanent`, a COST slot: merging them would
 -- make Binding.onlyOne answer Nothing for an ability whose cost taps other
 -- permanents.
 --
--- Not redundant with `triggerSource` (CR 113.7): the bearer is the Aura and the
--- permanent tapped for mana is its host, which is exactly the pair CR 106.12a's
--- Aura wording keeps apart.
---
--- Every read is CURRENT information, `tappedPermanent`'s reason: tapping is not
--- a zone change, so the permanent is still on the battlefield when CR 605.4a
--- applies the ability, and Parun.Engine.Resolve.Slots.effectViewOf needs no arm.
---
--- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as the slots above.
+-- Every read is CURRENT information: the permanent is still on the battlefield
+-- when CR 605.4a applies the ability.
 manaSource :: SlotName.SlotName
 manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
 
@@ -1263,12 +923,12 @@ manaSource = SlotName.MkSlotName (Text.pack "thatManaSource")
 producedMana :: SlotName.SlotName
 producedMana = SlotName.MkSlotName (Text.pack "thatProducedMana")
 
--- CR 603.6c: the reserved slot under which the permanent a leaves-the-battlefield
--- trigger WATCHED is bound -- the printed "it" in Resourceful Defense's "whenever
--- a permanent you control leaves the battlefield, if it had counters on it, put
--- those counters on target permanent you control". Stamped by
--- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered, alongside
--- `triggerPlayer` and `became`.
+-- CR 603.6c: the reserved slot under which the permanent a
+-- leaves-the-battlefield trigger WATCHED is bound -- the printed "it" in
+-- Resourceful Defense's "whenever a permanent you control leaves the
+-- battlefield, if it had counters on it, put those counters on target permanent
+-- you control". Stamped by Parun.Engine.Event.Binding.eventBindings as the
+-- trigger is gathered, alongside `triggerPlayer` and `became`.
 --
 -- ZoneChange.departed, NOT ZoneChange.object, which is `became`: this is the
 -- permanent as it last existed on the battlefield (CR 603.10a, 608.2h), bound
@@ -1293,11 +953,9 @@ producedMana = SlotName.MkSlotName (Text.pack "thatProducedMana")
 -- Parun.Engine.Event.Trigger.interveningHolds and Parun.Engine.Stack's CR
 -- 608.2a re-check both reading the unscoped view already.
 --
--- Not a target (CR 115.10a; nothing was chosen), so the same CR 608.2b posture
--- and the same "no card's targetSlots may name it" sweep as `became` and
--- `sacrificedPermanent`. Swept on the BINDING side too, for `eventAmount`'s
--- reason: a card writing this name into an effect's bound SlotName would shadow
--- the event's permanent with its own object.
+-- Swept on the BINDING side too, for `eventAmount`'s reason: a card writing
+-- this name into an effect's bound SlotName would shadow the event's permanent
+-- with its own object.
 departedPermanent :: SlotName.SlotName
 departedPermanent = SlotName.MkSlotName (Text.pack "thatDepartedPermanent")
 
@@ -1313,11 +971,9 @@ departedCard = SlotName.MkSlotName (Text.pack "thatDepartedCard")
 
 -- CR 113.7 / 614.6: the reserved slot under which the source of the spell or
 -- ability causing a draw a DrawRewrite.RunEffects replaced is bound --
--- Unpredictable Cyclone's "the cycled card". Not a target (nothing was chosen),
--- so the same CR 608.2b posture and the same "no card's targetSlots may name it"
--- sweep as `departedPermanent`; its reads are CR 608.2h's last known information
--- through Parun.Engine.Resolve.Slots.effectViewOf, the cycled card having left
--- the hand as the cost was paid.
+-- Unpredictable Cyclone's "the cycled card". Its reads are CR 608.2h's last
+-- known information through Parun.Engine.Resolve.Slots.effectViewOf, the cycled
+-- card having left the hand as the cost was paid.
 causingSource :: SlotName.SlotName
 causingSource = SlotName.MkSlotName (Text.pack "thatCausingSource")
 
@@ -1331,47 +987,35 @@ undrawnCard = SlotName.MkSlotName (Text.pack "thatUndrawnCard")
 -- CR 609.1: the reserved slot under which the CONTROLLER of the spell or
 -- ability whose effect caused a CausedBy condition's event is bound -- Karmic
 -- Justice's "target permanent that opponent controls". Stamped by
--- Parun.Engine.Event.Binding.eventBindings; not a target, so the same CR
--- 608.2b posture and "no card's targetSlots may name it" sweep as
--- `triggerPlayer`, which the narrowed condition may bind to another player.
+-- Parun.Engine.Event.Binding.eventBindings. Not `triggerPlayer`, which the
+-- narrowed condition may bind to another player.
 causingController :: SlotName.SlotName
 causingController = SlotName.MkSlotName (Text.pack "thatCausingController")
 
--- CR 614.1a / 614.6: the reserved slot under which the permanent whose
--- destruction a DestructionRewrite.RunEffects, whose untap an
--- UntapRewrite.RunEffects, or whose being dealt damage a
--- DamageRewrite.RunEffects replaced is bound -- Crackling Emergence's "that
--- land", Edge of Malacol's "it", Soul-Scar Mage's "that creature" -- and the
--- spell whose countering a CounteringR replaced (Guile's "that spell"). Not a target (nothing was chosen), so the same CR
--- 608.2b posture and the same "no card's targetSlots may name it" sweep as
--- `departedPermanent`.
+-- CR 614.1a / 614.6: the reserved slot for the permanent whose destruction a
+-- DestructionRewrite.RunEffects, whose untap an UntapRewrite.RunEffects, or
+-- whose being dealt damage a DamageRewrite.RunEffects replaced ("that land",
+-- "it", "that creature"), and the spell whose countering a CounteringR replaced
+-- (Guile's "that spell").
 sparedPermanent :: SlotName.SlotName
 sparedPermanent = SlotName.MkSlotName (Text.pack "thatSparedPermanent")
 
--- CR 701.66a: the reserved slot under which the land an earthbend animated is
--- bound -- "that land", the subject of the delayed ability rule 701.66a creates.
--- Stamped by Parun.Engine.Resolve.Arms.Counters's Earthbend arm onto the resolving
--- object, so CR 603.7c's captured environment carries it and the delayed
--- ability's TriggerCondition.Leaves can name it (LeavingPermanent.Bound).
+-- CR 701.66a: the reserved slot for the land an earthbend animated, "that
+-- land", the subject of the delayed ability rule 701.66a creates. Stamped onto
+-- the resolving object, so CR 603.7c's captured environment carries it and the
+-- delayed ability's TriggerCondition.Leaves can name it
+-- (LeavingPermanent.Bound).
 --
--- Reserved rather than the card's own target slot name, because the delayed
--- ability lives in the engine (rule 701 being the rulebook's) and so cannot know
--- what a card called its slot. Not a target of the delayed ability (CR 115.10a):
--- the target was chosen by the spell or ability that earthbent, and nothing
--- re-checks it at CR 608.2b.
+-- Reserved because the delayed ability lives in the engine and cannot know what
+-- a card called its slot.
 earthbentLand :: SlotName.SlotName
 earthbentLand = SlotName.MkSlotName (Text.pack "thatEarthbentLand")
 
--- CR 701.65a: the reserved slot under which the objects an airbend exiled are
--- bound -- "those objects", the subject of rule 701.65a's second sentence.
--- Written by the MoveToZone Parun.Engine.Airbend mints and read back by
--- Parun.Engine.Resolve.Arms.Counters's Airbend arm, which is the only reader: the
--- permission that sentence states is stamped onto what the CR 400.7 funnel
--- actually minted in exile, and nothing else can name those ids.
---
--- Reserved rather than the card's own slot name, earthbentLand's reason: the
--- instruction lives in the engine (rule 701 being the rulebook's), so it cannot
--- know what a card called its slot.
+-- CR 701.65a: the reserved slot for the objects an airbend exiled, "those
+-- objects". Written by the MoveToZone Parun.Engine.Airbend mints and read back
+-- by Parun.Engine.Resolve.Arms.Counters's Airbend arm, since the permission is
+-- stamped onto what CR 400.7 actually minted in exile, and nothing else can
+-- name those ids.
 airbentObjects :: SlotName.SlotName
 airbentObjects = SlotName.MkSlotName (Text.pack "thoseAirbentObjects")
 
@@ -1401,36 +1045,21 @@ reassembledContraption = SlotName.MkSlotName (Text.pack "thatReassembledContrapt
 assimilatedCards :: SlotName.SlotName
 assimilatedCards = SlotName.MkSlotName (Text.pack "thoseAssimilatedCards")
 
--- CR 601.2i: the reserved slot under which a cast trigger's WATCHED SPELL is
--- bound -- the printed "it" in Presence of the Master's "whenever a player casts
--- an enchantment spell, counter it", and "that spell" wherever a card spells the
--- word out. Stamped by Parun.Engine.Event.Binding.eventBindings as the trigger is
--- gathered, alongside `triggerPlayer` and `became`, so the payload reads an
--- ordinary slot rather than a "the spell that was cast" opcode.
+-- CR 601.2i: the reserved slot for a cast trigger's WATCHED SPELL, "that
+-- spell". Not `became`: being cast is no zone change. Nor `triggerSource` (CR
+-- 113.7a), the permanent watching. No card may bind it either: that would
+-- shadow the event's spell.
 --
--- NOT `became`: being cast is no zone change, so the object became nothing (CR
--- 601.2i). Nor `triggerSource` (CR 113.7a), the permanent watching.
+-- It may be a dead id: the spell can leave the stack before the trigger
+-- resolves (CR 608.2h), and CR 701.6a's funnel no-ops on an id that names
+-- nothing.
 --
--- Not a target -- nothing was chosen -- so the same CR 608.2b posture as
--- `triggerPlayer` and `became`: Resolve's legalSlot answers True for a slot with
--- no target slot, which is how CR 701.6a's countering reaches it at resolution.
--- The "no card's targetSlots may name it" rule applies here too, under the same
--- Parun.CardSpec sweep, and the binding side of that sweep matters just as much:
--- a card writing this name into an effect's bound SlotName would shadow the
--- event's spell with its own object.
+-- Parun.Engine.Cost.armSpentOnSpell binds the spell CR 106.6's spend-triggering
+-- mana was spent to cast here too (Pyromancer's Goggles).
 --
--- A dead id is possible and is the payload's problem, exactly as it is for
--- `became`: the spell can leave the stack before the trigger resolves (another
--- counterspell, or a second Presence of the Master), which is the case CR 608.2h
--- is about, and CR 701.6a's funnel no-ops on an id that names nothing.
---
--- Parun.Engine.Cost.armSpentOnSpell binds it too, for the same object: the
--- spell CR 106.6's spend-triggering mana was spent to cast (Pyromancer's
--- Goggles' "copy that spell").
---
--- A CR 305.1 land play binds its land here too, never a spell: the one "it"
--- a CR 603.1b "play a land or cast a spell" names under both branches
--- (Cemetery Protector), which Event.eventBindingSlots' intersection needs.
+-- A CR 305.1 land play binds its land here as well: the one "it" a CR 603.1b
+-- "play a land or cast a spell" names under both branches (Cemetery Protector),
+-- which Event.eventBindingSlots' intersection needs.
 castSpell :: SlotName.SlotName
 castSpell = SlotName.MkSlotName (Text.pack "thatSpell")
 
@@ -1442,16 +1071,14 @@ playedLand :: SlotName.SlotName
 playedLand = SlotName.MkSlotName (Text.pack "thatPlayedLand")
 
 -- CR 115.1 / 601.2c: the reserved slot naming, as one group, every OBJECT the
--- spell under `castSpell` targeted as it became cast or copied -- Storm,
--- Windrider's "those creatures" -- and, as a DealDamage `damaged` slot holds
--- them, every PLAYER it targeted: Zevlor, Elturel Exile's "each other
--- opponent". Read off the stack object when the trigger binds, so a target
--- changed later (CR 115.7) is not seen
+-- spell under `castSpell` targeted as it became cast or copied, and, as a
+-- DealDamage `damaged` slot holds them, every PLAYER it targeted. Read off the
+-- stack object when the trigger binds, so a target changed later (CR 115.7) is
+-- not seen
 -- (docs/decisions/which-objects-a-cast-triggers-those-creatures-names.md). An
 -- empty group where the spell targets no object. Kept only for an ability that
 -- refers to them, and only those its condition describes where it describes any
--- (CR 609.7a, Event.Trigger.arrivalsIfRead). Not a target,
--- `castSpell`'s posture.
+-- (CR 609.7a, Event.Trigger.arrivalsIfRead).
 castSpellTargets :: SlotName.SlotName
 castSpellTargets = SlotName.MkSlotName (Text.pack "thatSpellsTargets")
 
@@ -1462,49 +1089,31 @@ castSpellTargets = SlotName.MkSlotName (Text.pack "thatSpellsTargets")
 castSpellX :: SlotName.SlotName
 castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
 
--- CR 602.2a / 603.3: the reserved slot under which an ABILITY'S OWN STACK
--- OBJECT is bound -- the printed "this ability" in Forsworn Paladin's "if mana
--- from a Treasure was spent to activate this ability" and in Ashling the
--- Pilgrim's and Rumor Gatherer's "if this is the ... time this ability has
--- resolved this turn", and what Ulalek, Fused Atrocity's "all other activated
--- and triggered abilities" leaves out. Stamped by
--- Parun.Engine.Activate and, for a triggered ability,
--- Parun.Engine.Engine.placeBorne as the ability is put on the stack, alongside
--- `triggerSource` and `you`.
+-- CR 602.2a / 603.3: the reserved slot for an ABILITY'S OWN STACK OBJECT, the
+-- printed "this ability" (Forsworn Paladin, Ashling the Pilgrim), and what "all
+-- other activated and triggered abilities" leaves out (Ulalek). Bound for an
+-- activated or object-borne triggered ability; CR 605.3b's mana ability never
+-- reaches the stack.
 --
--- Distinct from `triggerSource` (CR 113.7), which names the ability's SOURCE,
--- an object with its own records: CR 400.7d's mana is the source's, the
--- activation's the ability's.
+-- Not `triggerSource` (CR 113.7), an object with its own records: CR 400.7d's
+-- mana is the source's, the activation's the ability's.
 --
--- Not a target, so the same CR 608.2b posture as `castSpell`; the "no card's
--- targetSlots may name it" rule and Parun.CardSpec's binding sweep apply here
--- too.
---
--- Bound for an activated or object-borne triggered ability. CR 605.3b's mana
--- ability never reaches the stack.
---
--- NOT a CR 609.7a referent, and Parun.Engine.Resolve.Common.referentsOfBindings drops it
--- by name for every carrier that reads a binding environment: this slot exists so
--- a card can read the activation's own record -- what paid for it, and how many
--- times it has resolved this turn -- or leave the ability out of
--- a sweep, not because printed text names the ability as some other object, and
--- counting it would undo rule 609.7a's stop at "a spell on
--- the stack".
+-- NOT a CR 609.7a referent, and Parun.Engine.Resolve.Common.referentsOfBindings
+-- drops it by name: the text reads the activation's own record, and counting it
+-- would undo rule 609.7a's stop at "a spell on the stack".
 thisAbility :: SlotName.SlotName
 thisAbility = SlotName.MkSlotName (Text.pack "thisAbility")
 
 -- CR 601.2c: the reserved slot under which a spell's or an activated ability's
 -- targets are bound AGAIN, all slots as one group, so a cost another permanent
--- adds can ask "is this a target of that spell" without knowing the spell's slot
--- names (Filter.IsTarget). A GROUP rather than a target binding, so nothing that
--- counts or re-validates targets sees them twice. Stamped by
--- Parun.Engine.Cast.castProposed and Parun.Engine.Activate.activateAbility as the
--- targets are recorded, and handed to a payability gate's aiming the same way
--- (withAnnouncedTargets). Not stamped for a triggered ability, which has no CR
--- 601.2h payment for a cost to read it in. A damage recipient's qualifier and
--- a damage shield's described recipient are framed with it too, from the
--- deal-time targets of the damage's source and cause respectively
--- (Parun.Engine.Filter.dealtTargetsContext).
+-- adds can ask "is this a target of that spell" without knowing the spell's
+-- slot names (Filter.IsTarget). A GROUP rather than a target binding, so
+-- nothing that counts or re-validates targets sees them twice. Handed to a
+-- payability gate's aiming the same way (withAnnouncedTargets). Not stamped for
+-- a triggered ability, which has no CR 601.2h payment for a cost to read it in.
+-- A damage recipient's qualifier and a damage shield's described recipient are
+-- framed with it too, from the deal-time targets of the damage's source and
+-- cause respectively (Parun.Engine.Filter.dealtTargetsContext).
 announcedTargets :: SlotName.SlotName
 announcedTargets = SlotName.MkSlotName (Text.pack "announcedTargets")
 
@@ -1521,36 +1130,18 @@ withAnnouncedTargets aiming =
   let objects = Set.unions (Map.elems (objectsOfSlots aiming))
    in if Set.null objects then aiming else Map.insert announcedTargets (Set.map Recipient.ToObject objects) aiming
 
--- CR 601.2c: the reserved slot under which the SPELL OR ABILITY THAT DID THE
--- TARGETING is bound -- rule 702.21a's "that spell or ability", which ward
--- counters; its "that player" is `triggerPlayer`. Stamped by
--- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered, alongside
--- `castSpell` and the rest.
+-- CR 601.2c: the reserved slot for the SPELL OR ABILITY THAT DID THE TARGETING,
+-- rule 702.21a's "that spell or ability"; its "that player" is `triggerPlayer`.
+-- Whichever became a target: the bearer (ward), its controller (Amulet of
+-- Safekeeping) or a permanent it watches (Diffusion Sliver).
 --
--- For BOTH sides of rule 601.2c's announcement, which is why it is worded over
--- the targeting object rather than over what was targeted: the bearer becoming a
--- target (a Self TriggerCondition.BecomesTargeted, ward's), the bearer's
--- CONTROLLER becoming one (a You subject, Amulet of Safekeeping's "counter that
--- spell or ability"), and a permanent the bearer watches becoming one (a
--- Matching subject, Diffusion Sliver's). The object bound is the same field of the same event each way.
+-- Not `castSpell`: an activated ability records no cast event, and two slots
+-- make a mismatched payload a dead name.
 --
--- Distinct from `castSpell`, the spell a CAST event named: an activated ability
--- targeting a warded permanent records no cast event. Two slots make a
--- mismatched payload a dead name.
---
--- Distinct from `triggerSource` (CR 113.7a): the bearer is a permanent watching
--- the stack.
---
--- ONE object, never a group: each chosen object becomes a target once (CR
--- 601.2c; Unsettled Mariner's ruling), so a spell naming the bearer twice is
--- one event and one ability (Event.becameTarget), holding one id. Two ward
--- instances are two abilities, and CR 701.6a's funnel no-ops on the second
--- counter.
---
--- Not a target (nothing was chosen), so the same CR 608.2b posture and the same
--- "no card's targetSlots may name it" sweep as `castSpell`. A dead id is possible
--- and is the payload's problem: the targeting spell can be countered by something
--- else before the trigger reading this slot resolves.
+-- ONE object, never a group: a spell naming the bearer twice is one event and
+-- one ability (Event.becameTarget; Unsettled Mariner's ruling). It may be a
+-- dead id: the targeting spell can be countered before the trigger resolves,
+-- and CR 701.6a's funnel then no-ops.
 targetingObject :: SlotName.SlotName
 targetingObject = SlotName.MkSlotName (Text.pack "thatTargetingObject")
 
@@ -1564,118 +1155,65 @@ targetingObject = SlotName.MkSlotName (Text.pack "thatTargetingObject")
 thatAbility :: SlotName.SlotName
 thatAbility = SlotName.MkSlotName (Text.pack "thatAbility")
 
--- CR 509.3d: the reserved slot under which the CREATURE THAT BLOCKED the bearer
--- is bound -- rule 702.25a's "the blocking creature". Stamped by
--- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered, alongside
--- `triggerPlayer`, `became` and `castSpell`, so flanking's payload is an
--- ordinary slot read rather than a "the creature that blocked me" opcode.
+-- CR 509.3d: the reserved slot for the CREATURE THAT BLOCKED the bearer, rule
+-- 702.25a's "the blocking creature". Not `triggerSource` (CR 113.7a), the
+-- ATTACKING creature here.
 --
--- Distinct from `triggerSource` (CR 113.7a) for the reason `castSpell` is: under
--- this condition the bearer is the ATTACKING creature and the blocker is another
--- object, controlled by the defending player. Distinct from `became` because no
--- zone change happened at all -- CR 509.1g makes a creature a blocking creature
--- where it stands.
---
--- One slot per blocker, never a group: CR 509.3d triggers once for each creature
--- that blocks, so two blockers are two abilities each naming one object, and
--- nothing here holds a set.
---
--- Not a target (nothing was chosen), so the same CR 608.2b posture and the same
--- "no card's targetSlots may name it" sweep as `triggerPlayer` and `became`. A
--- dead id is possible and is the payload's problem, as it is for those: the
--- blocker can leave the battlefield before the trigger resolves.
+-- One object, never a group: CR 509.3d triggers once for each creature that
+-- blocks. It may be a dead id by resolution.
 blockingCreature :: SlotName.SlotName
 blockingCreature = SlotName.MkSlotName (Text.pack "thatBlocker")
 
--- CR 509.3b: `blockingCreature`'s mirror -- the reserved slot under which the
--- CREATURE THE BEARER BLOCKED is bound, Loyal Sentry's "that creature". Stamped
--- by Parun.Engine.Event.Binding.eventBindings off the same GameEvent.BecameBlocking,
--- read from the BLOCKING side, so the bearer is the blocker and this names the
--- attacker.
---
--- Distinct from `blockingCreature` rather than one "the other creature in this
--- declaration" slot: a card reads whichever of the two it is not, and a payload
--- that named the wrong one would still typecheck. Two slots make the mismatch a
--- dead name instead.
---
--- One slot, never a group, and not a target: the same posture as
--- `blockingCreature`, for the same reasons.
+-- CR 509.3b: `blockingCreature`'s mirror, the CREATURE THE BEARER BLOCKED
+-- (Loyal Sentry). Two slots rather than one "the other creature", so a payload
+-- naming the wrong one reads a dead name.
 blockedCreature :: SlotName.SlotName
 blockedCreature = SlotName.MkSlotName (Text.pack "thatAttacker")
 
--- CR 509.3b / 509.3d: the reserved slot under which the creature a pairwise
--- block trigger NAMED is bound, whichever side it is on -- Infinite Authority's
--- "the first creature", its host as the trigger saw it, though the Aura has
--- moved since. Stamped by Parun.Engine.Event.Binding.eventBindings off
--- GameEvent.BecameBlocking beside the other end's slot.
+-- CR 509.3b / 509.3d: the reserved slot for the creature a pairwise block
+-- trigger NAMED, whichever side it is on (Infinite Authority's "the first
+-- creature", its host as the trigger saw it).
 --
 -- Not `blockingCreature` or `blockedCreature`: a CR 603.1b AnyOf of both roles
--- (Ornery Goblin) reads the two together as "that creature", the other end,
--- and the named end under either would name the bearer too. Not
--- `attackingCreature` either: the printing names the creature without regard
--- to its side, so one slot serves both roles.
---
--- One object, not a target: `blockingCreature`'s posture.
+-- (Ornery Goblin) reads the two together as "that creature", the other end, and
+-- the named end under either would name the bearer too.
 blockingOrBlocked :: SlotName.SlotName
 blockingOrBlocked = SlotName.MkSlotName (Text.pack "thatBlockingOrBlockedCreature")
 
--- CR 506.5: the reserved slot under which the creature that was declared as an
--- attacker is bound -- rule 702.83a's "that creature", the one exalted pumps.
--- Stamped by Parun.Engine.Event.Binding.eventBindings off GameEvent.AttackerDeclared --
--- the same event whose CR 508.5 defending player annihilator reads through
--- `triggerPlayer`, though this condition binds only the creature: rule 702.83a
--- names no player.
---
--- NOT `triggerSource` (CR 113.7a): rule 702.83a's condition is "a creature YOU
--- CONTROL attacks alone", so the bearer is routinely a different permanent from
--- the attacker.
---
--- Distinct from `blockedCreature`, the attacker a BLOCK named (CR 509.3b), read
--- from the blocker's side. Two slots make a mismatched payload a dead name.
+-- CR 506.5: the reserved slot for the creature that was declared as an
+-- attacker, rule 702.83a's "that creature", off GameEvent.AttackerDeclared. Not
+-- `triggerSource` (CR 113.7a): the bearer is routinely a different permanent.
+-- Not `blockedCreature`, the attacker a BLOCK named.
 --
 -- Also CR 508.4's creature put onto the battlefield attacking, under a Matching
--- Enters whose Filter requires it (Parun.Engine.Event.Binding.entersSlots), so
--- "attacks or enters attacking" names one creature (Arni Metalbrow).
+-- Enters whose Filter requires it (Parun.Engine.Event.Binding.entersSlots; Arni
+-- Metalbrow), and CR 508.1h's taxed creature, bound by
+-- Parun.Engine.AttackCost.costsOn while a counted share is read (Nils,
+-- Discipline Enforcer).
 --
--- Also CR 508.1h's taxed creature, bound by Parun.Engine.AttackCost.costsOn
--- while a counted share is read (Nils, Discipline Enforcer's "that creature").
---
--- One object, never a group: the slot is stamped per declaration event, and the
--- only condition that reads it is one that fires when the declaration named
--- exactly one creature. Not a target (nothing was chosen), so the same CR 608.2b
--- posture and the same "no card's targetSlots may name it" sweep as
--- `blockingCreature`; a dead id by resolution is the payload's problem, as it is
--- there.
+-- One object, never a group. It may be a dead id by resolution.
 attackingCreature :: SlotName.SlotName
 attackingCreature = SlotName.MkSlotName (Text.pack "thatAttackingCreature")
 
 -- CR 608.2e: the reserved slot under which a CR 608.2f loop's body reads the
 -- objects and players the loop has bound for its OTHER members so far (Dack
--- Fayden, Helping Hand's "choose a different opponent") -- Nihiloor's "for
--- each opponent, tap up to one untapped creature you control", where the
--- creature chosen for one opponent is no choice for the next though none is
--- tapped yet (docs/decisions/one-creature-per-opponent-for-nihiloor.md).
--- Stamped by Parun.Engine.Resolve.Arms.Zones's forEach for each member's step
--- and gone when the loop ends.
+-- Fayden, Helping Hand's "choose a different opponent"). A creature Nihiloor
+-- chose for one opponent is no choice for the next though none is tapped yet
+-- (docs/decisions/one-creature-per-opponent-for-nihiloor.md). Gone when the
+-- loop ends.
 --
--- A GROUP (Binding.objects, its players in Binding.targets): named, never
--- targeted (CR 115.10a).
+-- A GROUP (Binding.objects, its players in Binding.targets).
 chosenForOthers :: SlotName.SlotName
 chosenForOthers = SlotName.MkSlotName (Text.pack "thoseChosenForOthers")
 
--- CR 508.3c: the reserved slot under which the attackers a batch attack trigger
--- counted are bound -- Tyvar the Bellicose's "whenever one or more Elves you
--- control attack, THEY gain deathtouch". Stamped by
--- Parun.Engine.Event.Binding.eventBindings off GameEvent.AttackersDeclared: the
--- declared attackers that player controls which the condition's Filter admits,
--- so "they" names exactly what made the trigger fire. CR 508.3b's "is attacked"
--- binds it too, off GameEvent.BecameAttacked: the creatures declared attacking
--- that target (Garruk, Curse Breaker's "those creatures").
+-- CR 508.3c: the reserved slot for the attackers a batch attack trigger counted
+-- (Tyvar the Bellicose's "THEY gain deathtouch"): the declared attackers which
+-- the condition's Filter admits, off GameEvent.AttackersDeclared, or for CR
+-- 508.3b's "is attacked" the creatures declared attacking that target, off
+-- GameEvent.BecameAttacked.
 --
--- A GROUP (Binding.objects), crewers' reason: named, never targeted (CR
--- 115.10a), and a set CR 611.2c freezes when a resolution's effect begins, so a
--- creature that joins the attack later is not among them. Unordered; nothing may
--- read it positionally.
+-- A GROUP (Binding.objects), so a creature that joins the attack later is not
+-- among them. Unordered; nothing may read it positionally.
 attackingCreatures :: SlotName.SlotName
 attackingCreatures = SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")
 
@@ -1687,129 +1225,82 @@ attackingCreatures = SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")
 attackedPlayers :: SlotName.SlotName
 attackedPlayers = SlotName.MkSlotName (Text.pack "thoseAttackedPlayers")
 
--- CR 509.3e: the reserved slot under which a count trigger's creatures on the
--- other side of the block are bound -- Godsend's "one of those creatures".
--- Stamped by Parun.Engine.Event.Binding.eventBindings off the event that
--- crossed the floor: the creatures the bearer's creature blocks, or those
--- blocking it, that the count's Filter admits.
+-- CR 509.3e: the reserved slot for a count trigger's creatures on the other
+-- side of the block (Godsend's "one of those creatures"): the creatures the
+-- bearer's creature blocks, or those blocking it, that the count's Filter
+-- admits.
 --
--- A GROUP (Binding.objects), `attackingCreatures`' reason: named, never
--- targeted, fixed by the event rather than re-read at resolution, and unordered.
--- One slot for both roles, so CR 603.1b's AnyOf of "blocks or becomes blocked
--- by" keeps it (eventBindingSlots intersects).
+-- A GROUP (Binding.objects), fixed by the event rather than re-read at
+-- resolution, and unordered. One slot for both roles, so CR 603.1b's AnyOf of
+-- "blocks or becomes blocked by" keeps it (eventBindingSlots intersects).
 blockCreatures :: SlotName.SlotName
 blockCreatures = SlotName.MkSlotName (Text.pack "thoseBlockCreatures")
 
--- CR 508.3d / 508.3e: the reserved slot under which the player who DECLARED the
--- attackers is bound. Stamped by Parun.Engine.Event.Binding.eventBindings off
--- GameEvent.AttackersDeclared and GameEvent.BecameAttacked as the trigger is
--- gathered, and for CR 509.3g's batch off GameEvent.AttackerUnblocked, the
--- unblocked creatures' controller (Coveted Jewel's "that player").
+-- CR 508.3d / 508.3e: the reserved slot for the player who DECLARED the
+-- attackers, and for CR 509.3g's batch the unblocked creatures' controller
+-- (Coveted Jewel's "that player").
 --
--- "The attacking player" (Norn's Decree) and "that player" (Archnemesis) are the
--- printed phrases: Norn's Decree reads it under CR 508.3d, Archnemesis under
--- CR 508.3e.
+-- Not `triggerPlayer`: under CR 508.3e both players are subjects at once, and
+-- that slot carries the ATTACKED one, so a payload naming the wrong player
+-- reads a dead slot instead of the other seat.
 --
--- Distinct from `triggerPlayer`, and that is why it exists: under CR 508.3e both
--- players are subjects at once, and that slot already carries the ATTACKED one
--- (CR 508.1b's announcement). One name per role, so a payload naming the wrong
--- player reads a dead slot instead of the other seat.
---
--- ONE name across both conditions rather than one per condition: rule 508.3d and
--- rule 508.3e name the same player by the same phrase, and a card moved from one
--- condition to the other would otherwise have to be rewritten.
---
--- Not the ACTIVE player under another name, though CR 506.2 makes them the same
--- seat on every board parun can build today: CR 508.1's declaration is what this
--- reads, and Parun.Engine.Event.Core stamps it from the event rather than from
--- TurnRegisters.activePlayer.
---
--- Not a target (nothing was chosen), so the same CR 608.2b posture and the same
--- "no card's targetSlots may name it" sweep as `attackingCreature`.
+-- Not TurnRegisters.activePlayer: CR 508.1's declaration is what this reads,
+-- stamped from the event.
 attackingPlayer :: SlotName.SlotName
 attackingPlayer = SlotName.MkSlotName (Text.pack "thatAttackingPlayer")
 
--- CR 603.2c / 510.2: the reserved slot under which the CONTROLLER of the
--- permanents a batch combat-damage trigger admitted is bound, as the damage was
--- dealt -- Norn's Decree's "THAT OPPONENT gets a poison counter". Stamped by
--- Parun.Engine.Event.Binding.eventBindings off each GameEvent.DamageDealt the
--- condition matched, and one seat per trigger: Parun.Engine.Event.Trigger splits
--- the batch by it, so damagers two players control are two occurrences. A
--- bystander's DealsDamage binds its one damager's: Michiko Konda, Truth
--- Seeker's "that player".
+-- CR 603.2c / 510.2: the reserved slot for the CONTROLLER of the permanents a
+-- batch combat-damage trigger admitted, as the damage was dealt (Norn's
+-- Decree's "THAT OPPONENT"). One seat per trigger: Parun.Engine.Event.Trigger
+-- splits the batch by it, so damagers two players control are two occurrences.
+-- A bystander's DealsDamage binds its one damager's.
 --
 -- Not `attackingPlayer`: a creature can deal combat damage to a player without
--- attacking (CR 510.1d's blocker, its damage redirected by CR 614.9), and CR
--- 805.10c's "attacking player" names one of several seats where this names the
--- one whose creatures connected.
+-- attacking (CR 510.1d, 614.9), and CR 805.10c's "attacking player" names one
+-- of several seats.
 damagersController :: SlotName.SlotName
 damagersController = SlotName.MkSlotName (Text.pack "thatDamagersController")
 
--- CR 110.2a: the reserved slot under which the player who PUT a single entrant
--- onto the battlefield is bound (Moved.putBy) -- Tourach's Chant's "whenever a
--- player puts a Forest onto the battlefield ... that player". Stamped by
--- Parun.Engine.Event.Binding.eventBindings. Not `triggerPlayer`, which holds the
--- player it entered under: Yavimaya Dryad puts a Forest under another's control.
+-- CR 110.2a: the reserved slot for the player who PUT a single entrant onto the
+-- battlefield (Moved.putBy; Tourach's Chant). Not `triggerPlayer`, which holds
+-- the player it entered under: Yavimaya Dryad puts a Forest under another's
+-- control.
 --
--- CR 122.6a: or the player who put a counter trigger's counters, Bold
--- Plagiarist's "they"; `triggerPlayer` there is the player who GOT counters.
+-- CR 122.6a: or the player who put a counter trigger's counters (Bold
+-- Plagiarist's "they"); `triggerPlayer` there is the player who GOT counters.
 -- Its holder's Filter reads the slot too, "a creature THEY control"
 -- (Parun.Engine.Event.Match), and binding it for the payload waits on that
 -- conjunct (Parun.Engine.Event.Binding.heldByPutter).
 putter :: SlotName.SlotName
 putter = SlotName.MkSlotName (Text.pack "thatPutter")
 
--- CR 120.1: the reserved slot under which the OBJECT THAT DEALT the damage --
--- its source -- is bound: Aragorn, Hornburg Hero's "double the number of +1/+1
--- counters on IT". Stamped by Parun.Engine.Event.Binding.eventBindings off the same
--- GameEvent.DamageDealt the condition matched, so the payload is an ordinary slot
--- read rather than a "the creature that hit them" opcode.
+-- CR 120.1: the reserved slot for the OBJECT THAT DEALT the damage (Aragorn,
+-- Hornburg Hero). Combat's by name only: IsDealtDamage's per-source reading
+-- stamps it for CR 120.2b's noncombat damage too, and cards already write the
+-- wire spelling `thatDamager`.
 --
--- The name is combat's but the slot is not: IsDealtDamage's per-source reading
--- stamps it for CR 120.2b's noncombat damage too, which is Belltower Sphinx's
--- "that source's controller". The wire spelling is `thatDamager` and cards
--- already write it, so the name stays.
+-- Not `triggerSource` (CR 113.7a): a bystander's bearer is routinely a
+-- different permanent from the damager.
 --
--- Distinct from `triggerSource` (CR 113.7a) for the reason `attackingCreature`
--- is: the bystander form of the condition watches every permanent its controller
--- has, so the bearer is routinely a different permanent from the damager, and
--- Aragorn watching a Wolf of his own is the ordinary case rather than the corner
--- one. A self-scoped reading needs no such slot, its damager BEING the bearer,
--- though DealsDamage stamps it for every reading alike.
---
--- One object per event, never a group: CR 510.2 deals all the assigned damage at
--- once, but Parun.Engine.Damage records one DamageEvent per source-and-recipient
--- pair, so two creatures connecting are two events and two abilities each naming
--- one object.
---
--- Not a target (nothing was chosen), so the same CR 608.2b posture and the same
--- "no card's targetSlots may name it" sweep as `blockingCreature`. A dead id is
--- possible and is the payload's problem: a trampler can die to its blocker in the
--- same CR 510.2 event.
+-- One object per event, never a group: Parun.Engine.Damage records one
+-- DamageEvent per source-and-recipient pair, so two creatures connecting are
+-- two abilities each naming one object. It may be a dead id: a trampler can die
+-- to its blocker in the same CR 510.2 event.
 combatDamager :: SlotName.SlotName
 combatDamager = SlotName.MkSlotName (Text.pack "thatDamager")
 
--- CR 603.2c: the reserved slot under which a batch damage trigger's damagers
--- are bound -- Zurgo and Ojutai's "return one of THOSE DRAGONS". Stamped by
--- Parun.Engine.Event.Binding.eventBindings off each GameEvent.DamageDealt a
+-- CR 603.2c: the reserved slot for a batch damage trigger's damagers (Zurgo and
+-- Ojutai's "return one of THOSE DRAGONS"), one per GameEvent.DamageDealt a
 -- TriggerCondition.PermanentsDealDamageToPlayer matched, which batchBindings
--- appends into one occurrence's group.
---
--- A GROUP (Binding.objects), `attackingCreatures`' reason, beside the singular
--- `combatDamager` that one event's damager takes: named, never targeted, and
--- unordered.
+-- appends into one occurrence's group. A GROUP (Binding.objects), unordered.
 combatDamagers :: SlotName.SlotName
 combatDamagers = SlotName.MkSlotName (Text.pack "thoseDamagers")
 
--- CR 603.2c: the reserved slot under which the players a "to one or more
--- players" damage trigger's occurrence hit are bound -- Breeches, Brazen
--- Plunderer's "each of those opponents' libraries". Stamped by
--- Parun.Engine.Event.Binding.eventBindings one player per GameEvent.DamageDealt,
--- which batchBindings unites into the occurrence's set.
---
--- SEVERAL players, `gatePlayers`' reason: PlayerRef.EachInSlot reads them and
--- Quantity.BoundCount counts them. Not `triggerPlayer`, which holds one and
--- splits a batch by it. Not a target, so CR 608.2b re-validates nothing.
+-- CR 603.2c: the reserved slot for the players a "to one or more players"
+-- damage trigger's occurrence hit (Breeches, Brazen Plunderer), one per
+-- GameEvent.DamageDealt, which batchBindings unites into the occurrence's set.
+-- PlayerRef.EachInSlot reads them and Quantity.BoundCount counts them. Not
+-- `triggerPlayer`, which holds one and splits a batch by it.
 damagedPlayers :: SlotName.SlotName
 damagedPlayers = SlotName.MkSlotName (Text.pack "thoseDamagedPlayers")
 
@@ -1824,88 +1315,45 @@ votedWithYou = SlotName.MkSlotName (Text.pack "thoseWhoVotedWithYou")
 votedOtherwise :: SlotName.SlotName
 votedOtherwise = SlotName.MkSlotName (Text.pack "thoseWhoVotedOtherwise")
 
--- CR 702.134c: the reserved slot under which the creature that WAS MENTORED is
--- bound -- Aegis of the Legion's "put a shield counter on that creature". Stamped
--- by Parun.Engine.Event.Binding.eventBindings off GameEvent.Mentored, alongside
--- `blockingCreature` and the rest, so the payload is an ordinary slot read rather
--- than a "the creature my equipped creature mentored" opcode.
+-- CR 702.134c: the reserved slot for the creature that WAS MENTORED (Aegis of
+-- the Legion's "that creature"), and not the mentor. Not `triggerSource` (CR
+-- 113.7a): the bearer here is an Equipment.
 --
--- The MENTORED creature and not the mentor, which is the pair's other half: rule
--- 702.134c names both, and the printed sentence acts on the second. The first
--- needs no slot -- Aegis' condition already reaches it through the source's
--- attachment, and no printed payload names it.
---
--- Distinct from `triggerSource` (CR 113.7a) for `blockingCreature`'s reason and
--- one more: the bearer here is an Equipment, so the mentor is not the bearer
--- either, and the mentored creature is a third object again.
---
--- One object, never a group: rule 702.134a's ability has one target, so each
--- resolution mentors exactly one creature and two mentors are two events. Not a
--- target (nothing was chosen), so the same CR 608.2b posture and the same "no
--- card's targetSlots may name it" sweep as `blockingCreature`; a dead id by
--- resolution is the payload's problem, as it is there.
+-- One object, never a group: rule 702.134a's ability has one target. It may be
+-- a dead id by resolution.
 mentoredCreature :: SlotName.SlotName
 mentoredCreature = SlotName.MkSlotName (Text.pack "thatMentoredCreature")
 
--- CR 702.110b's "a creature": the creature that was exploited, which Profaner
--- of the Dead's "the exploited creature's toughness" and Henry Wu, InGen
--- Geneticist's "the exploited creature had power 3" read. Stamped by
--- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered.
+-- CR 702.110b: the reserved slot for the creature that was exploited. Not
+-- `triggerSource` (CR 113.7a), the exploiter, except where it sacrificed
+-- itself.
 --
--- Distinct from `triggerSource` (CR 113.7a) for `mentoredCreature`'s reason: the
--- exploiter is a different object from the creature it sacrificed, except where
--- it sacrificed itself.
---
--- One object, never a group: rule 702.110b's ability sacrifices one creature, and
--- two exploits are two events. Not a target (nothing was chosen), so the same CR
--- 608.2b posture and the same "no card's targetSlots may name it" sweep as
--- `blockingCreature`; the object is in a graveyard by the time the trigger
--- resolves, and CR 608.2h's last-known reader is what answers for it.
+-- One object, never a group: two exploits are two events. It is in a graveyard
+-- by the time the trigger resolves, so CR 608.2h's last-known reader answers
+-- for it.
 exploitedCreature :: SlotName.SlotName
 exploitedCreature = SlotName.MkSlotName (Text.pack "thatExploitedCreature")
 
--- CR 701.3a's "that creature": the object the BEARER became attached to, which
--- Enormous Energy Blade's "tap that creature" reads. Stamped by
--- Parun.Engine.Event.Binding.eventBindings as the trigger is gathered.
+-- CR 701.3a: the reserved slot for the object the BEARER became attached to
+-- (Enormous Energy Blade's "that creature"). Not `triggerSource` (CR 113.7a),
+-- which is the ATTACHMENT here. The host-scoped reading of the same event binds
+-- nothing: there the bearer IS the host.
 --
--- NOT `triggerSource` (CR 113.7a), which is the whole point of the pair: the
--- bearer here is the ATTACHMENT, so the host is a second object. The host-scoped
--- reading of the same event binds nothing at all -- there the bearer IS the host,
--- and the attachment has no printed reader.
---
--- One object, never a group: CR 701.3a attaches one permanent to one object, and
--- two attachments are two events. Not a target (nothing was chosen), so the same
--- CR 608.2b posture and the same "no card's targetSlots may name it" sweep as
--- `blockingCreature`.
+-- One object, never a group.
 --
 -- An activation whose ability refers to its source's host stamps that here as
--- well (Parun.Engine.Referent.hostReferredTo): Plasma Caster's ruling judges
--- its target against the creature equipped then.
---
--- And an attachment's own trigger that refers to its host stamps the one it had
--- as it triggered (Parun.Engine.Event.Trigger.hostIfReferredTo): Aggression's
--- "that creature".
+-- well (Parun.Engine.Referent.hostReferredTo; Plasma Caster's ruling), and an
+-- attachment's own trigger the host it had as it triggered
+-- (Parun.Engine.Event.Trigger.hostIfReferredTo).
 attachedHost :: SlotName.SlotName
 attachedHost = SlotName.MkSlotName (Text.pack "thatHost")
 
--- CR 701.3d's "that permanent": the object the bearer became UNATTACHED from,
--- which Grafted Wargear's "sacrifice that permanent" reads. `attachedHost`'s
--- mirror, stamped the same way off the other event.
+-- CR 701.3d: the reserved slot for the object the bearer became UNATTACHED from
+-- (Grafted Wargear's "that permanent"), `attachedHost`'s mirror. Two slots, so
+-- a payload naming the wrong one reads a dead name.
 --
--- Distinct from `attachedHost` rather than one "the host in this act" slot, for
--- `blockedCreature`'s reason: a payload naming the wrong one would still
--- typecheck, and two slots make the mismatch a dead name instead.
---
--- The id is routinely DEAD by resolution -- CR 701.3d counts the host leaving its
--- zone as becoming unattached -- which is what CR 603.10c's look-back is for, and
--- is the payload's problem exactly as it is for `blockingCreature`.
---
--- A CHARACTERISTIC of a dead former host reads its last known information
--- through Parun.Engine.Resolve.Slots.effectViewOf, like any slot's object.
--- Nothing in print asks for one: Scryfall o:"becomes unattached", 2026-09-05,
--- returns Captain's Hook, Grafted Exoskeleton, Grafted Wargear, Killer Cosplay
--- and Stitcher's Graft, and every one of them names the ex-host as a whole
--- object rather than reading anything off it.
+-- The id is routinely DEAD by resolution: CR 701.3d counts the host leaving its
+-- zone as becoming unattached (CR 603.10c).
 unattachedHost :: SlotName.SlotName
 unattachedHost = SlotName.MkSlotName (Text.pack "thatFormerHost")
 
@@ -2169,17 +1617,13 @@ setUnattachedHost oid = Map.insert unattachedHost (toObject oid)
 
 -- Fold the slots a COST PAYMENT bound (Parun.Types.Payment.Paid) into a binding
 -- environment. Left-biased, and harmlessly so: every key here is a reserved
--- name, which Parun.CardSpec's sweep keeps a card from declaring or binding, so
--- there is nothing of the card's to clobber.
+-- name.
 --
--- Set-valued like a target slot, so a payment that sacrificed SEVERAL permanents
--- lands on `onlyOne`'s Nothing rather than on one of them, and a reader of the
--- whole recipient set (Parun.Engine.Resolve.crewersOf) still has it. Those
--- several are ALSO bound as a GROUP (toObjects), a payment's slot being a
--- definition rather than a target (CR 115.10a), so the Filter.Context readers,
+-- Set-valued like a target slot, so a payment that sacrificed SEVERAL
+-- permanents lands on `onlyOne`'s Nothing rather than on one of them. Those
+-- several are ALSO bound as a GROUP (toObjects), so the Filter.Context readers,
 -- which see a group but no multi-object target, see them too: CR 701.59c's "if
--- evidence was collected" after a collection of two cards is Vitu-Ghazi
--- Inspector's. Such a slot is the one kind that fills BOTH fields; they name the
+-- evidence was collected" after a collection of two cards. Both fields name the
 -- same objects, so no reader can see them disagree.
 setPaid :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setPaid = Map.union
@@ -2280,16 +1724,12 @@ playerSlots = playersIn . targetsOf
 slotPlayers :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId)
 slotPlayers = playersBySlot . targetsOf
 
--- What Parun.Engine.Filter.Context's slotPlayers holds: every PLAYER each target
--- slot names, objectsBySlot's twin -- and kept apart from playerSlots because a
--- reader of the field takes the whole set and narrows it itself
--- (Parun.Engine.Count.slotPlayers), where playerSlots collapses to CR 601.2c's
--- one recipient before its reader ever sees it.
+-- What Parun.Engine.Filter.Context's slotPlayers holds: every PLAYER each
+-- target slot names, where playerSlots collapses to CR 601.2c's one recipient.
 --
--- ABSENT versus EMPTY is Filter.Context's own doctrine: a key for every target
--- slot, so a slot naming only an object is here with an empty set and
--- Count.slotPlayers declines it rather than falling back to the source's
--- bindings, which for an ability is #1783's read.
+-- ABSENT versus EMPTY matters: a slot naming only an object is here with an
+-- empty set, so Parun.Engine.Count.slotPlayers declines it rather than falling
+-- back to the source's bindings, which for an ability is #1783's read.
 playersBySlot :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId)
 playersBySlot = fmap (Set.fromList . Maybe.mapMaybe Recipient.playerOf . Set.toList)
 
@@ -2306,23 +1746,17 @@ playersIn = Map.mapMaybe Recipient.playerOf . oneBySlot
 objectsIn :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName ObjectId.ObjectId
 objectsIn = Map.mapMaybe Recipient.objectOf . oneBySlot
 
--- The ONE recipient each slot of a TARGET map names: the singular read every
--- helper above narrows, so a slot naming a player and an object answers neither
--- (onlyOne's doctrine), and a slot an instruction bound to a GROUP is not in
--- the map to answer at all.
+-- The ONE recipient each slot of a TARGET map names: a slot naming a player and
+-- an object answers neither (onlyOne).
 --
 -- Targets only, deliberately, where recipientsBySlot below reads the whole
--- slot. The CR has no binding shape to choose between: a singular back
--- reference ("that creature", CR 608.2c) has a singular antecedent, so each
--- binder writes one object as the single shape (Resolve.bindObjects) and a
--- group only where the instruction may produce several. A singular reader of
--- a slot that can hold a group is therefore a card authored against the wrong
--- antecedent, and Parun.EffectLintSpec's "no card reads a slot a plural move
--- bound with a singular reader" rejects it -- a lint that holds only while a
--- group, even of one, answers Nothing here rather than working on the boards
--- where it happens to hold one. Parun.AbilitySlotLintSpec's "no multi-target
--- slot is read one at a time" is the same fence for a slot CR 601.2c gave
--- several targets.
+-- slot. A singular back reference (CR 608.2c) has a singular antecedent, so a
+-- singular reader of a slot that can hold a group is a card authored against
+-- the wrong one, and Parun.EffectLintSpec's "no card reads a slot a plural move
+-- bound with a singular reader" rejects it. That lint holds only while a group,
+-- even of one, answers Nothing here. Parun.AbilitySlotLintSpec's "no
+-- multi-target slot is read one at a time" is the same fence for a slot CR
+-- 601.2c gave several targets.
 oneBySlot :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Recipient.Recipient
 oneBySlot = Map.mapMaybe onlyOne
 
@@ -2370,17 +1804,14 @@ slotObjects m = objectsBySlot (targetsOf m) m
 
 -- THE answer to "what does each slot name", for every
 -- Parun.Engine.Filter.Context (Parun.Engine.Projection.framedBySlots): every
--- recipient of a target slot, WHATEVER its count (CR 601.2c lets one slot hold
--- several), every member of a group (CR 115.10a) as an object recipient, and a
--- key for every slot the environment bound at all -- so an "up to one" slot
--- answered with none (CR 601.2c) is present and EMPTY, apart from a slot nobody
--- has answered yet, which is absent.
+-- recipient of a target slot, every member of a group (CR 115.10a) as an object
+-- recipient, and a key for every slot the environment bound at all, so an "up
+-- to one" slot answered with none (CR 601.2c) is present and EMPTY, apart from
+-- a slot nobody has answered yet, which is absent.
 --
--- `targets` is the caller's, and WHICH targets is the one rules difference
--- between callers: the announcement's own at CR 601.2c (Parun.Engine.Target),
--- the recipients CR 608.2b left legal at resolution
--- (Parun.Engine.Resolve.Slots.effectContext). Only the KEYS of `bindings` are
--- read beside its groups, so a target CR 608.2b dropped stays dropped.
+-- `targets` is the caller's: the announcement's own at CR 601.2c, the
+-- recipients CR 608.2b left legal at resolution. Only the KEYS of `bindings`
+-- are read beside its groups, so a target CR 608.2b dropped stays dropped.
 recipientsBySlot :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 recipientsBySlot targets bindings =
   Map.unionsWith
@@ -2480,7 +1911,7 @@ keptCopy stamp m = foldMap (\pc -> setTurnedCopy (if Map.member copySource m the
 -- CR 731.2a with CR 731.2i: readings of one merge, the current one as the
 -- object's own values, the turned-over one beside it, and CR 701.20a's shown
 -- one where it differs, each carrying its CR 731.2h flipped reading as
--- PC.flipped, as a stored copy row does.
+-- PC.flipped.
 --
 -- CR 708.2 / 731.2e: where a face-down component stays face down under a
 -- face-up topmost one, the current reading takes that component's face-down
@@ -2508,12 +1939,10 @@ unstashMergeCopy m = case Map.lookup upMergeSource m of
 
 -- CR 731.2i / 707.8a / 707.10g: a merged permanent or a double-faced copy
 -- transforms, so the turned reading of its own values becomes the current one,
--- its flipped reading with it, since CR 731.2h's flip component stays flipped
--- (CR 710.4). A SWAP, so turning it back restores the reading it had. It turns
--- under a later copy effect too, which keeps covering it. A merge's shown
--- reading (`shownMergeSource`) stays: it is read face down alone, and CR 731.2j
--- keeps a pile holding a face-up double-faced component from ever being turned
--- so.
+-- its flipped reading with it (CR 710.4). A SWAP, so turning it back restores
+-- the reading it had. It turns under a later copy effect too, which keeps
+-- covering it. A merge's shown reading (`shownMergeSource`) stays: it is read
+-- face down alone (CR 731.2j).
 turnCopy :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 turnCopy m = case (Map.lookup ownCopySource m, Map.lookup turnedCopySource m) of
   (Just current, Just turned) -> Map.insert ownCopySource turned (Map.insert turnedCopySource current m)

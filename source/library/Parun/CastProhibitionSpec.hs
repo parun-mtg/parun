@@ -51,21 +51,14 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
--- CR 611.2b's board, and the SWAMP is the only thing about it that varies. alice
--- has an Island (which pays for the spell) and, on the holding board, a Swamp
--- (which the condition counts); bob and carol each have two Mountains and a
--- Goblin Piker, so both opponents can genuinely cast before the spell resolves.
+-- CR 611.2b's board, and the SWAMP is the only thing about it that varies.
+-- alice has an Island (which pays for the spell) and, on the holding board, a
+-- Swamp (which the condition counts), so the never-starts case holds mana equal
+-- while removing the Swamp. bob and carol each have two Mountains and a Goblin
+-- Piker, so both opponents can genuinely cast before the spell resolves.
 --
--- Paying and gating are deliberately split across two lands: with one land doing
--- both, "the condition holds" and "she had mana" would be the same fact, and the
--- never-starts case below could not hold mana equal while removing the Swamp.
---
--- The Swamp's id is S.noSource on the board that has no Swamp: the one case built
--- that way never names it, and there is nothing on the battlefield for it to
--- collide with.
---
--- Loaded fresh inside each case that needs it -- equivalent because loading is
--- deterministic and cached (batch-recipe.md).
+-- The Swamp's id is S.noSource on the board that has no Swamp, whose case never
+-- names it.
 conditionalSilenceBoard :: Bool -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 conditionalSilenceBoard withSwamp island swamp hush mountain piker =
   let gs0 = Setup.emptyGame S.threePlayers
@@ -114,15 +107,11 @@ conditionalSilenceCasts who gs =
     )
 
 -- SYNTHETIC. "Synthetic Conditional Silence" {U} Instant: "For as long as you
--- control a Swamp, your opponents can't cast spells." CR 611.2b's duration on the
--- stored player-effect carrier (Parun.Types.ActivePlayerEffect), which no printed
--- card reaches: a "for as long as" effect that changes what a PLAYER may do is
--- printed as a static ability on a permanent, and that rides the other carrier
--- (Parun.Types.PlayerStaticAbility) -- Grand Abolisher, Rule of Law and Damping
--- Engine are all statics. Every printed spell or ability that stores a
--- player-axis effect states a TURN-relative duration instead (Silence, Blossoming
--- Calm, Hope of Ghirapur, Academic Probation). Nothing in CR 611.2b confines the
--- duration to one carrier, so the card is legitimate and only unprinted.
+-- control a Swamp, your opponents can't cast spells." CR 611.2b's duration on
+-- the stored player-effect carrier (Parun.Types.ActivePlayerEffect), which no
+-- printed card reaches: a printed "for as long as" effect that changes what a
+-- PLAYER may do is a static ability, and every printed spell or ability that
+-- stores one states a TURN-relative duration instead (Silence).
 conditionalSilenceSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalSilenceSpec s registry =
   Spec.describe s "Synthetic Conditional Silence" $ do
@@ -202,14 +191,13 @@ matchesObjectSpec s registry =
       let (bolt, _, gs) = matchesObjectBoard lightningBolt piker
       Spec.assertBool s (not (PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource Nothing) (Filter.Type.HasColor Color.Blue) bolt gs)) "Lightning Bolt is not blue"
 
--- Null Chamber {3}{W} World Enchantment: "As this enchantment enters, you and an
--- opponent each choose a card name other than a basic land card name. Spells
--- with the chosen names can't be cast and lands with the chosen names can't be
--- played."
+-- Null Chamber: "As this enchantment enters, you and an opponent each choose a
+-- card name other than a basic land card name. Spells with the chosen names
+-- can't be cast and lands with the chosen names can't be played."
 --
--- alice has eight untapped Plains and four Mountains (mana is never the reason a
--- cast is unavailable, before or after the Chamber's own {3}{W} is paid) and the
--- Chamber in hand, in her own precombat main phase with an empty stack.
+-- alice has eight untapped Plains and four Mountains, so mana is never the
+-- reason a cast is unavailable, and the Chamber in hand, in her own precombat
+-- main phase with an empty stack.
 nullChamberBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState)
 nullChamberBoard plains mountain nullChamber =
   let addMountain board _ = snd (S.addPermanent mountain S.alice board)
@@ -248,14 +236,13 @@ enteredOne before after = case Set.toList (Set.difference (GameState.battlefield
 playEveryLand :: GameState.GameState -> GameState.GameState
 playEveryLand gs = S.runPure S.playLandAnswer gs Engine.priorityLoop
 
--- CR 601.3b's board, shared by the two groups below it -- Vedalken Orrery's and
--- Sigarda's Aid's -- since what a permission is read off is the caller's `extra`.
+-- CR 601.3b's board, shared by the two groups below it, Vedalken Orrery's and
+-- Sigarda's Aid's.
 --
--- One board, built twice. alice holds `hand` -- a creature card, so CR 302.1 and
--- CR 117.1a's second sentence give it the sorcery-speed window -- and a
--- Mountain, behind nine untapped Mountains so that mana is never the reason a
--- cast is unavailable. It is BOB's precombat main phase and the stack is empty,
--- so alice's own sorcery-speed window is shut. `extra` goes onto the battlefield
+-- alice holds `hand`, a creature card and so sorcery-speed (CR 302.1, 117.1a),
+-- and a Mountain, behind nine untapped Mountains so that mana is never the
+-- reason a cast is unavailable. It is BOB's precombat main phase and the stack
+-- is empty, so alice's own window is shut. `extra` goes onto the battlefield
 -- under alice, and is the only thing a pair of boards here ever differs by.
 -- Returns the hand card, the ids of `extra` in the order given, and the board.
 flashBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
@@ -362,25 +349,19 @@ isPlay action = case action of
   Action.Type.ActivateManaAbility _ -> False
   Action.Type.Pass -> False
 
--- Runed Halo {W}{W} Enchantment: "As this enchantment enters, choose a card
--- name. You have protection from the chosen card name." The pool's one card that
--- gives a PLAYER protection from a CHOSEN NAME -- and so the producer of both
--- halves this group proves: CR 702.16b's targeting bar and CR 702.16c's enchanting bar, each
--- read off Parun.Engine.PlayerEffect.protectedFrom.
+-- Runed Halo: "As this enchantment enters, choose a card name. You have
+-- protection from the chosen card name." It proves CR 702.16b's targeting bar
+-- and CR 702.16c's enchanting bar, each read off
+-- Parun.Engine.PlayerEffect.protectedFrom. Curse of Vitality is the Aura on the
+-- other side, and it has to be an enchant-PLAYER one (CR 702.5d).
 --
--- Curse of Vitality is the Aura on the other side, and it has to be an
--- enchant-PLAYER one (CR 702.5d): rule 702.16c's player half is the clause under
--- test, and an Aura that enchants a creature never reaches it.
+-- THREE SEATS: alice holds the Halo, bob holds the Curse, and carol holds
+-- nothing, so "bob may not enchant alice" is told apart from "bob may not
+-- enchant anybody" and from "the Curse is illegal".
 --
--- THREE SEATS, and that is what makes each case discriminating rather than
--- vacuous: alice holds the Halo, bob holds the Curse, and carol holds nothing --
--- so "bob may not enchant alice" is told apart from "bob may not enchant
--- anybody" on one board, and from "the Curse is illegal" on one pass.
---
--- Every case is boards differing in ONE thing -- the chosen NAME, or which seat
--- the case asks about. A board where the Halo names Goblin Piker is the same
--- board in every other respect, which is what keeps the mana, the phase and the
--- Curse's own legality out of the answer.
+-- Every case is boards differing in ONE thing, the chosen NAME or which seat
+-- the case asks about, which keeps the mana, the phase and the Curse's own
+-- legality out of the answer.
 runedHaloBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 runedHaloBoard plains halo curse =
   let lands = S.landsFor plains S.bob 3 (S.landsFor plains S.alice 2 S.threePlayerGame)

@@ -35,34 +35,23 @@ import qualified Parun.Types.Zone as Zone
 -- moment receives them in. The RESULT is the caller's fold order, so whatever
 -- comes back first takes the EARLIER stamp.
 --
--- Two keys, as the rule has two sentences. The primary is APNAP (CR 101.4) over
--- the seat each object belongs to, which is nobody's choice. The secondary is
--- that seat's own choice among the objects it holds, asked as one
--- Prompt.OrderTimestamps per group.
+-- APNAP (CR 101.4) over the seat each object belongs to, then that seat's own
+-- choice among the objects it holds, one Prompt.OrderTimestamps per group. A
+-- group is the object's controller's, or its owner's where it has none (CR
+-- 108.4a). An id no longer in the game sorts last and asks nobody.
 --
--- WHOSE a group is: the object's controller, or its owner where it has none,
--- which is the rule's own parenthetical and CR 108.4a's fallback,
--- Projection.View.controllerOf's. An id no longer in the game has neither, sorts
--- last and asks nobody.
+-- The rule NAMES only the active player's choice and then says "followed by
+-- each other player in turn order", read as each seat ordering its own group:
+-- the engine may not choose.
 --
--- The rule NAMES only the active player's choice and then says "followed by each
--- other player in turn order". Read as an ellipsis -- each seat orders its own
--- group -- rather than as leaving every other seat's internal order to the
--- engine, because the engine may not choose (and no rule elsewhere assigns that
--- order).
+-- Asked at two or more, whether or not the relative stamp is ever read, which
+-- this cannot know. Elided only where the members are all interchangeable
+-- (Parun.Engine.Interchangeable, the earliest-stamped against each other
+-- member, which covers every stamp between them): data/scenarios/restamp's
+-- "identical tokens created together ask no order" proves it. Game.permute
+-- keeps the engine's order for a non-permutation answer.
 --
--- Asked at two or more, as Prompt.OrderTriggers' CR 101.4c caller is: whether
--- the relative stamp is ever read depends on what applies in the layer
--- afterwards, which this cannot know. A group of one is one order, and so is a
--- group whose members are all interchangeable (Parun.Engine.Interchangeable,
--- the earliest-stamped against each other member, which covers every stamp
--- between them): every permutation leaves the same game up to the ids, so the
--- ascending order is kept. data/scenarios/restamp's "identical tokens created
--- together ask no order" (Raise the Alarm) proves it. Game.permute keeps the
--- engine's order for a non-permutation answer.
---
--- Proved by Parun.RestampSpec, whose two boards separate the keys: the seat's own
--- choice on the transform road, and APNAP across two seats on the nightfall one.
+-- Proved by Parun.RestampSpec, whose two boards separate the keys.
 order :: [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 order oids = do
   gs <- State.get
@@ -99,41 +88,30 @@ orderFor pid start arrivals = case arrivals of
   _ -> pure ()
 
 -- | CR 613.7m over a batch that has ALREADY entered the battlefield (CR 613.7d)
--- at one moment: `arrivals` in the order they arrived, `start` the first stamp
--- the batch could have minted. Asked AFTER the arrivals rather than before them,
--- as `order`'s other callers ask, because what an arrival is -- its controller
--- (CR 110.2a, CR 616.1b's rewrite), its host (CR 303.4f), the object a copy
--- entry chose (CR 707.5) -- is settled only as it enters.
+-- at one moment: `arrivals` in the order they arrived, `start` the first
+-- stamp the batch could have minted. Asked AFTER the arrivals, because what
+-- an arrival is (its controller, its host, the object a copy entry chose) is
+-- settled only as it enters.
 --
 -- An in-place PERMUTATION of the stamps the batch minted, never fresh ones, so
--- nothing outside the batch moves relative to it. Each arrival carries the stamps
--- its own entry minted with it -- its counters' (CR 613.7c) and the stored
--- effects it sources -- since those were received as it entered and follow it.
--- The canonical answer is the arrival order itself, which leaves every stamp
--- where it was.
+-- nothing outside the batch moves relative to it. Each arrival carries the
+-- stamps its own entry minted with it: its counters' (CR 613.7c) and the stored
+-- effects it sources. The canonical answer is the arrival order itself.
 --
 -- Battlefield arrivals only. Elsewhere an object's stamp is read by
--- Quantity.lastCardExiledWith, whose reader (Duplicant) links one target per
--- exile, so its only simultaneous batch is CR 713.8b's, which `orderFor` asks;
--- and by its own static abilities functioning there (CR 113.6, CR 613.7a), and no
--- printing's such ability writes a characteristic an order could change (MTGJSON
--- 2026-08-23, text "As long as/While ... is in a graveyard/in exile/in your
--- hand/in the command zone" beside a set base power, lost abilities, a set type
--- or a set color: no hit). A card whose graveyard ability set such a value would
--- refute that.
+-- Quantity.lastCardExiledWith, whose only simultaneous batch is CR 713.8b's
+-- (`orderFor`), and by its own static abilities functioning there (CR 113.6, CR
+-- 613.7a), none of which writes a characteristic an order could change (MTGJSON
+-- 2026-08-23). A card whose graveyard ability set such a value would refute
+-- that.
 --
--- Proved by Parun.RestampSpec's Replenish boards (Humility and Opalescence), on
--- Parun.Engine.Resolve's MoveToZone road, and its Rite of Replication board on
--- the token road, which Event.together settles for Effect.CreateCopy.
--- Parun.Engine.MoveDuration.returnDue reaches it through
--- Event.changeZonesTogether, proved by data/scenarios/restamp's "orders
--- permanents returning together" pair (Glorious Protector).
+-- Proved by Parun.RestampSpec's Replenish and Rite of Replication boards, and
+-- by data/scenarios/restamp's "orders permanents returning together" pair.
 --
 -- Inside a CR 608.2f action (Event.together) the batch is only noted, and the
--- action's whole batch is settled once as it ends: everything it put onto the
--- battlefield entered at one moment, whichever instruction or iteration did it.
--- Proved by Parun.RestampSpec's Mirror Match board, and on the conjure road by
--- its Ornate Imitations board.
+-- action's whole batch is settled once as it ends, whichever instruction or
+-- iteration did it. Proved by Parun.RestampSpec's Mirror Match board, and on
+-- the conjure road by its Ornate Imitations board.
 settle :: Timestamp.Timestamp -> [ObjectId.ObjectId] -> Game.Type.Game ()
 settle start arrivals = do
   gs <- State.get

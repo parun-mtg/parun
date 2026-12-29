@@ -17,16 +17,15 @@ import qualified Parun.Types.StepOfSeats as StepOfSeats
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.While as While
 
--- | CR 611.2: how long a STORED effect lasts, as the game remembers it. The
--- runtime counterpart of the printed Parun.Types.Duration: card data says "until
--- your next turn", the game remembers WHOSE. Never appears in card JSON -- only
--- Parun.Engine.Expiry.arm makes one -- but it does have a runtime codec, since
--- CR 603.7b lets a delayed ability state a duration that must survive the trip.
+-- | CR 611.2: how long a stored effect lasts, as the game remembers it, with
+-- every seat concrete. Never appears in card JSON, only Parun.Engine.Expiry.arm
+-- making one, but it has a runtime codec, since a CR 603.7b delayed ability can
+-- state a duration.
 --
--- The split is what makes a card-only value in GameState unrepresentable: with
--- one type carrying both, a printed arm leaking into a stored effect would match
--- no sweep and last forever, silently. Only Parun.Engine.Expiry may case on this,
--- a client's wording of it aside (Parun.Play.Wording.lasting).
+-- Apart from the printed Parun.Types.Duration so that a printed arm cannot leak
+-- into a stored effect, where it would match no sweep and last forever. Only
+-- Parun.Engine.Expiry may case on this, a client's wording of it aside
+-- (Parun.Play.Wording.lasting).
 data Expiry
   = -- | CR 514.2: "all 'until end of turn' and 'this turn' effects end" during
     -- the cleanup step.
@@ -38,16 +37,16 @@ data Expiry
     -- Carries Bookkeeping.nextEventGroup as the effect began, which orders it
     -- against a sight of the card (Parun.Engine.PlayerView.knownHand).
     Perpetual EventGroup.EventGroup
-  | -- | CR 611.2b: "for as long as ...". The PlayerId is CR 109.5's "you", baked
-    -- in by Parun.Engine.Expiry.arm at the moment the effect is stored -- derived from
-    -- the effect's controller, never chosen. The duration is ONE continuous
-    -- period: once the condition stops holding the effect is DELETED, and a
-    -- condition that becomes true again does not bring it back.
+  | -- | CR 611.2b: "for as long as ...". The PlayerId is CR 109.5's "you",
+    -- baked in by Parun.Engine.Expiry.arm. Once the condition stops holding the
+    -- effect is deleted, and a condition that becomes true again does not bring
+    -- it back.
     --
-    -- The CONDITION is baked at the same moment (Parun.Engine.Condition.bakeBound):
-    -- a PlayerRef naming one of the resolution's slots becomes PlayerRef.Specific,
-    -- or HolderOfObject for a slot holding an object, since
-    -- the sweep that re-reads this has no resolution to read a slot off.
+    -- The condition is baked at the same moment
+    -- (Parun.Engine.Condition.bakeBound): a PlayerRef naming one of the
+    -- resolution's slots becomes PlayerRef.Specific, or HolderOfObject for a
+    -- slot holding an object, since the sweep that re-reads this has no
+    -- resolution to read a slot off.
     While While.While
   | -- | CR 611.2a: Duration.UntilNextTurnOf, as a concrete player. Ends as that
     -- player's turn begins.
@@ -62,14 +61,11 @@ data Expiry
     -- permanent and not its controller (Elvish Hunter's ruling).
     AtStepOfControllerOf StepOfControllerOf.StepOfControllerOf
   | -- | CR 611.2a: "until the end of your next turn", as a concrete player and
-    -- the turn the duration began on. Ends as that player's next turn ends
-    -- (Parun.Engine.Expiry.endsAt) -- a whole turn later than AtTurnOf above --
-    -- or, with no player, as the next turn ends (Peace Talks).
+    -- the turn the duration began on; with no player, as the next turn ends
+    -- (Peace Talks).
     --
-    -- Carries the turn NUMBER as well as the player because the two readings
-    -- differ only when the duration begins during that player's own turn: the
-    -- sweep ends this at the first turn of theirs numbered above it, so their
-    -- current turn is not mistaken for their next one.
+    -- Carries the turn number so that a duration beginning during that player's
+    -- own turn does not mistake it for their next one.
     AtEndOfTurnOf AfterTurn.AfterTurn
   | -- | CR 611.2a: "during that player's next turn" -- a WINDOW rather than a
     -- deadline: ends where AtEndOfTurnOf above ends, and does nothing until
@@ -108,17 +104,10 @@ data Expiry
     -- (Parun.Engine.Expiry.begun) until Parun.Engine.Expiry.reachCombatPhase
     -- pins it to AtEndOf as that phase begins.
     DuringAddedCombatPhase Natural.Natural
-  | -- | CR 500.5: effects lasting until the end of a step or phase expire as it
-    -- ends. A Parun.Types.PhaseSelector because CR 500.5 names both grains and
-    -- that type spans both.
-    --
-    -- Matched by EQUALITY against the ending window, so a selector naming the
-    -- combat phase is never confused with one naming a step of it -- CR 500.5a
-    -- puts "until end of combat" at the end of the combat PHASE, so the end of
-    -- combat step's own end does not reach an AtEndOf CombatPhase entry.
-    --
-    -- Only the CombatPhase arm has a printed producer today
-    -- (Duration.UntilEndOfCombat, Jade Statue); the others cost nothing.
+  | -- | CR 500.5: expires as this step or phase ends. Matched by equality
+    -- against the ending window, so the end of combat step's own end does not
+    -- reach an AtEndOf CombatPhase entry (CR 500.5a). Only the CombatPhase arm
+    -- has a printed producer today.
     AtEndOf PhaseSelector.PhaseSelector
   | -- | CR 500.5a / 611.2a: Duration.UntilEndOfCombatOnYourNextTurn, stored.
     AtEndOfCombatOn AfterTurn.AfterTurn

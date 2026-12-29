@@ -18,14 +18,13 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 704.5r: each kind of counter `oid` holds more of than an ability of its
--- own allows, with how many of them go. Two limits on one kind keep the
--- smaller N, since each ability removes down to its own.
+-- own allows, with how many of them go. Two limits on one kind keep the smaller
+-- N.
 --
--- Read through the projection, as the ruling of 2009-10-01 on Rasputin
--- Dreamweaver requires: the copiable values (Projection.ruleAbilitiesOf) carry
--- the limit to a copy, and a permanent whose abilities CR 613.1f or CR 305.7
--- removed has none, so it keeps its counters. A permanent with no counters,
--- every permanent in almost every game, is never projected.
+-- Read through the projection (the 2009-10-01 ruling on Rasputin Dreamweaver),
+-- so a copy has the limit and a permanent whose abilities CR 613.1f or CR 305.7
+-- removed keeps its counters. A permanent with no counters, almost every one,
+-- is never projected.
 excess :: ObjectId.ObjectId -> GameState.GameState -> [(CounterKind.CounterKind Keyword.Keyword, Natural.Natural)]
 excess oid gs =
   let anySetter = Projection.anySetsLandSubtype gs

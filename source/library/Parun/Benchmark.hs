@@ -176,28 +176,16 @@ loadControlDeck registry = do
   pure (Deck.fromCards (Map.fromList [(island, 53), (myr, 4), (control, 3)]))
 
 -- loadControlDeck's PAIRED CONTROL: the same 60 cards and the same 4 Darksteel
--- Myr, with the 3 Control Magic replaced by 3 more Islands -- so the only
--- difference between the two scenarios is the Aura (#200).
+-- Myr, with the 3 Control Magic replaced by 3 more Islands (#200). Only the
+-- difference between the two scenarios attributes a cost to the Aura
+-- (Sba.fallsOff's re-derivation, and the control-grant walk
+-- Projection.controlGrants adds to every controllerOf) rather than to the
+-- workload.
 --
--- Without a control, "fighting 2p aura" is a baseline rather than a diagnostic:
--- its number folds together what an Aura costs the engine (per-Aura
--- re-derivation in Sba.fallsOff, and the control-grant walk
--- Projection.controlGrants adds to every controllerOf) with what its WORKLOAD
--- costs (a 4v4 board that never dies, over 108 turns). Only the difference
--- between the two attributes anything.
---
--- Deck size and creature count are held fixed on purpose, because both drive
--- the workload. 60 cards means the same number of turns: both decks are observed
--- (via 'cabal repl parun', reading 'TurnRegisters.turnNumber' after
--- 'Engine.runMatchPure Script.fighting') to deck out on turn 108, and to leave a
--- battlefield of comparable size -- 115 permanents here against 120 there. And 4
--- Darksteel Myr a side is the same attack/block/damage cycle, since a 0/1
--- indestructible never dies and so never stops attacking.
---
--- What the missing Aura does change is WHO controls those 8 Myr. Measured the
--- same way: 4 and 4 at the end here, 5 and 3 there, because each Control Magic
--- that resolves steals one. That drift is the Aura's own doing and is part of
--- what the pair measures, not a flaw in the control.
+-- Deck size and creature count are held fixed because both drive the workload:
+-- both decks were observed to deck out on turn 108, on battlefields of 115
+-- permanents here and 120 there. Which player controls the Myr does drift,
+-- since each Control Magic steals one; that is part of what the pair measures.
 loadNoAuraDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadNoAuraDeck registry = do
   island <- fetchOrThrow registry "Island"
@@ -236,15 +224,10 @@ loadDependentDeck registry = do
   swamp <- fetchOrThrow registry "Swamp"
   pure (Deck.fromCards (Map.fromList [(ashaya, 1), (myr, 2), (forest, 5), (bell, 1), (swamp, 4)]))
 
--- loadDependentDeck's PAIRED CONTROL: the same 13 cards and the same 2 Darksteel
--- Myr, with Ashaya and the Bell replaced by two more Swamps, so the only
--- difference between the two scenarios is the movable layer.
---
--- Without it "casting 2p dependent" is a baseline rather than a diagnostic, for
--- the reason loadNoAuraDeck gives: its number folds what the dependency scan
--- costs together with what the board costs. Deck size holds the game length
--- fixed (both deck out on turn 14) and the land count holds the workload fixed
--- (10 Forests and 3 Swamps across the two seats either way).
+-- loadDependentDeck's PAIRED CONTROL, for the reason loadNoAuraDeck gives: the
+-- same 13 cards and the same 2 Darksteel Myr, with Ashaya and the Bell replaced
+-- by two more Swamps. The movable layer is the only difference: both deck out
+-- on turn 14, with 10 Forests and 3 Swamps across the two seats.
 loadIndependentDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadIndependentDeck registry = do
   myr <- fetchOrThrow registry "Darksteel Myr"
@@ -454,13 +437,12 @@ loadDistinctCreatures registry =
     ]
 
 -- Every shape #595 names that keeps a source plural, on one board: Treasonous
--- Ogre pays life, Springleaf Drum's tap claim contends with every Llanowar Elves,
--- and Transmogrant Altar and Chromatic Star eat mana, whose orderings a board
--- also walks: thousands of boards in all. An unpayable cost walked every one
--- until the relaxation in Mana.payableResolutionsGiven, which refuses the three
--- here first: "short" is one mana past the board's thirteen, "far short" far
--- past it, and "off colour" a third blue. "payable" is the control, stopping at
--- the first board that pays.
+-- Ogre pays life, Springleaf Drum's tap claim contends with every Llanowar
+-- Elves, and Transmogrant Altar and Chromatic Star eat mana. An unpayable cost
+-- would walk thousands of boards but for the relaxation in
+-- Mana.payableResolutionsGiven, which refuses three costs first: "short" is one
+-- mana past the board's thirteen, "far short" far past it, and "off colour" a
+-- third blue. "payable" is the control, stopping at the first board that pays.
 loadPluralBoard :: (Stack.HasCallStack) => Registry.Registry IO -> IO [Printing.Printing]
 loadPluralBoard registry = do
   ogre <- fetchOrThrow registry "Treasonous Ogre"

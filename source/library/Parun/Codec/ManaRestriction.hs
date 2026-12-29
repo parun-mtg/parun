@@ -13,18 +13,11 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 
--- | Every one of CR 106.6's payment kinds, each DEFAULTED to Nothing -- a card
--- that says "only to cast artifact spells" writes no other half, and one that
--- says "only to turn permanents face up" writes no cast half. The default is a
--- refusal rather than a permission, so an omitted key never widens what the
--- printing allows -- and it is also why adding a kind leaves every card file in
--- the pool spelled as it was. Under "prohibits" an omitted key is a payment
--- left open, which is what "can't be spent to cast a nonartifact spell" says
--- of every payment it does not name.
---
--- An object and not a bare filter, which is what the field held before Omen
--- Hawker: the same predicate means different things depending on which payment
--- it is about, so the wire has to say which.
+-- | Every one of CR 106.6's payment kinds, each DEFAULTED to Nothing. The
+-- default is a refusal rather than a permission, so an omitted key never widens
+-- what the printing allows; under "prohibits" an omitted key is a payment left
+-- open, which is what "can't be spent to cast a nonartifact spell" says of
+-- every payment it does not name.
 codec :: Codec.Codec ManaRestriction.ManaRestriction
 codec =
   Fields.object $

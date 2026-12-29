@@ -4,25 +4,12 @@
 -- state-based action that starts it (CR 704.5aa) and the inherent triggered
 -- ability that raises it (CR 702.179d).
 --
--- Parun.Engine.Monarch's sibling, and for the same reason: rule 702.179 gives a
--- player an ability that rides no card's text, so the rules core mints it. Casing
--- on Keyword.StartYourEngines here is casing on the RULEBOOK, which
--- Parun.Types.Keyword's own comment licenses -- rule 702 is as much a part of the
--- comprehensive rules as rule 704 is. Nothing here asks which EFFECT anything
--- came from, which is the invariant that matters.
+-- Rule 702.179 gives a player an ability that rides no card's text, so the
+-- rules core mints it. Casing on Keyword.StartYourEngines is casing on the
+-- rulebook, never on which effect anything came from.
 --
--- Where it DIVERGES from the monarch is what the designation is on. CR 726.1
--- makes the monarch "a designation a player can have", at most one per game, so
--- it is a GameState field; CR 702.179b makes speed a value EACH player has or
--- lacks, so it rides Player.speed, as Player.ringTemptations does for CR 701.54c.
---
--- Rule 702.178's max speed is NOT here. CR 702.178a is a static ability -- "as
--- long as your speed is 4, this object has '[Ability]'" -- so it is card data and
--- not rules-core machinery: it rides Parun.Types.ActivatedAbility.condition, read
--- back by Parun.Engine.Projection.abilitiesGiven on the battlefield and by
--- Parun.Engine.Activatable.zoneAbilitiesOf where CR 702.178b's zone clause sends
--- it. All this module owes it is the number the clause compares against, and
--- Parun.Engine.Quantity's Speed arm.
+-- Rule 702.178's max speed is not here: CR 702.178a is a static ability, so it
+-- is card data, riding Parun.Types.ActivatedAbility.condition.
 module Parun.Engine.Speed where
 
 import qualified Data.Map.Strict as Map
@@ -59,17 +46,13 @@ import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 
--- | CR 702.179e: "a player has max speed if their speed is 4". The one number
--- rule 702.179 names, and the one CR 702.178a's "as long as your speed is 4"
--- compares against, so both readings share it.
+-- | CR 702.179e: "a player has max speed if their speed is 4", the number CR
+-- 702.178a compares against too.
 --
--- A player at 4 OR MORE has max speed, as Gomif, Fast Racer's reminder text
--- says, so every "Max speed --" card in data/cards/ writes CR 702.178a's gate
--- as AtLeast 4 rather than the rule's literal Exactly 4, proven by the scenario
--- speed/cr-702-178a-past-4-the-raceway-keeps-its-max-speed-ability.json, where
--- Gomif lets CR 702.179d's own trigger pass 4.
--- docs/decisions/whether-speed-can-pass-4.md. belowMaxSpeed below is CR
--- 702.179d's own "less than 4", the climb's only limit.
+-- A player at 4 or more has max speed, so every "Max speed --" card in
+-- data/cards/ writes that gate as AtLeast 4, proven by the scenario
+-- speed/cr-702-178a-past-4-the-raceway-keeps-its-max-speed-ability.json.
+-- docs/decisions/whether-speed-can-pass-4.md.
 maxSpeed :: Natural.Natural
 maxSpeed = 4
 
@@ -82,18 +65,12 @@ maxSpeed = 4
 speedOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Natural
 speedOf pid gs = fmap (Maybe.fromMaybe 0 . Player.speed) (Map.lookup pid (GameState.players gs))
 
--- | CR 704.5aa: the players who control a permanent with start your engines! and
--- have no speed. The state-based action's CLASSIFIER half, kept pure and taking
--- the pre-pass projection so Parun.Engine.Sba can judge it against the same board
--- as every other CR 704.5 clause (CR 704.3's simultaneity).
+-- | CR 704.5aa: the players who control a permanent with start your engines!
+-- and have no speed. Takes the pre-pass projection so Parun.Engine.Sba can
+-- judge it against the same board as every other CR 704.5 clause (CR 704.3).
 --
--- Membership, not a count: CR 704.5aa asks whether a player controls "a permanent
--- with start your engines!", so a second copy starts no second set of engines.
---
--- The PROJECTED keywords, never the printed ones, because the layer system grants
--- and removes abilities -- a Muraganda Raceway whose rules text CR 305.7 stripped
--- has no start your engines! to read, CR 613.1f says the same of a creature, and
--- an effect that GRANTED the keyword would be found here.
+-- The projected keywords, never the printed ones: a Muraganda Raceway whose
+-- rules text CR 305.7 stripped has none to read.
 --
 -- Ascending, so the pass's writes and any transcript are deterministic.
 startingEngines :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [PlayerId.PlayerId]
@@ -117,23 +94,14 @@ startEngines :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 startEngines pid gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.speed = Just 1}) pid (GameState.players gs)}
 
--- | CR 702.179d, in full: "Whenever one or more opponents lose life during your
--- turn, if your speed is less than 4, your speed increases by 1. This ability
--- triggers only once each turn."
+-- | CR 702.179d's triggered ability, minted here because no card prints it.
 --
--- Minted here rather than carried in card data, on Parun.Engine.Monarch's terms:
--- the text is printed in the comprehensive rules, not on Muraganda Raceway.
+-- The intervening "if" is checked when the trigger event occurs (CR 603.4,
+-- Event.interveningHolds) and again on resolution (CR 608.2a,
+-- Parun.Engine.Stack's OfInherentTrigger arm).
 --
--- The intervening "if" is REAL, unlike either monarch ability's: CR 603.4 checks
--- it when the trigger event occurs, which Event.interveningHolds does, and CR
--- 608.2a checks it again on resolution, which Parun.Engine.Stack's
--- OfInherentTrigger arm does. Both halves are needed -- an opponent losing life
--- twice in one turn cannot raise speed past 4, and neither can a trigger that
--- waited on the stack while something else did.
---
--- Single mode, no targets, forced (CR 109.5's "you" is the ability's controller
--- and nothing is chosen), which is what lets Engine.placeSourceless put it on the
--- stack unprompted.
+-- Single mode, no targets, forced, which lets Engine.placeSourceless put it on
+-- the stack unprompted.
 increaseAbility :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 increaseAbility =
   (Mint.triggerIf opponentsLoseLifeDuringYourTurn belowMaxSpeed (Seq.singleton (Effect.IncreaseSpeed (PlayerQuantity.MkPlayerQuantity (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1)))))
@@ -160,15 +128,13 @@ opponentsLoseLifeDuringYourTurn =
       }
 
 -- | CR 702.179d's "if your speed is less than 4", as the Condition both checks
--- read. AtMost (maxSpeed - 1) rather than a "less than" comparison, because
--- Parun.Types.Comparison has no strict arm and speed is a whole number, so the two
--- state the same set -- this is the pool's first producer for AtMost (#158).
+-- read. AtMost (maxSpeed - 1), because Parun.Types.Comparison has no strict
+-- arm.
 --
--- Or "your speed can increase beyond 4" (Gomif, Fast Racer), which lifts that
--- limit while its controller controls it. A disjunct of the Condition rather
--- than a second minted ability, so the once-each-turn rider, keyed on the
--- ability's value (InstructionLimit.limitKey), stays one allowance; and read live at both
--- checks, so a Gomif gone before the trigger resolves lifts nothing, proven by
+-- Or "your speed can increase beyond 4" (Gomif, Fast Racer). A disjunct of the
+-- Condition rather than a second minted ability, so the once-each-turn rider,
+-- keyed on the ability's value (InstructionLimit.limitKey), stays one
+-- allowance; and read live at both checks, proven by
 -- speed/cr-608-2a-gomif-gone-before-the-trigger-resolves-speed-stops-at-4.json.
 belowMaxSpeed :: Condition.Condition
 belowMaxSpeed =
@@ -187,16 +153,9 @@ belowMaxSpeed =
         )
     ]
 
--- | CR 702.179d: the speed increase, paired with each player who has it, for
--- Parun.Engine.Event.Trigger.inherentTriggers. "Associated with a player having
--- 1 or more speed" and "controlled by that player", so a player CR 704.5aa has
--- not yet reached has no such ability: inherentTriggers asks the game filed
+-- | CR 702.179d: the speed increase, paired with each player who has it: those
+-- with 1 or more speed, so a player CR 704.5aa has not yet reached has no such
+-- ability. Parun.Engine.Event.Trigger.inherentTriggers asks the game filed
 -- after the event.
---
--- "During your turn" is the condition's own scope (Event.Match's LifeChanges
--- arm), "if your speed is less than 4" is CR 603.4's check
--- (Event.interveningHolds), and "only once each turn" is the rider
--- Event.withinTriggerLimit spends -- each read where a printed ability's would
--- be.
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs = fmap (\(pid, _) -> (pid, increaseAbility)) (filter (\(_, player) -> Maybe.maybe False (>= 1) (Player.speed player)) (Map.toList (GameState.players gs)))

@@ -19,17 +19,13 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 
--- CR 118.7: one object's mana cost with an amount taken off it, which is the
--- whole of what "its mana cost reduced by {2}" names. Rule 118.7a-g's spill is
--- `applyAdjustments`', a reduction arriving here being a reduction like any
--- other; an empty amount takes nothing off.
+-- CR 118.7: one object's mana cost with an amount taken off it ("its mana cost
+-- reduced by {2}"). CR 118.7a-g's spill is `applyAdjustments`'; an empty amount
+-- takes nothing off.
 --
--- SHARED by the provenances that describe a cost this way, so none can drift
--- from the others: a keyword's cost (Parun.Engine.Keyword.keywordCostFor: CR
--- 702.143d's foretell, Aminatou, Veil Piercer's miracle), settled as the cast is
--- proposed; and CR 118.6's resolution cost (Parun.Types.CostBasis), settled as
--- Parun.Engine.Resolve offers the gate. Both stay COSTS rather than becoming CR 601.2f reductions
--- -- grantedForetellCost's haddock is where that is argued.
+-- Shared by a keyword's cost (Parun.Engine.Keyword.keywordCostFor) and CR
+-- 118.6's resolution cost (Parun.Types.CostBasis). Both stay costs rather than
+-- becoming CR 601.2f reductions; see grantedForetellCost's haddock.
 reducedManaCost :: ManaCost.ManaCost -> ManaCost.ManaCost -> ManaCost.ManaCost
 reducedManaCost amount = applyAdjustments (plusReductions [AppliedReduction.MkAppliedReduction amount 0 Nothing] noAdjustments)
 
@@ -101,47 +97,41 @@ costGenericOf symbol = case symbol of
 
 -- The arithmetic half, pure and board-free.
 --
--- 0. First, what effects do to the KEYWORD'S COST within the cost
+-- 0. First, what effects do to the keyword's cost within the cost
 --    (Parun.Types.KeywordCostChange): its increase, then its reduction off what
 --    generic mana that part has, never off the rest
 --    (docs/decisions/whether-a-discount-on-a-keywords-cost-reaches-the-rest-of-the-total.md).
--- 1. Every INCREASE is added to the cost, its generic part to the generic
---    component and its typed symbols after the printed ones (CR 601.2f's order,
---    and Thalia's own ruling: increases first, then reductions).
--- 2. A REDUCTION is an amount of mana. Its GENERIC part comes off the generic
---    component only (CR 118.7a), floored at zero; its TYPED part cancels
---    matching typed symbols one for one (Edgewalker). CR 118.7f puts a PHYREXIAN
---    symbol on the typed side, and CR 118.7g sends a SNOW symbol the other way,
---    where CR 107.4h keeps an {S} in a COST out of the generic component -- so
---    each question below is asked by two functions, one per SIDE.
--- 3. An EXCESS typed symbol -- one the cost has no matching symbol for -- comes
---    off the GENERIC component instead, one generic mana per symbol (CR
---    118.7b-d). A reduction whose own text confines it to the coloured mana paid
---    DROPS the excess rather than spilling it, which is card text CR 101.1 lets
---    override the rules: Edgewalker's reminder text makes a {1}{W} Cleric spell
---    cost {1}, not {0}.
--- 4. CR 601.2f's floor at {0} needs no special case: the empty list IS {0}.
--- 5. A REDUCING EFFECT'S OWN FLOOR is applied as that reduction lands, never as
---    a clamp on the pooled result -- Heartstone's sentence says THIS EFFECT (CR
---    101.1), and Heartstone beside Blossoming Tortoise on an animated Mutavault's
---    {1} tells the two readings apart at {0} against {1}. The shortfall is
---    GENERIC mana, and it NEVER RAISES a cost already below the floor.
---
+-- 1. Every increase is added to the cost, its generic part to the generic
+--    component and its typed symbols after the printed ones (CR 601.2f's
+--    order).
+-- 2. A reduction's generic part comes off the generic component only (CR
+--    118.7a), floored at zero; its typed part cancels matching typed symbols
+--    one for one. CR 118.7f puts a Phyrexian symbol on the typed side, and CR
+--    118.7g sends a snow symbol the other way, where CR 107.4h keeps an {S} in
+--    a cost out of the generic component, so each question below is asked by
+--    two functions, one per side.
+-- 3. An excess typed symbol comes off the generic component instead, one
+--    generic mana per symbol (CR 118.7b-d). A reduction whose own text confines
+--    it to the coloured mana paid drops the excess (CR 101.1): Edgewalker's
+--    reminder text makes a {1}{W} Cleric spell cost {1}, not {0}.
+-- 4. CR 601.2f's floor at {0} needs no special case: the empty list is {0}.
+-- 5. A reducing effect's own floor is applied as that reduction lands, never as
+--    a clamp on the pooled result (CR 101.1): Heartstone beside Blossoming
+--    Tortoise on an animated Mutavault's {1} tells the two readings apart. The
+--    shortfall is generic mana, and it never raises a cost already below the
+--    floor.
 -- 6. Last, CR 601.2f's "effects that directly affect the total cost": a mana
 --    component of fewer mana than the highest of the `floors` gains the
---    shortfall as generic mana (Trinisphere's reminder text and ruling).
+--    shortfall as generic mana (Trinisphere).
 --
--- Reductions are FOLDED one at a time, in the LIST's own order, which is CR
--- 601.2f's order as the PAYER chose it: Parun.Engine.Cost.announceReductions
--- reorders them to the answer it got before this ever runs, and nothing here
--- sorts. A caller that reaches this without that seam is asking a different
--- question -- the GATE does, through Parun.Engine.Cost.totalManas, and
--- enumerates the orders itself rather than picking one.
+-- Reductions are folded one at a time, in the list's own order, which the payer
+-- chose (CR 601.2f, Parun.Engine.Cost.announceReductions); nothing here sorts.
+-- The gate, through Parun.Engine.Cost.totalManas, enumerates the orders itself
+-- rather than picking one.
 --
--- Every step's result is CANONICAL: one leading Generic symbol carrying the whole
--- generic component (omitted at zero), then the SURVIVING printed typed symbols
--- in their original order -- presentation, but it is what the next reduction in
--- the fold reads.
+-- Every step's result is canonical, which the next reduction in the fold reads:
+-- one leading Generic symbol carrying the whole generic component (omitted at
+-- zero), then the surviving printed typed symbols in their original order.
 applyAdjustments :: CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost
 applyAdjustments adjustments cost =
   let increases = CostAdjustments.increases adjustments

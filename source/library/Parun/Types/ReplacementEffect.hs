@@ -27,53 +27,31 @@ import qualified Parun.Types.TurnUpR as TurnUpR
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 
--- | CR 614.1a: a replacement effect, classified by the EVENT CLASS it intercepts
--- and the REWRITE SHAPE it applies. One arm per replaceable event class -- the
--- arm count tracks the classes the comprehensive rules define, never the card
--- pool. Rest in Peace is DATA, not a constructor; so is Fog, so is regeneration,
--- so is Hardened Scales, and so is rule 702.34a's flashback exile. The scenario
--- the first invariant forbids -- casing on a replacement's identity -- is not
--- expressible.
+-- | CR 614.1a: a replacement effect, classified by the EVENT CLASS it
+-- intercepts and the REWRITE SHAPE it applies: one arm per replaceable event
+-- class, never one per card.
 --
--- An (effect, event) pair whose arms disagree simply does not apply, so the type
--- rules out "redirect a damage event" without a validity pass.
---
--- UntapR's and DestructionR's subjects are optional: absent, each rewrite
--- names its subject in its own rule's words, which
--- Parun.Engine.Replacement.scopes reads off the board. CR 700.7 makes a card's
--- "this [something]" mean just that object, so "regenerate this
--- creature" (CR 701.19a) names no other; CR 122.1c's replacement is minted onto
--- the permanent whose counters create it, so "this permanent" is the object it
--- was minted for; and CR 702.89a's "enchanted permanent" is an attachment away
--- from the Aura the row is minted onto. Pyramids' "target land" is the printed
--- subject a DestructionR pattern carries.
+-- UntapR's and DestructionR's subjects are optional: absent, each rewrite names
+-- its subject in its own rule's words (CR 700.7, 701.19a, 122.1c, 702.89a),
+-- which Parun.Engine.Replacement.scopes reads off the board. Pyramids' "target
+-- land" is a printed one.
 --
 -- EntryR's pattern is a bare Filter: "as [this permanent] enters" is
--- Filter.IsSource (CR 614.1c). ZoneChangePattern keeps a relation field besides,
--- being scoped by OWNER (CR 400.3) where Filter.HeldBy Holder.Controller asks who
--- controls. Parun.EntryReplacementSpec's "CR 614.1c a creature entering after the
--- ability resolved enters with the additional counter" proves the floating row.
+-- Filter.IsSource (CR 614.1c). ZoneChangePattern keeps a relation field
+-- besides, being scoped by OWNER (CR 400.3). Parun.EntryReplacementSpec's "CR
+-- 614.1c a creature entering after the ability resolved enters with the
+-- additional counter" proves the floating row.
 --
--- PhaseR's rewrite is a skip (CR 614.1b), mandatory or, with CR 614.10b's action
--- after it, optional (Parun.Types.PhaseRewrite).
---
--- Nor does the pattern say "next": CR 614.10a's once-and-gone skip (Fatigue) is
--- Uses.Once on the ActiveReplacement holding it, which is what lets a permanent's
--- unbounded skip (Eon Hub) and a resolution's single-occurrence one share one
--- constructor.
+-- PhaseR's pattern does not say "next": CR 614.10a's once-and-gone skip is
+-- Uses.Once on the ActiveReplacement holding it.
 --
 -- Parametric in the EFFECT so the arms that carry effects reach them without a
--- module cycle. The other arms ignore it, so a rider on one of those is a lint's
--- job.
---
--- Parametric in the ABILITY for Parun.Types.EntryRewrite's AsCopy, whose CR
--- 707.9a exception may quote one.
---
--- Parametric in the CARD for Parun.Types.Create's reason: the token TokenR
--- appends (Parun.Types.TokenR.plus) is card data nested inside card data.
+-- module cycle; the other arms ignore it, so a rider on one of those is a
+-- lint's job. In the ABILITY for Parun.Types.EntryRewrite's AsCopy, whose CR
+-- 707.9a exception may quote one, and in the CARD for the token TokenR appends
+-- (Parun.Types.TokenR.plus).
 --
 -- The sole rules-casing site is Parun.Engine.Replacement (CR 616.1's loop).
--- Parun.Codec also cases on every constructor, but only as the JSON data boundary.
 data ReplacementEffect card ability effect
   = ZoneChangeR (ZoneChangeR.ZoneChangeR effect)
   | EntryR (EntryR.EntryR ability effect)
@@ -82,22 +60,10 @@ data ReplacementEffect card ability effect
   | CounterR CounterR.CounterR
   | TokenR (TokenR.TokenR card)
   | -- | CR 614.1e: "As [this permanent] is turned face up . . ." A separate arm
-    -- from EntryR and not a widening of it, because CR 614.1c's event class and
-    -- this one are different events -- a permanent that turns face up does not
-    -- enter, and CR 702.37e says so ("any abilities relating to the permanent
-    -- entering the battlefield don't trigger when it's turned face up").
-    --
-    -- The Filter is EntryR's, read the same way: CR 614.1e's printed wording is
-    -- always "as THIS permanent is turned face up", so every producer today is
-    -- `Filter.IsSource`. The field is a Filter rather than nothing because CR
-    -- 614.1a puts no restriction on what a replacement may look at, and
-    -- narrowing it here would be this engine's restriction rather than a rule's.
-    --
-    -- CR 708.11 is what makes the arm reachable at all: the ability belongs to a
-    -- permanent that has no abilities while it is face down, so it "is applied
-    -- while that permanent is being turned face up, not afterward" --
-    -- Parun.Engine.Event.Core.performTurnFaceUp raises the event between the status write
-    -- and the CR 708.7 record.
+    -- from EntryR, since a permanent that turns face up does not enter (CR
+    -- 702.37e). Applied while the permanent is being turned up (CR 708.11):
+    -- Parun.Engine.Event.Core.performTurnFaceUp raises the event between the
+    -- status write and the CR 708.7 record.
     TurnUpR (TurnUpR.TurnUpR ability effect)
   | -- | CR 701.3a: "As this Equipment becomes attached to a creature . . ."
     -- (Dinosaur Headdress). Its own arm because becoming attached is its own
@@ -118,32 +84,16 @@ data ReplacementEffect card ability effect
     -- the row's own source. Raised by Parun.Engine.Archenemy.setOne.
     SetInMotionR PlayerRelation.PlayerRelation
   | -- | CR 614.1a / 122.1d: "If a permanent with a stun counter on it would
-    -- become untapped, instead remove a stun counter from it." A separate arm
-    -- from every other because becoming untapped is its own event class: CR
-    -- 701.26b's action, which CR 502.3's turn-based action, an Effect.Untap and
-    -- CR 107.6's untap symbol in a cost all perform.
-    --
-    -- Its subject is optional, an unpatterned DestructionR's reason: rule
-    -- 122.1d's effect is minted onto the permanent whose counters create it, and
-    -- Bewitching Leechcraft's "this creature" is the permanent granted the
-    -- ability, so each is its own row's source; Edge of Malacol's "a creature
-    -- you control" is a printed one.
+    -- become untapped, instead remove a stun counter from it." Becoming
+    -- untapped is its own event class (CR 701.26b). The subject is optional, an
+    -- unpatterned DestructionR's reason; Edge of Malacol's "a creature you
+    -- control" is a printed one.
     UntapR (UntapR.UntapR effect)
   | -- | CR 614.1a / 120.4c: "damage that would reduce your life total to less
     -- than 1 reduces it to 1 instead" (Worship). A separate arm from DamageR
-    -- because the two intercept different event classes: CR 120.4b's damage is
-    -- already settled and dealt by the time CR 120.4c processes it "into its
-    -- results, as modified by replacement effects that interact with those
-    -- results (such as life loss or counters)". Worship's own ruling is the
-    -- observable difference -- "Worship does not prevent damage. It causes some
-    -- damage to be unable to lower your life total. So any damage rendered
-    -- useless by Worship was still dealt" -- so a lifelink source still gains
-    -- its controller every point it dealt.
-    --
-    -- The COUNTER half of that same rule already runs through CR 122.6's funnel
-    -- (Parun.Engine.Damage.applyDamage's counterResults); this is the life-loss
-    -- half of it, and the pattern's cause field is what keeps the arm off CR
-    -- 119.3's other roads.
+    -- because the damage is already dealt by the time CR 120.4c processes its
+    -- results, so a lifelink source still gains every point (Worship's ruling).
+    -- The pattern's cause field keeps the arm off CR 119.3's other roads.
     LifeLossR LifeLossR.LifeLossR
   | -- | CR 614.1a / 119.10: "if you would gain life, you gain twice that much
     -- life instead" (Boon Reflection). A separate arm from LifeLossR because CR
@@ -157,14 +107,10 @@ data ReplacementEffect card ability effect
     -- Deification's ruling has all of it dealt.
     CounterLossR CounterLossR.CounterLossR
   | -- | CR 614.11 / 121.6: "the next time you would draw a card this turn, you
-    -- gain 5 life instead" (Words of Worship). A separate arm from ZoneChangeR
-    -- because CR 121.5 parts the two: a card an effect moves from a library to a
-    -- hand without the word "draw" has not been drawn, so a row watching that
-    -- move is a different claim from one watching the draw.
-    --
-    -- Carries no "next", for PhaseR's reason: CR 614.3's used-up count is
-    -- Uses.Once on the carrier, which is what lets a one-shot shield and an
-    -- unbounded one share this constructor.
+    -- gain 5 life instead" (Words of Worship). A separate arm from ZoneChangeR:
+    -- a card moved from library to hand without the word "draw" is not drawn
+    -- (CR 121.5). Carries no "next", CR 614.3's used-up count being Uses.Once
+    -- on the carrier.
     DrawR (DrawR.DrawR effect)
   | -- | CR 121.2a / 614.1a: "if an opponent would draw two or more cards, instead
     -- you and that player each draw a card" (Alms Collector). A separate arm from
@@ -200,13 +146,10 @@ data ReplacementEffect card ability effect
   | -- | CR 701.31 / 614.1a: "if you would planeswalk, instead" (Susan Foreman).
     PlaneswalkR (PlaneswalkR.PlaneswalkR effect)
   | -- | CR 106.12b / 614.1a: "if tapped for mana, Plains produce {R} ...
-    -- instead of any other type" (Naked Singularity), and False Dawn's
-    -- "spells and abilities you control that would add colored mana". Its own
-    -- arm because producing mana is its own event class, and one no
-    -- ProposedEvent carries: CR 605.3b resolves the ability inline, so
-    -- Parun.Engine.Mana reads the rows into the mana a route offers, and
-    -- Parun.Engine.Resolve.Arms.Damage.addMana into what a resolution adds
-    -- (Parun.Engine.Replacement.manaRewrites).
+    -- instead of any other type" (Naked Singularity). Producing mana is an
+    -- event class no ProposedEvent carries: CR 605.3b resolves the ability
+    -- inline, so the rows are read through
+    -- Parun.Engine.Replacement.manaRewrites.
     ManaR ManaR.ManaR
   | PhaseR (PhaseR.PhaseR effect)
   deriving (Eq, Ord, Show)

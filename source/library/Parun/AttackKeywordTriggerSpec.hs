@@ -46,33 +46,24 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
--- CR 702.68a's frenzy, which rule 702 states as a triggered ability: "'Frenzy N'
--- means 'Whenever this creature attacks and isn't blocked, it gets +N/+0 until
--- end of turn.'" selfAttacksUnblockedSpec above proves CR 509.1h's event; this
--- group proves the keyword Parun.Engine.Keyword.frenzy mints on top of it, and
--- with it rule 702's first +N/+0 -- bushido's +N/+N with the toughness term at
--- zero, which is why every reading below is a PAIR.
+-- CR 702.68a's frenzy: the keyword Parun.Engine.Keyword.frenzy mints on top of
+-- CR 509.1h's event, which selfAttacksUnblockedSpec proves.
 --
--- Frenzy Sliver {1}{B} Creature -- Sliver 1/1 is the card, and it prints frenzy
--- as a GRANT -- "all Sliver creatures have frenzy 1" -- so the ability is minted
--- off the projection's POST-LAYER keyword count rather than off a printed
--- keyword. Venser's Sliver {5} Artifact Creature -- Sliver 3/3, a vanilla, is
--- the Sliver it lands on, and that split is what keeps the numbers apart: the
--- bonus is 1 and the attacker's power is 3, so a payload reading its source's
+-- Frenzy Sliver 1/1 prints frenzy as a GRANT ("all Sliver creatures have frenzy
+-- 1"), so the ability is minted off the projection's POST-LAYER keyword count.
+-- It lands on Venser's Sliver 3/3, a vanilla: a payload reading its source's
 -- own power would say 6 where the rule says 4, and one reading the granting
 -- permanent's would say 4/2.
 --
--- THREE SEATS. Rule 702.68a names no defending player, so what the third seat
--- buys here is narrower than afflictSpec's: at two players "the player attacked"
--- and "the attacker's opponent" collapse, and a bonus wrongly scoped to the seat
--- count rather than to the attack would read the same either way.
+-- THREE SEATS: at two players a bonus wrongly scoped to the seat count rather
+-- than to the attack would read the same.
 --
--- Giant Spider 2/4 is the blocker, so the BLOCKED leg carries an observable of
--- its own rather than only an absence: 3 damage leaves it alive where the 4 a
--- wrongly fired frenzy would deal kills it.
+-- Giant Spider 2/4 is the blocker, so the BLOCKED leg has an observable of its
+-- own: 3 damage leaves it alive where the 4 a wrongly fired frenzy would deal
+-- kills it.
 --
--- Readings of power and toughness are taken at the COMBAT DAMAGE step, after the
--- trigger has resolved in the declare blockers step and before damage is dealt.
+-- Power and toughness are read at the COMBAT DAMAGE step, after the trigger has
+-- resolved and before damage is dealt.
 frenzySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 frenzySpec s registry =
   let board mine theirs = do
@@ -235,21 +226,17 @@ exaltedSpec s registry =
           Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
           Spec.assertEqWith s "each watching CR 506.5, filtered on the attacker's controller" (fmap TriggeredAbility.condition abilities) [expected, expected]
 
--- CR 702.134a's mentor, which rule 702 states as a triggered ability
--- and the FIRST whose ability TARGETS -- so this is the group that runs a
+-- CR 702.134a's mentor, whose ability TARGETS, so this group runs a
 -- keyword-minted TargetSlot through CR 601.2c's choosing, and with it
--- Filter.Measures' OfSource operand, whose bound is the source's own power rather
--- than a literal.
+-- Filter.Measures' OfSource operand, whose bound is the source's own power.
 --
--- Blade Instructor {2}{W} Creature -- Human Soldier 3/1 is the card: mentor and
--- nothing else, so every number below is the keyword's. Its fellow attackers are
--- the pool's vanillas, picked so no two readings land on the same pair -- a
--- mentored Goblin Piker is 3/2, which is neither its printed 2/1 nor the
--- Instructor's 3/1, and a mentored Icehide Golem is 3/3, which is neither.
+-- Blade Instructor 3/1 has mentor and nothing else. Its fellow attackers are
+-- vanillas picked so no two readings coincide: a mentored Goblin Piker is 3/2,
+-- neither its printed 2/1 nor the Instructor's 3/1, and a mentored Icehide
+-- Golem is 3/3.
 --
 -- Every reading is taken at the COMBAT DAMAGE step, after the trigger has
--- resolved in the declare attackers step and before damage is dealt, so the
--- counter is read directly rather than through what survives combat.
+-- resolved and before damage is dealt.
 mentorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mentorSpec s registry =
   let board mine theirs = do
@@ -331,31 +318,22 @@ mentorSpec s registry =
             [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue), TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]
           Spec.assertEqWith s "each with rule 702.134a's one slot" (Foldable.concatMap slotsOf abilities) [expectedSlot, expectedSlot]
 
--- CR 702.134c, the OTHER half of rule 702.134: not mentor's own attack trigger but
--- an ability that watches a mentor ability RESOLVE. "An ability that triggers
--- whenever a creature mentors another creature triggers whenever a mentor ability
--- whose source is the first creature and whose target is the second creature
--- resolves", which is TriggerCondition.AttachedCreatureMentors read off
+-- CR 702.134c, not mentor's own attack trigger but an ability that watches a
+-- mentor ability RESOLVE: TriggerCondition.AttachedCreatureMentors, read off
 -- GameEvent.Mentored.
 --
--- Aegis of the Legion {R}{W} Artifact -- Equipment is the card and the only printing
--- that reads rule 702.134c: "Equipped creature gets +1/+1 and has mentor. Whenever
--- equipped creature mentors a creature, put a shield counter on that creature. Equip
--- {3}". Every case below equips it by fixture (CR 301.5a's attachment as a state,
--- not the ability that makes it), so what is under test is the trigger rather than
--- CR 702.6a's equip.
+-- Aegis of the Legion: "Equipped creature gets +1/+1 and has mentor. Whenever
+-- equipped creature mentors a creature, put a shield counter on that creature."
+-- Every case below equips it by fixture, so what is under test is the trigger
+-- rather than CR 702.6a's equip.
 --
--- Hill Giant 3/3 wears it, which makes it a 4/4 with mentor -- so no number here is
--- printed on any card in the board: the mentor's 4 is the Equipment's bonus, the
--- mentored Goblin Piker's 3/2 is its printed 2/1 plus rule 702.134a's counter, and 4
--- is not 3 is not 2. The Aegis itself is a fourth reading again, holding no counters
--- at all.
+-- Hill Giant 3/3 wears it, a 4/4 with mentor; the mentored Goblin Piker is 3/2,
+-- so no two numbers on the board coincide.
 --
 -- What separates "a creature MENTORED another" from "a creature WITH MENTOR
 -- attacked" is the pair of declarations: the Giant attacking beside the Piker
--- mentors it, and the Giant attacking ALONE triggers rule 702.134a all the same and
--- mentors nothing, rule 702.134a's target having to be an attacking creature. The
--- two boards are the same board; only the attackers differ.
+-- mentors it, and the Giant attacking ALONE mentors nothing. Only the attackers
+-- differ.
 mentorsTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mentorsTriggerSpec s registry =
   let board mine = do
@@ -454,18 +432,16 @@ mentorsTriggerSpec s registry =
                 (Map.empty, Map.empty, Map.empty)
             _ -> Spec.assertFailure s "fixture should give alice an Instructor, a Piker, a Golem and an Aegis"
 
--- CR 702.149a's training, which rule 702 states as a triggered
--- ability -- and the first whose trigger CONDITION reads the rest of the
+-- CR 702.149a's training, whose trigger CONDITION reads the rest of the
 -- declaration, through a power comparison against the source power
 -- AttackCompany.WithAnother supplies.
 --
--- Apprentice Sharpshooter {2}{G} Creature -- Human Archer 1/4 is the card: reach
--- and training, and reach touches nothing here, so every number below is the
--- keyword's. Its 1 power is what the companions are measured against -- Goblin
--- Piker's 2 clears it, a second Sharpshooter's 1 does not.
+-- Apprentice Sharpshooter 1/4 has training, and its reach touches nothing here.
+-- Its 1 power is what the companions are measured against: Goblin Piker's 2
+-- clears it, a second Sharpshooter's 1 does not.
 --
 -- Readings are taken at the DECLARE BLOCKERS step, one step after the trigger
--- resolves, so the counter is read before combat damage can move anything.
+-- resolves, so the counter is read before combat damage.
 trainingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 trainingSpec s _ =
   Spec.describe s "Training" $ do
@@ -488,16 +464,11 @@ trainingSpec s _ =
         (fmap TriggeredAbility.condition abilities)
         [expected, expected]
 
--- CR 702.39a's provoke, which rule 702 states as a triggered
--- ability and the FIRST whose payload creates a CR 509.1c blocking REQUIREMENT
--- -- so this is the group that runs a resolution-created requirement through the
--- declare blockers step, and with it Filter.ControlledByRole Defending.
+-- CR 702.39a's provoke, whose payload creates a CR 509.1c blocking REQUIREMENT,
+-- on Goblin Grappler 1/1, which has nothing else.
 --
--- Goblin Grappler {R} Creature -- Goblin 1/1 is the card: provoke and nothing
--- else, so every reading below is the keyword's. Its victims are the pool's
--- vanillas.
---
--- The gameplay cases are scenarios (cr-702-39a-*, cr-508-5-*); the mint stays here.
+-- The gameplay cases are scenarios (cr-702-39a-*, cr-508-5-*); the mint stays
+-- here.
 provokeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 provokeSpec s _ =
   Spec.describe s "Provoke" $ do

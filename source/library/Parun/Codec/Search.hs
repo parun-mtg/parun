@@ -31,18 +31,18 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination.Type
 import qualified Parun.Types.Zone as Zone.Type
 
--- | A bare object keyed by the record's field names. Naming them is the point:
--- 'Search.searcher' and 'Search.owner' are both a PlayerRef, so a positional
--- payload let a card file swap who looks with whose zones are looked at.
+-- | A bare object keyed by the record's field names, because 'Search.searcher'
+-- and 'Search.owner' are both a PlayerRef, which a positional payload would
+-- let a card file swap.
 --
 -- Unprinted: a random @selection@ beside @descriptions@, @differentIn@,
 -- @exactly@ or @outsideTheGame@, and a @total@ beside a random @selection@,
 -- @exactly@, @outsideTheGame@, @descriptions@ or @differentIn@, or without
 -- @upTo@, a @sharing@ beside any of those or a @total@, or without @upTo@, and
--- a @destination@ beneath the top (Long-Term Plans' "third from the top") for
--- any quantity but one card. All four are refused, and Parun.Codec.SearchSpec's
--- "rejects a random find beside", "rejects a total beside", "rejects a sharing
--- beside" and "rejects a depth beside" cases prove it.
+-- a @destination@ beneath the top for any quantity but one card. All four are
+-- refused, and Parun.Codec.SearchSpec's "rejects a random find beside",
+-- "rejects a total beside", "rejects a sharing beside" and "rejects a depth
+-- beside" cases prove it.
 codec :: Codec.Codec Search.Search
 codec =
   Fields.objectWith (randomFindIsPrinted Monad.>=> totalIsPrinted Monad.>=> sharingIsPrinted Monad.>=> depthIsPrinted) $

@@ -296,11 +296,9 @@ encode p answer = case p of
 -- The inverse of 'encode'. Nothing when the logged response does not match the
 -- prompt the engine is actually asking (a stale or foreign transcript).
 --
--- The non-matching branches are a wildcard rather than written out. Writing
--- every (Prompt, Response) pair explicitly is quadratic in the number of
--- prompt constructors, and the exhaustiveness that protects us is on Prompt --
--- the GADT that refines r -- which is still total. A new Response constructor
--- correctly decodes to Nothing.
+-- The non-matching branches are a wildcard, since writing every (Prompt,
+-- Response) pair is quadratic. Exhaustiveness on Prompt still protects us, and
+-- a new Response constructor correctly decodes to Nothing.
 decode :: Prompt.Prompt r -> Response.Response -> Maybe r
 decode p response = case p of
   Prompt.Shuffle _ -> case response of
@@ -888,16 +886,14 @@ decode p response = case p of
     Response.ArrangedGraveyardCards arrangement -> Just arrangement
     _ -> Nothing
 
--- The answer used when the transcript is exhausted or does not match. Keeping
--- this total is what lets 'replay' avoid a partial escape: an over-short log
--- degrades into a deterministic default rather than crashing.
+-- The answer used when the transcript is exhausted or does not match. Total, so
+-- an over-short log degrades into a deterministic default rather than crashing.
 --
--- Every arm below is a legal answer but one, and most are the LEAST EVENTFUL
--- one -- but "least eventful" is a statement about the choice, never a promise
--- that the game plays out the same. 'replay' therefore reports the first prompt
--- that reached this function (Parun.Types.Desync); a caller that ignores the
--- report is reading a different game's final state. Each arm below notes only
--- why its answer is legal, and ChooseCardName says why it deliberately is not.
+-- Every arm below is a legal answer but ChooseCardName's, and most are the
+-- LEAST EVENTFUL one, which never promises that the game plays out the same:
+-- 'replay' reports the first prompt that reached this function
+-- (Parun.Types.Desync), and a caller that ignores the report is reading a
+-- different game's final state.
 defaultAnswer :: Prompt.Prompt r -> r
 defaultAnswer p = case p of
   Prompt.Shuffle ids -> ids
@@ -1004,14 +1000,10 @@ defaultAnswer p = case p of
   Prompt.ChooseDefender _ _ candidates -> NonEmpty.head candidates
   -- The cost is still short, so CR 118.3c's refusal would fail the payment and
   -- reverse whatever proposed it: taking a source is the only answer that can
-  -- still pay. WHICH source is the head because a Prompt.ChooseManaSource
-  -- carries object ids, a Decider and the cost but no board, so this cannot
+  -- still pay. The head, because the prompt carries no board, so this cannot
   -- tell a source that makes a colour the cost still wants from one that does
-  -- not. A cost like {G}{U} answered this way taps every source
-  -- sorted ahead of the wanted colour on the way to it: legal, and wasteful in
-  -- exactly the way "least eventful" above does not promise against.
-  -- Parun.ManaSpec's nine-land case pins both halves -- the taps are these
-  -- answers, and an answerer that can see the board taps two.
+  -- not. A cost like {G}{U} taps every source sorted ahead of the wanted
+  -- colour: legal, but wasteful. Parun.ManaSpec's nine-land case pins it.
   Prompt.ChooseManaSource _ _ _ candidates _ -> Just (NonEmpty.head candidates)
   -- The cost is already covered, so floating more is the eventful answer and
   -- closing the window is the quiet one.
@@ -1306,15 +1298,12 @@ defaultAnswer p = case p of
   -- wrong answer.
   Prompt.ChooseManaType _ _ _ candidates -> NonEmpty.head candidates
   Prompt.ChooseCardType _ _ _ candidates -> NonEmpty.head candidates
-  -- THE ONE ILLEGAL ANSWER, deliberately. CR 201.4 offers every card in the
-  -- Oracle card reference and no card is called "", so this names nothing -- and
-  -- CR 201.2a is why naming nothing is harmless: an object with no name doesn't
-  -- have the same name as any other object, so the prompt's asker prohibits
-  -- nothing. Every arm reaching here is already a reported desync (the
-  -- transcript ran out or did not match), and conjuring a REAL card's name would
-  -- silently prohibit that card in the replay instead. Which is why this is the
-  -- one answerer Parun.Interpreter.policingCardNames must not wrap: that wrapper
-  -- asks again until rule 201.4 is satisfied, and this answer never satisfies it.
+  -- THE ONE ILLEGAL ANSWER, deliberately. No card is called "", so this names
+  -- nothing (CR 201.4), and an object with no name has the same name as nothing
+  -- (CR 201.2a), so the prompt's asker prohibits nothing. A REAL card's name
+  -- would silently prohibit that card in a replay already reported as desynced.
+  -- Parun.Interpreter.policingCardNames must not wrap this answerer: it asks
+  -- again until rule 201.4 is satisfied, and this answer never satisfies it.
   Prompt.ChooseCardName {} -> CardName.MkCardName Text.empty
   -- Either answer is a guess; Holds is the first.
   Prompt.ChooseGuess {} -> GuessAnswer.Holds
@@ -1420,14 +1409,11 @@ defaultAnswer p = case p of
   -- candidate was pre-filtered by the engine, so the head is a legal answer. A
   -- deterministic fallback, not a recommendation.
   Prompt.ChoosePermanent _ _ _ candidates _ _ -> NonEmpty.head candidates
-  -- CR 702.122a: for a tap, every candidate, the arm above's maximal subset.
-  -- Legal whenever the cost is payable at all, save for a board where some
-  -- candidate has NEGATIVE power and dragging it in drops the total back under
-  -- the threshold -- in which case the payment goes Unpaid, which `Cost.pay`
-  -- turns into a complete no-op rather than an illegal state. For a sacrifice
-  -- (CR 701.21a) none: the payment goes Unpaid rather than sacrificing every
-  -- candidate, the source included. A deterministic fallback, not a
-  -- recommendation.
+  -- CR 702.122a: for a tap, every candidate. Legal whenever the cost is
+  -- payable, save where a candidate with NEGATIVE power drags the total back
+  -- under the threshold; the payment then goes Unpaid, which `Cost.pay` turns
+  -- into a complete no-op. For a sacrifice (CR 701.21a) none: the payment goes
+  -- Unpaid rather than sacrificing every candidate, the source included.
   Prompt.ChooseForTotalPower _ _ _ act candidates _ -> case act of
     TotalPowerAct.Tap -> Set.fromList (fmap fst candidates)
     TotalPowerAct.Sacrifice -> Set.empty
@@ -1601,17 +1587,14 @@ record answer gs game =
 -- every decision is a suspension, feeding back the same answers reproduces the
 -- same final state.
 --
--- Mirrors 'record', but yields the outcome alongside the first point at which
--- the transcript stopped answering (Nothing when it answered every prompt
--- exactly). The report is a RETURN VALUE because 'defaultAnswer' is total: a
--- transcript that has drifted out of step still produces a final state, just
--- not the recorded game's, and for Prompt.Concede that silently decides who
--- wins.
+-- Yields the outcome alongside the first point at which the transcript stopped
+-- answering (Nothing when it answered every prompt exactly). The report matters
+-- because 'defaultAnswer' is total: a drifted transcript still produces a final
+-- state, just not the recorded game's.
 --
--- The desync is not itself an error and does not stop the run. Positional
--- replay cannot tell a prompt the engine gained from one it lost, so there is
--- no resync that is right in both directions; consuming nothing on a mismatch
--- is the conservative half of that.
+-- The desync does not stop the run. Positional replay cannot tell a prompt the
+-- engine gained from one it lost, so no resync is right in both directions;
+-- consuming nothing on a mismatch is the conservative half.
 replay :: [Response.Response] -> GameState.GameState -> Game.Game a -> ((a, GameState.GameState), Maybe Desync.Desync)
 replay responses gs game =
   let step :: Prompt.Prompt r -> State.State (Natural.Type.Natural, [Response.Response], Maybe Desync.Desync) r

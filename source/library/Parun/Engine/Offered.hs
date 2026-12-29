@@ -24,14 +24,12 @@ import qualified Parun.Types.ShortcutPass as ShortcutPass
 import qualified Parun.Types.ShortcutRepeat as ShortcutRepeat
 import qualified Parun.Types.XDecision as XDecision
 
--- | Whether an answer names only what its prompt offers, for a prompt that
--- offers a list, and stays within its bounds, for one that offers a range. One
--- outside is no choice the player was given: the engine reads it with a
--- fallback of its own.
+-- | Whether an answer names only what its prompt offers, or stays within its
+-- bounds. One outside is no choice the player was given: the engine reads it
+-- with a fallback of its own.
 --
--- Total over the prompts, so a new one is an arm here. An arm answering True
--- outright is a prompt whose every answer is on offer, or whose answer the
--- engine judges whole; the groups below say which.
+-- An arm answering True outright is a prompt whose every answer is on offer, or
+-- whose answer the engine judges whole; the groups below say which.
 withinOffer :: Prompt.Prompt r -> r -> Bool
 withinOffer prompt chosen = case prompt of
   Prompt.RandomCard names -> Foldable.elem chosen names

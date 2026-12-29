@@ -126,26 +126,12 @@ renownSpec s registry =
           Spec.assertEqWith s "renown 2 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Renown 2) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Renown 2)) [Keyword.renown 2, Keyword.renown 2])
           Spec.assertEqWith s "and renown 6 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Renown 6) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Renown 6)) [Keyword.renown 6])
 
--- CR 701.37b's designation watched from outside the monstrosity action that sets
--- it: "monstrous is a designation ... that the monstrosity action and OTHER SPELLS
--- AND ABILITIES can identify", read through
--- TriggerCondition.PermanentBecomesDesignated -- the same condition Valeron
--- Wardens uses for renowned, with the other designation as its payload.
---
--- Arbor Colossus {2}{G}{G}{G} Creature -- Giant 6/6, "Reach. {3}{G}{G}{G}:
--- Monstrosity 3. When this creature becomes monstrous, destroy target creature
--- with flying an opponent controls."
+-- CR 701.37b's designation watched through
+-- TriggerCondition.PermanentBecomesDesignated.
 --
 -- bob holds Bird Maiden 1/2 flying and Goblin Piker 2/1: the Piker is the
--- falsifier for a target slot that dropped "with flying", and both are his, so no
--- assertion here turns on the seat.
---
--- TWELVE Forests, not six: the second-monstrosity case has to be able to PAY for
--- its activation, or it would prove nothing but an unpayable cost.
---
--- The DESIGNATION is what the last case turns on. Valeron Wardens watches the same
--- condition with Renowned, so a matcher that compared only the event's SHAPE would
--- draw alice a card when her Colossus became monstrous.
+-- falsifier for a target slot that dropped "with flying", and both are his, so
+-- no assertion here turns on the seat.
 arborColossusSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 arborColossusSpec s registry =
   let monstrousness oid gs = fmap (Set.member Designation.Monstrous . Object.designations) (Game.lookupObject oid gs)
@@ -198,16 +184,10 @@ arborColossusSpec s registry =
               Spec.assertBool s (not (S.onBattlefield maiden after)) "the targeted flier was destroyed"
               Spec.assertBool s (S.onBattlefield piker after) "and the ground creature was not"
 
--- CR 701.37c: "other abilities of that permanent may also refer to X", and the
--- value of X in them "is equal to the value of X as that permanent became
--- monstrous". Arbor Colossus above is the same rule with a printed N; this is the
--- rule with an X the activation announced (CR 601.2b).
---
--- Hydra Broodmaster {4}{G}{G} 7/7 -- "{X}{X}{G}: Monstrosity X" and "When this
--- creature becomes monstrous, create X X/X green Hydra creature tokens" -- reads
--- the X back TWICE, for the token count and for the tokens' own box:
--- data/scenarios/counter-keyword-trigger/cr-701-37c-monstrosity-2-makes-two-2-2-hydras.json.
--- Kept here is the second activation, whose recorded X no card reads back.
+-- CR 701.37c's X, announced by the activation (CR 601.2b). Hydra Broodmaster
+-- reading it back is
+-- data/scenarios/counter-keyword-trigger/cr-701-37c-monstrosity-2-makes-two-2-2-hydras.json;
+-- kept here is the second activation, whose recorded X no card reads back.
 hydraBroodmasterSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hydraBroodmasterSpec s registry =
   let hydraToken = CardName.MkCardName (Text.pack "Hydra Token")
@@ -261,18 +241,8 @@ hydraBroodmasterSpec s registry =
                 Spec.assertEqWith s "still two +1/+1 counters, not five" (plusOnes broodmaster twice) 2
                 Spec.assertEqWith s "and the recorded X is unchanged" (recordedX broodmaster twice) (Just 2)
 
--- CR 702.63 vanishing, which rule 702 states as triggered
--- abilities -- and the first whose rule text spans BOTH mints, since rule
--- 702.63a's three abilities are one CR 614.1c entry replacement
--- (Keyword.mintedReplacementsFor, riot's position) and two triggers.
---
--- Waning Wurm {3}{B} Creature -- Zombie Wurm 7/6 is the card, and it is nothing
--- but the keyword: no second ability can put a counter on it, take one off, or
--- keep it alive, so every number below is vanishing's own.
---
--- Vanishing 2 rather than a larger printing (Calciderm's 4) because two is the
--- smallest N that tells the two triggers apart: the first upkeep must remove one
--- and NOT sacrifice, the second must do both.
+-- CR 702.63 vanishing, whose three abilities span BOTH mints: one CR 614.1c
+-- entry replacement (Keyword.mintedReplacementsFor) and two triggers.
 vanishingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 vanishingSpec s _ =
   Spec.describe s "Vanishing" $ do
@@ -323,16 +293,13 @@ numberlessVanishingSpec s _ =
         (Keyword.mintedReplacementsFor (Keyword.Type.Vanishing Nothing) 2)
         []
 
--- CR 702.32 fading, vanishing's neighbour and the reason the two are separate
--- keywords rather than one with a counter kind on it. Rule 702.32a states TWO
--- abilities where rule 702.63a states three, and it hangs the sacrifice on an
--- upkeep where no counter can come off rather than on the removal of the last
--- one -- so a fading N permanent sees N+1 of its controller's upkeeps and a
--- vanishing N permanent sees N.
+-- CR 702.32 fading, not vanishing with another counter kind: rule 702.32a hangs
+-- the sacrifice on an upkeep where no counter can come off rather than on the
+-- removal of the last one, so a fading N permanent sees N+1 of its controller's
+-- upkeeps and a vanishing N permanent sees N.
 --
--- The gameplay cases (Skyshroud Ridgeback, Blastoderm) are scenarios in
--- data/scenarios/counter-keyword-trigger; kept here is the mint, a unit call on
--- Parun.Engine.Keyword that no check kind reads.
+-- The gameplay cases are scenarios in data/scenarios/counter-keyword-trigger;
+-- kept here is the mint, which no check kind reads.
 fadingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fadingSpec s _ =
   Spec.describe s "Fading" $ do
@@ -373,21 +340,14 @@ isPayResponse response = case response of
   Response.ChoseToPay _ -> True
   _ -> False
 
--- CR 702.24 cumulative upkeep, the first keyword whose CR 118.12 payment is not
--- the cost the card prints: rule 702.24a's "you may pay [cost] for each age
--- counter on it" multiplies the printed cost by a pile that grows an upkeep at a
--- time, which is what Parun.Types.PayGate.perEach carries.
+-- CR 702.24 cumulative upkeep, whose CR 118.12 payment multiplies the printed
+-- cost by the age counters (Parun.Types.PayGate.perEach).
 --
--- Revered Unicorn {1}{W} Creature -- Unicorn 2/3, "Cumulative upkeep {1}" and
--- "When this creature leaves the battlefield, you gain life equal to the number
--- of age counters on it". The second ability is why this printing and not a
--- keyword-only one: it reads the pile from OUTSIDE the keyword, so a life total
--- witnesses the count without asking Object.counters, and CR 608.2h answers it --
--- the Unicorn is in a graveyard by the time that trigger resolves.
+-- Revered Unicorn's "you gain life equal to the number of age counters on it"
+-- reads the pile from OUTSIDE the keyword, so a life total witnesses the count.
 --
--- SEEDED with two age counters against a board that has had none, modularSpec's
--- device: with an unseeded pile every number below would equal the number of
--- upkeeps run, and an engine reading the wrong one would still be green.
+-- SEEDED with two age counters against a board that has had none, so that the
+-- pile and the number of upkeeps run are different numbers.
 cumulativeUpkeepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cumulativeUpkeepSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
@@ -459,16 +419,13 @@ cumulativeUpkeepSpec s registry =
           Spec.assertEqWith s "CR 702.24a no Forest was spent" (S.tappedCount S.alice first) 0
           Spec.assertBool s (not (S.onBattlefield oid first)) "and the Unicorn went anyway"
           Spec.assertEqWith s "gaining three life, the pile after this upkeep's counter" (S.lifeOf S.alice first) (Just 23)
-        -- CR 603.4's re-check, which is rule 702.24a's own "if this permanent is
-        -- on the battlefield": bob murders the Unicorn with the upkeep trigger
-        -- already on the stack, so the ability resolves with its permanent gone
-        -- and does nothing at all.
+        -- CR 603.4's re-check, rule 702.24a's own "if this permanent is on the
+        -- battlefield": bob murders the Unicorn with the upkeep trigger already
+        -- on the stack, so the ability does nothing.
         --
-        -- The mana is what witnesses it. CR 113.7a sends the departed source
-        -- through last known information (Parun.Engine.Projection.viewWithLastKnown),
-        -- so an engine that skipped rule 702.24a's "if" would still find the two
-        -- age counters the Unicorn died on, offer {2} against five untapped
-        -- Forests, and take them -- for an ability rule 603.4 says does nothing.
+        -- The mana witnesses it: an engine that skipped the "if" would still
+        -- find two age counters through last known information (CR 113.7a) and
+        -- take {2} from five untapped Forests.
         Spec.it s "CR 603.4 a Unicorn murdered in response is never offered the cost" $ do
           (_, gs0) <- boardOf
           swamp <- S.printingOf s registry "Swamp"
@@ -497,29 +454,17 @@ cumulativeUpkeepSpec s registry =
             (fmap (Keyword.mintedTriggerBy (Keyword.Type.CumulativeUpkeep (cost 1))) [Keyword.cumulativeUpkeep (cost 1), Keyword.cumulativeUpkeep (cost 1)])
           Spec.assertBool s (Keyword.cumulativeUpkeep (cost 1) /= Keyword.cumulativeUpkeep (cost 2)) "and the cost reaches the minted ability"
 
--- CR 702.43 modular, whose rule text also spans BOTH of
--- Parun.Engine.Keyword's mints -- one CR 614.1c entry replacement and one death
--- trigger. What is new is the trigger's PAYLOAD: rule 702.43a
--- counts "each +1/+1 counter on this permanent" at a moment when the permanent
--- is in a graveyard, so the number comes from CR 608.2h last known information.
--- Parun.ZoneTriggerSpec's counterLookBackSpec proves the same record answering
--- an intervening "if"; this is the first read of it at RESOLUTION.
+-- CR 702.43 modular, which also spans BOTH of Parun.Engine.Keyword's mints: one
+-- CR 614.1c entry replacement and one death trigger, whose payload counts the
+-- counters on a permanent already in a graveyard, CR 608.2h's last known
+-- information.
 --
--- Printings at distinct N, so no number below can be read two ways:
+-- The dying Hybrid is SEEDED to three counters against its printed modular 2:
+-- an implementation reading the keyword's N moves 2, and one reading a literal
+-- moves 1.
 --
---   * Arcbound Hybrid {4} Artifact Creature -- Beast 0/0, haste and modular 2.
---   * Arcbound Worker {1} Artifact Creature -- Construct 0/0, modular 1.
---   * Arcbound Overseer {8} Artifact Creature -- Golem 0/0, modular 6, for the
---     family case at the end.
---
--- The dying Hybrid is SEEDED to three counters against its printed modular 2,
--- which is the discriminator that matters: an implementation reading the
--- keyword's N instead of the counters on the permanent moves 2, and one reading a
--- literal moves 1. Only counting the pile moves 3.
---
--- Murder does the killing, counterLookBackSpec's reason: a 0/0 body plus counters
--- makes lethal damage a different number per leg, and CR 701.8a's destroy does
--- not care.
+-- Murder does the killing: a 0/0 body plus counters makes lethal damage a
+-- different number per leg.
 modularSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 modularSpec s registry =
   let plusOnes = S.counterOf CounterKind.PlusOnePlusOne
@@ -613,14 +558,12 @@ modularSpec s registry =
             settled = snd (Engine.runGamePure S.identityAnswer began Engine.settleForPriority)
          in snd (Engine.runGamePure S.identityAnswer settled Engine.priorityLoop)
       -- The board Arcbound Overseer's "each creature you control with modular"
-      -- reads: four creatures over that filter's three conjuncts. The Overseer
-      -- itself (modular 6); alice's Worker (modular 1, the discriminator); an
-      -- Icehide Golem alice controls, an artifact creature of the Overseer's own
-      -- subtype differing from it in nothing the filter reads but the modular;
-      -- and a Worker BOB controls. PLACED rather than cast, so rule 702.43a's
-      -- entry replacement never runs and every pile below is this fixture's;
-      -- each carries a distinct seeded pile, so a printed 0/0 survives CR 704.5f
-      -- and no two numbers can be read for one another.
+      -- reads. The Overseer itself (modular 6); alice's Worker (modular 1, the
+      -- discriminator); an Icehide Golem alice controls, without modular; and a
+      -- Worker BOB controls. PLACED rather than cast, so rule 702.43a's entry
+      -- replacement never runs, and each carries a distinct seeded pile, so a
+      -- printed 0/0 survives CR 704.5f and no two numbers can be read for one
+      -- another.
       familyBoard = do
         swamp <- S.printingOf s registry "Swamp"
         overseer <- S.printingOf s registry "Arcbound Overseer"
@@ -716,17 +659,13 @@ modularSpec s registry =
             (Keyword.mintedReplacementsFor (Keyword.Type.Modular (Just 2)) 2)
             (replicate 2 (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.WithCounters (WithCounters.one CounterKind.PlusOnePlusOne (Quantity.Type.Literal 2))))))
 
--- CR 702.25a's flanking, which rule 702 states as a triggered
--- ability, and with it CR 509.3d -- "becomes blocked by a creature", the one
--- block-trigger form that fires once per BLOCKER and names it.
+-- CR 702.25a's flanking, and with it CR 509.3d's "becomes blocked by a
+-- creature", the one block-trigger form that fires once per BLOCKER and names
+-- it. Benalish Cavalry has flanking and nothing else.
 --
--- Benalish Cavalry {1}{W} Creature -- Human Knight 2/2 is the card: flanking and
--- nothing else, so every number below is the keyword's. Its blockers are drawn
--- from the pool's vanilla creatures for the same reason.
---
--- Every reading is taken at the COMBAT DAMAGE step, before damage is dealt (CR
--- 509.2a puts these triggers on the stack in the declare blockers step), so the
--- -1/-1 is read directly rather than through what survives combat.
+-- `atDamage` reads at the COMBAT DAMAGE step, before damage is dealt (CR 509.2a
+-- puts these triggers on the stack in the declare blockers step), so the -1/-1
+-- is read directly.
 flankingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 flankingSpec s registry =
   let board mine theirs = do
@@ -778,22 +717,13 @@ flankingSpec s registry =
           Spec.assertEqWith s "two abilities" (Foldable.length abilities) 2
           Spec.assertEqWith s "each watching CR 509.3d, filtered on the blocker's own flanking" (fmap TriggeredAbility.condition abilities) [expected, expected]
 
--- CR 702.45a: "'Bushido N' means 'Whenever this creature blocks or becomes
--- blocked, it gets +N/+N until end of turn.'" Rule 702 states it as a triggered
--- ability, as it does CR 702.70a, CR 702.86a, CR
--- 702.91a and CR 702.108a, and it is the only one that names TWO events: "blocks" is
--- CR 509.3a and "becomes blocked" is CR 509.3c, so Parun.Engine.Keyword.bushido
--- mints two abilities and the two cases below fire one each.
+-- CR 702.45a names TWO events, "blocks" (CR 509.3a) and "becomes blocked" (CR
+-- 509.3c), so Parun.Engine.Keyword.bushido mints two abilities and the two
+-- board cases below fire one each.
 --
--- Inner-Chamber Guard, {1}{W} Creature -- Human Samurai 0/2 with bushido 2 and
--- nothing else. Chosen for its numbers: 0/2 becoming 2/4 is unmistakable, an
--- asymmetric base means no reading of the rule lands on the same pair, and
--- bushido 2 rather than 1 keeps +N/+N apart from a hardcoded +1/+1. Goblin Piker
--- 2/1 is the other side, and the two flip TOGETHER on the pump: at 2/4 the Guard
--- kills the Piker and lives, at 0/2 it kills nothing and dies. Those two survival
--- assertions are regression fences rather than proofs -- every mutation tried
--- against this group tripped the power/toughness assertion above them first --
--- and what they fence is the TIMING: a pump that landed after CR 510's damage
+-- Inner-Chamber Guard, 0/2 with bushido 2: an asymmetric base, and a 2 that
+-- keeps +N/+N apart from a hardcoded +1/+1. The survival assertions are
+-- regression fences for the TIMING: a pump that landed after CR 510's damage
 -- would leave both creatures where an unpumped Guard does.
 bushidoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 bushidoSpec s registry =
@@ -841,20 +771,7 @@ bushidoSpec s registry =
           Spec.assertEqWith s "bushido 2 held once is its two halves" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido (KeywordCount.Fixed 2)) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Bushido (KeywordCount.Fixed 2))) (Keyword.bushido (KeywordCount.Fixed 2)))
           Spec.assertEqWith s "and held twice is four abilities" (Foldable.length (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Bushido (KeywordCount.Fixed 2)) 2))) 4
 
--- CR 702.130a: "'Afflict N' means 'Whenever this creature becomes blocked,
--- defending player loses N life.'" Rule 702 states it as a triggered ability,
--- and it is the first to put CR 509.3c's event and CR
--- 508.5's defending player in one sentence.
---
--- Khenra Eternal {1}{B} Creature -- Zombie Jackal Warrior 2/2 with afflict 1 and
--- nothing else printed on it, so every number below is the keyword's.
---
--- THREE SEATS, for annihilatorSpec's reason: at two players "the defending
--- player" and "the attacker's one opponent" are the same seat.
---
--- Afflict 1 is the only N a card in this pool puts on a board, so no case below
--- can tell the keyword's N from a hardcoded 1. The mint inequality in the last
--- case is what does, and it is there for that and no other reason.
+-- CR 702.130a's afflict: CR 509.3c's event with CR 508.5's defending player.
 afflictSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 afflictSpec s _ =
   Spec.describe s "Afflict" $ do
@@ -865,34 +782,18 @@ afflictSpec s _ =
     Spec.it s "CR 603.2 the defending player rides the becomes-blocked event in the reserved slot" $ do
       let bindings = Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker Filter.Type.IsSource BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing)) (GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked (ObjectId.MkObjectId 9) S.carol (Set.singleton (ObjectId.MkObjectId 10))))
       Spec.assertEqWith s "carol is bound under thatPlayer, the attacker under thatAttackingCreature, and nothing else" (Binding.targetsOf bindings) (Map.fromList [(Binding.triggerPlayer, Set.singleton (Recipient.ToPlayer S.carol)), (Binding.attackingCreature, Set.singleton (Recipient.ToObject (ObjectId.MkObjectId 9)))])
-    -- CR 702.130b: "If a creature has multiple instances of afflict, each
-    -- triggers separately." Asked of the mint rather than of a board, as
-    -- bushido's and prowess' are: no card in this pool prints afflict twice
+    -- CR 702.130b, asked of the mint: no card in this pool prints afflict twice
     -- and nothing here grants it.
     --
-    -- The inequality is the second half of the case and a separate claim: N
-    -- reaches the minted ability at all. Afflict 1 is the only N a board in
-    -- this pool can show, so nothing above would go red if the mint hardcoded
-    -- its 1.
+    -- The inequality is a separate claim, that N reaches the minted ability:
+    -- afflict 1 is the only N a board in this pool can show.
     Spec.it s "CR 702.130b each instance of afflict is its own ability, and N reaches it" $ do
       Spec.assertEqWith s "afflict 1 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Afflict 1) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Afflict 1)) [Keyword.afflict 1, Keyword.afflict 1])
       Spec.assertEqWith s "and afflict 3 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Afflict 3) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Afflict 3)) [Keyword.afflict 3])
       Spec.assertBool s (Keyword.afflict 1 /= Keyword.afflict 3) "and the two differ, so N is in the ability"
 
--- CR 702.121 melee, whose rule text is a triggered ability,
--- and the first whose payload is a number read off game state rather than a
--- literal, with Wings of the Guard ({1}{W} Creature -- Bird 1/1, flying and
--- melee, and nothing else).
---
--- THREE SEATS throughout, and here that is load-bearing rather than tidy: at two
--- players "each opponent you attacked" and "each opponent" are the same number,
--- so a bonus that ignored the combat record entirely would pass every case.
---
--- CR 802.2 is the default option (Setup.emptyGame), so both opponents defend; it
--- is the ANSWERERS here that aim every attack at one of them, which holds the
--- bonus to 0 or 1. What separates the two is CR 506.3's other attackable
--- permanents: a creature that attacked only a planeswalker attacked no opponent.
--- The split declaration, where the bonus is 2, is
+-- CR 702.121 melee, at the mint. The gameplay case, where attacking both
+-- opponents makes the bonus 2, is
 -- data/scenarios/counter-keyword-trigger/cr-702-121a-attacking-both-opponents-makes-wings-of-the-guard-3-3.json.
 meleeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 meleeSpec s _ =
@@ -903,18 +804,7 @@ meleeSpec s _ =
       Spec.assertEqWith s "melee held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Melee 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Melee) [Keyword.melee, Keyword.melee])
       Spec.assertEqWith s "and once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Melee 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Melee) [Keyword.melee])
 
--- CR 702.105 dethrone, whose CONDITION is the whole keyword -- the first minted
--- trigger narrowed by a fact about the game rather than about the declaration --
--- with Enraged Revolutionary ({2}{R} Creature -- Human Warrior 2/1, dethrone and
--- nothing else). The counter is read as power and toughness, so 2/1 is "did not
--- trigger" and 3/2 is "did".
---
--- THREE SEATS throughout, and load-bearing twice over: at two players "the player
--- with the most life" and "the defending player" coincide whenever the attacker's
--- controller is behind, and there is no second opponent to be the wrong one.
---
--- Life totals are all distinct except where a tie is the point, so no reading of
--- the rule produces the same board twice.
+-- CR 702.105 dethrone, at the mint.
 dethroneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 dethroneSpec s _ =
   Spec.describe s "Dethrone" $ do
@@ -924,23 +814,9 @@ dethroneSpec s _ =
       Spec.assertEqWith s "dethrone held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Dethrone 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Dethrone) [Keyword.dethrone, Keyword.dethrone])
       Spec.assertEqWith s "and once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Dethrone 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Dethrone) [Keyword.dethrone])
 
--- CR 702.23 rampage, whose rule text is a triggered ability,
--- and the first whose bonus multiplies a printed N by a number read off the
--- board.
---
--- Wolverine Pack {2}{G}{G} Creature -- Wolverine 2/4 is the card: rampage 2 and
--- nothing else. Its numbers are chosen so no two readings of rule 702.23a agree
--- -- an asymmetric 2/4 base, and N = 2 rather than 1, so "+N per blocker" (6/8 at
--- two blockers), "+1 per blocker beyond the first" (3/5) and the rule's own
--- reading (4/6) are three different pairs.
---
--- Horrible Hordes {3} Artifact Creature -- Spirit 2/2, rampage 1, is the second
--- producer and is what pins N: the same three blockers give it +2/+2 where the
--- Pack gets +4/+4.
---
--- Every reading but the last is taken at the COMBAT DAMAGE step, before damage is
--- dealt -- CR 509.2a puts the trigger on the stack in the declare blockers step,
--- so the bonus is already applied there.
+-- CR 702.23 rampage, on Wolverine Pack, 2/4 with rampage 2 and nothing else.
+-- `atDamage` reads at the COMBAT DAMAGE step, after the trigger CR 509.2a puts
+-- on the stack in the declare blockers step has resolved.
 rampageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rampageSpec s registry =
   let board mine theirs = do

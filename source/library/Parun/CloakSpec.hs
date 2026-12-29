@@ -2,19 +2,15 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 701.58 CLOAK -- Parun.Engine.Cloak, Effect.Cloak's arm in
--- Parun.Engine.Resolve.Effect, and CR 701.58b's procedure in
--- Parun.Engine.FaceDown.
+-- CR 701.58 cloak, and CR 701.58b's procedure in Parun.Engine.FaceDown.
 --
--- Ransom Note ({1} Artifact -- Clue, "{2}, Sacrifice this artifact: Choose one
--- -- Cloak the top card of your library; ...") is the fixture, activated on the
--- mode that cloaks.
+-- Ransom Note ("{2}, Sacrifice this artifact: Choose one -- Cloak the top card
+-- of your library; ...") is the fixture, activated on the mode that cloaks.
 --
--- THE BOARD SHAPE that makes the cases discriminating. The cloaked card is Hill
--- Giant, a 3\/3 for {3}{R}: every number rule 701.58a and rule 701.58b state --
--- the 2\/2, the ward {2}, the mana cost that buys it back -- differs from the
--- card's own, so an assertion below cannot pass on the printed values. A Goblin
--- Piker sits under it in the library, so "the TOP card" is a real claim.
+-- The cloaked card is Hill Giant, a 3\/3 for {3}{R}: every number the rules
+-- state (the 2\/2, the ward {2}, the mana cost that buys it back) differs from
+-- the card's own. A Goblin Piker sits under it in the library, so "the TOP
+-- card" is a real claim.
 module Parun.CloakSpec where
 
 import qualified Data.Foldable as Foldable

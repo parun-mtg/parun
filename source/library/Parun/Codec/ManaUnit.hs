@@ -16,19 +16,15 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ManaUnit as ManaUnit
 
--- | All nine axes, CR 106.6's three included: a restriction is a predicate over
--- the object being paid for and a rider is an effect on it, so both ride the
--- unit rather than being recoverable from the source that made it.
+-- | A CR 106.6 restriction or rider rides the unit rather than being recoverable
+-- from the source that made it.
 --
--- Every key REQUIRED, unlike Parun.Codec.ManaAddition's. This is game state
--- rather than card data, written and read back by the replay transcript, so a
--- defaulted key would let a dropped field round trip silently. The five
--- exceptions are `moreRestrictions`, `sourceLastExiled`, `spendTrigger`,
--- `producer` and `undecided`, empty on all but Cultivator Drone's under Piracy, Ice Cauldron's,
--- Pyromancer's Goggles' and Tecutlan's mana and mana being offered, and so
--- written only when set, which
--- keeps the pools every scenario renders unchanged; their round trip is still
--- exact.
+-- Every key required, unlike Parun.Codec.ManaAddition's: this is game state,
+-- written and read back by the replay transcript, so a defaulted key would let
+-- a dropped field round trip silently. The exceptions are `moreRestrictions`,
+-- `sourceLastExiled`, `spendTrigger`, `producer` and `undecided`, written only
+-- when set, which keeps the pools every scenario renders unchanged; their round
+-- trip is still exact.
 --
 -- `restrictions` is split across two keys for the same reason: "restriction"
 -- holds the least (null for none), "moreRestrictions" the rest.

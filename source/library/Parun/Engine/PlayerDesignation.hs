@@ -1,27 +1,20 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 702.131 ascend and CR 702.195 storied: two keywords whose whole content is
--- a rest-of-game mark on a PLAYER, and the checks that grant each.
+-- | CR 702.131 ascend and CR 702.195 storied: two keywords whose whole content
+-- is a rest-of-game mark on a player, and the checks that grant each.
 --
--- Parun.Engine.Speed's sibling, and for its reason: rule 702 states these
--- abilities in the rulebook, so casing on Keyword.Ascend and Keyword.Storied here
--- is casing on the RULEBOOK, which Parun.Types.Keyword's own comment licenses.
--- Nothing here asks which EFFECT anything came from.
---
--- Where it DIVERGES from speed is that neither rule is a state-based action.
--- Both are static abilities -- "any time you control ... you have ..." -- so the
--- check runs after every action of a resolution (Resolve.Common.observeAction),
--- whose later instructions read the mark, and in Engine.performSettle for
--- everything else. CR 702.131d and CR 702.195c put the reapplication of
--- continuous effects after the gain and before the trigger check, so the board an
--- event's triggers are checked against (Event.Trigger.battlefieldCandidates) is
--- sampled with the marks it owes granted (`owing`).
+-- Both are static abilities, not state-based actions, so the check runs after
+-- every action of a resolution (Resolve.Common.observeAction), whose later
+-- instructions read the mark, and in Engine.performSettle for everything else.
+-- CR 702.131d and CR 702.195c put the reapplication of continuous effects after
+-- the gain and before the trigger check, so the board an event's triggers are
+-- checked against (Event.Trigger.battlefieldCandidates) is sampled with the
+-- marks it owes granted (`owing`). Proved by
 -- data/scenarios/player-designation's cr-702-131b-*, cr-702-131d-* and
--- cr-702-195c-* scenarios prove them.
+-- cr-702-195c-* scenarios.
 --
--- CR 702.131a is the third check here, and the one that is NOT continuous:
--- ascend on an instant or sorcery is a SPELL ability, performed once as the spell
--- resolves (`ascendOnSpellResolution`, called from Parun.Engine.Resolve).
+-- CR 702.131a, ascend on an instant or sorcery, is a spell ability instead,
+-- performed once as the spell resolves (`ascendOnSpellResolution`).
 module Parun.Engine.PlayerDesignation where
 
 import qualified Control.Monad as Monad
@@ -66,27 +59,22 @@ owing pcs gs = case gaining pcs gs of
   [] -> Nothing
   gains -> Just (Foldable.foldl' (\acc (pid, mark) -> grant pid mark acc) gs gains)
 
--- | The CONDITION half of both rules, read off the pre-pass projection so every
+-- | The condition half of both rules, read off the pre-pass projection so every
 -- gain in one settle judges the same board.
 --
--- The PROJECTED keywords and types, never the printed ones, for the reason
--- Speed.startingEngines states: the layer system grants and removes both, and a
--- permanent whose rules text CR 305.7 stripped carries neither word any more.
+-- The projected keywords and types, never the printed ones: the layer system
+-- grants and removes both.
 --
--- Membership of the carrier, not a count: both rules ask whether "you control"
--- such a carrier, so a second copy grants nothing extra -- and neither rule can
--- grant a mark twice, the "you don't have" clause being a standing guard rather
--- than a one-shot.
+-- Membership of the carrier, not a count: a second copy grants nothing extra,
+-- and the "you don't have" clause keeps a mark from being granted twice.
 --
--- The carriers are the permanents each player controls and the face-up plane
--- or phenomenon cards in the command zone, each carried by every player its
--- "you" names, who count their permanents together (CR 901.6, CR 901.12c:
--- Plane.planarYous). The Golden City of Orazca's rulings read its ascend as a
--- permanent's.
+-- The carriers are the permanents each player controls and the face-up plane or
+-- phenomenon cards in the command zone, each carried by every player its "you"
+-- names, who count their permanents together (CR 901.6, 901.12c:
+-- Plane.planarYous). Proved by
 -- data/scenarios/planechase/the-golden-city-of-orazca-blesses-its-planar-controller-with-ten-permanents.json
 -- and
--- data/scenarios/planechase/cr-901-12c-the-golden-city-of-orazca-blesses-the-planar-team-for-its-ten-permanents.json
--- prove it.
+-- data/scenarios/planechase/cr-901-12c-the-golden-city-of-orazca-blesses-the-planar-team-for-its-ten-permanents.json.
 --
 -- Nobody gains one while a permanent's as-enters effects run (CR 614.12): it is
 -- on the battlefield here before the entry is over. A fence: what a card in
@@ -146,29 +134,16 @@ grant :: PlayerId.PlayerId -> PlayerDesignation.PlayerDesignation -> GameState.G
 grant pid mark gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.designations = Set.insert mark (Player.designations p)}) pid (GameState.players gs)}
 
--- | CR 702.131a, ascend's OTHER half: the spell ability an instant or sorcery
--- with ascend performs as it resolves -- "if you control ten or more permanents
--- and you don't have the city's blessing, you get the city's blessing for the
--- rest of the game".
+-- | CR 702.131a: the spell ability an instant or sorcery with ascend performs
+-- as it resolves. A one-shot rather than `settle`'s standing check: reaching
+-- ten permanents later in the turn grants nothing.
 --
--- A one-shot rather than `settle`'s standing check, which is the whole of what
--- rule 702.131a differs from rule 702.131b by: reaching ten permanents later in
--- the turn grants nothing, the spell having already resolved. Nothing loops on
--- the result for that reason.
+-- The keyword and the card types are read off the projection rather than off
+-- the printed face (CR 613.1f, 613.1d).
 --
--- The keyword AND the card types are read off the projection rather than off the
--- printed face, `gaining`'s reading of CR 613.1f and CR 613.1d: a spell granted
--- ascend by an ability-adding effect ascends and one stripped by an
--- ability-removing effect does not, and layer 4 is what says which card types
--- the resolving object has.
--- `Keyword.Engine.isSpellCard` is the same classification rule 702.55a's two
--- halves are told apart by.
---
--- That type test is a REGRESSION FENCE rather than a proven behaviour: the only
--- object it excludes is a resolving PERMANENT spell with ascend, and every board
--- that has one hands `settle` the same mark an instant later, so no gameplay-level
--- assertion can tell the two apart. Rule 702.131a's own wording is what it rests
--- on.
+-- The card type test is a regression fence: the only object it excludes is a
+-- resolving permanent spell with ascend, and `settle` hands that the same mark
+-- an instant later.
 ascendOnSpellResolution :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 ascendOnSpellResolution oid controller =
   let controls gs =

@@ -4,16 +4,12 @@ module Parun.Types.AgainstSlot where
 
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Quantity's AgainstSlot arm: which object
--- to aim at, or which payment's mana (Parun.Engine.Binding.paidMana), then what
--- to read off it.
+-- | The payload of Parun.Types.Quantity's AgainstSlot arm: which object to aim
+-- at, or which payment's mana (Parun.Engine.Binding.paidMana), then what to
+-- read off it. Quantity's InSlot reads an amount an earlier effect bound at a
+-- slot instead.
 --
--- PARAMETRIC in the quantity for Parun.Types.Plus's reason: the inner value is a
--- whole Quantity and Quantity names this record.
---
--- Distinct from Quantity's InSlot, which reads an AMOUNT an earlier effect bound
--- at a slot: this names an OBJECT slot and reads a characteristic off whatever it
--- points at, which is why it carries a quantity where InSlot carries nothing.
+-- Parametric in the quantity for Parun.Types.Plus's reason.
 data AgainstSlot quantity = MkAgainstSlot
   { slot :: SlotName.SlotName,
     quantity :: quantity

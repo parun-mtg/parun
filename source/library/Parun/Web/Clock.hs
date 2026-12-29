@@ -77,13 +77,12 @@ takeUp :: Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Clocks -> Clocks
 takeUp minutes seat clocks = clocks {left = Foldable.fold [left clocks, Map.restrictKeys (aside clocks) (Set.singleton seat), left (starting minutes (Set.singleton seat))], aside = Map.delete seat (aside clocks)}
 
 -- | A seat's exchange, `ask`, on its clock where it has one: started as the
--- seat is asked, read and changed through `clocks` and `change`, at the
--- times `now` tells, stopped once it answers; `within` gives up waiting at
--- a deadline, the request going to `expire`, which takes the seat out of a
--- game playing on where it can (Parun.Exceptions.Leaving.MkLeaving), else ends
--- the seat's input, the game stopping (Game.wired), and keeps the seat as
--- the one out of time. RemoteSeatSpec's guest out of time is the proof,
--- and its seat out of time at its priority in a game of three.
+-- seat is asked and stopped once it answers. `within` gives up waiting at a
+-- deadline, the request going to `expire`, which takes the seat out of a game
+-- playing on where it can (Parun.Exceptions.Leaving.MkLeaving), else ends the
+-- seat's input, the game stopping (Game.wired), and keeps the seat as the one
+-- out of time. RemoteSeatSpec's guest out of time is the proof, and its seat
+-- out of time at its priority in a game of three.
 timed :: (Monad m) => m Double -> (Double -> m (Maybe (Either Text.Text R.Reply)) -> m (Maybe (Maybe (Either Text.Text R.Reply)))) -> m Clocks -> ((Clocks -> Clocks) -> m ()) -> (Request.Request -> m ()) -> PlayerId.PlayerId -> Protocol.Exchange m -> Protocol.Exchange m
 timed now within clocks change expire seat ask request = do
   begun <- now

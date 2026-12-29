@@ -330,14 +330,14 @@ logOf gs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <>
 
 -- | `memory` brought up to `gs` for `viewer`, reading the log past what it
 -- read, or all of it from 'blank' once the log no longer extends what it read
--- (a restart, a subgame, a rollback): each move of a card remembered, or seen
--- (Visibility.witnessed), remembers the object it became; each
--- shuffle loosens the cards remembered in the shuffled library; then every
--- card `viewer` sees is remembered, and a card remembered last in a hand or
--- library that is gone is loosened. A card seen leaving a hand or library, or
--- seen in one, not remembered before takes one of its printing off its
--- owner's loose ones, as it may be that one, so none counts twice.
--- Parun.SearchSpec's bounce and shuffle cases are the proof.
+-- (a restart, a subgame, a rollback). Each move of a card remembered, or seen
+-- (Visibility.witnessed), remembers the object it became; each shuffle
+-- loosens the cards remembered in the shuffled library; then every card
+-- `viewer` sees is remembered, and a card remembered last in a hand or
+-- library that is gone is loosened. A card newly seen in a hand or library,
+-- or leaving one, takes one of its printing off its owner's loose ones, as it
+-- may be that one, so none counts twice. Parun.SearchSpec's bounce and
+-- shuffle cases are the proof.
 remember :: PlayerId.PlayerId -> GameState.GameState -> Memory -> Memory
 remember viewer gs memory =
   let whole = logOf gs
@@ -1078,10 +1078,9 @@ type Watched = (PlayerId.PlayerId, GameState.GameState, Action.Action)
 -- options its player saw, its action one of the 'options' searched, through
 -- `keep`, which is given the decisions kept before and returns them less
 -- every one 'stale' now, the new one after them, its spine forced once the
--- result is, so no stale game is held. A declaration of attackers or
--- blockers is not kept: what it may declare is of the battlefield (CR
--- 508.1a, 509.1a), which every world deals alike, so the opponent model makes
--- it as likely in each.
+-- result is, so no stale game is held. A declaration of attackers or blockers
+-- is not kept: the battlefield decides it (CR 508.1a, 509.1a), which every
+-- world deals alike.
 watching :: (Monad m) => (([Watched] -> [Watched]) -> m ()) -> Observer.Observer (Game.Play m)
 watching keep =
   Observer.MkObserver

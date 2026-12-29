@@ -142,14 +142,10 @@ gathered gs = gatheredIn (Event.unscannedGrouped gs) gs
 logSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 logSpec s registry =
   Spec.describe s "EventLog" $ do
-    -- CR 400.7 / 603.2g: a zone change appends a Moved event carrying the
-    -- RESOLVED destination. Parun.EventSpec's "CR 603.2g: the emitted event
-    -- records the RESOLVED destination (exile)" covers this same accessor
-    -- (S.zoneChangesOf / ZoneChange.to) more strongly, through a Rest in
-    -- Peace redirect -- no separate case needed here.
     -- CR 608.2h: the snapshot is the object as it last existed in the zone it
     -- LEFT. Re-deriving from the printed card would be wrong for an animated
-    -- land and impossible for a token (CR 111.1).
+    -- land and impossible for a token (CR 111.1). Parun.EventSpec covers the
+    -- event's resolved destination.
     Spec.it s "CR 608.2h a Moved event snapshots the object it moved" $ do
       pikerPrinting <- S.printingOf s registry "Goblin Piker"
       let (piker, gs) = S.addPermanent pikerPrinting S.bob (Setup.emptyGame S.bothPlayers)
@@ -405,25 +401,17 @@ stateTriggerSpec s registry =
       settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
    in Spec.describe s "StateTrigger" $ do
         -- CR 603.2 / 603.8: ONE object carrying TWO identical state-triggered
-        -- abilities. Each ability is its own ability, so each triggers, and CR
-        -- 603.8's suppression ("a state-triggered ability doesn't trigger again
-        -- until the ability has resolved...") is scoped to *the* ability -- it
-        -- says nothing about a different ability that happens to read the same.
+        -- abilities. Each is its own ability, so each triggers, and CR 603.8's
+        -- suppression is scoped to *the* ability.
         --
-        -- Synthetic Twofold Outcast (synthetic-twofold-outcast.json) is
-        -- Barbarian Outcast with its one line printed twice and a life payment
-        -- bolted on: "When you control no Swamps, you lose 1 life. Sacrifice
-        -- this creature." x2. No printed card has two identical trigger lines
-        -- (checked against Scryfall's whole oracle-cards bulk export, funny and
-        -- alchemy sets included: zero hits), and nothing in CR 603 forbids one.
+        -- Synthetic Twofold Outcast is Barbarian Outcast with its one line
+        -- printed twice and a life payment bolted on. No printed card has two
+        -- identical trigger lines (Scryfall's whole oracle-cards bulk export).
         --
-        -- The life payment is what makes this test DISCRIMINATE. Counting stack
-        -- objects alone would be weak; two identical abilities produce two
-        -- indistinguishable trigger objects, so the effect COUNT is the real
-        -- evidence. Alice is at 20; both instances resolving costs 2, one
-        -- instance costs 1. The sacrifice is what makes it terminate: with the
-        -- source off the battlefield the condition can never re-arm, so this is
-        -- not the CR 603.8 loop a bare "lose 1 life" would be.
+        -- Two identical abilities produce indistinguishable trigger objects, so
+        -- the life lost is the real evidence: both instances resolving costs 2,
+        -- one costs 1. The sacrifice makes it terminate, since with the source
+        -- off the battlefield the condition can never re-arm.
         Spec.it s "CR 603.2/603.8 two identical state triggers on ONE permanent each trigger" $ do
           twofoldOutcast <- S.printingOf s registry "Synthetic Twofold Outcast"
           swamp <- S.printingOf s registry "Swamp"
@@ -434,17 +422,13 @@ stateTriggerSpec s registry =
           Spec.assertEqWith s "two instances, one per ability" (Foldable.length (triggerIds settled)) 2
           Spec.assertEqWith s "both resolved, so two life paid" (S.lifeOf S.alice both) (Just 18)
           Spec.assertEqWith s "and the stack is empty again" (Foldable.length (triggerIds both)) 0
-        -- CR 603.8's second half, on the same two-ability source: "A
-        -- state-triggered ability doesn't trigger again until THE ABILITY has
-        -- resolved, has been countered, or has otherwise left the stack." The
-        -- rule is about the ability whose instance left -- an instance of the
-        -- OTHER, identical ability is not that ability's instance and must not
-        -- hold it back.
+        -- CR 603.8's second half, on the same two-ability source: an instance
+        -- of the OTHER, identical ability is not THE ABILITY's instance and
+        -- must not hold it back.
         --
-        -- Game.cease is the "otherwise left the stack" path the sibling
-        -- single-Outcast test above uses, and it is the only one that reaches
-        -- this: resolving an instance sacrifices the source, which takes it off
-        -- the battlefield and out of Event.stateTriggers' scan entirely.
+        -- Game.cease is the "otherwise left the stack" path, and the only one
+        -- that reaches this: resolving an instance sacrifices the source, which
+        -- takes it out of Event.stateTriggers' scan entirely.
         Spec.it s "CR 603.8 one instance leaving re-arms ITS ability, not held back by the twin's instance" $ do
           twofoldOutcast <- S.printingOf s registry "Synthetic Twofold Outcast"
           swamp <- S.printingOf s registry "Swamp"
@@ -636,22 +620,15 @@ delayedSpec s registry =
                 [] -> Seq.empty
           Spec.assertEqWith s "the ability's own mode (0), not the captured spell's mode (7)" placedModes (Seq.singleton (ModeIndex.MkModeIndex 0))
 
--- Harried Dronesmith {3}{R} Creature -- Human Artificer 2/3: "At the beginning of
--- combat on your turn, create a 1/1 colorless Thopter artifact creature token with
--- flying. It gains haste until end of turn. Sacrifice it at the beginning of your
--- next end step."
+-- Harried Dronesmith: "At the beginning of combat on your turn, create a 1/1
+-- colorless Thopter artifact creature token with flying. It gains haste until
+-- end of turn. ..." A Create binds one token into the binding's target field
+-- and several into its objects group, read back by different routes. This
+-- card's "it" is the single one, written mid-resolution (CR 608.2c).
 --
--- A Create binds one token into the binding's target field and several into its
--- objects group (Parun.Engine.Resolve.Common.bindSlot and bindObjectsSlot), read
--- back by different routes. This card's "it" is the single one, written
--- mid-resolution (CR 608.2c).
---
--- ATTACKING is the discriminating observable, not the keyword. CR 302.6 keeps a
--- creature that has not been controlled continuously since the turn began from
--- attacking, and CR 702.10b is the only thing that lifts it; the token entered
--- during this very combat phase, so it is on the attackers menu if and only if
--- the haste grant landed on it. Asserting Projection.hasKeyword alone would be a
--- claim about a stored effect rather than about the game.
+-- ATTACKING is the discriminating observable: the token entered during this
+-- very combat phase, so it is on the attackers menu if and only if the haste
+-- grant landed on it (CR 302.6, 702.10b).
 --
 -- The token is authored with FLYING only. Printing haste on its face would make
 -- every assertion below pass with the grant deleted entirely.
@@ -717,16 +694,13 @@ singleTokenSlotReadSpec s registry =
               Spec.assertEqWith s "and untapped" (fmap Object.tapped (Game.lookupObject token after)) (Just TapState.Untapped)
               Spec.assertEqWith s "the same resolution armed the delayed ability" (Seq.length (StoredEffects.delayedTriggers (GameState.stored after))) 1
             other -> Spec.assertFailure s ("expected exactly one Thopter token, got " <> show (Foldable.length other))
-        -- THE PROVING CASE. "It gains haste until end of turn" is the
-        -- sentence after the one that made the token, on a TRIGGERED ability, and
-        -- the token's slot is read through ObjectRef.InSlot. With the ability
-        -- path's pre-fold snapshot, that read comes back empty, ModifyTarget
-        -- stores nothing, and CR 302.6 keeps the token home.
+        -- THE PROVING CASE. The token's slot is read through ObjectRef.InSlot
+        -- by the sentence after the one that made it. Against the ability
+        -- path's pre-fold snapshot that read comes back empty and CR 302.6
+        -- keeps the token home.
         --
-        -- The Piker is asserted onto the same menu deliberately: it makes an
-        -- answer of "every creature alice controls" and an answer of "none" both
-        -- fail, so the Thopter's membership is the only thing that can carry
-        -- this.
+        -- The Piker is asserted onto the same menu so that an answer of "every
+        -- creature alice controls" and an answer of "none" both fail.
         Spec.it s "CR 702.10b \"it gains haste\" reaches the one token, so it can attack the turn it entered" $ do
           (_, pikerId, gs) <- dronesmithBoard
           let after = step gs
@@ -785,13 +759,10 @@ permanentEntersSpec s registry =
           Spec.assertBool s (Event.matchesTrigger gs oid S.alice (TriggerCondition.Enters (EntersTrigger.matching anyCreature)) (enters oid)) "\"a creature enters\" admits the newcomer itself"
           Spec.assertBool s (not (Event.matchesTrigger gs oid S.alice (TriggerCondition.Enters (EntersTrigger.matching anotherCreature)) (enters oid))) "\"another creature enters\" does not"
         -- The live-reading falsifier. `enters` above hands the event a
-        -- deliberately EMPTY ProjectedCharacteristics -- no card types at all
-        -- -- because that snapshot is CR 608.2h last known information for the
-        -- zone the object LEFT, and matching against it would answer CR 603.6b
-        -- backwards: "continuous effects that modify characteristics of a
-        -- permanent do so the moment the permanent is on the battlefield (and
-        -- not before then)". CR 603.10 says the same of an event's objects.
-        -- The Piker is a Creature only in the live projection, so a matcher
+        -- deliberately EMPTY ProjectedCharacteristics, because that snapshot is
+        -- CR 608.2h last known information for the zone the object LEFT, and
+        -- matching against it would answer CR 603.6b backwards. The Piker is a
+        -- Creature only in the live projection (CR 603.10), so a matcher
         -- reading the snapshot fires nothing here.
         Spec.it s "CR 603.6b/603.10 the entrant is read live, not from the Moved event's snapshot" $ do
           soulWarden <- S.printingOf s registry "Soul Warden"
@@ -821,14 +792,12 @@ permanentEntersSpec s registry =
             other -> Spec.assertFailure s ("expected exactly one battlefield entry, got " <> show (Foldable.length other))
 
 -- CR 603.7a's last sentence -- "Other events that happen earlier may make the
--- trigger event impossible" -- with both halves already in the pool: Meandering
--- Towershell's return, armed for alice's NEXT turn, and Stonehorn Dignitary
--- taking that very turn's combat phase away before it arrives.
+-- trigger event impossible": Meandering Towershell's return, armed for alice's
+-- NEXT turn, and Stonehorn Dignitary taking that very turn's combat phase away.
 --
 -- The printed phrase names ONE turn. A gate that only said "not before turn n"
--- would leave the entry armed past it and fire the return on the FOLLOWING turn
--- of alice's -- a turn the card does not name -- which is what the second case
--- here discriminates.
+-- would fire the return on the FOLLOWING turn of alice's, which is what the
+-- second case discriminates.
 towershellSkipSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 towershellSkipSpec s registry = Spec.describe s "DelayedOnsetSkipped" $ do
   let boardOf = do
@@ -901,38 +870,25 @@ runToTurnStep turn phase answer gs0 =
           else go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
    in go 64 gs0
 
--- CR 603.3b's TWO-PART placement, verbatim: "First, each player, in APNAP order,
--- puts each triggered ability they control with a trigger condition that isn't
--- another ability triggering on the stack in any order they choose. ... Second,
--- each player, in APNAP order, puts all remaining triggered abilities they
--- control on the stack in any order they choose."
---
--- The pool's one printed producer of the second class, and the only printing of the
--- shape: Historian's Boon, "{3}{W} Enchantment -- Whenever the final chapter
--- ability of a Saga you control triggers, create a 4/4 white Angel creature token
--- with flying and vigilance", paired with History of Benalia.
+-- CR 603.3b's TWO-PART placement: abilities triggered by another ability
+-- triggering are placed in a second APNAP pass. Historian's Boon, "Whenever the
+-- final chapter ability of a Saga you control triggers, create a 4/4 white
+-- Angel creature token with flying and vigilance", paired with History of
+-- Benalia.
 --
 -- Two lore counters on the Saga and alice's precombat main phase: CR 715.3c's
--- turn-based action puts the third on, chapter III triggers (CR 715.2b), and the
--- Boon's second ability triggers off THAT triggering. Chapter III is first-class
--- and the Boon second-class, so the Boon goes on the stack above it and resolves
--- first, whatever order alice would have preferred.
+-- turn-based action puts the third on, chapter III triggers (CR 715.2b), and
+-- the Boon triggers off THAT triggering. So the Boon goes on the stack above it
+-- and resolves first.
 --
--- WHAT THIS ASSERTS AND WHAT IT DOES NOT. The resulting BOARD is the same either
--- way -- chapter III pumps Knights alice controls and the Boon's token is an
--- Angel -- so the assertion is on stack order and on what alice was asked, both
--- of which a player sees, and not on a board difference. Summon: Choco/Mog, whose
--- final chapter pumps the OTHER creatures its controller has, would make the
--- Angel's own power the discriminator; this case keeps History of Benalia and
--- reads the stack directly.
+-- The resulting BOARD is the same either way, so the assertion is on stack
+-- order and on what alice was asked.
 --
--- `orderReversing` is what keeps the stack assertion from passing for the wrong
--- reason. Under a single APNAP pass alice controls both triggers and IS asked,
--- and this answerer names chapter III LAST -- which puts it on TOP and makes it
+-- `orderReversing` keeps the stack assertion from passing for the wrong reason.
+-- Under a single APNAP pass alice IS asked, and this answerer makes chapter III
 -- resolve first, the exact inversion. Under the rule's two passes she controls
--- one trigger in each and is asked nothing at all, so the answerer is inert. That
--- is why the recorded prompt list is expected EMPTY rather than merely free of
--- mixed batches: CR 603.3b's own-order choice is offered inside a pass.
+-- one trigger in each and is asked nothing, which is why the recorded prompt
+-- list is expected EMPTY.
 secondPlacementPassSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 secondPlacementPassSpec s registry =
   let boardOf benalia boon =
@@ -979,22 +935,20 @@ secondPlacementPassSpec s registry =
             other -> Spec.assertFailure s ("expected exactly one token, got " <> show (Foldable.length other))
           Spec.assertBool s (not (S.onBattlefield sagaId resolved)) "and the Saga's story is told, so CR 704.5s sacrifices it"
 
--- CR 603.3b sorts by the trigger condition that FIRED, which an ability with two
--- (CR 603.1b) makes a per-trigger question. Synthetic Chronicle of Two Omens,
--- {2}{W} Enchantment, "Whenever a creature you control enters or the final
--- chapter ability of a Saga you control triggers, you gain 3 life": one ability,
--- one clause of each class. SYNTHETIC: Scryfall `o:/(ability|abilities)[^.]*
--- triggers?\b/ o:/^(when|whenever)[^.]* or /`, 2026-09-26, has no card mixing
--- the classes in one ability. Historian's Boon, the nearest, writes
--- them as two.
+-- CR 603.3b sorts by the trigger condition that FIRED, which an ability with
+-- two (CR 603.1b) makes a per-trigger question. Synthetic Chronicle of Two
+-- Omens: "Whenever a creature you control enters or the final chapter ability
+-- of a Saga you control triggers, you gain 3 life". SYNTHETIC: Scryfall
+-- `o:/(ability|abilities)[^.]* triggers?\b/ o:/^(when|whenever)[^.]* or /`,
+-- 2026-09-26, has no card mixing the classes in one ability.
 --
--- One batch holds both: chapter III (CR 715.2b) and a Hill Giant token entering.
--- The Chronicle triggers twice, once per clause. Its entering trigger is
--- first-class and shares alice's first-pass ordering with chapter III; its
--- chapter trigger is second-class and goes on top alone. `chronicleFirst`
--- puts the entering trigger on the stack before chapter III, so the stack from
--- the top reads Chronicle, Saga, Chronicle. Classifying by the whole ability
--- instead would put both Chronicle triggers in the second pass, above the Saga.
+-- One batch holds both: chapter III (CR 715.2b) and a Hill Giant token
+-- entering. The Chronicle's entering trigger is first-class and shares alice's
+-- first-pass ordering with chapter III; its chapter trigger is second-class and
+-- goes on top alone. `chronicleFirst` puts the entering trigger on the stack
+-- before chapter III, so the stack from the top reads Chronicle, Saga,
+-- Chronicle. Classifying by the whole ability instead would put both Chronicle
+-- triggers above the Saga.
 matchedClausePassSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 matchedClausePassSpec s registry =
   let -- Answers CR 603.3b's ordering prompt with the Chronicle's entries placed
@@ -1041,30 +995,21 @@ matchedClausePassSpec s registry =
         let ((_, resolved), _) = State.runState (Engine.runGame (chronicleFirst chronicleId) advanced Engine.priorityLoop) []
         Spec.assertEqWith s "both triggers resolve, 3 life each" (S.lifeOf S.alice resolved) (fmap (+ 6) (S.lifeOf S.alice advanced))
 
--- CR 603.3b's second class read for what the EVENT names, which the pool's one
--- printed bearer never asks; see #1029. Synthetic Chronicle Warden, {2}{W}
--- Enchantment, "Whenever the final chapter ability of a Saga an opponent
--- controls triggers, return that Saga to its owner's hand. That player loses 2
--- life." Historian's Boon above creates an Angel and reads nothing off the
--- event, so the two slots GameEvent.AbilityTriggered carries -- CR 113.7's Saga
--- and CR 603.3a's controller of the chapter ability -- had no reader.
+-- CR 603.3b's second class read for what the EVENT names, CR 113.7's Saga and
+-- CR 603.3a's controller of the chapter ability; see #1029. Synthetic Chronicle
+-- Warden: "Whenever the final chapter ability of a Saga an opponent controls
+-- triggers, return that Saga to its owner's hand. That player loses 2 life."
+-- SYNTHETIC because Historian's Boon, the printing that watches it TRIGGER,
+-- names neither.
 --
--- SYNTHETIC because no printing has the shape. Of the three cards naming a
--- Saga's final chapter ability, Historian's Boon watches it TRIGGER and names
--- neither; Narci, Fable Singer and Tom Bombadil name "that Saga" but watch it
--- RESOLVE, which is a condition parun has no arm for and separate work.
+-- BOB's Saga and ALICE's Warden, which is what makes both slots discriminating:
+-- `thatPlayer` is bob while CR 109.5's "you" is alice, and both life totals are
+-- asserted.
 --
--- BOB's Saga and ALICE's Warden, which is what makes both slots discriminating.
--- The condition's Opponent relation is read of the chapter ability's controller
--- (CR 603.3a), so `thatPlayer` is bob while CR 109.5's "you" is alice: a payload
--- that had quietly read "you" would take alice's life instead, and both totals
--- are asserted. The Saga likewise belongs to a seat that is not the Warden's.
---
--- The ORDER is CR 603.3b's own and not a choice: bob's chapter III goes on the
--- stack in the first pass and alice's Warden trigger in the second, so the
--- Warden is on top and resolves first -- which is why the Saga is still on the
--- battlefield for it to return. secondPlacementPassSpec above proves that
--- ordering directly.
+-- Bob's chapter III goes on the stack in the first pass and alice's Warden
+-- trigger in the second, so the Warden resolves first, which is why the Saga is
+-- still on the battlefield for it to return. secondPlacementPassSpec above
+-- proves that ordering directly.
 chronicleWardenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 chronicleWardenSpec s registry =
   let benaliaName = CardName.MkCardName (Text.pack "History of Benalia")
@@ -1101,33 +1046,25 @@ chronicleWardenSpec s registry =
           -- lore counter on, so chapter III really was the final chapter.
           Spec.assertEqWith s "the turn-based action put the third lore counter on" (S.counterOf CounterKind.Lore sagaId advanced) 3
 
--- CR 118.12's gate answered by SEVERAL seats, and read back plurally. The
--- answer is bound under Parun.Engine.Binding.gatePlayers, which holds every
--- payer whose answer selected the clause's branch; PlayerRef.EachInSlot is the
--- read that takes them all, where PlayerRef.InSlot takes one and so reads
--- NOTHING out of a slot holding two.
+-- CR 118.12's gate answered by SEVERAL seats, and read back plurally.
+-- Parun.Engine.Binding.gatePlayers holds every payer whose answer selected the
+-- clause's branch; PlayerRef.EachInSlot takes them all, where PlayerRef.InSlot
+-- takes one and so reads NOTHING out of a slot holding two.
 --
--- Bellowing Mauler, {4}{B} Creature -- Ogre Warrior 4/6, whose entire text box
--- is "At the beginning of your end step, each player loses 4 life unless they
--- sacrifice a nontoken creature of their choice." CR 118.12a rewrites that
--- "unless" into the offer, and CR 119.3 is the life loss.
+-- Bellowing Mauler: "At the beginning of your end step, each player loses 4
+-- life unless they sacrifice a nontoken creature of their choice" (CR 118.12a).
 --
--- THREE SEATS, each on a different limb of the rule, because two cannot tell
--- the readings apart -- with two seats both declining, "the seats that did not
--- pay" and "the whole table" name the same pair:
+-- THREE SEATS, each on a different limb of the rule:
 --
---   alice CAN pay (the Mauler is itself a nontoken creature) and DECLINES,
---   bob PAYS, sacrificing one of his two Pikers,
---   carol controls only a TOKEN creature, so CR 118.3 never offers her the cost
---     -- and the answerer accepts for everyone but alice, so an offer she DID
---     receive would have spared her and the assertion would read her at 20.
+-- - alice CAN pay (the Mauler is itself a nontoken creature) and DECLINES,
+-- - bob PAYS, sacrificing one of his two Pikers,
+-- - carol controls only a TOKEN creature, so CR 118.3 never offers her the
+--   cost. The answerer accepts for everyone but alice, so an offer she DID
+--   receive would leave her at 20.
 --
--- The observable is the LIFE TRIPLE, and it separates three implementations:
--- EachInSlot gives (16, 20, 16); InSlot's singular read gives (20, 20, 20),
--- since Binding.onlyOne answers Nothing for the two seats in the slot; a naive
--- Relative AnyPlayer gives (16, 16, 16), sweeping up the seat that paid. Nothing else
--- on the board changes a life total, and no seat drops near zero, so no
--- state-based action moves the reading between the resolution and the read.
+-- The LIFE TRIPLE separates three implementations: EachInSlot gives (16, 20,
+-- 16); InSlot's singular read (20, 20, 20); a naive Relative AnyPlayer (16, 16,
+-- 16), sweeping up the seat that paid.
 maulerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 maulerSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep

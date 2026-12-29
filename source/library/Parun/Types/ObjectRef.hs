@@ -93,22 +93,16 @@ data ObjectRef
     -- to and INCLUDING the one whose match completes the payload's count, or
     -- its cap in cards if that comes first (Thought Dissector).
     TopOfLibraryUntil TopOfLibraryUntil.TopOfLibraryUntil
-  | -- | CR 404.1 / Soldevi Digger, Phyrexian Grimoire, Corpse Dance, Phyrexian
-    -- Furnace: the cards at one end of the graveyards the payload's PlayerRef
-    -- names that match its Filter, as many as its Quantity, newest named first --
-    -- the top being the LAST members of the pile, the opposite end from the
-    -- library arms above (Parun.Engine.Game.insertIntoZone appends a graveyard
-    -- arrival). No prompt:
-    -- CR 404.2 leaves the order out of the players' hands, so a depth names
-    -- exactly those cards.
+  | -- | CR 404.1: the cards at one end of the graveyards the payload's
+    -- PlayerRef names that match its Filter, as many as its Quantity, newest
+    -- named first, the top being the LAST members of the pile, the opposite
+    -- end from the library arms above (Parun.Engine.Game.insertIntoZone). No
+    -- prompt: CR 404.2 leaves the order out of the players' hands.
     TopOfGraveyard TopOfGraveyard.TopOfGraveyard
-  | -- | CR 608.2d / Port of Karfell: a card in a graveyard matching the Filter,
-    -- chosen as the effect runs rather than targeted (CR 115.1).
-    --
-    -- The payload's count is what Fall of the Thran's "each player returns two
-    -- land cards from their graveyard" states, and the picks it names are
-    -- DISTINCT -- Parun.MassEffectSpec's "CR 608.2d each player returns two
-    -- DISTINCT land cards from their own graveyard" is what proves it.
+  | -- | CR 608.2d: a card in a graveyard matching the Filter, chosen as the
+    -- effect runs rather than targeted (CR 115.1). Several picks are
+    -- DISTINCT: Parun.MassEffectSpec's "CR 608.2d each player returns two
+    -- DISTINCT land cards from their own graveyard" proves it.
     --
     -- A QUESTION rather than a read, asked by
     -- Parun.Engine.Resolve.Common.askingObjects; Parun.EffectLintSpec's

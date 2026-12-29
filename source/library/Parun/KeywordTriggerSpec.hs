@@ -101,19 +101,12 @@ poisonousSpec s _ =
           bindings = Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice Mint.dealsCombatDamageToAPlayer ev
       Spec.assertEqWith s "bob is bound under thatPlayer" (Map.lookup Binding.triggerPlayer (Binding.targetsOf bindings)) (Just (Set.singleton (Recipient.ToPlayer S.bob)))
 
--- CR 702.115a: "Ingest is a triggered ability. 'Ingest' means 'Whenever this
--- creature deals combat damage to a player, that player exiles the top card of
--- their library.'" Poisonous' condition and poisonous' reserved "that player"
--- slot over a different payload, so what is new here is the PAYLOAD: a zone move
--- whose source is a library nobody targeted.
---
--- Culling Drone is the card -- {1}{B} 2/2 with devoid and ingest and nothing
--- else, so nothing else on it can produce the exile the assertions read.
+-- CR 702.115a's ingest, on Culling Drone, a 2/2 with devoid and ingest and
+-- nothing else that could produce the exile.
 --
 -- Every board stocks the libraries with TWO DISTINCT printings, top and second,
--- and reads the exile zone by NAME. That is what tells "the top card" apart from
--- "a card": an implementation that exiled the bottom, or two, or the wrong
--- player's, puts a different name in exile rather than the same one.
+-- and reads the exile zone by NAME: an implementation that exiled the bottom,
+-- or two, or the wrong player's, puts a different name in exile.
 ingestSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ingestSpec s _ =
   Spec.describe s "Ingest" $ do
@@ -125,26 +118,15 @@ ingestSpec s _ =
       Spec.assertEqWith s "ingest held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Ingest 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Ingest) [Keyword.ingest, Keyword.ingest])
       Spec.assertEqWith s "and once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Ingest 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Ingest) [Keyword.ingest])
 
--- CR 702.86a: "Annihilator is a triggered ability. 'Annihilator N' means
--- 'Whenever this creature attacks, defending player sacrifices N permanents.'"
--- Rule 702 states it as a triggered ability, like CR 702.70a's poisonous and CR
--- 702.91a's battle cry, so it is minted by
--- Parun.Engine.Keyword and gathered by the same Parun.Engine.Event.Trigger.eventTriggers
--- scan.
+-- CR 702.86a's annihilator, on Slivdrazi Monstrosity, which reaches it the long
+-- way round: "Eldrazi you control are Slivers" (layer 4) feeds "Slivers you
+-- control have devoid and annihilator 1" (layer 6), so a Slaughter Drone is
+-- what attacks. That CR 613.8 dependency is pinned for the devoid half in
+-- Parun.ColorSpec.
 --
--- Slivdrazi Monstrosity is the card, and it reaches annihilator the long way
--- round: "Eldrazi you control are Slivers in addition to their other types"
--- (layer 4) feeds "Slivers you control have devoid and annihilator 1" (layer 6),
--- so a Slaughter Drone -- printed an Eldrazi with no annihilator anywhere on it
--- -- is what attacks. That dependency is CR 613.8's, already pinned for the
--- devoid half in Parun.ColorSpec.
---
--- What separates this keyword from its two siblings is the PLAYER: rule 702.86a
--- names the DEFENDING player, whom CR 508.5 reads off what the creature is
--- attacking, and CR 508.5a makes that one specific player determined per
--- attacking creature. THREE SEATS is what makes that assertable -- at two
--- players "the defending player" and "the attacker's one opponent" are the same
--- player, so an implementation that bound the wrong one would pass.
+-- THREE SEATS, because rule 702.86a names the DEFENDING player (CR 508.5,
+-- 508.5a): at two players "the attacker's one opponent" is the same player, so
+-- an implementation that bound the wrong one would pass.
 annihilatorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 annihilatorSpec s registry =
   let -- alice fields Slivdrazi Monstrosity and a Slaughter Drone; bob and carol
@@ -188,39 +170,27 @@ annihilatorSpec s registry =
               Spec.assertBool s (not (Projection.hasKeyword (Keyword.Type.Annihilator (KeywordCount.Fixed 1)) piker gs)) "bob's creature, which alice does not control, does not"
             _ -> Spec.assertFailure s "fixture should have two permanents a side"
 
--- CR 702.91a: "Battle cry is a triggered ability. 'Battle cry' means 'Whenever
--- this creature attacks, each other attacking creature gets +1/+0 until end of
--- turn.'" Rule 702 states it as a triggered
--- ability, like CR 702.70a's poisonous and CR 702.86a's annihilator, so it is
--- minted by Parun.Engine.Keyword
--- and gathered by the same Parun.Engine.Event.Trigger.eventTriggers scan.
+-- CR 702.91a's battle cry.
 --
 -- Hero of Bladehold's two attack triggers, one CR 603.3b ordering choice, are
 -- scenarios under data/scenarios/keyword-trigger/.
 battleCrySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 battleCrySpec s _ =
   Spec.describe s "BattleCry" $ do
-    -- CR 702.91b: "If a creature has multiple instances of battle cry, each
-    -- triggers separately." So the count is a MULTIPLICITY, exactly as CR
-    -- 702.70b makes poisonous' one -- the falsifier is a mint that collapses
-    -- the count to a single ability. Asked of the mint directly rather than
-    -- of a board, unlike poisonous' own gameplay-level pair: no card in this
-    -- pool prints battle cry twice, and nothing here grants it, so a second
-    -- instance is not reachable through play (Snake Cult Initiation is what
-    -- makes it reachable for poisonous).
+    -- CR 702.91b: the count is a MULTIPLICITY, as CR 702.70b makes poisonous'.
+    -- Asked of the mint directly rather than of a board: no card in this pool
+    -- prints battle cry twice, and nothing here grants it, so a second instance
+    -- is not reachable through play.
     Spec.it s "CR 702.91b each instance of battle cry is its own ability" $ do
       Spec.assertEqWith s "battle cry held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.BattleCry 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.BattleCry) [Keyword.battleCry, Keyword.battleCry])
       Spec.assertEqWith s "and held once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.BattleCry 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.BattleCry) [Keyword.battleCry])
 
--- CR 509.3e: "Whenever [a creature] blocks two or more creatures, . . ." -- the
--- form that reads HOW MANY, matched against the same grouped
--- GameEvent.BlocksDeclared CR 509.3a reads.
+-- CR 509.3e's form that reads HOW MANY a creature blocks.
 --
--- Lairwatch Giant {5}{W} Creature -- Giant Warrior 5/3, "This creature can block
--- an additional creature each combat / Whenever this creature blocks two or more
--- creatures, it gains first strike until end of turn", is the card, and the only
--- one that can reach the condition on its own text: the permission it prints is
--- what lets the count get to two.
+-- Lairwatch Giant 5/3, "This creature can block an additional creature each
+-- combat / Whenever this creature blocks two or more creatures, it gains first
+-- strike until end of turn", is the only card that can reach the condition on
+-- its own text.
 selfBlocksAtLeastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksAtLeastSpec s registry =
   let blockEverything :: ObjectId.ObjectId -> Prompt.Prompt r -> r
@@ -253,18 +223,14 @@ selfBlocksAtLeastSpec s registry =
               (True, False)
           _ -> Spec.assertFailure s "fixture should give bob one Lairwatch Giant"
 
--- CR 509.3a: "Whenever [a creature] blocks, . . ." -- the blocking side's
--- declaration trigger, matched against GameEvent.BlocksDeclared, which only
--- Parun.Engine.Combat.declareBlockers appends, once per blocking creature.
+-- CR 509.3a: the blocking side's declaration trigger.
 --
--- Pride Guardian {W} Creature -- Cat Monk 0/3, "Defender / Whenever this creature
--- blocks, you gain 3 life", is the card. It is the cheapest producer in the pool:
--- its payload names nothing about the attacker it blocked, so these cases isolate
--- the trigger CONDITION, and 0 power keeps combat damage from moving the number
--- the assertions read.
+-- Pride Guardian 0/3, "Defender / Whenever this creature blocks, you gain 3
+-- life": its payload names nothing about the attacker it blocked, and 0 power
+-- keeps combat damage from moving the number the assertions read.
 --
--- The blocker is BOB's, since CR 509.1 has the defending player declare blocks,
--- so every life total below is read off the defending seat.
+-- The blocker is BOB's (CR 509.1), so every life total below is read off the
+-- defending seat.
 selfBlocksSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksSpec s registry =
   let -- Attacks with everything and declines every block. aggressiveAnswer's
@@ -295,15 +261,12 @@ selfBlocksSpec s registry =
               Spec.assertEqWith s "control leg: no block, no gain, and the Piker's 2 gets through" (S.lifeOf S.bob unblocked) (Just 18)
             _ -> Spec.assertFailure s "fixture should give bob one Pride Guardian"
 
--- CR 509.3b: "Whenever [a creature] blocks a creature, . . ." -- selfBlocksSpec's
--- condition with the attacker NAMED, bound under Binding.blockedCreature and
--- compared against the condition's own Filter.
+-- CR 509.3b: selfBlocksSpec's condition with the attacker NAMED, bound under
+-- Binding.blockedCreature and compared against the condition's own Filter.
 --
--- Loyal Sentry {W} Creature -- Human Soldier 1/1, "When this creature blocks a
--- creature, destroy that creature and this creature", is the unnarrowed card: the
--- trigger is its whole text, and "that creature" is the binding under test.
--- Netcaster Spider and Crimson Roc are the narrowed pair, in the last case below.
--- Every reading is
+-- Loyal Sentry 1/1, "When this creature blocks a creature, destroy that
+-- creature and this creature", is the unnarrowed card; Netcaster Spider and
+-- Crimson Roc are the narrowed pair, in the last case below. Every reading is
 -- taken at the COMBAT DAMAGE step, before damage is dealt, so a death there is
 -- the trigger's (CR 509.2a) and never combat's.
 selfBlocksCreatureSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -347,14 +310,13 @@ selfBlocksCreatureSpec s registry =
                 (S.onBattlefield piker (atDamageWithout gs), S.onBattlefield sentry (atDamageWithout gs), S.lifeOf S.bob (S.runCombat noBlocks gs))
                 (True, True, Just 18)
             _ -> Spec.assertFailure s "fixture should give each seat one creature"
-        -- The binding, which is the whole difference from CR 509.3a: "that
-        -- creature" is the attacker THIS blocker was declared against, not the
-        -- first one nor the bearer. alice attacks with a 2/1 Piker and a 3/3 Hill
-        -- Giant; the Sentry blocks the Giant.
+        -- "That creature" is the attacker THIS blocker was declared against.
+        -- alice attacks with a 2/1 Piker and a 3/3 Hill Giant; the Sentry
+        -- blocks the Giant.
         --
-        -- The load-bearing reading is the Piker's: a binding taken off the wrong
-        -- attacker kills it instead, and one that named the bearer kills nothing
-        -- but the Sentry.
+        -- The load-bearing reading is the Piker's: a binding taken off the
+        -- wrong attacker kills it instead, and one that named the bearer kills
+        -- nothing but the Sentry.
         Spec.it s "CR 509.3b that creature is the attacker the bearer blocked" $ do
           (gs, mine, theirs) <- board ["Goblin Piker", "Hill Giant"] ["Loyal Sentry"]
           case (mine, theirs) of
@@ -392,28 +354,18 @@ selfBlocksCreatureSpec s registry =
                 (fmap (\x -> S.onBattlefield x controlStruck) (otherPikers <> otherSentries))
                 [False, False]
             _ -> Spec.assertFailure s "fixture should give each seat one creature"
-        -- CR 509.3b's FILTER, which narrows the printed "a creature" to Netcaster
-        -- Spider's "a creature with flying" and Crimson Roc's "without flying".
+        -- CR 509.3b's FILTER, which narrows the printed "a creature" to
+        -- Netcaster Spider's "a creature with flying" (+2/+0) and Crimson Roc's
+        -- "without flying" (+1/+0 and first strike). Reach and flying let both
+        -- block the flier (CR 702.9b).
         --
-        -- Netcaster Spider {2}{G} Creature -- Spider 2/3, "Reach / Whenever this
-        -- creature blocks a creature with flying, this creature gets +2/+0 until
-        -- end of turn". Crimson Roc {4}{R} Creature -- Bird 2/2, "Flying /
-        -- Whenever this creature blocks a creature without flying, this creature
-        -- gets +1/+0 and gains first strike until end of turn". CR 702.9b is what
-        -- lets both of them block the flier, and lets the Roc block the ground
-        -- creature.
+        -- BOTH stand on bob's side of BOTH boards, which differ only in alice's
+        -- lone attacker: No-Regrets Egret 2/2 flying or Icehide Golem 2/2.
         --
-        -- BOTH stand on bob's side of BOTH boards, so the two boards differ in
-        -- exactly one thing: whether alice's lone attacker has flying. No-Regrets
-        -- Egret 2/2 flying and Icehide Golem 2/2 are the attackers -- same stats
-        -- and same seat.
-        --
-        -- Two cards whose Filters are each other's negation is what tells "the
-        -- Filter is read" from "the field is there and ignored": a hardcoded
-        -- HasKeyword Flying agrees with the Spider on both boards and gets the Roc
-        -- backwards on both, and an always-true Filter gets one leg of each card
-        -- wrong. Each board carries a leg that FIRES beside the leg that does not,
-        -- so neither absence can pass on a board where no block happened.
+        -- Two cards whose Filters are each other's negation tell "the Filter is
+        -- read" from "the field is there and ignored", and each board carries a
+        -- leg that FIRES beside the leg that does not, so neither absence can
+        -- pass where no block happened.
         Spec.it s "CR 509.3b the Filter narrows which attacker fires it" $ do
           (flier, _, blockingFlier) <- board ["No-Regrets Egret"] ["Netcaster Spider", "Crimson Roc"]
           (ground, _, blockingGround) <- board ["Icehide Golem"] ["Netcaster Spider", "Crimson Roc"]
@@ -442,22 +394,17 @@ selfBlocksCreatureSpec s registry =
                 (True, False)
             _ -> Spec.assertFailure s "fixture should give bob a Spider and a Roc on each board"
 
--- CR 509.3e's FILTERED forms, both halves of one printed sentence: "whenever
--- [a creature] blocks or becomes blocked by one or more [black] creatures". The
--- rule's last sentence covers "at least a certain number", and one is the number
--- every filtered printing states.
+-- CR 509.3e's FILTERED forms, both halves of one printed sentence.
 --
--- Serra Inquisitors {4}{W} Creature -- Human Cleric 3/3, "Whenever this creature
--- blocks or becomes blocked by one or more black creatures, this creature gets
--- +2/+0 until end of turn", is the card, and one CR 603.1b ability with two
--- conditions rather than two abilities. A creature cannot block and be blocked in
--- the same combat (CR 509.1a chooses from the DEFENDING player's creatures), so
--- at most one branch of the AnyOf can fire per combat.
+-- Serra Inquisitors 3/3, "Whenever this creature blocks or becomes blocked by
+-- one or more black creatures, this creature gets +2/+0 until end of turn", is
+-- one CR 603.1b ability with two conditions. A creature cannot block and be
+-- blocked in the same combat (CR 509.1a), so at most one branch of the AnyOf
+-- can fire per combat.
 --
--- Bog Wraith 3/3 is the black creature and Hill Giant 3/3 the control: same stats
--- and same seat, differing only in colour, so a leg that stops firing stopped on
--- the Filter. Every reading is taken at the COMBAT DAMAGE step, before damage is
--- dealt, so 3 -> 5 is the trigger's and never combat's.
+-- Bog Wraith 3/3 is the black creature and Hill Giant 3/3 the control,
+-- differing only in colour. Every reading is taken at the COMBAT DAMAGE step,
+-- before damage is dealt, so 3 -> 5 is the trigger's and never combat's.
 selfBlocksOneOrMoreSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksOneOrMoreSpec s registry =
   let board mine theirs = do
@@ -479,29 +426,21 @@ selfBlocksOneOrMoreSpec s registry =
                 (Just (5, 3), Just (3, 3))
             _ -> Spec.assertFailure s "fixture should give bob one Serra Inquisitors on each board"
 
--- CR 509.3e read by a BYSTANDER on the ATTACKING side: "whenever a creature
--- attacking one of your opponents becomes blocked by two or more creatures".
--- The rule's last sentence makes the number a floor rather than an exact count,
--- and two is the only floor above one that a printing states on this side --
--- Scryfall o:"becomes blocked by two or more", 2026-08-21, matches Seifer alone,
--- o:"becomes blocked by three or more" matches nothing, and o:"becomes blocked
--- by" o:"or more creatures" adds only Godsend, whose number is one.
+-- CR 509.3e read by a BYSTANDER on the ATTACKING side, the number a floor
+-- rather than an exact count.
 --
--- Seifer, Balamb Rival {2}{B}{R} Legendary Creature -- Human Mercenary 4/3,
--- "First strike / Whenever a creature attacking one of your opponents becomes
--- blocked by two or more creatures, that attacking creature gains deathtouch
--- until end of turn", is the card.
+-- Seifer, Balamb Rival, "Whenever a creature attacking one of your opponents
+-- becomes blocked by two or more creatures, that attacking creature gains
+-- deathtouch until end of turn", is the only printing of it with a floor above
+-- one (Scryfall, 2026-08-21).
 --
--- Seifer's second line, "Whenever you attack a player, goad target creature that
--- player controls", is CR 508.3e's and lives in Parun.EventTriggerSpec with the
--- rest of rule 508.3's player subjects. It fires on every board below, which is
--- why `firedBy` asks which CONDITION triggered rather than counting Seifer's
--- triggers.
+-- Seifer's "Whenever you attack a player, goad ..." (CR 508.3e,
+-- Parun.EventTriggerSpec) fires on every board below, which is why `firedBy`
+-- asks which CONDITION triggered rather than counting Seifer's triggers.
 --
--- Llanowar Elves 1/1 attacks and Hill Giant 3/3 blocks, which is what makes the
--- grant observable without depending on how a damage assignment is split: one
--- power kills a 3/3 only under CR 704.5h. Seifer never joins the combat on
--- either side, the condition being a bystander's.
+-- Llanowar Elves 1/1 attacks and Hill Giant 3/3 blocks, which makes the grant
+-- observable whatever the damage assignment: one power kills a 3/3 only under
+-- CR 704.5h. Seifer never joins the combat on either side.
 creatureBecomesBlockedByAtLeastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 creatureBecomesBlockedByAtLeastSpec s registry =
   let board mine theirs = do
@@ -524,13 +463,12 @@ creatureBecomesBlockedByAtLeastSpec s registry =
       giants :: GameState.GameState -> Int
       giants = S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Hill Giant")) S.bob
       -- `board` with the defending seat stocked to cast Flash Foliage `copies`
-      -- times in the declare blockers step: three Forests per copy for its
-      -- {2}{G}, that many copies in hand, and that many cards left in the
-      -- library so its draw is never a CR 104.3c loss. Everything else is held
-      -- fixed against `board`.
+      -- times in the declare blockers step: three Forests per copy, that many
+      -- copies in hand, and that many cards left in the library so its draw is
+      -- never a CR 104.3c loss.
       --
-      -- Duplicated from Parun.CombatEffectSpec's foliageBoard rather than hoisted
-      -- into Parun.Support, which rebuilds every spec in the tree.
+      -- Duplicated from Parun.CombatEffectSpec's foliageBoard rather than
+      -- hoisted into Parun.Support, which rebuilds every spec in the tree.
       foliageBoard copies mine theirs = do
         (gs0, ours, yours) <- board mine theirs
         forest <- S.printingOf s registry "Forest"
@@ -539,14 +477,12 @@ creatureBecomesBlockedByAtLeastSpec s registry =
             stocked = Foldable.foldl' (\g _ -> snd (S.addLibraryCard forest S.bob (snd (S.addHandCard foliage S.bob g)))) lands (replicate copies ())
         pure (stocked, ours, yours)
       -- The attack declared and the game handed over AT the declare blockers
-      -- step. S.runToStep stops when the phase first matches, which is BEFORE CR
-      -- 509.1's turn-based action, so the declaration is still ahead of the
-      -- handover and the answerer each leg CONTINUES with is what makes it --
-      -- which is why every such answerer below carries `declaring` rather than
-      -- Map.empty, an empty answer there silently unblocking the attacker. The
-      -- same blockers are named here so the split cannot matter either way.
-      -- Flash Foliage's "only during combat after blockers are declared" reads
-      -- Combat.blockersDeclared, so no leg can cast it ahead of the declaration.
+      -- step. S.runToStep stops when the phase first matches, BEFORE CR 509.1's
+      -- turn-based action, so the answerer each leg CONTINUES with makes the
+      -- declaration: every such answerer below carries `declaring` rather than
+      -- Map.empty, which would silently unblock the attacker. No leg can cast
+      -- Flash Foliage ahead of the declaration, its restriction reading
+      -- Combat.blockersDeclared.
       atBlockers :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
       atBlockers attacker blockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) (declaring attacker blockers)
       -- Declares `blockers`, casts every Flash Foliage bob can afford at
@@ -554,14 +490,11 @@ creatureBecomesBlockedByAtLeastSpec s registry =
       -- `wall`.
       --
       -- The offered target set is FILTERED rather than replaced, so a leg whose
-      -- victim the card's own slot does not admit takes no target at all instead
-      -- of quietly succeeding on a hand-built recipient that CR 608.2b's re-read
-      -- would drop.
+      -- victim the card's own slot does not admit takes no target at all.
       --
-      -- The division is pinned BY ID because it is the one prompt a second
-      -- blocker raises: S.identityAnswer would dump the attacker's whole point
-      -- onto whichever recipient the Map surfaced first, and the 1/1 Saproling
-      -- dies to it under every reading.
+      -- The division is pinned BY ID: S.identityAnswer would dump the
+      -- attacker's whole point onto whichever recipient the Map surfaced first,
+      -- and the 1/1 Saproling dies to it under every reading.
       casting :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> Prompt.Prompt r -> r
       casting attacker blockers victim wall p = case p of
         Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, rs) -> Set.filter (== Recipient.ToCreature victim) rs) sets
@@ -625,16 +558,14 @@ creatureBecomesBlockedByAtLeastSpec s registry =
                 (firedBy seifer (afterCombat elves [first, second] gs))
                 1
             _ -> Spec.assertFailure s "fixture should give alice an Elves and a Seifer, and bob two Giants"
-        -- The floor really is a floor: the same arrival with NO declared blocker
-        -- under it takes the count to one, not two, and nothing fires. The board
-        -- is the case above's, Hill Giant included, and the ONE difference is
-        -- that bob declares nothing with it -- so what fires the trigger there
-        -- is the CROSSING and not the arrival.
+        -- The floor really is a floor: the same arrival with NO declared
+        -- blocker under it takes the count to one, not two, and nothing fires.
+        -- The ONE difference from the case above is that bob declares nothing
+        -- with the Hill Giant, so what fires the trigger there is the CROSSING
+        -- and not the arrival.
         --
-        -- Counted off the event log rather than read at gameplay level, and the
-        -- reason is the card: the Elves' one point kills a 1/1 Saproling with or
-        -- without deathtouch, so nothing on the board moves. The case above is
-        -- where the gameplay quantity lives.
+        -- Counted off the event log: the Elves' one point kills a 1/1 Saproling
+        -- with or without deathtouch, so nothing on the board moves.
         Spec.it s "CR 509.3e a Saproling blocking an unblocked attacker leaves the floor uncrossed" $ do
           (gs, mine, theirs) <- foliageBoard 1 ["Llanowar Elves", "Seifer, Balamb Rival"] ["Hill Giant"]
           case (mine, theirs) of
@@ -653,14 +584,12 @@ creatureBecomesBlockedByAtLeastSpec s registry =
                 (Combat.blockersOf elves joined)
                 (Set.fromList (S.tokensOf joined))
             _ -> Spec.assertFailure s "fixture should give alice an Elves and a Seifer, and bob one Giant to leave undeclared"
-        -- The other side of the same comparison: once the floor HAS been
-        -- crossed, a further arrival does not cross it again. Two Flash Foliages
-        -- against one declared Hill Giant take the block from one to three, and
-        -- the attacker becomes blocked by two or more creatures exactly once.
+        -- Once the floor HAS been crossed, a further arrival does not cross it
+        -- again. Two Flash Foliages against one declared Hill Giant take the
+        -- block from one to three, and the trigger fires exactly once.
         --
-        -- Off the event log for the case above's reason, and here it is forced:
-        -- a second grant of deathtouch to a creature that already has it moves
-        -- nothing at all on any board.
+        -- Off the event log: a second grant of deathtouch moves nothing on any
+        -- board.
         Spec.it s "CR 509.3e a further arrival past the floor does not cross it again" $ do
           (gs, mine, theirs) <- foliageBoard 2 ["Llanowar Elves", "Seifer, Balamb Rival"] ["Hill Giant"]
           case (mine, theirs) of
@@ -681,29 +610,20 @@ creatureBecomesBlockedByAtLeastSpec s registry =
                 1
             _ -> Spec.assertFailure s "fixture should give alice an Elves and a Seifer, and bob one Giant"
 
--- CR 509.1h read from the UNBLOCKED side: "an attacking creature ... with no
--- creatures declared as blockers for it becomes an unblocked creature", which
--- the glossary's "attacks and isn't blocked" entry sends here.
--- The becomes-blocked branch of the same declaration is the scenarios under
--- data/scenarios/keyword-trigger/cr-509-3c-*.
+-- CR 509.1h read from the UNBLOCKED side. The becomes-blocked branch is the
+-- scenarios under data/scenarios/keyword-trigger/cr-509-3c-*.
 --
--- Eternal of Harsh Truths {2}{U} Creature -- Zombie Cleric 1/3 is the card, and
--- it prints BOTH branches: afflict 2 (CR 702.130a, CR 509.3c) and "whenever this
--- creature attacks and isn't blocked, draw a card". One board therefore shows
--- the two branches excluding each other, and their observables are disjoint --
--- a life total on the defending seat against a card in the attacking seat's
--- hand.
+-- Eternal of Harsh Truths 1/3 prints BOTH branches: afflict 2 (CR 702.130a, CR
+-- 509.3c) and "whenever this creature attacks and isn't blocked, draw a card".
+-- One board shows them excluding each other, by a life total on the defending
+-- seat against a card in the attacking seat's hand.
 --
--- THREE SEATS, for afflictSpec's reason: at two players the defending player and
--- the attacker's one opponent collapse.
+-- THREE SEATS, for afflictSpec's reason.
 --
--- Every number is distinct on purpose: afflict is 2, the Eternal's power is 1,
--- and the draw is 1 card. A leg that lost 2 life cannot be read as a leg that
--- took 1 combat damage.
---
--- alice's library is stocked, or the draw would find nothing and CR 121.4 would
--- lose her the game -- leaving the leg that is supposed to show a card in hand
--- showing 0 for a reason that is not the trigger.
+-- Every number is distinct: afflict is 2, the Eternal's power is 1, and the
+-- draw is 1 card. alice's library is stocked, or the draw would lose her the
+-- game (CR 121.4) and show 0 cards in hand for a reason that is not the
+-- trigger.
 selfAttacksUnblockedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfAttacksUnblockedSpec s registry =
   let -- Attacks `who` with everything and lets them block with everything.
@@ -745,26 +665,18 @@ selfAttacksUnblockedSpec s registry =
               Spec.assertBool s (S.onBattlefield piker unblocked) "the unblocked leg left bob's Piker alone"
             _ -> Spec.assertFailure s "fixture should give bob one Goblin Piker"
 
--- CR 702.85a's cascade, the first keyword ability that functions on the STACK:
--- "When you cast this spell, exile cards from the top of your library until you
--- exile a nonland card whose mana value is less than this spell's mana value. You
--- may cast that card without paying its mana cost if the resulting spell's mana
--- value is less than this spell's mana value. Then put all cards exiled this way
--- that weren't cast on the bottom of your library in a random order."
+-- CR 702.85a's cascade, a keyword ability that functions on the STACK.
 --
--- Bloodbraid Elf {2}{R}{G} Creature -- Elf Berserker 3/2 -- "Haste / Cascade"
--- (Oracle text checked 2026-09-10) -- is the producer, and the cheapest printing
--- carrying cascade once. Apex Devastator {8}{G}{G} Creature -- Chimera Hydra
--- 10/10 -- "Cascade, cascade, cascade, cascade" (Oracle text checked 2026-09-14)
--- is the producer for CR 702.85c's per-instance clause, two cases below.
+-- Bloodbraid Elf (mana value 4; Oracle text checked 2026-09-10) carries cascade
+-- once. Apex Devastator (Oracle text checked 2026-09-14) carries it four times,
+-- for CR 702.85c's per-instance clause, two cases below.
 --
--- The library is stocked so that each conjunct of rule 702.85a's walk is what
--- stops or fails to stop it: a Hill Giant of mana value 4 exactly (the Elf's own,
--- so "less than" and not "no greater than" is what passes it by), a Mountain
--- (mana value 0, a LAND, so the cheapness alone is not enough), Russet Wolves at
--- 4 again, and then the Goblin Piker at 2, which ends it. Think Twice sits under
--- the Piker and is never reached, which is how the walk's stopping is visible at
--- all.
+-- The library is stocked so that each conjunct of the walk is what stops or
+-- fails to stop it: a Hill Giant of mana value 4 exactly (so "less than" and
+-- not "no greater than" passes it by), a Mountain (mana value 0, but a LAND),
+-- Russet Wolves at 4 again, and then the Goblin Piker at 2, which ends it.
+-- Think Twice sits under the Piker and is never reached, which makes the walk's
+-- stopping visible.
 cascadeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 cascadeSpec s _ = Spec.describe s "Cascade" $ do
   -- CR 702.85c: each instance triggers separately, so the mint is one ability per
@@ -774,37 +686,27 @@ cascadeSpec s _ = Spec.describe s "Cascade" $ do
     Spec.assertEqWith s "and the battlefield roster does not" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Cascade 1)) []
     Spec.assertEqWith s "rule 702.85a's condition is the cast" (TriggeredAbility.condition Keyword.cascade) (TriggerCondition.SpellCast SpellCast.self)
 
--- CR 702.60a's ripple, cascade's neighbour on the stack roster: "When you cast
--- this spell, you may reveal the top N cards of your library, or, if there are
--- fewer than N cards in your library, you may reveal all the cards in your
--- library. If you reveal cards from your library this way, you may cast any of
--- those cards with the same name as this spell without paying their mana costs,
--- then put all revealed cards not cast this way on the bottom of your library in
--- any order."
---
--- Surging Dementia {1}{B} Sorcery -- "Ripple 4 / Target player discards a card"
--- (Oracle text checked 2026-09-14) -- is the producer. Its reminder text drops
+-- CR 702.60a's ripple, on Surging Dementia {1}{B}, "Ripple 4 / Target player
+-- discards a card" (Oracle text checked 2026-09-14). Its reminder text drops
 -- the rule's "in any order"; the rule is what is transcribed.
 --
--- The library is stocked so that the SAME-NAME filter is what picks the cards
--- out and not their position: two more Surging Dementias sit at the first and
--- third place of the top four, with a Goblin Piker and a Hill Giant between and
--- after them. Both of those are castable creatures, so a filter admitting
--- everything would put them on the battlefield for free. Think Twices sit under
--- the four and are never revealed, which is how the reveal's DEPTH is visible at
--- all.
+-- The library is stocked so that the SAME-NAME filter picks the cards out and
+-- not their position: two more Surging Dementias sit at the first and third
+-- place of the top four, with a Goblin Piker and a Hill Giant between and after
+-- them, which a filter admitting everything would put onto the battlefield.
+-- Think Twices sit under the four and are never revealed, which makes the
+-- reveal's DEPTH visible.
 rippleSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rippleSpec s registry =
   let -- The library, stocked bottom first (S.addLibraryCard puts each card ON
       -- TOP), under two Swamps for the printed {1}{B} and four cards in bob's
       -- hand for the discards to take.
       --
-      -- `under` is the depth of Think Twices beneath the top four, and it is what
-      -- makes the COUNT of casts observable at all: a free cast's own ripple
-      -- triggers again (CR 702.60a), and a card this reveal passed over goes to
-      -- the BOTTOM -- so with fillers in between, a second Dementia left behind by
-      -- a one-card offer is out of the next reveal's reach rather than picked up
-      -- by it.
+      -- `under` is the depth of Think Twices beneath the top four, which makes
+      -- the COUNT of casts observable: a free cast's own ripple triggers again
+      -- (CR 702.60a), and with fillers in between, a second Dementia left
+      -- behind by a one-card offer and put on the BOTTOM is out of the next
+      -- reveal's reach.
       board top under = do
         dementia <- S.printingOf s registry "Surging Dementia"
         think <- S.printingOf s registry "Think Twice"
@@ -906,33 +808,26 @@ rippleSpec s registry =
           Spec.assertEqWith s "CR 401.4 alice was asked to arrange the four cards she bottomed" (arrangements log_) 1
           Spec.assertEqWith s "two Swamps paid the printed {1}{B} and nothing else was cast" (S.tappedCount S.alice after) 2
 
--- CR 702.40a's storm: "When you cast this spell, copy it for each other spell
--- that was cast before it this turn."
---
--- Grapeshot {1}{R} Sorcery -- "Grapeshot deals 1 damage to any target. / Storm"
--- (Oracle text checked 2026-09-11) -- is the producer.
+-- CR 702.40a's storm, on Grapeshot (Oracle text checked 2026-09-11), 1 damage
+-- to any target.
 --
 -- The count is of spells cast BEFORE Grapeshot, by ANY player (Grapeshot's
--- rulings): alice and bob each cast one, then alice casts one more in response to
--- the storm trigger. Two copies is right. A count of alice's spells alone, or a
--- single copy whatever the count, makes one; a this-turn tally read at
--- resolution makes three. Each leaves bob at a different life total.
+-- rulings): alice and bob each cast one, then alice casts one more in response
+-- to the storm trigger. Two copies is right. A count of alice's spells alone,
+-- or a single copy whatever the count, makes one; a this-turn tally read at
+-- resolution makes three.
 stormSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 stormSpec s _ = Spec.describe s "Storm" $ do
   Spec.it s "CR 702.40a storm is minted for a spell on the stack and nowhere else" $ do
     Spec.assertEqWith s "the stack roster mints it" (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Storm 1)) [Keyword.storm]
     Spec.assertEqWith s "and the battlefield roster does not" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Storm 1)) []
 
--- CR 702.56a's replicate: "As an additional cost to cast this spell, you may pay
--- [cost] any number of times" and "When you cast this spell, if a replicate cost
--- was paid for it, copy it for each time its replicate cost was paid."
+-- CR 702.56a's replicate, on Pyromatics, "Replicate {1}{R}" and 1 damage to any
+-- target (Oracle text checked on Scryfall, 2026-09-11).
 --
--- Pyromatics {1}{R} Instant -- "Replicate {1}{R} / Pyromatics deals 1 damage to
--- any target." (Oracle text checked on Scryfall, 2026-09-11) -- is the producer.
---
--- Six Mountains: the printed {1}{R} and the replicate cost twice. Three damage to
--- bob is the original plus TWO copies; one copy whatever the count leaves him at
--- 18, and no trigger at all at 19.
+-- Six Mountains: the printed {1}{R} and the replicate cost twice. Three damage
+-- to bob is the original plus TWO copies; one copy whatever the count leaves
+-- him at 18, and no trigger at all at 19.
 replicateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 replicateSpec s _ = Spec.describe s "Replicate" $ do
   Spec.it s "CR 702.56a replicate's trigger is minted for a spell on the stack and nowhere else" $ do
@@ -940,13 +835,8 @@ replicateSpec s _ = Spec.describe s "Replicate" $ do
     Spec.assertEqWith s "the stack roster mints one" (Foldable.length (Keyword.stackTriggeredAbilitiesOf (Map.singleton keyword 1))) 1
     Spec.assertEqWith s "and the battlefield roster mints none" (Keyword.triggeredAbilitiesOf (Map.singleton keyword 1)) []
 
--- CR 702.153a's casualty: "As an additional cost to cast this spell, you may
--- sacrifice a creature with power N or greater" and "When you cast this spell, if
--- a casualty cost was paid for it, copy it."
---
--- Light 'Em Up {1}{R} Sorcery -- "Casualty 2 / Light 'Em Up deals 2 damage to
--- target creature or planeswalker." (Oracle text checked on Scryfall,
--- 2026-09-11) -- is the producer.
+-- CR 702.153a's casualty, on Light 'Em Up, "Casualty 2" and 2 damage to target
+-- creature or planeswalker (Oracle text checked on Scryfall, 2026-09-11).
 --
 -- Two boards differing in ONE answer: bob's Hill Giant is a 3/3, so the printed
 -- 2 leaves it standing and the copy's second 2 kills it. Alice's sacrifice is
@@ -958,55 +848,42 @@ casualtySpec s _ = Spec.describe s "Casualty" $ do
     Spec.assertEqWith s "the stack roster mints one" (Foldable.length (Keyword.stackTriggeredAbilitiesOf (Map.singleton keyword 1))) 1
     Spec.assertEqWith s "and the battlefield roster mints none" (Keyword.triggeredAbilitiesOf (Map.singleton keyword 1)) []
 
--- CR 702.69a's gravestorm: "When you cast this spell, copy it for each permanent
--- that was put into a graveyard from the battlefield this turn."
+-- CR 702.69a's gravestorm, on Ominous Harvest, "Target player draws a card and
+-- loses 1 life" (Oracle text checked on Scryfall, 2026-09-13).
 --
--- Ominous Harvest {2}{B} Sorcery -- "Gravestorm / Target player draws a card and
--- loses 1 life." (Oracle text checked on Scryfall, 2026-09-13) -- is the
--- producer.
---
--- THE BOARD distinguishes rule 702.69a's count from the two counts it is not.
 -- Alice Bolts two of bob's Hill Giants before casting: two PERMANENTS reached a
--- graveyard FROM THE BATTLEFIELD, while the two Bolts reached one from the STACK
--- and rule 702.69a does not count those. Two copies, so bob draws three cards
--- and loses three life; a count of every card put into a graveyard makes it five
--- and no trigger at all makes it one.
+-- graveyard FROM THE BATTLEFIELD, while the two Bolts reached one from the
+-- STACK and do not count. Two copies, so bob draws three cards and loses three
+-- life; a count of every card put into a graveyard makes it five and no trigger
+-- at all makes it one.
 gravestormSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 gravestormSpec s = Spec.describe s "Gravestorm" $ do
   Spec.it s "CR 702.69a gravestorm is minted for a spell on the stack and nowhere else" $ do
     Spec.assertEqWith s "the stack roster mints it" (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Gravestorm 1)) [Keyword.gravestorm]
     Spec.assertEqWith s "and the battlefield roster does not" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Gravestorm 1)) []
 
--- CR 702.144a's demonstrate, on Incarnation Technique {4}{B} Sorcery --
--- "Demonstrate / Mill five cards, then return a creature card from your
--- graveyard to the battlefield." (Oracle text checked on Scryfall, 2026-09-18).
+-- CR 702.144a's demonstrate, on Incarnation Technique, "Mill five cards, then
+-- return a creature card from your graveyard to the battlefield" (Oracle text
+-- checked on Scryfall, 2026-09-18).
 --
--- THREE SEATS, so that "choose an opponent" is a choice rather than an elision
--- (Parun.Engine.PlayerEffect elides a one-candidate ChoosePlayer): alice picks
--- bob, and carol is the seat that shows the pick was read rather than assumed.
+-- THREE SEATS, so that "choose an opponent" is a choice rather than an elision:
+-- alice picks bob, and carol shows the pick was read rather than assumed.
 --
 -- ONE creature card in each player's graveyard, each a different name, and
 -- libraries of Swamps so the mill adds none: which card each resolution returns
--- is then forced, and WHOSE graveyard was consulted is the whole of what the
--- board says.
+-- is forced, and says WHOSE graveyard was consulted.
 demonstrateSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 demonstrateSpec s _ = Spec.describe s "Demonstrate" $ do
   Spec.it s "CR 702.144a demonstrate is minted for a spell on the stack and nowhere else" $ do
     Spec.assertEqWith s "the stack roster mints it" (Keyword.stackTriggeredAbilitiesOf (Map.singleton Keyword.Type.Demonstrate 1)) [Keyword.demonstrate]
     Spec.assertEqWith s "and the battlefield roster does not" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Demonstrate 1)) []
 
--- CR 702.78a's conspire: "As an additional cost to cast this spell, you may tap
--- two untapped creatures you control that each share a color with it" and "When
--- you cast this spell, if its conspire cost was paid, copy it."
+-- CR 702.78a's conspire, on Burn Trail, red, 3 damage to any target (Oracle
+-- text checked on Scryfall, 2026-09-13).
 --
--- Burn Trail {3}{R} Sorcery -- "Burn Trail deals 3 damage to any target. /
--- Conspire" (Oracle text checked on Scryfall, 2026-09-13) -- is the producer.
---
--- THE BOARD: alice holds THREE untapped red Hill Giants, so rule 702.78a's
--- choice of two is a real one rather than a set the prompt would elide, and one
--- untapped GREEN Giant Spider, which the cost's colour clause must keep out of
--- the offer. Burn Trail is red, so "share a color with it" is a question the
--- board can answer both ways.
+-- alice holds THREE untapped red Hill Giants, so the choice of two is a real
+-- one rather than a set the prompt would elide, and one untapped GREEN Giant
+-- Spider, which the cost's colour clause must keep out of the offer.
 conspireSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 conspireSpec s _ = Spec.describe s "Conspire" $ do
   Spec.it s "CR 702.78a conspire's trigger is minted for a spell on the stack and nowhere else" $ do
@@ -1022,13 +899,9 @@ pinTarget recipient p = case p of
 
 -- alice takes rule 702.60a's "may reveal" (Prompt.ChooseOptional, whose default
 -- is to decline), takes CR 608.2g's offer of every card it names, aims each
--- Dementia's "target player" at bob, and ROTATES CR 401.4's arrangement rather
--- than answering with the identity, so an arrangement in the transcript is an
--- answer alice gave rather than one the channel would have produced anyway.
---
--- Every Dementia's target prompt is answered the same way on purpose: what this
--- board separates is which CARDS were cast, not who they hit, and pinning the
--- one legal opponent keeps a free cast from being refused for want of a target.
+-- Dementia's "target player" at bob, and ROTATES CR 401.4's arrangement, so an
+-- arrangement in the transcript is an answer alice gave rather than the
+-- default.
 rippling :: Prompt.Prompt r -> r
 rippling p = case p of
   Prompt.ChooseOptional {} -> OptionalDecision.Exercises
@@ -1087,24 +960,17 @@ respondingWith inHand victim who p = case p of
   Prompt.ChooseTargets _ _ _ offered -> S.preferring (\recipient -> Recipient.objectOf recipient == Just victim) offered
   _ -> paysFor who p
 
--- CR 702.30 echo, whose whole rule is one upkeep trigger with a CLOCK: rule
--- 702.30a's "if this permanent came under your control since the beginning of
--- your last upkeep" is a window and not a one-shot, so it opens again for a
--- player who takes control later. Parun.Types.Object.controlClock holds the
--- window and Parun.Engine.Engine.advanceControlClock turns it, one seat per
--- upkeep.
+-- CR 702.30 echo, one upkeep trigger with a CLOCK: rule 702.30a's "if" is a
+-- window and not a one-shot, so it opens again for a player who takes control
+-- later. Parun.Types.Object.controlClock holds the window and
+-- Parun.Engine.Engine.advanceControlClock turns it, one seat per upkeep.
 --
--- Two printings, so no number below reads two ways:
+-- Pouncing Jaguar 2/2 is "Echo {G}" alone. Uktabi Drake 2/1 has "Echo
+-- {1}{G}{G}", which is NOT its mana cost, telling the keyword's payload apart
+-- from a re-read of the card.
 --
---   * Pouncing Jaguar {G} Creature -- Cat 2/2, whose whole printed text is
---     "Echo {G}".
---   * Uktabi Drake {G} Creature -- Drake 2/1, "Flying, haste" and "Echo
---     {1}{G}{G}" -- an echo cost that is NOT its mana cost, which is what tells
---     the keyword's payload apart from a re-read of the card. CR 702.30b's
---     errata is why every echo cost is printed at all.
---
--- Driven through Engine.runStep and never a synthetic StepBegan: the clock turns
--- in Engine.startStep, so a fixture that only recorded CR 603.2b's event
+-- Driven through Engine.runStep and never a synthetic StepBegan: the clock
+-- turns in Engine.startStep, so a fixture that only recorded CR 603.2b's event
 -- would leave every permanent at ControlClock.Gained and each leg below would
 -- pass for the wrong reason.
 echoSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -1160,15 +1026,14 @@ echoSpec s registry =
           Spec.assertBool s (S.onBattlefield oid bobs) "and left the Jaguar untouched"
           Spec.assertEqWith s "CR 702.30a alice's own upkeep still asks, so bob's did not turn her clock" (S.tappedCount S.alice alices) 1
           Spec.assertEqWith s "the transcripts agreeing: nothing offered on bob's upkeep, one offer on alice's" (Foldable.length (payResponses bobLog), Foldable.length (payResponses aliceLog)) (0, 1)
-        -- CR 702.30a prints no "if this permanent is on the battlefield" -- that
-        -- clause is rule 702.24a's, and cumulativeUpkeep's -- so a Jaguar bolted
-        -- in response to its own echo trigger still resolves it and still owes
-        -- alice the choice CR 118.12a's "unless" puts to her. CR 608.2a re-reads
-        -- the "if" against CR 608.2h's record, which is where the clock CR 400.7
-        -- deleted with the permanent still is.
+        -- CR 702.30a prints no "if this permanent is on the battlefield", so a
+        -- Jaguar bolted in response to its own echo trigger still owes alice
+        -- the choice of CR 118.12a's "unless". CR 608.2a re-reads the "if"
+        -- against CR 608.2h's record, where the deleted permanent's clock still
+        -- is.
         --
-        -- ONE thing apart from the first leg above: bob holds a Bolt and casts
-        -- it. alice's three Forests, her window and her answer are unchanged.
+        -- ONE thing differs from the first leg above: bob holds a Bolt and
+        -- casts it.
         Spec.it s "CR 608.2a a Jaguar killed in response still asks its controller the cost" $ do
           (oid, gs0) <- jaguarBoard 3
           mountain <- S.printingOf s registry "Mountain"
@@ -1179,16 +1044,9 @@ echoSpec s registry =
           Spec.assertEqWith s "CR 702.30a a Forest of alice's paid echo for a permanent already gone" (S.tappedCount S.alice after) 1
           Spec.assertEqWith s "she being offered it exactly once" (Foldable.length (payResponses log')) 1
 
--- CR 702.110 exploit, whose rule is two things at once: rule 702.110a's entry
--- trigger, "you may sacrifice a creature", and rule 702.110b's definition of the
--- phrase every printing's SECOND ability keys on -- "when this creature exploits
--- a creature".
---
--- Qarsi Sadist {1}{B} Creature -- Human Cleric 1/3 is the printing, "Exploit"
--- plus "When this creature exploits a creature, target opponent loses 2 life and
--- you gain 2 life". Every exploit printing pairs the keyword with an
--- "exploits" trigger -- MTGJSON 2026-08-23, keywords containing Exploit, 25
--- names, no exception -- so the pair is what a gameplay test can reach at all.
+-- CR 702.110 exploit: rule 702.110a's entry trigger, and rule 702.110b's "when
+-- this creature exploits a creature", on Qarsi Sadist 1/3, "target opponent
+-- loses 2 life and you gain 2 life".
 --
 -- THREE SEATS, so "target opponent" and "you" cannot collapse onto one player.
 exploitSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -1259,24 +1117,18 @@ exploitSpec s registry =
           Spec.assertEqWith s "and alice gained nothing" (S.lifeOf S.alice after) (Just 20)
           Spec.assertBool s (S.onBattlefield giantId after) "CR 702.110a the Hill Giant stayed on the battlefield"
 
--- CR 702.72 champion, whose rule is a PAIR of triggered abilities linked through
--- the exile pile (CR 702.72b, CR 607.2k): "When this permanent enters, sacrifice
--- it unless you exile another [object] you control" and "When this permanent
--- leaves the battlefield, return the exiled card to the battlefield under its
--- owner's control."
---
--- Wanderwine Prophets {4}{U}{U} Creature -- Merfolk Wizard 4\/4 is the printing,
--- "Champion a Merfolk" plus a combat-damage trigger that trades a Merfolk for an
--- extra turn. Only the champion half is driven here; the extra turn is the card's
--- own printed text and not rule 702.72's.
+-- CR 702.72 champion, a PAIR of triggered abilities linked through the exile
+-- pile (CR 702.72b, CR 607.2k), on Wanderwine Prophets, "Champion a Merfolk".
+-- Its extra-turn combat-damage trigger is not driven here.
 --
 -- TWO BOARDS DIFFERING IN THE QUALITY ALONE: alice controls a Goblin Piker and
--- two more creatures, which are Merfolk on one board and not on the other. The
--- Piker is on both, so "the Piker was not exiled" is what says the [object]
--- filter narrowed rather than the entry ability exiling whatever it found.
+-- two more creatures, which are Merfolk on one board and not on the other. "The
+-- Piker was not exiled" says the [object] filter narrowed rather than the entry
+-- ability exiling whatever it found.
 --
 -- The champion'd Merfolk is BOB's card under alice's control, so rule 702.72a's
--- "under its owner's control" cannot collapse onto the controller that exiled it.
+-- "under its owner's control" cannot collapse onto the controller that exiled
+-- it.
 championSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 championSpec s registry =
   let prophetsName = CardName.MkCardName $ Text.pack "Wanderwine Prophets"
@@ -1340,44 +1192,14 @@ championSpec s registry =
           Spec.assertEqWith s "the Russet Wolves alice would have exiled stayed" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Russet Wolves")) S.bob after) 1
           Spec.assertEqWith s "and so did the Goblin Piker" (S.countOnBattlefieldByName pikerName S.alice after) 1
 
--- CR 702.58 graft, whose rule is a static ability and a triggered one: "graft N"
--- means "this permanent enters with N +1/+1 counters on it" and "whenever another
--- creature enters, if this permanent has a +1/+1 counter on it, you may move a
--- +1/+1 counter from this permanent onto that creature."
+-- CR 702.95 soulbond, on Wolfir Silverheart 4\/4, whose "each of those
+-- creatures gets +4\/+4" makes the pairing OBSERVABLE. (Card checked against
+-- api.scryfall.com 2026-09-20.)
 --
--- Two printings, and the pair is what makes rule 702.58a's clauses observable:
---
---   * Llanowar Reborn (Land: "This land enters tapped. {T}: Add {G}. Graft 1")
---     bears the ability while being no creature itself, so the counter it hands
---     over cannot come back to it and its own power and toughness cannot absorb
---     the move;
---   * Simic Initiate ({G} Creature -- Human Mutant 0/0, "Graft 1" and nothing
---     else) is the ENTRANT, and being a graft permanent itself is what tests
---     "ANOTHER creature": its own entry must not fire its own ability.
---
--- (Names, costs, type lines, P/T and Oracle text checked against
--- api.scryfall.com 2026-09-17; each card is transcribed whole.)
---
--- Every permanent ENTERS rather than being placed: S.addPermanent would stock the
--- counter by fixture and leave rule 702.58a's CR 614.1c row unproven.
---
--- Numbers all distinct: the graft is 1, the Goblin Piker a printed 2/1, the Hill
--- Giant a 3/3, and the Initiate a 0/0 that holds 2 counters once the move lands.
-
--- CR 702.95 soulbond, whose rule 702.95a is two triggered abilities, rule 702.95c
--- and rule 702.95d a gate on the pairing, and rule 702.95e three endings.
---
--- Wolfir Silverheart {3}{G}{G} Creature -- Wolf Warrior 4\/4 is the printing:
--- soulbond, plus "As long as this creature is paired with another creature, each
--- of those creatures gets +4\/+4" -- the clause that makes the pairing OBSERVABLE,
--- with nothing else on the card. (Name, cost, type line, P\/T and Oracle text
--- checked against api.scryfall.com 2026-09-20; the card is transcribed whole.)
---
--- Numbers all distinct, so that no two readings coincide: the Wolfir is 4\/4 and
--- 8\/8 paired, the Hill Giant 3\/3 and 7\/7 paired, and the Goblin Piker a 2\/1
--- that is never paired at all. The Piker is on every board, which is what says
--- the grant reached the PAIR rather than every creature alice controls -- and
--- being a second candidate, it also keeps rule 702.95a's choice a real one rather
+-- Numbers all distinct: the Wolfir is 8\/8 paired, the Hill Giant 3\/3 and 7\/7
+-- paired, and the Goblin Piker a 2\/1 that is never paired at all. The Piker is
+-- on every board, which says the grant reached the PAIR rather than every
+-- creature alice controls, and keeps rule 702.95a's choice a real one rather
 -- than a prompt the engine could elide.
 soulbondSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 soulbondSpec s registry =
@@ -1434,14 +1256,14 @@ soulbondSpec s registry =
               let after = S.runPure S.identityAnswer paired (Event.changeZone Settle.none giantId Zone.Graveyard >> Engine.settleForPriority)
               Spec.assertEqWith s "CR 702.95e the Wolfir is its printed 4/4 again" (S.powerToughnessOf wolfirId after) (Just (4, 4))
               Spec.assertEqWith s "CR 702.95e and it is paired with nothing" (Game.lookupObject wolfirId after >>= Object.paired) Nothing
-        -- CR 702.95b's partner asked of a TARGET rather than of the source: Joint
-        -- Assault {G} Instant, "Target creature gets +2/+2 until end of turn. If
-        -- it's paired with a creature, that creature also gets +2/+2 until end of
-        -- turn" (Oracle checked against api.scryfall.com 2026-12-07), its second
-        -- clause Filter.IsPairedWith at the target's slot. alice's Hill Giant 3/3
-        -- is paired with her Goblin Piker 2/1, her Craw Wurm 6/4 with nothing, and
-        -- bob's Grizzly Bears 2/2 with his Llanowar Elves 1/1, so neither "every
-        -- paired creature" nor "every creature alice controls" is the partner.
+        -- CR 702.95b's partner asked of a TARGET rather than of the source:
+        -- Joint Assault's "If it's paired with a creature, that creature also
+        -- gets +2/+2" (Oracle checked against api.scryfall.com 2026-12-07),
+        -- Filter.IsPairedWith at the target's slot. alice's Hill Giant 3/3 is
+        -- paired with her Goblin Piker 2/1, her Craw Wurm 6/4 with nothing, and
+        -- bob's Grizzly Bears 2/2 with his Llanowar Elves 1/1, so neither
+        -- "every paired creature" nor "every creature alice controls" is the
+        -- partner.
         Spec.describe s "Joint Assault" $ do
           let jointAssaultAt n = do
                 assault <- S.printingOf s registry "Joint Assault"
@@ -1474,6 +1296,24 @@ soulbondSpec s registry =
             sizes <- jointAssaultAt 1
             Spec.assertEqWith s "the Piker and the Giant grow" sizes (fmap Just [(5, 5), (4, 3), (6, 4), (2, 2), (1, 1)])
 
+-- CR 702.58 graft, a static ability and a triggered one. Two printings make
+-- rule 702.58a's clauses observable:
+--
+-- - Llanowar Reborn, a land with "Graft 1", bears the ability while being no
+--   creature itself, so the counter it hands over cannot come back to it.
+--
+-- - Simic Initiate 0/0, "Graft 1", is the ENTRANT, and being a graft permanent
+--   itself is what tests "ANOTHER creature": its own entry must not fire its
+--   own ability.
+--
+-- (Cards checked against api.scryfall.com 2026-09-17.)
+--
+-- Every permanent ENTERS rather than being placed: S.addPermanent would stock
+-- the counter by fixture and leave rule 702.58a's CR 614.1c row unproven.
+--
+-- Numbers all distinct: the graft is 1, the Goblin Piker a printed 2/1, the
+-- Hill Giant a 3/3, and the Initiate a 0/0 that holds 2 counters once the move
+-- lands.
 graftSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graftSpec s registry =
   let newestOnBattlefield name gs =
@@ -1585,12 +1425,8 @@ graftSpec s registry =
               Spec.assertEqWith s "so the printed 0/0 is a 2/2" (Projection.powerOf initiateId after, Projection.toughnessOf initiateId after) (Just 2, Just 2)
               Spec.assertEqWith s "and the land handed its one over" (plusOnes landId after) 0
 
--- CR 702.101a: "Extort is a triggered ability. 'Extort' means 'Whenever you cast
--- a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain
--- life equal to the total life lost this way.'"
---
--- Syndic of Tithes, {1}{W} Creature -- Human Cleric 2/2, whose whole text is
--- extort, so nothing else on the card can move a life total.
+-- CR 702.101a's extort, on Syndic of Tithes, whose whole text is extort, so
+-- nothing else on the card can move a life total.
 --
 -- Its gameplay legs are data/scenarios/keyword-trigger/cr-702-101a-*.json.
 extortSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
@@ -1602,17 +1438,11 @@ extortSpec s = Spec.describe s "Extort" $ do
     Spec.assertEqWith s "extort held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Extort 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Extort) [Keyword.extort, Keyword.extort])
     Spec.assertEqWith s "and held once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Extort 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Extort) [Keyword.extort])
 
--- CR 702.191a: "Increment is a triggered ability. 'Increment' means 'Whenever you
--- cast a spell, if this permanent is a creature and the amount of mana spent to
--- cast that spell is greater than this creature's power or this creature's
--- toughness, put a +1/+1 counter on this creature.'"
+-- CR 702.191a's increment, on Hungry Graffalon 3/4. The body makes the two
+-- spells discriminating: FOUR mana clears the power and THREE clears neither,
+-- so a comparison that read ">=" rather than rule 702.191a's ">" fires on both.
 --
--- Hungry Graffalon, {3}{G} Creature -- Giraffe 3/4 with reach and increment. The
--- 3/4 body is what makes the two spells below discriminating: FOUR mana clears
--- the power and THREE clears neither, so a comparison that read ">=" rather than
--- rule 702.191a's ">" fires on both.
---
--- Boil, {3}{R} Instant, is the four-mana spell and Trumpet Blast, {2}{R}, the
+-- Boil, {3}{R}, is the four-mana spell and Trumpet Blast, {2}{R}, the
 -- three-mana one. Neither moves anything an assertion here reads: nobody here
 -- controls an Island and nobody is attacking.
 incrementSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -1624,15 +1454,8 @@ incrementSpec s _ =
       Spec.assertEqWith s "increment held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Increment 2)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Increment) [Keyword.increment, Keyword.increment])
       Spec.assertEqWith s "and held once is one" (Keyword.triggeredAbilitiesOf (Map.singleton Keyword.Type.Increment 1)) (fmap (Keyword.mintedTriggerBy Keyword.Type.Increment) [Keyword.increment])
 
--- CR 702.59a: "Recover is a triggered ability that functions only while the card
--- with recover is in a player's graveyard. 'Recover [cost]' means 'When a
--- creature is put into your graveyard from the battlefield, you may pay [cost].
--- If you do, return this card from your graveyard to your hand. Otherwise, exile
--- this card.'"
---
--- Sun's Bounty, {1}{W} Instant, "You gain 4 life." / "Recover {1}{W}" -- the
--- cheapest printing by machinery: its whole non-keyword text is one GainLife, so
--- nothing but recover is under test.
+-- CR 702.59a's recover, on Sun's Bounty, whose whole non-keyword text is one
+-- GainLife.
 --
 -- Its gameplay legs are data/scenarios/keyword-trigger/cr-702-59a-*.json.
 recoverSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()

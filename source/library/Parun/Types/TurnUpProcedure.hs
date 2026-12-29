@@ -2,21 +2,13 @@
 
 module Parun.Types.TurnUpProcedure where
 
--- | WHICH of CR 708.7's turn-face-up procedures a player is taking. Four rules
--- write one, and CR 701.40c is why the choice has to be sayable at all: "if a
--- card with morph is manifested, its controller may turn that card face up using
--- EITHER the procedure described in rule 702.37e ... OR the procedure described
--- above", at two different costs.
+-- | WHICH of CR 708.7's turn-face-up procedures a player is taking, since two
+-- may be open at two different costs (CR 701.40c).
 --
--- A SECOND type rather than FaceDownReason reused, because the two are not the
--- same question and answering one with the other would be wrong in both
--- directions. Morph's procedure asks nothing about what turned the permanent
--- over -- CR 702.37e admits "a face-down permanent you control with a morph
--- ability", so a permanent Backslide turned face down qualifies -- while
--- manifest's asks about nothing else, since CR 701.40b's subject is "a
--- manifested permanent". And FaceDownReason.TurnedFaceDown,
+-- Not FaceDownReason reused: morph's procedure asks nothing about what turned
+-- the permanent over (CR 702.37e), and FaceDownReason.TurnedFaceDown,
 -- FaceDownReason.EnteredFaceDown and FaceDownReason.CastFaceDown name no
--- procedure at all, which a reused type would let a caller ask for.
+-- procedure at all.
 data TurnUpProcedure
   = -- | CR 702.37e: pay what the permanent's morph cost would be if it were face
     -- up.

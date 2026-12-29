@@ -5,25 +5,15 @@ module Parun.Types.Compares where
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Quantity as Quantity
 
--- | One comparison: the measured Quantity relates thus to the threshold. The
--- payload of Parun.Types.Condition's Compares arm, given a record of its own so
--- that the arm carries a named type rather than three positional fields
--- -- docs/style-guide.md's @data T = C1 T1@ shape.
+-- | One comparison: the measured Quantity relates thus to the threshold.
 --
--- BOTH SIDES are a full Quantity, and both are evaluated symmetrically --
--- Parun.Engine.Condition.holds passes each through Parun.Engine.Quantity.evaluate
--- against the same object and view, so a Quantity.Measure on either side reads the
--- same object. Only the Comparison is oriented, AtLeast meaning the measured side
--- is at least the threshold. That width is what lets a condition read the object
--- it is evaluated against rather than a set swept out of a zone, which CR 603.4's
--- intervening "if" on a leaves-the-battlefield ability needs: the source is gone,
--- so CR 608.2h answers through Projection.viewWithLastKnownAnywhere -- which owes
--- the same fallback to an object the clause names through a SLOT, rule 702.100a's
--- entrant being one.
+-- BOTH SIDES are a full Quantity, evaluated against the same object and view,
+-- so a Quantity.Measure on either side reads the same object. Only the
+-- Comparison is oriented, AtLeast meaning the measured side is at least the
+-- threshold.
 --
--- The field names are the wire format's keys, which is what keeps a card file
--- that swapped the two Quantities a decode failure rather than a silently
--- different condition.
+-- The field names are the wire format's keys, so a card file can't swap the two
+-- Quantities unnoticed.
 data Compares = MkCompares
   { measured :: Quantity.Quantity,
     comparison :: Comparison.Comparison,

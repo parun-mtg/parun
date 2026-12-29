@@ -6,19 +6,12 @@
 -- expression.
 --
 -- 'Fields' has no 'Monad' instance and cannot get one: its 'encode' field never
--- mentions @a@ at all, so '>>=' would have no @a@ to hand its continuation on
--- the encoding side. (Contravariance in @o@ alone would not rule out 'Monad'
--- in @a@ -- @newtype F o a = F (o -> Maybe a)@ is contravariant in @o@ and is
--- a lawful monad; the missing @a@ is the actual obstruction.) That is
--- deliberate: a record is its constructor applied over its fields in
--- declaration order (@Mk <$> required ... <*> defaulted ...@), so no field can
--- read another's value, which the encoder could not honour.
+-- mentions @a@, so '>>=' would have no @a@ to hand its continuation. That is
+-- deliberate: no field can read another's value, which the encoder could not
+-- honour.
 --
--- What a 'Monad' would add on top is a bind between fields; 'objectWith'
--- adds something else, a check on the whole assembled record after every
--- field has already decoded. It cannot see individual fields to make one
--- depend on another -- only the finished @o@ -- and it runs on the decode
--- side only, since encoding cannot fail.
+-- 'objectWith' adds a check on the whole assembled record after every field has
+-- decoded, on the decode side only, since encoding cannot fail.
 module Parun.JsonCodec.Fields where
 
 import qualified Data.Map.Strict as Map

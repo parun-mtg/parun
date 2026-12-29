@@ -46,19 +46,17 @@ staysAsDoubleFaced :: EntryRiders.EntryRiders count ability -> Card.Type.Card ->
 staysAsDoubleFaced riders card = Maybe.isNothing (EntryRiders.faceDown riders) && Card.staysWhenPutOntoBattlefield card
 
 -- CR 400.4a, 712.11a, 712.11b, 713.1: does the card itself bar an instruction
--- with these riders from putting it onto the battlefield? The move below refuses
--- it, and Parun.Engine.Resolve.Common.canEnter offers no pick of it (CR 608.2d).
+-- with these riders from putting it onto the battlefield? The move below
+-- refuses it, and Parun.Engine.Resolve.Common.canEnter offers no pick of it
+-- (CR 608.2d).
 --
--- CR 708.3 turns a face-down entry over BEFORE it enters, so neither the
--- front face (CR 712.11b, 712.12) nor the card type (CR 400.4a) is asked
--- of it: a face-down instant enters with only its listed characteristics
--- -- manifest's 2/2 (CR 701.40a), cloak's 2/2 with ward {2} (CR 701.58a),
--- Magar's 3/3.
+-- CR 708.3 turns a face-down entry over BEFORE it enters, so neither the front
+-- face (CR 712.11b, 712.12) nor the card type (CR 400.4a) is asked of it.
 --
--- CR 400.4a / 304.4 / 307.4: an instant or sorcery card entering face up
--- stays where it was -- Flicker of Fate returning the card under Magar's
--- 3/3 (rulings, 2022-10-07) -- unless the instruction overrides the rule
--- (CR 101.1, EntryRiders.admitsInstantOrSorcery): Animate Spell, proved by
+-- CR 400.4a / 304.4 / 307.4: an instant or sorcery card entering face up stays
+-- where it was (Flicker of Fate and Magar, rulings, 2022-10-07) unless the
+-- instruction overrides the rule (CR 101.1,
+-- EntryRiders.admitsInstantOrSorcery): Animate Spell, proved by
 -- data/scenarios/animate-spell-leaving-lets-the-owner-cast-the-animated-card.json.
 cardStaysPut :: EntryRiders.EntryRiders count ability -> Card.Type.Card -> Bool
 cardStaysPut riders card =
@@ -95,19 +93,16 @@ cardStaysPut riders card =
 changeZoneEntering :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> EntryRiders.EntryRiders Natural.Type.Natural (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> Maybe PlayerId.PlayerId -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneEntering settle oid zone position riders under = changeZoneEnteringIn settle Nothing Set.empty Nothing Nothing oid oid zone position riders under Nothing
 
--- changeZoneEntering for ONE MEMBER of a CR 608.2f batch: `asOf` and `batch` are
--- applyReplacementsIn's, and Parun.Engine.Resolve's Effect.MoveToZone arm and
--- Parun.Engine.Cloak.cloakTogether are the callers that supply either. A separate door rather than two more
--- parameters on changeZoneEntering, changeZoneInBatch's shape one door over: the
--- lone moves have no batch to name. `source` is the instructing effect's, the
--- source of the CR 611.2e effects the riders' `characteristics` create; the lone
--- doors' riders are built by rules and carry none, so they pass the moving object.
--- `seed` is changeZoneAttaching's, the host an Aura enters attached to where the
--- MoveToZone arm already made CR 303.4f's choice (EntryHost.Chosen), and `seat`
--- is Entry.seatEnteringAura's, that choice for what is an Aura only as it enters. `under`
--- is whose control it enters under (Nothing for its owner's) and `putter` who
--- puts it there (CR 110.2a, Holder.Putter; Nothing for that same player): the
--- MoveToZone arm reads both off EntryRiders.under.
+-- changeZoneEntering for ONE MEMBER of a CR 608.2f batch: `asOf` and `batch`
+-- are applyReplacementsIn's. `source` is the instructing effect's, the source
+-- of the CR 611.2e effects the riders' `characteristics` create; the lone
+-- doors' riders carry none, so they pass the moving object. `seed` is
+-- changeZoneAttaching's, the host an Aura enters attached to where the
+-- MoveToZone arm already made CR 303.4f's choice (EntryHost.Chosen), and
+-- `seat` is Entry.seatEnteringAura's, that choice for what is an Aura only as
+-- it enters. `under` is whose control it enters under (Nothing for its
+-- owner's) and `putter` who puts it there (CR 110.2a, Holder.Putter; Nothing
+-- for that same player).
 changeZoneEnteringIn :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Recipient.Recipient -> Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> EntryRiders.EntryRiders Natural.Type.Natural (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest position riders under putter = do
   -- CR 614.12b: this member is moving now, so it no longer owes anything to an
@@ -127,31 +122,20 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
       -- other than the stack enters the battlefield with its front face up by
       -- default", which Object.face records as Nothing (CR 712.6c).
       shown = if onto then fmap Face.name mBack else Nothing
-      -- CR 708.3: "objects that are put onto the battlefield face down are
-      -- turned face down BEFORE they enter the battlefield". Handed to the
-      -- funnel rather than written after it for the tap state's reason, and the
-      -- rule's whole content is that ordering -- the funnel writes the status in
-      -- mkObj, so the CR 614.1c entry loop, the CR 603.2g Moved event and every
-      -- trigger scanning it see CR 708.2a's 2/2 with no abilities, and "the
-      -- permanent's enters-the-battlefield abilities won't trigger (if
-      -- triggered) or have any effect (if static)" needs no branch of its own.
-      -- Manifest (CR 701.40a) is what prints it; the Thragtusk scenario in
-      -- data/scenarios/face-down is the proof (Soul Summons manifests it, and its
-      -- "you gain 5 life" enters trigger stays silent).
+      -- CR 708.3: turned face down BEFORE entering. Handed to the funnel
+      -- rather than written after it, so the CR 614.1c entry loop, the CR
+      -- 603.2g Moved event and every trigger scanning it see CR 708.2a's 2/2
+      -- with no abilities. The Thragtusk scenario in data/scenarios/face-down
+      -- is the proof.
       --
-      -- BATTLEFIELD-ONLY, which is CR 110.5d's scope for the status and this
-      -- door's own responsibility: mkObj's `facing` write serves the stack too
-      -- (CR 708.4, changeZoneCasting), so the gate cannot live there. A card
-      -- stating the rider on a move anywhere else says something no rule reads,
-      -- which Parun.CardSpec lints.
-      -- CR 708.2 and CR 708.6 both come off the rider rather than being minted
-      -- here: the effect that put the permanent onto the battlefield face down
-      -- is what LISTS its characteristics (CR 708.2a's "unless otherwise
-      -- specified") and what CR 708.6 names as the allower, so this door only
-      -- says WHERE the value applies. Soul Summons and Cloudform write CR
-      -- 701.40a's manifest -- the reason that opens CR 701.40b's turn-face-up
-      -- procedure (Parun.Engine.FaceDown.canTurnFaceUp) -- and Yedora, Grave
-      -- Gardener writes CR 708.3's plain putting, which opens nothing.
+      -- BATTLEFIELD-ONLY (CR 110.5d), and gated at this door: mkObj's `facing`
+      -- write serves the stack too (CR 708.4, changeZoneCasting).
+      -- Parun.CardSpec lints a card stating the rider on a move anywhere else.
+      --
+      -- CR 708.2's characteristics and CR 708.6's allower come off the rider:
+      -- the reason it carries is what opens CR 701.40b's turn-face-up procedure
+      -- (Parun.Engine.FaceDown.canTurnFaceUp) for a manifest and nothing for CR
+      -- 708.3's plain putting (Yedora, Grave Gardener).
       facing = if onto then maybe Facing.FaceUp Facing.FaceDown (EntryRiders.faceDown riders) else Facing.FaceUp
       -- CR 110.5b's flipped status, handed to the funnel for `facing`'s reason:
       -- the permanent never exists unflipped, so the CR 614.1c entry loop sees
@@ -175,29 +159,20 @@ changeZoneEnteringIn settle asOf batch seed seat source oid requestedDest positi
 
 -- changeZoneReturning for a move that carries ONE NAMED HALF of the card into
 -- its destination: CR 709.3's choice of which half of a split card is being
--- cast, which the rule makes "before putting it onto the stack", so the move is
--- what carries it. CR 712.8b words the modal double-faced card's version of the
--- same choice identically, and CR 712.8c its version of CR 709.3a, so both
--- layouts come through this door.
+-- cast, and CR 712.8b's and 712.8c's for a modal double-faced card.
 --
--- A HALF and not always a face that is up, which is CR 709.5d's use of the same
--- parameter: a Room permanent shows both halves at once, so changeZoneAttaching
--- spends the name on an unlocked designation, placed by position against the
--- halves (CR 709.5c), and leaves Object.face empty. Every
--- other caller's half IS the face the object arrives showing.
+-- A Room permanent shows both halves at once (CR 709.5d), so
+-- changeZoneAttaching spends the name on an unlocked designation (CR 709.5c)
+-- and leaves Object.face empty. Every other caller's half IS the face the
+-- object arrives showing.
 --
--- The name is a MAYBE, because the third rule asking for this door does not
--- always have one to give: CR 712.10 carries a resolving double-faced spell's
--- face onto the battlefield, and Parun.Engine.Stack asks that of every permanent
--- spell it resolves, most of which show nothing (Parun.Engine.Card.enteringFace).
--- Nothing here is exactly changeZoneReturning.
+-- The name is a MAYBE for CR 712.10, which carries a resolving double-faced
+-- spell's face onto the battlefield: Parun.Engine.Stack asks that of every
+-- permanent spell it resolves, most of which show nothing.
 --
--- Handed to the funnel rather than written onto the object the move returned,
--- for the reason CR 709.3a states: "only that half is considered to be put onto
--- the stack", so the CR 400.7 incarnation must never exist without it -- and,
--- since only a writer inside the move knows where the move actually landed, a
--- CR 616.1 redirect to another zone drops the face instead of carrying it
--- there. See `entryFace` in changeZoneAttaching.
+-- Handed to the funnel rather than written afterwards, so the CR 400.7
+-- incarnation never exists without it (CR 709.3a) and a CR 616.1 redirect to
+-- another zone drops the face. See `entryFace` in changeZoneAttaching.
 --
 -- CR 110.2's entry controller rides along: a land's player is not always its
 -- owner (Sen Triplets, CR 305.1).
@@ -208,22 +183,15 @@ changeZoneShowing :: Settle.Settle -> Maybe PlayerId.PlayerId -> ObjectId.Object
 changeZoneShowing settle under oid requestedDest shown = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty under shown Facing.FaceUp False False CarryOver.Played False Seq.empty
 
 -- CR 601.2a's move: the card goes onto the stack and "that player becomes its
--- controller". The caster is carried BY THE MOVE, for the reason CR 709.3a
--- states about the chosen half above -- the CR 400.7 incarnation must never exist
--- without it, or a reader inside the move (a CR 616.1 replacement, a trigger
--- scanned over the arrival) would see a spell controlled by whoever happens to
--- own the card.
+-- controller". The caster is carried BY THE MOVE, or a reader inside the move
+-- (a CR 616.1 replacement, a trigger scanned over the arrival) would see a
+-- spell controlled by whoever owns the card.
 --
--- One caller, Parun.Engine.Cast. The other route a CARD takes onto the stack is
--- changeZoneEntering, which carries a player too: Effect.CopyStackObject's
--- carrier, Ertai's Meddling's card put onto the stack as a copy, uncast. No
--- Effect.MoveToZone in the pool names the stack, and CR 800.4b's "put onto the
--- stack under the control of" says such a move would have a controller to name
--- if one did.
+-- The other route a CARD takes onto the stack is changeZoneEntering, which
+-- carries a player too (Effect.CopyStackObject's carrier, Ertai's Meddling).
 --
 -- A CR 616.1 redirect that lands the move in any zone but the stack or the
--- battlefield drops the stamp, exactly as it drops the face, because CR 109.4
--- gives an object there no controller to record.
+-- battlefield drops the stamp: CR 109.4 gives an object there no controller.
 --
 -- A CR 707.13 copy outside the game (GameState.outsideCopies) takes
 -- `castFromOutside` instead: it is in no zone, so nothing leaves one.
@@ -275,15 +243,9 @@ castFromOutside caster oid requestedDest shown facing = do
               }
           fmap Seq.singleton (Mint.placeObject (Object.owner obj) mkObj dest LibraryPosition.defaultValue)
 
--- changeZoneReturning for CR 608.2n's own move, "as the final part of an instant
--- or sorcery spell's resolution". The ONE door that stamps
--- Moved.duringResolution, which is the only thing telling that move apart from a
--- countered spell's (CR 701.6a) or a fizzled one's (CR 608.2b): all three run
--- stack-to-graveyard, the ZoneChange carries no cause, and Moved.causedBy is
--- Nothing for a fizzle and for this move alike.
---
--- A separate door rather than a parameter on changeZoneReturning, for the reason
--- changeZoneInBatch is one: the caller is Parun.Engine.Resolve.finishSpell alone.
+-- changeZoneReturning for CR 608.2n's own move. The ONE door that stamps
+-- Moved.duringResolution, the only thing telling that move apart from a
+-- countered spell's (CR 701.6a) or a fizzled one's (CR 608.2b).
 changeZoneResolvingReturning :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneResolvingReturning settle oid requestedDest = Core.changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried True Seq.empty
 

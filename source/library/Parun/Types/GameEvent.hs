@@ -96,15 +96,13 @@ data GameEvent
     -- (CR 608.2h) rather than a re-derivation from the printed card.
     Moved Moved.Moved
   | -- | CR 713.8 / CR 731.3: one of the further OBJECTS a zone change put into
-    -- a zone, other than the one the Moved event above already names -- a melded
-    -- permanent's second card, and any component of a merged permanent, which
-    -- rule 731.3 lets be a token as well as a card. The ZoneChange's `departed`
-    -- is the object that left and `to` is where this one landed, which CR 903.9c
-    -- can make a different zone from the Moved event's.
+    -- a zone, other than the one the Moved event above already names: a
+    -- melded permanent's second card, or any component of a merged one. The
+    -- ZoneChange's `departed` is the object that left and `to` is where this
+    -- one landed, which CR 903.9c can make a different zone from the Moved
+    -- event's.
     --
-    -- Recorded only where one departure minted several arrivals, so CR 713.8's
-    -- first clause keeps its arity -- one permanent left the battlefield, and a
-    -- condition watching for that sees one Moved and no CardArrived.
+    -- A separate event so that one permanent leaving is one Moved.
     CardArrived ZoneChange.ZoneChange
   | -- | CR 120 / 510: damage was dealt. The record the CR 704.5h deathtouch
     -- state-based action reads, watermarked rather than drained.
@@ -163,29 +161,24 @@ data GameEvent
     -- COMPLETED, CR 121.4's draw from an empty library drawing nothing, and
     -- distinct from the Moved event the same draw records (CR 121.5).
     Drew Drew.Drew
-  | -- | CR 508.2b: an attacker was DECLARED -- one entry per creature the active
-    -- player chose in CR 508.1's turn-based action, appended by
-    -- Parun.Engine.Combat.declareAttackers alone, which is what makes CR 508.3a's
-    -- exclusion of a creature put onto the battlefield attacking hold.
+  | -- | CR 508.2b: an attacker was DECLARED -- one entry per creature.
+    -- Appended by Parun.Engine.Combat.declareAttackers alone, which is what
+    -- makes CR 508.3a's exclusion of a creature put onto the battlefield
+    -- attacking hold.
     --
-    -- The PlayerId is CR 508.5's defending player FOR THIS CREATURE, stamped at
-    -- declaration time because the planeswalker and battle forms of that rule
-    -- need the board and Parun.Engine.Event.Binding.eventBindings has none; CR 508.5a
-    -- makes it one player rather than a set. The AttackTarget beside it is CR
-    -- 508.1b's announcement, which rule 508.3a's second sentence asks about and
-    -- that player does not answer for a battle (CR 310.9d). The Natural is how
-    -- many creatures the same declaration named, CR 506.5's "the only creature
-    -- declared as an attacker", carried because CR 702.83b scopes "alone" to a
-    -- combat phase where this log is cleared per turn.
+    -- The PlayerId is CR 508.5's defending player FOR THIS CREATURE, stamped
+    -- at declaration time because Parun.Engine.Event.Binding.eventBindings has
+    -- no board. The AttackTarget is CR 508.1b's announcement, which that
+    -- player does not answer for a battle (CR 310.9d). The Natural is how many
+    -- creatures the same declaration named (CR 506.5), carried because CR
+    -- 702.83b scopes "alone" to a combat phase where this log is cleared per
+    -- turn.
     AttackerDeclared AttackerDeclared.AttackerDeclared
-  | -- | CR 508.3b / 508.3e: a player, planeswalker or battle WAS ATTACKED, and by
-    -- whom -- one event per DISTINCT (attacking player, target) pair the CR 508.1
-    -- declaration named, appended by Parun.Engine.Combat.declareAttackers alone,
-    -- all in one event group. AttackerDeclared's grouping sibling: three
-    -- creatures sent at one player are three of that event and one of this.
-    -- Rule 508.3e's per-pair arity is the event's; rule 508.3b's per-target one
-    -- is the group's (Parun.Engine.Event.Trigger.batchScoped). Carries CR
-    -- 508.3b's target rather than CR 508.5's defending player.
+  | -- | CR 508.3b / 508.3e: a player, planeswalker or battle WAS ATTACKED, and
+    -- by whom -- one event per DISTINCT (attacking player, target) pair of
+    -- the CR 508.1 declaration, all in one event group. CR 508.3e's per-pair
+    -- arity is the event's; CR 508.3b's per-target one is the group's
+    -- (Parun.Engine.Event.Trigger.batchScoped).
     BecameAttacked BecameAttacked.BecameAttacked
   | -- | CR 508.3d: a player DECLARED ATTACKERS -- ONE event per CR 508.1
     -- declaration, naming the attacking player, appended by
@@ -195,69 +188,53 @@ data GameEvent
     -- creature.
     AttackersDeclared PlayerId.PlayerId
   | -- | CR 509.1g: a creature BECAME A BLOCKING CREATURE, naming it and one
-    -- attacking creature it is blocking -- one event per PAIR, CR 509.3b's arity.
-    -- Three appenders: Parun.Engine.Combat.declareBlockers (CR 509.1a),
-    -- Parun.Engine.Combat.putOntoBattlefieldBlocking (CR 509.4) and
-    -- Parun.Engine.Combat.switchBlockers (an effect, CR 509.3b).
+    -- attacking creature it is blocking -- one event per PAIR, CR 509.3b's
+    -- arity.
     --
-    -- Which one it was rides on the payload's producer, because CR 509.4 makes
-    -- CR 509.3b's "blocks a creature" and CR 509.3d's "becomes blocked by a
-    -- creature" disagree about it, and Combat.blockers cannot tell them apart.
-    -- The payload's blockersBefore is the only record of what was blocking the
-    -- attacker before this arrival joined them.
+    -- The payload's producer matters because CR 509.4 makes CR 509.3b's
+    -- "blocks a creature" and CR 509.3d's "becomes blocked by a creature"
+    -- disagree about a creature put onto the battlefield blocking. Its
+    -- blockersBefore is the only record of what was blocking the attacker
+    -- before this arrival.
     BecameBlocking BecameBlocking.BecameBlocking
-  | -- | CR 509.1h: an attacking creature BECAME a blocked creature -- one event
-    -- per attacker, CR 509.3c's arity where BecameBlocking above has CR 509.3b's.
-    -- Three appenders: Parun.Engine.Combat.declareBlockers,
-    -- Parun.Engine.Combat.becomeBlocked (Effect.BecomesBlocked) and
-    -- Parun.Engine.Combat.putOntoBattlefieldBlocking, the last only where CR
-    -- 509.3c's "was an unblocked creature at that time" holds.
+  | -- | CR 509.1h: an attacking creature BECAME a blocked creature -- one
+    -- event per attacker, CR 509.3c's arity. Recorded for a creature put
+    -- onto the battlefield blocking only where CR 509.3c's "was an unblocked
+    -- creature at that time" holds.
     --
-    -- Carries how many blockers there were at this becoming (CR 509.3e) rather
-    -- than the blockers themselves, and carries it on the event rather than
-    -- reading Combat.blockers when the condition is scanned, which CR 603.3
-    -- would make a stale read. The PlayerId is CR 508.5's defending player for
-    -- this attacker, stamped for AttackerDeclared's reason; CR 702.130a's afflict
-    -- reads it.
+    -- Carries how many blockers there were at this becoming (CR 509.3e), since
+    -- Combat.blockers would be a stale read when the condition is scanned (CR
+    -- 603.3). The PlayerId is CR 508.5's defending player for this attacker,
+    -- stamped for AttackerDeclared's reason.
     AttackerBlocked AttackerBlocked.AttackerBlocked
   | -- | CR 509.1h's other half: an attacking creature became an UNBLOCKED
     -- creature -- one event per attacker the CR 509.1 declaration gave no
-    -- blockers, appended by Parun.Engine.Combat.declareBlockers alone. Recorded
-    -- once, as the turn-based action finishes: that rule's last sentence keeps a
-    -- creature blocked when every blocker leaves combat, so an emptied
-    -- Combat.blockers entry is not this event.
+    -- blockers, recorded once as the turn-based action finishes. An emptied
+    -- Combat.blockers entry is not this event: a creature stays blocked when
+    -- every blocker leaves combat.
     --
-    -- The declaration is the only producer: an effect making a creature become
-    -- unblocked (Parun.Engine.Combat.removeUnblocking, False Orders) records
-    -- nothing, Balduvian Warlord's 2006-07-15 ruling keeping "attacks and isn't
-    -- blocked" from triggering off it (CR 509.3g).
-    --
-    -- Carries CR 508.5's defending player for AttackerBlocked's reason; Abyssal
-    -- Nightstalker's "defending player discards a card" reads it.
+    -- An effect making a creature become unblocked
+    -- (Parun.Engine.Combat.removeUnblocking) records nothing: Balduvian
+    -- Warlord's 2006-07-15 ruling, CR 509.3g. Carries CR 508.5's defending
+    -- player.
     AttackerUnblocked AttackerUnblocked.AttackerUnblocked
   | -- | CR 509.1i / 509.3a: a creature BLOCKED -- one event per blocking
-    -- creature, BecameBlocking's grouped twin, splitting a blocker's block by CR
-    -- 509.3a against CR 509.3b. The Natural is how many attacking creatures it
-    -- blocks, CR 509.3e's number. Two appenders: Parun.Engine.Combat.declareBlockers
-    -- and Parun.Engine.Combat.exchangeBlocks (Sorrow's Path), whose creatures have
-    -- left combat before they block again.
+    -- creature. The Natural is how many attacking creatures it blocks (CR
+    -- 509.3e).
     --
-    -- Rule 509.3a's last sentence is why Combat.putOntoBattlefieldBlocking does
-    -- not record it: a creature put onto the battlefield blocking never
-    -- "blocked". Its guard on an effect, "only if it wasn't a blocking creature
-    -- at that time", is why Combat.switchBlockers does not: General Jarkeld
-    -- moves creatures that were all blocking already.
-    -- data/scenarios/combat-cost/cr-509-3a-the-pride-guardian-moved-onto-the-other-attacker-does-not-block-again.json is the proof.
+    -- By CR 509.3a, neither Combat.putOntoBattlefieldBlocking nor
+    -- Combat.switchBlockers, whose creatures were already blocking, records
+    -- it.
+    -- data/scenarios/combat-cost/cr-509-3a-the-pride-guardian-moved-onto-the-other-attacker-does-not-block-again.json
+    -- proves it.
     BlocksDeclared BlocksDeclared.BlocksDeclared
-  | -- | CR 701.20a: a player revealed a card. The log is where it has to live, CR
-    -- 701.20b moving nothing, and it carries the CARD's characteristics beside
-    -- the id CR 702.94a's linked miracle trigger (CR 603.11) needs to name "this
-    -- card". Strict, for Moved's reason. The RevealCause is CR 702.94a's "this
-    -- way".
+  | -- | CR 701.20a: a player revealed a card. Carries the CARD's
+    -- characteristics beside the id CR 702.94a's linked miracle trigger (CR
+    -- 603.11) needs. Strict, for Moved's reason. The RevealCause is CR
+    -- 702.94a's "this way".
     --
-    -- The moment of the reveal only. How long CR 701.20a keeps the card revealed
-    -- -- an effect's, a cost's, an activation's from a hidden zone (CR 602.2a), a
-    -- trigger's -- is the card's Parun.Types.Object.revealed windows.
+    -- The moment of the reveal only; how long the card stays revealed is its
+    -- Parun.Types.Object.revealed windows.
     Revealed Revealed.Revealed
   | -- | CR 121.8: a card drawn face down left its hand before the cast was
     -- done, so a draw-time reveal never showed it; never a reveal (CR 701.20a).
@@ -292,26 +269,15 @@ data GameEvent
     -- stack rather than moving it, so there is no Moved event beside this one, and
     -- Baral, Chief of Compliance's "counters A SPELL" must not see it.
     AbilityCountered Countering.Countering
-  | -- | CR 119.3: a player LOST LIFE, how much and by what cause -- greater than
-    -- 0, every producer guarding its own zero so that neither CR 702.179d's speed
-    -- increase nor a "whenever an opponent loses life" fires on nothing.
-    --
-    -- Recorded at all three places life leaves a player, which is a fact about
-    -- the RULES rather than about plumbing: CR 119.3's instructed loss, CR 119.2's
-    -- damage dealt to a player, and CR 119.4's life a cost or an effect has a
-    -- player pay. A reader asking "did this player lose life" must find all three.
-    -- LifeGained below is the sibling rather than one "life total changed" arm,
-    -- the two being distinct events for triggers.
+  | -- | CR 119.3: a player LOST LIFE, how much and by what cause -- greater
+    -- than 0, every producer guarding its own zero so that no trigger fires
+    -- on nothing. Recorded at all three places life leaves a player: CR
+    -- 119.3's instructed loss, CR 119.2's damage and CR 119.4's payment.
     LifeLost LifeChange.LifeChange
-  | -- | CR 119.3's other direction: a player GAINED life, and how much. Greater
-    -- than 0, which CR 119.9 states outright. Recorded at both places a source
-    -- causes a life total to go up: CR 119.3's instructed gain, and CR 120.3f's
-    -- lifelink damage, which gains its SOURCE'S CONTROLLER life.
-    --
-    -- Three life-total facts are not gains and record nothing here: a starting
-    -- life total (CR 119.1), which no source caused; prevented damage (CR 615.6),
-    -- where the life was never lost; and paying life (CR 119.4), which that rule
-    -- calls losing life.
+  | -- | CR 119.3's other direction: a player GAINED life, and how much,
+    -- greater than 0 (CR 119.9). Recorded for CR 119.3's instructed gain and
+    -- CR 120.3f's lifelink damage. A starting life total (CR 119.1) and
+    -- prevented damage (CR 615.6) are not gains.
     LifeGained LifeChange.LifeChange
   | -- | CR 602.2b / 601.2i: an ability BECAME ACTIVATED, its costs paid. CR
     -- 606.3's once-per-permanent-per-turn limit is read out of these records, a
@@ -321,14 +287,12 @@ data GameEvent
     -- an ability that never reaches the stack too: a CR 605.3b mana ability,
     -- or one activated inside a die roll's window (Goblin Bookie).
     AbilityActivated AbilityWasActivated.AbilityWasActivated
-  | -- | CR 122.6: one or more counters were PUT onto an object -- who put them (CR
-    -- 122.6a), the object, the kind, and the counts of that kind on it BEFORE and
-    -- AFTER. The pair rather
-    -- than one amount because CR 715.2b's chapter ability asks whether the number
-    -- "was less than N and became at least N", a threshold crossing neither the
-    -- amount nor the total alone can answer. Before is strictly less than after,
-    -- a placement that landed nothing recording no event; removal is
-    -- CountersRemoved below rather than the pair reversed.
+  | -- | CR 122.6: one or more counters were PUT onto an object -- who put them
+    -- (CR 122.6a), the object, the kind, and the counts of that kind on it
+    -- BEFORE and AFTER, since CR 715.2b's chapter ability asks about
+    -- crossing a threshold. Before is strictly less than after, a placement
+    -- that landed nothing recording no event; removal is CountersRemoved
+    -- below.
     CountersPut CountersPlaced.CountersPlaced
   | -- | CR 122.1: one or more counters were put on a PLAYER, CountersPut's player
     -- half. Recorded by Parun.Engine.Event.Propose.putPlayerCounters, for the player the
@@ -344,31 +308,26 @@ data GameEvent
     -- -- those counters "simply cease to exist".
     CountersRemoved CounterChange.CounterChange
   | -- | CR 709.5c: a permanent was given an UNLOCKED DESIGNATION -- the
-    -- permanent, who unlocked it (CR 709.5h's "a player unlocks"), and the half
-    -- by name. Emitted by Parun.Engine.Event.Status.unlockHalves, and only where the
-    -- permanent did not already have it. An event rather than a board read
-    -- because CR 709.5h asks the question "regardless of whether it was given
-    -- that designation while entering the battlefield or after".
+    -- permanent, who unlocked it (CR 709.5h), and the half by name. Recorded
+    -- only where the permanent did not already have it, and never for a LOCK
+    -- (CR 709.5g).
     --
-    -- The Bool is CR 709.5i's "fully unlocks", computed at the write rather than
-    -- when a trigger is matched, and marking the WRITE and not the half so that
-    -- rule's second branch fires once. Nothing is emitted for a LOCK (CR 709.5g),
-    -- both rules asking about a permanent GAINING a designation.
+    -- The Bool is CR 709.5i's "fully unlocks", computed at the write rather
+    -- than when a trigger is matched, and marking the WRITE and not the half
+    -- so that rule's second branch fires once.
     HalfUnlocked HalfUnlocked.HalfUnlocked
   | -- | CR 708.7: a face-down permanent was turned face up, which CR 708.8 makes
     -- a change to copiable values rather than a zone change, so no Moved event
     -- describes it.
     TurnedFaceUp TurnedFaceUp.TurnedFaceUp
-  | -- | CR 701.27a: a double-faced permanent TRANSFORMED. CR 701.27b makes that a
-    -- different game action from TurnedFaceUp above and CR 712.15 keeps it the
-    -- same object, so nothing else in this list carries it. Recorded through
-    -- Parun.Engine.Event.Status.recordTransformed by CR 701.27a's opcode and CR
-    -- 702.145c/f's day/night sweep, and only for a permanent that ACTUALLY turned
-    -- -- never for daybound's "enters transformed" (CR 702.145b).
+  | -- | CR 701.27a: a double-faced permanent TRANSFORMED, a different game
+    -- action from TurnedFaceUp above (CR 701.27b). Only for a permanent that
+    -- ACTUALLY turned -- never for daybound's "enters transformed" (CR
+    -- 702.145b).
     --
-    -- CR 701.28a routes convert through CR 701.27a-g, so a convert records this
-    -- event and no second one; data/scenarios/transform/cr-701-27f-701-28a-a-convert-records-the-transform-event-not-one-of-its-own.json
-    -- is what proves it.
+    -- CR 701.28a: a convert records this event and no second one;
+    -- data/scenarios/transform/cr-701-27f-701-28a-a-convert-records-the-transform-event-not-one-of-its-own.json
+    -- proves it.
     Transformed Transformed.Transformed
   | -- | A permanent GAINED THIS DESIGNATION -- CR 702.112b's renowned, CR
     -- 701.37b's monstrous or CR 701.60b's suspected. Emitted by
@@ -407,14 +366,11 @@ data GameEvent
   | -- | CR 702.154c: a creature ENLISTED another, tapping it to pay its enlist
     -- cost (CR 508.1g). Mentored's two ids, enlister first.
     Enlisted Enlisted.Enlisted
-  | -- | CR 701.21a: a permanent was SACRIFICED, and by whom. Emitted by
-    -- Parun.Engine.Event.Action.sacrifice, the one funnel every sacrifice goes through,
-    -- and distinct from the Moved event the same sacrifice records: CR 700.4
-    -- makes a sacrifice a death, whose zone change a destruction writes too. CR
-    -- 603.10a is why the record is written BEFORE the move, naming the pre-move
-    -- id, which is why Parun.Engine.Event.Binding.eventBindings is handed the
-    -- batch's arrival table to bind CR 400.7e's new object for Prowling
-    -- Geistcatcher's "exile it".
+  | -- | CR 701.21a: a permanent was SACRIFICED, and by whom. Distinct from the
+    -- Moved event the same sacrifice records, which a destruction writes
+    -- too. Written BEFORE the move, naming the pre-move id (CR 603.10a), so
+    -- Parun.Engine.Event.Binding.eventBindings is handed the batch's arrival
+    -- table to bind CR 400.7e's new object.
     PermanentSacrificed PermanentWasSacrificed.PermanentWasSacrificed
   | -- | CR 603.3b: an ABILITY TRIGGERED -- what it hangs on (CR 113.7), the
     -- ability's controller as it triggered (CR 603.3a), and the ability itself.
@@ -424,15 +380,13 @@ data GameEvent
     -- included.
     AbilityTriggered AbilityTriggered.AbilityTriggered
   | -- | A permanent's CONTROLLER CHANGED: the permanent, the player who
-    -- controlled it when the game last looked, and the player who controls it
-    -- now. What Ray of Command's "when you lose control of the creature" matches
-    -- (CR 603.7), and both players because that condition asks about the player
-    -- control left, and Risky Move's gaining one about the player it reached.
+    -- controlled it when the game last looked, and the player who controls
+    -- it now.
     --
-    -- SAMPLED into being by Parun.Engine.Event.Record.sampleControl rather than emitted
+    -- SAMPLED by Parun.Engine.Event.Record.sampleControl rather than emitted
     -- by an action, control being derived in CR 613.1b's layer 2 with no
-    -- resolution to announce the change. Battlefield-scoped, since that is where
-    -- the sample is taken.
+    -- resolution to announce the change. Battlefield-scoped, since that is
+    -- where the sample is taken.
     ControlChanged ControlChanged.ControlChanged
   | -- | CR 309.4c \/ 701.49a\/b: a player moved their venture marker into a room
     -- -- the player, the dungeon card it is on, and which room. Minted by
@@ -448,14 +402,12 @@ data GameEvent
     -- resolution (CR 115.10a).
     BecameTarget BecameTarget.BecameTarget
   | -- | CR 701.3a: an Aura, Equipment or Fortification BECAME ATTACHED to an
-    -- object or player -- CR 303.4b's "enchants" for an Aura, the payload's
-    -- `host` a Recipient because CR 702.5a's enchant ability can name a player.
-    -- Emitted for rule 701.3's move and for a permanent that ARRIVES attached (CR
-    -- 608.3c, CR 303.4f), one event for both routes.
+    -- object or player (CR 702.5a). Emitted for CR 701.3's move and for a
+    -- permanent that ARRIVES attached (CR 608.3c, CR 303.4f).
     --
-    -- Not emitted by Parun.Engine.Phasing, which is CR 702.26j: a permanent
-    -- phasing in keeps the Object.attachedTo it phased out with, so there is no
-    -- attachment to record. Parun.PhasingSpec holds that fence.
+    -- Not emitted by Parun.Engine.Phasing (CR 702.26j): a permanent phasing in
+    -- keeps the Object.attachedTo it phased out with. Parun.PhasingSpec holds
+    -- that fence.
     BecameAttached BecameAttached.BecameAttached
   | -- | CR 701.3d: an Aura, Equipment or Fortification BECAME UNATTACHED from
     -- the object or player it was attached to. BecameAttached's mirror, emitted
@@ -465,18 +417,16 @@ data GameEvent
     -- Not emitted by Parun.Engine.Phasing, which is CR 702.26j, the same fence
     -- BecameAttached carries.
     BecameUnattached BecameUnattached.BecameUnattached
-  | -- | An object left the GAME rather than moving between zones, by CR 800.4a's
-    -- road (its owner having left) or CR 730.4a's (a subgame having brought the
-    -- card in). Not a Moved event: there is no destination zone to name, and an
-    -- invented one would answer CR 700.4's "dies" with a fiction.
+  | -- | An object left the GAME rather than moving between zones, by CR
+    -- 800.4a's road (its owner having left) or CR 730.4a's (a subgame having
+    -- brought the card in). Not a Moved event: an invented destination would
+    -- answer CR 700.4's "dies" with a fiction.
     --
-    -- Emitted for a PHASED-IN BATTLEFIELD permanent by both roads -- CR 603.6c's
-    -- second trigger event for the first, and CR 702.26b for the second, to which
-    -- rule 730.4a states no exception -- and for an object in any other zone too:
-    -- by CR 730.4a's road a zone-change trigger event, since rule 730.4a's
-    -- main-game abilities trigger on objects leaving a main-game ZONE
-    -- (Parun.OutsideTheGameSpec's Spirit Mascot case proves the graveyard leg),
-    -- and by CR 800.4a's not one (Game.leftItsZone).
+    -- Emitted for a PHASED-IN BATTLEFIELD permanent by both roads (CR 603.6c,
+    -- CR 702.26b), and for an object in any other zone too: by CR 730.4a's
+    -- road a zone-change trigger event (Parun.OutsideTheGameSpec's Spirit
+    -- Mascot case proves the graveyard leg), and by CR 800.4a's not one
+    -- (Game.leftItsZone).
     LeftTheGame LeftTheGame.LeftTheGame
   | -- | CR 702.26n: a phased-out permanent's card arrived in exile unseen (CR
     -- 702.26b), read by CR 903.9a alone.
@@ -560,18 +510,13 @@ data GameEvent
     -- id alone: no card asks who untapped it.
     BecameUntapped ObjectId.ObjectId
   | -- | CR 106.12a: this permanent WAS TAPPED FOR MANA -- a mana ability of it
-    -- whose activation cost includes {T} resolved and produced mana. Appended by
-    -- Parun.Engine.Cost.tapForManaWith alone, the funnel every mana activation
-    -- goes through, after CR 405.6c's non-mana effects have run.
+    -- whose activation cost includes {T} resolved and produced mana.
+    -- Appended by Parun.Engine.Cost.tapForManaWith alone, after CR 405.6c's
+    -- non-mana effects have run. BecameTapped above is written by every
+    -- tapping route.
     --
-    -- Distinct from BecameTapped above, which every tapping route writes: CR
-    -- 106.12 asks what the tap was FOR, so Icy Manipulator's tap and an attack
-    -- write that event and not this one. The two always co-occur here, {T}
-    -- (CR 107.5) being payable only by an untapped permanent.
-    --
-    -- Carries the produced mana as well as the id, which is what CR 106.12a's
-    -- "of a specified type" narrowing reads -- Gauntlet of Power's "whenever a
-    -- basic land is tapped for mana of the chosen color".
+    -- Carries the produced mana as well as the id, for CR 106.12a's "of a
+    -- specified type" narrowing (Gauntlet of Power).
     TappedForMana TappedForMana.TappedForMana
   | -- | CR 605.1b: an ability made a player add mana, recorded per player by
     -- both roads -- Parun.Engine.Cost.tapForManaWith beside the arm above,
@@ -580,16 +525,9 @@ data GameEvent
     -- payload's Parun.Types.ManaAddedCause, CR 605.5a being the rule that asks.
     ManaAdded ManaAdded.ManaAdded
   | -- | CR 605.3b / 605.4a: a mana ability RESOLVED -- which permanent's, and
-    -- how much mana it produced. Appended by
-    -- Parun.Engine.Cost.tapForManaWith beside the two arms above, after CR
-    -- 405.6c's non-mana effects have run, and by
-    -- Parun.Engine.Resolve.Effect.performTriggeredManaAbility.
-    --
-    -- Distinct from TappedForMana above, which CR 106.12a narrows to an
-    -- activation whose cost includes {T}: this arm is written whatever the cost
-    -- was, so a mana ability with no tap symbol reaches it and not that one.
-    -- Tyvar the Bellicose's "whenever a mana ability of this creature resolves"
-    -- is what observes the difference.
+    -- how much mana it produced. Appended after CR 405.6c's non-mana effects
+    -- have run. Written whatever the cost was, where TappedForMana above
+    -- needs {T} (CR 106.12a).
     ManaAbilityResolved ManaAbilityResolved.ManaAbilityResolved
   | -- | CR 705.1: a player flipped a coin, and CR 705.2 decided whether they won
     -- it -- or left it winnerless. Recorded by both roads that flip:

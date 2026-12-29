@@ -6,12 +6,8 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 
 -- | The payload of Parun.Types.PlayerEffect's CantSearchLibraries arm (CR
 -- 701.23): the two axes a printed prohibition narrows, each a set of players.
---
 -- Both scopes are anchored to the PROHIBITED player rather than to CR 109.5's
--- "you", which is the anchoring Parun.Types.PlayerEffect's CantBeTargetedBy
--- already takes: Ashiok, Dream Render says "their controller" and "their
--- library" of the opponent its scope has put in the prohibition, so You here is
--- that opponent and not Ashiok's controller.
+-- "you": for Ashiok, Dream Render, You here is the opponent.
 data CantSearchLibraries = MkCantSearchLibraries
   { -- | CR 701.23: whose library may not be searched -- Ashiok, Dream Render's
     -- "their library" (You), Leonin Arbiter's unqualified "libraries"

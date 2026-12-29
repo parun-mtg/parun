@@ -18,14 +18,13 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 
 -- | The quoted ability a CR 613.1f grant carries, tagged by CR 113.3's ability
--- kind. Nested inside the modification's own @value@ rather than spelled as two
--- modification tags, because Parun.Codec.Modification is parametric in exactly
--- this type and cannot name either ability codec.
+-- kind. Nested inside the modification's own @value@ because
+-- Parun.Codec.Modification is parametric in this type and cannot name either
+-- ability codec.
 --
--- RECURSIVE: 'codec' passes itself down as the ability codec, which is the knot
--- Parun.Types.GrantedAbility ties in the type. It terminates for
--- Parun.Codec.Card's reason -- 'Arm.tagged' registers this type's name before
--- running the schema body, so the re-entry emits a @$ref@.
+-- RECURSIVE: 'codec' passes itself down as the ability codec. It terminates
+-- because 'Arm.tagged' registers this type's name before running the schema
+-- body, so the re-entry emits a @$ref@.
 codec :: (Typeable.Typeable card, Eq card) => Codec.Codec card -> Codec.Codec (GrantedAbility.GrantedAbility card)
 codec cardCodec =
   Arm.tagged

@@ -11,17 +11,13 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.AttackCost as AttackCost
 
--- | "subject" is Parun.Codec.AttackRequirement's key and names the same axis:
--- the creatures the effect is ABOUT, never Parun.Codec.BlockRequirement's
--- "attacker", which is the object CR 509.1c's requirements carry instead.
--- "perAttacker" is one attacker's share, not the card's whole cost -- a "for
--- each" repeats it per taxed attacker before CR 508.1h totals the declaration.
+-- | "subject" is the creatures the effect is ABOUT, as in
+-- Parun.Codec.AttackRequirement. "perAttacker" is one attacker's share, not
+-- the card's whole cost (CR 508.1h).
 --
--- "scope" is Fields.required and not defaulted to the player alone, though that
--- IS the default reading of an unqualified "you". A defaulted key
--- would let a card transcribed a clause short play as a Ghostly Prison -- a
--- weaker card than printed, in the attacking player's favour -- so every card
--- states which family it belongs to. "while" is absent for an ungated cost.
+-- "scope" is Fields.required and not defaulted: a defaulted key would let a
+-- card transcribed a clause short play as a Ghostly Prison, weaker than
+-- printed. "while" is absent for an ungated cost.
 codec :: Codec.Codec AttackCost.AttackCost
 codec =
   Fields.object $

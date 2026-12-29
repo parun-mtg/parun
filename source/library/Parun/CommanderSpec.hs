@@ -243,18 +243,13 @@ taxPerCardSpec s registry = Spec.describe s "Tax" $ do
         Spec.assertEqWith s "and her own is still taxed once" (Commander.taxedCasts S.alice hers after) 1
       _ -> Spec.assertFailure s "expected a Jedit in each command zone"
 
--- CR 702.49d's pool: Yuriko, the Tiger's Shadow -- {1}{U}{B} Legendary Creature
--- -- Human Ninja 1/3, "Commander ninjutsu {U}{B}" and "Whenever a Ninja you
--- control deals combat damage to a player, reveal the top card of your library
--- and put that card into your hand. Each opponent loses life equal to that card's
--- mana value." Ninja of the Deep Hours, whose ninjutsu is CR 702.49a's plain
--- one, is the paired control.
+-- CR 702.49d's pool: Yuriko, the Tiger's Shadow, with Ninja of the Deep Hours,
+-- whose ninjutsu is CR 702.49a's plain one, as the paired control.
 --
--- Every board: alice attacks bob with two Goblin Pikers and nothing blocks
--- them, and two Islands and two Swamps pay {U}{B} or Ninja of the Deep Hours'
--- {1}{U} twice over -- so once one ninjutsu has resolved, a second unblocked
--- attacker and the mana for a second activation are still there, and only the
--- zone the ninja is in can withhold it.
+-- Every board: alice attacks bob with two unblocked Goblin Pikers, and two
+-- Islands and two Swamps pay either ninjutsu twice over. So once one has
+-- resolved, a second unblocked attacker and the mana for a second activation
+-- are still there, and only the zone the ninja is in can withhold it.
 ninjutsuAttack :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 ninjutsuAttack s registry = do
   piker <- S.printingOf s registry "Goblin Piker"
@@ -324,21 +319,17 @@ isActivationOf oid a = case a of
   A.Activate o _ -> o == oid
   _ -> False
 
--- CR 903.10a's pool, which Shimatsu cannot serve: a 0/0 dies to CR 704.5f before
--- it can attack.
+-- CR 903.10a's pool, which Shimatsu cannot serve: a 0/0 dies to CR 704.5f
+-- before it can attack.
 --
---   * Kalakscion, Hunger Tyrant -- {1}{B}{B} Legendary Creature -- Crocodile 7/2,
---     vanilla. Three attacks deal exactly 21, rule 903.10a's threshold hit on the
---     nose rather than overshot, and 21 against CR 903.7's forty leaves the victim
---     at 19 -- comfortably alive, so CR 704.5a is provably not what killed them. A
---     commander that could deal 21 in one swing would leave the two state-based
---     actions racing.
---   * Jedit Ojanen -- {4}{W}{W}{U} Legendary Creature -- Cat Warrior 5/5, vanilla.
---     The second commander the "same commander" case needs, at a power distinct
---     from 7 so the two tallies can never be confused.
+-- - Kalakscion, Hunger Tyrant, a vanilla 7/2. Three attacks deal exactly 21,
+--   and 21 against CR 903.7's forty leaves the victim at 19, so CR 704.5a is
+--   provably not what killed them.
+-- - Jedit Ojanen, a vanilla 5/5. The second commander the "same commander" case
+--   needs, at a power distinct from 7 so the two tallies can never be confused.
 --
--- Every seat gets a commander designated even when it never leaves the command
--- zone, because CR 903.7's forty life is what the victim needs.
+-- Every seat gets a commander designated, because CR 903.7's forty life is what
+-- the victim needs.
 
 -- CR 903.3: designate each seat's commander through Setup.createDeck, the real
 -- path -- which is also where CR 903.7's forty life comes from.
@@ -413,15 +404,13 @@ playedSubgame parent =
   snd (Engine.runGamePure S.identityAnswer (Setup.subgameStateFrom S.alice parent) (Setup.startGameFromCards S.performer Set.empty))
 
 -- Take the commander out of the subgame's command zone and put it in alice's
--- subgame graveyard, which is CR 730.5c's "(if it's there)" being false. Written
--- by hand rather than cast and killed: what rule 730.5 reads is the ZONE the
--- card is in as the subgame ends, and a subgame cast is a different unit's path.
+-- subgame graveyard, which is CR 730.5c's "(if it's there)" being false.
+-- Written by hand, since CR 730.5 reads only the zone the card is in as the
+-- subgame ends.
 --
--- Under a FRESH id, because CR 400.7 mints one on every zone change and a
--- commander that really left would have crossed two of them. That is the shape
--- funnelBack has to survive: the id the parent's command zone still names no
--- longer exists in the subgame, so keeping the parent's copy would leave a
--- second object for one card.
+-- Under a fresh id (CR 400.7), which is the shape funnelBack has to survive:
+-- the id the parent's command zone still names no longer exists in the subgame,
+-- so keeping the parent's copy would leave a second object for one card.
 outOfCommandZone :: GameState.GameState -> GameState.GameState
 outOfCommandZone gs = case inCommandZone gs of
   [] -> gs
@@ -542,16 +531,10 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
 
 restartSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 restartSpec s registry = Spec.describe s "Restart" $ do
-  -- CR 728.5a: "in a Commander game, a commander that has been exempted from the
-  -- procedure that restarts the game won't begin the new game in the command
-  -- zone. However, it remains that deck's commander for the new game."
-  --
-  -- One sentence each, on a pair of restarts that differ in the exempt set and
-  -- in nothing else. Both halves live in Parun.Engine.Setup and this is what
-  -- proves them: the first in startGameFromCards, which drops the
-  -- exempt objects before it picks each owner's commander out of the rebuilt
-  -- pool; the second in resetPlayers, which deliberately leaves Player.commander
-  -- alone.
+  -- CR 728.5a, a sentence each, on a pair of restarts that differ only in the
+  -- exempt set. Setup.startGameFromCards drops the exempt objects before it
+  -- picks each owner's commander out of the rebuilt pool; resetPlayers
+  -- deliberately leaves Player.commander alone.
   Spec.it s "CR 728.5a an exempted commander does not begin the new game in the command zone but is still the deck's commander" $ do
     mountain <- S.printingOf s registry "Mountain"
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"

@@ -15,66 +15,33 @@ import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scaling as Scaling
 
 -- | CR 614.1a / 615.1: how a replacement or prevention effect rewrites a damage
--- event. PreventAll cancels it outright -- CR 615.6, a prevented event never
--- happens. Its producers differ only in what the pattern and the use count
--- beside this rewrite say: Fog authors one on the card and shields nobody in
--- particular, Effect.PreventAllDamage bakes one over a named recipient
--- (Selfless Squire), and Effect.NextDamageInstance bakes the same rewrite
--- with Uses.Once beside it, which is the whole of CR 615.8's "the next time"
--- (Deflecting Palm).
+-- event.
 --
--- CR 615.1a is what makes the Prevent arms below a different KIND of rewrite from
--- the ones under them, rather than merely a different amount: an effect that uses
--- the word "prevent" is a prevention effect, so only those prevent anything, and
--- only they fire CR 615.13's triggers.
--- Parun.Engine.Replacement.prevents is that classification.
+-- CR 615.1a: the Prevent arms are prevention effects, a different KIND of
+-- rewrite from the rest, and only they fire CR 615.13's triggers
+-- (Parun.Engine.Replacement.prevents).
 --
--- PreventNext is CR 615.7's shield (Mending Hands), and its Natural is the
--- REMAINING amount, rewritten in place on the row that carries it and dropped
--- once it reaches 0. It lives here rather than as a counted arm of
--- Parun.Types.Uses because CR 615.7 counts only the amount of damage, not the
--- number of events: a counted Uses would spend a shield partially covering a
--- 5-damage event as though it had covered the whole of it. Engine-baked, never
--- authored, since a shield names the permanent or player it shields, chosen at
--- resolution; Effect.PreventNextDamage is the one producer.
+-- PreventAll cancels the event outright (CR 615.6); with Uses.Once beside it,
+-- it is CR 615.8's "the next time".
 --
--- Scale is Furnace of Rath's "double that damage ... instead", reusing
--- Parun.Types.Scaling rather than a Double arm -- the difference between doubling
--- and tripling is a number, and CounterR and TokenR speak the same vocabulary.
--- Tok-Tok, Volcano Born's "that much damage plus 1 ... instead" is the same arm
--- with Scaling's AddMore, which is why the reuse was worth having, and CR
--- 614.1a's "instead" with an amount is Scaling's Exactly: a literal (Galvanic
--- Blast), or a Quantity read against the row's source as the event would happen
--- (Ojer Axonil, Deepest Might's "damage equal to Ojer Axonil's power").
+-- PreventNext is CR 615.7's shield, its Natural the REMAINING amount, rewritten
+-- in place on the row that carries it and dropped at 0. Not a counted arm of
+-- Parun.Types.Uses, because CR 615.7 counts the amount of damage and not the
+-- number of events. Engine-baked, never authored.
 --
--- Redirect is CR 614.9's redirection effect (Turn the Tables): the event's
--- RECIPIENT is replaced and nothing else is. A rule-614 replacement, not a rule
--- 615 prevention -- it never says "prevent" (CR 615.1a) -- so `prevents` refuses
--- it and CR 615.13's trigger never sees it. A RedirectDestination.Fixed
--- destination is engine-baked and never authored, exactly as
--- DamagePattern.whichRecipient is: card data cannot name an ObjectId, so
--- Resolve's RedirectDamage arm is the one producer, and Parun.EffectLintSpec's
--- engineOnlyOffends is what keeps the corpus off it. A
--- RedirectDestination.ControllerOf names no id and is settled at the damage
--- event (Aegis of Honor), so a card may print it (Harsh Judgment, Treacherous
--- Link).
+-- Scale is an amount: a multiple, a sum, or CR 614.1a's "instead" with one
+-- (Scaling's Exactly), a Quantity read against the row's source as the event
+-- would happen (Ojer Axonil, Deepest Might).
 --
--- RunEffects is CR 614.1a's "instead" with an ACTION rather than an amount or a
--- destination -- Kill-Suit Cultist's "destroy that creature instead". The damage
--- event does not happen and the effects run in its place. NOT a prevention: the
--- clause never says "prevent" (CR 615.1a), so `prevents` refuses it and CR
--- 615.13's trigger never sees it.
+-- Redirect is CR 614.9's redirection effect: the event's RECIPIENT is replaced
+-- and nothing else is. A RedirectDestination.Fixed destination is engine-baked
+-- and never authored, which Parun.EffectLintSpec's engineOnlyOffends keeps so;
+-- a RedirectDestination.ControllerOf is settled at the damage event, so a card
+-- may print it (Harsh Judgment). RedirectMatching DESCRIBES the destination by
+-- characteristic instead (Pariah).
 --
--- Parametric in the EFFECT for the reason Parun.Types.DamageR gives, and the arm
--- that forces the parameter onto this type; Parun.Types.EntryRewrite's RunEffects
--- is the same arm one rewrite type over.
---
--- RedirectMatching is the CARD-PRINTED half of that same question, and the two
--- are not one arm for DamagePattern's `whichRecipient` / `whatRecipient`
--- reason: Redirect names an id the engine baked, where this one DESCRIBES the
--- destination by characteristic -- Pariah's "is dealt to enchanted creature
--- instead" is `Filter.IsHostOfSource`, and Veteran Bodyguard's "is dealt to this
--- creature instead" is `Filter.IsSource`.
+-- RunEffects is CR 614.1a's "instead" with an ACTION (Kill-Suit Cultist), the
+-- arm that forces the EFFECT parameter onto this type.
 data DamageRewrite effect
   = PreventAll
   | -- | CR 122.1c: "if damage would be dealt to this permanent, prevent that
@@ -87,31 +54,23 @@ data DamageRewrite effect
     -- Prevents every simultaneous event for one counter, whatever the amount
     -- (docs/decisions/whether-one-shield-counter-covers-two-simultaneous-hits.md).
     PreventRemovingShieldCounter
-  | -- | CR 615.1a / Rock Hydra: the row's own permanent pays one counter of this
-    -- kind for each 1 damage prevented, and pays it for damage that can't be
-    -- prevented too (its ruling; CR 615.12).
-    --
-    -- Not PreventRemovingShieldCounter: that costs one counter however much is
-    -- prevented, and this counts damage, which has to be divided
-    -- (Parun.Engine.Replacement.allocations;
+  | -- | CR 615.1a / Rock Hydra: the row's own permanent pays one counter of
+    -- this kind for each 1 damage prevented, and for damage that can't be
+    -- prevented too (its ruling; CR 615.12). It counts damage, which has to
+    -- be divided (Parun.Engine.Replacement.allocations;
     -- docs/decisions/whether-a-permanents-counters-are-divided-among-simultaneous-damage.md).
     PreventRemovingCounters (CounterKind.CounterKind Keyword.Keyword)
   | PreventNext Natural.Natural
-  | -- | CR 615.10 / 615.8: a prevention that leaves this much of each applicable damage
-    -- event standing and prevents the rest -- Temple Altisaur's "prevent all but
-    -- 1 of that damage", and Forcefield's one instance with Uses.Once beside it.
+  | -- | CR 615.10 / 615.8: a prevention that leaves this much of each
+    -- applicable damage event standing and prevents the rest (Temple
+    -- Altisaur; Forcefield, with Uses.Once beside it).
     --
-    -- A FLOOR on what survives, and thereby the opposite of PreventNext's and
-    -- PreventUpTo's ceiling on what is stopped: the rule's shield "will apply
-    -- separately to
-    -- damage from other applicable events", so nothing is written back. A redirect
-    -- (Pariah) landing a second event of one source on one recipient is the
-    -- same event, so it shares the floor (Parun.Engine.Replacement.floorLeft).
+    -- A FLOOR on what survives, so nothing is written back. A redirect (Pariah)
+    -- landing a second event of one source on one recipient is the same event,
+    -- so it shares the floor (Parun.Engine.Replacement.floorLeft).
     --
-    -- Not Scale (Exactly n) with the same number, which is what makes this its
-    -- own arm: that one never says "prevent", so CR 615.1a would classify it
-    -- out of `prevents` and out of CR 615.13's trigger. The two also disagree
-    -- on an event SMALLER than the number -- Exactly would raise a 1 to a 3.
+    -- Not Scale (Exactly n), which is no prevention (CR 615.1a) and would raise
+    -- a SMALLER event to the number.
     PreventAllBut Natural.Natural
   | -- | CR 702.64a: a static prevention that stops this much of each applicable
     -- damage event and lets the rest through -- absorb N, and Urza's Armor. A
@@ -160,13 +119,12 @@ data DamageRewrite effect
   | -- | CR 614.1a / Kill-Suit Cultist: the damage does not happen and these
     -- effects run instead, in printed order.
     --
-    -- QUEUED rather than run where the rewrite applies, for the reason
-    -- Parun.Types.PendingReplacementEffect gives: the module that applies a
+    -- QUEUED (Parun.Types.PendingReplacementEffect): the module that applies a
     -- replacement is below the one that can run a card's effects.
     --
-    -- The second sequence is the "If you can't" after them, Nefarious Lich's
-    -- loss of the game, run INSTEAD of the first where it cannot be carried
-    -- out in full (CR 118.3, 118.12;
+    -- The second sequence is the "If you can't" after them (Nefarious Lich),
+    -- run INSTEAD of the first where it cannot be carried out in full (CR
+    -- 118.3, 118.12;
     -- docs/decisions/whether-a-replacements-if-you-cant-instruction-is-carried-out-in-part.md).
     -- Empty for a rewrite printing no such sentence.
     RunEffects (Seq.Seq effect) (Seq.Seq effect)

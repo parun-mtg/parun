@@ -5,15 +5,12 @@ module Parun.Types.Morph where
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.MorphVariant as MorphVariant
 
--- | The payload of Parun.Types.Keyword's Morph arm: CR 702.37e's cost to
--- turn the permanent face up, and which of rule 702.37's two spellings the
--- ability is written in.
+-- | The payload of Parun.Types.Keyword's Morph arm: CR 702.37e's cost to turn
+-- the permanent face up, and which of rule 702.37's two spellings the ability
+-- is written in, since a megamorph cost is a morph cost (CR 702.37b).
 --
--- PARAMETRIC in the keyword for Parun.Types.Cycling's reason: the Cost can name a
--- Keyword and Keyword names this. Only @Morph Keyword.Keyword@ is ever written.
---
--- CR 702.37b's "A megamorph cost is a morph cost" is why the variant sits beside
--- the cost rather than replacing it -- see Parun.Types.MorphVariant.
+-- Parametric in the keyword for Parun.Types.Cycling's reason. Only
+-- @Morph Keyword.Keyword@ is ever written.
 data Morph keyword = MkMorph
   { cost :: Cost.Cost keyword,
     variant :: MorphVariant.MorphVariant

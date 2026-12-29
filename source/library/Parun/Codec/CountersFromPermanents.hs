@@ -17,22 +17,18 @@ import qualified Parun.Types.ObjectCount as ObjectCount.Type
 import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.WhichCounters as WhichCounters.Type
 
--- | A bare object keyed by the record's field names, Parun.Codec.TapPermanents'
--- shape. The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
--- The spread is omitted at FromOne, the one-permanent form.
+-- | A bare object keyed by the record's field names. The keyword codec is a
+-- PARAMETER; see Parun.Codec.Filter's header. The spread is omitted at FromOne,
+-- the one-permanent form, and @partner@ where the permanents are all the cost
+-- ranges over.
 --
 -- Counters of any kind are accepted only at a count the payer does not settle
--- (Tayam, Luminous Enigma; Soul Diviner): no printing removes "one or more
--- counters" of any kind ('Fields.objectWith''s check). A ceiling (FromAmongAtMost)
--- is refused outright: no cost removes "up to" a count. Every is accepted only
--- spread FromAmong, every admitted permanent giving up its counters.
---
--- @partner@ is omitted where the permanents are all the cost ranges over.
+-- (Soul Diviner), a ceiling (FromAmongAtMost) never, and Every only spread
+-- FromAmong ('Fields.objectWith''s check).
 --
 -- Unprinted: a removal whose partner is players (MTGJSON AtomicCards,
--- 2026-12-08: no cost removes counters "from" you, a player or an opponent;
--- such a card would refute this). It is refused, and
--- Parun.Codec.CountersFromPermanentsSpec's "rejects players" proves the refusal.
+-- 2026-12-08). It is refused, and Parun.Codec.CountersFromPermanentsSpec's
+-- "rejects players" proves the refusal.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (CountersFromPermanents.CountersFromPermanents keyword)
 codec keywordCodec =
   let check removal = case (CountersFromPermanents.kind removal, CountersFromPermanents.spread removal) of

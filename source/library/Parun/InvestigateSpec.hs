@@ -69,20 +69,16 @@ import qualified Parun.Types.Zone as Zone
 namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
 namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
 
--- CR 701.60, proved by Person of Interest {3}{R} Creature -- Human Rogue 2/2,
--- "When this creature enters, suspect it. Create a 2/2 white and blue Detective
--- creature token."
+-- CR 701.60, proved by Person of Interest ("When this creature enters, suspect
+-- it. Create a 2/2 white and blue Detective creature token.").
 --
--- The Detective is what makes every case below a PAIR on one board: it is
--- alice's (or bob's) other creature, created by the same resolution, and the only
--- thing that differs between the two is the designation. A fixture that read the
--- card wrong, or a menace grant aimed at the wrong object, fails the second half
--- of each assertion rather than passing for a board-shaped reason.
+-- The Detective makes every case below a PAIR on one board: it has the same
+-- controller, was created by the same resolution, and differs in the
+-- designation.
 --
--- CR 701.60c has two halves in two different subsystems, so both are asserted at
--- gameplay level: menace goes through Parun.Engine.Projection's layer-6 grant and
--- is read by a block declaration, "can't block" goes through
--- Parun.Engine.CombatRestriction and is read by another.
+-- CR 701.60c's two halves live in two subsystems, so both are asserted at
+-- gameplay level: menace through Parun.Engine.Projection's layer-6 grant,
+-- "can't block" through Parun.Engine.CombatRestriction.
 personOfInterestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
   let -- The board after the CR 603.6a enters trigger has resolved: `pid` gets the
@@ -132,28 +128,18 @@ personOfInterestSpec s registry = Spec.describe s "PersonOfInterest" $ do
         Spec.assertEqWith s "and both block" (Combat.blockersOf poiId after) (Set.fromList [first, second])
       other -> Spec.assertFailure s ("expected one token and two blockers, got " <> show other)
 
--- Angelic Sleuth {2}{W} Creature -- Angel Advisor 2/3, flying (New Capenna
--- Commander; name, cost, type line, power, toughness and oracle text checked
--- against Scryfall 2026-09-03), data/cards/angelic-sleuth.json:
---
---   Flying
---   Whenever another permanent you control leaves the battlefield, if it had
---   counters on it, investigate.
+-- Angelic Sleuth: "Whenever another permanent you control leaves the
+-- battlefield, if it had counters on it, investigate."
 --
 -- CR 122.1's bare sum read as a Boolean and aimed by AgainstSlot at
--- Parun.Engine.Binding's departedPermanent, exactly as Resourceful Defense's
--- own intervening "if" in data/scenarios/put-counter/cr-603-4-resourceful-defense-a-permanent-that-had-no-counters-puts-none.json -- the SAME
--- Quantity.ObjectCountersOfAnyKind arm, a different clause behind it. The
--- resolution itself is CR 701.16a's plain Create, proved gameplay-level
--- already by data/scenarios/investigate/cr-111-10f-cracking-the-clue-draws-a-card-and-the-token-ceases-to-exist-cr-111-7.json; this group's subject is the trigger
+-- Parun.Engine.Binding's departedPermanent. This group's subject is the trigger
 -- condition's two-part filter -- "another" (Filter.Not IsSource) and "you
--- control" (Filter.HeldBy Holder.Controller) -- and the intervening "if" gating it.
+-- control" (Filter.HeldBy Holder.Controller) -- and the intervening "if" gating
+-- it.
 --
--- One board for every case: alice's Sleuth, one of alice's own Pikers as the
--- bystander the positive and negative cases kill, and one of bob's as the
--- opponent's-permanent case. Lethal damage (10, past any body on this board)
--- is what sends a permanent to the graveyard; S.identityAnswer suffices
--- throughout since Create's quantity is a literal 1 with no target slot.
+-- One board for every case: alice's Sleuth, one of alice's own Pikers for the
+-- positive and negative cases to kill, and one of bob's for the
+-- opponent's-permanent case.
 angelicSleuthSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 angelicSleuthSpec s registry = Spec.describe s "AngelicSleuth" $ do
   let board = do
@@ -210,17 +196,15 @@ angelicSleuthSpec s registry = Spec.describe s "AngelicSleuth" $ do
     Spec.assertEqWith s "nothing reached the stack" (TurnRegisters.stack (GameState.turn settled)) []
     Spec.assertEqWith s "no Clue" (S.tokensOf after) []
 
--- CR 701.60b read as a CRITERION, proved by Rune-Brand Juggler {B}{R} Creature --
--- Human Shaman 2/2 (data/cards/rune-brand-juggler.json): "When this creature
--- enters, suspect up to one target creature you control. {3}{B}{R}, Sacrifice a
--- suspected creature: Target creature gets -5/-5 until end of turn."
+-- CR 701.60b read as a CRITERION, proved by Rune-Brand Juggler ("When this
+-- creature enters, suspect up to one target creature you control. {3}{B}{R},
+-- Sacrifice a suspected creature: ...").
 --
 -- The Filter atom rides a CR 701.21a sacrifice cost, so the designation decides
--- both whether the ability can be activated at all and which permanent pays for
--- it. Boggart Brute is on the board in both cases below, and it is what separates
--- the designation from what CR 701.60c hangs off it: its menace is PRINTED and it
--- is never suspected, so a criterion reading the menace grant rather than the
--- designation would offer it as fodder.
+-- whether the ability can be activated and which permanent pays. Boggart Brute,
+-- on the board in both cases, has PRINTED menace and is never suspected, so a
+-- criterion reading CR 701.60c's menace grant rather than the designation would
+-- offer it as fodder.
 runeBrandJugglerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 runeBrandJugglerSpec s registry = Spec.describe s "RuneBrandJuggler" $ do
   -- The same board, the same lands and the same three creatures; the one
@@ -278,17 +262,17 @@ suspectedOf oid gs = fmap isSuspected (Game.lookupObject oid gs)
 isSuspected :: Object.Object -> Bool
 isSuspected = Set.member Designation.Suspected . Object.designations
 
--- CR 701.60a's transition read as a TRIGGER EVENT (CR 603.2), proved by Synthetic
--- Neighborhood Watch {1}{W} Enchantment, "Whenever a permanent becomes suspected,
--- draw a card." Synthetic: Scryfall `o:/becomes? suspected/`, 2026-09-29, finds
--- only Airtight Alibi, whose clause ends the designation rather than watching it
--- begin; a printed "whenever ... becomes suspected" would replace it.
+-- CR 701.60a's transition read as a TRIGGER EVENT (CR 603.2), proved by
+-- Synthetic Neighborhood Watch, "Whenever a permanent becomes suspected, draw a
+-- card." Synthetic: Scryfall `o:/becomes? suspected/`, 2026-09-29, finds only
+-- Airtight Alibi, whose clause ends the designation; a printed "whenever ...
+-- becomes suspected" would replace it.
 --
--- The Watch and two library cards are added under alice, and a Juggler's enters
--- trigger is resolved down to an empty stack, so a trigger that did fire has also
--- resolved by the time the hand is read. The first three cases are jugglerBoard
--- and differ in one thing each: the target announced, and whether the Piker was
--- suspected already. The last moves the Juggler and its target to bob's side.
+-- The Juggler's enters trigger is resolved down to an empty stack, so a trigger
+-- that did fire has also resolved by the time the hand is read. The first three
+-- cases are jugglerBoard and differ in the target announced and whether the
+-- Piker was suspected already. The last moves the Juggler and its target to
+-- bob's side.
 neighborhoodWatchSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 neighborhoodWatchSpec s registry =
   let handSize gs = Foldable.length (Game.zoneMembers Zone.Hand S.alice gs)
@@ -345,16 +329,13 @@ data CookbookBoard = MkCookbookBoard
 
 -- Asmoranomardicadaistinaculdacar on the battlefield with its CR 603.6a enters
 -- trigger pending, over a four-card library. Passing False for `withCookbooks`
--- swaps the two copies of the named card for two more Golden Eggs and changes
--- nothing else -- same library size, same card types, same seat, same phase --
--- so the pair of boards differs in the NAME and in nothing that could make a
--- search fail for another reason.
+-- swaps the two copies of the named card for two more Golden Eggs, so the
+-- boards differ in the NAME alone.
 --
--- Two copies of the named card, not one: a set assertion over a single member
--- cannot tell a filter that matched by name from one that admitted every card in
--- the library. The Golden Egg is an ARTIFACT, as the Cookbook is, so the two are
--- separated by the name alone; the Mountain is the card of another type the
--- filter is also asked of.
+-- Two copies of the named card, because one hit cannot tell a filter that
+-- matched by name from one that admitted every card. The Golden Egg is an
+-- ARTIFACT, as the Cookbook is, so only the name separates them; the Mountain
+-- is a card of another type.
 cookbookBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m CookbookBoard
 cookbookBoard s registry withCookbooks = do
   mountain <- S.printingOf s registry "Mountain"
@@ -437,17 +418,13 @@ cookbookSpec s registry = Spec.describe s "TheUnderworldCookbook" $ do
     Spec.assertEqWith s "one search, offering nothing" searches [[]]
     Spec.assertEqWith s "and alice's hand is empty" (Foldable.length (Game.zoneMembers Zone.Hand S.alice after)) 0
 
--- Merfolk Spy is the card: {U} Creature -- Merfolk Rogue 1/1, "Islandwalk /
--- Whenever this creature deals combat damage to a player, that player reveals a
--- card at random from their hand." It is the pool's first Effect.Reveal inside a
--- triggered ability, and the first over somebody else's hand.
+-- Merfolk Spy: "Whenever this creature deals combat damage to a player, that
+-- player reveals a card at random from their hand."
 --
--- "At random" is not a property of any one outcome, since the engine does not
--- roll: it is "asked Prompt.RandomObject over the whole hand and honoured the
--- answer". So no single board can tell a random pick from a fixed one, and the
--- PAIR of boards below -- identical but for the index the interpreter answered
--- with -- is the whole proof. Revealing the head unasked passes the second and
--- fails the first.
+-- The engine does not roll: "at random" is asking Prompt.RandomObject over the
+-- whole hand and honouring the answer. So the proof is a PAIR of boards
+-- identical but for the index the interpreter answered with. Revealing the head
+-- unasked passes the second and fails the first.
 randomRevealSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 randomRevealSpec s registry =
   let -- alice attacks with an unblocked Spy; bob holds `cards` and no blocker.
@@ -527,29 +504,20 @@ randomRevealSpec s registry =
           Spec.assertEqWith s "the roll was honoured here too" (revealed after) [(S.bob, ["Bog Wraith"])]
           Spec.assertEqWith s "and nobody was recorded as having been offered a choice" (LoopTally.longest (Bookkeeping.sinceQuestion (GameState.bookkeeping after))) 7
 
--- Wild Evocation is the card: {5}{R} Enchantment, "At the beginning of each
--- player's upkeep, that player reveals a card at random from their hand. If it's
--- a land card, the player puts it onto the battlefield. Otherwise, the player
--- casts it without paying its mana cost if able."
+-- Wild Evocation: "At the beginning of each player's upkeep, that player
+-- reveals a card at random from their hand. If it's a land card, the player
+-- puts it onto the battlefield. Otherwise, the player casts it without paying
+-- its mana cost if able." CR 608.2g's "INSTRUCTS" half.
 --
--- The pool's only producer of CR 608.2g's "INSTRUCTS" half, and its only
--- OfferCast whose caster is somebody other than the resolving controller. Both
--- readings need two seats to separate, so ALICE controls the enchantment and BOB
--- takes the upkeep: a one-seat board would make "that player casts it" and "the
--- resolving controller casts it" agree, and would make "each player's upkeep"
--- indistinguishable from "your upkeep".
+-- ALICE controls the enchantment and BOB takes the upkeep: with one seat "that
+-- player casts it" and "the resolving controller casts it" would agree, as
+-- would "each player's upkeep" and "your upkeep".
 --
--- The revealed card is bound and read back twice -- once by Filter.IsBound in
--- each branch's condition, once by ObjectRef.InSlot, which OfferCast's own ref
--- also names -- which
--- is what makes Effect.Reveal's slot load-bearing rather than decoration.
---
--- "If it's a land card" is counted over EVERY player's hand rather than over the
--- upkeep player's, and the two are the same question: the Filter.IsBound
--- conjunct already names exactly one card, so the scope only has to reach it.
--- Either spelling answers now that a Count reads a trigger's slot-named player
--- (Parun.CountSpec's Price of Knowledge); this one is what the card has always
--- said.
+-- The revealed card is bound and read back twice, by Filter.IsBound in each
+-- branch's condition and by ObjectRef.InSlot, which OfferCast's own ref names.
+-- "If it's a land card" is counted over EVERY player's hand, which is the same
+-- question as over the upkeep player's because the Filter.IsBound conjunct
+-- names exactly one card.
 wildEvocationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wildEvocationSpec s registry =
   let -- alice controls the enchantment; bob holds `cards` in the order given, so
@@ -593,14 +561,13 @@ wildEvocationSpec s registry =
           h : _ -> h
           [] -> NonEmpty.head offered
         _ -> S.identityAnswer p
-      -- The same, counting every question the offer puts to a player: CR 608.2g's
-      -- "allows" half, and CR 709.3's half-choice beside it. BOTH, so that "nobody
-      -- was asked" means what it says on a board where the offered card has two
-      -- castable halves.
+      -- The same, counting every question the offer puts to a player: CR
+      -- 608.2g's "allows" half, and CR 709.3's half-choice, so that "nobody was
+      -- asked" holds on a board where the offered card has two castable halves.
       --
-      -- Threaded through State rather than pinned, since two OfferedCast prompts
-      -- over one board are structurally identical and a pure answerer could not
-      -- tell them apart.
+      -- Threaded through State because two OfferedCast prompts over one board
+      -- are structurally identical and a pure answerer could not tell them
+      -- apart.
       offersUnder :: Int -> GameState.GameState -> Int
       offersUnder i gs =
         let counting :: Prompt.Prompt r -> State.State Int r
@@ -669,29 +636,22 @@ wildEvocationSpec s registry =
           Spec.assertEqWith s "with the Levy out, bob was ASKED whether to cast the Piker" (offersUnder 0 levied) 1
           Spec.assertEqWith s "and declining left his whole hand in place" (bobsHand after) ["Goblin Piker", "Bog Wraith", "Bird Maiden"]
           Spec.assertEqWith s "without it, the same hand is still instructed" (offersUnder 0 without) 0
-        -- CR 118.8c is a property of the HALF being cast, which CR 709.3a is what
-        -- makes it: "only the chosen half is evaluated to see if it can be
-        -- cast". So one mandatory offer of a two-halved card can excuse one half
-        -- and force the other, off the same board and the same offer.
+        -- CR 118.8c is a property of the HALF being cast (CR 709.3a), so one
+        -- mandatory offer of a two-halved card can excuse one half and force
+        -- the other.
         --
-        -- Synthetic Ransack // Synthetic Ransom is the card, and no printing is.
-        -- Scryfall `(layout:adventure or layout:split or layout:modal_dfc or
-        -- layout:omen) o:/as an additional cost/`, 2026-09-14, returns four --
-        -- Kazuul's Fury // Kazuul's Cliffs, Start // Finish, My Precious //
-        -- Allure of Power, and Extus, Oriq Overlord // Awaken the Blood Avatar --
-        -- and every one of them sacrifices a creature, which CR 400.2 makes a
-        -- PUBLIC zone (Extus's is a "you may" besides, an optional cost rule
-        -- 118.8c does not reach at all). A printing pairing a multi-half layout
-        -- with a hidden-zone additional cost is what would refute that.
+        -- Synthetic Ransack // Synthetic Ransom, since no printing pairs a
+        -- multi-half layout with a hidden-zone additional cost: Scryfall
+        -- `(layout:adventure or layout:split or layout:modal_dfc or
+        -- layout:omen) o:/as an additional cost/`, 2026-09-14, returns four,
+        -- every one sacrificing a creature, from a PUBLIC zone (CR 400.2). Its
+        -- front states "discard a land card" (CR 701.23b's stated quality in a
+        -- hidden zone) and its back no additional cost.
         --
-        -- The synthetic's two halves differ in exactly one thing: the front
-        -- states "discard a land card" (CR 701.23b's stated quality in CR 400.2's
-        -- hidden zone) and the back states no additional cost at all.
-        --
-        -- The Forest is in bob's hand throughout, so the cost is PAYABLE and the
-        -- third leg pays it: this is rule 118.8c's "even if those cards are
-        -- present in that zone" rather than the CR 601.3 guard the Plummet leg
-        -- above exercises.
+        -- The Forest is in bob's hand throughout, so the cost is PAYABLE and
+        -- the third leg pays it: rule 118.8c's "even if those cards are present
+        -- in that zone" rather than the CR 601.3 guard the Plummet leg above
+        -- exercises.
         Spec.it s "CR 118.8c the excuse is the half's, so one half is offered and the other forced" $ do
           evocation <- S.printingOf s registry "Wild Evocation"
           ransack <- S.printingOf s registry "Synthetic Ransack"

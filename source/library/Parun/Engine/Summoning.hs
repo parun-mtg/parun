@@ -1,13 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 302.6 (the "summoning sickness" rule) and the haste exemptions that relax
--- it. One predicate, three readers: Parun.Engine.Combat asks it before attacking
--- (CR 702.10b), Parun.Engine.Activate before a {T} activated ability and
--- Parun.Engine.Mana before a {T} mana ability (both CR 702.10c).
---
--- Shared rather than repeated because the three had drifted: combat read haste
--- and the two ability paths did not, so a creature with haste could attack but
--- not tap (#205). A single predicate makes that disagreement unrepresentable.
+-- it, one predicate for attacking (CR 702.10b) and for activating with {T} (CR
+-- 702.10c).
 module Parun.Engine.Summoning where
 
 import qualified Control.Monad as Monad
@@ -28,15 +23,9 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Sickness as Sickness
 
 -- CR 302.6: has `pid` controlled `oid` continuously since their most recent
--- turn began -- or, failing that, does it have haste?
---
--- Keyed to a player because CR 302.6's subject is one -- its CONTROLLER, since
--- THEIR most recent turn began. A settle recorded for anyone else answers a
--- different question (#198).
---
--- CR 702.10b and CR 702.10c say the same thing for different actions, so one
--- predicate serves both. Haste is read through the projection, so a GRANTED
--- haste (Act of Treason's rider) counts exactly as a printed one does.
+-- turn began -- or, failing that, does it have haste? Keyed to a player: a
+-- settle recorded for anyone but its CONTROLLER answers a different question
+-- (#198). Haste is read through the projection, so a GRANTED haste counts.
 settledOrHasty :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 settledOrHasty = settledOrHastyGiven Map.empty
 
@@ -51,15 +40,12 @@ settledOrHastyGiven pcs pid oid gs = case Game.lookupObject oid gs of
     Object.sickness obj == Sickness.Settled pid
       || Projection.hasKeywordGiven pcs Keyword.Haste oid gs
 
--- CR 302.6 asks for control held CONTINUOUSLY, so a settle must not outlive the
--- control it was made about. This drops any `Settled p` on the battlefield whose
--- object `p` no longer controls, and samples rather than hooks because control is
--- DERIVED, no resolution announcing a change for a re-sickening to hang on. It
--- only ever CLEARS, which is what makes the sampling sound: a discrepancy proves
--- control changed, while granting from a sample would invent continuity across
--- the gap between two samples. Derives the check the same way Engine.settleAll writes
--- it, so the two cannot disagree about who controls what. Reports whether it
--- dropped any.
+-- CR 302.6 asks for control held CONTINUOUSLY, so this drops any `Settled p`
+-- on the battlefield whose object `p` no longer controls. It samples rather
+-- than hooks because control is DERIVED. It only ever CLEARS, which is what
+-- makes the sampling sound: a discrepancy proves control changed, while
+-- granting from a sample would invent continuity across the gap between two
+-- samples. Reports whether it dropped any.
 --
 -- Run at every settle, after every action of a resolution
 -- (Resolve.Common.observeAction) and as a cost moves control: the one writer

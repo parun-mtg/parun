@@ -29,28 +29,15 @@ import qualified Parun.Types.PerCreature as PerCreature
 -- Parun.Engine.Combat computes the total once from the finished declaration (CR
 -- 508.1h's "locked in").
 data AttackCost = MkAttackCost
-  { -- | Which creatures the cost is on -- Ghostly Prison's "creatures". An
-    -- Affected, and not a bare Filter, for the reason
-    -- Parun.Types.CombatRestriction's field is one: the set is re-derived every
-    -- time it is asked, so a creature that stops matching stops being taxed.
-    --
-    -- Vacuous for every printing in the pool -- every creature matches, since
-    -- only a creature can be declared as an attacker (CR 508.1a) -- and carried
-    -- anyway, so that the sentence stays card DATA rather than a fact the engine
-    -- knows about Ghostly Prison. No printing of this family narrows it, so the
-    -- field is where a narrowing one would go.
+  { -- | Which creatures the cost is on, Ghostly Prison's "creatures". An
+    -- Affected, and not a bare Filter: the set is re-derived every time it is
+    -- asked. Every printing in the pool matches every creature.
     subject :: Affected.Affected,
-    -- | What ONE taxed attacker costs -- Ghostly Prison's "{2} for each creature
-    -- they control that's attacking you". CR 508.1h's total cost to attack is
-    -- this repeated once per taxed attacker, so a declaration of three creatures
-    -- owes {6}; that rule only TOTALS, and the multiplying is the card's own "for
-    -- each".
-    --
-    -- A whole cost and not only mana, which is CR 508.1h's own width: Ghostly
-    -- Prison's {2} and Exalted Dragon's "you sacrifice a land" are both shares.
-    -- CR 508.1i's window plus CR 508.1j's payment are together
-    -- Parun.Engine.Cost.payToll, which pools the mana halves and pays each other
-    -- half against the permanent that printed it.
+    -- | What ONE taxed attacker costs, Ghostly Prison's "{2} for each creature
+    -- they control that's attacking you", repeated once per taxed attacker in
+    -- CR 508.1h's total. A whole cost and not only mana: Exalted Dragon's
+    -- "you sacrifice a land" is a share too. Paid by
+    -- Parun.Engine.Cost.payToll (CR 508.1i, 508.1j).
     perAttacker :: PerCreature.PerCreature,
     -- | Which attacks the cost is on -- CR 508.1b's announcement judged against
     -- the source's controller. Ghostly Prison protects that player alone,

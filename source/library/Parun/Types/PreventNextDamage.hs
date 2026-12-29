@@ -33,17 +33,12 @@ data PreventNextDamage effect = MkPreventNextDamage
     -- (CR 615.1) and installs no row at all, which Parun.CardSpec's
     -- shieldNamingNothingOffends rejects.
     ref :: Maybe ObjectRef.ObjectRef,
-    -- | CR 611.2c's LIVE description of the OBJECTS one shared shield covers --
-    -- Divine Deflection's "permanents you control", which is not a set swept when
-    -- the effect is created: a prevention effect modifies neither
-    -- characteristics nor controller, so a permanent that comes under your
-    -- control afterwards is covered too.
+    -- | CR 611.2c's live description of the objects one shared shield covers:
+    -- Divine Deflection's "permanents you control", which reaches a permanent
+    -- that comes under your control afterwards.
     --
-    -- ONE shield over the whole description, never one per object: CR 615.7's
-    -- shield "counts only the amount of damage; the number of events or sources
-    -- dealing it doesn't matter". CR 615.11's per-creature shields are the other
-    -- shape, and the rule scopes itself to a card saying "each", which this
-    -- clause does not.
+    -- One shield over the whole description (CR 615.7), unlike CR 615.11's
+    -- per-creature shields.
     whatRecipient :: Maybe (Filter.Filter Keyword.Keyword),
     -- | The PLAYER half of that same description -- Divine Deflection's "dealt to
     -- you" -- as CR 109.5's relation, since no Filter describes a player (CR
@@ -51,17 +46,15 @@ data PreventNextDamage effect = MkPreventNextDamage
     -- and/or permanents you control" is one shield covering both.
     whoRecipient :: Maybe PlayerRelation.PlayerRelation,
     -- | CR 609.7a's "by a source of your choice" (Healing Grace), as the
-    -- PROPERTIES the chosen source must have. Nothing is a shield naming no
-    -- source at all (Mending Hands), which watches every source; `Just` makes the
-    -- shield's controller choose ONE source when the effect is created, and
-    -- Parun.Engine.Resolve bakes that id into
+    -- properties the chosen source must have. Nothing is a shield naming no
+    -- source at all, which watches every source; `Just` makes the shield's
+    -- controller choose one source when the effect is created, baked into
     -- Parun.Types.DamagePattern.whichSource.
     --
-    -- The Filter is BOTH halves of CR 615.9: it narrows the candidates offered,
-    -- and it is written into DamagePattern.whatSource so CR 609.7b's recheck
-    -- happens at the damage event rather than at the choice. Healing Grace says
-    -- only "a source", so its Filter is the trivial `And []` -- present, not
-    -- absent, because "any source of your choice" is still a choice.
+    -- The Filter narrows the candidates offered and is also written into
+    -- DamagePattern.whatSource, so CR 609.7b's recheck happens at the damage
+    -- event (CR 615.9). "Any source of your choice" is the trivial `And []`,
+    -- not Nothing.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 609.7b's property-named source, which nobody chooses:
     -- Parun.Types.PreventAllDamage.whatSource, written into the row's

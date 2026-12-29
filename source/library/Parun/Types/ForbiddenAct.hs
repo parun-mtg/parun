@@ -23,11 +23,8 @@ data ForbiddenAct
   | -- | CR 119.8 / Platinum Emperion; CR 120.3a / Archon of Coronation: losing
     -- life for this cause, or for any where Nothing.
     --
-    -- Damage is still DEALT to such a player -- CR 120.3a's RESULT is what does
-    -- not happen -- and CR 119.8's last sentence makes a pay-life cost
-    -- unpayable. The scenarios
-    -- cr-119-8-alice-s-platinum-emperion-takes-the-3-damage-without-the-3-life and
-    -- cr-119-8-alice-s-platinum-emperion-makes-greed-s-cost-unpayable prove the
+    -- Damage is still DEALT to such a player, and a pay-life cost is unpayable
+    -- (CR 119.8). The scenarios cr-119-8-alice-s-platinum-emperion-* prove the
     -- two, and data\/scenarios\/archon-of-coronation-* prove one cause's.
     LoseLife (Maybe LifeLossCause.LifeLossCause)
   | -- | CR 101.2 / Spirit of the Labyrinth, Keen-Eared Sentry: doing the act

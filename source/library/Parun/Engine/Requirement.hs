@@ -1,14 +1,9 @@
 {-# LANGUAGE Safe #-}
 
--- CR 508.1d / 509.1c: the shape both combat requirement gatherers answer in, and
--- the one thing Parun.Engine.Combat's two maximizations have in common. Neither
--- rule is about a card: both count REQUIREMENTS a declaration obeys, and this
--- module is that count and nothing else.
---
--- Parametric in the declaration's atom -- a (blocker, attacker) pair on
--- Parun.Engine.BlockRequirement's side, a (creature, attack target) pair on
--- Parun.Engine.AttackRequirement's -- because the counting argument is the same on
--- both and the atom is the only difference.
+-- CR 508.1d / 509.1c: the count of REQUIREMENTS a declaration obeys, shared by
+-- Parun.Engine.Combat's two maximizations. Parametric in the declaration's
+-- atom: a (blocker, attacker) pair on Parun.Engine.BlockRequirement's side, a
+-- (creature, attack target) pair on Parun.Engine.AttackRequirement's.
 module Parun.Engine.Requirement where
 
 import qualified Data.Foldable as Foldable
@@ -19,35 +14,28 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.RequiredBlockers as RequiredBlockers
 
 -- CR 508.1d / 509.1c's requirements in force, instantiated against the atoms a
--- declaration is made of, in the TWO arities the printings use
--- (Parun.Types.RequirementArity).
+-- declaration is made of (Parun.Types.RequirementArity).
 --
--- `pairs` is one requirement per atom, weighted by how many name it -- Lure over
--- three able creatures is three requirements, and a Razorgrass Screen under a
--- Lure is two on one pair.
+-- `pairs` is one requirement per atom, weighted by how many name it: Lure over
+-- three able creatures is three requirements.
 --
 -- `groups` is one requirement over a SET of atoms, obeyed by a declaration
--- containing ANY of them -- Gaea's Protector's "this creature must be blocked if
--- able", Seeker of Slaanesh's "each opponent must attack with at least one
--- creature each combat if able". Keyed by the set, so two permanents stating the
--- same group are one shape carrying two: that is what keeps the attacking
--- maximization's cost in the number of DISTINCT groups rather than in the number
--- of permanents.
+-- containing ANY of them (Gaea's Protector). Keyed by the set, which keeps the
+-- attacking maximization's cost in the number of DISTINCT groups rather than of
+-- permanents.
 --
 -- `counted` is a group obeyed by a declaration containing as many of its atoms
--- as its Parun.Types.RequiredBlockers asks -- exactly one, for Nacatl War-Pride's
--- "must be blocked by exactly one creature if able", or two or more, for Gorm
--- the Great's. Unlike the other two, a larger declaration can obey an
--- exactly-one group less, and one atom can leave an at-least group unobeyed.
--- Only the blocking side states one, so the attacking maximization never reads
--- it.
+-- as its Parun.Types.RequiredBlockers asks: exactly one (Nacatl War-Pride), or
+-- two or more (Gorm the Great). A larger declaration can obey an exactly-one
+-- group less, and one atom can leave an at-least group unobeyed. Only the
+-- blocking side states one, so the attacking maximization never reads it.
 --
 -- `conditional` is CR 508.1d's "attacks if some condition is met" where the
 -- condition is the declaration itself (War's Toll). Keyed by the TRIGGER atoms:
 -- a declaration holding none of them obeys its count, and one holding any obeys
 -- those its pairs name, read as `pairs` is. Gathered as every requirement the
--- entry states; 'settled' lowers it to what a declaration can obey.
--- Not monotone, so the attacking maximization branches on each key
+-- entry states; 'settled' lowers it to what a declaration can obey. Not
+-- monotone, so the attacking maximization branches on each key
 -- (Parun.Engine.Combat.ceilingUnder); only the attacking side states one.
 data Instances key = MkInstances
   { pairs :: Map.Map key Natural.Natural,
@@ -57,18 +45,13 @@ data Instances key = MkInstances
   }
   deriving (Eq, Ord, Show)
 
--- The four multisets built at once, from one gathering walk's outputs. A
--- conditional entry with no trigger atom is obeyed by every declaration, so it
--- is dropped for the empty group's reason.
+-- The multisets built at once, from one gathering walk's outputs.
 --
--- An EMPTY group, or a counted one with fewer atoms than it asks for, is
--- dropped, which is the "if able" of "must be blocked if able": a requirement no
--- declaration can obey raises the maximum by nothing. Dropping it changes no
--- answer -- 'met' would never count it either -- but it keeps 'vacuous' honest,
--- so a board where nothing is able skips the search entirely, the pruning
--- posture Parun.Engine.BlockRequirement.instances takes with its `able`
--- predicate. Mutating the drop away leaves the Combat subtree green, and this
--- states why.
+-- An EMPTY group, a counted one with fewer atoms than it asks for, or a
+-- conditional entry with no trigger atom, is dropped, since it tells no
+-- declaration from another. That changes no answer but keeps 'vacuous' honest,
+-- so a board where nothing is able skips the search entirely. No Combat test
+-- reddens without the drop.
 gather :: (Ord key) => [key] -> [Set.Set key] -> [(RequiredBlockers.RequiredBlockers, Set.Set key)] -> [(Set.Set key, Natural.Natural, [key])] -> Instances key
 gather atoms sets countedSets conditionals =
   let multiset these = Map.fromListWith (+) (fmap (\it -> (it, 1)) these)

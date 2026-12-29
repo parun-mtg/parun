@@ -121,24 +121,20 @@ stuffyDollSpec s registry =
                 (Just Nothing)
             _ -> Spec.assertFailure s "the Doll did not reach the battlefield"
 
--- CR 120.3b / 120.3d with CR 122.6: the counters a DAMAGE event causes are put on
--- through the same two placement funnels every other counter goes through, so a
--- counter replacement reaches them.
+-- CR 120.3b / 120.3d with CR 122.6: the counters a DAMAGE event causes go
+-- through the two placement funnels every other counter does, so a counter
+-- replacement reaches them.
 --
--- Ichor Rats ({1}{B}{B} Creature -- Phyrexian Rat 2/1, "Infect. When this
--- creature enters, each player gets a poison counter.") is the source, and its two
--- power is what keeps the three readings apart: two unreplaced, four doubled, one
--- halved. One power would make the halved reading zero, which no board can tell
--- from a placement that never happened.
+-- Ichor Rats' two power keeps the three readings apart: two unreplaced, four
+-- doubled, one halved.
 --
--- The praetor's SEAT is the only difference between each pair, and it is the axis
--- CR 120.3b and CR 120.3d both name: "that source's controller" puts these
--- counters, so alice's praetor doubles them wherever they land, and bob's halves
--- the ones he himself receives. A reading that asked whose permanent or player
--- was AFFECTED would double bob's boards instead.
+-- The praetor's SEAT is the only difference between each pair. "That source's
+-- controller" puts these counters, so alice's praetor doubles them wherever
+-- they land, and bob's halves the ones he himself receives. A reading that
+-- asked who was AFFECTED would double bob's boards instead.
 --
--- Three seats, so the praetor's controller can be a third party to the placement
--- rather than always one of its two ends.
+-- Three seats, so the praetor's controller can be a third party to the
+-- placement.
 damageCountersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.3b, CR 120.3d)" $ do
   let -- alice attacks bob with one Ichor Rats; `watcher` seats that card under that
@@ -212,14 +208,10 @@ damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.
         Spec.assertEqWith s "half of two, rounded down" (shrunk wall half) 1
         Spec.assertEqWith s "and two without the praetor" (shrunk bare once) 2
       _ -> Spec.assertFailure s "fixture did not build both boards"
-  -- CR 614.16 versus CR 614.1, which is what CounterCause.ByRule settles here: rule
-  -- 120.3's results are dictated by the rules, so Doubling Season -- "if an EFFECT
-  -- would put one or more counters on a permanent you control" -- does not reach
-  -- them, where the praetor's clauses name a player and do. Bob controls the Season
-  -- and the Wall, so the only thing keeping it off is the cause.
-  --
-  -- Not vacuous: the cases above are the same board with the praetor in the same
-  -- seat, and they move the count in both directions.
+  -- CR 614.16 versus CR 614.1, which CounterCause.ByRule settles: rule 120.3's
+  -- results are dictated by the rules, so Doubling Season's "if an EFFECT would
+  -- put" does not reach them, where the praetor's clauses name a player and do.
+  -- Bob controls the Season and the Wall, so only the cause keeps it off.
   Spec.it s "CR 614.16 Doubling Season does not reach the counters damage causes" $ do
     seasoned <- board (Just ("Doubling Season", S.bob)) ["Wall of Stone"]
     plain <- board Nothing ["Wall of Stone"]
@@ -273,31 +265,17 @@ entryCountersSpec s registry = Spec.describe s "The counters a Create says its t
         Spec.assertEqWith s "and three without the praetor" (plusOnes once plain) 3
       _ -> Spec.assertFailure s "the token did not reach the battlefield"
 
--- Zameck Guildmage {G}{U} Creature -- Elf Wizard 2/2, whole text: "{G}{U}: This
--- turn, each creature you control enters with an additional +1/+1 counter on it.
--- / {G}{U}, Remove a +1\/+1 counter from a creature you control: Draw a card."
--- (oracle checked on Scryfall 2026-09-05)
+-- Zameck Guildmage's first ability: "{G}{U}: This turn, each creature you
+-- control enters with an additional +1/+1 counter on it." CR 614.3's FLOATING
+-- row carrying CR 614.1c's counter rewrite, aimed at permanents other than its
+-- source by Filter. The second ability is Parun.CostSpec's Zameck Guildmage
+-- group.
 --
--- CR 614.3's FLOATING row carrying CR 614.1c's counter rewrite, aimed at other
--- permanents by Filter: Gather Specimens' shape with the rewrite swapped from
--- EntryRewrite.UnderControlOf to EntryRewrite.WithCounters. Every other
--- counter row in data/cards rides the entering permanent's own static ability
--- with Filter.IsSource -- Barkhide Troll's, the counter half of Faerie Squadron's
--- EntryRewrite.EntersWith, and the ones Parun.Engine.Keyword mints for vanishing,
--- fading and modular -- so this is the
--- first row that reads the counter count for a permanent OTHER than the one the
--- row came from.
---
--- The second ability is transcribed too, on
--- CostComponent.RemoveCounters, and is Parun.CostSpec's Zameck Guildmage
--- group rather than this one's: nothing here activates it, so the boards below
--- are unchanged by it.
---
--- THE BOARD: alice's Guildmage plus a Forest, an Island, a Mountain and a Plains
--- -- the ability's {G}{U} and the Goblin Piker's {1}{R} with nothing over -- and
--- bob holds a Piker of his own over a Mountain and a Plains. The three cases
--- below are the SAME board and differ in one action each: whether the ability
--- resolved before the Piker was cast, and whose Piker it was.
+-- alice's Guildmage plus a Forest, an Island, a Mountain and a Plains, exactly
+-- the ability's {G}{U} and the Goblin Piker's {1}{R}; bob holds a Piker of his
+-- own over a Mountain and a Plains. The three cases differ in one action each:
+-- whether the ability resolved before the Piker was cast, and whose Piker it
+-- was.
 zameckGuildmageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 zameckGuildmageSpec s registry = Spec.describe s "Zameck Guildmage (CR 614.3)" $ do
   let pikerName = CardName.MkCardName (Text.pack "Goblin Piker")

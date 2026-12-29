@@ -141,18 +141,14 @@ solemnitySpec s registry = Spec.describe s "Solemnity" $ do
 meliraSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 meliraSpec s registry = Spec.describe s "Melira, Sylvok Outcast" $ do
   let -- alice: four Swamps, two Forests, two Mountains and two Islands, a Goblin
-      -- Piker (2/1) of her own, and four spells in hand -- Instill Infection ({3}{B} instant: put a -1/-1 counter
-      -- on target creature, draw a card), Battlegrowth, Prologue to Phyresis
-      -- ({1}{U} instant: target opponent gets a poison counter, draw a card) and
-      -- Harnessed Lightning ({1}{R} instant: you get three energy counters, then
-      -- pay any amount of them to deal that much damage to target creature). bob:
-      -- two Islands, a Goblin Piker of his own, and a Prologue of his own. Both libraries hold three Plains, since three of those spells
-      -- draw. `outcast` says whether Melira is on the battlefield under alice's
-      -- control, and is the ONLY difference between the two boards.
+      -- Piker (2/1) of her own, and four spells in hand. bob: two Islands, a
+      -- Goblin Piker of his own, and a Prologue to Phyresis of his own. Both
+      -- libraries hold three Plains, since three of those spells draw.
+      -- `outcast` says whether alice controls Melira, and is the ONLY
+      -- difference between the two boards.
       --
-      -- Harnessed Lightning is here for the kind axis on the PLAYER side, which
-      -- poison alone cannot show: Melira names poison, so an energy counter must
-      -- still land on the very player who can get no poison counter.
+      -- Harnessed Lightning shows the kind axis on the PLAYER side: Melira
+      -- names poison, so an energy counter must still land.
       board outcast = do
         forest <- S.printingOf s registry "Forest"
         island <- S.printingOf s registry "Island"

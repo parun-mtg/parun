@@ -12,18 +12,14 @@ import qualified Parun.Types.PlayerId as PlayerId
 data AttackerBlocked = MkAttackerBlocked
   { attacker :: ObjectId.ObjectId,
     defender :: PlayerId.PlayerId,
-    -- | CR 509.3e's comparand at the moment of THIS becoming: the creatures
-    -- blocking the attacker as it became a blocked creature. However many the
-    -- declaration gave it (CR 509.1h) on that road; exactly the arrival on CR
-    -- 509.3c's arrival road, that rule recording this event only for an
-    -- attacker no creature was blocking yet; and none for CR 509.1h's escape
-    -- clause, where an effect makes a creature blocked by nothing at all.
+    -- | CR 509.3e's comparand: the creatures blocking the attacker as it became
+    -- a blocked creature (CR 509.1h); exactly the arrival on CR 509.3c's road,
+    -- and none where an effect makes a creature blocked by nothing.
     --
     -- Carried rather than read off Combat.blockers when the condition is
-    -- scanned, which is a STALE read on the arrival road: arrivals that came
-    -- after this one are already in the entry by then (CR 603.3), so the
-    -- becoming would be measured against a later board. The set rather than a
-    -- count because a filtered CR 509.3e trigger asks about each blocker.
+    -- scanned, where later arrivals are already in the entry (CR 603.3). The
+    -- set rather than a count because a filtered CR 509.3e trigger asks about
+    -- each blocker.
     blockers :: Set.Set ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

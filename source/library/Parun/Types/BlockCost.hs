@@ -35,16 +35,10 @@ data BlockCost = MkBlockCost
     -- Parun.Types.AttackCost's field is one: the set is re-derived every time it
     -- is asked, so a creature the Aura stops enchanting stops being taxed.
     subject :: Affected.Affected,
-    -- | What ONE taxed blocker costs -- Oppressive Rays' {3}. CR 509.1d's total
-    -- cost to block is this repeated once per taxed creature CHOSEN as a blocker,
-    -- so it is charged once however many attackers that creature was assigned to
-    -- (CR 509.1a plus Parun.Engine.BlockPermission): the rule totals over the
-    -- creatures, not over the pairs.
-    --
-    -- A whole cost and not only mana, which is CR 509.1d's own width, and CR
-    -- 509.1e's window plus CR 509.1f's payment are together
-    -- Parun.Engine.Cost.payToll -- Parun.Types.AttackCost's field for both, its
-    -- reasons unchanged.
+    -- | CR 509.1d: what ONE taxed blocker costs (Oppressive Rays' {3}), charged
+    -- once per taxed creature CHOSEN as a blocker, however many attackers it
+    -- was assigned to. A whole cost and not only mana. CR 509.1e's window and
+    -- CR 509.1f's payment are Parun.Engine.Cost.payToll.
     perBlocker :: PerCreature.PerCreature,
     -- | Which attackers blocking costs this -- Hipparion's "creatures with power
     -- 3 or greater" (CR 509.1b); Nothing taxes every block. Owed once, by

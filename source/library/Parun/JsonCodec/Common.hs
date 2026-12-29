@@ -4,27 +4,19 @@
 -- | The codec's base module: the tagged-object convention, the element-generic
 -- combinators, and the field combinators every per-type module is written in
 -- terms of. The assertions their specs share are in
--- @Parun.JsonCodec.CommonSpec@, so that no codec imports a spec. Encoding and decoding themselves live in
--- 'Parun.Json.Value'; this module adapts them to the codec's @Either Text@ error
--- channel.
+-- @Parun.JsonCodec.CommonSpec@, so that no codec imports a spec. Encoding and
+-- decoding themselves live in 'Parun.Json.Value'; this module adapts them to
+-- the codec's @Either Text@ error channel.
 --
 -- 'Parun.JsonCodec.Fields.defaulted' and 'defaultedField' carry one invariant
--- between them: the
--- default a per-type module passes to each for a given field must be the same
--- binding, or encoding a default value and decoding it back stops being the
--- identity.
+-- between them: the default a per-type module passes to each for a given field
+-- must be the same binding, or encoding a default value and decoding it back
+-- stops being the identity.
 --
--- Nothing here names a @Parun.Types@ type. Since the move to the json-codec
--- layer, that is guaranteed by the layer rules rather than by discipline: the
--- json-codec layer has no edge to the types layer, so a @Parun.Types@ import
--- fails HLint, which is what keeps this module below the per-type modules
--- rather than in a cycle with them.
---
--- 'Value.object' and 'asObject' trade in 'Pair.Pair' lists so fields can be written
--- in a readable order rather than an alphabetical one. That order is
--- incidental: JSON objects are unordered, and
--- @Parun.JsonCodec.CommonSpec.sortKeys@ exists to compare two values regardless
--- of it.
+-- 'Value.object' and 'asObject' trade in 'Pair.Pair' lists so fields can be
+-- written in a readable order rather than an alphabetical one. That order is
+-- incidental, and @Parun.JsonCodec.CommonSpec.sortKeys@ exists to compare two
+-- values regardless of it.
 module Parun.JsonCodec.Common where
 
 import Control.Monad ((>=>))
@@ -184,12 +176,9 @@ defaultedField k d f ps = case lookupPair k ps of
 
 -- Bundles --------------------------------------------------------------------
 --
--- GOVERNING PRINCIPLE: a codec's schema should be as expressive as the
--- constraint it names, and the decoder is tightened to guarantee what the
--- schema claims rather than the other way around. 'set' and 'nonEmpty' below
--- both hold to it: 'set' rejects a repeated element so its
--- 'Schema.uniqueArray' schema is honest, and 'nonEmpty' rejects an empty array
--- so its 'Schema.nonEmptyArray' schema is too.
+-- A codec's schema is as expressive as the constraint it names, and the decoder
+-- is tightened to guarantee what the schema claims: 'set' rejects a repeated
+-- element and 'nonEmpty' an empty array.
 
 -- | The JSON scalars a wrapper is wrapped around. None of them is filed in
 -- @$defs@: a definition is named for a Parun type, and @Integer@ is not one.
@@ -345,19 +334,15 @@ nonEmpty c =
       Codec.schema = Schema.nonEmptyArray <$> Codec.schema c
     }
 
--- | A count-per-key multiset spelled as a PLAIN ARRAY WITH REPEATS, ascending by
--- element, so the wire form is canonical. `set`'s form exactly, minus its
--- uniqueness check, so a document that says each element once decodes the same
--- as it did before the count existed.
+-- | A count-per-key multiset spelled as a plain array with repeats, ascending
+-- by element, so the wire form is canonical.
 --
--- The other half of 'multiset', and the trade the two divide between them. This
--- spelling cannot say a count of ZERO, and writes a key as many times as it is
--- held; the object spelling can and does not. Take this one where the count is
--- small and comes from PRINTED TEXT that literally repeats the word
--- (Parun.Types.Face.keywords, whose card says "Cascade, cascade, cascade,
--- cascade"), and 'multiset' where a count is arithmetic and can fall to zero.
+-- This spelling cannot say a count of zero; 'multiset' can. Take this one where
+-- the count is small and comes from printed text that literally repeats the
+-- word (Parun.Types.Face.keywords), and 'multiset' where a count is arithmetic
+-- and can fall to zero.
 --
--- A zero entry ENCODES TO NOTHING rather than failing, since encoding is total;
+-- A zero entry encodes to nothing rather than failing, since encoding is total;
 -- decoding never produces one, so the round trip holds for every value that
 -- came off the wire.
 repeats :: (Ord a) => Codec.Codec a -> Codec.Codec (Map.Map a Natural.Natural)
@@ -401,31 +386,23 @@ keyValue ck cv =
 -- | A count-per-key multiset, on the wire as an array of key/count objects
 -- ascending by key, so it is canonical.
 --
--- ONE ENTRY PER KEY, not a plain array with repeats. The repeat form was shorter
--- to write and worse in two ways: a count of twenty wrote its key twenty times,
--- and recounting on decode made a ZERO count unsayable -- which is a state the
--- engine really produces, since Parun.Engine.Damage takes loyalty and defense
--- counters off with Map.insert and a saturating subtraction rather than pruning
--- the entry.
+-- One entry per key, not a plain array with repeats, because a zero count must
+-- be sayable: Parun.Engine.Damage takes loyalty and defense counters off with
+-- Map.insert and a saturating subtraction rather than pruning the entry.
 --
--- A REPEATED key is rejected rather than summed, which is 'set''s and
--- 'keyedList''s reason: the wire form has exactly one way to say each map, so
--- two spellings of one would be a document with no single meaning.
+-- A repeated key is rejected rather than summed, so there is one way to say
+-- each map.
 multiset :: (Ord a) => Codec.Codec a -> Codec.Codec (Map.Map a Natural.Natural)
 multiset c = keyedList (keyValue c natural)
 
--- | A map whose ENTRY is spelled by the caller's codec, on the wire as an array
+-- | A map whose entry is spelled by the caller's codec, on the wire as an array
 -- of those entries ascending by key, so the encoding is canonical. The entry
 -- codec is the caller's because the field names belong to the type being
--- written -- 'Parun.Codec.EntryRiders' pairs a counter kind with the count an
--- object enters with.
+-- written.
 --
--- A repeated key is REJECTED rather than letting one win or combining them,
--- which is 'set''s posture and the one 'multiset' cannot take: there a repeat is
--- how a count is spelled. The schema stays 'Schema.array' and not
--- 'Schema.uniqueArray', because what must be unique is the KEY rather than the
--- whole entry -- two entries sharing a key differ as values, so the decoder is
--- deliberately stricter than the schema here.
+-- A repeated key is rejected. The schema stays 'Schema.array' and not
+-- 'Schema.uniqueArray', because what must be unique is the key rather than the
+-- whole entry, so the decoder is deliberately stricter than the schema here.
 keyedList :: (Ord k) => Codec.Codec (k, v) -> Codec.Codec (Map.Map k v)
 keyedList c =
   Codec.MkCodec
@@ -489,22 +466,15 @@ textMap unwrapKey wrapKey c =
       Codec.schema = Schema.mapOf <$> Codec.schema c
     }
 
--- | A map keyed by a NUMBER, on the wire as a JSON object whose keys are the
--- decimal renderings of those numbers -- which is the class that dominates a
--- game state, so its readability is what decides whether a written-out state is
--- diffable.
+-- | A map keyed by a number, on the wire as a JSON object whose keys are the
+-- decimal renderings of those numbers.
 --
--- The key functions are derived from the key type's OWN codec rather than
--- hand-written, so the key's wire shape stays tied to the codec that already
--- defines it and the fallibility falls out of 'Codec.decode'. That derivation
--- is not applied uniformly to every key type: a string key would come back from
--- its codec as a quoted JSON string, and rendering THAT would key the object by
--- @\"a\"@ rather than by @a@. So 'textMap' is the string case and this is the
--- number case, per scalar kind rather than per codec.
+-- The key functions are derived from the key type's own codec. That does not
+-- work for a string key, which would come back as a quoted JSON string and key
+-- the object by @\"a\"@ rather than by @a@; 'textMap' is the string case.
 --
--- The schema constrains the keys, which is what lets the wrap reject one:
--- 'Schema.mapOf' would claim any string is a key while this decoder rejects
--- most of them.
+-- The schema constrains the keys: 'Schema.mapOf' would claim any string is a
+-- key while this decoder rejects most of them.
 naturalMap ::
   (Ord k) =>
   Codec.Codec k ->
@@ -528,13 +498,12 @@ naturalKeyPattern =
 
 -- | Encodes a key through its own codec and renders the resulting scalar as a
 -- decimal integer. Rendering the scalar as JSON would not do: 'Value.encode'
--- writes a normalized decimal, so an object id of 100 would come out as
--- @1e2@ -- one JSON number, but not the key string a reader expects.
+-- writes a normalized decimal, so an object id of 100 would come out as @1e2@.
 --
 -- Total, because 'textMap' takes a total unwrap. A key codec that writes
 -- something other than an integer falls back to the JSON rendering, which
 -- cannot match 'naturalKeyPattern', so @CommonSpec.assertMatchesSchema@ catches
--- it rather than the wire format quietly changing shape.
+-- it.
 naturalKeyText :: Codec.Codec k -> k -> Text.Text
 naturalKeyText c k =
   let value = Codec.encode c k
@@ -543,14 +512,12 @@ naturalKeyText c k =
         Left _ -> render value
 
 -- | The other half of the derivation: parse the key string as a JSON scalar and
--- hand it to the same codec, so @{"abc": ...}@ is REJECTED rather than folded
+-- hand it to the same codec, so @{"abc": ...}@ is rejected rather than folded
 -- to a silent @0@ that would then collide with a real key.
 --
--- No format check beyond what the codec does. A non-canonical spelling such as
--- @1e0@ decodes to the same key as @1@, and 'textMap''s repeated-key check is
--- what stops the two collapsing onto one entry; the schema's @pattern@ is what
--- states the canonical shape. So the decoder is a shade LOOSER than the schema
--- rather than stricter, which is the safe direction: nothing the schema accepts
--- is rejected, which is what 'textMap''s comment refuses to allow.
+-- A non-canonical spelling such as @1e0@ decodes to the same key as @1@, and
+-- 'textMap''s repeated-key check stops the two collapsing onto one entry. So
+-- the decoder is a shade looser than the schema's @pattern@, which is the safe
+-- direction: nothing the schema accepts is rejected.
 naturalKeyValue :: Codec.Codec k -> Text.Text -> Either Text.Text k
 naturalKeyValue c = parse >=> Codec.decode c

@@ -58,17 +58,15 @@ data Source
     -- (CR 114.5) and never on the battlefield. Owned and controlled by the player
     -- who created it (CR 114.2 / 109.4c).
     OfEmblem PrintingId.PrintingId
-  | -- | CR 707.10 / 112.1a: a copy of a spell -- itself a spell, with no card
-    -- associated with it. Names the copied spell's printing the way the three
-    -- card-shaped constructors do, so every characteristic read resolves as
-    -- theirs does; the copiable values themselves come from the snapshot
-    -- Parun.Engine.Binding.setOwnCopy stamps, exactly as they do for a token copy.
+  | -- | CR 707.10 / 112.1a: a copy of a spell, with no card associated with it.
+    -- Names the copied spell's printing; the copiable values themselves come
+    -- from the snapshot Parun.Engine.Binding.setOwnCopy stamps, as for a token
+    -- copy.
     --
-    -- ITS OWN CONSTRUCTOR, and neither of the two it resembles: OfCard would make
-    -- CR 704.5e's "a copy of a spell in a zone other than the stack ceases to
-    -- exist" unaskable, and OfToken is CR 111.1 token-ness, which a copy of a
-    -- spell acquires only as CR 707.10f's permanent is put onto the battlefield
-    -- (Parun.Engine.Event's zone-change funnel rewrites it there).
+    -- ITS OWN CONSTRUCTOR: OfCard would make CR 704.5e's "a copy of a spell in
+    -- a zone other than the stack ceases to exist" unaskable, and a copy of a
+    -- spell becomes an OfToken only as CR 707.10f's permanent is put onto the
+    -- battlefield.
     OfSpellCopy PrintingId.PrintingId
   | -- | CR 707.10a's other copy: a copy of a CARD. CR 723.3c's names an
     -- interned printing holding the prepare spell's characteristics as its one

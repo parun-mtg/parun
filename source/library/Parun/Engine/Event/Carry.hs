@@ -40,27 +40,15 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 713.8a: "if a melded permanent is put into its owner's graveyard or
--- library, that player may arrange the two cards in any order." Answers the
--- components in the order they are to be PUT INTO the zone;
--- Prompt.OrderComponentCards says how that maps onto which card ends up on top.
+-- CR 713.8a: the order an owner arranges a melded permanent's cards in, as they
+-- are put into a graveyard or library. Answers the components in the order they
+-- are to be PUT INTO the zone; Prompt.OrderComponentCards says how that maps
+-- onto which card ends up on top.
 --
--- The OWNER is asked, which is the rule's "that player": the sentence's subject
--- is the melded permanent put into ITS OWNER's graveyard or library, and
--- changeZoneAttaching's `pid` is Object.owner for exactly the reason
--- Game.insertIntoZone keys those two zones by it (CR 400.3).
---
--- Read off `dest` and never off the source's identity: the two named zones are
--- the rule's own condition, and CR 731.3a restates the whole sentence for a
--- merged permanent, which reaches this through the same Seq.
---
--- Exile is NOT here. CR 713.8b gives that case to the EXILING player and asks
--- about relative timestamps rather than an arrangement, so it is a different
--- question of a different player, asked after the placements in
--- changeZoneAttaching (Restamp.orderFor).
---
--- Not asked for fewer than two cards, which is not an elision: with one card
--- there is one arrangement, and with none there is nothing to arrange.
+-- Read off `dest` and never off the source's identity: CR 731.3a restates the
+-- sentence for a merged permanent, which reaches this through the same Seq.
+-- Exile is NOT here: CR 713.8b asks the EXILING player about relative
+-- timestamps, after the placements (Restamp.orderFor).
 --
 -- FILTERED, NOT TRUSTED: Game.permute keeps the melded order for an answer that
 -- is not a permutation of the offered indices.
@@ -79,49 +67,33 @@ arrangeComponents pid dest components =
 
 -- CR 400.7a: effects that change a permanent spell's characteristics or
 -- controller keep applying to the permanent it becomes. CR 400.7 mints a fresh
--- id for that permanent, so an effect stored against the SPELL's id would stop
--- naming it; this re-keys the ones that do.
---
--- Every stored ContinuousEffect qualifies: each CR 613.1 layer changes a
--- characteristic or the controller, which is what this rule carries over.
---
--- Only Affected.TheseObjects is re-keyed, the one arm a resolution effect
--- stores (CR 611.2c); the dynamic arms are re-derived each projection.
---
--- CR 400.7c / 609.7a rides the same re-keying: a prevention effect on a
--- permanent spell's damage follows the permanent it becomes (Auriok Replica).
+-- id for that permanent, so this re-keys every effect stored against the
+-- SPELL's. Only Affected.TheseObjects, the one arm a resolution effect stores
+-- (CR 611.2c); the dynamic arms are re-derived each projection.
 --
 -- Called INSIDE changeZoneAttaching, before the CR 614.1c entry loop and only
--- where the settled destination is the battlefield, and Parun.Types.CarryOver is
--- how the move says whether CR 400.7's exception is the one it is making. Scoped
--- to Parun.Engine.Stack's two permanent-spell branches.
+-- where the settled destination is the battlefield; Parun.Types.CarryOver says
+-- whether the move is one of CR 400.7's exceptions.
 --
--- CR 400.7b rides it too where a permission's rider granted the ability: that
--- grant is STORED against the spell as it is cast (permissionRiders), so this
--- re-keys it like any other row. Parun.CastPermissionSpec's "CR 400.7b / 611.3d
--- the permanent a graveyard cast became keeps the rider past the Paragon"
--- proves it.
+-- The same re-keying carries:
 --
--- CR 607.2q rides it as well: `relink` below.
---
--- So does a floating entry replacement naming the spell by slot, though no CR
--- 400.7 exception is involved: `reenter` below.
---
--- So does a static ability's grant to the spell (The Caldaia's blitz):
--- Parun.Engine.Stack.carryGrants stores it against the spell just before the
--- move, and this re-keys it. Parun.PlanechaseSpec's "CR 400.7b" group proves it.
--- The one the spell was cast for is stored as it is cast (castForGrant).
---
--- CR 400.7d rides it too: the board the spell became cast on
--- (Snapshots.boardAsCast) is re-keyed to the permanent, whose own abilities
--- read "as you cast this spell" off it (`recast` below).
+-- - a prevention effect on the spell's damage (CR 400.7c, 609.7a; `rewatch`);
+-- - an ability a permission's rider granted, stored as the spell is cast (CR
+--   400.7b): Parun.CastPermissionSpec's "CR 400.7b / 611.3d the permanent a
+--   graveyard cast became keeps the rider past the Paragon" proves it;
+-- - a static ability's grant to the spell, which Parun.Engine.Stack.carryGrants
+--   stores just before the move, or castForGrant at the cast:
+--   Parun.PlanechaseSpec's "CR 400.7b" group proves it;
+-- - CR 607.2q's link (`relink`);
+-- - a floating entry replacement naming the spell by slot (`reenter`), which is
+--   no CR 400.7 exception;
+-- - the board the spell became cast on (CR 400.7d; `recast`).
 --
 -- CR 400.7g is implemented on Parun.Engine.Cast.keywordsBefore and
 -- Parun.Types.Object.castGrants rather than here.
 --
--- A land play (CarryOver.Played) runs `reenter` alone: a card's own play
--- permission's "each land played this way enters tapped" watches that one entry, as Boreal
--- Outrider's row watches a spell's.
+-- A land play (CarryOver.Played) runs `reenter` alone, for a play permission's
+-- "each land played this way enters tapped".
 carryOver :: CarryOver.CarryOver -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
 carryOver carrying oldId newId = case carrying of
   CarryOver.NotCarried -> pure ()
@@ -182,22 +154,17 @@ relink oldId newId link =
 
 -- carryOver's CR 614.1d half: "that creature enters with an additional +1/+1
 -- counter on it" (Boreal Outrider) is a replacement from another source (CR
--- 614.12) watching ONE event, the spell becoming a permanent and entering (CR
--- 608.3a). CR 614.1 applies it as that event would happen, while its slot still
--- names the spell, so re-keying the slot onto the arrival before the entry loop
--- reads it is that reading -- not a CR 400.7 exception. Parun.ManaSymbolSpec's
--- BorealOutrider group proves it. A spell that leaves the stack any other way
--- is never found again: the scenario
+-- 614.12) watching the spell enter as a permanent (CR 608.3a), and its slot
+-- still names the spell, so the slot is re-keyed onto the arrival before the
+-- entry loop reads it. Parun.ManaSymbolSpec's BorealOutrider group proves it,
+-- and the scenario
 -- cr-614-1-a-countered-spell-s-boreal-outrider-counter-never-finds-the-card-again
--- proves that no other move re-keys the row.
+-- that no other move re-keys the row.
 --
 -- Only an EntryR row: a row of any other class watches an event about the spell
--- itself (a ZoneChangeR's "if that spell would be put into a graveyard"), which
--- the permanent, a new object (CR 400.7), never is. A regression fence: the
--- floating rows in data/cards/ naming a spell by slot outside an EntryR (Dire
--- Fleet Daredevil, Storm of Memories, Rod of Absorption; 2026-10-27) all name
--- an instant or sorcery spell, as Parun.Engine.Cast.installPermissionExile's
--- does for the one permission granting it (The Great Work).
+-- itself, which the permanent, a new object (CR 400.7), never is. A regression
+-- fence: the floating rows in data/cards/ naming a spell by slot outside an
+-- EntryR (2026-10-27) all name an instant or sorcery.
 reenter :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActiveReplacement.ActiveReplacement -> ActiveReplacement.ActiveReplacement
 reenter oldId newId row = case ActiveReplacement.effect row of
   ReplacementEffect.EntryR _ -> renameSlots oldId newId row
@@ -210,33 +177,20 @@ renameSlots :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActiveReplacement.Activ
 renameSlots old new row =
   row {ActiveReplacement.slots = fmap (Set.map (Binding.renameRecipientObject old new)) (ActiveReplacement.slots row)}
 
--- carryOver's damage-row half, and CR 400.7c's whole of it: a floating damage row
--- watching the spell watches the permanent instead. DamagePattern.whichSource is
--- the one field that can name a permanent spell -- CR 609.7a's chosen source is
--- baked into it, and the rule's own last sentence is what follows the choice
--- across the zone change. Its `whichRecipient` neighbour cannot hold one: CR
--- 120.3's recipient is a player or a permanent, and a spell is neither.
+-- carryOver's damage-row half, CR 400.7c: a floating damage row watching the
+-- spell watches the permanent instead. DamagePattern.whichSource (CR 609.7a's
+-- chosen source) is the one field that can name a permanent spell;
+-- `whichRecipient` cannot (CR 120.3). DamageR is the only arm of
+-- Parun.Types.ReplacementEffect carrying a DamagePattern, which is what makes
+-- the fallthrough below exhaustive rather than lazy.
 --
--- DamageR is the only arm of Parun.Types.ReplacementEffect carrying a
--- DamagePattern, which is what makes the fallthrough below exhaustive rather
--- than lazy -- a new arm would have to grow a baked id before it wanted one.
---
--- THE INVARIANT: no case on any effect's identity. DamageR is CR 614.1a's
--- CLASSIFICATION of a replacement -- which damage events it intercepts -- and
--- the arms below ask nothing else.
---
--- The row's TARGETED sibling in the same field (Dovin, Hand of Control's "dealt
--- by target permanent") is unreachable here rather than a second reading: a
--- target is declared on the stack against a permanent (CR 601.2c), so no id it
--- holds is ever a permanent spell's.
+-- No case on any effect's identity: DamageR is CR 614.1a's CLASSIFICATION of a
+-- replacement.
 --
 -- PlayerEffect.DamageCantBePrevented and its CR 614.17 twin carry the same
--- pattern type and are left alone: neither sentence is a prevention effect, so
--- CR 400.7c does not speak to them. Whippoorwill's stored prohibition does name
--- an object -- DamagePattern.whichRecipient, baked from a slot -- and it is a
--- RECIPIENT, which the paragraph above says a permanent spell can never be.
--- Lava Burst's Filter.IsSource is the other half of the same field and is
--- not re-keyed either -- it names a SORCERY spell, which becomes no permanent.
+-- pattern type and are left alone: neither is a prevention effect, so CR 400.7c
+-- does not speak to them. Lava Burst's Filter.IsSource names a SORCERY spell,
+-- which becomes no permanent.
 rewatch :: ObjectId.ObjectId -> ObjectId.ObjectId -> ActiveReplacement.ActiveReplacement -> ActiveReplacement.ActiveReplacement
 rewatch oldId newId row = case ActiveReplacement.effect row of
   ReplacementEffect.DamageR damage
@@ -353,15 +307,13 @@ unenter unentered oid newId gs =
         }
 
 -- CR 122.2: `arriving`, what the object `oid` becomes as it moves, with the
--- counters an ability of its own says remain on it (RulePermission.keepsCounters,
--- asked of `asOf`, the board the move began on). "Any zone other than a
--- player's hand or library" is CR 400.2's public zones. They are not put on it,
--- so nothing is recorded and no CR 614.16 row sees them, and each kind keeps
--- the timestamp of its last placement (CR 613.7c).
+-- counters an ability of its own says remain on it
+-- (RulePermission.keepsCounters, asked of `asOf`, the board the move began on).
+-- They are not put on it, so nothing is recorded and no CR 614.16 row sees
+-- them, and each kind keeps the timestamp of its last placement (CR 613.7c).
 --
--- Every object a melded or merged permanent becomes keeps them all: the
--- ability's effect finds each (CR 713.8c, 731.3c), and CR 123.5c's choice of
--- one is stickers' alone.
+-- Every object a melded or merged permanent becomes keeps them all (CR 713.8c,
+-- 731.3c); CR 123.5c's choice of one is stickers' alone.
 keepingCounters :: GameState.GameState -> ObjectId.ObjectId -> Object.Object -> Object.Object -> Object.Object
 keepingCounters asOf oid departing =
   let held = Map.filter (> 0) (Object.counters departing)

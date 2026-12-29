@@ -2,23 +2,14 @@
 
 module Parun.Types.PlayerCounterKind where
 
--- | CR 122.1: a marker on an object OR a player. Player counters are a DISJOINT
--- domain from object CounterKind -- object-only kinds are CR 122.1a-e,g-h,
--- player-only ones CR 122.1f,i, CR 107.14 and CR 107.17 -- so this is its own
--- type, keeping "a +1/+1 counter on a player" unrepresentable.
---
--- Like CounterKind and Keyword this is a CLASSIFICATION, not an effect identity:
--- the rules core reads counts by kind (CR 704.5c, CR 107.14) and never cases on
--- a card.
---
--- Ord is load-bearing: PlayerCounterKind is a Map key on Player.counters.
--- Constructors are ordered by rule number so the type stays diffable against the
--- rules.
+-- | CR 122.1: the kinds of counter a PLAYER can have. Its own type, so that "a
+-- +1/+1 counter on a player" is unrepresentable. Constructors are ordered by
+-- rule number.
 --
 -- A new constructor owes data/cards/aetheric-amplifier.json an entry: its "each
--- kind of counter you have" (CR 701.10e) is one PlayerCountersPart per kind.
--- It owes data/cards/suncleanser.json and data/cards/final-act.json one too:
--- their "loses all counters" is one RemovePlayerCounters per kind.
+-- kind of counter you have" (CR 701.10e) is one PlayerCountersPart per kind. It
+-- owes data/cards/suncleanser.json and data/cards/final-act.json one too: their
+-- "loses all counters" is one RemovePlayerCounters per kind.
 data PlayerCounterKind
   = Energy -- CR 107.14
   | Ticket -- CR 107.17

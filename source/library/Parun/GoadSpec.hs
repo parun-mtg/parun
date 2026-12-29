@@ -54,14 +54,13 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- Aim the Homunculus's one target slot at this permanent and answer its "may"
--- with `decision`, both PINNED rather than searched: an answerer that picked
--- whatever was legal would find alice's other creature after a mutation and keep
--- the case green.
+-- with `decision`, both PINNED: an answerer that picked whatever was legal
+-- would find alice's other creature after a mutation and stay green.
 --
--- FILTERED out of the offered set rather than built from the id: CR 115.1's pool
--- of creatures offers Recipient.ToCreature, and a hand-built Recipient.ToObject
--- of the same permanent is a DIFFERENT recipient that CR 608.2b's re-read at
--- resolution drops, silently.
+-- FILTERED out of the offered set rather than built from the id: the offer is
+-- Recipient.ToCreature, and a hand-built Recipient.ToObject of the same
+-- permanent is a DIFFERENT recipient that CR 608.2b's re-read at resolution
+-- silently drops.
 goadAt :: OptionalDecision.OptionalDecision -> ObjectId.ObjectId -> Prompt.Prompt r -> r
 goadAt decision victim p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter ((== Just victim) . Recipient.objectOf) offered) sets

@@ -1,20 +1,12 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.72, "assimilate": the whole of the keyword action, as the
--- instructions rules 701.72a and 701.72b spell it out as.
+-- | CR 701.72, "assimilate". A keyword action's procedure is rulebook, so it
+-- lives here, written as Effects that Parun.Engine.Resolve.Arms.Counters's
+-- Effect.Assimilate arm runs through the same executor.
 --
--- Parun.Engine.Earthbend's and Parun.Engine.Airbend's sibling, standing on the
--- same ground: rule 701 is a keyword-action rule exactly as rule 702 is a
--- keyword rule, so the procedure lives in the engine rather than in card data.
--- Every instruction is already in the effect vocabulary -- a control change (CR
--- 613.1b), a counter placement (CR 122.6), a type change (CR 613.1d) and a move
--- (CR 400.7) -- so this module writes them as Effects and
--- Parun.Engine.Resolve.Arms.Counters's Effect.Assimilate arm runs them through
--- the same executor, without saying which effects they are.
---
--- Two instruction lists over two reserved slots, because the rule is two
--- rules: which applies is a question about each object's ZONE as the action is
--- performed, which the arm answers before any instruction runs.
+-- Two instruction lists over two reserved slots, for rules 701.72a and 701.72b:
+-- which applies depends on each object's ZONE as the action is performed, which
+-- the arm answers before any instruction runs.
 module Parun.Engine.Assimilate where
 
 import qualified Data.Map.Strict as Map
@@ -43,14 +35,13 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
--- | CR 701.72a / 701.72b's "Borg artifact creature", which CR 205.1b reads as
--- keeping every prior card type and subtype but the creature types, and
--- replacing those: the two card types added (Parun.Types.Modification's
--- CardType says why InAddition twice), then the creature types set.
+-- | CR 701.72a / 701.72b's "Borg artifact creature", which keeps every prior
+-- type but the creature types, and replaces those (CR 205.1b;
+-- Parun.Types.Modification's CardType says why InAddition twice).
 --
--- In that order, though all three sit in layer 4 under one timestamp: CR
--- 205.3d refuses a creature type to an object that is not a creature, and CR
--- 701.72a's permanent need not be one before the action makes it one.
+-- The card types come first, though all three sit in layer 4 under one
+-- timestamp: CR 205.3d refuses a creature type to an object that is not a
+-- creature.
 borgArtifactCreature :: [Modification.Modification ability]
 borgArtifactCreature =
   [ Modification.CardType ChangeMode.InAddition CardType.Artifact,
@@ -60,14 +51,10 @@ borgArtifactCreature =
 
 -- | CR 701.72a over the permanents bound to Binding.assimilatedPermanents, in
 -- written order (CR 608.2c): gain control, put the counter, then the type
--- change.
+-- change. So a counter replacement keyed to "a creature you control" reads the
+-- permanent as already theirs.
 --
--- Duration.Indefinite throughout: rule 701.72a states no duration, so CR
--- 611.2a leaves both effects running until the permanent leaves the
--- battlefield and CR 400.7 makes it a new object.
---
--- The counter is put after the control change, so a counter replacement keyed
--- to "a creature you control" reads the permanent as already theirs.
+-- Duration.Indefinite because rule 701.72a states no duration (CR 611.2a).
 permanentInstructions :: [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 permanentInstructions =
   let ref = ObjectRef.InSlot Binding.assimilatedPermanents
@@ -88,12 +75,9 @@ permanentInstructions =
 
 -- | CR 701.72b over the cards bound to Binding.assimilatedCards: one move, CR
 -- 608.2f's single event, whose riders carry the counter (CR 122.6) and the type
--- change (CR 611.2e), so no permanent ever exists without either.
---
--- EntryRiders.under is its default, the instructed player: rule 701.72b's
--- "under your control" is CR 109.5's "you". The move links each arrival to the
--- source as every move onto the battlefield does, which is CR 701.72c's
--- "assimilated with" for this half of the rule.
+-- change (CR 611.2e), so no permanent ever exists without either. The move
+-- links each arrival to the source, which is CR 701.72c's "assimilated with"
+-- for this half of the rule.
 cardInstruction :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 cardInstruction =
   Effect.MoveToZone

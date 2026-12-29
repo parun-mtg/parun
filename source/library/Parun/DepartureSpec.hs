@@ -180,47 +180,34 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     Spec.assertEqWith s "but is no longer playing" (Game.stillPlaying after) [S.alice, S.carol]
 
   Spec.it s "CR 726.4 the walk past the active player's seat skips a seat that has already departed" $ do
-    -- alice is the active player and has already left, so there is no active
-    -- player to crown; carol is the monarch and leaves too. This pins that a
-    -- departed active player falls through to the walk at all (the first
-    -- assertion) and that the result on THIS three-seat board is bob (the
-    -- second). It does NOT pin which seat the walk is anchored on: with only
-    -- one still-playing seat left (bob), any starting point in a circular
-    -- scan finds it first -- a walk anchored on the DEPARTING MONARCH's seat
-    -- instead of the active player's would also land on bob. The four-seat
-    -- case below is what actually discriminates the two anchor readings.
+    -- alice is the active player and has already left; carol is the monarch and
+    -- leaves too. This pins that a departed active player falls through to the
+    -- walk at all. It does not pin which seat the walk is anchored on: with
+    -- only bob still playing, any anchor lands on him. The four-seat case below
+    -- discriminates that.
     let board = S.withMonarch S.carol (S.departs Departure.Type.Conceded S.alice S.threePlayerGame)
         gone = S.departs Departure.Type.Conceded S.carol board
     Spec.assertEqWith s "alice is still the active player's seat (CR 800.4j)" (TurnRegisters.activePlayer (GameState.turn gone)) S.alice
     Spec.assertEqWith s "bob takes the crown" (S.monarchOf gone) (Just S.bob)
 
-  -- CR 726.4: the anchor-discriminating case. Four seats, not three: once the
-  -- active player and the monarch have both departed, three seats leave only
-  -- one still-playing candidate (see the previous case's comment), so any
-  -- anchor lands on it. Here, after alice (active) and carol (monarch) both
-  -- leave, TWO seats are still playing (bob, dave), and the two readings
-  -- disagree: anchored on the ACTIVE player's seat (alice's), the walk is
-  -- [bob, carol, dave] and bob is first still playing; anchored on the
-  -- DEPARTING MONARCH's seat (carol's) instead, the walk is [dave, alice, bob]
-  -- and dave is first still playing. Swapping this module's
-  -- `List.break (== active)` for `List.break (== leaving)` makes this fail
-  -- with "expected: Just bob, got: Just dave".
+  -- CR 726.4: the anchor-discriminating case. After alice (active) and carol
+  -- (monarch) both leave, bob and dave are still playing, and the two readings
+  -- disagree: anchored on the active player's seat the walk is [bob, carol,
+  -- dave] and finds bob; anchored on the departing monarch's seat it is [dave,
+  -- alice, bob] and finds dave.
   Spec.it s "CR 726.4 four seats: the walk is anchored on the active player's seat, not the departing monarch's" $ do
     let aliceGone = S.departs Departure.Type.Conceded S.alice S.fourPlayerGame
         board = S.withMonarch S.carol aliceGone
         gone = S.departs Departure.Type.Conceded S.carol board
     Spec.assertEqWith s "bob, the seat after alice's -- dave would be the seat after carol's" (S.monarchOf gone) (Just S.bob)
 
-  -- The same clause, discriminating for the WALK rather than for the active
-  -- player's own branch. Four seats and TWO Jareds, one apiece for alice and bob:
-  -- the case above cannot tell the walk's gate from an ungated walk, because the
-  -- only ineligible seat on that board is the one the active-player branch already
-  -- turned away. Here alice (active) and bob (the very next seat in turn order)
-  -- are both restricted and both still in the game, so the two readings disagree
-  -- -- a gated walk reaches dave, an ungated one stops at bob.
+  -- The same clause, discriminating for the walk rather than for the active
+  -- player's own branch. alice (active) and bob (the next seat) each control a
+  -- Jared and are both still in the game, so a gated walk reaches dave and an
+  -- ungated one stops at bob.
   --
-  -- The board is also where PlayerScope.Related You is observable on this axis: each
-  -- Jared restricts its OWN controller, so carol and dave are untouched by either.
+  -- Each Jared restricts its own controller (PlayerScope.Related You), so carol
+  -- and dave are untouched by either.
   Spec.it s "CR 726.4 the walk itself skips a still-playing seat that can't become the monarch" $ do
     jared <- S.printingOf s registry "Jared Carthalion, True Heir"
     let (alicesJared, gs1) = S.addPermanent jared S.alice S.fourPlayerGame
@@ -276,20 +263,14 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     Spec.assertEqWith s "nothing of bob's is left in any zone that received an object" (Foldable.concatMap (\z -> Game.zoneMembers z S.bob gone) [Zone.Library, Zone.Hand, Zone.Graveyard, Zone.Battlefield, Zone.Stack]) []
     Spec.assertEqWith s "and alice's permanent is untouched -- the sweep is keyed to the OWNER" (fmap Object.owner (Game.lookupObject aliceKeeps gone)) (Just S.alice)
 
-  -- The gate's control, one card over and the same board otherwise: Humility
-  -- ({2}{W}{W} Enchantment; name, cost, type line and Oracle text checked against
-  -- api.scryfall.com) is "All creatures lose all abilities and have base power
-  -- and toughness 1/1" -- the same layer-6 strip beside a layer-7b
-  -- P/T set, with NO sentence about leaving the battlefield. So CR 604.2 is read
-  -- straight and bob's departure ends it THIS INSTANT.
+  -- The gate's control: Humility has the same layer-6 strip beside a layer-7b
+  -- P/T set, with no sentence about leaving the battlefield, so by CR 604.2
+  -- bob's departure ends it this instant. Without this, handing every departing
+  -- permanent's static abilities over would pass the case above.
   --
-  -- The pair differs in exactly one thing from the case above: which enchantment
-  -- bob owns. Without it, handing every departing permanent's static abilities
-  -- over would pass the case above and nothing here would notice.
-  --
-  -- Bird Maiden ({2}{R} Creature -- Human Bird, a 1/2 with flying) is alice's,
-  -- so it survives bob's departure to be read: its printed toughness differs from
-  -- Humility's 1, and its flying is what makes the layer-6 strip observable.
+  -- Bird Maiden (1/2 with flying) is alice's, so it survives bob's departure to
+  -- be read: its printed toughness differs from Humility's 1, and its flying
+  -- makes the layer-6 strip observable.
   Spec.it s "CR 604.2 an ordinary static ability does NOT linger past the departure that removed it" $ do
     humility <- S.printingOf s registry "Humility"
     birdMaiden <- S.printingOf s registry "Bird Maiden"
@@ -351,14 +332,12 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
     Spec.assertBool s (Combat.isBlocked attacker gone) "but the attacker is still blocked"
 
   Spec.it s "CR 800.1 a two-player game is not a multiplayer game, so CR 800.4a's object removal does not apply" $ do
-    -- CR 800.1: "A multiplayer game is a game that begins with more than two
-    -- players." CR 104.2a ends a two-player game the moment a player leaves,
-    -- so nothing INSIDE that game can see the difference -- but a two-player
-    -- SUBGAME is read after it ends. CR 730.5 has each player take the cards
-    -- they own in the subgame into their main-game library, and
-    -- Setup.funnelBack does that from the finished subgame's object pool. If
-    -- the loser's cards left the game, funnelBack would have nothing to
-    -- return and they would be destroyed.
+    -- CR 104.2a ends a two-player game the moment a player leaves, so nothing
+    -- inside that game can see the difference, but a two-player subgame is read
+    -- after it ends. CR 730.5 has each player take their subgame cards back
+    -- into their main-game library, and Setup.funnelBack does that from the
+    -- finished subgame's object pool: if the loser's cards left the game, they
+    -- would be destroyed.
     piker <- S.printingOf s registry "Goblin Piker"
     let (onField, twoSeats) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         (alsoOnField, threeSeats) = S.addPermanent piker S.bob (Setup.emptyGame S.threePlayers)
@@ -443,15 +422,15 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
       (fmap LastKnown.counters (Map.lookup tusk (Snapshots.lastKnown (GameState.snapshots gone))))
       (Just (Map.singleton CounterKind.PlusOnePlusOne 1))
 
-  -- The control for the case above, differing from it in exactly one line: carol
-  -- keeps her own Soul Warden, so CR 603.3a makes the trigger HERS and CR 800.4d
-  -- has nothing to say. Without this the 20 above is unfalsifiable -- an entrant
-  -- the scan could not see at all would produce the same number.
+  -- The control for the case above: carol keeps her own Soul Warden, so CR
+  -- 603.3a makes the trigger hers and CR 800.4d has nothing to say. Without
+  -- this the 20 above is unfalsifiable, since an entrant the scan could not see
+  -- at all would produce the same number.
   --
-  -- It is also what proves the departing player's Faerie is visible to the scan:
-  -- the token leaves the game with bob before the CR 117.5 scan reaches it, so
-  -- the only reading of it left is the CR 608.2h last known information
-  -- Departure.objectsLeaveWith files as it goes.
+  -- It also proves the departing player's Faerie is visible to the scan,
+  -- through the CR 608.2h last known information Departure.objectsLeaveWith
+  -- files: the token leaves the game with bob before the CR 117.5 scan reaches
+  -- it.
   Spec.it s "CR 603.3a a Soul Warden its own controller kept sees the departing player's token enter" $ do
     (wardenId, board) <- blossomDepartureBoard s registry False
     let onStack = S.runPure S.identityAnswer board Engine.settleForPriority
@@ -466,17 +445,14 @@ spec s registry = Spec.describe s "Parun.Engine.Departure" $ do
   -- player has left, so a CR 616.1 race over a permanent they control goes to
   -- the next player in turn order.
   --
-  -- Synthetic Exile Diversion ({1}{B} Enchantment, "If a card or token would be
-  -- put into exile, put it into its owner's graveyard instead") and Synthetic
-  -- Exile Reclamation ({1}{U}, the same with "library") are the producers.
-  -- MTGJSON 2026-08-23, text matching "would be put into exile" or "would be
-  -- exiled": no hit, so no printing replaces an exile with another destination.
-  -- A printing that did would replace one of these.
+  -- Synthetic Exile Diversion and Synthetic Exile Reclamation are the
+  -- producers. MTGJSON 2026-08-23, text matching "would be put into exile" or
+  -- "would be exiled": no hit, so no printing replaces an exile with another
+  -- destination.
   --
-  -- carol owns the Island and alice controls it by CR 110.2a alone, as the
-  -- Towershell case above arranges through the engine, so clause 1 passes it
-  -- over and clause 4 exiles it. Each seat's answer names a different row, so
-  -- the Island's destination says who chose.
+  -- carol owns the Island and alice controls it by CR 110.2a alone, so clause 1
+  -- passes it over and clause 4 exiles it. Each seat's answer names a different
+  -- row, so the Island's destination says who chose.
   Spec.it s "CR 800.4a/800.4h a replacement choice inside the departure's exile goes to the next player" $ do
     island <- S.printingOf s registry "Island"
     diversion <- S.printingOf s registry "Synthetic Exile Diversion"

@@ -165,14 +165,8 @@ deckCommand arguments = do
   config <- CommandLine.configured Deck.Flag.usage Deck.Config.help (Deck.Flag.fromArguments arguments >>= uncurry Deck.Config.fromFlags >>= CommandLine.withData Deck.Config.help Deck.Config.dataRoot)
   Foldable.for_ (Deck.Config.file config) $ deck (Deck.Config.dataRoot config) (Deck.Config.format config) (Deck.Config.pool config)
 
--- | Reads a deck list and writes back the deck it means, which is what makes a
--- deck expressible as the text a player types rather than only as Haskell.
--- Round-tripping it is the point: the output is itself a deck list, so a name
--- that resolved is echoed in the spelling this pool files it under.
---
--- Decoded as UTF-8 explicitly rather than through TextIO.readFile, for
--- Parun.Registry.parseCard's reason: that one decodes using the locale encoding,
--- so a card with a non-ASCII character in its name would fail under LC_ALL=C.
+-- | Reads a deck list and writes back the deck it means, itself a deck list, so
+-- a name that resolved is echoed in the spelling this pool files it under.
 --
 -- With a format, asked for or named by the list's header, a deck breaking its
 -- rules or pool in a game not for ante is reported, every violation beside
@@ -226,13 +220,10 @@ bare name positional required most arguments = CommandLine.configured (Bare.Flag
 
 -- | Reads script/ingest/candidates.jq's reduction of MTGJSON's AtomicCards and
 -- writes a card file for every keyword-only card it holds, Oracle text included
--- (#9). A card already in the pool is never overwritten -- the hand-written
--- file wins -- and is named on stderr if it says something other than MTGJSON
--- does. Then every pool card gains its faces' Oracle text, the one field this
--- writes into a hand-written file, and data/legalities.json is rewritten with
--- the pool's cards' legalities, and data/oracle-unrendered is synced as
--- `parun oracle` syncs it. Files are written in the canonical form
--- script/format-json.sh keeps.
+-- (#9). A card already in the pool is never overwritten; it is named on stderr
+-- if it says something other than MTGJSON does. Then every pool card gains its
+-- faces' Oracle text, data/legalities.json is rewritten with the pool's cards'
+-- legalities, and data/oracle-unrendered is synced as `parun oracle` syncs it.
 --
 -- Prints what it did, and why the cards it did not write were left out, by the
 -- kind of word that disqualified them.
@@ -353,9 +344,8 @@ readCommand arguments = do
 -- stands for the names FILE lists, one a line. Each card rejected is named on
 -- stderr with why, a line for each passage not read, ">>>" where it stops, or
 -- read two ways. Each card accepted is listed with its abilities, each marked
--- new or named with a pool card that shares its wording; with --no-sharing, by name alone. As many threads as the
--- runtime has capabilities read the cards, which are reported and written in the
--- order of their names.
+-- new or named with a pool card that shares its wording; with --no-sharing, by
+-- name alone. Reports and writes are in the order of the cards' names.
 readCards :: DataRoot.DataRoot -> FilePath -> Maybe FilePath -> Maybe Text.Text -> Bool -> [Text.Text] -> IO ()
 readCards dataRoot candidatesPath out set shares requested =
   let inSet code value = do
@@ -549,13 +539,8 @@ schemaCommand arguments =
   CommandLine.configured (Bare.Flag.usage Bare.Flag.flags "schema" "") Bare.Config.help (Bare.Flag.fromArguments Bare.Flag.flags arguments >>= uncurry (Bare.Config.fromFlags [] (Just 0))) >> schema
 
 -- | Emits the JSON Schema of both file formats, a card or a scenario
--- (Parun.Codec.Schema), for an editor or a contributor writing one by hand;
--- otherwise reachable only from a REPL.
---
--- Emitted on demand rather than committed as a file: a committed copy would
--- need a test regenerating and comparing it, which is a second mechanism to
--- keep honest, and Parun.CardsSpec and Parun.ScenarioSpec already validate
--- the corpus against this exact value.
+-- (Parun.Codec.Schema). On demand rather than committed, since a committed copy
+-- would need a test keeping it current.
 schema :: IO ()
 schema =
   Builder.hPutBuilder IO.stdout $

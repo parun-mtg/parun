@@ -440,18 +440,15 @@ onlyPass offer = do
   Monad.guard (Foldable.all (\x -> Foldable.elem x [Text.pack "Pass", Text.pack "ActivateManaAbility", Text.pack "PassAhead"]) kinds)
   fmap toInteger (List.elemIndex (Text.pack "Pass") kinds)
 
--- | CR 601.2g: the next source auto taps, and the colors it is tapped for
--- (none for generic mana). The payer's pool goes first against the cost; then
--- each colored symbol still owed is paid from the source that makes the
--- fewest of the colors still owed, then generic mana from the source that
--- makes the fewest types. A source the ability being paid for must tap is
--- never chosen (claimedBy), and one the spell or ability being paid for
--- targets goes last among those (aimedAt), then a tie goes to the source
--- tapping gives up least (forgone): a noncreature, which could not attack or
--- block, then a land, then the fewest activated abilities other than mana
--- abilities. Nothing when the cost holds a symbol other than generic or one
--- type of mana, when the pool already covers it, or when no source makes what
--- is still owed.
+-- | CR 601.2g: the next source auto taps, and the colors it is tapped for (none
+-- for generic mana). The payer's pool goes first against the cost; then each
+-- colored symbol still owed is paid from the source that makes the fewest of
+-- the colors still owed, then generic mana from the source that makes the
+-- fewest types. A source the ability being paid for must tap is never chosen
+-- (claimedBy), one the spell or ability targets goes last (aimedAt), then a tie
+-- goes to the source tapping gives up least (forgone). Nothing when the cost
+-- holds a symbol other than generic or one type of mana, when the pool already
+-- covers it, or when no source makes what is still owed.
 autoSource :: PlayerView.PlayerView -> R.Reply -> Maybe (R.Reply, Set.Set ManaType.ManaType)
 autoSource view offer = do
   (colored, generic) <- owing view offer

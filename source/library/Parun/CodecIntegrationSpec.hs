@@ -71,15 +71,12 @@ spec s registry = Spec.describe s "Parun.Codec (integration)" $ do
       "target slot"
       (Card.allTargetSlots card)
       (Map.singleton (SlotName.MkSlotName (Text.pack "spell")) (TargetSlot.required Pool.Spells Nothing))
-  -- Stifle beside it, and the pair is the point: ONE Counter opcode, TWO
-  -- pools. CR 113.9 -- "activated and triggered abilities on the stack aren't
-  -- spells, and therefore can't be countered by anything that counters only
-  -- spells" -- is carried entirely by which Pool the slot names, so a card
-  -- file that reached for Pool.Spells here would let Stifle counter a spell.
+  -- One Counter opcode, two pools: CR 113.9 is carried entirely by which Pool
+  -- the slot names, so a card file that reached for Pool.Spells here would let
+  -- Stifle counter a spell.
   --
-  -- Stifle's parenthetical is reminder text and decodes to nothing: CR 605.3b
-  -- and CR 605.4a keep a mana ability off the stack, so there is no filter for
-  -- it to become (hence the Nothing beside Pool.Abilities).
+  -- Stifle's parenthetical is reminder text (CR 605.3b, 605.4a), hence the
+  -- Nothing beside Pool.Abilities.
   Spec.it s "CR 113.9 Stifle loads as the same Counter effect over Pool.Abilities" $ do
     stifle <- S.printingOf s registry "Stifle"
     let card = S.combinedFace stifle

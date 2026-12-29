@@ -3,15 +3,11 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Projection: the layer fold -- CR 613 layer order, CR 613.7
--- within-layer timestamp order, and the CR 613.8 dependency reorder that
--- overrides it. Mostly directly-constructed continuous effects, so the engine is
--- proven independently of any card wiring; the card-level proofs live alongside.
--- Also Parun.Engine.Subtype: the CR 205.3i land-type and CR 205.3m creature-type
--- classifications the layer-4 LandSubtype, CreatureSubtype and
--- AddEverySubtype arms fold with, the correlatedCardTypes map
--- (CR 205.1a) the LoseEverySubtype arm folds with, and the untagged Subtype
--- beside them.
+-- Covers Parun.Engine.Projection's layer fold (CR 613 layer order, CR 613.7
+-- timestamps, the CR 613.8 dependency reorder), mostly over directly
+-- constructed continuous effects so the engine is proven apart from card
+-- wiring, and Parun.Engine.Subtype's land-type (CR 205.3i), creature-type (CR
+-- 205.3m) and correlated-card-type (CR 205.1a) classifications.
 module Parun.ProjectionSpec where
 
 import qualified Control.Monad as Monad
@@ -219,33 +215,20 @@ ashayaBloodMoon forest piker ashaya bloodMoon ashayaFirst =
       (ashayaId, gs) = place g3
    in (forestId, pikerId, tokenId, ashayaId, gs)
 
--- A basic Forest, a Goblin Piker with a Pacifism on it, Synthetic Rooted Wardings
--- and Ashaya, all alice's. `wardingsFirst` controls the timestamp order (fresh
--- timestamps ascend with placement). Returns the Pacifism's id, the board, and
--- the same board with Ashaya left out.
+-- A basic Forest, a Goblin Piker with a Pacifism on it, Synthetic Rooted
+-- Wardings and Ashaya, all alice's. `wardingsFirst` controls the timestamp
+-- order. Returns the Pacifism's id, the board, and the same board with Ashaya
+-- left out.
 --
--- CR 613.8a's dependency across TWO permanents, which no same-object board can
--- show. The Wardings' affected set is "Auras attached to lands", and the land
--- half is read off the HOST (CR 701.3a, Filter.attachedToView) while Ashaya
--- applies to that host and never to the Aura. Both effects are layer 4 (CR
--- 613.1d) and neither is characteristic-defining (CR 604.3a), so clauses (a) and
--- (c) hold; clause (b) holds at the Pacifism, since applying Ashaya puts the
--- Piker into "lands" and moves what the Wardings apply to. Ashaya does not depend
--- on the Wardings -- an Aura they animate is still no creature -- so the edge is
--- one-way and CR 613.8b gives Ashaya-then-Wardings in EITHER timestamp order.
+-- CR 613.8a's dependency across TWO permanents. The Wardings' set is "Auras
+-- attached to lands", and the land half is read off the HOST
+-- (Filter.attachedToView), which Ashaya animates without touching the Aura. The
+-- edge is one-way, so CR 613.8b gives Ashaya-then-Wardings in either timestamp
+-- order. The Forest is there for Ashaya's CDA to count.
 --
--- Pacifism carries no static ability, so the only layer-4 effects on the board
--- are the two under test. The Forest is there for Ashaya's CDA to count.
---
--- SYNTHETIC because no printed card's affected set reads a characteristic of
--- another object in a layer that writes the same one. Scryfall o:"auras attached
--- to" and o:"enchanted creatures", 2026-08-29: Umbra Mystic, Greater Auramancy
--- and A Tale for the Ages are the whole cross-object static pool, and each sits
--- in layer 6 or 7 while its filter reads a subtype or a controller. The two
--- attacking-target atoms would reach layer 4 (CR 506.4), but CR 506.4's own
--- record answers ahead of them -- Parun.Engine.Projection.filterReads says so at
--- both rows. A card that would refute this: any layer-4 type-changer whose set is
--- phrased on a second permanent's types.
+-- SYNTHETIC because no printed layer-4 type-changer's affected set is phrased
+-- on a second permanent's types (Scryfall, 2026-08-29); a card that is would
+-- replace it.
 rootedWardings :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 rootedWardings forest piker pacifism wardings ashaya wardingsFirst =
   let (_, g1) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
@@ -262,12 +245,10 @@ rootedWardings forest piker pacifism wardings ashaya wardingsFirst =
 -- Moon, all alice's. `groveFirst` controls the timestamp order. Returns the
 -- Wild Growth's id, the Forest's, and the board.
 --
--- The Grove makes the Wild Growth a nonbasic land, which moves it into Blood
--- Moon's set, so Blood Moon depends on the Grove (CR 613.8a) and its Mountain
--- lands last in either order. Two land-subtype setters on one board is what
--- makes CR 305.7's gate (Projection.landTypesSettled) ask whether the Grove
--- reaches the Wild Growth -- a question about the Forest, read through
--- Projection.baseView.
+-- The Grove makes the Wild Growth a nonbasic land, moving it into Blood Moon's
+-- set, so Blood Moon depends on the Grove (CR 613.8a) in either order. Two
+-- land-subtype setters make CR 305.7's gate (Projection.landTypesSettled) ask
+-- about the Forest through Projection.baseView.
 entwinedGrove :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 entwinedGrove forest wildGrowth grove bloodMoon groveFirst =
   let (forestId, g1) = S.addPermanent forest S.alice (Setup.emptyGame S.bothPlayers)
@@ -317,13 +298,11 @@ veiledMirage forest urborg mirage veil veilFirst =
    in (forestId, urborgId, mirageId, board)
 
 -- A Goblin Piker carrying a Bonesplitter, and Synthetic Gilded Trellis, all
--- alice's, built twice: with a Pacifism on the Piker as well, and without.
--- Returns the Bonesplitter's id and the two boards.
+-- alice's, built with a Pacifism on the Piker as well, and without. Returns
+-- the Bonesplitter's id and the two boards.
 --
 -- The Trellis' set reads TWO attachments deep: the Equipment's host, then what
--- is attached to that host -- the Bonesplitter itself among them, first, since
--- it entered first. Inside the layer-4 fold the second hop goes through
--- `resolve`'s running board (Projection.projectDecidingFrom's viewOfBoard).
+-- is attached to that host. The Bonesplitter comes first, having entered first.
 gildedTrellis :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 gildedTrellis piker bonesplitter pacifism trellis =
   let (pikerId, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -333,29 +312,19 @@ gildedTrellis piker bonesplitter pacifism trellis =
       enchanted = S.attach pacifismId pikerId g3
    in (splitterId, snd (S.addPermanent trellis S.alice enchanted), snd (S.addPermanent trellis S.alice equipped))
 
--- Synthetic Ferocious Chorus, Bad Moon, a Bog Wraith and a Child of Night, all
--- alice's. `chorusFirst` controls the timestamp order (fresh timestamps ascend
--- with placement).
+-- Synthetic Ferocious Chorus, Bad Moon, a Bog Wraith and a Child of Night,
+-- all alice's. `chorusFirst` controls the timestamp order.
 --
--- CR 613.8a clause (b)'s "what it does to" limb, the one no affected set moves:
--- both effects are CR 613.4c layer 7c, Bad Moon's set is the black creatures and
--- the Chorus's is alice's creatures, and neither writes anything the other's
--- filter reads. What Bad Moon moves is HOW MUCH the Chorus does -- its "for each
--- creature you control with power 4 or greater" counts a Bog Wraith only Bad
--- Moon lifts to 4 -- so the Chorus depends on it and CR 613.8b makes it wait, in
--- either timestamp order.
+-- CR 613.8a clause (b)'s "what it does to" limb: both effects are layer 7c and
+-- neither moves the other's set, but the Chorus counts creatures with power 4
+-- or greater, and only Bad Moon lifts the Bog Wraith to 4. So the Chorus waits
+-- (CR 613.8b) in either timestamp order.
 --
--- The Child of Night is what stops the count reading as "every creature": Bad
--- Moon leaves it 3/2, under the threshold, so the count is 1 and not 2. It also
--- rules out a fixpoint reading, since the FINISHED board holds two creatures with
--- power 4 or greater and the count was still 1 -- CR 613.8b's "just after all of
--- those effects have been applied", asked once, not re-asked.
+-- Bad Moon leaves the Child of Night 3/2, under the threshold, so the count is
+-- 1 and not "every creature". The finished board holds two creatures with power
+-- 4 or greater, which rules out a fixpoint reading.
 --
--- Synthetic (#157): the effect DSL puts a quantity in the two layer-7 arms alone,
--- so the only count that can read its own layer is a P/T effect counting power,
--- and every printed one is a resolution's frozen number (CR 608.2h), a cost
--- modification (CR 613.11), or Sword of the Squeak's BASE power -- which reads
--- layer 7b from 7c and is exact already.
+-- Synthetic (#157): no printed count reads its own layer.
 chorusBadMoon :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 chorusBadMoon chorus badMoon bogWraith childOfNight chorusFirst =
   let place g =
@@ -368,12 +337,10 @@ chorusBadMoon chorus badMoon bogWraith childOfNight chorusFirst =
 
 -- Synthetic Giants' Banner, a Craw Wurm under Kenrith's Transformation, bob's
 -- uncrewed Consulate Dreadnought and, when given, March of the Machines, in
--- that timestamp order (fresh timestamps ascend with placement; S.attach mints
--- none).
+-- that timestamp order (S.attach mints none).
 --
 -- Synthetic (#1111): no printed static ability inside CR 613's layers picks its
--- affected set by power, and only layer 4 can make a permanent with printed
--- numbers a creature partway through the layer that reads them.
+-- affected set by power.
 bannerVehicle :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Maybe Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 bannerVehicle banner wurm kenrith dreadnought march =
   let (_, g1) = S.addPermanent banner S.alice (Setup.emptyGame S.bothPlayers)
@@ -383,36 +350,21 @@ bannerVehicle banner wurm kenrith dreadnought march =
       gs = maybe g4 (\m -> snd (S.addPermanent m S.alice g4)) march
    in (wurmId, vehicleId, gs)
 
--- Synthetic Artificers' Ascent, two Goblin Pikers and a Presence of Gond on the
--- first of them, all alice's. `ascentFirst` controls the timestamp order (fresh
--- timestamps ascend with placement). Returns the enchanted Piker, the bare one,
--- the board, and the same board with the Presence of Gond left off.
+-- Synthetic Artificers' Ascent, two Goblin Pikers and a Presence of Gond on
+-- the first of them, all alice's. `ascentFirst` controls the timestamp order;
+-- S.attach mints no CR 613.7e timestamp, so the Aura keeps its placement's.
+-- Returns the enchanted Piker, the bare one, the board, and the same board
+-- with the Presence of Gond left off.
 --
--- A STATE fixture: S.attach mints no CR 613.7e timestamp, so the Aura's is the
--- one its placement gave it. That is what lets `ascentFirst` set the order at
--- all -- a cast Aura would take its stamp at the attach and so always land after
--- the Ascent.
+-- CR 613.8a clause (b)'s "what it applies to", moved by a granted ability. Both
+-- effects are layer 6 (CR 613.1f); the Presence of Gond's grant puts the Piker
+-- into the Ascent's "creatures with an activated ability that isn't a mana
+-- ability". The edge is one-way, so CR 613.8b gives grant-then-Ascent in either
+-- timestamp order. The bare Piker stops the Ascent reading as "every creature".
 --
--- CR 613.8a clause (b)'s "what it applies to", where what MOVES the set is a
--- granted ability rather than a type or a subtype. Both effects are CR 613.1f
--- layer 6 and neither is characteristic-defining (CR 604.3a), so clauses (a) and
--- (c) hold; clause (b) holds at the enchanted Piker, since applying the Presence
--- of Gond gives it "{T}: Create a 1/1 green Elf Warrior creature token" and that
--- puts it into the Ascent's "creatures with an activated ability that isn't a
--- mana ability". The Presence of Gond does not depend on the Ascent -- its
--- affected set is CR 303.4m's Attached, which no modification can move -- so the
--- edge is one-way and CR 613.8b gives grant-then-Ascent in EITHER timestamp
--- order.
---
--- The bare Piker is what stops the Ascent reading as "every creature". The
--- granted ability is never activated: these cases read a projection.
---
--- The Ascent ("Creatures with an activated ability that isn't a mana ability
--- have flying.") is SYNTHETIC: Scryfall o:"with activated abilities", o:/with
--- an activated abilit/ and o:/(has|have) an activated abilit/, 2026-08-29, find
--- the question only as a targeting, untap or activation restriction or a cost
--- reduction, never as a layer's affected set. Any layer-6 effect phrased
--- "creatures with an activated ability ..." would replace it.
+-- SYNTHETIC because no printed layer's affected set is phrased "with an
+-- activated ability" (Scryfall, 2026-08-29); a layer-6 effect that is would
+-- replace it.
 ascentGond :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 ascentGond ascent gond piker ascentFirst =
   let (pikerId, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -430,34 +382,18 @@ ascentGond ascent gond piker ascentFirst =
    in (pikerId, bareId, place g2, snd (S.addPermanent ascent S.alice g2))
 
 -- Villainous Ogre, a bare Goblin Piker, Synthetic Tinker's Conversion and
--- Maskwood Nexus, all alice's; `conversionFirst` sets the CR 613.7 timestamp
--- order the way ascentGond's flag does.
+-- Maskwood Nexus, all alice's; `conversionFirst` sets the timestamp order.
 --
--- CR 613.8a clause (b)'s "what it applies to", where what moves the set is what
--- an ability's OWN CR 604.2 gate reads rather than the ability's presence. Both
--- effects are CR 613.1d layer 4 and neither is characteristic-defining, so
--- clauses (a) and (c) hold; clause (b) holds at the Ogre, since applying the
--- Nexus makes it a Demon, so alice controls a Demon, so the Ogre has "{B}:
--- Regenerate this creature" and enters the Conversion's set. The Nexus does not
--- depend on the Conversion -- gaining the artifact card type leaves a creature
--- alice controls a creature alice controls -- so the edge is one-way and
--- CR 613.8b gives Nexus-then-Conversion in EITHER timestamp order.
+-- CR 613.8a clause (b)'s "what it applies to", moved by what an ability's own
+-- CR 604.2 gate reads. Both effects are layer 4 (CR 613.1d): the Nexus makes
+-- the Ogre a Demon, which turns its regenerate ability on and puts it into the
+-- Conversion's set. The edge is one-way, so CR 613.8b gives
+-- Nexus-then-Conversion in either timestamp order. The vanilla Piker stops the
+-- Conversion reading as "every creature".
 --
--- The Goblin Piker is vanilla, so it never enters the Conversion's set however
--- the layers fall, and it is what stops the Conversion reading as "every
--- creature". The regenerate ability is never activated: these cases read a
--- projection off a board that gives nobody priority.
---
--- The Conversion is SYNTHETIC -- {2}{U} Enchantment, whole text: "Creatures with
--- an activated ability that isn't a mana ability are artifacts in addition to
--- their other types." -- for the reason ascentGond gives, and at layer 4 rather
--- than layer 6 because layer 6 cannot show the defect: Projection.layer sends
--- only Keywords-writing modifications there, and Keywords is the one aspect the
--- narrow row already declared. Scryfall o:"with activated abilities",
--- o:/with an activated abilit/ and o:"activated abilities" t:enchantment,
--- 2026-09-14: no printed type-, colour-, control- or P/T-changing effect takes
--- "has an activated ability" as its affected set. A card that would refute this:
--- any such effect phrased "creatures with an activated ability ...".
+-- SYNTHETIC for ascentGond's reason (Scryfall, 2026-09-14), and at layer 4
+-- because layer 6 cannot show the defect: Projection.layer sends only
+-- Keywords-writing modifications there.
 ogreConversionNexus ::
   Printing.Printing ->
   Printing.Printing ->
@@ -487,18 +423,14 @@ charnelPrintings s registry = do
   giant <- S.printingOf s registry "Hill Giant"
   pure (charnel, grist, giant)
 
--- Synthetic Charnel Measure on alice's battlefield, Grist in her graveyard and a
--- Hill Giant (3/3, vanilla) beside the Measure. `measureFirst` controls the
--- timestamp order the way chorusBadMoon's flag does -- fresh timestamps ascend
--- with placement, and Grist's effect takes Grist's own (CR 613.7a).
+-- Synthetic Charnel Measure on alice's battlefield, Grist in her graveyard
+-- and a Hill Giant beside the Measure. `measureFirst` controls the timestamp
+-- order; Grist's effect takes Grist's own (CR 613.7a). Returns Grist, the
+-- Giant and the board.
 --
 -- The Giant is the only creature alice controls, so the Measure's affected set
--- and its counted set are disjoint: the count folds over the GRAVEYARD, and a
--- board where it could reach the Giant would not tell the two readings apart.
--- Its printed 3/3 is also distinct from every value either reading writes (1, or
--- the 0 a bounded view yields under CR 208.5).
---
--- Returns Grist, the Giant and the board.
+-- and its counted set are disjoint. Its printed 3/3 is distinct from the 1 and
+-- the CR 208.5 zero the two readings write.
 gristCharnel ::
   Printing.Printing ->
   Printing.Printing ->
@@ -516,31 +448,19 @@ gristCharnel charnel grist giant measureFirst =
       (giantId, gs) = S.addPermanent giant S.alice placed
    in (gristId, giantId, gs)
 
--- Elspeth, Sun's Champion {4}{W}{W} Legendary Planeswalker -- Elspeth, loyalty
--- 4. "-7: You get an emblem with \"Creatures you control get +2/+2 and have
--- flying.\"" (Name, cost, type line, loyalty and oracle text checked against
--- Scryfall.) The first emblem a CARD in the pool prints with a static ability
--- -- Ajani, Adversary of Tyrants' is a triggered one, and The Ring's is built in
--- Haskell by Parun.Engine.Ring -- and what proves CR 114.4, "abilities of emblems
--- function in the command zone", for the layer fold: the two modifications are
--- layer 7c and layer 6, and their only bearer is an object CR 114.1 keeps in the
--- command zone.
+-- CR 114.4 for the layer fold: Elspeth, Sun's Champion's emblem gives
+-- creatures you control +2/+2 and flying (layers 7c and 6) from the command
+-- zone.
 --
--- One board, built twice; the Bool is the single difference, whether the
--- ultimate was activated. Everything else -- seats, creatures, Elspeth's
--- loyalty -- is held equal, so a reading that came from the planeswalker's own
--- presence rather than from the emblem it minted would move both halves.
+-- One board built twice; the Bool is whether the ultimate was activated.
+-- Everything else is equal, so a reading that came from the planeswalker's own
+-- presence would move both halves.
 --
--- Three seats, and three creatures of two printed sizes: alice's Goblin Piker
--- (2/1), bob's Hill Giant (3/3) and carol's Piker. "Creatures you control" is
--- CR 114.2's controller, and bob is left as the active player once the ultimate
--- has resolved, so a fold that took the active player, the whole battlefield, or
--- every seat's creatures would move one of the other two. The sizes keep the
--- numbers apart: the buffed Piker is 4/3, which no unbuffed creature here reads
--- as.
---
--- The loyalty is a fixture rather than seven turns of +1: CR 306.5b's counters
--- are what the ability's cost pays, and how they got there is no part of this.
+-- Three seats: alice's Goblin Piker, bob's Hill Giant and carol's Piker. bob is
+-- left as the active player, so a fold that took the active player, or every
+-- seat's creatures, rather than CR 114.2's controller would move one of the
+-- others. The buffed Piker is 4/3, which no unbuffed creature here is. The
+-- loyalty is a fixture.
 elspethEmblemBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -572,18 +492,14 @@ elspethEmblemBoard s registry ultimate = do
         }
     )
 
--- alice puts an emblem-minting artifact out and taps it, so CR 114.2's emblem is
--- in the command zone. Synthetic Emblem Forge's emblem GRANTS ("{T}: You get an
--- emblem with 'Creatures you control have protection from red.'",
--- data/cards/synthetic-emblem-forge.json).
+-- alice puts Synthetic Emblem Forge out and taps it for an emblem granting
+-- her creatures protection from red (CR 114.2). Activated rather than cast
+-- because no fixture here has mana, and so it also reaches a board already in
+-- the declare attackers step.
 --
--- Activated rather than cast, elspethEmblemBoard's route: no fixture here has
--- mana, and the ability states no timing restriction, so it also reaches a board
--- already sitting in the declare attackers step.
---
--- The artifact STAYS on the battlefield, and trips neither short-circuit while
--- it is there: an artifact is none of copiableMintsType's three card types, and
--- an activated ability is not a static one.
+-- The artifact STAYS on the battlefield and trips neither short-circuit: it is
+-- none of copiableMintsType's three card types, and an activated ability is not
+-- a static one.
 forgedBoard :: Printing.Printing -> GameState.GameState -> GameState.GameState
 forgedBoard forge gs =
   let (forgeId, placed) = S.addPermanent forge S.alice gs
@@ -623,15 +539,13 @@ preferTarget wanted p = case p of
     fmap (\(_, legal) -> maybe Set.empty Set.singleton (Foldable.find (\x -> Set.member x legal) wanted)) sets
   _ -> S.identityAnswer p
 
--- Tower of the Magistrate's second ability, activated at `victim` and resolved
--- -- "{1}, {T}: Target creature gains protection from artifacts until end of
--- turn.", checked against Scryfall on 2026-08-27. A grant from an ACTIVATED
--- ABILITY'S RESOLUTION, so CR 611.2a stores it in StoredEffects.continuousEffects
--- rather than deriving it from anybody's static ability.
+-- Tower of the Magistrate's second ability, activated at `victim` and
+-- resolved: protection from artifacts until end of turn, which CR 611.2a
+-- stores in StoredEffects.continuousEffects.
 --
--- The Tower and the two Plains that pay for it stay on the battlefield and trip
--- neither short-circuit: a land is none of copiableMintsType's three card types
--- and an activated ability is not a static one.
+-- The Tower and the two Plains stay on the battlefield and trip neither
+-- short-circuit: a land is none of copiableMintsType's three card types and an
+-- activated ability is not a static one.
 toweredBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> ObjectId.ObjectId -> GameState.GameState -> m GameState.GameState
 toweredBoard s registry victim gs = do
   plains <- S.printingOf s registry "Plains"
@@ -641,23 +555,13 @@ toweredBoard s registry victim gs = do
     [_, protect] -> pure (S.runPure (preferTarget [Recipient.ToCreature victim]) placed (do Activate.activateAbility S.alice towerId protect; Stack.resolveTop))
     abilities -> Spec.assertFailure s ("expected exactly two Tower abilities, got " <> show (Foldable.length abilities))
 
--- Synthetic Grave Bulwark ({2}{W} Creature -- Spirit, "Creatures you control
--- have protection from artifacts." with the ability functioning from the
--- graveyard, data/cards/synthetic-grave-bulwark.json) in alice's graveyard:
--- CR 113.6b's stated set, so the ability functions from there and nowhere else.
+-- Synthetic Grave Bulwark in alice's graveyard: "Creatures you control have
+-- protection from artifacts", functioning from the graveyard alone (CR
+-- 113.6b).
 --
 -- SYNTHETIC because no printing grants a keyword either short-circuit mints
--- from out of a zone other than the battlefield and the command zone. Scryfall
--- `o:/have protection/ (o:"in your graveyard" or o:"in your hand" or o:"in your
--- library")`, 2026-08-27, returns only Masked Gorgon, whose threshold clause is
--- a BATTLEFIELD static that counts the graveyard; `o:/(have|has|gain|gains)
--- (riot|unleash|modular|bloodthirst|daybound|megamorph|decayed)/`, same date,
--- returns eleven cards and every grant among them is a battlefield static or a
--- trigger. Glory is the near miss and belongs to the case above it: its
--- graveyard ability is ACTIVATED, so what it leaves behind is a stored
--- continuous effect. Nothing in the CR forbids the card: rule 113.6b is the
--- rule that lets an ability name the zones it functions in, and Anger is the
--- printed card of exactly this shape with haste in protection's place.
+-- from outside the battlefield and the command zone (Scryfall, 2026-08-27).
+-- Anger is the printed card of this shape, with haste in protection's place.
 bulwarkBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> GameState.GameState -> m GameState.GameState
 bulwarkBoard s registry gs = do
   bulwark <- S.printingOf s registry "Synthetic Grave Bulwark"
@@ -1095,29 +999,15 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "the older Elder read 0 for the younger" (Projection.powerOf olderId settled) (Just 1)
     Spec.assertEqWith s "the younger Elder read the older's 1" (Projection.powerOf youngerId settled) (Just 2)
 
-  -- Ashaya + Blood Moon. Both effects are layer 4 (CR 613.1d) and neither is
-  -- a characteristic-defining ability (CR 604.3a(3): both directly affect
-  -- OTHER objects), so CR 613.8a clauses (a) and (c) are satisfied and the
-  -- pair is eligible to depend.
+  -- Ashaya + Blood Moon, both layer 4 (CR 613.1d) and neither a
+  -- characteristic-defining ability (CR 604.3a), so the pair may depend.
   --
-  -- CR 613.8a clause (b), evaluated where the rule evaluates it -- against the
-  -- state as the layer begins, with CR 613.8c re-asking after each application:
-  --
-  --   * Blood Moon DEPENDS on Ashaya. Applying Ashaya adds the card type Land
-  --     to alice's nontoken creatures, which changes "what it applies to" for
-  --     an effect whose set is "nonbasic lands".
-  --   * Ashaya does NOT depend on Blood Moon. Applying Blood Moon rewrites land
-  --     subtypes and (CR 305.7) strips rules text from NONBASIC LANDS; at that
-  --     moment Ashaya is a Legendary Creature -- Elemental and no creature of
-  --     alice's is a land, so nothing about Ashaya's text, existence, set or
-  --     result changes.
-  --
-  -- So this is a one-way dependency, NOT the dependency LOOP of CR 613.8b's
-  -- last sentence, and the answer the CR gives is Ashaya-then-Blood-Moon in
-  -- BOTH timestamp orders. That is what the paired order tests below pin: were
-  -- the engine to fall back to CR 613.7 timestamp order (which is what the
-  -- loop clause prescribes), the Blood-Moon-older board would leave the Piker
-  -- a Forest instead of a Mountain and the two would disagree.
+  -- CR 613.8a clause (b): Blood Moon DEPENDS on Ashaya, which moves alice's
+  -- creatures into "nonbasic lands". Ashaya does not depend on Blood Moon,
+  -- since as the layer begins no creature of alice's is a land. So this is
+  -- one-way and not CR 613.8b's LOOP: Ashaya-then-Blood-Moon in BOTH timestamp
+  -- orders. A fall back to timestamp order would leave the Piker a Forest on
+  -- the Blood-Moon-older board.
   Spec.it s "CR 613.8a Ashaya animates a nontoken creature into a land (Ashaya older)" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1127,19 +1017,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Set.member CardType.Land (Projection.cardTypesOf pikerId gs)) "the Piker is a land"
     Spec.assertBool s (Projection.isCreatureOf pikerId gs) "and still a creature (CR 205.1b: adding a type keeps the others)"
 
-  -- CR 205.3d: "An object can't gain a subtype that doesn't correspond to one of
-  -- that object's types." Synthetic Marsh Song enchants any permanent and grants
-  -- the Swamp land type WITHOUT granting the Land card type -- the shape no
-  -- printing has, because every printed grant of a land type either names lands
-  -- in its affected set (Urborg, Blood Moon, Celestial Dawn) or gives the card
-  -- type in the same breath (Song of the Dryads, Ashaya, Life and Limb).
+  -- CR 205.3d. Synthetic Marsh Song enchants any permanent and grants the
+  -- Swamp land type WITHOUT the Land card type, a shape no printing has.
   --
-  -- The observable is CR 305.6's intrinsic mana ability, which Parun.Engine.Mana
-  -- mints off the subtype alone: a Piker that had gained the Swamp would tap for
-  -- {B}. That the Piker is a mana source at all once it does gain it is what the
-  -- Forest leg holds fixed -- both boards carry the Forest, the Piker and the
-  -- Aura, and differ in exactly one thing, which of the two the Aura is on, so
-  -- the Forest's {G} is common to them and only a Swamp can pay the {B}.
+  -- The observable is CR 305.6's intrinsic mana ability, minted off the subtype
+  -- alone. Both boards differ only in whether the Aura is on the Forest or the
+  -- Piker, and only a Swamp can pay the {B}.
   Spec.it s "CR 205.3d a granted land type does not stick to a creature, and does to a land" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1156,17 +1039,15 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "the Piker keeps its printed types and gains nothing" (Projection.subtypesOf pikerId onPiker) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
     Spec.assertEqWith s "the Forest gains the Swamp in addition (CR 205.1b)" (Projection.subtypesOf forestId onForest) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Swamp])
 
-  -- CR 205.3d over the SET rather than the add, and with it CR 305.7: both of
-  -- that rule's clauses are about what happens to a LAND, so an object the
-  -- correspondence check refuses keeps its rules text as well as its subtypes.
-  -- The card-type add is the only difference between the two boards, and it is
-  -- the OLDEST effect on both so that neither reading of CR 613.8 can move it.
+  -- CR 205.3d over the SET, and with it CR 305.7: an object the
+  -- correspondence check refuses keeps its rules text as well as its
+  -- subtypes. The boards differ only in the card-type add, the OLDEST effect
+  -- on both so CR 613.8 cannot move it.
   --
-  -- The Seer's power is the gameplay reading: it is 3 only while the Lord's "other
-  -- Merfolk get +1/+1" is still there, so a set that stripped a nonland Lord would
-  -- report itself there rather than in the subtype assertions below. Raw
-  -- modifications, since no printing sets a land's subtype without naming lands in
-  -- its affected set (Blood Moon, Celestial Dawn, Conversion).
+  -- The Seer's power is 3 only while the Lord's "other Merfolk get +1/+1" is
+  -- still there, so a set that stripped a nonland Lord shows there. Raw
+  -- modifications, since no printing sets a land's subtype without naming lands
+  -- in its set.
   Spec.it s "CR 205.3d/305.7 a land-type SET refuses a nonland, rules text and all" $ do
     seer <- S.printingOf s registry "Merfolk Seer"
     lord <- S.printingOf s registry "Lord of Atlantis"
@@ -1183,14 +1064,10 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "and the Lord gained no Mountain" (Projection.subtypesOf lordId nonland) (Set.singleton Subtype.Type.Merfolk)
     Spec.assertEqWith s "where the land did (CR 305.7 keeps the creature types)" (Projection.subtypesOf lordId land) (Set.fromList [Subtype.Type.Merfolk, Subtype.Type.Mountain])
 
-  -- CR 613.7's timestamp order over the add/set pair, which is the whole of what
-  -- decides between them: neither modification moves the other's affected set, so
-  -- CR 613.8 has nothing to reorder and the later one simply sees what the
-  -- earlier one produced. Raw modifications rather than the two cards, because
-  -- the point is the ORDER and a card pair would drag its own affected sets in.
-  --
-  -- Artifact against Land, and both boards carry both effects, so the two legs
-  -- differ in exactly one thing: which timestamp is the larger.
+  -- CR 613.7's timestamp order over the add/set pair: neither modification
+  -- moves the other's affected set, so CR 613.8 has nothing to reorder. Raw
+  -- modifications, because a card pair would drag its own affected sets in.
+  -- The two legs differ only in which timestamp is the larger.
   Spec.it s "CR 613.7 a card-type set applied after an add wipes it; applied before, the add survives" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1312,15 +1189,11 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "with Pacifism on the Piker, the Bonesplitter is a Forest land" (Projection.cardTypesOf splitterId enchanted, Projection.subtypesOf splitterId enchanted) (Set.fromList [CardType.Artifact, CardType.Land], Set.fromList [Subtype.Type.Equipment, Subtype.Type.Forest])
     Spec.assertEqWith s "and with no Aura there, it stays an artifact" (Projection.cardTypesOf splitterId bare) (Set.singleton CardType.Artifact)
 
-  -- CR 613.8a clause (b)'s last limb -- "what it does to any of the things it
-  -- applies to" -- reached without moving any affected set. See chorusBadMoon for
-  -- the board and why the card is synthetic.
+  -- CR 613.8a clause (b)'s last limb, reached without moving any affected
+  -- set; see chorusBadMoon for the board.
   --
-  -- Both halves of the fix are load-bearing here, and the older-Chorus board is
-  -- what needs both: reading the running board without the dependency edge leaves
-  -- the Chorus counting first and finding nothing, and adding the edge without
-  -- the running board leaves it counting against a view that stops below its own
-  -- layer. Either alone gives the Wraith 4/4.
+  -- The older-Chorus board needs both the dependency edge and the running
+  -- board: either alone gives the Wraith 4/4.
   Spec.it s "CR 613.8a a count depends on a same-layer effect that changes what it counts (Chorus older)" $ do
     chorus <- S.printingOf s registry "Synthetic Ferocious Chorus"
     badMoon <- S.printingOf s registry "Bad Moon"
@@ -1362,16 +1235,14 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "the Child is its printed 2/1" (Projection.powerOf childId gs) (Just 2)
     Spec.assertEqWith s "the Child is its printed 2/1" (Projection.toughnessOf childId gs) (Just 1)
 
-  -- CR 613.8a clause (b)'s "what it applies to", witnessed only at a permanent
-  -- CR 208.3 holds without power until layer 4 animates it. See bannerVehicle
-  -- for the board and why the Banner is synthetic.
+  -- CR 613.8a clause (b)'s "what it applies to", witnessed only at a
+  -- permanent CR 208.3 holds without power until layer 4 animates it; see
+  -- bannerVehicle.
   --
-  -- The Banner depends on March, since March makes bob's Vehicle a creature
-  -- with its printed 7 power at layer 4; so CR 613.8b applies Kenrith's
-  -- Transformation, then March, then the Banner, and the Wurm is an Elk Giant.
-  -- The dependency is seen only on the Vehicle's board, which projecting the
-  -- WURM reads as a snapshot: one that had already cleared the Vehicle's power
-  -- at layer 4's start missed it and left the Wurm an Elk alone.
+  -- March makes bob's Vehicle a creature with 7 power, so CR 613.8b applies
+  -- Kenrith's Transformation, then March, then the Banner, and the Wurm is an
+  -- Elk Giant. Projecting the WURM reads the Vehicle as a snapshot, which must
+  -- not have cleared its power at layer 4's start.
   Spec.it s "CR 613.8a a set reading power depends on animating a Vehicle, at every permanent" $ do
     banner <- S.printingOf s registry "Synthetic Giants' Banner"
     wurm <- S.printingOf s registry "Craw Wurm"
@@ -1393,16 +1264,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "timestamp order: the Banner, then the Elk setter" (Projection.subtypesOf wurmId gs) (Set.singleton Subtype.Type.Elk)
     Spec.assertEqWith s "the uncrewed Vehicle has no power, so is no Giant (CR 208.3)" (Projection.subtypesOf vehicleId gs) (Set.singleton Subtype.Type.Vehicle)
 
-  -- CR 613.8a clause (b)'s "what it applies to", where the aspect that moves the
-  -- set is an ABILITY rather than a type. See ascentGond for the board and why
-  -- the Ascent is synthetic.
+  -- CR 613.8a clause (b)'s "what it applies to", moved by an ABILITY; see
+  -- ascentGond for the board.
   --
-  -- This is the proving test for modificationWrites declaring that GainAbility
-  -- writes Keywords: movesSet screens a candidate pair on aspect overlap before
-  -- asking changesAt, so with the grant declared as writing nothing the pair
-  -- never reaches the confirmation that would find the edge, and the Ascent
-  -- applies first in CR 613.7 timestamp order against a Piker that has no
-  -- ability yet.
+  -- The proving test for modificationWrites declaring that GainAbility writes
+  -- Keywords: movesSet screens a pair on aspect overlap before asking
+  -- changesAt, so without the row the edge is never found.
   Spec.it s "CR 613.8a a granted activated ability puts the creature into the Ascent's set (Ascent older)" $ do
     ascent <- S.printingOf s registry "Synthetic Artificers' Ascent"
     gond <- S.printingOf s registry "Presence of Gond"
@@ -1423,16 +1290,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Projection.hasKeyword Keyword.Flying pikerId gs) "still flies, order-independent"
     Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying bareId gs)) "and the bare Piker still does not"
 
-  -- The same limb of CR 613.8a clause (b), one step further in: what moves the
-  -- Conversion's set is not the ability's presence but what the ability's OWN
-  -- CR 604.2 gate reads. See ogreConversionNexus for the board.
+  -- CR 613.8a clause (b) again, moved by what the ability's own CR 604.2 gate
+  -- reads; see ogreConversionNexus for the board.
   --
-  -- This is the proving test for filterReads declaring that
-  -- HasActivatedAbility reads every aspect: with the row at Keywords
-  -- alone, movesSet screens the Conversion's {Types, Keywords} against the
-  -- Nexus's {Subtypes}, finds them disjoint, and never asks changesAt -- so the
-  -- Conversion applies first in CR 613.7 timestamp order against an Ogre that
-  -- controls no Demon and so has no ability.
+  -- The proving test for filterReads declaring that HasActivatedAbility reads
+  -- every aspect: with the row at Keywords alone, movesSet finds the pair
+  -- disjoint and never asks changesAt.
   Spec.it s "CR 613.8a the Nexus satisfies the Ogre's gate, so the Ogre joins the Conversion's set (Conversion older)" $ do
     ogre <- S.printingOf s registry "Villainous Ogre"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1455,34 +1318,18 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Set.member CardType.Artifact (Projection.cardTypesOf ogreId gs)) "still an artifact, order-independent"
     Spec.assertBool s (not (Set.member CardType.Artifact (Projection.cardTypesOf pikerId gs))) "and the Piker still is not"
 
-  -- The same limb of CR 613.8a clause (b), asked about an object OFF the
-  -- battlefield. CR 613.1 names no zone, so the scan CR 613.8a describes ranges
-  -- over an effect's whole affected set wherever it lies; projectDeciding's
-  -- running board held the battlefield and the projected object alone, so a
-  -- same-layer effect on a graveyard card was invisible both to the dependency
-  -- test and to the count that reads it.
+  -- CR 613.8a clause (b) asked about an object OFF the battlefield: CR 613.1
+  -- names no zone. Grist in the graveyard is a 1/1 creature by its own
+  -- layer-7b effect (CR 613.4b), and Synthetic Charnel Measure, also layer
+  -- 7b, sets base power and toughness to the greatest power among creature
+  -- cards in your graveyard.
   --
-  -- Grist, the Hunger Tide -- {1}{B}{G} Legendary Planeswalker -- Grist, loyalty
-  -- 3 -- whole static text: "As long as Grist isn't on the battlefield, it's a
-  -- 1/1 Insect creature in addition to its other types." Oracle text verified
-  -- against Scryfall. It is PRINTED, and it is a CR 613.4b layer-7b effect that
-  -- lands on an object in a graveyard -- which is what makes this pair's other
-  -- half the only synthetic one.
+  -- Synthetic because no printed card puts a P/T read inside the fold.
   --
-  -- Synthetic Charnel Measure, {2}{G} Enchantment, whole text: "Creatures you
-  -- control have base power and toughness X/X, where X is the greatest power
-  -- among creature cards in your graveyard." Also layer 7b (CR 613.4b), so the
-  -- two are same-sublayer, and its magnitude reads the power Grist's own effect
-  -- writes -- CR 613.8a clause (b)'s "what it does to" limb again. Synthetic
-  -- because no printed card puts a P/T read inside the fold; nothing in the CR
-  -- forbids one, layer 7b taking a magnitude exactly as layer 7c does.
-  --
-  -- What each half of the fix pays for. Grist in the graveyard is what the
-  -- running board had to grow to hold: without it the Measure's count falls back
-  -- to a view bounded BELOW layer 7b, where Grist has no power of its own yet and
-  -- CR 208.5 reads it as 0, and the Measure writes a 0/0. With it, the count sees
-  -- the 1 Grist's own effect wrote. The Measure-older board additionally needs the
-  -- dependency edge, which is derived from that same board.
+  -- The running board must hold the graveyard card: without it the count falls
+  -- back to a view bounded BELOW layer 7b, where CR 208.5 reads Grist's power
+  -- as 0, and the Measure writes a 0/0. The Measure-older board additionally
+  -- needs the dependency edge, derived from that same board.
   Spec.it s "CR 613.8a a count depends on a same-layer effect on a GRAVEYARD card (Measure older)" $ do
     (charnel, grist, giant) <- charnelPrintings s registry
     let (gristId, giantId, gs) = gristCharnel charnel grist giant True
@@ -1499,14 +1346,10 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "order-independent: still 1/1" (Projection.powerOf giantId gs) (Just 1)
     Spec.assertEqWith s "order-independent: still 1/1" (Projection.toughnessOf giantId gs) (Just 1)
 
-  -- Two controls, each the same board with one thing changed. A plain 2/1 Goblin
-  -- Piker in the graveyard instead of Grist is the LIVE half: no layer-7b effect
-  -- touches it, its power is the printed 2 under either reading, and the Measure
-  -- writes 2/2 -- so the count, the zone it folds over and the 7b setter all work
-  -- and the case above is not passing on a dead fixture. An EMPTY graveyard is the
-  -- other: the greatest power among no cards is 0 (CR 107.2), and the Giant is a
-  -- 0/0 -- which rules out reading the 1/1 above as "the Measure writes something
-  -- whatever it counts".
+  -- Two controls, each the same board with one thing changed. A plain 2/1
+  -- Goblin Piker instead of Grist is read at its printed 2, so the case above
+  -- is not passing on a dead fixture. An EMPTY graveyard's greatest power is
+  -- 0 (CR 107.2), so the Giant is a 0/0.
   Spec.it s "CR 613.4b control: an ordinary graveyard creature card is read at its printed power" $ do
     (charnel, _, giant) <- charnelPrintings s registry
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1560,27 +1403,19 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Set.member Subtype.Type.Merfolk (Filter.subtypes view)) "a Merfolk off viewOfCard too"
     Spec.assertBool s (not (Set.member Subtype.Type.Island (Filter.subtypes view))) "and no land type there either"
 
-  -- CR 612.1 reaching the OTHER read-point of the same affected clause: CR 305.7's
-  -- ability strip, which Projection.landTypesSettled answers. The layer fold above decides what a subtype
-  -- BECOMES; this gate decides whose rules-text abilities survive, and the two must
-  -- agree about which permanents Conversion names.
+  -- CR 612.1 reaching CR 305.7's ability strip, which
+  -- Projection.landTypesSettled answers. The layer fold decides what a
+  -- subtype BECOMES; this gate decides whose rules-text abilities survive,
+  -- and the two must agree about which permanents Conversion names.
   --
-  -- SYNTHETIC CARD, and why. The gate reads BASE characteristics, so seeing it
-  -- disagree needs a permanent whose PRINTED type line carries a basic land type
-  -- AND which has a rules-text static ability reaching other objects. Every basic
-  -- land is abilityless, and no printed nonbasic land in the pool carries a basic
-  -- land type beside such an ability, so nothing could be on both sides at once.
+  -- SYNTHETIC because the gate reads BASE characteristics, so seeing it
+  -- disagree needs a printed basic land type beside a rules-text static ability
+  -- reaching other objects, and no printed nonbasic in the pool has both.
+  -- Synthetic Volcanic Estuary is a Mountain with "All Forests are Swamps."
   --
-  --   Synthetic Volcanic Estuary  Land -- Mountain
-  --     "All Forests are Swamps."
-  --
-  -- Nothing in the CR forbids it: CR 305.7's own subject is a land whose subtype is
-  -- set, so a land that both HAS a basic land type and SETS one is the rule's
-  -- ordinary shape rather than an exception to it.
-  --
-  -- Swamp and not Island on purpose. The Estuary's own effect is a layer-4
-  -- subtype set, and so is Conversion's, so a shared word would put CR 613.8's
-  -- dependency between them and make the two worlds differ for a second reason.
+  -- Swamp and not Island on purpose: the Estuary's effect and Conversion's are
+  -- both layer-4 subtype sets, and a shared word would put CR 613.8's
+  -- dependency between them.
   Spec.it s "CR 305.7 Conversion strips the Estuary's ability, and CR 612.1 hands it back" $ do
     forest <- S.printingOf s registry "Forest"
     estuary <- S.printingOf s registry "Synthetic Volcanic Estuary"
@@ -1633,19 +1468,10 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "Forest + animated Piker + Ashaya" (Projection.powerOf ashayaId gs) (Just 3)
     Spec.assertEqWith s "toughness the same" (Projection.toughnessOf ashayaId gs) (Just 3)
 
-  -- CR 305.7's second sentence, in full: "It loses all abilities generated
-  -- from its rules text, ITS OLD LAND TYPES, and any copiable effects
-  -- affecting that land". Only the LAND types go; the fourth sentence spells
-  -- out what stays -- "Setting a land's subtype doesn't add or remove any
-  -- card types (such as creature) or supertypes". A creature type is neither
-  -- a land type nor a card type, so it survives untouched.
-  -- CR 205.3i's list, directly: the classification the arm above folds with,
-  -- and the boundary that makes "keeps its creature types" mean anything.
-  -- Desert is in the list too, and is why this is not the same question as
-  -- Parun.Engine.Subtype.subtypeMana's CR 305.6 one: "Of that list, Forest, Island,
-  -- Mountain, Plains, and Swamp are the basic land types", so a Desert is a
-  -- land type that grants no intrinsic mana ability. Parun.ManaSpec pins the
-  -- other half of that pair.
+  -- CR 305.7 retires only the LAND types; a creature type survives untouched.
+  -- This is CR 205.3i's list directly. Desert is on it, though it is no basic
+  -- land type and grants no intrinsic mana ability (Parun.ManaSpec pins that
+  -- half).
   Spec.it s "CR 205.3i a land type is a land type and a creature type is not" $
     Spec.assertEqWith s "Forest, Mountain and Desert in, Goblin and Wall out" (fmap Subtype.isLandType [Subtype.Type.Forest, Subtype.Type.Mountain, Subtype.Type.Desert, Subtype.Type.Goblin, Subtype.Type.Wall]) [True, True, True, False, False]
 
@@ -1679,17 +1505,13 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs = S.withEffectAt bloodMoonId (Timestamp.MkTimestamp 1) (Modification.ChangeWord (ChangeWord.MkChangeWord (TextWord.SubtypeWord Subtype.Type.Mountain) (TextWord.SubtypeWord Subtype.Type.Island))) g2
     Spec.assertEqWith s "nonbasic land is Island, order-independent" (Projection.subtypesOf nonbasicId gs) (Set.singleton Subtype.Type.Island)
 
-  -- The layer-2-before-layer-6 claim pinned where no card can pin it.
-  -- Nothing in the pool strips an AURA's abilities -- Humility's set is
-  -- "each creature", and the pool's one enchantment animator excludes Auras
-  -- by its own text -- so this drops a bare layer-6 LoseAllAbilities on the
-  -- Aura itself, the stored shape the layer-6 tests above already use.
+  -- Layer 2 before layer 6, pinned with a bare layer-6 LoseAllAbilities on
+  -- the Aura itself because nothing in the pool strips an AURA's abilities.
   --
-  -- Honest about what it observes: ProjectedCharacteristics carries no
-  -- static-ability field, so the strip is a no-op on this Aura today and
-  -- this test cannot watch one land. What it pins is the DIRECTION -- gating
-  -- the control-grant walk on layer-6 ability removal breaks it, and per CR
-  -- 613.1b/613.1f that gate would be wrong.
+  -- ProjectedCharacteristics carries no static-ability field, so the strip is a
+  -- no-op on this Aura and the test cannot watch one land. What it pins is the
+  -- DIRECTION: gating the control-grant walk on layer-6 ability removal breaks
+  -- it, and per CR 613.1b/613.1f that gate would be wrong.
   Spec.it s "CR 613.1b: a layer-6 strip on the Aura does not undo its layer-2 grant" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     controlMagic <- S.printingOf s registry "Control Magic"
@@ -1700,16 +1522,10 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs = S.withEffectAt aura (Timestamp.MkTimestamp 500) (Modification.LoseAllAbilities Nothing) stolen
     Spec.assertEqWith s "the Aura still holds the creature" (Projection.controllerOf creature gs) (Just S.alice)
 
-  -- CR 613.8b: "An effect dependent on one or more other effects waits to
-  -- apply until just after all of those effects have been applied." A Piker
-  -- made a Land by B (layer 4, TheseObjects), and A = LandSubtype InAddition Swamp
-  -- over Matching (HasCardType Land), also layer 4, with A OLDER than B.
-  --
-  -- A depends on B by CR 613.8a clause (b): applying B changes what A applies
-  -- to. So B goes first despite its later timestamp, and the Piker gains the
-  -- Swamp. Timestamp order alone would apply A to a Piker that is not a land
-  -- yet and add nothing -- which is what this test asserted, and documented as
-  -- known-incomplete, until #11 closed.
+  -- A Piker made a Land by B (layer 4, TheseObjects), and A = LandSubtype
+  -- InAddition Swamp over Matching (HasCardType Land), also layer 4, with A
+  -- OLDER than B. A depends on B (CR 613.8a clause (b)), so B goes first and
+  -- the Piker gains the Swamp. Timestamp order alone would add nothing.
   Spec.it s "CR 613.8b within layer 4, a dependency overrides timestamp order" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
@@ -1718,21 +1534,13 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs = S.withEffectAt pikerId (Timestamp.MkTimestamp 20) (Modification.CardType ChangeMode.InAddition CardType.Land) gsA
     Spec.assertBool s (Set.member Subtype.Type.Swamp (Projection.subtypesOf pikerId gs)) "the newer land-maker applied first, so the Swamp lands"
 
-  -- The other direction, which is CR 613.7 surviving underneath CR 613.8: with
-  -- no dependency between them, two same-layer effects are still applied in
-  -- timestamp order. Here B makes the Piker a land at timestamp 20 and A adds
-  -- a Swamp to a FIXED set (the Piker) at timestamp 10 -- A's set names an
-  -- object id, so applying B cannot change it, so A does not depend on B and
-  -- nothing is reordered.
-  --
-  -- Each LandSubtype Replace retires the LAND type its predecessor left and no
-  -- more (CR 305.7), so the Piker's printed creature types ride through both
-  -- and the Swamp/Forest pair alone carries the ordering claim.
+  -- CR 613.7 surviving underneath CR 613.8. B makes the Piker a land at
+  -- timestamp 20 and A adds a Swamp to a FIXED set (the Piker) at timestamp
+  -- 10, so applying B cannot change A's set and nothing is reordered.
   --
   -- The oldest of the three effects makes the Piker a land, which CR 205.3d
-  -- requires before either land type can land on it at all; it is oldest so that
-  -- neither reading of CR 613.8 can move it, leaving the pair below to carry the
-  -- timestamp claim on its own.
+  -- requires before either land type can land on it; it is oldest so that CR
+  -- 613.8 cannot move it.
   Spec.it s "CR 613.7 within layer 4, no dependency leaves timestamp order alone" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
@@ -1742,24 +1550,17 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
         gs = S.withEffectAt pikerId (Timestamp.MkTimestamp 20) (Modification.LandSubtype ChangeMode.Replace Subtype.Type.Forest) gsA
     Spec.assertEqWith s "the later LandSubtype Replace wins, and only the land types moved" (Projection.subtypesOf pikerId gs) (Set.fromList [Subtype.Type.Forest, Subtype.Type.Goblin, Subtype.Type.Warrior])
 
-  -- CR 613.8b's last sentence: "If several dependent effects form a dependency
-  -- loop, then this rule is ignored and the effects IN THE DEPENDENCY LOOP are
-  -- applied in timestamp order." Only the loop's own members escape the
-  -- dependency rule; an effect that merely waits on the loop keeps waiting.
+  -- CR 613.8b's last sentence: only a dependency loop's own members escape
+  -- the dependency rule. Three effects on a Forest, all layer 4:
   --
-  -- Three effects on a Forest, all layer 4:
+  -- - A (t=20) "each noncreature ... gains Swamp": applies; reads types
+  -- - B (t=30) "each non-Swamp ... becomes a creature": applies; reads subtypes
+  -- - C (t=10) "each Swamp ... gains Mountain": does NOT apply yet
   --
-  --   A (t=20) "each noncreature ... gains Swamp"     applies; reads types
-  --   B (t=30) "each non-Swamp ... becomes a creature" applies; reads subtypes
-  --   C (t=10) "each Swamp ... gains Mountain"         does NOT apply yet
-  --
-  -- A and B each stop the other from applying, so they are a two-effect loop.
-  -- C depends on A -- A's Swamp is what would let C apply -- but nothing
-  -- depends on C, so C is NOT in the loop. C also has the earliest timestamp,
-  -- which is the whole point: a fallback that took the earliest of everything
-  -- pending would spend C first, while it still does not apply, and the
-  -- Mountain would never land. Restricted to the cycle, A goes first, and C
-  -- gets its turn afterwards with the Swamp in place.
+  -- A and B each stop the other from applying, so they are the loop. C depends
+  -- on A but nothing depends on C, so C is NOT in it. C also has the earliest
+  -- timestamp: a fallback that took the earliest of everything pending would
+  -- spend C while it does not apply, and the Mountain would never land.
   Spec.it s "CR 613.8b a dependency loop lets only its own members ignore the rule" $ do
     forest <- S.printingOf s registry "Forest"
     let gs0 = S.landsInPlay forest 1
@@ -1774,20 +1575,15 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Set.member Subtype.Type.Mountain subtypes) "and C, which was only waiting on the loop, still got its turn"
     Spec.assertBool s (not (Projection.isCreatureOf landId gs)) "B lost its window once A applied, so this is no creature"
 
-  -- CR 613.8a through a KEYWORD, which Filter.HasKeyword made a real question:
-  -- filterReads maps that atom to the Keywords aspect and modificationWrites maps
-  -- GainKeyword to it, so a keyword grant can move an affected set exactly as a
-  -- type change can. Two layer-6 effects on one Piker:
+  -- CR 613.8a through a KEYWORD: filterReads maps Filter.HasKeyword to the
+  -- Keywords aspect and modificationWrites maps GainKeyword to it. Two
+  -- layer-6 effects on one Piker:
   --
-  --   A (t=10) "each creature with flying gains deathtouch"  reads Keywords
-  --   B (t=20) grant flying to THIS Piker                    writes Keywords
+  -- - A (t=10) "each creature with flying gains deathtouch": reads Keywords
+  -- - B (t=20) grant flying to THIS Piker: writes Keywords
   --
-  -- A depends on B by clause (b) -- applying B changes whether A applies to the
-  -- Piker -- so B goes first despite its later timestamp, and the deathtouch
-  -- lands. Timestamp order alone would ask A about a Piker that does not fly yet
-  -- and grant nothing, which is exactly what this asserted before the Keywords
-  -- aspect existed. B's set names an object id (CR 611.2c), so B does not depend
-  -- on A and there is no loop.
+  -- A depends on B, so B goes first and the deathtouch lands. B's set names an
+  -- object id (CR 611.2c), so there is no loop.
   Spec.it s "CR 613.8b within layer 6, a keyword grant reorders a keyword-reading effect" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (pikerId, gs0) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
@@ -1796,25 +1592,14 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Projection.hasKeyword Keyword.Flying pikerId gs) "the grant itself landed"
     Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch pikerId gs) "the newer flying-granter applied first, so the deathtouch lands"
 
-  -- The same rule with a real ability-REMOVING card, which is the other half of
-  -- what modificationWrites now declares: Humility (CR 613.1f, "all creatures
-  -- lose all abilities and have base power and toughness 1/1") writes Keywords
-  -- too, because applyModification's LoseAllAbilities arm empties PC.keywords.
+  -- The same rule with an ability-REMOVING card: Humility (CR 613.1f) writes
+  -- Keywords too, because applyModification's LoseAllAbilities arm empties
+  -- PC.keywords. A, older than Humility, gives deathtouch to each creature
+  -- WITHOUT flying.
   --
-  --   A (older than Humility) "each creature WITHOUT flying gains deathtouch"
-  --   Humility                 strips every creature's abilities
-  --
-  -- Bird Maiden prints flying, so A does not apply to it while Humility is
-  -- unapplied. A depends on Humility, so Humility goes first, the flying goes,
-  -- and A then applies -- and because A applied AFTER Humility, its grant is not
-  -- one of the abilities Humility erased (the pair pinned by "a grant older than
-  -- Humility is erased; newer survives" above). Timestamp order alone would ask A
-  -- first, get "it flies, skip it", and leave the Maiden with nothing.
-  --
-  -- Asserted about the FLIER only, which is the object the dependency is visible
-  -- at: a Goblin Piker beside it never flew, so applying Humility would not change
-  -- A's answer there. The relation is decided over the whole board, so one such
-  -- object settles it for every other.
+  -- Bird Maiden prints flying, so A does not apply to it until Humility has. A
+  -- therefore applies after Humility, and its grant is not one of the abilities
+  -- Humility erased. Timestamp order alone would leave the Maiden with nothing.
   Spec.it s "CR 613.8b Humility reorders an effect whose set reads a keyword" $ do
     birdMaiden <- S.printingOf s registry "Bird Maiden"
     humility <- S.printingOf s registry "Humility"
@@ -1905,23 +1690,15 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "alice controls oid" (Projection.controls S.alice gs) [oid]
     Spec.assertEqWith s "bob controls nothing" (Projection.controls S.bob gs) []
 
-  -- SYNTHETIC. "Synthetic Goblin Dominion" {2}{U}{U} Enchantment: "You control
-  -- all Goblins." A control-granting STATIC ability whose affected set is a
-  -- PREDICATE rather than an attachment -- the shape CR 611.3a contemplates
-  -- ("a continuous effect generated by a static ability isn't 'locked in'; it
-  -- applies at any given moment to whatever its text indicates") and no printing
-  -- has. Scryfall o:"you control all", o:"control all" -o:"gain control",
-  -- oracle:/are under your control/ and o:"controls all", 2026-08-19: the only
-  -- hits are triggered or resolution text, and every printed static control
-  -- grant is an Aura (Control Magic, Confiscate), i.e. Affected.Attached.
-  -- Peer Pressure and Aura Thief say the words but are resolution effects, whose
-  -- set CR 611.2c locks when the effect begins.
+  -- SYNTHETIC: "You control all Goblins", a control-granting STATIC ability
+  -- whose affected set is a PREDICATE. No printing has one (Scryfall,
+  -- 2026-08-19): every printed static control grant is an Aura, and Peer
+  -- Pressure and Aura Thief are resolution effects, whose set CR 611.2c
+  -- locks.
   --
-  -- Two things on one board, differing in exactly one axis apiece. The Hill
-  -- Giant is bob's non-Goblin: it fixes that the set is the FILTER's matches and
-  -- not the battlefield. The late Goblin Grappler enters after the enchantment
-  -- is already there, which is CR 611.3a's live half -- a locked-in set could
-  -- not reach it.
+  -- bob's Hill Giant fixes that the set is the FILTER's matches and not the
+  -- battlefield. The late Goblin Grappler enters after the enchantment, which a
+  -- locked-in set could not reach (CR 611.3a).
   Spec.it s "CR 611.3a/613.1b a static 'you control all Goblins' takes bob's Goblins as they enter" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     grappler <- S.printingOf s registry "Goblin Grappler"
@@ -2000,20 +1777,14 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (Set.member CardType.Creature (Filter.cardTypes view)) "is a creature"
     Spec.assertEqWith s "controller" (Filter.controller view) (Just S.alice)
 
-  -- CR 305.6 gives an object with the land card type and a basic land type the
-  -- intrinsic ability "{T}: Add [mana symbol]" "even if the text box doesn't
-  -- actually contain that text", and CR 602.1 makes that an activated ability. So
-  -- Filter.HasActivatedAbility must answer True for a Mountain -- and answer the
-  -- same in all three view builders, since they are three answers to one question
-  -- about one object rather than three questions.
-  --
-  -- The DOOMED TRAVELER is the negative control on the same board, and is what
-  -- keeps this from passing on a field hardwired True: it is a permanent with no
-  -- activated ability at all, printed or intrinsic.
+  -- CR 305.6's intrinsic mana ability is an activated ability (CR 602.1), so
+  -- Filter.HasActivatedAbility must answer True for a Mountain, and the same
+  -- in all three view builders. The Doomed Traveler, with no activated
+  -- ability, is the negative control.
   --
   -- Power Sink's scenario observes viewOfCharacteristics' answer at gameplay
-  -- level (its "lands with mana abilities" taps a Mountain); viewOfSnapshot's
-  -- is a REGRESSION FENCE, no card in data/cards/ asking it of a snapshot.
+  -- level; viewOfSnapshot's is a REGRESSION FENCE, no card in data/cards/
+  -- asking it of a snapshot.
   Spec.it s "CR 305.6 / 602.1 a Mountain has an activated ability in every view builder" $ do
     mountain <- S.printingOf s registry "Mountain"
     traveler <- S.printingOf s registry "Doomed Traveler"
@@ -2131,36 +1902,21 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "none once it has entered" (rowSources gs) []
     Spec.assertEqWith s "its own while it enters" (rowSources (Game.amidEntry Nothing Set.empty groveId gs)) [groveId]
 
-  -- CR 114.4 against the two BATTLEFIELD-WIDE SHORT-CIRCUITS --
+  -- CR 114.4 against the two BATTLEFIELD-WIDE SHORT-CIRCUITS,
   -- Projection.replacementsAffecting's gate and CombatRestriction.inForce's
-  -- `anyMinted`. Both ask their "could anything here mint one?" question of each
-  -- permanent's own copiable text and of the GRANTORS standing on the
-  -- battlefield; an emblem is neither a card nor a permanent (CR 114.5) and its
-  -- abilities function in the command zone (CR 114.4), so it is the grantor
-  -- neither of those two reads reaches -- Projection.elsewhereGrants is the
-  -- disjunct that does.
+  -- `anyMinted`. Both ask only permanents and the grantors on the
+  -- battlefield, so an emblem (CR 114.5) reaches them only through
+  -- Projection.elsewhereGrants. Protection exercises both: CR 702.16e mints a
+  -- replacement and CR 702.16f a CR 509.1b restriction.
   --
-  -- Protection is what makes one emblem answer for both: rule 702.16e mints a
-  -- damage-prevention replacement and rule 702.16f a CR 509.1b pairwise
-  -- restriction, so a gate that skips the board loses each in turn.
-  --
-  -- Every other object on both boards is chosen to trip neither gate, which is
-  -- the whole trap: Cabal Evangel is a black 2/2 with no abilities and Goblin
-  -- Piker a red 2/1 with none, Setup.emptyGame and S.combatBoardOf put no land
-  -- down, and the Forge carries an activated ability rather than a static one.
-  -- Elspeth's fixture above cannot show this -- a planeswalker trips `baseHas`
-  -- through copiableMintsType (CR 306.5b) on its own.
+  -- Every other object must trip neither gate: Cabal Evangel and Goblin Piker
+  -- have no abilities, no land is down, and the Forge's ability is activated,
+  -- not static. Elspeth's fixture cannot show this, since a planeswalker trips
+  -- `baseHas` through copiableMintsType (CR 306.5b) on its own.
   --
   -- SYNTHETIC because no printed emblem grants a keyword either short-circuit
-  -- mints from. Scryfall `o:"emblem with"`, 2026-08-27, is every card that makes
-  -- one, and reading each emblem's text finds none granting protection, riot,
-  -- unleash, modular, vanishing, fading, bloodthirst, megamorph or daybound --
-  -- the whole of Parun.Engine.Keyword.mintsReplacement's and
-  -- mintsCombatRestriction's sets. Domri, Chaos Bringer names riot and is the
-  -- near miss: the riot rides mana its loyalty ability adds, and its emblem makes
-  -- tokens. Nothing in the CR forbids the card either: CR 114.3 bounds an
-  -- emblem's characteristics but not its abilities, and CR 114.2 lets the effect
-  -- that creates one give it any ability.
+  -- mints from (Scryfall, 2026-08-27). Domri, Chaos Bringer is the near miss:
+  -- its riot rides mana, not the emblem.
   Spec.it s "CR 702.16e an emblem's granted protection still prevents the damage" $ do
     forge <- S.printingOf s registry "Synthetic Emblem Forge"
     evangel <- S.printingOf s registry "Cabal Evangel"
@@ -2273,18 +2029,12 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   supertypeSpec s registry
   staticGrantSpec s registry
 
--- CR 122.1j: "A hone counter on an Equipment gives +1/+0 to any creature that
--- Equipment is attached to." CR 613.1g's layer 7, and CR 613.4c's 7c within it,
--- exactly where CR 122.1a's +1/+1 counters land -- but the counter is on the
--- EQUIPMENT and the power belongs to something else, which is the whole of what
--- these boards are about.
+-- CR 122.1j's hone counters, layer 7c (CR 613.4c): the counter is on the
+-- EQUIPMENT and the power belongs to the creature it is attached to.
 --
--- Bonesplitter ({1} Artifact -- Equipment, "Equipped creature gets +2/+0." /
--- "Equip {1}", checked against Scryfall 2026-08-25) carries the counters. Its
--- own +2/+0 is what makes the indirection observable twice over: a reading that
--- put the counters' bonus on the Equipment itself would leave the equipped
--- creature at the Bonesplitter's 4, a number this board also produces honestly,
--- so every count below is TWO counters rather than one.
+-- Bonesplitter carries the counters. One counter's bonus on the Equipment
+-- itself would leave the creature at a number this board also produces
+-- honestly, so every count below is TWO.
 honeCounterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 honeCounterSpec s registry = Spec.describe s "HoneCounter" $ do
   -- The bonus is read through CR 301.5a's attachment live, so moving the
@@ -2307,24 +2057,16 @@ honeCounterSpec s registry = Spec.describe s "HoneCounter" $ do
     Spec.assertEqWith s "moved: the Giant is 3 + 2 + 2" (Projection.powerOf giantId onGiant) (Just 7)
     Spec.assertEqWith s "and the Piker is back to its printed 2" (Projection.powerOf pikerId onGiant) (Just 2)
 
-  -- CR 122.1j's HOST clause -- "any creature that Equipment is attached to", CR
-  -- 301.5f's reading of the same phrase in Bonesplitter's own text -- has NO
-  -- OBSERVER, and this board is why rather than a proof of it. The only state
-  -- where the clause bites is CR 704.5n's window, an Equipment still attached to
-  -- something that has stopped being a creature (a crewed Vehicle's "until end
-  -- of turn" running out, CR 702.122a, before the next state-based check). CR
-  -- 208.3 clears a noncreature permanent's power there (Projection.noncreaturePT),
-  -- so a +1/+0 landing on one and no +1/+0 at all read the same Nothing.
-  -- honeAffected states the clause because rule 122.1j does; mutating the
-  -- conjunct away leaves the suite green, and it is a fence rather than a proven
-  -- line. The clause IS observable for a modification CR 208.3 does not mask,
-  -- which the Basilisk Collar case below is and this counter's +1/+0 is not.
+  -- CR 122.1j's HOST clause has NO OBSERVER, and this board is why rather
+  -- than a proof of it. The clause bites only in CR 704.5n's window, an
+  -- Equipment still attached to something that has stopped being a creature,
+  -- and CR 208.3 clears a noncreature permanent's power there
+  -- (Projection.noncreaturePT). So honeAffected's conjunct is a regression
+  -- fence. The clause IS observable for a modification CR 208.3 does not
+  -- mask, which the Basilisk Collar case below is.
   --
-  -- Consulate Dreadnought ({1} Artifact -- Vehicle 7/11, "Crew 6", checked
-  -- against api.scryfall.com 2026-09-03) is the host: a permanent with printed
-  -- numbers that is not a creature, so the masking is the only reason the read
-  -- comes back empty. A Goblin Piker beside it carries the positive reading, and
-  -- no two numbers on the two boards coincide.
+  -- Consulate Dreadnought is the host, a permanent with printed numbers that is
+  -- not a creature, and a Goblin Piker beside it carries the positive reading.
   Spec.it s "CR 208.3 leaves a hone counter's host nothing to read the bonus off, and CR 704.5n then unattaches" $ do
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -2341,18 +2083,14 @@ honeCounterSpec s registry = Spec.describe s "HoneCounter" $ do
     Spec.assertEqWith s "the Equipment is attached in the window this board reads" (Game.hostOf equip onVehicle) (Just vehicle)
     Spec.assertEqWith s "CR 704.5n closes it on the next state-based pass" (Game.hostOf equip (S.settleSba onVehicle)) Nothing
 
-  -- CR 301.5f: an ability referring to the "equipped creature" refers to
-  -- whatever CREATURE the permanent is attached to, so inside CR 704.5n's window
-  -- -- still attached to a host that has stopped being one -- it names nothing.
-  -- CR 303.4m says the same of "enchanted creature". Basilisk Collar ({1}
-  -- Artifact -- Equipment, "Equipped creature has deathtouch and lifelink",
-  -- "Equip {2}", checked against api.scryfall.com 2026-09-03) is the OBSERVABLE
-  -- half: a keyword grant, which CR 208.3 does not mask the way it masks the
-  -- P/T clause the case above reads.
+  -- CR 301.5f: inside CR 704.5n's window "equipped creature" names nothing
+  -- (CR 303.4m likewise for "enchanted creature"). Basilisk Collar grants
+  -- keywords, which CR 208.3 does not mask as it masks the P/T clause the
+  -- case above reads.
   --
   -- Two boards ONE attachment apart: the same Collar on the uncrewed Consulate
   -- Dreadnought and on a Goblin Piker beside it. A Bonesplitter rides the
-  -- Vehicle throughout so the masked half is on the same board as the visible
+  -- Vehicle throughout, so the masked half is on the same board as the visible
   -- one.
   Spec.it s "CR 301.5f an equipped-creature grant reaches a host that stopped being a creature with nothing" $ do
     dreadnought <- S.printingOf s registry "Consulate Dreadnought"
@@ -2374,20 +2112,11 @@ honeCounterSpec s registry = Spec.describe s "HoneCounter" $ do
     Spec.assertEqWith s "the Collar is attached in the window this board reads" (Game.hostOf collarId onVehicle) (Just vehicle)
     Spec.assertEqWith s "CR 704.5n closes it on the next state-based pass" (Game.hostOf collarId (S.settleSba onVehicle)) Nothing
 
--- CR 711 / CR 702.87 through a whole card: Student of Warfare ({W} Creature --
--- Human Knight 1/1, "Level up {W}", "LEVEL 2-6 / 3/3 / First strike",
--- "LEVEL 7+ / 4/4 / Double strike", checked against Scryfall 2026-08-17).
---
--- The two halves of rule 711 are built differently and this group proves both
--- together. The KEYWORD is Parun.Engine.Keyword.levelUp's minted ability, rule
--- 702.87a in full. The LEVEL SYMBOLS are ordinary conditional static abilities in
--- the card data -- CR 711.3 says the striations "have no game significance other
--- than clearly demarcating which abilities and which power/toughness box are
--- associated with which level symbol", so nothing about them is a new type.
---
--- The numbers are what make it observable: 1/1, 3/3 and 4/4 are three distinct
--- pairs, and first strike and double strike are two distinct keywords, so no two
--- readings of the board produce the same answer.
+-- CR 711 / CR 702.87 through a whole card, Student of Warfare. The keyword is
+-- Parun.Engine.Keyword.levelUp's minted ability (CR 702.87a); the level
+-- symbols are ordinary conditional static abilities in the card data (CR
+-- 711.3). 1/1, 3/3 and 4/4, and first and double strike, are all distinct, so
+-- no two readings of the board agree.
 levelerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 levelerSpec s registry = Spec.describe s "Leveler" $ do
   -- CR 711.5: "If the number of level counters on a leveler creature is less
@@ -2542,23 +2271,14 @@ levelUpOnce oid gs = case Activatable.abilitiesFor oid gs of
   [ability] -> S.runPure S.identityAnswer gs (Activate.activateAbility S.alice oid ability >> Stack.resolveTop)
   abilities -> error ("expected exactly one ability, got " <> show (Foldable.length abilities))
 
--- CR 205.4b / 613.1d layer 4, through a whole card: Arcum's Weathervane
--- ({2} Artifact, "{2}, {T}: Target snow land is no longer snow." / "{2}, {T}:
--- Target nonsnow basic land becomes snow.", checked against Scryfall
--- 2026-08-08) is the pool's printed REMOVAL of a supertype, and the grant
--- beside it. Both abilities are Indefinite, which is CR 611.2a's own reading of
--- text that states no duration: "If no duration is stated, it lasts until the
--- end of the game."
+-- CR 205.4b / 613.1d layer 4: Arcum's Weathervane makes a snow land nonsnow,
+-- or a nonsnow basic land snow. Both are Indefinite (CR 611.2a).
 --
--- The rule these prove is CR 205.4b's last sentence: "When an object gains or
--- loses a supertype, it retains any other supertypes it had." A Snow-Covered
--- Mountain is basic AND snow, so removing snow from it leaves basic behind, and
--- an ordinary Mountain gaining snow keeps basic too. Asserting the whole
--- supertype SET rather than one membership is what makes that observable.
+-- An object gaining or losing a supertype retains the others (CR 205.4b), so
+-- the whole supertype SET is asserted rather than one membership.
 --
 -- Leyline of Singularity's grant is proved at gameplay level in
--- Parun.DamageSpec's legend rule group instead, since CR 704.5j is what makes a
--- gained supertype visible on the board.
+-- Parun.DamageSpec's legend rule group (CR 704.5j).
 supertypeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 supertypeSpec s registry = Spec.describe s "Supertype" $ do
   Spec.it s "CR 205.4b Arcum's Weathervane takes snow off a Snow-Covered Mountain and leaves basic" $ do
@@ -2635,33 +2355,22 @@ keywordCounterSpec s registry = Spec.describe s "KeywordCounter" $ do
     Spec.assertBool s (Projection.hasKeyword Keyword.Haste pikerId hasted) "haste granted"
     Spec.assertBool s (not (Projection.hasKeyword Keyword.Flying pikerId hasted)) "flying is not"
 
--- CR 701.3a / 613.1: Filter.AttachedTo reached from INSIDE the layer fold, which
--- is where the pool's two mutually-referring Equipment put it.
+-- CR 701.3a / 613.1: Filter.AttachedTo reached from INSIDE the layer fold.
+-- Bride's Gown and Groom's Finery each have a CR 604.2 "as long as" clause
+-- that counts the OTHER and asks about its HOST, so answering either means
+-- projecting an object the fold is not projecting.
 --
--- Bride's Gown ({1}{W} Artifact -- Equipment, "Equipped creature gets +2/+0. It
--- gets an additional +0/+2 and has first strike as long as an Equipment named
--- Groom's Finery is attached to a creature you control." / "Equip {2}") and
--- Groom's Finery ({1}{B}, the same sentence with deathtouch and the two names
--- swapped), both checked against Scryfall 2026-08-17. Each card's CR 604.2 "as
--- long as" clause counts the OTHER one and asks about its HOST, so answering
--- either means projecting an object the fold is not projecting.
---
--- That is the pair of questions this group separates: does the clause read the
--- host at all (the boards below, which differ by one attachment), and does it
--- read it at the right DEPTH (the Kormus Bell case, the only board in the pool
--- where a bounded host view and a full one disagree).
+-- The boards below, one attachment apart, ask whether the clause reads the host
+-- at all; the Kormus Bell case asks whether it reads it at the right DEPTH.
 attachedHostSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 attachedHostSpec s registry = Spec.describe s "AttachedTo" $ do
-  -- CR 613.1: the host is read through the layers BELOW the clause's own, the way
-  -- a nested Count already is. Kormus Bell ("All Swamps are 1/1 black creatures
-  -- that are still lands", checked against Scryfall 2026-08-17) is what makes the
-  -- two readings differ: its CardType InAddition is layer 4, so a Swamp host answers
-  -- "creature" above that bound and not below it, where a host read through the
-  -- FULL projection would answer "creature" at every bound.
+  -- CR 613.1: the host is read through the layers BELOW the clause's own.
+  -- Kormus Bell makes a Swamp a creature at layer 4, so a Swamp host answers
+  -- "creature" above that bound and not below it, where a FULL projection
+  -- would at every bound.
   --
-  -- Asked of Projection.viewUpTo directly rather than through a card, because no
-  -- clause in the pool sits low enough to tell the two apart: Bride's Gown's own
-  -- lowest layer is 6, by which point layer 4 has settled either way.
+  -- Asked of Projection.viewUpTo directly because no clause in the pool sits
+  -- low enough: Bride's Gown's lowest layer is 6, past layer 4 either way.
   Spec.it s "CR 613.1 the nest reads its host at the layer bound it was asked at" $ do
     bell <- S.printingOf s registry "Kormus Bell"
     gown <- S.printingOf s registry "Bride's Gown"
@@ -2682,31 +2391,23 @@ attachedHostSpec s registry = Spec.describe s "AttachedTo" $ do
       (onto Layer.Type, onto Layer.ModifyPT)
       (Just False, Just True)
 
--- CR 702.178a / 613.1: the "as long as" clause an ActivatedAbility carries, read
--- from INSIDE the layer fold by Filter.HasActivatedAbility.
+-- CR 702.178a / 613.1: the "as long as" clause an ActivatedAbility carries,
+-- read from INSIDE the layer fold by Filter.HasActivatedAbility.
 --
--- Villainous Ogre ({2}{B} Creature -- Ogre Warrior 3/2, "This creature can't
--- block." / "As long as you control a Demon, this creature has '{B}: Regenerate
--- this creature.'", checked against Scryfall 2026-08-17) is the pool's clause that
--- reads the BOARD; max speed's reads a player's speed and so cannot tell one
--- reader from another. Master of the Feast is a plain Demon, and Maskwood Nexus
--- ("Creatures you control are every creature type...") is the layer-4 one that
--- makes the Ogre its own Demon. The offered-or-not cases are scenarios under
--- data/scenarios/projection/; this one stays because a scenario cannot ask the
--- projection for a layer bound (no check kind reads viewUpTo).
+-- Villainous Ogre's clause reads the BOARD (has regenerate as long as you
+-- control a Demon). Master of the Feast is a plain Demon, and Maskwood Nexus is
+-- the layer-4 effect that makes the Ogre its own Demon. The offered-or-not
+-- cases are scenarios under data/scenarios/projection/; this one stays because
+-- no check kind reads viewUpTo.
 conditionalAbilitySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalAbilitySpec s registry = Spec.describe s "ConditionalActivatedAbility" $ do
-  -- CR 613.1: and the clause is judged at the depth of whoever asked. Asked of
-  -- Projection.viewUpTo directly rather than through a card, because a card that
-  -- puts the question inside the fold cannot say WHICH bound it was asked at --
-  -- the dependency group's ogreConversionNexus is that card and reads the
-  -- finished answer.
+  -- CR 613.1: the clause is judged at the depth of whoever asked. Asked of
+  -- Projection.viewUpTo directly, because a card that puts the question
+  -- inside the fold cannot say WHICH bound it was asked at.
   --
-  -- The two bounds are one layer apart, and layer 4 is that layer: below it the
-  -- Nexus has not made the Ogre a Demon yet, so the clause is false and the Ogre
-  -- has no ability at all; above it the clause holds and the regenerate ability is
-  -- there to be seen. A reader that took the FULL projection here would answer the
-  -- same at both bounds.
+  -- Below layer 4 the Nexus has not made the Ogre a Demon, so it has no
+  -- ability; above it the clause holds. A reader that took the FULL projection
+  -- would answer the same at both bounds.
   Spec.it s "CR 613.1 the gate reads the board at the layer bound it was asked at" $ do
     ogre <- S.printingOf s registry "Villainous Ogre"
     nexus <- S.printingOf s registry "Maskwood Nexus"

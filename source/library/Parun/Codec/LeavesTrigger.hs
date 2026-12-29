@@ -16,14 +16,13 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 
--- | A bare object keyed by the record's field names. The source, any
--- destination, no exclusion, EachOccurrence, no activation and any departure
--- write no key (LeavesTrigger.defaultValue).
+-- | A bare object keyed by the record's field names, defaults omitted
+-- (LeavesTrigger.defaultValue).
 --
 -- Unprinted: `whileActivating` with no destination, which would have to see a
 -- departure from the game (CR 800.4a), whose GameEvent.LeftTheGame records no
--- activation. It is refused, and Parun.Codec.LeavesTriggerSpec's "rejects
--- whileActivating without a destination" proves the refusal.
+-- activation. Parun.Codec.LeavesTriggerSpec's "rejects whileActivating without
+-- a destination" proves the refusal.
 codec :: Codec.Codec LeavesTrigger.LeavesTrigger
 codec =
   Fields.objectWith activationHasDestination $

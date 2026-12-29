@@ -1,27 +1,15 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.95: soulbond, the keyword ability that pairs two creatures and the
--- record that pairing leaves on both of them.
+-- CR 702.95: soulbond, and the record that pairing leaves on both creatures.
+-- Rule 702.95a's two triggered abilities are minted by Parun.Engine.Keyword.
 --
--- ONE RULE, split the way rule 702.95 splits itself. Rule 702.95a's two triggered
--- abilities are minted by Parun.Engine.Keyword, with everything else here: `pair`
--- is rule 702.95c's recheck and rule 702.95d's "only one other creature", run as
--- the opcode applies, and `endWhenBroken` is rule 702.95e's three endings, swept
--- after every action of a resolution (Resolve.Common.observeAction) and where
--- Parun.Engine.Engine settles.
---
--- A SWEEP AND NOT A LIVE READ, Parun.Engine.Ring's posture and for its reason: CR
--- 702.95b makes the pairing a record rather than a characteristic, so a reader
--- asks Object.paired, and the sweep is what keeps that record from outliving what
--- rule 702.95e ends. The sweep is SYMMETRIC -- its predicate names both creatures
--- and neither in particular -- which is what keeps the two rows from drifting
--- apart, one creature paired with another that is not paired back. It walks the
--- battlefield, so a creature phasing out drops its own half as it goes
--- (Phasing.phaseOut).
---
--- Casing on rule 702.95 is the closed half reading its own rulebook,
--- Parun.Engine.Goad's standing over rule 701.15: what a reader learns here is
--- WHICH creature a creature is paired with, never which card paired them.
+-- A SWEEP AND NOT A LIVE READ: CR 702.95b makes the pairing a record rather
+-- than a characteristic, so a reader asks Object.paired, and `endWhenBroken`
+-- ends it (CR 702.95e) after every action of a resolution
+-- (Resolve.Common.observeAction) and where Parun.Engine.Engine settles. The
+-- sweep's predicate is SYMMETRIC, which keeps the two rows from drifting apart.
+-- It walks the battlefield, so a creature phasing out drops its own half as it
+-- goes (Phasing.phaseOut).
 module Parun.Engine.Soulbond where
 
 import qualified Control.Monad as Monad
@@ -42,20 +30,14 @@ import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 
--- CR 702.95c and CR 702.95d together: pair `one` with `other` under `under`,
--- unless either is no longer a creature on the battlefield under that player's
--- control, or either is already paired. "Neither object becomes paired" is rule
--- 702.95c said exactly -- the gate is on the pair, so a failure writes nothing at
--- all rather than half a pairing.
+-- CR 702.95c / 702.95d: pair `one` with `other` under `under`, unless either is
+-- no longer a creature on the battlefield under that player's control, or
+-- either is already paired. A failure writes nothing at all rather than half a
+-- pairing. A no-op for an id naming nothing, and for `one == other`.
 --
--- Rule 702.95d is the `paired` test: a creature may be paired with only one other
--- creature, and the triggers' intervening "if" (CR 603.4) has already asked the
--- same question a moment earlier. Asked again here because CR 603.4 checks as the
--- ability RESOLVES too, and because Effect.Pair is reachable from any card that
--- states one.
---
--- A no-op for an id naming nothing, and for `one == other`: rule 702.95a says
--- "another creature".
+-- The triggers' intervening "if" (CR 603.4) already asks the `paired` test; it
+-- is asked again because Effect.Pair is reachable from any card that states
+-- one.
 pair :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 pair under one other gs =
   let pcs = Projection.projectAll gs
@@ -77,28 +59,22 @@ unpair :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Object.Object -> Map.Ma
 unpair = Map.adjust (\o -> o {Object.paired = Nothing})
 
 -- CR 702.95e: a paired creature becomes unpaired when another player gains
--- control of it or of the creature it is paired with, when either stops being a
--- creature, or when either leaves the battlefield. Reports whether it acted, so
--- that what runs it loops again -- unpairing ends the continuous effects
--- the pairing turned on, and CR 704.3 owes those a fresh state-based-action pass.
+-- control of either, when either stops being a creature, or when either leaves
+-- the battlefield. Reports whether it acted, so that what runs it loops again
+-- (CR 704.3).
 --
--- Solar Tide's scenario
+-- The scenario
 -- cr-702-95e-solar-tide-spares-the-druids-familiar-its-first-instruction-unpaired
 -- proves a pairing ends between two instructions of one resolution.
 --
--- The rule's own three endings and no fourth: `under` is the seat the pairing was
--- made under, so "another player gains control" is a comparison against a
--- remembered player rather than against the partner's controller -- an effect
+-- "Another player gains control" is a comparison against `under`, the seat the
+-- pairing was made under, and not against the partner's controller: an effect
 -- that takes BOTH creatures at once (Insurrection) leaves the two controllers
 -- equal and the pairing ended.
 --
--- The LEAVER needs nothing from here: CR 400.7 mints a new object and
--- Object.newIncarnation arrives unpaired. What this supplies is the creature left
--- behind, whose own row no incarnation clears.
---
--- The paired permanents are gathered first, off a stored field, and the
--- projection is forced only if there are any -- Parun.Engine.Ring.endOnControlChange's
--- posture, almost every board having no pairing on it at all.
+-- The leaver arrives unpaired by Object.newIncarnation (CR 400.7); this clears
+-- the row of the creature left behind. The projection is forced only if any
+-- permanent is paired.
 endWhenBroken :: Game.Type.Game Bool
 endWhenBroken = do
   gs <- State.get

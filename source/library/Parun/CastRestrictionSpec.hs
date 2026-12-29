@@ -59,18 +59,15 @@ import qualified Parun.Types.Zone as Zone
 
 printedCastingRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestriction" $ do
-  -- CR 508.6 on CR 500.1's span: "you've been attacked this step" asks about ONE
-  -- STEP, and no printed card tells that from "this combat phase" -- Scryfall
-  -- `o:"been attacked this step"`, 2026-08-21, returns fifteen cards and every
-  -- one of them also prints "only during the declare attackers step", where the
-  -- two spans coincide. So the discriminating card is Synthetic Belated Rally,
-  -- Rally the Troops with the DuringPhase clause removed and nothing else
-  -- changed; a printing that drops that clause would refute this and replace it.
+  -- CR 508.6 on CR 500.1's span: "you've been attacked this step" asks about
+  -- ONE STEP. Every printed card with that wording also prints "only during the
+  -- declare attackers step" (Scryfall `o:"been attacked this step"`,
+  -- 2026-08-21), where the step and the phase coincide, so Synthetic Belated
+  -- Rally is Rally the Troops with the DuringPhase clause removed.
   --
   -- The boundary is crossed by RUNNING the engine rather than by writing
-  -- TurnRegisters.phase: what makes the answer flip is a
-  -- reset at the end of every step (Parun.Engine.Combat.clearAttackedThisStep),
-  -- which a hand-set phase never reaches.
+  -- TurnRegisters.phase, since the answer flips on a reset at the end of every
+  -- step (Parun.Engine.Combat.clearAttackedThisStep).
   Spec.it s "CR 508.6 / 500.1 the record is empty in the declare blockers step" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     plains <- S.printingOf s registry "Plains"
@@ -103,16 +100,12 @@ printedCastingRestrictionSpec s registry = Spec.describe s "PrintedCastingRestri
 -- Necrologia {3}{B}{B} Instant: "Cast this spell only during your end step. As
 -- an additional cost to cast this spell, pay X life. Draw X cards."
 --
--- The card for the TURN axis of CastingRestriction.DuringPhase (CR 109.5's
--- "your"). Its end-step cases are scenarios (data/scenarios/cast-restriction/);
--- the cleanup step stays here, as no player receives priority in it (CR 514.3)
--- and a scenario cannot ask what is offered there.
+-- Its end-step cases are scenarios (data/scenarios/cast-restriction/); the
+-- cleanup step stays here, as no player receives priority in it (CR 514.3).
 --
 -- alice holds Necrologia and a Lightning Bolt, with five Swamps and a Mountain
--- untapped and three cards in her library. The Bolt is the CONTROL on every
--- board below: an unrestricted instant in the same hand at the same moment, so a
--- board that refuses Necrologia for want of priority or mana refuses the Bolt
--- too, and the negative cases would not pass for that reason unnoticed.
+-- untapped and three cards in her library. The Bolt is the CONTROL: a board
+-- that refuses Necrologia for want of priority or mana refuses it too.
 necrologiaBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Phase.Phase -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 necrologiaBoard swamp mountain necrologia bolt ph =
   let (base, necrologiaId) = S.boltInHand swamp necrologia 5 ph
@@ -140,42 +133,26 @@ waxName, waneName :: CardName.CardName
 waxName = CardName.MkCardName (Text.pack "Wax")
 waneName = CardName.MkCardName (Text.pack "Wane")
 
--- The pool's first split card (CR 709.1), and so the first case here that
--- exercises CR 709.3-709.4 against a printed card rather than a fixture: Wax is
--- {G} "Target creature gets +2/+2 until end of turn", Wane is {W} "Destroy
--- target enchantment".
+-- CR 709.3-709.4 against a printed card: Wax is {G} "Target creature gets +2/+2
+-- until end of turn", Wane is {W} "Destroy target enchantment".
 --
--- Every case names the half and calls Parun.Engine.Cast directly. S.cast and
--- S.castable route through S.soleFaceName, which errors on a card with more
--- than one castable half precisely so a split card cannot silently exercise
--- nothing here.
+-- Every case names the half and calls Parun.Engine.Cast directly, because
+-- S.cast and S.castable error on a card with more than one castable half.
 waxWaneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 waxWaneSpec s registry = Spec.describe s "WaxWane" $ do
   -- The observer for CR 709.3a's half being part of the CR 601.2a MOVE rather
   -- than a stamp applied once the move has landed.
   --
   -- Synthetic Stack Interdiction: "If a green card would be put onto the stack,
-  -- exile it instead" (CR 614.1a). Nothing printed watches that event:
-  -- Scryfall's oracle bulk data has two cards saying "onto the stack", and
-  -- neither replaces anything.
+  -- exile it instead" (CR 614.1a). Nothing printed watches that event.
   --
-  -- Two readings of the same card, one case:
-  --
-  --   * BEFORE the move, CR 616.1 asks the pattern about the card as it still
-  --     sits in the hand, where CR 709.4 gives it both halves combined. The half
-  --     being cast is WANE, which is white; the pattern names GREEN, which only
-  --     Wax is. An engine reading CR 709.3b's chosen half here would find no
-  --     green card, decline the redirect, and leave Wane on the stack.
-  --   * AFTER it, the card is in EXILE and was never put onto the stack at all,
-  --     so CR 709.3a ("only that half is considered to be put onto the stack")
-  --     has nothing to say about it and CR 709.4's combined view is what it
-  --     shows -- both names, and the colours of the combined mana cost (CR
-  --     709.4b).
-  --
-  -- CR 614.6 makes the second reading follow from the first: the destination
-  -- the CR 616.1 loop settled on is the one the move must answer for. Stamping
-  -- the chosen half onto whatever the move handed back would exile a card named
-  -- "Wane" whose only colour is white.
+  -- BEFORE the move, CR 616.1 asks the pattern about the card as it sits in the
+  -- hand, where CR 709.4 combines both halves: the half being cast, WANE, is
+  -- white, and only Wax is green. AFTER it, the card is in EXILE and was never
+  -- put onto the stack, so CR 709.3a has nothing to say and it shows both names
+  -- and both colours (CR 709.4b). Stamping the chosen half onto whatever the
+  -- move handed back would exile a card named "Wane" whose only colour is
+  -- white.
   Spec.it s "CR 709.4 a cast redirected off the stack keeps both halves" $ do
     plains <- S.printingOf s registry "Plains"
     ghostlyPrison <- S.printingOf s registry "Ghostly Prison"
@@ -225,15 +202,13 @@ prisonName = CardName.MkCardName (Text.pack "Ghostly Prison")
 
 wearTearSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wearTearSpec s registry = Spec.describe s "WearTear" $ do
-  -- The same card with fuse GRANTED: Synthetic Fusing Lens {2} Artifact,
-  -- "Instant cards in your hand have fuse." CR 702.102a's permission is the
-  -- ability's, and CR 613.1f grants it to a card in a hand as readily as it
-  -- prints it there. The two boards differ only in the Lens, which is no
-  -- enchantment, so Wane's one target is bob's Ghostly Prison on both.
+  -- The same card with fuse GRANTED (CR 613.1f): Synthetic Fusing Lens {2}
+  -- Artifact, "Instant cards in your hand have fuse." The Lens is no
+  -- enchantment, so Wane's one target is bob's Ghostly Prison on both boards.
   --
-  -- The fused spell resolves BOTH halves although the grant is gone once the card
-  -- leaves the hand: the Prison assertion comes first because it is the right
-  -- half's, which a spell resolving the combined view's left-half payload skips.
+  -- The grant is gone once the card leaves the hand. The Prison assertion comes
+  -- first because it is the right half's, which a spell resolving the combined
+  -- view's left-half payload skips.
   Spec.it s "CR 702.102a a fuse granted to a card in a hand offers the fused cast" $ do
     forest <- S.printingOf s registry "Forest"
     plains <- S.printingOf s registry "Plains"
@@ -255,14 +230,12 @@ wearTearSpec s registry = Spec.describe s "WearTear" $ do
   -- CR 702.102a's fuse on a split card with a MODAL half: Synthetic Fork Choice
   -- {1}{R} Instant, "Choose one -- Destroy target artifact; or destroy target
   -- creature. Fuse", and Synthetic Fork Chance {W} Instant, "Destroy target
-  -- enchantment. Fuse". CR 700.2's choice is made for the fused spell as CR
-  -- 601.2b makes it for any modal spell, and CR 702.102d then runs the chosen
-  -- mode and the right half.
+  -- enchantment. Fuse".
   --
-  -- One board, cast twice with the mode pinned by index: alice's Chromatic Sphere
-  -- is the only artifact, bob's Goblin Piker the only creature and alice's
-  -- Ghostly Prison the only enchantment, so the targets are forced and the mode
-  -- alone decides which of the Sphere and the Piker dies.
+  -- One board, cast twice with the mode pinned by index: Chromatic Sphere is
+  -- the only artifact, bob's Goblin Piker the only creature and Ghostly Prison
+  -- the only enchantment, so the mode alone decides whether the Sphere or the
+  -- Piker dies.
   Spec.it s "CR 702.102d a fused cast with a modal half runs the chosen mode and then the right half" $ do
     mountain <- S.printingOf s registry "Mountain"
     plains <- S.printingOf s registry "Plains"
@@ -291,27 +264,16 @@ wearTearSpec s registry = Spec.describe s "WearTear" $ do
     Spec.assertEqWith s "and the right half destroys the Prison either way" (fmap (S.countOnBattlefieldByName prisonName S.alice . castWith) [0, 1]) [0, 0]
     Spec.assertBool s (Foldable.elem fusedFork namesOffered) "the fused cast is offered beside both halves"
 
--- Synthetic Bounded Blaze {X}{R} // Synthetic Bounded Bounty {X}{W}, both halves
--- Instants with fuse
--- (data/cards/synthetic-bounded-blaze-synthetic-bounded-bounty.json): "X can't be
--- greater than the number of creatures you control. Synthetic Bounded Blaze deals
--- X damage to each opponent." // "X can't be greater than the number of artifacts
--- you control. You gain X life."
+-- Synthetic Bounded Blaze {X}{R} // Synthetic Bounded Bounty {X}{W}, both
+-- halves Instants with fuse: "X can't be greater than the number of creatures
+-- you control. Synthetic Bounded Blaze deals X damage to each opponent." // "X
+-- can't be greater than the number of artifacts you control. You gain X life."
+-- No printing pairs fuse with X (Scryfall, 2026-09-01).
 --
--- SYNTHETIC because no printing pairs fuse with X. Scryfall `keyword:fuse`,
--- 2026-09-01, returns seventeen cards and none of them prints an {X} anywhere;
--- `o:"X can't be greater than"` returns six and none of them is a split card. So
--- CR 709.4c's combined view of two halves that each bound X has no printing, and
--- CR 702.102b's fused split spell is the only cast that could be priced against
--- one.
---
--- The two ceilings count DIFFERENT things, and neither counts a land: the mana is
--- the same on every board below, so nothing here can pass because a cast was
--- unaffordable.
---
--- CR 101.2 is what makes both bind -- each sentence is a "can't" and beats the
--- permission on its own -- so the fused spell's ceiling is the lesser of them,
--- which Parun.Engine.Cost.maximumX takes.
+-- The two ceilings count DIFFERENT things, and neither counts a land: the mana
+-- is the same on every board below, so no cast is refused for want of it. CR
+-- 101.2 makes both bind, so the fused spell's ceiling is the lesser
+-- (Parun.Engine.Cost.maximumX).
 blazeName, bountyName, boundedFusedName :: CardName.CardName
 blazeName = CardName.MkCardName (Text.pack "Synthetic Bounded Blaze")
 bountyName = CardName.MkCardName (Text.pack "Synthetic Bounded Bounty")
@@ -448,27 +410,18 @@ announcedCounts spellId gs = do
     pure c
   Map.elems counts
 
--- Sen Triplets {2}{W}{U}{B} Legendary Artifact Creature -- Human Wizard 3/3 (ARB
--- 109): "At the beginning of your upkeep, choose target opponent. This turn, that
--- player can't cast spells or activate abilities and plays with their hand
--- revealed. You may play lands and cast spells from that player's hand this
--- turn."
---
--- The LAST sentence is the only thing in the pool that lets one player cast a
--- card out of another's hand, and it is what moved CR 601.3's owner test off
--- Parun.Engine.Cast.zoneCandidates and into the permission: that list now offers
--- every player's hand, and PlayerEffect.CastFrom's zone reference is what says
--- whose. See #2169.
+-- Sen Triplets: "At the beginning of your upkeep, choose target opponent. This
+-- turn, that player can't cast spells or activate abilities and plays with
+-- their hand revealed. You may play lands and cast spells from that player's
+-- hand this turn."
 --
 -- The third clause, "plays with their hand revealed", is proven by
 -- data/scenarios/visibility/cr-400-2-standing-grant-sen-triplets-reveals-the-target-s-hand-this-turn.json.
 --
--- Think Twice {1}{U} Instant is the spell each seat holds, and an INSTANT so no
--- seat's cast turns on whose turn it is: the trigger resolves in alice's upkeep,
--- where CR 307.1 would refuse a sorcery under any implementation. SIX Islands per
--- seat, alice's opponents included, so no refusal below is for want of mana.
--- THREE seats, so "target opponent" is a real choice and carol is the seat the
--- grant does not name.
+-- Each seat holds Think Twice {1}{U}, an INSTANT because the trigger resolves
+-- in alice's upkeep, where CR 307.1 would refuse a sorcery under any
+-- implementation. SIX Islands per seat, so no refusal below is for want of
+-- mana. THREE seats, so carol is an opponent the grant does not name.
 senTripletsBoard ::
   Printing.Printing ->
   Printing.Printing ->

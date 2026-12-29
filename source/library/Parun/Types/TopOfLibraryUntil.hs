@@ -9,28 +9,15 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SideDeck as SideDeck
 
 -- | The top of a library (CR 401.2, CR 121.1) walked down to and INCLUDING the
--- card whose match ENDS the walk, named by whose library, by what a match is,
--- by what each match adds to the tally, and by the tally that ends it: Treasure
--- Hunt's "reveal cards from the top of your library until you reveal a nonland
--- card" is one match weighing 1, Open the Way's "until you reveal X land cards"
--- is X of them, and Improvisation Capstone's "until you exile cards with total
--- mana value 4 or greater" is every card weighing its mana value (CR 202.3)
--- until the sum reaches 4.
+-- card whose match ENDS the walk. `filter` is what a match is, each match adds
+-- its weight to a tally, and `count` ends it: Treasure Hunt's "until you reveal
+-- a nonland card" is one match weighing 1, and Improvisation Capstone's "until
+-- you exile cards with total mana value 4 or greater" is every card weighing
+-- its mana value (CR 202.3).
 --
--- Parun.Types.TopOfLibrary carries the same `player` and `count` and no Filter,
--- and that Filter is the difference that matters: both name a prefix of
--- the pile from its head, one measured in CARDS and one in MATCHES (and, given a
--- cap, in cards too, whichever ends first). The Filter is
--- matched against each card's own projection as the walk reaches it (CR 608.2c),
--- so a library holding fewer matches than the count gives up all of it (CR
--- 609.3).
---
--- The count is a Quantity for TopOfLibrary's reason: Open the Way's is CR
--- 601.2b's announced X, read when the effect executes (CR 608.2h), and an
--- unevaluable or negative one is clamped to zero there.
---
--- The fields are named rather than positional, the shape every other
--- Parun.Types.ObjectRef payload record takes.
+-- The Filter is matched against each card's own projection as the walk reaches
+-- it (CR 608.2c), so a library holding fewer matches than the count gives up
+-- all of it (CR 609.3). An unevaluable or negative count is clamped to zero.
 data TopOfLibraryUntil = MkTopOfLibraryUntil
   { player :: PlayerRef.PlayerRef,
     filter :: Filter.Filter Keyword.Keyword,

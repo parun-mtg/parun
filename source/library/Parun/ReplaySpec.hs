@@ -2475,16 +2475,11 @@ concedeAnswer p = case p of
   Prompt.Concede _ -> Concession.Concedes
   _ -> S.identityAnswer p
 
--- Parun.Cards.redDeck's seven printings at a quarter of the size, mirrored: four
--- Mountains, two each of Goblin Piker and Bird Maiden, one of each other spell.
--- A play-lands-only game of it decks out (CR 704.5b) in a dozen turns rather
--- than a hundred, and every case below records one such game and replays it,
--- which is what keeps them clear of CI's per-case budget: the 60-card mirror
--- ran them at 6-13s against 15s, see #2947. What the cases claim is about the
--- round trip, not the game's length, and the transcript still carries CR
--- 103.3's shuffles, CR 103.5's mulligan decisions, CR 117's action choices and
--- CR 514.1's cleanup discards -- the spell count is what keeps a hand over
--- seven, so trimming it below the land count loses the discards.
+-- Parun.Cards.redDeck at a quarter of the size, mirrored. A play-lands-only
+-- game of it decks out (CR 704.5b) in a dozen turns rather than a hundred,
+-- which keeps the cases below clear of CI's per-case budget (see #2947). The
+-- spell count keeps a hand over seven: trimming it below the land count loses
+-- CR 514.1's cleanup discards from the transcript.
 shortRed :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 shortRed s registry = do
   let fetch :: String -> m Printing.Printing
@@ -2532,14 +2527,11 @@ replaySpec s registry =
           ((_, replayed), desync) = Replay.replay gfLog start game
       Spec.assertEqWith s "goldfish" replayed gf
       Spec.assertEqWith s "no desync" desync Nothing
-    -- #144. Parun.Engine.Replay.defaultAnswer is deliberately total, so a transcript
-    -- that has drifted out of step with the prompts the engine actually asks
-    -- does not crash -- it silently answers everything from the fallback and
-    -- plays out a DIFFERENT game. For Prompt.Concede that fallback is
-    -- Concession.Continues, so a dropped concession changes who WINS (CR
-    -- 104.2a), not merely how a choice was filled. These pin the report that
-    -- makes that visible: replay names the first prompt the transcript failed
-    -- to answer, and nothing after it can be trusted.
+    -- #144. Parun.Engine.Replay.defaultAnswer is deliberately total, so a
+    -- transcript out of step with the engine's prompts does not crash -- it
+    -- silently plays out a DIFFERENT game, and a dropped concession changes who
+    -- WINS (CR 104.2a). These pin the report that makes that visible: replay
+    -- names the first prompt the transcript failed to answer.
     Spec.it s "a truncated transcript reports where it ran out" $ do
       (start, game, _, transcript) <- recordedGame s registry
       let (_, desync) = Replay.replay (foldMap fst (List.unsnoc transcript)) start game

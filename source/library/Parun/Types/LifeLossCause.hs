@@ -2,28 +2,12 @@
 
 module Parun.Types.LifeLossCause where
 
--- | CR 120.4c / 119.3: how a life loss came about -- the one grain a replacement
--- effect that watches a life total narrows by.
---
--- It matters because the printed clauses split on it. Worship's is "DAMAGE that
--- would reduce your life total to less than 1", and its own ruling says the
--- other half out loud: "Worship does not prevent loss of life, so loss of life
--- bypasses Worship". CR 120.4c is where the damage half happens -- damage that
--- has been dealt is "processed into its results, as modified by replacement
--- effects that interact with those results (such as life loss or counters)" --
--- and CR 119.3 is where the other half does.
+-- | CR 120.4c / 119.3: how a life loss came about, the one grain a replacement
+-- effect that watches a life total narrows by: Worship's "DAMAGE that would
+-- reduce your life total" lets other loss of life through (its ruling).
 --
 -- Carried on Parun.Types.ProposedEvent's WouldLoseLife rather than derived from
--- it, for the reason Parun.Types.CounterCause gives one event class over: nothing
--- about a proposed loss says where it came from, the player and the amount being
--- identical either way. Only the caller knows.
---
--- Read by Parun.Engine.Replacement.applies, by
--- Parun.Engine.PlayerEffect.prohibitsLosingLife, and off the GameEvent.LifeLost it
--- stamps (Parun.Types.LifeChange's cause) by Parun.Engine.Event.Match's
--- LifeChanges arm, for Font of Agonies' "whenever you pay life". WRITTEN by
--- whichever caller reaches Parun.Engine.Event.Core.resolveLifeLoss, and for the effect
--- road by Parun.Types.LifeLoss' own field.
+-- it: nothing about a proposed loss says where it came from.
 data LifeLossCause
   = -- | CR 120.3a: the life a damage event causes its player to lose, proposed by
     -- Parun.Engine.Damage.applyDamage at CR 120.4c's result-processing step. The
@@ -36,25 +20,14 @@ data LifeLossCause
     -- rule 119.5 spelling that as the player losing "the necessary amount of
     -- life".
     ByEffect
-  | -- | CR 119.4: the life a PAYMENT costs its payer -- Parun.Engine.Event.Core.payLife,
-    -- reached from a cost component, from CR 107.4f's Phyrexian symbol and from
-    -- CR 614.1c's pay-or-enter-tapped rewrite.
-    --
-    -- Its own arm rather than ByEffect's, because rule 119.4 arrives at the loss
-    -- by a different road than rule 119.3 does -- a cost the player chooses to
-    -- pay, not an effect instructing them -- and a printed clause narrows by
-    -- exactly that grain: Ashiok, Wicked Manipulator says "if you would pay life",
-    -- where Zof Consumption's loss is an effect's. That card is the producer, and
-    -- Parun.ReplacementSpec's Ashiok group is what proves the grain: a payment is
-    -- replaced where damage on the same board is not.
+  | -- | CR 119.4: the life a PAYMENT costs its payer
+    -- (Parun.Engine.Event.Core.payLife). Apart from ByEffect because a
+    -- printed clause narrows by that grain: Ashiok, Wicked Manipulator's "if
+    -- you would pay life", which Parun.ReplacementSpec's Ashiok group proves.
     ByPayment
   | -- | CR 729.1a: the life rule 729.1's inherent triggered ability costs a
-    -- player, which is the whole of what a card means by "from radiation" --
-    -- Parun.Engine.Rad.ability, carried on the Parun.Types.LifeLoss it builds.
-    --
-    -- Its own arm rather than ByEffect's, because rule 729.1a says a printed
-    -- clause narrows by exactly this grain: Strong, the Brutish Thespian gains
-    -- life rather than losing it to radiation, where an ordinary effect's loss
-    -- still takes life. Parun.RadSpec's Strong group is what proves it.
+    -- player, "from radiation" (Parun.Engine.Rad.ability). Apart from
+    -- ByEffect because a printed clause narrows by that grain, which
+    -- Parun.RadSpec's Strong group proves.
     ByRadiation
   deriving (Bounded, Enum, Eq, Ord, Show)

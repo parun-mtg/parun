@@ -11,18 +11,12 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.MovedKinds as MovedKinds
 
 -- | The tag that picks an arm is written by Parun.Codec.MoveCounters' `kinds`
--- field, which defaults to a chosen kind and a count of one -- what "move a
--- counter" means -- so data/cards/agents-toolkit.json writes no key at all.
+-- field, which defaults to a chosen kind and a count of one.
 --
--- The named arm's payload is Parun.Codec.EntryRiders' `counter` and not a second
--- codec for the same pair: Parun.JsonSchema.Define keys a definition by the
--- type's Typeable name, so two codecs for one type quietly share one name and
--- the loser's wire spelling stops matching the schema the corpus is checked
--- against.
---
--- The whole-tally and any-number-of-a-kind arms share that same CounterKind
--- codec: a kind is a kind however the sentence settles its count, and a second
--- codec for the type would collide with this one in the schema's definitions.
+-- The CounterKind codecs are shared and not written again:
+-- Parun.JsonSchema.Define keys a definition by the type's Typeable name, so
+-- two codecs for one type quietly share one name and the loser's wire spelling
+-- stops matching the schema the corpus is checked against.
 codec :: Codec.Codec MovedKinds.MovedKinds
 codec =
   Arm.tagged

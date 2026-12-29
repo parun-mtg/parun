@@ -9,63 +9,46 @@ import qualified Parun.Types.ChoosePawprints as ChoosePawprints
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 700.2: the instruction preceding the bulleted list ("Choose one --"),
--- carrying both halves of CR 700.2d. That rule states a default and an exception:
--- "If a player is allowed to choose more than one mode for a modal spell or
--- ability, that player normally can't choose the same mode more than once.
--- However, some modal spells include the instruction 'You may choose the same
--- mode more than once.'" The first two constructors are those two sentences --
--- 'ChooseExactly' is the default, 'ChooseExactlyWithRepeats' the printed
--- exception (Mystic Confluence, Fiery Confluence). Both carry n = how many
--- modes are chosen, with
--- n = 1 for a charm AND for every non-modal card (one mode, forced). The
--- exception's n is a number computed as the modes are chosen ("Choose X.",
--- Doomsday Confluence), settled to a literal where 'ChooseUpTo' is settled and
--- until then read as fixing no size.
+-- carrying both halves of CR 700.2d: the WithRepeats arms are its printed
+-- exception, "You may choose the same mode more than once".
 --
--- 'ChooseBetween' is the third printed shape: an instruction naming a RANGE
--- rather than a number, `least` then `most`, both inclusive. "Choose one or
--- both --" over two modes (Vandalize) is 1 to 2, and CR 702.120a's escalate
--- ("Choose one or more --") is 1 to the printed mode count.
--- 'ChooseBetweenWithRepeats' is the same range under CR 700.2d's exception
--- (Moment of Reckoning's "Choose up to four. You may choose the same mode more
--- than once.").
+-- 'ChooseExactly' is n modes, n = 1 for a charm AND for every non-modal card.
+-- 'ChooseExactlyWithRepeats' takes a number computed as the modes are chosen
+-- (Doomsday Confluence's "Choose X."), settled to a literal where 'ChooseUpTo'
+-- is and until then read as fixing no size.
 --
--- 'ChooseInstead' is the next: one instruction replaced by another while a
--- condition holds (CR 700.2; Parun.Types.ChooseInstead). Parun.Engine.Modal reads
--- it as either instruction until something settles the condition, which
--- Parun.Engine.Cast does once the costs are announced (CR 601.4),
--- Parun.Engine.Activate once an activation's are (CR 602.2b), and
--- Parun.Engine.Engine as a triggered ability is put on the stack (CR 603.3c).
+-- 'ChooseBetween' names a RANGE, `least` then `most`, both inclusive: "Choose
+-- one or both --", or CR 702.120a's escalate up to the printed mode count.
 --
--- 'ChooseUpTo' is next: zero through a number computed as the modes are
--- chosen ("choose up to X --", The Ruinous Wrecking Crew), settled to a
--- 'ChooseBetween' where 'ChooseInstead' is. Until then Parun.Engine.Modal reads it
--- as having no ceiling of its own.
+-- 'ChooseInstead' is one instruction replaced by another while a condition
+-- holds (Parun.Types.ChooseInstead). Parun.Engine.Modal reads it as either
+-- until something settles the condition: a cast's or an activation's announced
+-- costs (CR 601.4, 602.2b), or a triggered ability being put on the stack (CR
+-- 603.3c).
 --
--- 'ChooseOptionally' is next: "you may choose two", either no mode at all or a
--- selection the wrapped instruction allows, never anything between (Shadrix
--- Silverquill's ruling: zero or two, never one). A wrapper rather than a range,
--- which would admit the sizes between.
+-- 'ChooseUpTo' is zero through a number computed as the modes are chosen (The
+-- Ruinous Wrecking Crew), settled to a 'ChooseBetween' where 'ChooseInstead'
+-- is. Until then it has no ceiling of its own.
 --
--- 'ChooseExactlyAtRandom' is next: "choose one at random" (Typhoid Mary,
--- Fractured), 'ChooseExactly' with the modes drawn from the legal ones rather
--- than asked for, when they would be chosen (CR 700.2b). Not implemented: on a
--- spell, whose caster would be asked (#14011). Parun.AbilitySlotLintSpec's "no
--- spell or activated ability picks its modes at random" keeps it off both.
+-- 'ChooseOptionally' is "you may choose two": no mode at all or a selection the
+-- wrapped instruction allows, never anything between (Shadrix Silverquill's
+-- ruling), which a range would admit.
 --
--- 'ChoosePawprintsWithRepeats' is the last: CR 700.2i bounds a WEIGHTED total
--- rather than a number of modes (Parun.Types.ChoosePawprints), under CR
--- 700.2d's exception, which every pawprint printing carries.
+-- 'ChooseExactlyAtRandom' is "choose one at random", drawn from the legal modes
+-- when they would be chosen (CR 700.2b). Not implemented: on a spell, whose
+-- caster would be asked (#14011). Parun.AbilitySlotLintSpec's "no spell or
+-- activated ability picks its modes at random" keeps it off both.
 --
--- `least <= most` is an invariant nothing here maintains: a selection is card
--- DATA, so Parun.Codec.ChooseBetween rejects a range that breaks it. Not a safety
--- property -- an impossible range makes the spell uncastable rather than making
--- anything crash.
+-- 'ChoosePawprintsWithRepeats' bounds a WEIGHTED total rather than a number of
+-- modes (CR 700.2i, Parun.Types.ChoosePawprints).
 --
--- CR 702.42a's entwine is NOT one of these, and the distinction is the point:
--- this type is what the card PRINTS, while entwine is a decision made as one
--- particular cast is announced. Parun.Engine.Cast substitutes Modal.modeCount for
--- that cast alone; nothing rewrites the card.
+-- `least <= most` is an invariant nothing here maintains:
+-- Parun.Codec.ChooseBetween rejects a range that breaks it, and an impossible
+-- one makes the spell uncastable.
+--
+-- CR 702.42a's entwine is NOT one of these: this type is what the card PRINTS,
+-- and Parun.Engine.Cast substitutes Modal.modeCount for the one cast that
+-- entwines.
 data ModeSelection
   = ChooseExactly Natural.Natural
   | ChooseExactlyWithRepeats Quantity.Quantity

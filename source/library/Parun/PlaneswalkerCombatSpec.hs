@@ -52,18 +52,11 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 putOntoBattlefieldAttackingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 putOntoBattlefieldAttackingSpec s registry = Spec.describe s "PutOntoBattlefieldAttacking" $ do
   Spec.it s "CR 508.3a the tokens are attacking, and the attack trigger fired only for the Garrison" $ do
-    -- THE discriminating case, and the one a naive implementation gets
-    -- wrong: CR 508.3a's "such abilities won't trigger if a creature is put
-    -- onto the battlefield attacking", and CR 508.4's "such creatures are
-    -- 'attacking' but ... they never 'attacked'". An engine that put the
-    -- tokens into combat by routing them through the declaration would
-    -- record them here, and every "whenever a creature attacks" ability
-    -- would then fire for the tokens as well.
-    --
-    -- Two Garrisons, so the assertion is a LIST and not a singleton: a
-    -- declaration really does record one entry per creature, which is what
-    -- makes the tokens' absence a fact about the tokens rather than about
-    -- the shape of the log.
+    -- CR 508.3a / CR 508.4: tokens put onto the battlefield attacking never
+    -- "attacked", so routing them through the declaration would record them
+    -- here and fire every "whenever a creature attacks" ability. Two
+    -- Garrisons, so the assertion is a LIST: a declaration does record one
+    -- entry per creature.
     garrison <- S.printingOf s registry "Hanweir Garrison"
     let (gs, mine, _) = S.combatBoardOf [garrison, garrison] []
         atBlockers = S.runToStep (Phase.Combat CombatStep.DeclareBlockers) S.aggressiveAnswer gs
@@ -74,17 +67,10 @@ putOntoBattlefieldAttackingSpec s registry = Spec.describe s "PutOntoBattlefield
     Spec.assertEqWith s "but only the two Garrisons were DECLARED" (S.attackerDeclarationsOf atBlockers) mine
     Foldable.traverse_ (\oid -> Spec.assertBool s (Foldable.notElem oid (S.attackerDeclarationsOf atBlockers)) "no token was declared") tokens
 
--- CR 306.6 / CR 508.1b: attacking a planeswalker, through Jace Beleren.
---
--- Jace Beleren is the whole board on bob's side: {1}{U}{U} Legendary
--- Planeswalker -- Jace, with printed loyalty 3, which is what makes every
--- assertion here arithmetic rather than a threshold nobody can miss -- a 2/1
--- Goblin Piker takes two of the three (CR 306.8), and two of them take all three
--- and reach CR 704.5i.
---
--- PlaneswalkerSpec covers the card itself, including CR 306.5b's entry
--- replacement; the counters here are placed as a state fixture, because a
--- combat board cannot reach the sorcery-speed cast that would place them.
+-- CR 306.6 / CR 508.1b: attacking a planeswalker, through Jace Beleren alone
+-- on bob's side. Printed loyalty 3: one 2/1 Goblin Piker takes two of it (CR
+-- 306.8), and two of them take all three and reach CR 704.5i. The counters
+-- are a state fixture; PlaneswalkerSpec covers CR 306.5b's entry replacement.
 jaceBoard :: Printing.Printing -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], ObjectId.ObjectId)
 jaceBoard jace mine =
   let (gs, ours, theirs) = S.combatBoardOf mine [jace]
@@ -152,13 +138,11 @@ runCombatLogging answer gs0 =
    in State.runState (go 24 gs0) []
 
 -- Record every CR 702.19b/702.19c threshold map the engine offers, answering
--- with one pinned division PER ASSIGNING CREATURE, which is what a board with
--- two of them needs: a division picked by searching the offer for a
--- legal one would find another after the engine's check moved, and the case would
--- stay green while proving nothing. An unlisted creature is answered with the
--- empty division, which never totals its power and so assigns nothing.
--- `recorded` picks what is logged of each offer's thresholds and paid map:
--- `const` for the thresholds.
+-- with one pinned division PER ASSIGNING CREATURE. Pinned, not searched: a
+-- search of the offer would find another legal division after the engine's
+-- check moved, and stay green. An unlisted creature gets the empty division,
+-- which never totals its power and so assigns nothing. `recorded` picks what
+-- is logged of each offer's thresholds and paid map.
 pinnedAssignments ::
   (Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural -> Map.Map Recipient.Recipient Natural.Natural) ->
   (forall a. Prompt.Prompt a -> a) ->
@@ -172,25 +156,15 @@ pinnedAssignments recorded base answers p = case p of
   _ -> pure (base p)
 
 -- CR 702.19c / CR 702.19e / CR 702.19f: trample over planeswalkers, through
--- Thrasta, Tempest's Roar -- the only card that prints it.
+-- Thrasta, Tempest's Roar. A 7/7 into a 3-loyalty Jace Beleren, so power,
+-- loyalty and the 4 that spills past are distinct.
 --
--- A 7/7 into a 3-loyalty Jace Beleren, so the three numbers the rule turns on --
--- power, loyalty, and the 4 that spills past it -- are all distinct and no two
--- readings of CR 702.19c land on the same board.
+-- "That planeswalker's controller" and "the defending player" are one seat
+-- until the last case, the three-seat board CR 802.2a is read on.
 --
--- "That planeswalker's controller" and "the defending player" are one seat on the
--- two-seat boards, which is what keeps the arithmetic above about CR 702.19c and
--- nothing else. The last case is the three-seat board where they come apart, and
--- CR 802.2a is the rule it reads.
---
--- Thrasta's cost reduction is implemented and dormant here: nothing is cast on
--- these boards, so CR 601.2f is never reached. Parun.CostSpec is where it is
--- proved.
---
--- Its hexproof clause is dormant for a different reason:
--- S.combatBoardOf puts Thrasta onto the battlefield without a zone change, so
--- Quantity.EnteredThisTurn reads 0 and the CR 604.2 gate is shut. Parun.ConditionSpec
--- is where the clause is proved.
+-- Thrasta's cost reduction (Parun.CostSpec) and hexproof clause
+-- (Parun.ConditionSpec) are dormant: nothing is cast, and S.combatBoardOf makes
+-- no zone change, so Quantity.EnteredThisTurn reads 0.
 trampleOverPlaneswalkersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalkers" $ do
   -- Replay.defaultAnswer with no blocker offered: all 7 onto Jace, the first
@@ -208,12 +182,9 @@ trampleOverPlaneswalkersSpec s registry = Spec.describe s "TrampleOverPlaneswalk
     Spec.assertBool s (not (Set.member jaceId (GameState.battlefield after))) "Jace took the default's 7 and is buried"
     Spec.assertEqWith s "and bob took none of it" (S.lifeOf S.bob after) (Just 20)
 
--- CR 702.19b's last sentence, the twin of CR 702.19c's above: "when checking for
--- assigned lethal damage, take into account damage already marked on the creature
--- and damage from other creatures that's being assigned during the same combat
--- damage step". The second half needs ONE creature blocking TWO attackers, which
--- is Palace Guard's "can block any number of creatures" (CR 509.1a, through
--- Parun.Engine.BlockPermission).
+-- CR 702.19b's last sentence, the twin of CR 702.19c's above. Counting damage
+-- from other creatures needs ONE creature blocking TWO attackers, which is
+-- Palace Guard's "can block any number of creatures" (CR 509.1a).
 --
 -- Two cases, for the rule's two consumers: the CHECK on a division (below) and
 -- the elision that decides whether a division is asked for at all (after it).
@@ -228,22 +199,15 @@ blockingAs blocks p = case p of
 
 sharedBlockerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sharedBlockerSpec s registry = Spec.describe s "SharedBlocker" $ do
-  -- CR 702.2c inside CR 702.19b's last sentence: the OTHER creature's damage is
-  -- deathtouch damage, so it counts toward the shared Guard's bar as LETHAL and
-  -- not as its face value of 1. Typhoid Rats (1/1 deathtouch) and Panglacial Wurm
-  -- (9/5 trample) into the 1/4 Guard: the Rats' 1 is all the bar the Wurm has to
-  -- wait on, so the Wurm's whole 9 may spill past.
+  -- CR 702.2c inside CR 702.19b's last sentence: the OTHER creature's
+  -- deathtouch damage counts toward the shared Guard's bar as LETHAL. Typhoid
+  -- Rats (1/1 deathtouch) and Panglacial Wurm (9/5 trample) into the 1/4
+  -- Guard: the Wurm's whole 9 may spill past.
   --
-  -- The pair is ONE difference -- whether the first attacker has deathtouch --
-  -- with Llanowar Elves as the 1/1 that does not (its mana ability is out of
-  -- reach: an attacking creature is tapped). Same seats, same blocks, the same
-  -- pinned division for the Wurm, and the same offer asserted on both, so what
-  -- moves is the CHECK.
-  --
-  -- The two readings differ by exactly the Guard's remaining toughness: 9 through
-  -- against 6, since without deathtouch the Wurm owes the Guard 4 - 1 = 3 first.
-  -- The third board below spends that 3 to show it, so the negative's 20 is not
-  -- the only thing separating them and no board is a coincidence of the others.
+  -- The pair differs only in whether the first attacker has deathtouch
+  -- (Llanowar Elves is the 1/1 without), with the same pinned division, so what
+  -- moves is the CHECK. Without deathtouch the Wurm owes the Guard 4 - 1 = 3
+  -- first; the third board spends that 3.
   Spec.it s "CR 702.2c another creature's deathtouch damage is lethal on the shared blocker" $ do
     rats <- S.printingOf s registry "Typhoid Rats"
     elves <- S.printingOf s registry "Llanowar Elves"
@@ -319,15 +283,13 @@ aimedAtObject oid p = case p of
     fmap (\(_, candidates) -> Set.filter (\r -> Recipient.objectOf r == Just oid) candidates) sets
   _ -> S.identityAnswer p
 
--- CR 802.2a: alice attacks CAROL's Jace Beleren with a Bog Wraith at three seats,
--- with both opponents defending (CR 802.2, the default option). bob is FIRST in CR
--- 802.4's APNAP order, so an engine folding "a defending player" onto the group's
--- head answers bob where the rule answers carol.
+-- CR 802.2a: alice attacks CAROL's Jace Beleren with a Bog Wraith at three
+-- seats, both opponents defending (CR 802.2). bob is FIRST in CR 802.4's
+-- APNAP order, so folding "a defending player" onto the group's head answers
+-- bob where the rule answers carol.
 --
--- Bog Wraith is "Creature -- Wraith 3/3, Swampwalk" and nothing else, so CR 702.14c
--- is exactly an ability of an attacking creature referring to a defending player
--- and no other text is in play. `bobsLand` and `carolsLand` are the ONE thing the
--- two cases below differ in.
+-- Bog Wraith's only text is Swampwalk (CR 702.14c). `bobsLand` and `carolsLand`
+-- are the ONE thing the two cases below differ in.
 splitDefenderJaceBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -379,16 +341,13 @@ splitDefenderSpec s registry = Spec.describe s "SplitDefendingPlayer" $ do
     -- altogether rather than one that reads the right seat.
     (gs, wraith, blocker, _) <- splitDefenderJaceBoard s registry "Island" "Swamp"
     Spec.assertBool s (not (blocks blocker wraith gs)) "CR 702.14c carol's own Swamp stops her block"
-  -- CR 506.4c's creature at three seats: Jace is buried after the declaration,
-  -- so the Piker "continues to be an attacking creature, although it is not
-  -- attacking any player, planeswalker, or battle. It may be blocked." By whom
-  -- is CR 802.2a -- the controller of the planeswalker it was attacking before
-  -- the removal -- and CR 802.4a then bars everyone else. Before that reading
-  -- the engine offered the creature to EVERY defending player, so bob's block
-  -- here judged legal; an engine offering it to nobody fails carol's.
+  -- CR 506.4c's creature at three seats: Jace is buried after the
+  -- declaration, so the Piker is attacking nothing but may still be blocked.
+  -- By whom is CR 802.2a, the controller of the planeswalker it was
+  -- attacking; CR 802.4a bars everyone else.
   --
-  -- bob's block is judged FIRST: it is the assertion the fold-onto-everyone
-  -- reading fails, and carol's would pass under it.
+  -- bob's block is judged FIRST: it is the assertion that offering the creature
+  -- to every defending player fails, and carol's would pass under it.
   Spec.it s "CR 802.4a once the planeswalker is gone, only ITS controller may block the creature attacking nothing" $ do
     (gs, attacker, bobs, carols, jaceId) <- removedJaceBlockBoard s registry True
     Spec.assertBool s (not (blockOf S.bob bobs attacker gs)) "CR 802.4a: the Piker is attacking neither bob, a planeswalker he controls nor a battle he protects, so his block is illegal"
@@ -401,14 +360,10 @@ splitDefenderSpec s registry = Spec.describe s "SplitDefendingPlayer" $ do
     Spec.assertEqWith s "CR 802.4b: the Piker is on carol's list alone" (fmap (\d -> Combat.attackersOn d gs) [S.bob, S.carol]) [[], [attacker]]
 
 -- CR 506.4c at three seats: alice attacks CAROL's Jace Beleren with a Goblin
--- Piker, both opponents defend (CR 802.2, the default option), and each holds a
--- Goblin Piker to block with. With `bolted`, alice's Lightning Bolt buries Jace
--- after the declaration -- CR 506.4's "leaves the battlefield", by CR 704.5i --
--- so the attacker is attacking nothing. `bolted` is the ONE thing the two cases
--- above differ in.
---
--- Plain Pikers on every side, so no ability of the attacker refers to a
--- defending player and the block is judged on CR 802.4a alone.
+-- Piker, both opponents defend (CR 802.2), and each holds a Goblin Piker to
+-- block with. With `bolted`, alice's Lightning Bolt buries Jace after the
+-- declaration (CR 704.5i), so the attacker is attacking nothing. `bolted` is
+-- the ONE thing the two cases above differ in.
 removedJaceBlockBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -440,21 +395,13 @@ removedJaceBlockBoard s registry bolted = do
       pure (if bolted then burned else declared, attacker, bobs, carols, jaceId)
     _ -> Spec.assertFailure s "fixture should give alice a Piker and a Mountain, bob a Piker, and carol a Jace and a Piker"
 
--- CR 508.4 / CR 508.3a / CR 508.8, through the one card in the pool that puts a
--- creature onto the battlefield attacking WITHOUT anything having been declared.
+-- CR 508.4 / CR 508.3a / CR 508.8, through Meandering Towershell: whenever it
+-- attacks, exile it, and it returns tapped and attacking on its controller's
+-- next turn.
 --
--- Meandering Towershell {3}{G}{G} -- Creature -- Turtle 5/9: "Islandwalk.
--- Whenever this creature attacks, exile it. Return it to the battlefield under
--- your control tapped and attacking at the beginning of the declare attackers
--- step on your next turn."
---
--- Hanweir Garrison, the group above, cannot reach either of the two rules these
--- cases are about. Its tokens arrive only because the Garrison itself was
--- declared, so CR 508.8's second clause is never in question there; and a token
--- can never fire a GARRISON's own attack trigger, so CR 508.3a's "including its
--- own triggered ability" has no falsifier there either. The Towershell is both:
--- it returns on a turn its controller declares nothing, and the ability that
--- must not fire is its own.
+-- It reaches what Hanweir Garrison cannot: it returns on a turn its controller
+-- declares nothing (CR 508.8's second clause), and the attack trigger that must
+-- not fire is its own (CR 508.3a).
 towershellSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 towershellSpec s registry = Spec.describe s "MeanderingTowershell" $ do
   let boardWith theirs = do
@@ -482,15 +429,12 @@ towershellSpec s registry = Spec.describe s "MeanderingTowershell" $ do
     Spec.assertEqWith s "a 5/9 that left combat deals nobody 5" (S.lifeOf S.bob afterDamage) (Just 20)
 
 -- alice at her declare attackers step with one Meandering Towershell and bob
--- defending, both players holding a small library so the draw steps of the turns
--- these tests run through do not empty one (CR 104.3c).
+-- defending, both players holding a small library so the draw steps these
+-- tests run through do not empty one (CR 104.3c).
 --
--- The library cards are Islands, which is deliberate rather than filler: an
--- Island is the only land in the pool the Towershell's own islandwalk (CR
--- 702.14) reads, and a library is not the battlefield, so CR 702.14c's "the
--- defending player controls at least one land with the specified land type"
--- cannot see one there. A case that wants the evasion says so by putting an
--- Island in `theirs`, which is bob's BATTLEFIELD.
+-- The library cards are Islands, which the Towershell's islandwalk (CR 702.14c)
+-- must not read there. A case that wants the evasion puts an Island in
+-- `theirs`, which is bob's BATTLEFIELD.
 towershellBoard :: Printing.Printing -> Printing.Printing -> [Printing.Printing] -> (GameState.GameState, ObjectId.ObjectId)
 towershellBoard towershell island theirs =
   let (base, ours, _) = S.combatBoardOf [towershell] theirs

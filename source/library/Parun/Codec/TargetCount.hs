@@ -8,14 +8,10 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.TargetCount as TargetCount
 
--- | Both invariants Parun.Types.TargetCount states are enforced HERE, this being
--- where a range enters the engine at all: a card whose slot takes no target is
--- not a target slot, and one whose minimum exceeds its maximum names no legal
--- number for CR 601.2c to announce. They read the assembled record rather than
--- either field alone, which is what 'Fields.objectWith' is for.
---
--- Neither can be broken by an absent maximum -- CR 601.2c's "any number" allows
--- every number from `least` up -- so both tests pass an unbounded count.
+-- | Both invariants Parun.Types.TargetCount states are enforced HERE: a card
+-- whose slot takes no target is not a target slot, and one whose minimum
+-- exceeds its maximum names no legal number for CR 601.2c to announce. Both
+-- tests pass an unbounded count (CR 601.2c's "any number").
 isRange :: TargetCount.TargetCount -> Either Text.Text TargetCount.TargetCount
 isRange c
   | TargetCount.most c == Just 0 = Left (Text.pack "TargetCount: most must be at least 1")

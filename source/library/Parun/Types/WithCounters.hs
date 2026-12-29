@@ -7,29 +7,16 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Quantity as Quantity
 
--- | CR 614.1c's as-enters rewrite: which counters the permanent enters with, and
--- how many of each.
+-- | CR 614.1c's as-enters rewrite: which counters the permanent enters with,
+-- and how many of each.
 --
--- A MAP BY KIND, EntryRiders.counters' shape rather than one kind and one count,
--- because a permanent's own text can name several kinds at once -- Agent's
--- Toolkit's "this artifact enters with a +1/+1 counter, a flying counter, a
--- deathtouch counter, and a shield counter on it" (#2314). One row per kind is
--- not the same sentence: each row would be its own candidate in CR 616.1's pool,
--- offering an ordering the card does not have, where CR 614.5 gives a scaling
--- replacement ONE opportunity across the whole entry. Parun.Engine.Event's entry
--- arm therefore places every kind in one application.
---
--- The amount is a Quantity rather than a literal because CR 614.1c admits
--- "enters with a number of +1/+1 counters on it equal to ..." (Undergrowth
--- Scavenger). Parun.Types.PutCounters, the resolution-time mirror of this
--- payload, has always been a Quantity; so is Parun.Types.EntryRiders' count.
+-- A MAP BY KIND, because a permanent's own text can name several kinds at once
+-- (Agent's Toolkit, #2314). One row per kind would make each its own candidate
+-- in CR 616.1's pool, offering an ordering the card does not have, where CR
+-- 614.5 gives a scaling replacement ONE opportunity across the whole entry.
 --
 -- The EMPTY map is representable in the type and unsayable on the wire:
--- Parun.Codec.WithCounters decodes through Common.nonEmptyKeyedList, so a card
--- file placing nothing is a decode failure rather than a row that does nothing.
--- Every engine minting site builds a singleton by construction, but
--- Parun.Engine.Event.Copy.becomeCopyAs's copy of a permanent's counters, which it
--- mints only when that map is nonempty.
+-- Parun.Codec.WithCounters decodes through Common.nonEmptyKeyedList.
 newtype WithCounters = MkWithCounters
   { counters :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Quantity.Quantity
   }

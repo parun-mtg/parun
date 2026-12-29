@@ -12,17 +12,9 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 
--- | An object with named keys, Parun.Codec.CounterRestriction's shape. Untagged
--- for that codec's reason: Parun.Types.ActivationProhibition is a product with
--- no sum for a tag to discriminate.
---
--- "criteria" defaults to every activated ability, as
--- Parun.Codec.PlayerEffect's CantActivateAbilities does, which is what Arrest
--- prints.
---
--- "affected" is REQUIRED and "name" DEFAULTS to Nothing, the asymmetry that
--- codec argues: a missing affected set has no defensible default -- the empty
--- one disarms the prohibition and the full one widens it to the whole board.
+-- | An object with named keys. "criteria" defaults to every activated ability,
+-- which is what Arrest prints. "affected" is REQUIRED: the empty set would
+-- disarm the prohibition and the full one widen it to the whole board.
 codec :: Codec.Codec ActivationProhibition.ActivationProhibition
 codec =
   Fields.object $

@@ -6,14 +6,8 @@
 -- A deck list is a count and a card name per line, optionally naming a printing
 -- by set code and collector number and the choices made for that copy as the
 -- deck was built, with each thing a player brings beside the deck
--- (Parun.Types.Deck's fields) written as a section of its own. Every
--- name, printing and sticker sheet is resolved through a Parun.Registry, which
--- is the only thing that knows what cards and sheets exist; this module decides
--- what a LINE means and never what a name means.
---
--- Here rather than in the test suite or the executable because both of those
--- already build their decks in Haskell and a deck list is what they cannot
--- say. Here rather than in `types` because resolving a name needs a registry.
+-- (Parun.Types.Deck's fields) written as a section of its own. This module
+-- decides what a line means; a Parun.Registry decides what a name means.
 module Parun.DeckList where
 
 import qualified Control.Monad as Monad
@@ -649,27 +643,23 @@ suffix (PrintingIdentity.MkPrintingIdentity set number) = Text.singleton '(' <> 
 
 -- The card a deck list's name means.
 --
--- CR 709.4a gives a split card two names and no combined one, but every deck
--- list writes both joined ("Wax // Wane"). The joined string is not a name a
--- card has, so the registry rightly refuses it (#649); splitting it here is
--- what lets a deck list say what players write without the lookup learning
--- about "//" again. Each half is resolved, and the line names the card found
--- for one of them whose faces carry every half, so a line naming two cards is
--- an error rather than a silent choice of the first. Faces, not lookups, must
--- agree: a prepare spell reprinting a real card leaves that name to the real
--- card (Registry.index), yet "Emeritus of Conflict // Lightning Bolt" is the
--- preparation card (CR 723.2c).
+-- Every deck list writes a split card's two names joined ("Wax // Wane"), which
+-- is not a name a card has (CR 709.4a), so it is split here rather than taught
+-- to the registry (#649). Each half is resolved, and the line names the card
+-- found for one of them whose faces carry every half, so a line naming two
+-- cards is an error rather than a silent choice of the first. Faces, not
+-- lookups, must agree: a prepare spell reprinting a real card leaves that name
+-- to the real card (Registry.index), yet "Emeritus of Conflict // Lightning
+-- Bolt" is the preparation card (CR 723.2c).
 --
--- Splitting on "//" and trimming reconciles the two spellings in the tree at
--- once: the printed, spaced "Wax // Wane" and Parun.Types.CardName.join's
--- unspaced "Wax//Wane", which is what data/comprehensive-rules.txt's own
--- examples use.
+-- Trimming the halves accepts both the printed, spaced "Wax // Wane" and
+-- Parun.Types.CardName.join's unspaced "Wax//Wane".
 --
 -- A name a face prints with "//" in it (SP//dr, Piloted by Peni) is looked up
--- whole when its halves name no one card. The halves go first because a
--- joined name no card has misses the registry's per-name index, and a miss
--- searches the whole pool (Registry.registryOver, Registry.withCharacteristics),
--- reading every card file: seconds in the browser (#12373).
+-- whole when its halves name no one card. The halves go first because a miss
+-- searches the whole pool (Registry.registryOver,
+-- Registry.withCharacteristics), reading every card file: seconds in the
+-- browser (#12373).
 resolve :: (Monad m) => Registry.Registry m -> Natural.Natural -> CardName.CardName -> m (Either InvalidCorpus.InvalidCorpus (Either Problem Card.Card))
 resolve registry number name =
   let halves = halvesOf name
@@ -699,15 +689,14 @@ halvesOf name =
         Nothing -> NonEmpty.singleton name
         Just halves -> fmap CardName.MkCardName halves
 
--- | A deck as a deck list, headed by the format it is for if any, each
--- printing but the one its bare name brings named by its set code and
--- collector number (`suffixFor`) and followed by the choices made for it,
--- which `parse` reads back through the same registry.
--- A companion is written in the sideboard it is brought in.
+-- | A deck as a deck list, headed by the format it is for if any, each printing
+-- but the one its bare name brings named by its set code and collector number
+-- (`suffixFor`) and followed by the choices made for it, which `parse` reads
+-- back through the same registry. A companion is written in the sideboard it
+-- is brought in.
 --
--- Sorted by the line written, so the text is a fact about the deck rather than
--- about the order a Map enumerates its structural keys in. Sticker sheets are
--- the exception, written in their order (`assemble`), and so are a name's
+-- Sorted by the line written, not by the Map's structural keys. Sticker sheets
+-- are the exception, written in their order (`assemble`), and so are a name's
 -- draft notes, one line per note (`noteOf`).
 render :: Registry.Registry m -> Maybe Text.Text -> Deck.Deck -> Text.Text
 render registry header listed =
@@ -745,12 +734,10 @@ render registry header listed =
    in Text.unlines body
 
 -- A card's name as a deck list writes it: the names of the faces it shows off
--- the stack (Parun.Engine.Card.combinedFaces), joined by a SPACED "//", which is
--- how every printing and every export spells a split card's name (#679).
--- Parun.Types.CardName.join writes the same names unspaced, which is
--- data/comprehensive-rules.txt's spelling; `halvesOf` accepts either. Every
--- other layout shows one face (CR 710.2, 712.6a, 713.1b, 716.4, 721.4, 723.4),
--- so its inset or back face's name, which another card may share, is not
--- written.
+-- the stack (Parun.Engine.Card.combinedFaces), joined by a spaced "//", which
+-- is how every printing and every export spells a split card's name (#679);
+-- `halvesOf` accepts the unspaced spelling too. Every other layout shows one
+-- face (CR 710.2, 712.6a, 713.1b, 716.4, 721.4, 723.4), so its inset or back
+-- face's name, which another card may share, is not written.
 written :: Card.Card -> Text.Text
 written = Text.intercalate (Text.pack " // ") . NonEmpty.toList . fmap (CardName.unwrap . Face.name) . EngineCard.combinedFaces

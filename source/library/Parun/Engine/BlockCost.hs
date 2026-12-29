@@ -1,22 +1,11 @@
 {-# LANGUAGE Safe #-}
 
--- CR 509.1b / 509.1d / 613.11: the continuous effects that make BLOCKING COST
--- something. One of the modules on the axis CR 613.11 reaches past the layer
--- system (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,
--- Parun.Engine.AttackRequirement, Parun.Engine.CombatRestriction and
--- Parun.Engine.AttackCost). None is a layer, and no layer of
--- Parun.Engine.Projection rewrites them.
+-- CR 509.1b / 509.1d / 613.11: the continuous effects that make blocking cost
+-- something, past the layer system. The only reader of Parun.Types.BlockCost.
 --
--- Parun.Engine.AttackCost's twin: an attack is announced against something (CR
--- 508.1b) and a cost to attack may be judged against it, while CR 509.1d totals a
--- cost to block over the chosen CREATURES. What a creature blocks decides only
--- WHETHER a cost with an attacker filter is owed (Hipparion), never how often.
---
--- The only reader of Parun.Types.BlockCost. Parun.Engine.Combat asks for COSTS and
--- never learns which card wrote one -- each cost is tagged with the PERMANENT it
--- is printed on, or the object whose resolution installed it (costsOn below),
--- which is an id and not an identity: Combat pays what the tag names and never
--- reads its text.
+-- Unlike a cost to attack (CR 508.1b), CR 509.1d totals over the chosen
+-- creatures: what a creature blocks decides only whether a cost with an
+-- attacker filter is owed (Hipparion), never how often.
 module Parun.Engine.BlockCost where
 
 import qualified Data.Foldable as Foldable
@@ -43,24 +32,19 @@ import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
--- CR 509.1d read for ONE creature chosen to block `blocked`: what must its
--- controller pay for it to block? One entry per printed cost in force, unpooled,
--- because CR 509.1d is what totals them.
+-- CR 509.1d read for one creature chosen to block `blocked`: what must its
+-- controller pay for it to block? One entry per printed cost in force,
+-- unpooled, because CR 509.1d is what totals them.
 --
--- A cost carrying an attacker filter is owed when ANY of `blocked` matches it,
--- read in the blocker's context as CombatRestriction.cantBlockCreatures reads its
--- own pairwise filter (CR 509.1b). A creature blocking two attackers under a
--- Palace Guard still owes each share ONCE, which is CR 509.1d totalling over the
--- chosen creatures.
+-- A cost carrying an attacker filter is owed when any of `blocked` matches it,
+-- read in the blocker's context (CR 509.1b). A creature blocking two attackers
+-- still owes each share once.
 --
--- Each share is TAGGED with the permanent that printed it, AttackCost.costsOn's
--- pairing and its reason: CR 509.1d adds several printed costs into one total, so
--- the total is on no object, while each PART is on the permanent whose text
--- states it.
+-- Each share is tagged with the permanent that printed it: the total is on no
+-- object, while each part is on the permanent whose text states it.
 --
--- Empty for the board almost every game is played on: the battlefield walk stops
--- at `Face.blockCosts face` for every permanent that prints none, so no projection
--- is forced (#200).
+-- The battlefield walk stops at `Face.blockCosts face` for every permanent that
+-- prints none, so no projection is forced on most boards.
 costsOn :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 costsOn blocker blocked gs =
   let -- Hoisted out of the walk as AttackCost.costsOn hoists them, and both
@@ -95,20 +79,18 @@ costsOn blocker blocked gs =
               let changes = Projection.readerTextChanges source gs
                in Foldable.concatMap (fromCost source) (if Foldable.null changes then costs else fmap (Projection.rewriteBlockCost changes) costs)
             else []
-      -- CR 509.1d reads the share LIVE, here, from the board the caller handed
-      -- this function; the lock-in belongs to Parun.Engine.Combat.declareBlockers,
-      -- which binds totalCost's answer once. CR 109.5's "you" for the count is the
-      -- taxing permanent's controller, and the source is the permanent itself so
-      -- that a Filter.IsSource written inside the count names it.
+      -- CR 509.1d reads the share live, here; the lock-in belongs to
+      -- Parun.Engine.Combat.declareBlockers. CR 109.5's "you" for the count is
+      -- the taxing permanent's controller, and the source is the permanent
+      -- itself, so that a Filter.IsSource written inside the count names it.
       --
       -- An unanswerable count contributes no symbols rather than blocking the
-      -- block -- the honest reading, since a Quantity that cannot say how many has
-      -- not said "many".
+      -- block.
       --
-      -- Unprinted: a share counting the blocker's own counters, which would bind
-      -- the blocker as AttackCost.costsOn binds the attacker; Parun.EffectLintSpec's
-      -- "a combat cost's counted share aims only at the slot its frame binds"
-      -- keeps it out of card data.
+      -- Unprinted: a share counting the blocker's own counters, which would
+      -- bind the blocker as AttackCost.costsOn binds the attacker;
+      -- Parun.EffectLintSpec's "a combat cost's counted share aims only at the
+      -- slot its frame binds" keeps it out of card data.
       shareOf you source bc = case BlockCost.perBlocker bc of
         PerCreature.Fixed cost -> [cost]
         PerCreature.Counted quantity ->
@@ -162,21 +144,17 @@ costsOn blocker blocked gs =
         <> fromRows
 
 -- CR 509.1d: every printed cost in force on every creature this declaration
--- chooses as a blocker, determined together. Charged once per CREATURE and not
--- once per pair, which is the rule's own unit -- a blocker assigned to two
--- attackers pays its share once.
+-- chooses as a blocker. Charged once per creature and not once per pair.
 --
--- A LIST and not one added-up cost, AttackCost.totalCost's shape and its reason:
--- the adding is Parun.Engine.Cost.payToll's, which pools the mana so CR 509.1e
--- opens ONE window and pays each non-mana half against its own tag.
+-- A list and not one added-up cost: Parun.Engine.Cost.payToll pools the mana so
+-- CR 509.1e opens one window and pays each non-mana half against its own tag.
 --
--- An entry naming NO attacker is not a chosen creature: CR 509.1a chooses a
--- creature by choosing something for it to block, and Parun.Engine.Combat's
--- declaration map can carry an empty set.
+-- An entry naming no attacker is not a chosen creature (CR 509.1a), and
+-- Parun.Engine.Combat's declaration map can carry an empty set.
 --
--- CR 509.1d then locks the total in, which is the CALLER's to honour and cannot be
--- honoured here: this is a pure function of a game state.
--- Combat.declareBlockers calls it once, binds the result, and pays THAT.
+-- CR 509.1d's lock-in is the caller's to honour, this being a pure function of
+-- a game state: Combat.declareBlockers calls it once, binds the result, and
+-- pays that.
 totalCost :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 totalCost declaration gs =
   Foldable.concatMap (\(blocker, blocked) -> costsOn blocker blocked gs) (Map.toList (Map.filter (not . Set.null) declaration))

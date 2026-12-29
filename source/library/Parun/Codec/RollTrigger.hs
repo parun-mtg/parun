@@ -17,9 +17,7 @@ import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.RolledNumber as RolledNumber.Type
 
 -- | A bare object keyed by the record's field names. The comparison defaults to
--- exactly, the reading of a bare number ("a 6"), the kind to any roll, the
--- reading of a bare "whenever you roll", and the reading to the result, since
--- only a natural result says so ("a natural 20").
+-- exactly ("a 6"), the kind to any roll, and the reading to the result.
 --
 -- Unprinted: a natural result read off a roll to visit, and a die's highest
 -- number compared other than exactly with the natural result. Each is refused,

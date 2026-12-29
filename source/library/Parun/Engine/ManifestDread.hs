@@ -1,19 +1,11 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.62, manifest dread: "Look at the top two cards of your library.
--- Manifest one of them, then put the cards you looked at that were not
--- manifested this way into your graveyard", and the whole of the keyword
--- action.
+-- | CR 701.62, manifest dread. A keyword action's procedure is rulebook, so it
+-- lives here.
 --
--- Parun.Engine.Cloak's sibling, on the same ground: rule 701 is a keyword-action
--- rule, so the procedure lives in the engine, and Parun.Engine.Resolve.Effect's
--- Effect.ManifestDread arm calls in without saying which effect it is.
---
--- An opcode rather than three instructions because CR 701.62b's trigger watches
--- the PROCESS: it fires once, after the whole of it, even when some or all of it
--- was impossible -- which no reader of the moves inside it can see -- and
--- Paranormal Analyst's "a card you put into your graveyard this way" reads that
--- same process back.
+-- One opcode rather than three instructions because CR 701.62b's trigger
+-- watches the PROCESS: it fires once, after the whole of it, even when some or
+-- all of it was impossible, which no reader of the moves inside it can see.
 module Parun.Engine.ManifestDread where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -61,26 +53,23 @@ riders =
 -- | CR 701.62a performed by this player on their own library, on behalf of the
 -- object `source`.
 --
--- Which card is manifested is the player's choice (CR 608.2d), asked as
--- Prompt.ChooseCardFromAmong through Game.chooseAmong; one card is no choice
--- (the Paranormal Analyst ruling: a one-card library manifests that card) and
--- none is nothing to do. Both cards are looked at first (CR 701.20e), so the
--- choice is made among cards already seen.
+-- Which card is manifested is the player's choice (CR 608.2d); one card is no
+-- choice (the Paranormal Analyst ruling) and none is nothing to do. Both cards
+-- are looked at first (CR 701.20e).
 --
--- "Not manifested this way" is read off the board after the manifest: a looked-at
--- card still in the library is one the manifest did not take, which is CR
--- 701.40f's refusal (Grafdigger's Cage) as well as the card that was never
--- chosen. A card a CR 614 replacement sent elsewhere has left the library and is
--- put nowhere.
+-- "Not manifested this way" is read off the board after the manifest: a
+-- looked-at card still in the library is one the manifest did not take, which
+-- covers CR 701.40f's refusal (Grafdigger's Cage) as well as the card never
+-- chosen. A card a CR 614 replacement sent elsewhere has left the library and
+-- is put nowhere.
 --
--- The event is recorded unconditionally, CR 701.62b, carrying the cards the
--- graveyard move left IN a graveyard -- a replacement that sends one elsewhere
--- (Leyline of the Void) leaves it out, since it was not put there.
+-- The event is recorded unconditionally (CR 701.62b), carrying the cards the
+-- graveyard move left IN a graveyard; one a replacement sent elsewhere (Leyline
+-- of the Void) was not put there.
 --
 -- The answer is the permanent the manifest put onto the battlefield, read off
--- the move and never off the choice: CR 701.40f's refused manifest (Grafdigger's
--- Cage) answers nothing, so Valgavoth's Onslaught's "those creatures" leaves the
--- card out.
+-- the move and never off the choice, so CR 701.40f's refused manifest answers
+-- nothing.
 manifestDread :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
 manifestDread settle source pid = do
   gs <- State.get

@@ -1,31 +1,19 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 613.10 / 613.11: the continuous effects that affect PLAYERS and the RULES
--- OF THE GAME rather than the characteristics of objects. A sibling TIER to the
--- CR 613 layer system, not a layer in it: CR 613.1 makes the seven layers a
--- machine for computing object characteristics and nothing else, and
--- 613.10/613.11 both apply AFTER that machine has run.
+-- OF THE GAME rather than the characteristics of objects, applied AFTER the
+-- seven layers have run. The dependency is therefore ONE-WAY: this module reads
+-- Parun.Engine.Projection's finished answers, and Projection never sees this
+-- module.
 --
--- The dependency is therefore ONE-WAY, and that is what keeps it well founded:
--- this module reads the layer machine's finished answers, while
--- Parun.Engine.Projection is untouched by this module.
+-- Only this module may case on Parun.Types.PlayerEffect and
+-- Parun.Types.PlayerScope for what an effect MEANS; every consumer asks a TYPED
+-- QUESTION and never sees a constructor.
+-- Parun.Engine.Children.playerEffectChildren cases on PlayerEffect too, but
+-- only to traverse it.
 --
--- This module is the only module that may case on Parun.Types.PlayerEffect and
--- Parun.Types.PlayerScope for what an effect MEANS -- the standing
--- Parun.Engine.Resolve has over Effect,
--- Parun.Engine.Projection over Modification, Parun.Engine.Event.Core over
--- TriggerCondition and Parun.Engine.Expiry over Expiry. Every consumer asks a
--- TYPED QUESTION and never sees a constructor.
---
--- Parun.Types.AffectedPlayers is the one type here that Resolve also cases on,
--- and by that same standing: it is an Effect payload, and only a resolution can
--- answer the slot its Named arm holds. This module reads the BAKED value.
---
--- The one other module that cases on PlayerEffect is Parun.Engine.Children,
--- through playerEffectChildren, and it asks nothing about meaning: the
--- structural walks' traversal, which CR 612.1's word swap
--- (Parun.Engine.Projection.Rewrite.rewritePlayerEffect) and
--- Parun.Engine.Interchangeable.Mentions both run.
+-- Resolve also cases on Parun.Types.AffectedPlayers, since only a resolution
+-- can answer the slot its Named arm holds. This module reads the BAKED value.
 module Parun.Engine.PlayerEffect where
 
 import qualified Control.Monad as Monad
@@ -194,19 +182,13 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZonePermission as ZonePermission
 
 -- CR 109.5: "you" on an object is its controller, and for a static ability the
--- CURRENT controller. `pid` is the player being asked about; `controller` is the
--- player the scope is anchored to. The argument order is (asked-about, anchor)
--- and the two are never interchangeable.
+-- CURRENT controller. The argument order is (asked-about, anchor) and the two
+-- are never interchangeable. The anchor is `controller` for every caller but
+-- protectedFromTargeting below, which passes the PROTECTED player, because CR
+-- 702.11c's "your opponents" are the opponents of whoever has hexproof.
 --
--- The anchor is CR 109.5's "you" for every caller but one: protectedFromTargeting
--- below passes the PROTECTED player, because CR 702.11c's "your opponents" are
--- the opponents of whoever has hexproof rather than of the effect's controller.
--- The parameter is named for the common case.
---
--- The board comes in because two arms' membership is a fact about it rather than
--- about the two players: PlayerScope.Superlative reads who leads,
--- and PlayerScope.Related Opponent reads CR 808.1's teams. Each is computed inside the
--- arm that asks, so a scope that names neither pays nothing.
+-- The board comes in because PlayerScope.Superlative reads who leads and
+-- PlayerScope.Related Opponent reads CR 808.1's teams.
 inScope :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> PlayerScope.PlayerScope -> Bool
 inScope pid controller = inScopeWithin Nothing (Just controller) pid controller
 
@@ -226,19 +208,17 @@ inScopeWithin source reach pid controller gs scope = case scope of
   PlayerScope.NamedBySource which -> Foldable.any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) source
   PlayerScope.AttackedYou during kinds -> Game.attacked gs during kinds pid controller
 
--- The same question over a CARRIER's affected set rather than over a bare scope:
--- is `pid` one of the players this row applies to? inScope for the Scoped arm,
+-- The same question over a CARRIER's affected set: inScope for the Scoped arm,
 -- and an equality for the seat CR 601.2c chose and Parun.Engine.Resolve baked
 -- (an inequality, beside the controller's, for AllBut).
 --
 -- The stored carrier is asked through this. The printed one, which only ever
--- holds a Scoped (a static ability has no target slot to have named a seat),
--- asks inScope and the range itself in printedRows, since CR 801.18 lifts the
--- range cut for a planar source.
+-- holds a Scoped, asks inScope and the range itself in printedRows, since CR
+-- 801.18 lifts the range cut for a planar source.
 --
--- CR 801.10: a row reaches only players within its controller's range of
--- influence, which is cut here rather than in inScope, whose other readers ask
--- about a relation between two players and not about an effect's reach.
+-- CR 801.10's range of influence is cut here rather than in inScope, whose
+-- other readers ask about a relation between two players and not about an
+-- effect's reach.
 applies :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> AffectedPlayers.AffectedPlayers PlayerId.PlayerId -> Bool
 applies pid controller gs affected =
   Game.inRangeOf controller pid gs && case affected of
@@ -261,22 +241,16 @@ leaders source reach perspective gs leading =
       compare' compared = Players.superlative (\oid -> Projection.controllerOfGiven grants oid gs) (\oid -> Just (Projection.viewOfObject oid gs)) chosen compared gs leading
    in fmap compare' (Players.relatedAmong (Players.table reach gs) perspective gs (Superlative.among leading))
 
--- The same scope as a SET rather than as a membership test -- CR 400.1's
--- per-player zones asked in the direction a zone fold needs it
--- (Parun.Engine.Target.graveyardRecipients), and the offer a resolving "choose
--- a player" makes (CR 608.2d). A relation is Parun.Engine.Players.relatedAmong's:
--- the players still in the game (CR 102.1) within @reach@'s range (CR 801.5a /
--- 801.10), so no scope names a departed seat or one out of reach. @reach@ is
--- the perspective's own but for a planar source (CR 801.18,
+-- The same scope as a SET rather than as a membership test, for a per-player
+-- zone fold (CR 400.1) and a resolving "choose a player" (CR 608.2d): the
+-- players still in the game (CR 102.1) within @reach@'s range (CR 801.5a /
+-- 801.10). @reach@ is the perspective's own but for a planar source (CR 801.18,
 -- Plane.rangePerspective).
 --
--- Nothing is an ABSENT perspective, which is CR 109.5's "you" with nobody to be
--- -- the vacuous posture every player-referencing Filter atom takes. AnyPlayer
--- is answerable anyway, because it never asks the perspective a question: "target
--- card in a graveyard" names the whole table whoever is reading it.
--- Superlative over the whole table is answerable for that same reason, one arm
--- further on: its membership is a fact about the board. A NamedBySource reads
--- @source@, inScopeWithin's, and is undeterminable without one.
+-- Nothing is an ABSENT perspective, CR 109.5's "you" with nobody to be.
+-- AnyPlayer and Superlative over the whole table are answerable anyway, never
+-- asking the perspective a question. A NamedBySource reads @source@, and is
+-- undeterminable without one.
 playersInScope :: Maybe ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> GameState.GameState -> PlayerScope.PlayerScope -> Maybe [PlayerId.PlayerId]
 playersInScope source reach perspective gs scope = case scope of
   PlayerScope.Related relation -> Players.relatedAmong (Players.table reach gs) perspective gs relation
@@ -290,15 +264,11 @@ playersInScope source reach perspective gs scope = case scope of
 
 -- CR 707.2a: the player abilities this permanent's copiable rules text gives it
 -- -- its copy snapshot's when it has one, its printed face's otherwise. The
--- Parun.Engine.Projection.View.staticAbilitiesOf of this axis, and written here rather
--- than beside it so that Parun.Engine.Projection goes on never seeing
--- Parun.Types.PlayerEffect; the one accessor both share is
--- Projection.copiableSnapshotOf, which is also where CR 709.5's copied halves
--- are forked out for every reader at once. Read off
--- Projection.carriedOrFaceOf, for CR 612.5, as staticAbilitiesOf is. CR 612.6's
--- full text is the other way the list changes hands, read off Projection.fullTextOf as
--- Projection.ruleAbilitiesOf reads it; data/scenarios/projection's "CR 612.6 the
--- Shapeshifter as Gnat Miser cuts bob's maximum hand size" proves it.
+-- Parun.Engine.Projection.View.staticAbilitiesOf of this axis, kept here so
+-- that Projection never sees Parun.Types.PlayerEffect. Read off
+-- Projection.carriedOrFaceOf for CR 612.5 and Projection.fullTextOf for CR
+-- 612.6; data/scenarios/projection's "CR 612.6 the Shapeshifter as Gnat Miser
+-- cuts bob's maximum hand size" proves it.
 playerAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [PlayerStaticAbility.PlayerStaticAbility]
 playerAbilitiesOf carrier gs =
   let carried = Projection.carriedOrFaceOf carrier gs
@@ -318,31 +288,20 @@ playerAbilitiesOf carrier gs =
 rowsOf :: GameState.GameState -> [(TextWord.TextWord, TextWord.TextWord)] -> ObjectId.ObjectId -> PlayerId.PlayerId -> [(Timestamp.Timestamp, PlayerStaticAbility.PlayerStaticAbility)] -> [(Timestamp.Timestamp, RowSource.RowSource, Maybe AbilityName.AbilityName, PlayerId.PlayerId -> Bool, PlayerEffect.PlayerEffect)]
 rowsOf gs changes oid controller stamped =
   let readAs = if Foldable.null changes then id else Projection.rewritePlayerEffect changes
-      -- The "as long as" clause (CR 611.3a), the same gate
-      -- Projection.gatherStatic applies to the object-facing
-      -- carrier, and asked here for the player-facing one.
+      -- The "as long as" clause (CR 611.3a), as Projection.gatherStatic gates
+      -- the object-facing carrier.
       --
-      -- The VIEW is the FINISHED projection, not a bounded one:
-      -- CR 613.10 and CR 613.11 apply a player effect after the
-      -- seven layers have run, so there is no layer to bound
-      -- against -- the answer Projection.abilitiesGiven takes for
-      -- CR 702.178a's max speed gate, and for that same reason.
+      -- The VIEW is the FINISHED projection, not a bounded one, since CR 613.10
+      -- and CR 613.11 apply a player effect after the seven layers have run.
       --
-      -- The PERSPECTIVE is the permanent's controller and the
-      -- source is the permanent, so CR 109.5's "you" inside the
-      -- clause is the Class controller rather than the taxed
-      -- player -- which is the whole content of "during YOUR
-      -- turn". The taxed player is PlayerRef.Candidate instead,
-      -- substituted per affected player (Condition.forCandidate):
-      -- Angelic Arbiter's "each opponent who cast a spell this
-      -- turn" asks each opponent about themselves. The same player
-      -- is the Context's recipient, so Ethersworn Canonist's "each
-      -- player who has cast a nonartifact spell" counts their own
-      -- casts through Filter.HeldByRecipient.
+      -- The PERSPECTIVE is the permanent's controller, so CR 109.5's "you"
+      -- inside the clause is not the taxed player. That one is
+      -- PlayerRef.Candidate, substituted per affected player
+      -- (Condition.forCandidate; Angelic Arbiter), and the Context's recipient,
+      -- so Ethersworn Canonist counts their own casts through
+      -- Filter.HeldByRecipient.
       --
-      -- The clause takes the same CR 612.1 word swap the effect
-      -- beside it does, since one ability's two halves cannot
-      -- disagree about what a word means.
+      -- The clause takes the same CR 612.1 word swap the effect beside it does.
       lives ability pid = case PlayerStaticAbility.condition ability of
         Nothing -> True
         Just c ->
@@ -367,22 +326,15 @@ rowsOf gs changes oid controller stamped =
 -- One printedRows row: (timestamp, source, ability name, reaches, effect).
 type PrintedRow = (Timestamp.Timestamp, RowSource.RowSource, Maybe AbilityName.AbilityName, PlayerId.PlayerId -> Bool, PlayerEffect.PlayerEffect)
 
--- CR 613.7a: the PRINTED carrier's rows -- printed as opposed to CR 611.2c's
--- stored one, the list itself being the COPIABLE one above -- one per player
--- ability on one battlefield permanent, or command-zone object whose abilities
--- function there, that still has it, as (timestamp, source, ability name,
--- reaches, effect) -- the shape `applying` below sorts, filters and strips.
--- `reaches` answers whether the row applies to a given player: its scope, CR
--- 801.10's range, and its condition asked about that player.
+-- CR 613.7a: the PRINTED carrier's rows, one per player ability on one
+-- battlefield permanent, or command-zone object whose abilities function there,
+-- that still has it. `reaches` answers whether the row applies to a given
+-- player: its scope, CR 801.10's range, and its condition asked about that
+-- player.
 --
--- Top-level and shared rather than local to that function, because a second
--- question needs the same walk and needs it read DIFFERENTLY: `applying` drops
--- the rows CR 116.2d's ignore suppresses, while affectedBy below must not (see
--- its comment). Sharing the walk is what keeps CR 604.2's two ability losses and
--- CR 612.1's word swap from being restated in a second place and drifting.
---
--- UNSORTED and UNFILTERED. Both are `applying`'s job, and neither reader may
--- assume the other's.
+-- Shared because two questions need the walk: `applying` drops the rows CR
+-- 116.2d's ignore suppresses, while affectedBy below must not (see its
+-- comment). UNSORTED and UNFILTERED, both being `applying`'s job.
 printedRows :: GameState.GameState -> [PrintedRow]
 printedRows gs =
   let -- Hoisted out of the walk exactly as Projection.gather hoists it: an
@@ -397,52 +349,35 @@ printedRows gs =
         -- The overwhelming majority of permanents: no ability, so no
         -- controller projection and no CR 305.7 check is paid for.
         [] -> []
-        -- CR 613.7a: a permanent's static ability produces its continuous effect
-        -- with the PERMANENT's timestamp, so the row's order comes off the object
-        -- rather than being minted here. Looked up INSIDE this branch and not
-        -- beside the walk: the `[]` case above has already turned away every
-        -- permanent that prints no player ability, so the ordinary board pays for
-        -- no lookup at all. Nothing is unreachable rather than a guess -- the
-        -- id came off the battlefield -- and is written only because
-        -- lookupObject's type is honest about ids that do not.
+        -- CR 613.7a: the effect has the PERMANENT's timestamp, so the row's
+        -- order comes off the object. Looked up INSIDE this branch, so a
+        -- permanent that prints no player ability pays for no lookup.
         abilities -> case (Game.lookupObject oid gs, Projection.controllerOf oid gs) of
           (Nothing, _) -> []
           (_, Nothing) -> []
           (Just object, Just controller) ->
-            -- TWO ability losses, exactly the pair Projection.gather asks about
-            -- for a permanent's static abilities.
+            -- TWO ability losses, exactly the pair Projection.gather asks
+            -- about.
             --
-            -- CR 305.7: a land whose subtype has been SET to a basic type
-            -- loses its rules-text abilities, this one included (Blood Moon on
-            -- Reliquary Tower).
+            -- CR 305.7: a land whose subtype has been SET to a basic type loses
+            -- its rules-text abilities, this one included (Blood Moon on
+            -- Reliquary Tower). liveAfterLayers, because the projection is
+            -- finished here: a permanent animated into a land at layer 4 is
+            -- reached (Ashaya on Thalia, under Blood Moon).
             --
-            -- CR 604.2: a static ability's continuous effect is active only
-            -- while the permanent remains on the battlefield and has the
-            -- ability, so a CR 613.1f layer-6 removal takes this one with it
-            -- (Humility on Thalia). CR 613.6's rescue for an effect that has
-            -- already STARTED to apply cannot reach it: CR 613.10/613.11 apply
-            -- a player effect AFTER the seven layers have run, so it never
-            -- started to apply before layer 6 and the cut is unconditional.
-            -- Asked per ability, by its name, so a removal naming one
-            -- leaves the others (Parun.ActivateSpec's Synthetic Hushed
-            -- Warden group).
-            --
-            -- That same "after the layers" placement is why the CR 305.7 gate
-            -- is liveAfterLayers: the projection is finished here, so its record
-            -- of the strip is read rather than base characteristics, and a
-            -- permanent animated into a land at layer 4 is reached (Ashaya on
-            -- Thalia, under Blood Moon).
+            -- CR 604.2: a CR 613.1f layer-6 removal takes this one with it
+            -- (Humility on Thalia). CR 613.6's rescue cannot reach a player
+            -- effect, which had not started to apply before layer 6. Asked per
+            -- ability, by its name, so a removal naming one leaves the others
+            -- (Parun.ActivateSpec's Synthetic Hushed Warden group).
             let kept = filter (\ability -> not (removed (PlayerStaticAbility.name ability) oid)) abilities
              in if Projection.liveAfterLayers anySetter oid gs && not (Foldable.null kept)
                   then
-                    -- CR 612.1's word swap over the permanent's own text, computed
-                    -- HERE rather than hoisted beside anySetter above, exactly as
-                    -- Parun.Engine.CombatRestriction.restricted computes it:
+                    -- CR 612.1's word swap over the permanent's own text,
+                    -- computed HERE rather than hoisted beside anySetter above:
                     -- readerTextChanges folds the whole continuous-effect list,
                     -- and the empty case above has already turned away every
-                    -- permanent that prints no player ability, so the fold runs
-                    -- once per ability-bearing permanent instead of once per
-                    -- permanent on the battlefield.
+                    -- permanent that prints no player ability.
                     let changes = Projection.readerTextChanges oid gs
                         stamped = fmap ((,) (Projection.staticTimestampOf oid object gs)) kept
                      in rowsOf gs changes oid controller stamped
@@ -526,23 +461,17 @@ ownActivationRows pid oid gs =
 
 -- The printed WHO: is `pid` a player whose game the permanent `oid` is changing
 -- right now? CR 116.2d says only "a player"; every printed producer offers the
--- action to exactly the players its static ability affects, whether that is
--- "any player" over an AnyPlayer scope (Leonin Arbiter) or the one player a
--- narrower scope reaches (Damping Engine's "that player").
+-- action to exactly the players its static ability affects.
 --
--- Asked over printedRows and NOT over `applying`, and the difference is the whole
--- reason that walk is shared: `applying` has already dropped the rows this
--- player's own ignore suppresses, so asking it would make the offer disappear the
--- moment it was taken. CR 116.2d forbids no repeat -- paying again spends the cost
--- again and changes nothing else -- and the Damping Engine scenarios under
--- data/scenarios/special-action/ rely on the offer standing.
+-- Asked over printedRows and NOT over `applying`, which has already dropped the
+-- rows this player's own ignore suppresses, so the offer would disappear the
+-- moment it was taken. CR 116.2d forbids no repeat, and the Damping Engine
+-- scenarios under data/scenarios/special-action/ rely on the offer standing.
 --
 -- The SOURCE **and** the ability's name, which is CR 116.2d's own grain -- "the
--- effect from that ability". A permanent's other abilities do not make the offer:
--- a player the named ability is not changing the game for is offered nothing,
--- however much the rest of the permanent is doing to them. Damping Engine's one
--- sentence declares two rows carrying one name, so either of them affecting this
--- player offers the action and taking it suppresses both.
+-- effect from that ability". Damping Engine's one sentence declares two rows
+-- carrying one name, so either of them affecting this player offers the action
+-- and taking it suppresses both.
 affectedBy :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> Bool
 affectedBy pid oid name gs =
   let affected (_, source, abilityName, reaches, _) =
@@ -583,18 +512,14 @@ applyingEach gs =
 applyingGiven :: [PrintedRow] -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)]
 applyingGiven printed pid gs =
   let -- CR 611.2c: the stored carrier. Its controller is read off the record and
-      -- never re-derived -- see Parun.Types.ActivePlayerEffect -- while its scope is
-      -- resolved live, exactly as the printed carrier's is.
+      -- never re-derived -- see Parun.Types.ActivePlayerEffect -- while its
+      -- scope is resolved live, exactly as the printed carrier's is.
       --
-      -- Neither gate above touches it, because it is not an ability for CR 613.1f
-      -- to remove: CR 611.2a gives a resolved spell's continuous effect a duration
-      -- of its own. Humility cannot take back a Silence that has already resolved.
-      --
-      -- No CR 612.1 rewrite either, and for the same reason read the other way: a
-      -- text-changing effect changes the words printed on an OBJECT, and this
-      -- carrier has none behind it. The words a stored effect holds were fixed by
-      -- the spell that made it, whose own text a swap reaches while it is still on
-      -- the stack (Parun.Engine.Projection.Rewrite.rewriteEffect).
+      -- Neither gate above touches it, since it is not an ability for CR 613.1f
+      -- to remove (CR 611.2a): Humility cannot take back a Silence that has
+      -- already resolved. No CR 612.1 rewrite either: its words were fixed by
+      -- the spell that made it, whose own text a swap reaches while it is still
+      -- on the stack (Parun.Engine.Projection.Rewrite.rewriteEffect).
       --
       -- The SOURCE is the object that resolved (ActivePlayerEffect.source), so
       -- a stored effect answers Filter.IsSource about itself (Lava Burst).
@@ -611,21 +536,17 @@ applyingGiven printed pid gs =
         )
       stored = fmap storedOne (filter (standing gs) (StoredEffects.playerEffects (GameState.stored gs)))
       -- CR 116.2d: a player who has paid to ignore a permanent's static ability
-      -- sees no row that ability produced -- "the effect from that ability",
-      -- matched by the name its face gives it, so a permanent's OTHER abilities
-      -- keep applying. Filtered HERE, at the one gather every consumer reads
-      -- through, so the ignore reaches all of that ability's readers at once and
-      -- cannot be forgotten by a later gate.
+      -- sees no row that ability produced, matched by name, so a permanent's
+      -- OTHER abilities keep applying. Filtered HERE, at the one gather every
+      -- consumer reads through.
       --
-      -- An UNNAMED row can never be suppressed, which is exact: a face that names
-      -- no ability grants no ignore either (Parun.AbilitySlotLintSpec joins the
-      -- two), so there is nothing that could have been paid for.
+      -- An UNNAMED row can never be suppressed: a face that names no ability
+      -- grants no ignore either (Parun.AbilitySlotLintSpec joins the two).
       --
-      -- Only the PRINTED carrier can be ignored, CR 116.2d's subject being
-      -- "effects from static abilities". Applied to `printed` alone rather than
-      -- to the concatenation, and that is load-bearing: an activated ability of
-      -- a permanent stores rows under that permanent's own id, which a shared
-      -- filter would suppress.
+      -- Applied to `printed` alone rather than to the concatenation: CR
+      -- 116.2d's subject is "effects from static abilities", and an activated
+      -- ability of a permanent stores rows under that permanent's own id, which
+      -- a shared filter would suppress.
       notIgnored (_, source, name, _, _) = not (Foldable.any (\s -> IgnoredAbility.ignoredBy pid s name gs) (RowSource.object source))
       applyingScope (_, _, _, reaches, _) = reaches pid
       effectOf (_, source, _, _, effect) = (source, effect)
@@ -650,15 +571,12 @@ storedSource :: ActivePlayerEffect.ActivePlayerEffect -> RowSource.RowSource
 storedSource active = RowSource.MkRowSource (Just (ActivePlayerEffect.source active)) (Just (ActivePlayerEffect.choices active)) (ActivePlayerEffect.ability active) (ActivePlayerEffect.slots active) (Just (ActivePlayerEffect.controller active)) (Just (ActivePlayerEffect.began active))
 
 -- CR 601.2i: how many spells matching `criterion` this player has cast this
--- turn, each judged as it was cast (CR 608.2i). The whole log is exactly "this
--- turn" because Engine.handoffTurn clears it at the handoff. Rule of Law's and
--- Phyrexian Censor's rulings demand precisely this: the whole turn, including
--- spells cast before the source was on the battlefield, and a spell later
--- countered.
+-- turn, each judged as it was cast (CR 608.2i). The whole turn, including
+-- spells cast before the source was on the battlefield and a spell later
+-- countered (Rule of Law's and Phyrexian Censor's rulings).
 --
--- Given an event group, only the casts logged in it or later count: Irencrag
--- Feat's "one more" counts only the casts after it resolved, whatever was cast
--- before (its ruling, 2019-10-04). A group, not a position in the log: in Grand
+-- Given an event group, only the casts logged in it or later count (Irencrag
+-- Feat's ruling, 2019-10-04). A group, not a position in the log: in Grand
 -- Melee the log merges every running turn's, and a turn that closes takes its
 -- casts out of it (Turn.runningRegisters).
 castsMatchingThisTurn :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe EventGroup.EventGroup -> GameState.GameState -> Natural.Type.Natural
@@ -693,37 +611,23 @@ castMatching pid source criterion gs cast =
    in SpellWasCast.player cast == pid
         && maybe False (\view -> Filter.matches context view criterion) (Count.snapshotView (Projection.viewWithLastKnownAnywhere gs) context gs (EventShape.SpellCast CastWindow.ThisTurn) (GameEvent.SpellCast cast))
 
--- CR 601.3: a player can begin to cast a spell only if no rule or effect
--- prohibits it. The prohibit half. Cast.permitsCastWhileSearching is not the
--- general allow half of CR 601.3 -- it is only the Panglacial Wurm timing
--- exception, one specific instance of "allows".
+-- CR 601.3's prohibit half. A DISJUNCTION, since a "can't" effect takes
+-- precedence over anything allowing or directing (CR 101.2).
 --
--- CR 101.2 is why this folds as a DISJUNCTION: a "can't" effect takes precedence
--- over anything allowing or directing. One applicable prohibition is enough and
--- nothing outvotes it.
---
--- Takes the SPELL as the proposal shows it: CR 709.3a evaluates only the chosen
--- half to see if it can be cast, so a split card is asked this question once
--- per half. One prohibition is quality-free -- "can't cast spells"; CR
--- 601.3a's quality-bearing shape is a
--- Filter over the spell's characteristics (Null Chamber's "spells with the
--- chosen names" is Filter.HasChosenName, Damping Engine's "artifact, creature,
--- or enchantment spells"), asked of the proposal's projection in
--- castBanContext, the same direction spellCostAdjustments reads Thalia's tax.
--- `gs` must therefore be Cast.asProposed-stamped for the half and facing being
--- asked about: CR 709.3b leaves the view one half's name, which is why naming
--- "Wax" stops Wax and leaves Wane castable, and a face-down proposal carries CR
--- 708.2a's empty name rather than the card's.
+-- Takes the SPELL as the proposal shows it, so `gs` must be
+-- Cast.asProposed-stamped for the half and facing being asked about: CR 709.3b
+-- leaves the view one half's name, which is why naming "Wax" stops Wax and
+-- leaves Wane castable, and a face-down proposal carries CR 708.2a's empty name
+-- rather than the card's. A quality is a Filter asked of the proposal's
+-- projection in castBanContext.
 --
 -- CR 601.3a's LOOKAHEAD rides on the Filter arm, in choiceCouldEscape below: a
--- prohibition that names the spell as it stands is ignored when a choice still to
--- be made during the proposal could take it out of the class. X is the one such
--- choice searched for there, and Void Winnower against Molten Disaster is what
--- observes it. `variable` says whether X is a choice at all for the candidate
--- being asked about: CR 107.3b fixes it at 0 for a cost that pays neither the
--- mana cost nor an alternative cost including X, so the caller -- which judges
--- each of CR 601.2b's candidates on its own (Cast.candidateAllowed) -- hands in
--- the candidate's answer, or CR 107.3c's defined values, which no cost moves.
+-- prohibition that names the spell as it stands is ignored when a choice still
+-- to be made could take it out of the class. X is the one such choice searched
+-- for there (Void Winnower against Molten Disaster). `variable` says whether X
+-- is a choice at all for the candidate being asked about: CR 107.3b fixes it at
+-- 0 for a cost that pays neither the mana cost nor an alternative cost
+-- including X, and CR 107.3c defines its values.
 --
 -- Bestow, flashback and a face-down morph need no search:
 -- Parun.Engine.Cast.castable asks this once per candidate and per (half,
@@ -736,9 +640,7 @@ prohibitsCasting pid oid variable gs =
   let prohibits (source, effect) = case effect of
         PlayerEffect.CantCastSpells -> True
         PlayerEffect.CantActivateAbilities {} -> False
-        -- The Filter names the spell asked about and the spells counted alike,
-        -- so a Phyrexian spell under Phyrexian Censor is neither stopped nor
-        -- counted.
+        -- The Filter names the spell asked about and the spells counted alike.
         --
         -- Unprinted: a cast limit whose Filter reads a quality an announcement
         -- moves, which would need CantCastMatching's CR 601.3a lookahead and
@@ -807,46 +709,33 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.CantAttackWithCreatures _ -> False
         PlayerEffect.CostToAttack _ -> False
         PlayerEffect.CostToBlock _ -> False
-        -- CR 601.3a's other quality shape: a Filter over the spell's own
-        -- characteristics rather than over its name, read off the proposal's
-        -- projection so Damping Engine's "artifact, creature, or enchantment
-        -- spells" reaches the face a morph proposal actually shows.
-        --
-        -- And CR 601.3a's LOOKAHEAD on top of it, which is a question only a
-        -- quality-bearing prohibition can be asked: the spell is in the class
-        -- right now, and the player may begin casting it anyway if a choice they
-        -- have not yet made could take it out.
+        -- A Filter over the spell's own characteristics, read off the
+        -- proposal's projection so it reaches the face a morph proposal
+        -- actually shows. With CR 601.3a's LOOKAHEAD on top: the player may
+        -- begin casting anyway if a choice they have not yet made could take
+        -- the spell out of the class.
         --
         -- The quality can be the ZONE the cast is from (Filter.IsInZone): both
-        -- callers ask this before CR 601.2a's move, so the object the view is
-        -- taken of still lies where the cast would take it from.
+        -- callers ask this before CR 601.2a's move.
         --
-        -- CR 109.5's "you" is the CASTER and not the card's controller, which it
-        -- has none of in a hand -- see castBanContext below, and see #2169 for what
-        -- observes the difference.
+        -- CR 109.5's "you" is the CASTER and not the card's controller, which
+        -- it has none of in a hand -- see castBanContext below, and #2169.
         PlayerEffect.CantCastMatching criterion amount ->
           not (choiceCouldEscape (castBanContext pid source amount oid gs) criterion oid variable gs)
         PlayerEffect.PutTappedAsYouCascade _ -> False
-        -- CR 307.5 / Teferi, Mage of Zhalfir: outside that rule's moment this
-        -- player casts nothing. Turn.sorcerySpeedWindow is CR 307.5's three
-        -- conjuncts and the window CR 307.1 already shares, so there is one copy
-        -- rather than a fourth that could drift.
+        -- CR 307.5 / Teferi, Mage of Zhalfir: outside Turn.sorcerySpeedWindow
+        -- this player casts nothing.
         --
-        -- HERE and not in Cast.timingOk, and the choice is load-bearing rather
-        -- than stylistic. That disjunction is asked by `castable` alone;
-        -- `castableWhenOffered` deliberately omits it, because CR 608.2g's cast
-        -- and Panglacial Wurm's mid-search cast are the rules' own window being
-        -- excepted -- and keeps CR 601.3's PROHIBIT limb, which is the limb
-        -- this clause is. A timingOk conjunct would therefore let an opponent's
-        -- mid-search Wurm out from under Teferi, which CR 101.2 forbids. The
-        -- scenario
+        -- HERE and not in Cast.timingOk, which `castable` alone asks:
+        -- `castableWhenOffered` omits it for CR 608.2g's cast and Panglacial
+        -- Wurm's mid-search cast but keeps CR 601.3's PROHIBIT limb, which this
+        -- clause is (CR 101.2). The scenario
         -- cast-restriction/cr-307-5-the-offered-path-an-opponent-s-mid-search-cast-is-refused-under-teferi
         -- holds it here.
         --
-        -- Both call sites ask this BEFORE CR 601.2a moves the card to the stack,
-        -- which is what keeps the empty-stack conjunct honest: were it asked
-        -- after the move, the spell itself would make the window False and the
-        -- clause would prohibit every cast.
+        -- Both call sites ask this BEFORE CR 601.2a moves the card to the
+        -- stack; after the move the spell itself would make the empty-stack
+        -- conjunct False.
         PlayerEffect.CastOnlyAtSorcerySpeed -> not (Turn.sorcerySpeedWindow pid gs)
         PlayerEffect.MayForetellDuringAnyTurn -> False
         -- CR 305.1: a land is played and never cast, so the play-side
@@ -870,27 +759,18 @@ prohibitsCasting pid oid variable gs =
         PlayerEffect.Shows _ -> False
    in Foldable.any prohibits (applying pid gs)
 
--- CR 602.5 / 101.2 / Sen Triplets: does an effect stop this player activating
--- an ability with these facts? The activation-side twin of prohibitsCasting
--- above, and its own question rather than a widening of that one: CR 602.2a
--- makes an activated ability neither a spell (CR 112.1) nor a special action
--- (CR 116.1), so nothing on the cast axis reaches it and Silence stops no
--- activation.
+-- CR 602.5 / 101.2: does an effect stop this player activating an ability with
+-- these facts? Its own question beside prohibitsCasting, since an activated
+-- ability is neither a spell nor a special action (CR 602.2a, 112.1, 116.1).
 --
--- A row's criteria are asked of the facts by Filter.abilityMeets, the one
--- reading a cost adjustment shares: Kang the Conqueror's "power-up abilities",
--- Yuriko, Blade of the Mighty's "abilities that aren't mana abilities", The
--- Immortal Sun's "loyalty abilities". The caller states the CR 605.1a kind, as
--- ActivationProhibition.prohibitedGiven is told.
+-- A row's criteria are asked of the facts by Filter.abilityMeets. The caller
+-- states the CR 605.1a kind, as ActivationProhibition.prohibitedGiven is told,
+-- and gathers the rows, so Parun.Engine.Cost.manaActivationsGiven can ask it
+-- inside its own hoisted sweep (#1073).
 --
--- Given the rows the caller has already gathered, which is what lets
--- Parun.Engine.Cost.manaActivationsGiven ask it inside its own hoisted sweep
--- (#1073).
---
--- A row's source Filter narrows by the ability's SOURCE, read as the zone
--- shows it (Grand Abolisher's "abilities of artifacts, creatures, or
--- enchantments", whose ruling of 2011-09-22 leaves a cycling card in hand
--- alone -- the card's Filter names the battlefield).
+-- A row's source Filter narrows by the ability's SOURCE, read as the zone shows
+-- it: Grand Abolisher's leaves a cycling card in hand alone (ruling of
+-- 2011-09-22).
 prohibitsActivatingGiven :: AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Bool
 prohibitsActivatingGiven facts srcId gs effects =
   let bars (row, effect) = case effect of
@@ -900,21 +780,13 @@ prohibitsActivatingGiven facts srcId gs effects =
         _ -> False
    in Foldable.any bars effects
 
--- CR 305.1: does any effect prohibit `pid` from PLAYING this land?
--- The play-side twin of prohibitsCasting above, and a separate question rather
--- than a widening of it: CR 305.1 makes playing a land a special action that
--- never uses the stack, so a land is never a spell and none of the cast-side
--- prohibitions reaches it (Silence stops no land).
+-- CR 305.1: does any effect prohibit `pid` from PLAYING this land? A separate
+-- question from prohibitsCasting, since a land is never a spell (Silence stops
+-- no land). A DISJUNCTION for CR 101.2's reason.
 --
--- Takes the OBJECT, for the reason prohibitsCasting above does: CantPlayLands
--- narrows by a quality a Filter states (City in a Bottle's "a name originally
--- printed in the Arabian Nights expansion", Null Chamber's chosen names), and
--- that is a question about the card rather than about the player.
 -- `gs` is the board the play is proposed on, Parun.Engine.Cast.asPlayed's: a
 -- modal double-faced card shows the land face being played (CR 712.9).
---
--- A DISJUNCTION for CR 101.2's reason. `effects` is `pid`'s `applying` list
--- on `gs`.
+-- `effects` is `pid`'s `applying` list on `gs`.
 prohibitsPlayingLand :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 prohibitsPlayingLand effects pid oid gs =
   let prohibits (source, effect) = case effect of
@@ -926,14 +798,10 @@ prohibitsPlayingLand effects pid oid gs =
         PlayerEffect.CastOnlyAtSorcerySpeed -> False
         PlayerEffect.MayForetellDuringAnyTurn -> False
         -- CR 101.2's quality-bearing prohibition, the play-side twin of
-        -- CantCastMatching below: City in a Bottle's list of names, and Damping
-        -- Engine's `And []`, which every land matches.
-        --
-        -- No CR 601.3a lookahead beside it, where the cast side has one: a land
-        -- play announces no choice that could move a characteristic, CR 305.1
-        -- being a special action with no proposal to make. A play-as-copy's
-        -- random card is no choice either, and Cast.playAsCopyCandidates asks
-        -- this of each candidate.
+        -- CantCastMatching (City in a Bottle). No CR 601.3a lookahead beside
+        -- it: a land play announces no choice that could move a characteristic
+        -- (CR 305.1), and Cast.playAsCopyCandidates asks this of each random
+        -- candidate of a play-as-copy.
         PlayerEffect.CantPlayLands criterion -> matchesObjectFor pid source criterion oid gs
         -- A permission, prohibiting nothing.
         PlayerEffect.PlayAsCopy _ -> False
@@ -1108,16 +976,11 @@ searchPortion pid gs =
 -- CR 701.23: does any effect prohibit `pid` from searching `owner`'s library,
 -- where the search is caused by a spell or ability `causeController` controls?
 --
--- Three players and not one, because a printed prohibition narrows on both of
--- the other two axes: Leonin Arbiter says "libraries" and stops the searcher
--- whoever owns the library and whatever caused the look, while Ashiok, Dream
--- Render reaches only an opponent's own library and only a search that
--- opponent's own spell or ability caused. Both narrowings are read from the
--- PROHIBITED player, which is NOT CR 109.5's "you" -- that rule would make them
--- Ashiok's controller. See Parun.Types.CantSearchLibraries.
---
--- The cause is the CONTROLLER of the object being followed (CR 405.4), which
--- Parun.Engine.Resolve holds while it follows the instruction.
+-- Three players, because a printed prohibition narrows on both other axes:
+-- Ashiok, Dream Render reaches only an opponent's own library and only a search
+-- that opponent's own spell or ability caused. Both narrowings are read from
+-- the PROHIBITED player, which is NOT CR 109.5's "you". See
+-- Parun.Types.CantSearchLibraries.
 --
 -- A DISJUNCTION for CR 101.2's reason.
 prohibitsSearching :: PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
@@ -1252,17 +1115,10 @@ exilersWhileSearching pid gs =
     Just oid <- [RowSource.object source]
     pure oid
 
--- CR 101.2 with CR 122.1: does an effect in force right now say that `pid` CAN'T
--- GET counters of `kind`? Solemnity's first sentence and Melira, Sylvok
--- Outcast's first.
---
--- The PLAYER twin of Parun.Engine.CounterRestriction.prohibited, and asked at the
--- same point in the same story: Parun.Engine.Event.Propose.putPlayerCounters, ahead of
--- CR 616.1's loop (CR 614.17c).
---
--- A DISJUNCTION for CR 101.2's reason: one effect saying it can't happen beats
--- every rule and effect that allows or directs it, so a second row permitting
--- nothing cannot undo the first.
+-- CR 101.2 with CR 122.1: does an effect in force right now say that `pid`
+-- CAN'T GET counters of `kind` (Solemnity, Melira, Sylvok Outcast)? The PLAYER
+-- twin of Parun.Engine.CounterRestriction.prohibited, asked ahead of CR 616.1's
+-- loop (CR 614.17c). A DISJUNCTION for CR 101.2's reason.
 prohibitsCounters :: PlayerId.PlayerId -> PlayerCounterKind.PlayerCounterKind -> GameState.GameState -> Bool
 prohibitsCounters pid kind gs =
   let prohibits effect = case effect of
@@ -1345,15 +1201,9 @@ prohibitsCounters pid kind gs =
       -- since the team shares them (Game.counterSharers).
       Foldable.any (\member -> Foldable.any (prohibits . snd) (applying member gs)) (Game.counterSharers kind pid gs)
 
--- CR 726 / 101.2: is `pid` forbidden from becoming the monarch? CR 726.4 asks the
--- question in the rulebook's own words -- "the next player in turn order who can
--- become the monarch" -- and CR 726.1 and CR 726.3 ask it nowhere, which is why
--- the ordinary crowning route needs CR 101.2 to read this at all: those two rules
--- ALLOW a crowning, and a "can't" outranks them.
---
--- Takes no source and no route, unlike the two casting prohibitions above taking
--- a name: the restriction Jared Carthalion prints is on the PLAYER, and rule 726
--- gives the designation no parts for a narrowing to name.
+-- CR 726 / 101.2: is `pid` forbidden from becoming the monarch? CR 726.4 asks
+-- it in so many words; CR 726.1 and CR 726.3 only ALLOW a crowning, which a
+-- "can't" outranks.
 prohibitsBecomingMonarch :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsBecomingMonarch = forbids (== ForbiddenAct.BecomeMonarch)
 
@@ -1580,14 +1430,15 @@ schemesCantBeSetInMotion gs =
 entryTriggerings :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [EntryTriggering.EntryTriggering]
 entryTriggerings pid entrant bearer gs = moveTriggerings TriggeringMove.Entering pid [entrant] (bearer, gs) gs gs
 
--- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 601.2i / 707.10 / 708.8 / 510.2 / 120.3 / 613.11 / 101.2: how the effects
--- applying to `pid` in `effects` change the triggering of `pid`'s abilities of
--- the bearer that `subjects` making `move`, `pid` gaining life, or `pid`
--- casting or copying `subjects`, cause to trigger, one entry per effect admitting any of them (Windcrag Siege's "a
--- creature attacking", once however many attackers caused it), with each
--- subject read off `board`, and the ability's bearer off the board paired with
--- it. CR 109.5's "you" in either filter is `pid`, not the object's controller (Traveling Chocobo's "a
--- land or Bird you control", The Masamune's "an emblem you own").
+-- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 601.2i / 707.10 / 708.8
+-- / 510.2 / 120.3 / 613.11 / 101.2: how the effects applying to `pid` in
+-- `effects` change the triggering of `pid`'s abilities of the bearer that
+-- `subjects` making `move`, `pid` gaining life, or `pid` casting or copying
+-- `subjects`, cause to trigger, one entry per effect admitting any of them
+-- (Windcrag Siege's "a creature attacking", once however many attackers caused
+-- it). Each subject is read off `board`, and the ability's bearer off the board
+-- paired with it. CR 109.5's "you" in either filter is `pid`, not the object's
+-- controller.
 moveTriggerings :: TriggeringMove.TriggeringMove -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> (ObjectId.ObjectId, GameState.GameState) -> GameState.GameState -> GameState.GameState -> [EntryTriggering.EntryTriggering]
 moveTriggerings move pid subjects (bearer, atBearer) effects board =
   let triggering (source, effect) = case effect of
@@ -2010,23 +1861,19 @@ contextFrom src oid gs = contextFor (Foldable.asum [RowSource.controller src, Pr
 
 -- contextFrom with the perspective supplied.
 --
--- A printed row's CR 607.2d choices come from Projection.framedBy, read
--- through CR 608.2h's last known information. A stored row's are its own
--- instead, baked as it began (RowSource.choices): CR 608.2h determines them
--- once, so Cheering Fanatic naming a second card leaves the first row's alone
--- (the Cheering Fanatic scenario under data/scenarios/cost proves it).
+-- A printed row's CR 607.2d choices come from Projection.framedBy, read through
+-- CR 608.2h's last known information. A stored row's were baked as it began
+-- (RowSource.choices), so Cheering Fanatic naming a second card leaves the
+-- first row's alone (the Cheering Fanatic scenario under data/scenarios/cost
+-- proves it). The baked colour and subtype are a regression fence: no source
+-- changes them under a stored row today.
 --
--- The baked colour and subtype are a fence, not a proven behaviour: CR 614.1c's
--- as-enters choice (Parun.Engine.Event's EntryRewrite arms) is the only writer of
--- either, so no source changes them under a stored row today.
---
--- A stored row's bound slots frame it as an ActiveReplacement's do
--- (Parun.Engine.Replacement), so a Filter.IsBound in the row names what its
--- resolution captured or Parun.Engine.Cast.bindUser bound.
+-- A stored row's bound slots frame it as an ActiveReplacement's do, so a
+-- Filter.IsBound in the row names what its resolution captured or
+-- Parun.Engine.Cast.bindUser bound.
 --
 -- CR 801.11: what the row sees is cut to its controller's range of influence,
--- whoever `you` is (Filter.ranger): Cornered Market's, not the caster's. The
--- scenario
+-- whoever `you` is (Filter.ranger). The scenario
 -- cr-801-11-cornered-market-sees-only-permanents-within-its-controllers-range-of-influence
 -- proves it.
 contextFor :: Maybe PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> Filter.Context
@@ -2079,13 +1926,12 @@ choiceCouldEscape context criterion oid variable gs = not (Foldable.all (\view -
 -- CR 601.3a / 601.3b: the views of `oid` the choices its proposal has still to
 -- make can leave it with on the stack, from `view` (the object's, or a half's
 -- for an offer, CR 709.3a), enough of them to see every verdict `criterion`
--- gives: the view as it stands, and that view at each mana value an
--- announced X reaches (reachableManaValues). CR 107.3c's defined X replaces
--- both: the spell is cast at one of those values and never at its X of 0 off
--- the stack (CR 202.3e), so Spoils of War is judged at them alone:
+-- gives: the view as it stands, and that view at each mana value an announced X
+-- reaches (reachableManaValues). CR 107.3c's defined X replaces both: the spell
+-- is cast at one of those values and never at its X of 0 off the stack (CR
+-- 202.3e).
 -- data/scenarios/spoils-of-war-under-omniscience-escapes-a-ban-on-its-in-hand-mana-value.json
--- and spoils-of-war-is-not-offered-when-its-defined-x-leaves-it-banned.json are
--- the proofs. Empty only for a defined X with nobody to choose, which no cast
+-- is the proof. Empty only for a defined X with nobody to choose, which no cast
 -- reaches.
 proposedViews :: Filter.View -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> VariableChoice.VariableChoice -> GameState.GameState -> [Filter.View]
 proposedViews view criterion oid variable gs =
@@ -2097,14 +1943,12 @@ proposedViews view criterion oid variable gs =
         _ -> [view]
 
 -- CR 202.3e: the mana values a spell whose mana cost prints `variables` X's can
--- have once X is announced, from `base`, its mana value off the stack --
--- enough of them to see every verdict `criterion` can give. Empty when nothing
--- varies.
+-- have once X is announced, from `base`, its mana value off the stack. Empty
+-- when nothing varies.
 --
 -- FINITE by Filter.manaValueThresholds' argument: two steps past the greatest
 -- literal the criterion compares against, nothing but parity is left to change,
--- so `climb + 2` samples have seen every verdict. proposedViews above is its
--- reader.
+-- so `climb + 2` samples have seen every verdict.
 reachableManaValues :: Filter.Type.Filter Keyword.Type.Keyword -> Integer -> Integer -> [Integer]
 reachableManaValues criterion variables base = fmap (\x -> base + variables * x) (reachableXs criterion variables base)
 
@@ -2120,12 +1964,11 @@ reachableXs criterion variables base
 
 -- How many variables the object's mana cost prints -- CR 107.3's {X}, counted
 -- rather than tested, because a cost printing the symbol twice moves the mana
--- value in steps of two as X climbs, and a step of two never changes its parity.
+-- value in steps of two.
 --
--- The MANA COST FACES (CR 202.3b), which are the faces the mana value itself is
--- read from, so the count and the base it steps from come off the same faces --
--- all of them, since CR 202.3c reads a melded permanent's cost off two cards and
--- an {X} on either would move the sum.
+-- Over the MANA COST FACES (CR 202.3b), the faces the mana value itself is read
+-- from, all of them, since CR 202.3c reads a melded permanent's cost off two
+-- cards.
 variablesIn :: ObjectId.ObjectId -> GameState.GameState -> Integer
 variablesIn oid gs = Foldable.sum (fmap (maybe 0 Quantity.variablesOf . Face.manaCost) (Game.manaCostFacesOf oid gs))
 
@@ -2161,22 +2004,16 @@ permissionContext pid source grant oid gs =
 
 -- CR 601.2e / 601.3: prohibitsAtManaValue's permission-side twin. Does the CR
 -- 601.3 permission a cast is made under admit `oid` at one of the views
--- `variable` leaves it (proposedViews)? Judged as castPermissionsFrom judged it,
--- with only the X narrowed, by Cast.wayAdmits: to a candidate's own (CR
--- 107.3b's 0 through Fist of Suns), or to one value as `Defined` (the X
--- announced, CR 601.2e, or one the gate asks). Nothing, a cast needing no
--- permission, always does. data/scenarios/cast-permission's "CR 601.2e Serra Paragon
--- admits Protean Hydra at X = 2 and not at X = 3" is the proof.
+-- `variable` leaves it (proposedViews)? Judged as castPermissionsFrom judged
+-- it, with only the X narrowed, by Cast.wayAdmits. Nothing, a cast needing no
+-- permission, always does. data/scenarios/cast-permission's "CR 601.2e Serra
+-- Paragon admits Protean Hydra at X = 2 and not at X = 3" is the proof.
 --
 -- The permission names only its source and grant, so the rows under that pair
 -- are looked up again for their RowSource, which carries a stored row's baked
--- choices (CR 608.2h); any of them admitting it is enough. A pair no row answers
--- to any more falls back to the source read live. A fence: no card in the pool
--- stores a cast permission that reads a choice.
---
--- The grant's `amount` is framed in here as at the gate, also a fence: Maralen,
--- Fae Ascendant's cast is free, so CR 107.3b announces no X to re-ask about,
--- and the gate already judged a defined X's values (castPermissionsFrom).
+-- choices (CR 608.2h); any of them admitting it is enough. A pair no row
+-- answers to any more falls back to the source read live. That and framing in
+-- the grant's `amount` are regression fences.
 admitsUnder :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> ObjectId.ObjectId -> GameState.GameState -> Bool
 admitsUnder variable pid permission oid gs = case permission of
   Nothing -> True
@@ -2195,18 +2032,17 @@ admitsUnder variable pid permission oid gs = case permission of
 grantMatches :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> CastFromZone.CastFromZone -> ObjectId.ObjectId -> GameState.GameState -> Bool
 grantMatches variable pid source grant oid gs = Foldable.any (\view -> Filter.matches (permissionContext pid source grant oid gs) view (CastFromZone.matching grant)) (proposedViews (Projection.viewOfObject oid gs) (CastFromZone.matching grant) oid variable gs)
 
--- CR 613.11 / 601.2f: the cost increases, the cost reductions and the additional
--- non-mana components that apply to `pid` CASTING `oid` -- `modifierAdjustments`
--- over the rows whose subject is CostSubject.Spells and whose criterion matches
--- the spell. activationCostAdjustments below is the other subject.
+-- CR 613.11 / 601.2f: the cost increases, reductions and additional non-mana
+-- components that apply to `pid` CASTING `oid`. activationCostAdjustments below
+-- is the other subject.
 --
--- matchesObjectFor is called only for a ModifyCost row, so a board with no
--- Thalia and no Medallion runs no projections at all.
+-- matchesObjectFor is called only for a ModifyCost row, so a board with none
+-- runs no projections at all.
 --
--- `targets` is CR 601.2c's announcement, which `whichTargets` and `perTarget`
--- read; empty for a caller standing before CR 601.2c. `gs` has the spell on the
--- stack, a gate's caller handing in Game.asSpell's board, so its caster controls
--- it (CR 112.2) and no count of a graveyard holds it (CR 601.2a).
+-- `targets` is CR 601.2c's announcement, empty for a caller standing before it.
+-- `gs` has the spell on the stack, a gate's caller handing in Game.asSpell's
+-- board, so its caster controls it (CR 112.2) and no count of a graveyard holds
+-- it (CR 601.2a).
 spellCostAdjustments :: Set.Set Recipient.Recipient -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 spellCostAdjustments targets pid oid gs =
   let peers = Projection.fullView gs
@@ -2276,21 +2112,16 @@ keywordCostChange effects keyword beside pid oid gs = case Keyword.familyOf =<< 
 
 -- CR 601.2f, once for every subject (CR 602.2b): the adjustments the given
 -- modifiers make, every one of them already known to reach the payment.
--- `counted` answers `perTarget`, the distinct announced targets matching, each
--- weighed by its own count (perTargetTimes), which repeats the change, and,
--- each weighed once, `whichTargets`: with `leastTargets` or more matching the
--- change applies, once however many do (Kopala, Warden of Waves' ruling). `each`
--- answers `perEach` (perEachCount), which repeats it again.
+-- `counted` answers `perTarget`, which repeats the change, and `whichTargets`:
+-- with `leastTargets` or more matching the change applies, once however many do
+-- (Kopala, Warden of Waves' ruling). `each` answers `perEach`, which repeats it
+-- again.
 --
--- A repeated increase or reduction is its amount REPEATED rather than multiplied, as
--- Parun.Engine.Cost.selfReductions repeats Thrasta's, so a typed amount needs no
--- arithmetic; a repeated addition is its components repeated. Each reduction
--- keeps its OWN floor and colour confinement (Parun.Types.AppliedReduction),
--- which Parun.Engine.CostAdjustments.applyAdjustments applies as that reduction lands.
---
--- Additions are CONCATENATED rather than resolved between, because two effects
--- each adding a cost both add it, and each keeps its SCALE for
--- Parun.Engine.Cost.plusComponents to cash against the cost being adjusted.
+-- A repeated change is its amount or components REPEATED rather than
+-- multiplied, so a typed amount needs no arithmetic. Each reduction keeps its
+-- OWN floor and colour confinement (Parun.Types.AppliedReduction), and each
+-- addition its SCALE for Parun.Engine.Cost.plusComponents to cash against the
+-- cost being adjusted.
 modifierAdjustments :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> CostAdjustments.CostAdjustments
 modifierAdjustments rows counted each =
   let aims source modifier = maybe True (\wanted -> counted source PerTarget.MkPerTarget {PerTarget.matching = wanted, PerTarget.each = Nothing} >= CostModifier.leastTargets modifier) (CostModifier.whichTargets modifier)
@@ -2394,15 +2225,13 @@ spellCostReadsTargets pid oid gs =
         _ -> False
    in Foldable.any readsTargets (applying pid onStack)
 
--- CR 601.2c / 601.2f: how many times a per-target cost change applies -- the
+-- CR 601.2c / 601.2f: how many times a per-target cost change applies: the
 -- DISTINCT objects and players among the announced `targets` that `wanted`
 -- matches, against each one's own view with the effect's source framing it and
--- `targetPerspective`'s "you". Distinct, not per instance of the word: CR
--- 601.2c's "the chosen objects and/or players each become a target", and Hinata,
--- Dawn-Crowned's ruling counts a creature chosen for two words once. So
--- Filter.View's `targetCount`, which counts instances, is not this. Merging by
--- referent is a fence: the announcement's union already merges a recipient named
--- twice, and no test names one object under two of CR 115.4's tags.
+-- `targetPerspective`'s "you". Distinct, not per instance of the word (Hinata,
+-- Dawn-Crowned's ruling), so Filter.View's `targetCount`, which counts
+-- instances, is not this. Merging by referent is a regression fence: the
+-- announcement's union already merges a recipient named twice.
 perTargetCount :: Count.ViewOf -> Set.Set Recipient.Recipient -> PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> PerTarget.PerTarget -> Natural.Type.Natural
 perTargetCount peers targets pid source gs perTarget =
   let referent r = (Recipient.objectOf r, Recipient.playerOf r)
@@ -2423,17 +2252,16 @@ perTargetTimes peers pid source gs perTarget target = case PerTarget.each perTar
 
 -- CR 118.9: does a free-cast grant cover this card? Its filter is matched as
 -- matchesObjectFor matches, `pid` its "you", with its `amount` framed in
--- (Omnipresence's "the number of creatures you control"), and its ordinal asked
--- of nthCast with the filter as criterion (Weftwalking's "the first spell"), as
--- flashFirst asks Radagast of Rhosgobel's.
+-- (Omnipresence), and its ordinal asked of nthCast (Weftwalking's "the first
+-- spell").
 --
--- CR 107.3c / 202.3e: a defined X (`variable`) is judged at the values it
--- can take, any one enough, as castPermissionsFrom judges it
+-- CR 107.3c / 202.3e: a defined X (`variable`) is judged at the values it can
+-- take, any one enough
 -- (docs/decisions/whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md);
--- an announced X is CR 107.3b's 0 under a free cast, the view as it stands.
--- The scenario spoils-of-war-under-fires-of-invention-is-judged-at-its-defined-x
--- and its -control prove it. Parun.Engine.Cast.grantAdmits re-asks it at the
--- X announced.
+-- an announced X is CR 107.3b's 0 under a free cast, the view as it stands. The
+-- scenario spoils-of-war-under-fires-of-invention-is-judged-at-its-defined-x
+-- and its -control prove it. Parun.Engine.Cast.grantAdmits re-asks it at the X
+-- announced.
 freeCastAdmits :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> RowSource.RowSource -> FreeCast.FreeCast -> ObjectId.ObjectId -> GameState.GameState -> Bool
 freeCastAdmits variable pid source grant oid gs =
   let views = case variable of
@@ -2497,18 +2325,15 @@ amountFramed you source amount oid gs context = case amount of
 castBanContext :: PlayerId.PlayerId -> RowSource.RowSource -> Maybe Quantity.Type.Quantity -> ObjectId.ObjectId -> GameState.GameState -> Filter.Context
 castBanContext pid source amount oid gs = amountFramed pid source amount oid gs (contextFor (Just pid) source gs)
 
--- CR 601.2f: how many times a `perEach` cost change applies -- its Quantity read
+-- CR 601.2f: how many times a `perEach` cost change applies, its Quantity read
 -- as the total is determined. ChangeSource reads it against the row's SOURCE
--- (CR 113.7, Animar, Soul of Elements' "for each +1/+1 counter on Animar") with
--- `targetPerspective`'s "you" (Henzie "Toolbox" Torre's "you've cast your
--- commander"), against the object paying where the row names no source.
--- PaidFor reads it against the spell or activation source `oid`, with the
--- paying player `pid` as "you" (CR 109.5): Hum of the Radix's "for each artifact
--- its controller controls", which Parun.CostSpec proves on a board where the
--- two perspectives part. Still framed by the row's source, so its choices
--- reach the count (CR 607.2d): Seal of the Guildpact's "for each of the chosen
--- colors it is", which Parun.CostSpec proves. A negative or undeterminable
--- count applies the change no times, Cost.selfReductions' floor.
+-- (CR 113.7) with `targetPerspective`'s "you", or against the object paying
+-- where the row names no source. PaidFor reads it against the spell or
+-- activation source `oid`, with the paying player `pid` as "you" (CR 109.5; Hum
+-- of the Radix). Still framed by the row's source, so its choices reach the
+-- count (CR 607.2d; Seal of the Guildpact). Parun.CostSpec proves both. A
+-- negative or undeterminable count applies the change no times,
+-- Cost.selfReductions' floor.
 perEachCount :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural
 perEachCount pid oid gs source countedAgainst quantity =
   let (context, against) = case countedAgainst of
@@ -2541,16 +2366,15 @@ targetPerspective pid source gs = Maybe.fromMaybe pid (Foldable.asum [RowSource.
 
 -- Every question a cost change in force for `pid` asks of ONE target, answered:
 -- its `whichTargets` as 0 or 1 and its `perTarget` as the times the target
--- repeats the change, -1 where it does not match (modifierAdjustments'
--- `counted`). These are the only
--- reads the gathered adjustments make of CR 601.2c's targets, so two targets
--- answering alike are interchangeable to them (Parun.Engine.Cost.aimingSignature).
--- Asked of every such change in force rather than only those reaching the cost
--- at hand: an extra question only splits targets further, which stays exact.
+-- repeats the change, -1 where it does not match. These are the only reads the
+-- gathered adjustments make of CR 601.2c's targets, so two targets answering
+-- alike are interchangeable to them (Parun.Engine.Cost.aimingSignature). Asked
+-- of every such change in force, not only those reaching the cost at hand: an
+-- extra question only splits targets further.
 --
--- `effects` are `applying pid gs` and `peers` Projection.fullView of `gs`, both
--- the caller's. Bind the partial application outside a loop over targets, or
--- each target frames every row again.
+-- `effects` are `applying pid gs` and `peers` Projection.fullView of `gs`. Bind
+-- the partial application outside a loop over targets, or each target frames
+-- every row again.
 targetQuestions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Count.ViewOf -> PlayerId.PlayerId -> GameState.GameState -> Recipient.Recipient -> [Integer]
 targetQuestions effects peers pid gs =
   let ask (source, effect) = case effect of
@@ -2574,15 +2398,13 @@ targetQuestions effects peers pid gs =
       questions = Foldable.concatMap ask effects
    in \r -> fmap (\question -> question r) questions
 
--- Professor Hojo's "the FIRST activated ability you activate during your turn"
--- and Kíli the Resourceful's "the first equip ability you activate each turn":
+-- Professor Hojo's "the FIRST activated ability you activate during your turn":
 -- in a turn the scope admits, are there exactly one fewer than the ordinal
--- activations by `pid` earlier this turn matching the criteria? Reduced or
--- not, and whether or not the effect asking existed yet (Tezzeret, Betrayer of
--- Flesh's ruling). Asked of TurnRegisters.activationsThisTurn's snapshots rather than the live board
--- (Count.pastView), with the criteria Parun.Types.CostModifier carries
--- (Count.activationMeets); `source` is the asking effect's own permanent, which
--- Filter.IsSource reads.
+-- activations by `pid` earlier this turn matching the criteria? Reduced or not,
+-- and whether or not the effect asking existed yet (Tezzeret, Betrayer of
+-- Flesh's ruling). Asked of TurnRegisters.activationsThisTurn's snapshots
+-- rather than the live board (Count.pastView); `source` is the asking effect's
+-- own permanent, which Filter.IsSource reads.
 nthActivation :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ActivationCriteria.ActivationCriteria Keyword.Type.Keyword -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> GameState.GameState -> TurnOrdinal.TurnOrdinal -> Bool
 nthActivation pid source criterion criteria aimedAt gs (TurnOrdinal.MkTurnOrdinal scope n) =
   let admits past =
@@ -2648,13 +2470,12 @@ aimedAtSome pid source gs aimedAt targets =
 countIs :: Natural.Type.Natural -> (a -> Bool) -> [a] -> Bool
 countIs n admits earlier = Natural.length (filter admits earlier) + 1 == n
 
--- Shadow in the Warp's "the FIRST creature spell you cast each turn" and Uthros
--- Psionicist's "the SECOND spell", nthActivation's twin over CR 601.2i's casts:
--- in a turn the scope admits, did `pid` cast exactly one fewer than the ordinal
--- spells matching `criterion`, and aimed at something `aimedAt` matches (Head of
--- the Class's "that targets a creature"), earlier this turn? Reduced or not,
--- and whether or not the effect asking existed yet (Shadow in the Warp's and
--- Uthros Psionicist's rulings).
+-- Shadow in the Warp's "the FIRST creature spell you cast each turn",
+-- nthActivation's twin over CR 601.2i's casts: in a turn the scope admits, did
+-- `pid` cast exactly one fewer than the ordinal spells matching `criterion`,
+-- and aimed at something `aimedAt` matches, earlier this turn? Reduced or not,
+-- and whether or not the effect asking existed yet (its ruling).
+--
 -- Asked of the casts the log holds before `oid`'s own (Game.castsBefore), or of
 -- all of them while `oid` is still being cast, since CR 601.2f runs before CR
 -- 601.2i files it. Each past cast is matched as cast (Count.snapshotView), with
@@ -2683,8 +2504,7 @@ alternativeActivationCosts effects pid srcId stamp gs =
 
 -- CR 118.12 and Thick-Skinned Goblin's ruling: the costs `pid` may pay rather
 -- than the cost a resolving ability that `stamp` TRIGGERED offers, its source
--- being `srcId` -- "you may pay {0} rather than pay the echo cost for
--- permanents you control" (CR 702.30a). Offered beside the stated cost by
+-- being `srcId`. Offered beside the stated cost by
 -- Parun.Engine.Resolve.Common.gateOptionsFor.
 --
 -- Unprinted: an ordinal on such a row, which counts activations and so is never
@@ -2711,46 +2531,33 @@ alternativeKeywordRows effects pid srcId stamp gs =
    in Maybe.mapMaybe reaching effects
 
 -- CR 613.11 / 601.2f through CR 602.2b: the cost increases, reductions and
--- additional components that apply to `pid` ACTIVATING an ability of `srcId`
--- -- `modifierAdjustments` over the rows whose subject is
--- CostSubject.Activations, the sibling of spellCostAdjustments above.
+-- additional components that apply to `pid` ACTIVATING an ability of `srcId`,
+-- the sibling of spellCostAdjustments above.
 --
--- The criterion is matched against `srcId`, the ability's SOURCE PERMANENT
--- (Heartstone's "activated abilities of creatures"), projected rather than
--- printed (an animated Vehicle's abilities are a creature's). `facts` are the
--- facts about the ABILITY that Parun.Types.ActivationCriteria asks: its
--- rule-702 keyword (Fluctuator's "cycling abilities"), its name (Sanctum of
--- Tranquil Light's "this ability"), CR 605.1a's classification (Zirda's "that
--- aren't mana abilities"), CR 606.2's (Carth the Lion's "loyalty abilities")
--- and CR 107.5's tap symbol. The caller answers them, because only the
--- caller has the ability -- Parun.Engine.Cost.manaActivationAdjustmentsGiven is
--- the mana window and says so. Each is compared and never inspected further: a
+-- The criterion is matched against `srcId`, the ability's SOURCE PERMANENT,
+-- projected rather than printed (an animated Vehicle's abilities are a
+-- creature's). `facts` are the facts about the ABILITY that
+-- Parun.Types.ActivationCriteria asks, which only the caller has. Each is a
 -- rulebook citation or classification, never what the ability does.
 --
--- `targets` arrives from a different MOMENT: CR 601.2c's announced targets,
--- which `whichTargets` and `perTarget` read (Dwarven Mauler, Kopala). A caller
--- that has not reached CR 601.2c hands the empty set -- see
--- Parun.Engine.Activate.activateAbility, which gathers once before the targets
--- exist and again after -- and a caller that has to MEASURE the cost before
--- that moment searches the aimings (Parun.Engine.Activatable.aimingSomewhere).
+-- `targets` are CR 601.2c's announced targets. A caller that has not reached CR
+-- 601.2c hands the empty set (Parun.Engine.Activate.activateAbility gathers
+-- once before the targets exist and again after), and one that has to MEASURE
+-- the cost before that moment searches the aimings
+-- (Parun.Engine.Activatable.aimingSomewhere).
 activationCostAdjustments :: Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationCostAdjustments targets facts pid srcId gs = activationCostAdjustmentsGiven (applying pid gs) pid targets facts srcId gs
 
--- The same gather given the effect list the CALLER has already taken, which is
--- the half a per-permanent loop wants: `applying` is a walk of everything in
--- play asking each what player abilities it prints, and it does not depend on
--- which permanent's ability is being adjusted -- so a caller that asks this per
--- ROUTE of per PERMANENT takes an identical one every time (#1073's shape,
--- Parun.Engine.Cost.manaActivationsGiven the caller).
+-- The same gather given the effect list the CALLER has already taken:
+-- `applying` walks everything in play and does not depend on which permanent's
+-- ability is being adjusted, so a loop over permanents hoists it (#1073).
 --
 -- IT MUST BE `applying pid gs`'s OWN ANSWER for the same pid and the same
--- board. Nothing in the type says so, and the wrapper above is what a caller
--- with no list of its own uses. The per-object half it lacks,
+-- board; nothing in the type says so. The per-object half it lacks,
 -- ownActivationRows, is added here.
 --
--- The rows arrive PAIRED WITH THEIR SOURCE and not stripped to bare effects,
--- because CR 303.4b's "enchanted" is a fact about the row's own permanent: the
--- criterion is matched through matchesObjectFrom, which needs it.
+-- The rows arrive PAIRED WITH THEIR SOURCE because CR 303.4b's "enchanted" is a
+-- fact about the row's own permanent (matchesObjectFrom).
 activationCostAdjustmentsGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 activationCostAdjustmentsGiven effects pid targets facts srcId gs =
   let -- CR 601.2c's chosen targets: Dwarven Mauler's "equip abilities you
@@ -2836,18 +2643,14 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
 mayCastAsThoughItHadFlash :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayCastAsThoughItHadFlash effects pid oid gs = Foldable.any (grantReaches castFlashGrant pid oid gs) effects
 
--- CR 601.1a / 601.3b: may `pid` PLAY `oid` as though it had flash -- the
--- widened window Parun.Engine.Action.landTimingOk reads beside
--- Cast.flashOn for CR 116.2a's land-play window, exactly as
--- mayCastAsThoughItHadFlash above is what Cast.timingOk reads beside
--- Cast.instantSpeed for a cast.
+-- CR 601.1a / 601.3b: may `pid` PLAY `oid` as though it had flash: the widened
+-- window Parun.Engine.Action.landTimingOk reads for CR 116.2a's land-play
+-- window.
 --
--- Reads ONLY MayPlayAsThoughItHadFlash, and not CastAsThoughItHadFlash beside
--- it: CR 601.3b's own rule is about beginning to CAST (Vedalken Orrery), and a
--- land is never cast (CR 305.1), so a cast-scoped grant moves no land-play
--- window. mayCastAsThoughItHadFlash above is the one place a play-scoped grant
--- widens a CAST; this is the one place it widens a land PLAY, and neither
--- folds into the other. `effects` is `pid`'s `applying` list on `gs`.
+-- Reads ONLY MayPlayAsThoughItHadFlash, and not CastAsThoughItHadFlash: a land
+-- is never cast (CR 305.1), so a cast-scoped grant moves no land-play window.
+-- mayCastAsThoughItHadFlash above is where a play-scoped grant widens a CAST.
+-- `effects` is `pid`'s `applying` list on `gs`.
 mayPlayAsThoughItHadFlash :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayPlayAsThoughItHadFlash effects pid oid gs = Foldable.any (grantReaches landPlayFlashGrant pid oid gs) effects
 
@@ -2871,14 +2674,11 @@ playAsCopyPermissions effects pid oid gs
       pure (src, permission)
 
 -- CR 602.5: the clauses of its rider that grants let `pid` activate an ability
--- under this rule-702 keyword of `srcId` past -- Leonin Shikari's "equip
--- abilities" any time they could cast an instant, Birgi's boast twice, Wonder
--- Man's power-up an additional time, Elvish Refueler's exhaust as though it
--- hadn't been. The keyword is compared against
--- Parun.Types.ActivatedAbility.keyword, as prohibitsActivatingGiven above is, so
--- reconfigure -- no equip ability, per Forge Anew's ruling -- is not reached.
--- The criterion is asked of the permanent from the effect's source, as
--- loyaltyGrants' is.
+-- under this rule-702 keyword of `srcId` past, such as Leonin Shikari's "equip
+-- abilities" any time they could cast an instant. The keyword is compared
+-- against Parun.Types.ActivatedAbility.keyword, so reconfigure -- no equip
+-- ability, per Forge Anew's ruling -- is not reached. The criterion is asked of
+-- the permanent from the effect's source, as loyaltyGrants' is.
 keywordRiderGrants :: Maybe Keyword.Type.Keyword -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [RiderClause.RiderClause]
 keywordRiderGrants stamp pid srcId gs = keywordRiderGrantsGiven (applying pid gs) stamp srcId gs
 
@@ -3088,13 +2888,11 @@ choiceCouldApply pid src criterion oid gs =
 
 -- CR 601.3e: the boards a cast of `oid` is judged on where announcing it gives
 -- the spell other characteristics than the card's: bestowed (CR 702.103d) and
--- prototyped (CR 719.3a), each only where its projection has the keyword. A
--- lookahead's boards, for choiceCouldApply above, couldCastFrom below and
--- Parun.Engine.Cast.cardGatesOk: Parun.Engine.Cast.proposedFor writes the same
--- stamps for the candidate that makes the choice. The scenarios
+-- prototyped (CR 719.3a), each only where its projection has the keyword.
+-- Parun.Engine.Cast.proposedFor writes the same stamps for the candidate that
+-- makes the choice. The scenario
 -- danitha-new-benalia-s-light-casts-a-hopeful-eidolon-bestowed-from-the-graveyard
--- and madame-web-casts-a-hopeful-eidolon-bestowed-from-the-top-of-the-library
--- prove the bestowed one. `here` is the card's Projection.project on `gs`.
+-- proves the bestowed one. `here` is the card's Projection.project on `gs`.
 announcedReadings :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
 announcedReadings here oid gs =
   (Monad.guard (not (Foldable.null (Keyword.bestowCosts (Map.keysSet (PC.keywords here))))) *> [Game.stampBestowed oid gs])
@@ -3132,17 +2930,15 @@ mayCastAsThoughItHadFlashAt pid oid manaValue gs =
 
 -- CR 400.1: whose copies of a zone a reference inside a permission applying to
 -- `pid` names. The perspective is the AFFECTED player and not the row's
--- controller, which is what makes PlayerRef.Relative You read as "your graveyard"
--- for whoever the permission reached: Yawgmoth's Will affects its controller
--- alone, and a grant to the whole table would mean each player's own pile.
+-- controller, so PlayerRef.Relative You reads as "your graveyard" for whoever
+-- the permission reached.
 --
--- Parun.Engine.Players.named's reading over no bindings, judged from the
--- permitted player over every player still in the game. The slot-reading arms name nobody, their bindings being gone by the time a
--- stored row is read (Parun.Engine.Resolve bakes them while they are still
--- there), and so do the excluding arms -- a permission is the direction where
--- widening on an unanswerable reference reads WEAKER than printed. Candidate
--- names nobody, no fold running here. A permission naming nobody opens
--- nothing.
+-- Parun.Engine.Players.named's reading over no bindings, over every player
+-- still in the game. The slot-reading arms name nobody, their bindings being
+-- gone by the time a stored row is read (Parun.Engine.Resolve bakes them
+-- first), and so do the excluding arms: in a permission, widening on an
+-- unanswerable reference would read WEAKER than printed. Candidate names
+-- nobody, no fold running here. A permission naming nobody opens nothing.
 zoneOwners :: PlayerId.PlayerId -> PlayerRef.PlayerRef -> GameState.GameState -> [PlayerId.PlayerId]
 zoneOwners pid ref gs =
   Maybe.fromMaybe [] $
@@ -3165,19 +2961,14 @@ zoneOwners pid ref gs =
       ref
 
 -- Does this permission's zone reference name the zone `oid` lies in, and the
--- player whose copy of it that is?
---
--- CR 400.1 gives each player their own copy of such a zone and CR 400.3 keeps a
--- card in its owner's, so the object's owner is the seat
--- compared -- and the comparison is this function's rather than
--- Parun.Engine.Cast.zoneCandidates', which offers every player's copy; see #2169.
+-- player whose copy of it that is? The object's owner is the seat compared (CR
+-- 400.1, 400.3), here rather than in Parun.Engine.Cast.zoneCandidates, which
+-- offers every player's copy; see #2169.
 --
 -- A graveyard reference naming `pid`'s own also opens a card inGraveyardAsYours
--- counts as there (CR 609.4a): Yawgmoth's Will beside Shaman's Trance. Trance
--- opens every such card itself, so only a budget, cost or rider on the other row
--- tells the two apart: the scenario
--- maestros-ascendancy-leaves-an-opponent-s-card-cast-under-trance-in-its-graveyard
--- casts under Maestros Ascendancy's.
+-- counts as there (CR 609.4a), Yawgmoth's Will beside Shaman's Trance. Proved
+-- by the scenario
+-- maestros-ascendancy-leaves-an-opponent-s-card-cast-under-trance-in-its-graveyard.
 opensZoneOf :: PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> InZone.InZone -> GameState.GameState -> Bool
 opensZoneOf pid zone oid inZone gs =
   ownedZoneOpens pid zone oid inZone gs
@@ -3194,12 +2985,11 @@ ownedZoneOpens pid zone oid inZone gs =
     && maybe False (\obj -> Foldable.elem (Object.owner obj) (zoneOwners pid (InZone.player inZone) gs)) (Game.lookupObject oid gs)
 
 -- CR 609.4 / 609.4a: is `oid`, a card in a graveyard, in `pid`'s graveyard for
--- `pid` playing or casting it? In its owner's always, and in `pid`'s too where a
--- CastFrom row applying to `pid` opens its graveyard "as though those cards were
--- in your graveyard" and covers it (Shaman's Trance), so a permission reading
--- "your graveyard" -- flashback's (CR 702.34a), Yawgmoth's Will's -- reaches it.
--- Read for the play or cast alone (CR 609.4): an ability activated from a
--- graveyard, or a count of "your graveyard", still asks the owner.
+-- `pid` playing or casting it? In its owner's always, and in `pid`'s too where
+-- a CastFrom row applying to `pid` opens its graveyard "as though those cards
+-- were in your graveyard" and covers it (Shaman's Trance). For the play or cast
+-- alone (CR 609.4): an ability activated from a graveyard, or a count of "your
+-- graveyard", still asks the owner.
 -- data/scenarios/cast-permission/shamans-trance-casts-an-opponent-s-flashback-card-for-its-flashback-cost.json
 -- proves it.
 inGraveyardAsYours :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -3217,26 +3007,16 @@ inGraveyardAsYours pid oid gs =
             && (Object.owner obj == pid || Foldable.any covers (applying pid gs))
 
 -- CR 601.3: may `pid` cast `oid` from this zone because an EFFECT says so?
---
--- The typed question Parun.Engine.Cast.permittedFrom asks beside the
--- object-scoped Parun.Types.CastingPermission.CastFrom it already read,
--- so that module never sees a PlayerEffect constructor and neither permission is
--- expressed in terms of the other. One card carrying flashback and one player
--- holding Yawgmoth's Will's grant are two rules (CR 702.34a, CR 601.3) reaching
--- the same gate.
+-- Asked beside the object-scoped Parun.Types.CastingPermission.CastFrom.
 --
 -- Asks WHOSE copy, since zoneCandidates offers every player's hand and
--- graveyard (Sen Triplets); see #2169. Yawgmoth's Will writes
--- PlayerRef.Relative You and reaches no other graveyard, but for one
--- opensZoneOf's CR 609.4a widening counts as `pid`'s.
+-- graveyard (Sen Triplets); see #2169.
 --
--- Says nothing about the TOP of a library, which stays Parun.Engine.Cast.pileCandidates'
--- half of the question: that hands this the top card alone, so a permission worded
--- "from the top of your library" (Garruk's Horde) comes out of the two together. The
--- object-scoped Parun.Types.CastingPermission.CastFromLibraryWhileSearching is
--- emphatically NOT read here -- Panglacial Wurm's permission is scoped to a
--- search in progress (Parun.Engine.Cast.castableWhileSearching), and reading it
--- here would let it be cast off the top at any time.
+-- Says nothing about the TOP of a library, which stays
+-- Parun.Engine.Cast.pileCandidates' half of the question.
+-- CastingPermission.CastFromLibraryWhileSearching is NOT read here: Panglacial
+-- Wurm's permission is scoped to a search in progress, and reading it here
+-- would let it be cast off the top at any time.
 --
 -- One applicable permission is enough. The half being proposed is read off the
 -- STATE, which callers stamp through Parun.Engine.Cast.asProposed first.
@@ -3357,22 +3137,20 @@ anyCastFromRow printed gs =
     || Foldable.any (Maybe.isJust . castFromGrantOf . ActivePlayerEffect.effect) (StoredEffects.playerEffects (GameState.stored gs))
 
 -- The permissions mayCastFrom answers off: every CR 601.3 CastFrom row applying
--- to `pid` that opens `origin` for `oid` and has a use left, paired with the object
--- that granted it, in `applying`'s timestamp order.
+-- to `pid` that opens `origin` for `oid` and has a use left, paired with the
+-- object that granted it, in `applying`'s timestamp order.
 --
 -- CR 601.3 / 202.3e: a row's `matching` is asked of the views `variable` leaves
--- the spell (proposedViews), any one enough: Glarb, Calamity's Augur's ruling
--- has the caster choose an X that makes the spell's mana value 4 or greater,
--- and Spoils of War is judged at its defined X alone (CR 107.3c), per
+-- the spell (proposedViews), any one enough (Glarb, Calamity's Augur's ruling);
+-- a defined X is judged at its values alone (CR 107.3c), per
 -- docs/decisions/whether-a-cast-permission-judges-a-defined-x-at-the-spells-mana-value.md.
 -- CR 601.2e re-asks the X announced (admitsUnder). The scenario
 -- spoils-of-war-on-top-under-glarb-is-cast-where-its-defined-x-reaches-mana-value-4
 -- and its -control prove it.
 --
--- A row whose limit is spent is ABSENT rather than flagged, which is what makes
--- one function serve both the gate and the spend: castPermissionOptions below
--- reads this same list, so the permission the cast is offered under and the one
--- it consumes cannot disagree.
+-- A row whose limit is spent is ABSENT rather than flagged, so the permission a
+-- cast is offered under (castPermissionOptions below) and the one it consumes
+-- cannot disagree.
 castPermissionsFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
 castPermissionsFrom variable pid origin oid gs =
   let opens grant = case origin of
@@ -3427,19 +3205,18 @@ inExiledPile source pile oid gs = case (RowSource.object source, Map.lookup oid 
   (Just sid, Just filed) | Just link <- Game.linkSeenBy sid gs filed -> Binding.isLinkedExile (RowSource.ability source) (maybe (Game.acquisitionFor (RowSource.ability source) sid gs) SourceChoices.acquisition (RowSource.choices source)) pile sid link
   _ -> False
 
--- CR 601.3: has this permission a use left? Unlimited always; a
--- once-each-turn one only while TurnRegisters.castPermissionsUsedThisTurn does not
--- already record it under the object that granted it, and a once-each-of-your-
--- turns one only on `pid`'s own turn as well, its team's under CR 805.4a.
+-- CR 601.3: has this permission a use left? Unlimited always; a once-each-turn
+-- one only while TurnRegisters.castPermissionsUsedThisTurn does not already
+-- record it under the object that granted it, and a once-each-of-your-turns one
+-- only on `pid`'s own turn as well, its team's under CR 805.4a.
 --
 -- A once-per-effect one always while its row stands, since spendCastPermission
--- drops the row with its use -- a STORED row, RowSource.choices' Just; a printed
--- row has nothing to drop, so it has no use (PermissionLimit.OncePerEffect).
+-- drops the row with its use -- a STORED row, RowSource.choices' Just; a
+-- printed row has nothing to drop, so it has no use
+-- (PermissionLimit.OncePerEffect).
 --
--- A row carrying NO source answers True and is never spent. Unreachable rather
--- than a policy: `applying` stamps every printed row with its permanent and
--- every stored one with ActivePlayerEffect.source, so the Maybe has no inhabitant
--- here.
+-- A row carrying NO source answers True and is never spent, but `applying`
+-- stamps every row with one.
 unspentPermission :: PlayerId.PlayerId -> RowSource.RowSource -> CastFromZone.CastFromZone -> GameState.GameState -> Bool
 unspentPermission pid source grant gs =
   let unspent = case RowSource.object source of
@@ -3452,30 +3229,24 @@ unspentPermission pid source grant gs =
         PermissionLimit.OncePerEffect -> Maybe.isJust (RowSource.choices source)
 
 -- CR 601.3 / 400.7h: the ways a cast of `oid` out of `origin` can be made, for
--- Parun.Engine.Cast.choosePlayPermission. Asked of the PRE-MOVE state by
--- Parun.Engine.Cast.castSpellWith, so the permissions offered are the ones the
--- gate read, and spent only once the announcement has succeeded, so a rejected
--- or reversed cast (CR 601.2e, CR 734.1) spends nothing.
+-- Parun.Engine.Cast.choosePlayPermission. Asked of the PRE-MOVE state, so the
+-- permissions offered are the ones the gate read, and spent only once the
+-- announcement has succeeded, so a rejected or reversed cast (CR 601.2e, CR
+-- 734.1) spends nothing.
 --
--- Open without any of them where something else is CR 601.3's "rule or effect"
--- allowing the cast: the rules for a card in its owner's hand, and a permission
--- an exiled or graveyard card carries for itself (`open`;
--- Parun.Engine.Cast.castWays), a granted PlayFromGraveyard or bare graveyard
--- CastFrom included
--- (mayPlayFromOwnGraveyard). A cast an effect offers during resolution is not
--- asked here at all (CR 608.2g; Parun.Engine.Cast.castSpellWith). A keyword's
--- permission is not weighed here: it offers its own CR 601.2b candidate
--- (escape, flashback), so the candidate the cast chose says whether it was made
--- under it -- Parun.Engine.Cast.castProposed asks nothing then, and
--- data/scenarios/cast-permission's "CR 702.138a an escaped Chimera takes neither Serra
--- Paragon's use nor its rider" proves it.
+-- Open without any of them where something else allows the cast (`open`): the
+-- rules for a card in its owner's hand, or a permission an exiled or graveyard
+-- card carries for itself (Parun.Engine.Cast.castWays). A cast an effect offers
+-- during resolution is not asked here at all (CR 608.2g). Nor is a keyword's
+-- permission: it offers its own CR 601.2b candidate, so the candidate chosen
+-- says whether the cast was made under it; data/scenarios/cast-permission's "CR
+-- 702.138a an escaped Chimera takes neither Serra Paragon's use nor its rider"
+-- proves it.
 --
 -- `own` is a permission the card carries for itself that adds a cost or entry
 -- counters of its own, or names the keyword cast for, and so is a way like a
--- player's
--- (Parun.Engine.Cast.ownGraveyardWays).
---
--- `differs` is permissionOptions'.
+-- player's (Parun.Engine.Cast.ownGraveyardWays). `differs` is
+-- permissionOptions'.
 castPermissionOptions :: VariableChoice.VariableChoice -> (ObjectId.ObjectId -> Bool) -> Bool -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> PlayerId.PlayerId -> CastOrigin.CastOrigin -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 castPermissionOptions variable linked open differs own pid origin oid gs =
   let owner = fmap Object.owner (Game.lookupObject oid gs)
@@ -3485,33 +3256,31 @@ castPermissionOptions variable linked open differs own pid origin oid gs =
 -- CR 601.3 / 305.1: the ways a play admitted by `usable` can be made, one per
 -- distinguishable outcome -- Nothing, where `open` says the play needs none of
 -- them, then each permission, the unlimited ones before the budgeted ones and
--- each group in timestamp order. Two ways are ONE where they spend the same
--- budget, are linked to the same source's rider or trigger (`linked` answers
--- whether a source has one for this play, CR 607.2h,
--- Parun.Engine.Event.Leave.permissionLinked), add the same costs (CR
--- 118.8), take off the same reduction (CR 601.2f), offer the same alternative
--- cost (CR 118.9), let mana be spent alike (CR 118.14) and give the same entry
--- counters and tap state (CR 614.1d) and creature types (CR 205.1b), and an exile rider (CR
--- 614.1a) to both or neither -- `exiles` answers whether a rider's relation
--- reaches the card's owner from the player (CR 400.3), so Jaya Ballard's
--- emblem and The Great Work are one way for the caster's own card -- and the
--- first is kept:
--- a riderless, costless unlimited permission beside an open zone changes
--- nothing.
--- So the head spends nothing wherever something admits the play for free.
+-- each group in timestamp order. So the head spends nothing wherever something
+-- admits the play for free.
+--
+-- Two ways are ONE, the first kept, where they spend the same budget, are
+-- linked to the same source's rider or trigger (`linked`, CR 607.2h), add the
+-- same costs (CR 118.8), take off the same reduction (CR 601.2f), offer the
+-- same alternative cost (CR 118.9), let mana be spent alike (CR 118.14), give
+-- the same entry counters and tap state (CR 614.1d) and creature types (CR
+-- 205.1b), and an exile rider (CR 614.1a) to both or neither -- `exiles`
+-- answers whether a rider's relation reaches the card's owner from the player
+-- (CR 400.3), so Jaya Ballard's emblem and The Great Work are one way for the
+-- caster's own card.
 --
 -- `differs` says the play needing none of them is made under a permission the
 -- card holds that spends a budget of its own (Parun.Types.PlayBudget) or gives
 -- the play something: a way apart from every unlimited permission, and after
--- them. Locke, Treasure Hunter's ruling (2025-06-06) and the scenarios
+-- them (Locke, Treasure Hunter's ruling, 2025-06-06). The scenario
 -- locke-treasure-hunter-s-one-spell-is-not-spent-by-a-knight-cast-under-haakon
--- and jorn-god-of-winter-cast-under-yawgmoths-will-enters-untapped-beside-kaldring.
+-- proves it.
 --
 -- Every budgeted permission is a way of its own, two copies of one card
 -- included: whose use is spent shows once the other leaves the battlefield.
 --
--- The tap state is a regression fence: the one permission in data/cards/
--- giving it (Edgar, Master Machinist) is budgeted, so its budget tells it apart.
+-- The tap state is a regression fence: the one permission in data/cards/ giving
+-- it (Edgar, Master Machinist) is budgeted.
 permissionOptions :: (ObjectId.ObjectId -> Bool) -> (PlayerRelation.PlayerRelation -> Bool) -> Bool -> Bool -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)] -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
 permissionOptions linked exiles open differs usable =
   let rows = do
@@ -3565,12 +3334,10 @@ permissionSpent option = case option of
 
 -- Spend the permission permissionSpent named, once the play `pid` was asked
 -- about has happened -- `consume`'s twin one axis over. A per-turn budget is
--- recorded, and cleared at the turn handoff (Parun.Engine.Engine.beginTurnOf)
--- rather than by any reader.
+-- recorded, and cleared at the turn handoff (Parun.Engine.Engine.beginTurnOf).
 --
 -- CR 611.2a: a once-per-effect budget is its stored row, so the play drops ONE
--- row -- the oldest that source stored carrying this permission for `pid`, the
--- rows of two resolutions differing in nothing a play can tell apart -- and a
+-- row, the oldest that source stored carrying this permission for `pid`, and a
 -- second resolution's row still stands.
 spendCastPermission :: PlayerId.PlayerId -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> GameState.GameState -> GameState.GameState
 spendCastPermission pid spent gs = case spent of
@@ -3617,9 +3384,9 @@ playPermissionPiles effects pid gs =
 -- CR 305.1 / 400.7i: the ways a play of the land `oid` can be made, asked of
 -- the PRE-MOVE state for castPermissionOptions' reason. Open without any
 -- Play-verb permission where landPlayOpen says so or the card holds a
--- permission of its own (`held`; Parun.Engine.Cast.playLandAs) -- so a
--- once-each-turn permission (Serra Paragon) standing beside either is a
--- choice, not a spend. `differs` is permissionOptions'. The scenario
+-- permission of its own (`held`; Parun.Engine.Cast.playLandAs), so a
+-- once-each-turn permission standing beside either is a choice, not a spend.
+-- `differs` is permissionOptions'. The scenario
 -- a-forest-tablet-of-discovery-milled-leaves-muldrotha-s-land-play proves the
 -- held one.
 landPermissionOptions :: (ObjectId.ObjectId -> Bool) -> Bool -> Bool -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]
@@ -3640,15 +3407,14 @@ landPlayOpen pid oid gs = case (Game.lookupObject oid gs, Game.castOrigin (Game.
   (Just obj, CastOrigin.FromZone zone) -> (zone == Zone.Hand && Object.owner obj == pid) || Foldable.elem (zone, Object.owner obj) (playLandPiles (applying pid gs) pid gs) || mayPlayByMayhem pid oid gs || mayPlayFromOwnGraveyard Map.empty PermissionVerb.Play pid oid gs
 
 -- CR 702.187c: may `pid` play `oid` out of their graveyard under the card's own
--- costless mayhem? It is in `pid`'s graveyard (rule 702.187c's "your
--- graveyard"), has the keyword there (CR 702.187a, read off the projection, so
--- a granted instance counts), and `pid` discarded this card this turn
+-- costless mayhem? It has the keyword there (read off the projection, so a
+-- granted instance counts), and `pid` discarded this card this turn
 -- (Game.discardedThisTurn) -- CR 400.7 makes a card that left the graveyard and
--- came back a new object with no discard behind it. Read live at the moment of the play, as the mayhem cast's
--- own clause is (Parun.Engine.Cost.candidateCostsGiven).
+-- came back a new object with no discard behind it. Read live at the moment of
+-- the play.
 --
--- A per-CARD permission read off the card, so Parun.Engine.Action.playableLands
--- asks it of each graveyard member rather than opening the pile.
+-- A per-CARD permission, so Parun.Engine.Action.playableLands asks it of each
+-- graveyard member rather than opening the pile.
 mayPlayByMayhem :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayPlayByMayhem pid oid gs = case Game.lookupObject oid gs of
   Nothing -> False
@@ -3662,15 +3428,13 @@ mayPlayByMayhem pid oid gs = case Game.lookupObject oid gs of
 
 -- CR 601.3 / 305.1: may `pid` `verb` `oid` out of their graveyard (CR 609.4a's
 -- inGraveyardAsYours) under a costless permission the card has there, stating
--- no family, cost or counters:
--- CastingPermission.PlayFromGraveyard (Kethis, the Hidden Hand's grant) for
--- either verb, a bare graveyard CastFrom (Skaab Ruinator) for Cast alone, while
--- its condition holds (Gravecrawler, permissionHolds). Read
--- through the projection (CR 613.1f), so Yixlid Jailer's "lose all abilities"
--- takes it away, and never through Cost.permissionsOf, whose bare
--- graveyard CastFrom is a keyword's priced one. A per-CARD permission, as
--- mayPlayByMayhem is. Read out of a Projection.projectOffBoard map of the same
--- state where the caller holds one (#6472), afresh otherwise.
+-- no family, cost or counters: CastingPermission.PlayFromGraveyard for either
+-- verb, a bare graveyard CastFrom (Skaab Ruinator) for Cast alone, while its
+-- condition holds (permissionHolds). Read through the projection (CR 613.1f),
+-- so Yixlid Jailer takes it away, and never through Cost.permissionsOf, whose
+-- bare graveyard CastFrom is a keyword's priced one. Read out of a
+-- Projection.projectOffBoard map of the same state where the caller holds one
+-- (#6472), afresh otherwise.
 mayPlayFromOwnGraveyard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PermissionVerb.PermissionVerb -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayPlayFromOwnGraveyard offBoard verb pid oid gs =
   let admits permission = case permission of
@@ -3734,19 +3498,15 @@ appliesFlashCost effects = Foldable.or $ do
   (_, PlayerEffect.PayRatherThanManaCost grant) <- effects
   pure (FreeCast.asThoughFlash grant)
 
--- CR 118.9 / Omniscience, Dream Halls, Leyline of Mutation, Kentaro, the Smiling
--- Cat: what may `pid` pay rather than `oid`'s mana cost, because an EFFECT
--- applies that alternative cost to it? One price and list of components per
--- distinct cost, {0} and empty for "without paying its mana cost", each with the
--- budget it spends (freeCastBudget) and whether paying it lends flash (CR
--- 601.3c).
+-- CR 118.9: what may `pid` pay rather than `oid`'s mana cost, because an EFFECT
+-- applies that alternative cost to it (Omniscience, Dream Halls)? One price and
+-- list of components per distinct cost, {0} and empty for "without paying its
+-- mana cost", each with the budget it spends (freeCastBudget) and whether
+-- paying it lends flash (CR 601.3c).
 --
--- The typed question Parun.Engine.Cost.candidateCostsFor asks wherever it
--- offers the printed cost, so that module never sees a PlayerEffect
--- constructor. NOT a permission and so not asked beside the two above: what
--- this adds is one more CR 601.2b candidate each. Answering where CR 601.3
--- forbids the cast anyway changes nothing, because Parun.Engine.Cast.castable
--- demands a permission alongside an affordable candidate.
+-- NOT a permission: what this adds is one more CR 601.2b candidate each, and
+-- Parun.Engine.Cast.castable demands a permission alongside an affordable
+-- candidate.
 --
 -- Two effects offering the same {0} give the player one choice (CR 118.9b),
 -- hence the nub, which keeps two budgets apart as permissionOptions does. The
@@ -3844,26 +3604,15 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.PlayAsCopy _ -> Nothing
    in ListUtils.nubOrd (Maybe.mapMaybe allows (applying pid gs))
 
--- CR 305.1: which piles may `pid` play a land from because an EFFECT says so?
--- Crucible of Worlds' whole sentence, the play half of Yawgmoth's Will's first
--- one, and Sen Triplets' "you may play lands ... from that player's hand".
+-- CR 305.1: which piles may `pid` play a land from because an EFFECT says so
+-- (Crucible of Worlds)? The PLAY-side sibling of mayCastFrom above, read by
+-- Parun.Engine.Action.playableLands. Neither permission implies the other, and
+-- Yawgmoth's Will declares both arms.
 --
--- The PLAY-side sibling of mayCastFrom above, and read at a different gate for
--- the reason CR 305.1 gives: playing a land is a special action that never uses
--- the stack, so Parun.Engine.Action.playableLands asks this where
--- Parun.Engine.Cast.permittedFrom asks that one. Neither permission implies the
--- other, and Yawgmoth's Will declares both arms because its sentence says both.
---
--- A LIST of (zone, owner) piles rather than a Bool about one, which is the shape
--- the caller wants once a grant can name somebody else's hand: the cast side is
--- handed a candidate and asks about it, and this side has to produce the
--- candidates. Duplicates are left in -- the caller reads members off each pile,
--- and Parun.Engine.Action.playableLands nubs the ids it ends up with.
---
--- Asks nothing about WHICH land, where the cast side takes an ObjectId: the arm
--- carries no Filter (see the type), so a grant opens a named pile or none of it.
--- How much of a pile that is stays the ZONE's answer -- a named library is its
--- top card (Parun.Engine.Cast.pileCandidates) -- and never this list's.
+-- A LIST of (zone, owner) piles, since this side has to produce the candidates.
+-- Duplicates are left in; the caller nubs the ids it ends up with. The arm
+-- carries no Filter, so a grant opens a named pile or none of it; how much of a
+-- pile that is stays the ZONE's answer (Parun.Engine.Cast.pileCandidates).
 -- `effects` is `pid`'s `applying` list on `gs`.
 playLandPiles :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [(Zone.Zone, PlayerId.PlayerId)]
 playLandPiles effects pid gs =
@@ -4073,47 +3822,36 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         PlayerEffect.Shows _ -> False
    in Foldable.any (stops . snd) rows
 
--- CR 702.16b / 702.16c: does `pid` have protection from the object `oid` -- is
--- `oid` a source with a quality one of that player's protection abilities
--- states?
---
--- The typed question Parun.Engine.Target.targetable, Parun.Engine.Attach and
--- Parun.Engine.Sba ask, so none of those modules sees a PlayerEffect constructor.
--- It answers the PLAYER half of rule 702.16; the permanent half is a keyword and
--- stays where the other keyword reads are (Parun.Engine.Filter.protectionQuality,
--- Parun.Engine.Keyword.mintedAttachRestrictionsFor).
---
--- ONE predicate for rules 702.16b and 702.16c alike: which consequence follows
+-- CR 702.16b / 702.16c: does `pid` have protection from the object `oid`? The
+-- PLAYER half of rule 702.16; the permanent half is a keyword and stays where
+-- the other keyword reads are (Parun.Engine.Filter.protectionQuality,
+-- Parun.Engine.Keyword.mintedAttachRestrictionsFor). Which consequence follows
 -- is the caller's.
 --
--- MEMBERSHIP, never a tally: CR 702.16m makes multiple instances of protection
--- from the same quality redundant for the player case as much as the permanent
--- one.
+-- MEMBERSHIP, never a tally: multiple instances from the same quality are
+-- redundant (CR 702.16m).
 protectedFrom :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 protectedFrom oid pid gs = protectedFromGiven (applying pid gs) Nothing (Projection.viewOfObject oid gs) gs
 
 -- protectedFrom against an already-gathered row list and the source's view, for
 -- protectedFromTargeting's reason above; Parun.Engine.Target.targetable's view
--- answers a gone source from its last known information (CR 608.2b).
--- `aimer` is Filter.aimingController: Just the controller of the spell or ability
--- aiming at the player, for rule 702.16k's targeting clause, and Nothing at the
--- Aura bar. The cast-prohibition
--- scenario "an opponent's ability still can't target the protected player once
--- she steals its source in response" proves it.
+-- answers a gone source from its last known information (CR 608.2b). `aimer` is
+-- Filter.aimingController: Just the controller of the spell or ability aiming
+-- at the player, for rule 702.16k's targeting clause, and Nothing at the Aura
+-- bar. The cast-prohibition scenario "an opponent's ability still can't target
+-- the protected player once she steals its source in response" proves it.
 protectedFromGiven :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Maybe (Maybe PlayerId.PlayerId) -> Filter.View -> GameState.GameState -> Bool
 protectedFromGiven rows aimer view gs =
   let stops (source, effect) = case effect of
-        -- CR 702.16a's quality, matched against the object's projected view.
-        -- Runed Halo's chosen name is Filter.HasChosenName, answered off the
-        -- row's source (contextFor). CR 702.16j's "protection from everything"
-        -- is the empty conjunction, which matches every source.
+        -- CR 702.16a's quality, matched against the object's projected view. CR
+        -- 702.16j's "protection from everything" is the empty conjunction,
+        -- which matches every source.
         --
         -- CR 109.5's "you" is the CARRIER's controller, as at rule 702.16e's
-        -- shield (Parun.Engine.Replacement's fromProtectedPlayer), not the matched
-        -- object's: Absolute Virtue's "each of your opponents" names the
-        -- protected player's opponents, which the aiming spell's own controller
-        -- would make nobody. The cr-702-16i scenarios under
-        -- data/scenarios/cast-prohibition prove the targeting and Aura halves.
+        -- shield, not the matched object's: Absolute Virtue's "each of your
+        -- opponents" names the protected player's opponents. The cr-702-16i
+        -- scenarios under data/scenarios/cast-prohibition prove the targeting
+        -- and Aura halves.
         PlayerEffect.HasProtectionFrom quality ->
           Filter.matches
             ((contextFor (RowSource.object source >>= (\x -> Projection.controllerOf x gs)) source gs) {Filter.aimingController = aimer})
@@ -4301,30 +4039,21 @@ protectionCarriers gs =
 defaultLandPlays :: Natural.Type.Natural
 defaultLandPlays = 1
 
--- CR 305.2 / 305.2a: how many lands `pid` may play this turn -- the LEFT-hand
--- side of CR 305.2a's comparison, whose right-hand side is
--- GameState.landsPlayed. Parun.Engine.Action.legalActions compares them, so that
--- module never learns which effect raised the number.
+-- CR 305.2 / 305.2a: how many lands `pid` may play this turn, which
+-- Parun.Engine.Action.legalActions compares with GameState.landsPlayed.
 --
--- A SUM over every applicable grant, added to CR 305.2's normal one. CR 305.2
--- says continuous effects "may increase this number", and an increase composes:
--- Exploration beside Azusa is one plus one plus two. Nothing makes them
--- redundant -- CR 702.18b and CR 702.11h say so for a KEYWORD, and CR 305.2
--- states no such rule -- so this is a tally and not a membership test, which is
--- the opposite posture from protectedFromTargeting above.
+-- A SUM over every applicable grant, added to CR 305.2's normal one, and not a
+-- membership test: CR 305.2 states no redundancy, so Exploration beside Azusa
+-- is one plus one plus two.
 --
 -- Each grant's count is read against its source, maximumHandSize's posture; a
 -- stored row's was fixed as it began (overResolutionQuantities), so Nahiri's
--- Lithoforming's X outlives its slot.
+-- Lithoforming's X outlives its slot. Nothing is the number raised without
+-- bound (Naya's "any number"), which absorbs every other grant.
 --
--- Nothing is the number raised without bound (Naya's "any number"), which
--- absorbs every other grant.
---
--- Read LIVE through `applying`, like every other question in this module, so an
--- Exploration destroyed after the extra land was played simply stops being found
--- (CR 604.2) -- and the already-played count outliving the grant is exactly CR
--- 305.2b, which then permits no further play.
--- `effects` is `pid`'s `applying` list on `gs`.
+-- Read LIVE through `applying`, so an Exploration destroyed after the extra
+-- land was played stops being found (CR 604.2), and CR 305.2b then permits no
+-- further play. `effects` is `pid`'s `applying` list on `gs`.
 landPlaysAllowed :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Type.Natural
 landPlaysAllowed effects pid gs =
   let grantOf effect = case effect of
@@ -4413,20 +4142,13 @@ rowQuantity pid source quantity gs =
 defaultVotes :: Natural.Type.Natural
 defaultVotes = 1
 
--- CR 701.38d: how many ballots `pid` casts in one vote unasked -- rule
--- 701.38a's own one, plus every vote an effect gives them (Brago's
--- Representative). The votes a player MAY cast (Ballot Broker) are
--- `offeredExtras`'s, asked one grant at a time. Rule 701.38d puts them all "at
--- the same time the player would otherwise have voted", which is
--- Resolve.Effect's business; this answers only how many.
+-- CR 701.38d: how many ballots `pid` casts in one vote unasked: rule 701.38a's
+-- own one, plus every vote an effect gives them (Brago's Representative). The
+-- votes a player MAY cast (Ballot Broker) are `offeredExtras`'s, asked one
+-- grant at a time.
 --
--- A SUM over every applicable grant, landPlaysAllowed's posture and for its
--- reason: rule 701.38d says an effect gives "multiple votes" and states no rule
--- making two such effects redundant, so two Representatives are three votes.
---
--- Read LIVE through `applying`, like every other question in this module. The
--- vote itself reads it ONCE, off the board the vote begins on, since nothing
--- happens between two seats' ballots that could change it.
+-- A SUM over every applicable grant, landPlaysAllowed's posture. The vote reads
+-- this ONCE, off the board the vote begins on.
 votesAllowed :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 votesAllowed pid gs =
   let grantOf effect = case effect of
@@ -4831,31 +4553,25 @@ defaultMaximumHandSize :: Natural.Type.Natural
 defaultMaximumHandSize = 7
 
 -- CR 402.2 / 613.11: this player's maximum hand size. Nothing IS "no maximum
--- hand size" (Reliquary Tower) -- never a sentinel, and never a very large
--- number.
+-- hand size" (Reliquary Tower), never a sentinel.
 --
--- The axis's ONE ordered fold (CR 613.11): a removal and a set DISAGREE, so the
--- last one applied wins (Reliquary Tower's ruling, beside The Ten Rings). The
--- two ADJUSTING arms (Minamo Scrollkeeper, Gnat Miser) compose with what they
--- find, and leave no maximum as no maximum.
+-- An ordered fold (CR 613.11): a removal and a set DISAGREE, so the last one
+-- applied wins (Reliquary Tower's ruling, beside The Ten Rings). The two
+-- ADJUSTING arms (Minamo Scrollkeeper, Gnat Miser) compose with what they find,
+-- and leave no maximum as no maximum.
 --
--- CR 313.6's hand modifier is part of the fold's SEED and not one more effect:
--- CR 902.5b makes it part of what the maximum hand size IS.
+-- CR 313.6's hand modifier is part of the fold's SEED and not one more effect
+-- (CR 902.5b).
 --
--- CR 107.1b is the reduction's floor: the calculation determining a maximum hand
--- size cannot yield a negative number, and no exception in that rule is a hand
--- size. Written as a comparison rather than as Natural subtraction, which would
--- throw rather than floor. A set's quantity takes the same floor, and reads 0
--- where it cannot be determined, perEachCount's posture.
+-- CR 107.1b floors the reduction at zero, written as a comparison because
+-- Natural subtraction would throw. A set's quantity takes the same floor, and
+-- reads 0 where it cannot be determined.
 --
 -- A set's quantity is read live against the row's source, with the row's
--- controller as CR 109.5's "you" (CR 611.3a): Winter, Misanthropic Guide's
--- count of card types in ITS controller's graveyard, which
--- data/scenarios/winter-misanthropic-guide-*.json prove. Every row carries a
--- source object (printedRows, storedSource), so reading 0 without one is a
--- fence. A stored row is read live too, where CR 608.2h would fix the number as
--- it began: Scryfall o:"maximum hand size is equal to", 2026-11-15, finds only
--- static abilities (Midnight Oil, Winter).
+-- controller as CR 109.5's "you" (CR 611.3a), which
+-- data/scenarios/winter-misanthropic-guide-*.json prove. A stored row is read
+-- live too, where CR 608.2h would fix the number as it began; only static
+-- abilities print one (Scryfall o:"maximum hand size is equal to", 2026-11-15).
 maximumHandSize :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Type.Natural
 maximumHandSize pid gs =
   let apply current (source, effect) = case effect of
@@ -4954,10 +4670,10 @@ keepsUnspentMana pid gs =
   let named = Maybe.mapMaybe (\row -> case row of (_, names, Nothing) -> Just names; (_, _, Just _) -> Nothing) (unspentManaRows pid gs)
    in \unit -> Foldable.any (\names -> names unit) named
 
--- CR 614.1a / Ozai, the Phoenix King: the types a unit of mana this player would
--- lose becomes instead, each with the object whose effect says so, none where
--- the loss stands. Asked wherever a player loses unspent mana, CR 500.5's sweep
--- or an effect's (Mana Short), the sentence naming no occasion.
+-- CR 614.1a / Ozai, the Phoenix King: the types a unit of mana this player
+-- would lose becomes instead, each with the object whose effect says so, none
+-- where the loss stands. Asked wherever a player loses unspent mana, CR 500.5's
+-- sweep or an effect's (Mana Short).
 --
 -- One entry per TYPE, in timestamp order: two effects naming one type are
 -- indistinguishable, and two naming different types are CR 616.1's choice,
@@ -5042,23 +4758,17 @@ unspentManaRows pid gs =
         PlayerEffect.Shows _ -> Nothing
    in Maybe.mapMaybe (\(source, effect) -> fmap (\(f, becomes) -> (source, ManaFilter.matches f, becomes)) (keeps effect)) (applying pid gs)
 
--- CR 500.5 / 119.3 / Yurlok of Scorch Thrash: does this player lose life for the
--- unspent mana rule 500.5's sweep is about to take? The typed question
--- Parun.Engine.Mana.emptyManaPools asks beside the keepsUnspentMana its sweep
--- asks, so the
--- turn-based action of CR 703.4q never learns which effect answered it.
+-- CR 500.5 / 119.3 / Yurlok of Scorch Thrash: does this player lose life for
+-- the unspent mana rule 500.5's sweep is about to take?
 --
--- A BOOL about the whole pool, where its neighbour is a per-unit predicate, and
--- why the carrier takes no payload: the printed sentence charges for "that much"
--- and names no mana, so there is nothing to ask a unit and nothing to narrow by.
--- HOW MUCH is what the sweep removed, which the caller alone knows.
+-- A BOOL about the whole pool, where keepsUnspentMana is a per-unit predicate:
+-- the printed sentence charges for "that much" and names no mana. HOW MUCH is
+-- what the sweep removed, which the caller alone knows.
 --
 -- A DISJUNCTION, which is the card's own ruling -- "multiple Yurloks on the
--- battlefield won't cause additional life loss" -- so a second applicable effect
--- changes no answer and CR 613.11's timestamp order has nothing to order.
---
--- Read LIVE through `applying`, so a Yurlok that left the battlefield during the
--- step charges nobody (CR 604.2).
+-- battlefield won't cause additional life loss". Read LIVE through `applying`,
+-- so a Yurlok that left the battlefield during the step charges nobody (CR
+-- 604.2).
 losesLifeForUnspentMana :: PlayerId.PlayerId -> GameState.GameState -> Bool
 losesLifeForUnspentMana pid gs =
   let charges effect = case effect of
@@ -5132,14 +4842,11 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.Shows _ -> False
    in Foldable.any (charges . snd) (applying pid gs)
 
--- CR 119.7: does an effect say this player can't gain life? The typed question
--- Parun.Engine.Event.Propose.resolveLifeGain asks at CR 614.1's funnel, so that module
--- never sees a PlayerEffect constructor.
+-- CR 119.7: does an effect say this player can't gain life?
 --
--- A STATIC RESTRICTION rather than a replacement, which is why the answer is
--- consulted AHEAD of the proposal: CR 119.7's last clause says a replacement
--- effect that would replace the gain "won't do anything", and a row ordered and
--- spent by CR 616.1 could not produce that.
+-- A STATIC RESTRICTION rather than a replacement, so it is consulted AHEAD of
+-- the proposal: CR 119.7's last clause says a replacement effect that would
+-- replace the gain "won't do anything".
 --
 -- CR 810.9g: asked of every player sharing this one's life total
 -- (Game.lifeSharers), since a teammate who can't gain life stops the team.
@@ -5147,13 +4854,8 @@ prohibitsGainingLife :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsGainingLife pid gs = Foldable.any (\member -> forbids (== ForbiddenAct.GainLife) member gs) (Game.lifeSharers pid gs)
 
 -- CR 101.2 / 614.17: does an effect say `pid` can't perform an act `reaches`
--- names? The one reading of PlayerEffect.Cant, behind prohibitsGainingLife,
--- prohibitsLosingLife, prohibitsMore, prohibitsPayingLife and
--- prohibitsBecomingMonarch, which say who else is asked.
---
--- A DISJUNCTION, CR 101.2's posture: one applicable "can't" outranks every
--- permission, so a second changes no answer and CR 613.11's timestamp order has
--- nothing to order. Read LIVE through `applying` (CR 604.2).
+-- names? The one reading of PlayerEffect.Cant. A DISJUNCTION, CR 101.2's
+-- posture, read LIVE through `applying` (CR 604.2).
 forbids :: (ForbiddenAct.ForbiddenAct -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
 forbids reaches pid live =
   let -- CR 614.17a: with what left in the event an entry under way is in.
@@ -5235,21 +4937,19 @@ forbids reaches pid live =
    in Foldable.any (prohibits . snd) (applying pid gs)
 
 -- CR 119.8: does an effect say this player can't lose life for this cause?
--- prohibitsGainingLife one direction over, read by
--- Parun.Engine.Event.Core.resolveLifeLoss ahead of its proposal and by
+-- prohibitsGainingLife one direction over, read ahead of the proposal and by
 -- Event.canPayLife, which rule 119.8's last sentence makes refuse every amount
 -- but CR 119.4b's 0.
 --
--- CR 120.3a is what makes this reach DAMAGE: damage dealt to a player causes
--- that player to lose life, and it is the RESULT that this stops. The damage is
--- still dealt, so a lifelink gain, a wither counter and an infect poison
--- counter all still happen.
+-- This reaches DAMAGE only through its RESULT (CR 120.3a): the damage is still
+-- dealt, so a lifelink gain, a wither counter and an infect poison counter all
+-- still happen.
 --
--- CR 810.9h: asked of every player sharing this one's life total, the
--- prohibitsGainingLife reading; data/scenarios/team/cr-810-9h-* prove it. One
--- cause's effect (Archon of Coronation's "damage doesn't cause you to lose
--- life") does not say the player can't lose life, so it is asked of this player
--- alone (CR 810.9): data/scenarios/team/cr-810-9-archon-of-coronation-* proves it.
+-- CR 810.9h: asked of every player sharing this one's life total;
+-- data/scenarios/team/cr-810-9h-* prove it. One cause's effect (Archon of
+-- Coronation's "damage doesn't cause you to lose life") does not say the player
+-- can't lose life, so it is asked of this player alone (CR 810.9):
+-- data/scenarios/team/cr-810-9-archon-of-coronation-* proves it.
 prohibitsLosingLife :: LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsLosingLife cause pid gs =
   Foldable.any (\member -> forbids (== ForbiddenAct.LoseLife Nothing) member gs) (Game.lifeSharers pid gs)
@@ -5268,20 +4968,17 @@ prohibitsDrawing = prohibitsMore LimitedAct.Draw 1
 drawsFromBottom :: PlayerId.PlayerId -> GameState.GameState -> Bool
 drawsFromBottom pid gs = Foldable.any ((== PlayerEffect.DrawsFromBottom) . snd) (applying pid gs)
 
--- CR 101.2: does an effect say this player can't perform the act this many
--- more times this turn? Read for Draw at 1 by prohibitsDrawing, rule 121.2b's
--- individual draw, and at the number offered by
--- Parun.Engine.Resolve.Common.effectIsImpossible, the choice the same rule
--- withholds, and at a cost's draws by Parun.Engine.Cost.jointlyPayable;
--- for Venture at 1 by Parun.Engine.Dungeon.venture. Per player: CR 810 shares
--- life totals and poison, not draws or ventures.
+-- CR 101.2: does an effect say this player can't perform the act this many more
+-- times this turn? Rule 121.2b's individual draw asks at 1, and the choice the
+-- same rule withholds at the number offered. Per player: CR 810 shares life
+-- totals and poison, not draws or ventures.
 --
--- A Draw limit counts TurnRegisters.drawsThisTurn, the cards this player has
--- DRAWN this turn: one drawn before the effect began counts (Narset, Parter of
--- Veils's 2019-05-03 ruling) and a draw a replacement took does not (Spirit of
--- the Labyrinth's 2014-02-01 ruling). A Venture limit counts the turn's
--- GameEvent.VentureMarkerEntered of this player's, one per venture that moved
--- their marker (docs/decisions/which-ventures-keen-eared-sentry-counts.md).
+-- A Draw limit counts the cards this player has DRAWN this turn: one drawn
+-- before the effect began counts (Narset, Parter of Veils's 2019-05-03 ruling)
+-- and a draw a replacement took does not (Spirit of the Labyrinth's 2014-02-01
+-- ruling). A Venture limit counts GameEvent.VentureMarkerEntered, one per
+-- venture that moved their marker
+-- (docs/decisions/which-ventures-keen-eared-sentry-counts.md).
 prohibitsMore :: LimitedAct.LimitedAct -> Natural.Type.Natural -> PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsMore act count pid gs =
   let done = case act of
@@ -5307,12 +5004,8 @@ prohibitsMore act count pid gs =
 -- the cost `subject` names? A spell's, and an activated ability's of the kind
 -- the effect names: Karn's Sylex leaves a mana ability's payable, Yasharn,
 -- Implacable Earth does not (its 2020-09-25 ruling's Lithoform Blight). A
--- special action's and CR 118.12's resolution-time payment stay payable, Karn's
--- Sylex's 2022-09-09 rulings and Yasharn's. Read by
--- Parun.Engine.Mana.canPayCommittingGiven, which every payability question
--- about a cast's or a non-mana activation's life reaches, by
--- Parun.Engine.Cost.manaActivationsOn for a mana ability's, and by
--- Parun.Engine.Cost.withoutForbiddenPayments, which refuses the payment itself.
+-- special action's and CR 118.12's resolution-time payment stay payable (Karn's
+-- Sylex's 2022-09-09 rulings and Yasharn's).
 prohibitsPayingLife :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsPayingLife subject pid gs =
   let reaches forbidden = case forbidden of
@@ -5336,15 +5029,11 @@ blockerLimits pid gs = do
 
 -- CR 609.1 / 101.2: which objects an effect says `pid` can't be caused to
 -- perform `act` on by the spell or ability `cause` names (Tamiyo, Collector of
--- Tales; The Master, Multiplied), each Filter read from the row that printed
--- it. Nothing where no effect speaks to this act and cause. The scope is
--- anchored to `pid`, prohibitsSearching's cause axis. Read with Scratch.causing
--- by Parun.Engine.Event's sacrifice, discard and exile funnels and by
--- Parun.Engine.Cost.withoutForbiddenPayments for CR 118.12's payment, and with
--- the resolving spell's or ability's ahead of a CR 608.2d choice of what to act on
--- (Parun.Engine.Resolve.Common.causable). A cost to cast or activate causes
--- nothing (Cost.payComponent), and neither does CR 514.1's cleanup discard, so
--- Tamiyo's rulings of 2019-05-03 leave both.
+-- Tales), each Filter read from the row that printed it. Nothing where no
+-- effect speaks to this act and cause. The scope is anchored to `pid`,
+-- prohibitsSearching's cause axis. A cost to cast or activate causes nothing
+-- (Cost.payComponent), and neither does CR 514.1's cleanup discard, so Tamiyo's
+-- rulings of 2019-05-03 leave both.
 --
 -- Partially applied: the rows are gathered once for every object asked.
 forbiddenCausing :: CausedAct.CausedAct -> PlayerId.PlayerId -> Cause.Cause -> GameState.GameState -> Maybe (ObjectId.ObjectId -> Bool)
@@ -5361,10 +5050,9 @@ forbiddenCausing act pid cause gs =
 
 -- CR 701.21a / 601.2h / 602.2b: which permanents an effect says `pid` can't
 -- sacrifice toward the cost `subject` names (Yasharn, Implacable Earth's
--- "nonland permanents"), each Filter read from the row that printed it, as
--- prohibitsPlayingLand reads CantPlayLands'. Nothing where no effect forbids a
--- sacrifice toward this subject, so a caller asks nothing per permanent.
--- prohibitsPayingLife's subjects, for its reasons.
+-- "nonland permanents"), each Filter read from the row that printed it. Nothing
+-- where no effect forbids a sacrifice toward this subject, so a caller asks
+-- nothing per permanent. prohibitsPayingLife's subjects, for its reasons.
 --
 -- Partially applied: the rows are gathered once for every permanent asked.
 forbiddenSacrifices :: PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> GameState.GameState -> Maybe (ObjectId.ObjectId -> Bool)
@@ -5394,16 +5082,12 @@ paymentReaches which subject = case subject of
   PaymentSubject.ForNeither _ _ -> False
 
 -- CR 104.2b / 104.3: does an effect say this player can't win, or can't lose,
--- the game? Read by Parun.Engine.Sba's CR 704.5 losses and Parun.Engine.Resolve.Effect's
--- CR 104.3e LoseGame and CR 104.2b WinGame arms, and by Parun.Engine.Departure for
--- CR 104.3i's emperor's team. CR 104.2a's win when every
--- opponent has left "overrides all effects that would preclude" it, so
--- Parun.Engine.Departure.outcomeAfterLeaving asks nothing; nor does CR 104.3a's
+-- the game? Not asked for CR 104.2a's win when every opponent has left, which
+-- "overrides all effects that would preclude" it, nor for CR 104.3a's
 -- concession.
 --
--- CR 810.8a: in Two-Headed Giant an effect saying a player can't win or can't
--- lose says it of their whole team, so this asks every member, the reading
--- Parun.Engine.Game.counterSharers gives a team's poison.
+-- CR 810.8a: in Two-Headed Giant such an effect says it of the player's whole
+-- team, so this asks every member.
 precludes :: GameOutcome.GameOutcome -> PlayerId.PlayerId -> GameState.GameState -> Bool
 precludes outcome pid gs =
   let says effect = case effect of
@@ -5486,21 +5170,13 @@ precludes outcome pid gs =
    in Foldable.any (\member -> Foldable.any (says . snd) (applying member gs)) members
 
 -- CR 609.4b / 613.11: the clauses saying what this player may spend their mana
--- as though it were (Celestial Dawn). The typed question Parun.Engine.Mana asks
--- at its funnel, so that module never sees a PlayerEffect constructor.
---
--- The CLAUSES and not an answer, because the answer is per-mana and this is
--- per-player: Parun.Engine.Mana.spendableAs folds them against one mana type,
--- which is where the ManaFilter and CR 106.1b's types belong. Taking pid and the
--- state FIRST, as keepsUnspentMana does, so a caller resolving one payment
+-- as though it were (Celestial Dawn). The CLAUSES and not an answer, because
+-- the answer is per-mana: Parun.Engine.Mana.spendableAs folds them against one
+-- mana type. Taking pid and the state FIRST, so a caller resolving one payment
 -- gathers the effects once.
 --
--- Read LIVE through `applying`, like every other question here, so a Celestial
--- Dawn destroyed with a payment half made is simply not found (CR 604.2).
---
--- No ordering. CR 613.11 sorts continuous effects by timestamp, and there is
--- nothing here to sort: `spendableAs` unions what the applicable clauses permit,
--- and union does not care which ran first.
+-- Read LIVE through `applying` (CR 604.2). No ordering, since `spendableAs`
+-- unions what the clauses permit.
 spendManaAsThoughRows :: PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, SpendManaAsThough.SpendManaAsThough)]
 spendManaAsThoughRows pid gs =
   let spends effect = case effect of
@@ -5590,17 +5266,15 @@ spendManaAsThoughEvery = filter ((== SpendScope.EveryPayment) . SpendManaAsThoug
 -- CR 609.4b / 113.6d: spendManaAsThough plus, for a payment casting a spell,
 -- the clauses naming that spell (Vizier of the Menagerie's "to cast creature
 -- spells", read as CR 601.2b's announcement left it, so a bestowed spell is no
--- creature spell) and the clauses its own abilities state about the mana spent to
--- cast it (Tome of the Infinite's perpetual grant), read off its live projection.
--- CR 601.2a has the spell on the stack under `pid` by the time it is paid for,
--- and a perpetual grant reaches it in the hand too, which is where the castability
--- gate asks. The scenario
+-- creature spell) and the clauses its own abilities state about the mana spent
+-- to cast it (Tome of the Infinite's perpetual grant), read off its live
+-- projection, which reaches it in the hand too, where the castability gate
+-- asks. The scenario
 -- a-printed-spellbook-is-offered-whole-and-the-card-randomness-named-is-the-one
 -- proves it.
 --
 -- For a payment activating an ability, the clauses naming its source instead
--- (CR 602.2b; Agatha's Soul Cauldron's "to activate abilities of creatures you
--- control"), a mana ability's own cost included. data/scenarios'
+-- (CR 602.2b), a mana ability's own cost included. data/scenarios'
 -- agatha-s-soul-cauldron-pays-a-creature-s-activation-as-any-color proves it.
 spendManaAsThoughFor :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> GameState.GameState -> [SpendManaAsThough.SpendManaAsThough]
 spendManaAsThoughFor pid subject gs = spendManaAsThoughForGiven (spendManaAsThough pid gs) pid subject gs
@@ -5639,16 +5313,14 @@ spendManaAsThoughCasting here pid oid gs =
 -- view, so a board with no such clause reads nothing.
 --
 -- CR 613.1f: a clause about lent abilities reads the card that lent the
--- ability, so an ability `oid` has from anywhere else is no ability it names.
--- data/scenarios'
+-- ability. data/scenarios'
 -- drana-and-linvala-pays-a-lent-ability-and-not-a-granted-one-as-any-color
 -- proves it.
 --
 -- CR 113.7a: a source that a mana ability of the payment took away is read as
 -- it last existed, for Parun.Engine.Mana.admitsUnder's reason. data/scenarios'
--- agatha-s-soul-cauldron-still-pays-for-a-creature-sacrificed-for-mana proves it.
--- The lender's half is a fence: Drana and Linvala's is an opponent's creature,
--- which its activator cannot sacrifice for mana (CR 701.21a).
+-- agatha-s-soul-cauldron-still-pays-for-a-creature-sacrificed-for-mana proves
+-- it. The lender's half is a regression fence.
 spendManaAsThoughActivating :: [(RowSource.RowSource, SpendManaAsThough.SpendManaAsThough)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> GameState.GameState -> [SpendManaAsThough.SpendManaAsThough]
 spendManaAsThoughActivating rows pid oid lender gs =
   let view = Projection.viewOfAbilitySource oid gs
@@ -5664,25 +5336,19 @@ spendManaAsThoughActivating rows pid oid lender gs =
    in fmap snd (filter namesSource rows)
 
 -- CR 701.6a / 613.11: can this spell or ability on the stack be countered
--- (Spider-Punk, Prowling Serpopard)? The typed question
--- Parun.Engine.Event.Counterspell.counter asks at its funnel, so that module never sees a
--- PlayerEffect constructor.
+-- (Spider-Punk, Prowling Serpopard)?
 --
--- Takes the player who controls the VICTIM, which CR 113.8 supplies for the
--- ability half -- "the controller of an activated ability on the stack is the
--- player who activated it" -- and CR 601.2a for the spell half. Never the
+-- Takes the player who controls the VICTIM (CR 113.8, 601.2a), never the
 -- countering spell's controller: the protection is the victim's.
 --
--- `oid` is the VICTIM, for the Filter: Prowling Serpopard protects only
--- "creature spells". An ability on the stack (CR 113.9) has no card, so `And
--- []` is true of it (Spider-Punk still stops a Stifle) and any atom naming a
--- quality is false of it.
+-- `oid` is the VICTIM, for the Filter. An ability on the stack (CR 113.9) has
+-- no card, so `And []` is true of it (Spider-Punk still stops a Stifle) and any
+-- atom naming a quality is false of it.
 --
--- Takes the COUNTERER too, the spell or ability object on the stack doing the
--- countering and never its source: Autumn's Veil's "by blue or black spells"
--- leaves an ability from a blue permanent free to counter (its ruling), and
--- that ability's own view has no colour. Its "you" is the victim's controller,
--- the player the row protects.
+-- Takes the COUNTERER too, the spell or ability object on the stack and never
+-- its source: Autumn's Veil's "by blue or black spells" leaves an ability from
+-- a blue permanent free to counter (its ruling). Its "you" is the victim's
+-- controller, the player the row protects.
 cantBeCountered :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 cantBeCountered pid counterer oid gs =
   let stops (source, effect) = case effect of
@@ -5843,17 +5509,13 @@ targetingRestrictions =
 
 -- CR 115 / 101.2: may a spell or ability of `kind`, whose projection is
 -- `aimerView`, NOT target `candidate`, which `pid` controls, under `pid`'s
--- targetingRestrictions? The aimers are matched against the aiming object's
--- view as Parun.Engine.TargetRestriction.stops matches Karplusan Strider's. Both
--- filters' "you" is the effect's controller (CR 109.5, RowSource.controller),
--- `pid` only where the row has none: Vines of Vastwood on an opponent's creature
--- stops the caster's opponents, which
+-- targetingRestrictions? Both filters' "you" is the effect's controller (CR
+-- 109.5, RowSource.controller), `pid` only where the row has none:
 -- data/scenarios/vines-of-vastwood-on-an-opponents-creature-stops-its-controller-and-not-the-caster.json
--- proves.
+-- proves it.
 --
 -- Read live at every target choice and every CR 608.2b recheck, so a creature
--- `pid` gains control of after Autumn's Veil resolved is covered (CR 611.2c:
--- the effect changes the rules, not the creatures).
+-- `pid` gains control of after Autumn's Veil resolved is covered (CR 611.2c).
 forbidsTargeting :: [(RowSource.RowSource, TargetRestriction.TargetRestriction (Filter.Type.Filter Keyword.Type.Keyword))] -> PlayerId.PlayerId -> StackObjectKind.StackObjectKind -> Filter.View -> ObjectId.ObjectId -> GameState.GameState -> Bool
 forbidsTargeting restrictions pid kind aimerView candidate gs =
   Foldable.any
@@ -5942,14 +5604,12 @@ hexproofExemptions =
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
    in Maybe.mapMaybe exemption
 
--- CR 702.11e / 702.18a: may `aimer` target `candidate` as though it didn't
--- have the ability `waived` names? CR 109.5's "you" in the filter is the effect's controller (RowSource.controller),
--- the aimer only where the row has none: Nowhere to Run's "creatures your
--- opponents control" are its controller's opponents' whoever aims, which
+-- CR 702.11e / 702.18a: may `aimer` target `candidate` as though it didn't have
+-- the ability `waived` names? CR 109.5's "you" in the filter is the effect's
+-- controller (RowSource.controller), the aimer only where the row has none:
 -- data/scenarios/nowhere-to-run-lifts-hexproof-only-from-its-controllers-opponents-creatures.json
--- proves. Read live, so a creature an
--- opponent gains control of later in the turn is covered (Detection Tower's
--- third ruling; CR 611.2c).
+-- proves it. Read live, so a creature an opponent gains control of later in the
+-- turn is covered (Detection Tower's third ruling; CR 611.2c).
 targetsPastOf :: Untargetable.Untargetable -> [(RowSource.RowSource, HexproofExemption.HexproofExemption)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 targetsPastOf waived exemptions aimer candidate gs =
   Foldable.any
@@ -6056,24 +5716,15 @@ unpreventable gs =
    in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
 -- CR 614.17: the patterns of every "that damage can't be ... dealt instead to
--- another permanent or player" applying right now (Lava Burst), each paired with
--- the SOURCE of the effect that says it. The redirection twin of `unpreventable`
--- above, and a separate gather for the reason its own carrier is a separate arm:
--- the two sentences are separable, so a board carrying one must not answer the
--- other's question.
+-- another permanent or player" applying right now (Lava Burst), each paired
+-- with the SOURCE of the effect that says it. The redirection twin of
+-- `unpreventable` above, a separate gather because a board carrying one
+-- sentence must not answer the other's question.
 --
--- Hands back the PATTERNS, `unpreventable`'s posture and for its reason:
--- Lava Burst's sentence is about a damage EVENT and the printed narrowing names its
--- qualities -- Lava Burst's names both its own source and a recipient -- which
--- Parun.Engine.Replacement.matchesDamagePattern already knows how to read.
---
--- What the caller does with a match DIFFERS from the prevention side's, and the
--- rulebook is why: CR 615.12 keeps an inapplicable prevention in the applicable
--- set ("any applicable prevention effects are still applied to it"), where CR
--- 614.9 states no such twin -- its only "the effect does nothing" case is a
--- destination that left the battlefield or a player who left the game. So
--- Parun.Engine.Replacement.applies filters the redirection out of CR 616.1's
--- choice rather than applying it inertly.
+-- What the caller does with a match DIFFERS from the prevention side's: CR
+-- 615.12 keeps an inapplicable prevention in the applicable set, where CR 614.9
+-- states no such twin. So Parun.Engine.Replacement.applies filters the
+-- redirection out of CR 616.1's choice rather than applying it inertly.
 --
 -- Gathered from EVERY still-playing player for the reason `unpreventable`
 -- gives, the same lint holding this carrier to PlayerScope.Related AnyPlayer.
@@ -6150,14 +5801,13 @@ unredirectable gs =
         PlayerEffect.MayTapForMana _ -> Nothing
    in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
--- CR 120.3 / 613.11: the patterns of every "damage is dealt as though its source
--- had" effect applying right now (Phyrexian Unlife, Everlasting Torment), each
--- with the keyword it lends and the SOURCE of the effect that says it.
--- `unpreventable`'s posture and for its reason: the sentence is about a damage
--- event, so the board-wide fold is exact while AnyPlayer is the only scope a card
--- may pair with it (Parun.EffectLintSpec). The row's "as long as" condition is
--- `applying`'s, read live, so Unlife's "0 or less life" is asked as the damage is
--- dealt.
+-- CR 120.3 / 613.11: the patterns of every "damage is dealt as though its
+-- source had" effect applying right now (Phyrexian Unlife), each with the
+-- keyword it lends and the SOURCE of the effect that says it. `unpreventable`'s
+-- posture: the board-wide fold is exact while AnyPlayer is the only scope a
+-- card may pair with it (Parun.EffectLintSpec). The row's "as long as"
+-- condition is read live, so Unlife's "0 or less life" is asked as the damage
+-- is dealt.
 damageAsThough :: GameState.GameState -> [(Maybe ObjectId.ObjectId, DamagePattern.DamagePattern, Keyword.Type.Keyword)]
 damageAsThough gs =
   let says (src, effect) = case effect of
@@ -6232,20 +5882,13 @@ damageAsThough gs =
    in Foldable.concatMap (Maybe.mapMaybe says . snd) (applyingEach gs)
 
 -- CR 705.3: every statement in force right now about a coin flip `pid` would
--- flip -- the face it is stated to come up, and whether `pid` is stated to win
--- it. Edgar, King of Figaro is the whole producer.
+-- flip (Edgar, King of Figaro): the face it is stated to come up, and whether
+-- `pid` is stated to win it.
 --
--- A LIST rather than a first or a last, because rule 705.3 puts no limit on how
--- many effects state a result and gives no order for reading them.
--- Parun.Engine.Coin is what combines them, and is where the rule's reading of a
--- disagreement is argued.
---
--- Returns the statements UNFILTERED by Edgar's "the first time ... each turn":
--- that narrowing counts the turn's flips, which is Parun.Engine.Coin's question
--- rather than this module's.
---
--- In timestamp order, `applying`'s order, so a combiner that cares which
--- statement came last can have it.
+-- A LIST in timestamp order, because rule 705.3 puts no limit on how many
+-- effects state a result and gives no order for reading them; Parun.Engine.Coin
+-- combines them. UNFILTERED by Edgar's "the first time ... each turn", which is
+-- Parun.Engine.Coin's question too.
 statedFlips :: PlayerId.PlayerId -> GameState.GameState -> [StatedFlip.StatedFlip]
 statedFlips pid gs =
   let says effect = case effect of
@@ -6326,25 +5969,16 @@ statedFlips pid gs =
    in Maybe.mapMaybe (says . snd) (applying pid gs)
 
 -- CR 706.2's third sentence: every modifier in force right now over a die roll
--- `pid` is about to make from an instruction that knows nothing about it
--- (Clam-I-Am, Wall of Fortune, Night Shift of the Living Dead).
+-- `pid` is about to make from an instruction that knows nothing about it.
 --
--- `statedFlips` above one rule over, and the same division of labour: a LIST
--- rather than a first or a last, because rule 706.2 puts no limit on how many
--- sources modify one roll, and Parun.Engine.Dice is what reads them against the
--- die that came up.
+-- A LIST in timestamp order: rule 706.2 puts no limit on how many sources
+-- modify one roll, and rule 706.2b gives the ROLLER the pick among competing
+-- modifiers (Parun.Engine.Dice.pickModifier).
 --
--- In timestamp order, `applying`'s order, so a reader that cares which modifier
--- came last can have it. Rule 706.2b gives the ROLLER the pick among competing
--- modifiers rather than the timestamps (Parun.Engine.Dice.pickModifier), which is
--- why nothing here collapses the list.
---
--- Each modifier is TAGGED with the object that states it, `applying`'s own
--- answer, because CR 706.2a's cost is owed by the player that object's "you"
--- names rather than by `pid`: Wall of Fortune reaches every player's roll and
--- charges its own controller. Nothing for a stored carrier with no object behind
--- it, which no printing of this family has (CR 611.2a); Parun.Engine.Dice is what
--- turns the tag into a seat.
+-- Each modifier is TAGGED with the object that states it, because CR 706.2a's
+-- cost is owed by the player that object's "you" names rather than by `pid`:
+-- Wall of Fortune reaches every player's roll and charges its own controller.
+-- Nothing for a stored carrier with no object behind it (CR 611.2a).
 rollModifiers :: PlayerId.PlayerId -> GameState.GameState -> [(Maybe ObjectId.ObjectId, ModifiedRoll.ModifiedRoll)]
 rollModifiers pid gs =
   let modifies effect = case effect of
@@ -6419,21 +6053,18 @@ rollModifiers pid gs =
    in Maybe.mapMaybe (\(source, effect) -> fmap ((,) (RowSource.object source)) (modifies effect)) (applying pid gs)
 
 -- CR 611.2a / Quicken: the one-shot (Expiry.WhenUsed) stored rows `pid` would
--- SPEND by casting `oid` -- every row on castUse's axes that applies to them
--- (`applies`, the readers' own gate, so a row scoped to another seat is neither
--- widened for one player and spent by another) whose criterion matches. WotC's
--- ruling for both flash producers ends the effect "even if you cast it at a
--- time you normally could", so the timing loophole need not have been
--- exercised; and ALL matching rows go together, since two Quickens "will all
--- apply to the very next ... spell you cast".
+-- SPEND by casting `oid`: every row on castUse's axes that applies to them
+-- (`applies`, the readers' own gate) whose criterion matches. Whether or not
+-- the timing loophole was exercised, and ALL matching rows together (WotC's
+-- rulings for the flash producers).
 --
 -- Asked, not applied: Parun.Engine.Cast.castSpellWith asks this of the
--- asProposed-stamped PRE-MOVE state -- so the criterion sees the chosen half and
--- CR 708.2a's face-down 2/2, the same view the cast's own gate read -- and hands
--- the rows to `consume` only once CR 601.2h's payment has succeeded, so a
--- rejected or reversed announcement (CR 601.2e, CR 734.1) spends nothing.
--- The scenarios cast-permission/cr-601-2e-a-rejected-cast-leaves-the-grant-standing
--- and cast-permission/cr-708-2a-a-face-down-cast-spends-the-grant-off-the-face-the-gate-read
+-- asProposed-stamped PRE-MOVE state, so the criterion sees the chosen half and
+-- CR 708.2a's face-down 2/2, and hands the rows to `consume` only once CR
+-- 601.2h's payment has succeeded, so a rejected or reversed announcement (CR
+-- 601.2e, CR 734.1) spends nothing. The scenarios
+-- cast-permission/cr-601-2e-a-rejected-cast-leaves-the-grant-standing and
+-- cast-permission/cr-708-2a-a-face-down-cast-spends-the-grant-off-the-face-the-gate-read
 -- are the proofs.
 spentByCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ActivePlayerEffect.ActivePlayerEffect]
 spentByCast = spentGrants castUse
@@ -6459,15 +6090,14 @@ manaCostUse effect = case effect of
 
 -- CR 611.2a: the criterion naming the spells whose CAST uses up a one-shot row
 -- on this effect's axis, or Nothing where no cast does: castFlashGrant's axis,
--- CR 601.2f's spell-cost modifier (Hardened Berserker's "the next spell you
--- cast this turn costs {1} less"), spent by the next spell its own Filter names
--- whatever that spell's cost leaves it to take off, CR 118.9's free cast (World
--- War Hulk's "the next red or green creature spell you cast this turn"), spent
--- likewise whichever cost that spell is cast for, and the spell
+-- CR 601.2f's spell-cost modifier (Hardened Berserker), spent whatever that
+-- spell's cost leaves it to take off, CR 118.9's free cast (World War Hulk),
+-- spent whichever cost that spell is cast for, and the spell
 -- PlayerEffect.SpellsYouCast gives its keywords. The fallthrough is to
--- castFlashGrant, whose own is exhaustive. Parun.EffectLintSpec reads it too: a
--- card may write Duration.UntilUsed on a player effect only on an axis this,
--- manaCostUse or adaptUse answers for.
+-- castFlashGrant, whose own is exhaustive.
+--
+-- A card may write Duration.UntilUsed on a player effect only on an axis this,
+-- manaCostUse or adaptUse answers for (Parun.EffectLintSpec).
 -- data/scenarios/expiry's "the Berserker's {1} off is used up by the first
 -- spell" is the proof.
 castUse :: PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)
@@ -6540,14 +6170,12 @@ adaptUse effect = case effect of
 consume :: [ActivePlayerEffect.ActivePlayerEffect] -> GameState.GameState -> GameState.GameState
 consume rows gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.playerEffects = filter (\x -> Foldable.notElem x rows) (StoredEffects.playerEffects (GameState.stored gs))}}
 
--- Every PlayerRef this effect holds, traversed rather than read: CR 400.1's zone
--- references live inside the two permission payloads, and both a READER (the slot
--- report Parun.Engine.Resolve.slotsOf owes) and a WRITER (the bake at CR 611.2b,
--- Parun.Engine.Resolve's AffectPlayers arm) want the same walk.
+-- Every PlayerRef this effect holds, traversed rather than read, for both a
+-- READER (the slot report) and a WRITER (the bake at CR 611.2b): CR 400.1's
+-- zone references live inside the two permission payloads.
 --
--- Exhaustive with no wildcard, Parun.Engine.QuantitySlot's posture: a new arm
--- carrying a reference has to say so here, and @-Werror@ is what asks. Const and
--- Identity are the two instances used.
+-- Exhaustive with no wildcard: a new arm carrying a reference has to say so
+-- here, and @-Werror@ is what asks.
 overPlayerRefs :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> PlayerEffect.PlayerEffect -> f PlayerEffect.PlayerEffect
 overPlayerRefs f effect = case effect of
   PlayerEffect.CantCastSpells -> pure effect
@@ -6652,19 +6280,15 @@ playerRefsIn = Functor.getConst . overPlayerRefs (Functor.Const . pure)
 mapPlayerRefs :: (PlayerRef.PlayerRef -> PlayerRef.PlayerRef) -> PlayerEffect.PlayerEffect -> PlayerEffect.PlayerEffect
 mapPlayerRefs f = Functor.runIdentity . overPlayerRefs (Functor.Identity . f)
 
--- Every Parun.Types.DamagePattern this effect holds, traversed rather than read:
--- CR 615.12's prohibition and its CR 614.17 twin each carry one, and CR 601.2c's
--- recipient inside it is baked as the effect is stored (Parun.Engine.Resolve's
--- AffectPlayers arm), exactly as overPlayerRefs above bakes a zone reference.
+-- Every Parun.Types.DamagePattern this effect holds, traversed rather than
+-- read: CR 601.2c's recipient inside CR 615.12's prohibition and its CR 614.17
+-- twin is baked as the effect is stored.
 --
--- Applicative rather than a plain map, and the list instance is why: a pattern
--- whose slot named several recipients yields one effect per recipient, and one
--- whose slot named none yields no effect at all, which is CR 608.2b's answer.
+-- Applicative rather than a plain map, for the list instance: a pattern whose
+-- slot named several recipients yields one effect per recipient, and one whose
+-- slot named none yields no effect at all (CR 608.2b).
 --
--- Exhaustive with no wildcard, overPlayerRefs' posture: a new arm carrying a
--- pattern has to say so here, and @-Werror@ is what asks. This is a
--- CLASSIFICATION of the payload -- which arms narrow a damage event -- and never
--- a case on which card wrote one.
+-- Exhaustive with no wildcard, overPlayerRefs' posture.
 overDamagePatterns :: (Applicative f) => (DamagePattern.DamagePattern -> f DamagePattern.DamagePattern) -> PlayerEffect.PlayerEffect -> f PlayerEffect.PlayerEffect
 overDamagePatterns f effect = case effect of
   PlayerEffect.CantCastSpells -> pure effect

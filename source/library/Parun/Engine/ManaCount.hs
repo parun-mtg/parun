@@ -1,15 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- CR 106.4: the one place a Parun.Types.ManaCount is interpreted. A pure fold --
--- resolve whose pool, keep by the ManaFilter, count the survivors -- that never
--- learns which effect or card produced it, exactly as Parun.Engine.Count's fold
--- over objects does not.
---
--- Takes a ViewOf but no QuantityOf, where Parun.Engine.Count takes both: a mana
--- unit has no characteristics for a projection to supply and a ManaCount holds
--- no inner Quantity, so the view is here only to resolve the PlayerRef -- CR
--- 613.1b's layer-2 controller, which Count.playersFor reads off it.
--- Parun.Engine.Quantity calls this directly.
+-- CR 106.4: the one place a Parun.Types.ManaCount is interpreted. The ViewOf is
+-- here only to resolve the PlayerRef (CR 613.1b's layer-2 controller).
 module Parun.Engine.ManaCount where
 
 import qualified Data.Foldable as Foldable
@@ -22,18 +14,11 @@ import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaUnit as ManaUnit
 
--- Nothing when the count cannot be determined -- an unresolvable PlayerRef,
--- which is the only way this fold can fail. It propagates, the posture
--- Parun.Engine.Count.evaluate takes for the same reason.
+-- Nothing when the PlayerRef cannot be resolved.
 --
--- Read STRAIGHT OFF GameState.manaPool at the moment of the call, never off a
--- stored or sampled copy: CR 605.3a lets a player activate a mana ability
--- whenever they have priority and CR 605.3b has it resolve immediately without
--- the stack, so the pool moves with no state-based action (CR 704.3) and no
--- priority pass in between.
---
--- CR 106.4's pool is a multiset of UNITS (Parun.Types.Mana), so counting the
--- survivors is counting mana: one unit is one mana, whatever its type.
+-- Read STRAIGHT OFF GameState.manaPool, never off a stored copy: a mana ability
+-- resolves without the stack (CR 605.3b), so the pool moves with no state-based
+-- action and no priority pass in between.
 evaluate :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ManaCount.ManaCount -> Maybe Integer
 evaluate viewOf context gs count = fmap (toInteger . Foldable.length) (units viewOf context gs count)
 

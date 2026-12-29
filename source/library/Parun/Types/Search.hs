@@ -23,21 +23,13 @@ import qualified Parun.Types.Zone as Zone
 -- | CR 701.23's search: who looks, whose zones are looked through, how many
 -- cards, which cards, and where they go.
 
--- The two PlayerRefs are the reason the fields are named. CR 701.23a's looking
--- and CR 400.1's ownership are independent -- Extract's "search target player's
--- library" says You/InSlot -- and both fields have the same type, so a
--- positional payload lets a card file swap the searcher and the owner and still
--- decode. Every other producer says the same ref twice, which is exactly the
--- shape under which such a swap goes unnoticed.
+-- The two PlayerRefs are the reason the fields are named: CR 701.23a's looking
+-- and CR 400.1's ownership are independent (Extract), and a positional payload
+-- would let a card file swap the searcher and the owner and still decode.
 --
--- Independent does not mean unrelated. Two independent refs cross, so a card
--- whose searcher names the whole table -- Jungle Wayfinder's "each player may
--- search THEIR library" -- would have every player search every library, which
--- is a different and strictly larger instruction. The COUPLED reading is spelled
--- by an `owner` of PlayerRef.Candidate: the library read is whichever searcher
--- the resolution has reached. CR 701.23a says only how to LOOK, so WHICH library
--- is the card's own sentence, and "their library" names the searcher's -- one
--- instruction applied per player rather than a fold of its own.
+-- Two independent refs cross, so "each player may search THEIR library" is
+-- spelled by an `owner` of PlayerRef.Candidate: whichever searcher the
+-- resolution has reached.
 data Search = MkSearch
   { searcher :: PlayerRef.PlayerRef,
     owner :: PlayerRef.PlayerRef,
@@ -75,32 +67,18 @@ data Search = MkSearch
     quantity :: Maybe Quantity.Quantity,
     filter :: Filter.Filter Keyword.Keyword,
     -- | CR 701.23h: the descriptions of several search instructions before one
-    -- shuffle, looked for in ONE search, each found card matched to a distinct
-    -- one -- Gem of Becoming's "an Island card, a Swamp card, and a Mountain
-    -- card". Every found card also matches `filter`, and `quantity` still counts
-    -- them. Empty for an instruction of one description, which `filter` alone
-    -- states.
-    --
-    -- A constraint on the found SET, like `differentIn`: Underground Sea may
-    -- answer for the Island or the Swamp, and a second Island card for
-    -- neither once the first has taken the Island.
+    -- shuffle, looked for in ONE search, each found card matched to a
+    -- distinct one (Gem of Becoming). Every found card also matches
+    -- `filter`, and `quantity` still counts them. Empty for an instruction
+    -- of one description, which `filter` alone states.
     descriptions :: Seq.Seq (Filter.Filter Keyword.Keyword),
     -- | Whether the printed instruction says "up to", making the quantity a
-    -- ceiling the searcher chooses within rather than one they must fill.
+    -- ceiling the searcher chooses within. Not derivable from `filter`:
+    -- Denying Wind's "up to seven cards" is a bare quantity the card
+    -- nonetheless makes optional, where CR 701.23d would force it.
     --
-    -- Not derivable from `filter`. CR 701.23b already lets a search STATING A
-    -- QUALITY find fewer or none, so Explosive Vegetation's "up to two basic
-    -- land cards" needs no flag; CR 701.23d then forces a search for a bare
-    -- quantity, Extract's "a card". Denying Wind's "up to seven cards" is the
-    -- third case the other two fields cannot express: a bare quantity the card
-    -- nonetheless makes optional, which CR 701.23d does not reach because the
-    -- search is not "simply for a quantity of cards".
-    --
-    -- A Bool beside the Quantity rather than a Quantity arm: "up to" is a
-    -- permission attached to a count, not a different count. Beside no count it
-    -- is "any number of", against "all": the permission holds in a public zone
-    -- too, where "all" leaves nothing to decline -- Surgical Extraction against
-    -- Extirpate.
+    -- Beside no count it is "any number of", against "all": Surgical
+    -- Extraction against Extirpate.
     upTo :: Bool,
     destination :: SearchDestination.SearchDestination,
     -- | CR 122.6: the counters a found card enters the battlefield with, said by
@@ -166,29 +144,24 @@ data Search = MkSearch
     -- 'Nothing' for a search of all of it. Only the library is narrowed, as
     -- Parun.Types.PlayerEffect.SearchesTopOfLibraries narrows it from outside.
     portion :: Maybe SearchPortion.SearchPortion,
-    -- | Who picks the found cards among the matches: the searcher, or chance,
-    -- for Enigma Sphinx Avatar's "a colored artifact card chosen at random",
-    -- still a search (CR 701.23a), so what replaces or forbids one (Aven
-    -- Mindcensor, Stranglehold) reaches it. At random, CR 701.23b's permission
-    -- to find fewer is still the searcher's: they say how many, chance says
-    -- which.
+    -- | Who picks the found cards among the matches: the searcher, or chance
+    -- (Enigma Sphinx Avatar). At random, CR 701.23b's permission to find
+    -- fewer is still the searcher's: they say how many, chance says which.
     --
     -- Unprinted: a random find beside descriptions, differentIn, exactly or
     -- outsideTheGame. Parun.Codec.Search refuses it.
     selection :: CardSelection.CardSelection,
-    -- | The most the found cards' weights may sum to (CR 608.2d) -- Protean
-    -- Hulk's "any number of creature cards with total mana value 6 or less" --
-    -- or 'Nothing' for a search that caps no total. A constraint on the found
-    -- SET, like `differentIn`, each card weighed where it is searched for.
+    -- | The most the found cards' weights may sum to (CR 608.2d; Protean
+    -- Hulk), each card weighed where it is searched for, or 'Nothing' for a
+    -- search that caps no total.
     --
     -- Unprinted: a total beside a random selection, `exactly`,
     -- `outsideTheGame`, `descriptions` or `differentIn`, or without `upTo`.
     -- Parun.Codec.Search refuses it.
     total :: Maybe TotalCap.TotalCap,
-    -- | What the found cards must hold in common, if anything -- Myriad
-    -- Landscape's "up to two basic land cards that share a land type" (CR
-    -- 205.3i). Parun.Types.CardsFromHand's field, for its reason; one card
-    -- found alone has nothing to share with, so it stands.
+    -- | What the found cards must hold in common, if anything (CR 205.3i,
+    -- Myriad Landscape); one card found alone has nothing to share with, so
+    -- it stands.
     --
     -- Unprinted: a sharing beside a random selection, `exactly`,
     -- `outsideTheGame`, `descriptions`, `differentIn` or `total`, or without

@@ -28,14 +28,11 @@ data History = MkHistory
     -- (Game.ownLastTurn) no longer answers "during their last turn", because
     -- their next turn would have begun (Engine.expireLastTurn).
     expiredLastTurns :: !(Set.Set PlayerId.PlayerId),
-    -- | The printed rider "This ability triggers only once"
-    -- (Parun.Types.TriggerLimit's OncePerGame), spent here: every triggering
-    -- of an ability carrying that rider, as the same record CR 603.3b's log
-    -- carries. Stored beside the log rather than read off it, because
-    -- `events` is cleared at the turn handoff and this record must outlive
-    -- it; a sequence rather than a set, because
-    -- Parun.Engine.Event.Limit.withinTriggerLimit COUNTS these records exactly as it
-    -- counts the log's (CR 113.2c).
+    -- | Every triggering of an ability printed "This ability triggers only
+    -- once" (Parun.Types.TriggerLimit's OncePerGame). Beside the log because
+    -- `events` is cleared at the turn handoff; a sequence rather than a set,
+    -- because Parun.Engine.Event.Limit.withinTriggerLimit COUNTS these records
+    -- (CR 113.2c).
     triggeredThisGame :: !(Seq.Seq AbilityTriggered.AbilityTriggered),
     -- | CR 702.192a: the names of the spells each player controlled that have
     -- resolved this game, as they resolved, written by

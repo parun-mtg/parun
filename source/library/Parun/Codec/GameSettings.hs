@@ -13,13 +13,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.GameSettings as GameSettings
 
 -- | An OBJECT and not a bare boolean: each further option of CR 800.2 is
--- another field here, and a wire shape that changed kind
--- when the second one landed would break every document written before it.
---
--- 'Fields.required' rather than a default: a
--- document that does not say which options are in play is one whose reader
--- would have to guess, and CR 800.2's options are settled before the game
--- begins (CR 806.2).
+-- another field here. 'Fields.required' rather than a default, so no reader has
+-- to guess which options are in play.
 codec :: Codec.Codec GameSettings.GameSettings
 codec =
   Fields.object $

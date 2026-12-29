@@ -14,17 +14,13 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- | CR 404.1 with a choice: who picks, whose graveyards are looked at, what
 -- may be picked, and HOW MANY.
 
--- The Chooser and the ZoneScope are different questions and are easy to
--- confuse -- "target opponent chooses a card in YOUR graveyard" names two
--- different seats -- so they are named rather than positional.
+-- The Chooser and the ZoneScope can name different seats: "target opponent
+-- chooses a card in YOUR graveyard".
 --
--- The COUNT is per CHOOSER: Fall of the Thran's "each player returns two land
--- cards from their graveyard" is two each, and Liliana, the Necromancer's "up
--- to two creature cards from graveyards" any number up to two
--- (Chooser.TheControllerInEach's is per graveyard instead). An exact count
--- names DISTINCT cards, so each card picked is dropped from the candidates
--- before the next ask (CR 608.2c's rules of English), and CR 609.3 covers the
--- shortfall -- a graveyard holding fewer matches than the count gives what it has.
+-- The COUNT is per CHOOSER (Fall of the Thran's "each player returns two land
+-- cards"), except under Chooser.TheControllerInEach, where it is per graveyard.
+-- An exact count names DISTINCT cards, so each card picked is dropped from the
+-- candidates before the next ask (CR 608.2c), and CR 609.3 covers a shortfall.
 data ChosenCardInGraveyard = MkChosenCardInGraveyard
   { chooser :: Chooser.Chooser,
     players :: ZoneScope.ZoneScope,

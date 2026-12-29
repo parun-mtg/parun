@@ -93,72 +93,56 @@ import qualified Parun.Types.Zone as Zone
 isBattle :: PC.ProjectedCharacteristics -> Bool
 isBattle = Set.member CardType.Battle . PC.cardTypes
 
--- CR 310.9 / 310.9e: the player designated as this battle's protector, or Nothing
--- when nobody is -- which CR 310.11 makes a state-based action rather than a
--- steady state, so a Nothing here is a board mid-repair or an object that is no
--- battle at all.
+-- CR 310.9 / 310.9e: the player designated as this battle's protector. Nothing
+-- is a board CR 310.11's state-based action has yet to repair, or an object
+-- that is no battle.
 --
--- STORED and read live rather than derived, for the reason Object.protector gives:
--- CR 310.9a's choice is made once, as the battle enters, and CR 310.9f is what
--- moves it afterwards. Every reader asks it fresh, so a designation that moves
--- while an attack stands moves the defending player with it (CR 310.9d).
+-- Stored rather than derived (CR 310.9a's choice is made once, CR 310.9f moves
+-- it afterwards). Every reader asks it fresh, so a designation that moves while
+-- an attack stands moves the defending player with it (CR 310.9d).
 protectorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 protectorOf oid gs = Object.protector =<< Game.lookupObject oid gs
 
--- CR 310.5 / CR 704.5x: is any attacking creature currently attacking this battle?
+-- CR 310.5 / CR 704.5x: is any attacking creature currently attacking this
+-- battle?
 --
--- The LIVE record and not CR 508.8's historical Combat.attacked, because 704.5x
--- asks "currently": a creature removed from combat (CR 506.4) is deleted from this
--- map and stops attacking the battle, while the historical set keeps the entry
--- forever. That difference is the whole content of the rider.
+-- The live record and not CR 508.8's historical Combat.attacked: a creature
+-- removed from combat (CR 506.4) stops attacking the battle, while the
+-- historical set keeps the entry forever.
 --
 -- CR 506.4e: a planeswalker announcement counts too, since a planeswalker that
--- is also a battle is a battle being attacked. An attacker already recorded as
+-- is also a battle is a battle being attacked. An attacker recorded as
 -- attacking nothing (CR 506.4c) is not attacking it; that exclusion is a
 -- regression fence, no test reaching it. The planeswalker-combat scenarios
 -- "cr-506-4e-...-becoming-a-battle-mid-combat" are the board.
 --
--- Reads Parun.Types.Combat directly rather than going through Parun.Engine.Combat,
--- which imports THIS module for CR 310.5's attackable battles.
+-- Reads Parun.Types.Combat directly because Parun.Engine.Combat imports this
+-- module.
 isBeingAttacked :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isBeingAttacked oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
       names target = target == AttackTarget.OfBattle oid || target == AttackTarget.OfPlaneswalker oid
    in Foldable.any names (Map.elems (Map.withoutKeys (Combat.attackers c) (Combat.attackingNothing c)))
 
--- CR 205.3q: the battle types this battle has, which is not the same question as
--- which subtypes it has -- a permanent that is a battle and a creature has
--- creature types too, and CR 310.9a asks only about the battle ones.
---
--- Siege is the whole list because CR 205.3q's list of battle types is ("that
--- battle type is Siege"); CR 310.12 says only the weaker thing that SOME battles
--- have that subtype. A second battle type is a rulebook change to 205.3q, and
--- lands here.
+-- CR 205.3q: the battle types this battle has, not all its subtypes: a
+-- permanent that is a battle and a creature has creature types too, and CR
+-- 310.9a asks only about the battle ones. Siege is CR 205.3q's whole list; a
+-- second battle type lands here.
 battleTypes :: PC.ProjectedCharacteristics -> Set.Set Subtype.Subtype
 battleTypes = Set.intersection (Set.singleton Subtype.Siege) . PC.subtypes
 
--- CR 310.9a: which players may be chosen as this battle's protector, "determined
--- by its battle type (see rule 310.12)".
+-- CR 310.9a: which players may be chosen as this battle's protector: for a
+-- battle with no battle types only its controller, and for a Siege an opponent
+-- of its controller (CR 310.12a).
 --
--- Two clauses, and the fallback is the rule's own: for a battle with NO battle
--- types "only its controller can be its protector" (CR 310.9a's last sentence,
--- which CR 704.5x restates as "its controller must be chosen"), and a Siege must
--- take an opponent of its controller (CR 310.12a, "only an opponent of a Siege's
--- controller can be its protector"). Both are stated as who MAY be chosen, which
--- is what this function answers -- a one-candidate list rather than an
--- assignment.
---
--- `playing` is the players still in the game, which the caller supplies as
--- Game.stillPlaying -- CR 704.5x asks for "no player IN THE GAME designated as its
--- protector", so a departed protector is not a candidate and not a legal one to
--- keep. The controller is filtered against it too, so a battle whose controller
--- has left offers nothing rather than offering a ghost.
+-- `playing` is Game.stillPlaying: CR 704.5x asks for "no player in the game
+-- designated as its protector", so a departed protector is no candidate. The
+-- controller is filtered against it too.
 --
 -- Order is the caller's seating order, and the head is what an interpreter that
--- declines to answer gets (Replay.defaultAnswer). Nothing here is a choice the
--- engine makes: an empty list means the rules leave no legal protector, which CR
--- 310.11, CR 704.5x and CR 704.5y all answer by putting the battle into its
--- owner's graveyard.
+-- declines to answer gets (Replay.defaultAnswer). An empty list means the rules
+-- leave no legal protector, which CR 310.11, CR 704.5x and CR 704.5y answer by
+-- putting the battle into its owner's graveyard.
 protectorCandidates ::
   Teams.Teams ->
   PC.ProjectedCharacteristics ->
@@ -169,35 +153,19 @@ protectorCandidates teams pc controller playing
   | Set.null (battleTypes pc) = filter (== controller) playing
   | otherwise = filter (Teams.areOpponents teams controller) playing
 
--- CR 704.5x / CR 704.5y: does this battle's protector designation need repairing?
+-- CR 704.5x / CR 704.5y: does this battle's protector designation need
+-- repairing?
 --
--- CR 310.11 states both as one sentence -- "if a battle that isn't being attacked
--- has no player designated as its protector, OR ITS PROTECTOR IS A PLAYER WHO
--- CAN'T BE ITS PROTECTOR, its controller chooses an appropriate player to be its
--- protector" -- and rule 704 splits them, which is what forces the two arms below
--- rather than one "the designated player is not among protectorCandidates".
---
--- The split is the RIDER, and the two rules put it in different places. CR 704.5x
--- says "no player IN THE GAME designated as its protector AND no attacking
--- creatures are currently attacking that battle"; CR 704.5y, a protector who
--- can't be one, carries no rider at all. Rule 704 governs where it disagrees with
--- 310.11's shorter statement, since 310.11's own last sentence defers to it
--- ("This is a state-based action (see rule 704)"). The disagreement is reachable
--- in a real game, and data/scenarios/battle's "CR 704.5y whole cards: a protector who
--- steals the battle stops being its protector" is the board: the designated
--- protector takes the battle with Zealous Conscripts, whose GainControl draws
--- from Pool.Permanents.
+-- Two arms because the rules differ on the rider: CR 704.5x (no protector)
+-- applies only while no creature is attacking the battle, and CR 704.5y (a
+-- protector who can't be one) carries no rider. Rule 704 governs over CR
+-- 310.11's shorter statement, which defers to it. Proved by
+-- data/scenarios/battle's "CR 704.5y whole cards: a protector who steals the
+-- battle stops being its protector".
 --
 -- `attacked` is Battle.isBeingAttacked at the call. The rider suspends the
--- re-choice rather than cancelling it: Gatherer's ruling is that the controller
--- chooses a new protector once no creatures are attacking it, and that meanwhile
--- the battle "continues to be attacked and can be dealt combat damage as normal".
--- Suspension is exactly what a state-based action re-asked every check does.
---
--- The second arm is CR 704.5y's own condition and needs no widening: the
--- 2026-08-07 update generalized that rule from the Siege whose controller is its
--- own protector to any protector who can't be one, which is exactly what
--- protectorCandidates answers.
+-- re-choice rather than cancelling it (Gatherer's ruling), which a state-based
+-- action re-asked every check does.
 needsProtector ::
   Teams.Teams ->
   PC.ProjectedCharacteristics ->
@@ -218,17 +186,15 @@ needsProtector teams pc controller playing attacked designated = case designated
 
 -- CR 310.9a: ask the battle's controller who protects it, and answer with their
 -- pick. Nothing means the rules offer no legal protector, which both callers
--- answer by putting the battle into its owner's graveyard (CR 704.5x, CR 704.5y).
+-- answer by putting the battle into its owner's graveyard (CR 704.5x, 704.5y).
 --
--- The one place the question is asked, shared by CR 310.9a's as-enters
--- designation (Parun.Engine.Event.Entry.designateProtector, which is not a replacement
--- effect -- see that function) and CR 704.5x/704.5y's
--- state-based re-choice (Parun.Engine.Sba). Sharing it is what keeps the candidate
--- rule in one place: a re-choice must offer exactly what the entry choice offered.
+-- Shared by CR 310.9a's as-enters designation
+-- (Parun.Engine.Event.Entry.designateProtector) and Parun.Engine.Sba's
+-- re-choice, which must offer exactly what the entry choice offered.
 --
--- Asked through Game.chooseAmong, over the players within the controller's range
--- (CR 801.5a): the range-of-influence scenario "CR 801.5a a Siege's protector is
--- chosen only from opponents within range" proves the cut.
+-- Asked through Game.chooseAmong, over the players within the controller's
+-- range (CR 801.5a), proved by the range-of-influence scenario "CR 801.5a a
+-- Siege's protector is chosen only from opponents within range".
 --
 -- `earlier` is what the players asked before in the same check answered (CR
 -- 101.4b), empty as the battle enters.
@@ -245,35 +211,24 @@ designateProtector pc controller oid earlier = do
     controller
     (protectorCandidates (Game.teams gs) pc controller (Players.table (Just controller) gs))
 
--- CR 310.12b: "Sieges have the intrinsic ability 'When the last defense counter is
--- removed from this permanent, exile it, then you may cast it transformed without
--- paying its mana cost.'"
+-- CR 310.12b: a Siege's intrinsic "When the last defense counter is removed
+-- from this permanent, exile it, then you may cast it transformed without
+-- paying its mana cost."
 --
--- MINTED here and handed to the ordinary CR 603 machinery, exactly as
--- Parun.Engine.Keyword mints rule 702.70a's poisonous and rule 702.91a's battle cry:
--- the rules give this ability, no card prints it, and every reader downstream gets
--- an ordinary TriggeredAbility that never learns rule 310 produced it. That is what
--- keeps CR 704.5v's "isn't the source of an ability that has triggered but not yet
--- left the stack" honest -- the exemption is about a real ability on a real stack,
--- not about a special case in the state-based action.
+-- Minted here and handed to the ordinary CR 603 machinery, so CR 704.5v's
+-- exemption is about a real ability on a real stack.
 --
--- Gated on the battle TYPE and not on the card type: rule 310.12b says "Sieges",
--- and a battle with no battle types (CR 310.9a's other branch) has no such ability.
--- `battleTypes` above is where that gate is stated once.
+-- Gated on the battle type and not on the card type: a battle with no battle
+-- types has no such ability.
 --
--- Single mode, one Mandatory clause, no targets, ChooseExactly 1: rule 310.12b's
--- exile is not optional. The "you may" governs only the casting that follows it,
--- and it is the OFFER's own prompt (Prompt.OfferedCast) rather than CR 603.5
--- optionality because this "may" is the RULE's, printed on no card -- so there
--- is no printed clause for it to ride. Splitting the exile and the cast into two
--- clauses would be the wrong shape for the same reason.
+-- One Mandatory clause: the exile is not optional. The "you may" governs only
+-- the casting, and it is the offer's own prompt (Prompt.OfferedCast), not CR
+-- 603.5 optionality.
 --
--- TWO effects for one sentence, joined by a slot, because CR 400.7 makes the two
--- "it"s two objects: the permanent that was on the battlefield is exiled, and
--- what may then be cast is the card the move minted in exile. Binding.became is
--- that name -- the reserved slot for the incarnation a card became -- and
--- Parun.Engine.Resolve reads it live, since a resolving ability's target map is
--- fixed before its effect fold begins.
+-- Two effects joined by a slot, because CR 400.7 makes the two "it"s two
+-- objects: what may be cast is the card the move minted in exile,
+-- Binding.became, which Parun.Engine.Resolve reads live, since a resolving
+-- ability's target map is fixed before its effect fold begins.
 siegeDefeat :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 siegeDefeat =
   let -- "Exile it": the permanent the ability triggered from, which CR 113.7 binds
@@ -315,16 +270,12 @@ siegeDefeat =
             }
    in Mint.trigger (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Defense)) (CounterMotion.Removed Nothing) CounterHolder.Self (Just 0) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))) (Seq.fromList [exile, offer])
 
--- The intrinsic triggered abilities rule 310 gives a permanent, read off the
--- finished projection. Parun.Engine.Keyword.triggeredAbilitiesOf's sibling, and
--- consumed at the same one place: Parun.Engine.Event's event scan.
+-- The intrinsic triggered abilities rule 310 gives a permanent.
 --
--- Off the PROJECTION rather than off the printed type line, so a permanent that
--- became a Siege has the ability and a Siege that stopped being one does not (CR
--- 613.1d). CR 310.12b's is an intrinsic ability, so a CR 613.1f wipe takes it:
--- read off PC.lostAbilities, as Projection's mint of CR 310.4b is. The scenario
--- battle/cr-613-1f-a-stripped-siege-at-defense-0-is-buried-with-no-offer proves
--- it.
+-- Off the projection, so a permanent that became a Siege has the ability and a
+-- Siege that stopped being one does not (CR 613.1d). A CR 613.1f wipe takes it:
+-- read off PC.lostAbilities. Proved by
+-- battle/cr-613-1f-a-stripped-siege-at-defense-0-is-buried-with-no-offer.
 triggeredAbilitiesOf :: PC.ProjectedCharacteristics -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 triggeredAbilitiesOf pc = if Set.member Subtype.Siege (battleTypes pc) && not (Set.member AbilityKind.NonManaAbility (PC.lostAbilities pc)) then [siegeDefeat] else []
 
@@ -336,31 +287,25 @@ defenseOn oid gs = case Game.lookupObject oid gs of
   Just obj -> Map.findWithDefault 0 CounterKind.Defense (Object.counters obj)
 
 -- CR 704.5v's exemption: is this battle "the source of an ability that has
--- triggered but not yet left the stack"? Asked by `defeated` of a SIEGE only, since
--- rule 704.5w carries no such clause.
+-- triggered but not yet left the stack"? Asked by `defeated` of a Siege only,
+-- since CR 704.5w carries no such clause.
 --
--- Saga.awaitingChapter's twin, and TWO halves for its reason: the rule says
--- "triggered" and not "is on the stack", and the engine has a window where exactly
--- that is true -- Engine.performSettle runs the CR 704.5 pass BEFORE
--- placePendingTriggers, so a battle taken to defense 0 by combat damage meets this
--- check with CR 310.12b's ability still in the unscanned event log. Without the
--- second half the battle would be buried first and its own defeat ability would
--- resolve without it, sending it to the GRAVEYARD where rule 310.12b exiles it.
--- That is the observable wrong answer this rider exists to prevent.
+-- Two halves, because Engine.performSettle runs the CR 704.5 pass before
+-- placePendingTriggers: a battle taken to defense 0 by combat damage meets this
+-- check with CR 310.12b's ability still in the unscanned event log, and without
+-- the pending half it would be buried rather than exiled.
 --
--- The stack half compares OBJECT IDS, for awaitingChapter's reason: CR 400.7 mints
--- a fresh id on every zone change, so a battle that flickered is not the source of
--- the old one's ability.
+-- The stack half compares object ids: CR 400.7 mints a fresh id on every zone
+-- change, so a battle that flickered is not the source of the old one's
+-- ability.
 --
--- Both halves are rule 704.5v's own width -- ANY ability, where rule 704.5s says
--- "a chapter ability". So the pending half is every object an ability has
--- triggered from, not only CR 310.12b's: data/scenarios/battle's "CR 704.5v whole card:
--- a Siege at defense 0 waits for its own enters ability" is the case where the
--- defeat ability is not among them.
+-- Any ability counts, not only CR 310.12b's, proved by data/scenarios/battle's
+-- "CR 704.5v whole card: a Siege at defense 0 waits for its own enters
+-- ability".
 --
--- The pending sources arrive as an ARGUMENT, awaitingChapter's reason widened:
--- Parun.Engine.Event.Core owns both the watermark and the CR 603 matcher, and this
--- module sits below it. Parun.Engine.Sba hands in Event.triggeredSources.
+-- The pending sources arrive as an argument (Event.triggeredSources), because
+-- Parun.Engine.Event.Core owns the watermark and the CR 603 matcher, and this
+-- module sits below it.
 awaitingAbility :: Set.Set ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 awaitingAbility pending gs oid =
   let onStack sid = case fmap Object.source (Game.lookupObject sid gs) of
@@ -368,34 +313,22 @@ awaitingAbility pending gs oid =
         _ -> False
    in Foldable.any onStack (Game.allStacks gs) || Set.member oid pending
 
--- CR 310.7 / CR 704.5v and CR 310.8 / CR 704.5w: the battles put into their owners'
--- graveyards at defense 0. The state-based action's CLASSIFIER half, taking the
--- pre-pass projection so Parun.Engine.Sba can judge it against the same board as
--- every other CR 704.5 clause (CR 704.3).
+-- CR 310.7 / CR 704.5v and CR 310.8 / CR 704.5w: the battles put into their
+-- owners' graveyards at defense 0. Takes the pre-pass projection so
+-- Parun.Engine.Sba judges it against the same board as every other CR 704.5
+-- clause (CR 704.3).
 --
--- TWO rules, and the split is the battle TYPE: rule 704.5v exempts a Siege that is
--- "the source of an ability that has triggered but not yet left the stack", and
--- rule 704.5w gives a non-Siege battle defense 0 alone with no exemption at all.
--- Gated on Battle.battleTypes rather than on PC.subtypes, so CR 205.3q's reading is
--- stated once, and on the battle type rather than on whether CR 310.12b's ability
--- actually survives -- rule 704.5v keys on "a Siege battle", so a Siege whose
--- abilities layer 6 removed still gets the exemption and still reaches this clause
--- once no ability is owed.
+-- Gated on the battle type (Battle.battleTypes) rather than on whether CR
+-- 310.12b's ability survives: CR 704.5v keys on "a Siege battle", so a Siege
+-- whose abilities layer 6 removed still gets the exemption, and still reaches
+-- this clause once no ability is owed.
 --
--- The card-type guard is load-bearing in Sba.zeroLoyalty's direction rather than in
--- zeroToughness's: Object.counters is keyed by kind for EVERY permanent, so absent
--- it every creature on the battlefield would read as defense 0. CR 122.1g confines
--- the reading to battles.
+-- The card-type guard is load-bearing: Object.counters is keyed by kind for
+-- every permanent, so without it every creature on the battlefield would read
+-- as defense 0 (CR 122.1g).
 --
--- A battle that never received counters reads 0 here and is buried, which is the
--- rule and not an accident: CR 310.4b gives a battle its counters as it enters.
---
--- For a SIEGE the graveyard is normally unreachable, and that is CR 704.5v's whole
--- design: the counters hitting 0 fires CR 310.12b, the exemption holds the battle
--- on the battlefield while that ability resolves, and the ability exiles it. What
--- reaches this clause as a Siege is one owing no ability at all -- layer 6 removed
--- its defeat ability, that ability already resolved, or no counter ever came off
--- (a Siege printed with defense 0).
+-- A battle that never received counters reads 0 here and is buried, which is
+-- the rule: CR 310.4b gives a battle its counters as it enters.
 --
 -- Ascending, for Saga.sacrificing's reason.
 defeated :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Set.Set ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]

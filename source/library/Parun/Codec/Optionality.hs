@@ -12,14 +12,11 @@ import qualified Parun.Types.PlayerRef as PlayerRef.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 -- | The asker is ELIDED when it is the unmarked "you" (CR 405.4 / CR 113.8), so
--- @{"type":"Optional"}@ keeps meaning what it always meant and only a card whose
--- printed "may" names somebody else -- Jungle Wayfinder's "each player may" --
--- writes a value. 'Arm.optionalPayload' is what takes the tag with or without
--- one.
+-- only a card whose printed "may" names somebody else writes a value.
 --
 -- Each other MayPass is a tag of its own, @OptionalSeatBySeat@ and
--- @OptionalUntilAccepted@, so the default pass stays the unmarked spelling;
--- both always name their asker, needing several seats.
+-- @OptionalUntilAccepted@, which always name their asker, needing several
+-- seats.
 codec :: Codec.Codec Optionality.Optionality
 codec =
   Arm.tagged

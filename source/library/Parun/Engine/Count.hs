@@ -1,14 +1,12 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 613 / CR 608.2h: the one place a Parun.Types.Count is interpreted. A pure
--- fold -- enumerate the scope, keep by the Filter, aggregate -- that never
--- learns which effect or card produced the count.
+-- fold that never learns which effect or card produced the count.
 --
--- Parameterized by the view builder AND by the per-member quantity reader
--- rather than importing Parun.Engine.Projection or Parun.Engine.Quantity, both of
--- which sit above this module and call into the layer fold. The caller supplies
--- characteristics as of whatever layers it has already applied, which is what
--- lets a count read the projection without the module cycle or the recursion.
+-- The view builder and the per-member quantity reader are parameters because
+-- Parun.Engine.Projection and Parun.Engine.Quantity sit above this module. The
+-- caller supplies characteristics as of the layers it has already applied,
+-- which lets a count read the projection without recursion.
 module Parun.Engine.Count where
 
 import qualified Control.Applicative as Applicative
@@ -157,15 +155,12 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- object the caller's bound projection cannot describe.
 type ViewOf = ObjectId.ObjectId -> Maybe Filter.View
 
--- Reads a per-member quantity off one candidate. INJECTED for the same
--- module-cycle reason ViewOf is: Parun.Engine.Quantity imports this module and
--- ties the knot at its own Count arm. Only Aggregation.Greatest and
--- Aggregation.Total read it; the others ignore it.
+-- Reads a per-member quantity off one candidate. Injected because
+-- Parun.Engine.Quantity imports this module. Only Aggregation.Greatest and
+-- Aggregation.Total read it.
 --
--- BOTH the candidate's object and its view, because an InHistory candidate has
--- only the second: its view is a CR 608.2i snapshot of a past event, so a
--- reader demanding an object could never answer one. For an InZone
--- candidate the view IS `viewOf` of the id beside it, so the two agree.
+-- Both the object and its view, because an InHistory candidate has only a CR
+-- 608.2i snapshot's view. For an InZone candidate the two agree.
 type QuantityOf quantity = Maybe ObjectId.ObjectId -> Filter.View -> quantity -> Maybe Integer
 
 -- CR 800.4i: does a per-member quantity tally what players DID, so that a
@@ -203,16 +198,14 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               recalled = Map.unions (fmap (Maybe.fromMaybe Map.empty . departedHoldings viewOf context gs zone) (Set.toList (Set.union (Set.fromList pids) (Filter.namedHolders context predicate))))
               fromDeparted = fmap ((,) Nothing) (Maybe.mapMaybe (keep predicate context . Just) (Map.elems (Map.withoutKeys recalled (Set.fromList (Maybe.mapMaybe fst kept)))))
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation (kept <> fromDeparted))
-        -- CR 608.2i: the event log. Views of the object that MOVED come from each
-        -- event's stored snapshot (CR 608.2h last-known information), never from a
-        -- live object -- a token has no printed card at all (CR 111.3) and an
-        -- animated land died as a creature. The shape whose unit is the CARD that
-        -- ARRIVED reads the arriving object instead (see the CardArrived arm), which is why
-        -- the fold hands snapshotView the same reader the zone arm uses.
+        -- CR 608.2i: the event log. Views of the object that moved come from
+        -- each event's stored snapshot, never from a live object: an animated
+        -- land died as a creature. Only the CardArrived shape reads the
+        -- arriving object, through the reader handed to snapshotView.
         --
-        -- CastWindow.ThisGame reaches back past the log to the finished
-        -- turns' casts (Game.castsThisGame), and CardArrivedIn's `turn` names
-        -- the turn's log it reads (Game.turnLog).
+        -- CastWindow.ThisGame reaches back past the log to the finished turns'
+        -- casts (Game.castsThisGame), and CardArrivedIn's `turn` names the log
+        -- it reads (Game.turnLog).
         Scope.InHistory shape ->
           let logged = case shape of
                 -- Nothing for an evaluation aimed at no object, or at one whose cast
@@ -237,27 +230,17 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               matched = Maybe.mapMaybe (keep predicate context . Just) views
               kept = fmap ((,) Nothing) (if oncePerObject shape then ListUtils.nubOrdOn Filter.identity matched else matched)
            in pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
-        -- CR 102.1: the players themselves. Candidates come from the same
-        -- playersFor the zone arm indexes by, so CR 800.4a's departed seat is not
-        -- one -- except where the per-member quantity tallies what players did:
-        -- CR 800.4i finds a departed player's actions, so that fold reads
-        -- historyPlayersFor's roster instead, as does a count of the players a
-        -- filter of what happened admits, or of those who have lost
-        -- (PlayerRef.LostTheGame). The departure/cr-800-4i scenarios
-        -- (Daybreak Ranger's casts, Savage Gorger's life lost, Teysa's
-        -- investigations, Blitzball's damage) are the proof.
+        -- CR 102.1: the players themselves, from playersFor, so CR 800.4a's
+        -- departed seat is not one. Except where the count tallies what players
+        -- did, or those who have lost (PlayerRef.LostTheGame): CR 800.4i finds
+        -- a departed player's actions, so that fold reads historyPlayersFor.
+        -- The departure/cr-800-4i scenarios prove it.
         --
-        -- Each candidate is seen through playerView below rather than through the
-        -- injected ViewOf, which answers about OBJECTS (CR 109.1) and has no id to
-        -- be asked with here. So the members are objectless, as InHistory's are, and
-        -- an Aggregation.Greatest over this scope folds a per-OBJECT quantity against
-        -- a player, which CR 208.1 and CR 202.3 give no answer to.
-        --
-        -- A per-PLAYER quantity DOES answer, and reaches the candidate through that
-        -- same view: it records the player's identity, and
-        -- Parun.Types.PlayerRef.Candidate is what a card writes to read it -- Malignus'
-        -- "the highest life total among your opponents". So nothing here carries the
-        -- candidate beside the view: the view already names it.
+        -- Each candidate is seen through playerView rather than the injected
+        -- ViewOf, which answers about objects (CR 109.1). Members are
+        -- objectless, so an Aggregation.Greatest of a per-object quantity (CR
+        -- 208.1, CR 202.3) has no answer here; a per-player one reaches the
+        -- candidate through that view, as Parun.Types.PlayerRef.Candidate.
         Scope.OverPlayers ref -> do
           let tallied = case aggregation of
                 Aggregation.Greatest quantity -> talliesWhatHappened quantity
@@ -267,22 +250,19 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 Aggregation.MostSharing _ -> False
                 Aggregation.DistinctNames -> False
           pids <- (if tallied || ref == PlayerRef.LostTheGame then historyPlayersFor else playersFor) viewOf context gs ref
-          -- The predicate is baked PER CANDIDATE (see bakePerspective): CR 110.2's
-          -- comparison is answered here, where the board is, and the match below is the
-          -- same pure one every other scope makes.
+          -- The predicate is baked per candidate (bakePerspective), where the
+          -- board is.
           --
           -- playerView rather than Filter.playerView, which leaves
           -- Filter.dealtDamageThisTurn empty: Blitzball's source-filtered
-          -- Filter.DealtDamageThisTurn under a count over players is the proof
-          -- (Quantity.PlayersDealtDamage asks the unfiltered question, #1577),
-          -- and data/scenarios/damage's Needle Drop covers the target road.
+          -- Filter.DealtDamageThisTurn is the proof, and
+          -- data/scenarios/damage's Needle Drop covers the target road.
           let matching = Maybe.mapMaybe (\pid -> fmap ((,) pid) (keep (bakePerspective viewOf context gs pid predicate) context (Just (playerView gs pid)))) pids
-              -- CR 810.10a: a sum of the counters "your opponents have" counts what
-              -- opposing TEAMS have, and every member holds the team's count
-              -- (Game.counterSharers), so one member per sharing team is summed,
-              -- kind by kind: teammates share only some.
-              -- After the predicate, since a filter may keep one teammate only.
-              -- A maximum is the same either way.
+              -- CR 810.10a: every teammate holds the team's count
+              -- (Game.counterSharers), so a sum takes one member per sharing
+              -- team, kind by kind, since teammates share only some. After the
+              -- predicate, since a filter may keep one teammate only. A maximum
+              -- is the same either way.
               -- data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json
               -- proves it.
               shared = case aggregation of
@@ -299,33 +279,23 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 [] -> folded aggregation matching
                 _ -> Foldable.sum (fmap (\(kind, quantity) -> folded (Aggregation.Total quantity) (onePerSharers kind)) shared)
             )
-        -- CR 400.7j: the objects one of the surrounding announcement's slots names,
-        -- wherever they wound up. The one scope whose candidates come from the
-        -- resolution's bindings rather than from the board, which is what lets it
-        -- follow a CR 614 redirect that moved them out of the zone the effect aimed
-        -- them at: Psychic Miasma's "if a land card is discarded this way" asked
-        -- under Rest in Peace.
+        -- CR 400.7j: the objects one of the surrounding announcement's slots
+        -- names, wherever they wound up, so it follows a CR 614 redirect:
+        -- Psychic Miasma's "if a land card is discarded this way" under Rest in
+        -- Peace.
         --
-        -- Candidates are LIVE objects, so the injected ViewOf answers them exactly as
-        -- it answers the zone arm's -- and the two agree on any candidate they share,
-        -- since Filter.IsBound over a zone fold reaches the same ids.
-        --
-        -- A card discarded unrevealed into a hidden zone is still discarded (CR
-        -- 701.9c; Library of Leng's 2004-10-04 rulings), and only its
-        -- characteristics are undefined, so a plain count asking nothing of them
-        -- (countsWithoutCharacteristics) keeps it: Flux's and Jace's Archivist's
-        -- "discarded this way" under Library of Leng (data/scenarios'
-        -- windfall-counts-the-cards-library-of-leng-put-on-top). So does
-        -- Paradoxical Outcome's "each card returned to your hand".
+        -- A card discarded unrevealed into a hidden zone is still discarded and
+        -- only its characteristics are undefined (CR 701.9c), so a count asking
+        -- nothing of them (countsWithoutCharacteristics) keeps it
+        -- (data/scenarios'
+        -- windfall-counts-the-cards-library-of-leng-put-on-top).
         --
         -- BoundReading.BeforeMove swaps each arrival for the id it departed as,
-        -- found by nothing, so read by CR 608.2h last known information:
-        -- Flood of Tears' "nontoken permanents you control" returned to a hand,
-        -- whatever zone a CR 614 redirect put one in instead (its 2019-07-12
-        -- ruling). A member no move arrived as is already its own departure.
-        -- orLastKnown is what reads a departure's record: Grand Ossuary's
-        -- "total power of the creatures they exiled this way" (Parun.PlanechaseSpec's
-        -- "CR 311.7 Grand Ossuary's chaos ...").
+        -- which orLastKnown reads by CR 608.2h: Flood of Tears' "nontoken
+        -- permanents you control" returned to a hand, whatever zone a CR 614
+        -- redirect used instead (its 2019-07-12 ruling). A member no move
+        -- arrived as is already its own departure. Parun.PlanechaseSpec's "CR
+        -- 311.7 Grand Ossuary's chaos ..." proves the last-known read.
         Scope.OverBound reading slot ->
           let ids = boundRead gs reading (Set.toList (Map.findWithDefault Set.empty slot (Filter.slotObjects context)))
               kept = Maybe.mapMaybe (\oid -> if boundMember gs aggregation predicate oid then fmap ((,) (Just oid)) (keep predicate context (orLastKnown viewOf gs oid)) else Nothing) ids
@@ -364,16 +334,13 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               kept = Maybe.mapMaybe (\oid -> fmap ((,) (Just oid)) (keep predicate context (viewOf oid))) ids
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
 
--- CR 400.1: the objects a count over one player's copy of a zone folds over.
--- CR 108.2b: a token awaiting CR 704.5d in a hand, library, graveyard or exile
--- is no card there (go-ninja-go-exiles-a-token-cosmogoyf-does-not-count,
--- cr-108-2b-out-of-the-tombs-replaces-draws-from-a-library-holding-only-a-token).
--- Warp World's "that many" counts the permanents shuffled in, tokens included,
--- as they left (warp-world-counts-a-token-but-reveals-only-cards).
+-- CR 400.1: the objects a count over one player's copy of a zone folds over. CR
+-- 108.2b: a token awaiting CR 704.5d in a hand, library, graveyard or exile is
+-- no card there (go-ninja-go-exiles-a-token-cosmogoyf-does-not-count).
 --
--- CR 801.2: a permanent or a spell is in range when its CONTROLLER is, so the
+-- CR 801.2: a permanent or a spell is in range when its controller is, so the
 -- battlefield and the stack are narrowed by the projected controller rather
--- than by owner: a creature taken from a seat outside the range still counts
+-- than by owner
 -- (beast-of-burden-counts-a-creature-whose-owner-is-out-of-range).
 residents :: ViewOf -> Zone.Zone -> [PlayerId.PlayerId] -> GameState.GameState -> [ObjectId.ObjectId]
 residents viewOf zone pids gs
@@ -397,15 +364,12 @@ departedHoldings viewOf context gs zone pid = do
   pure (Map.mapWithKey (\oid record -> (lastKnownView viewOf oid gs record) {Filter.zone = Just zone}) (Map.filter inZone held))
 
 -- CR 608.2h / 113.7a: what was attached to each departed host the filter
--- anchors its candidates to, as the host's record says it left, each seated on
--- that host again: CR 704.5m has buried an Aura and CR 704.5n unattached an
--- Equipment by the time a trigger resolves. Each attacher is read as it stood
--- when the host left (snapshotOverLive): a bestowed Aura has since become a
--- creature (CR 702.103f), which the hateful-eidolon-* and
--- valduk-killed-in-response-counts-the-bestowed-* scenarios prove. A host
--- still on the battlefield is read live, by the residents. The
--- kemba-killed-in-response-* and valduk-killed-in-response-* scenarios prove
--- it.
+-- anchors its candidates to, seated on that host again: CR 704.5m has buried an
+-- Aura and CR 704.5n unattached an Equipment by the time a trigger resolves.
+-- Each attacher is read as it stood when the host left (snapshotOverLive): a
+-- bestowed Aura has since become a creature (CR 702.103f). A host still on the
+-- battlefield is read live, by the residents. The valduk-killed-in-response-*
+-- scenarios prove it.
 lastAttached :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Map.Map ObjectId.ObjectId Filter.View
 lastAttached viewOf context gs predicate =
   let seated host snapshot = (snapshotOverLive viewOf gs snapshot) {Filter.attachedTo = Just (Recipient.ToObject host), Filter.zone = Just (ObjectSnapshot.zone snapshot)}
@@ -417,17 +381,14 @@ lastAttached viewOf context gs predicate =
 heldByController :: Zone.Zone -> Bool
 heldByController zone = Foldable.elem zone [Zone.Battlefield, Zone.Stack]
 
--- CR 608.2h: the ids a slot's members are read as, under the BoundReading:
--- each as bound, or each arrival swapped for the id it departed as. Shared by
--- Scope.OverBound and Filter.HoldsBoundAtLeast's bake.
--- The swap ignores where a replacement sent the arrival, so a card put
--- "into your hand" that went elsewhere still counts:
+-- CR 608.2h: the ids a slot's members are read as: each as bound, or each
+-- arrival swapped for the id it departed as. The swap ignores where a
+-- replacement sent the arrival:
 -- docs/decisions/whether-a-commander-redirected-from-the-hand-was-put-there.md.
+--
 -- CR 713.8e / 731.3: the cards of one melded or merged permanent departed as
--- one id, so BeforeMove reads that permanent once where AsBound reads each
--- card (the scenarios
--- declaration-in-stone-investigates-once-for-a-melded-creature and
--- paradoxical-outcome-draws-for-each-card-of-a-melded-permanent).
+-- one id, so BeforeMove reads that permanent once where AsBound reads each card
+-- (the scenario declaration-in-stone-investigates-once-for-a-melded-creature).
 boundRead :: GameState.GameState -> BoundReading.BoundReading -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 boundRead gs reading bound = case reading of
   BoundReading.AsBound -> bound
@@ -443,41 +404,27 @@ boundMember gs aggregation predicate oid =
   countsWithoutCharacteristics aggregation predicate || findableAfterMove gs oid
 
 -- CR 400.7j / CR 400.2: may a later part of the effect that moved this object
--- FIND it? Where it landed in a public zone, which is what Game.isHiddenZone
--- classifies, or where it was REVEALED on the way into a hidden one. CR 701.9c
--- undefines a discarded card's characteristics only when it reaches the hidden
--- zone "without being revealed", so a revealed redirect leaves every Filter an
--- honest answer and an unrevealed one leaves none. A milled card answers
--- wherever it went, though nothing takes it from a hidden zone
--- (lostToHiddenZone):
+-- find it? Where it landed in a public zone, or was revealed on the way into a
+-- hidden one: CR 701.9c undefines a discarded card's characteristics only when
+-- it is not revealed. A milled card answers wherever it went, though nothing
+-- takes it from a hidden zone (lostToHiddenZone):
 -- docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md.
 --
--- The reveal is read off the log: the Moved entry that minted the incarnation
--- the binding holds says whether the card was revealed as it left (CR 701.20a,
--- shown in the zone it leaves).
---
--- All three legs are proven by the Psychic Miasma scenarios in
--- data/scenarios/zone-change/: under Rest in Peace the discarded land is read
--- out of exile, and under Wheel of Sun and Moon it is revealed on its way to the
--- bottom of the discarding player's library, so the spell returns in both;
--- under Library of Leng it goes to the top of that library unrevealed, and the
--- spell does not.
+-- The reveal is read off the Moved entry that minted the incarnation the
+-- binding holds (CR 701.20a). The Psychic Miasma scenarios in
+-- data/scenarios/zone-change/ prove all three legs.
 findableAfterMove :: GameState.GameState -> ObjectId.ObjectId -> Bool
 findableAfterMove gs oid = case Game.lookupObject oid gs of
-  -- The id is one that DEPARTED, which is the shape a slot bound before the
-  -- move has -- Hour of Glory's "if that creature was a God", read off the
-  -- target slot after the first clause exiled it, and Soulblast's and
-  -- Shadowgrange Archfiend's sacrificed creatures. Nothing is FOUND here, so CR
-  -- 400.7j has no say: the caller reads the departed object's last known
-  -- information, which CR 608.2h gives wherever it went, a hidden zone included.
-  -- data/scenarios' Gravebane Zombie cases, which a CR 614 replacement puts on
-  -- top of its owner's library, are the proof.
+  -- The id is one that departed, the shape a slot bound before the move has:
+  -- Hour of Glory's "if that creature was a God". Nothing is found here, so CR
+  -- 400.7j has no say: CR 608.2h's last known information answers wherever it
+  -- went, a hidden zone included (data/scenarios' Gravebane Zombie cases).
   --
   -- A discard's or mill's arrival that has moved again is still asked where it
-  -- landed: no later move defines what CR 701.9c left undefined. The
-  -- seasoned-pyromancer-makes-nothing-for-cards-library-of-leng-hid scenario
-  -- proves it. Asking wasDiscardedOrMilled first is a fence: no test binds
-  -- another departure from a hidden zone.
+  -- landed: no later move defines what CR 701.9c left undefined
+  -- (seasoned-pyromancer-makes-nothing-for-cards-library-of-leng-hid). Asking
+  -- wasDiscardedOrMilled first is a regression fence: no test binds another
+  -- departure from a hidden zone.
   Nothing -> not (wasDiscardedOrMilled gs oid) || arrivedFindable gs oid
   Just _ -> arrivedFindable gs oid
 
@@ -614,25 +561,18 @@ arrivingMove gs oid =
         _ -> Nothing
    in Maybe.listToMaybe (Maybe.mapMaybe arrival (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- CR 109.1 / 120.1: THE player candidate's view -- Parun.Engine.Filter.playerView
--- with the fields a bare PlayerId cannot answer filled from the board.
--- Parun.Engine.Projection.View.viewOfCharacteristics fills Filter.dealtDamageThisTurn
--- for an object off Game.damagedObject; this is its player half, off
--- Game.damagedPlayer, so CR 120.1's four recipients are read back
--- through one event reader (#2157).
+-- CR 109.1 / 120.1: the player candidate's view: Parun.Engine.Filter.playerView
+-- with the fields a bare PlayerId cannot answer filled from the board. The
+-- player half of what Parun.Engine.Projection.View.viewOfCharacteristics fills
+-- for an object.
 --
--- Here rather than in Parun.Engine.Filter, which holds no game state, and here
--- rather than in Parun.Engine.Projection, which sits above this module: the two
--- callers are the Scope.OverPlayers fold above (and, through playerMatches,
--- Parun.Engine.SourceContext's Filter.holderMatches) and
--- Parun.Engine.Target.admittedGiven's Recipient.ToPlayer arm, so this is the
--- lowest module both can see. Every other field stays as Filter.playerView
--- leaves it, and each says there why.
+-- Here because Parun.Engine.Filter holds no game state and
+-- Parun.Engine.Projection sits above this module, so this is the lowest module
+-- both the fold and Parun.Engine.Target can see.
 --
--- A BOARD-SHAPED atom still baked rather than filled: bakePerspective below
--- rewrites the atoms that ask about a zone, a binding or a comparison, because
--- none of them is a characteristic of the candidate. This one is -- "was dealt
--- damage this turn" is asked of the candidate itself -- which is why it rides the view.
+-- Filled rather than baked: "was dealt damage this turn" is asked of the
+-- candidate itself, where bakePerspective rewrites atoms about a zone, a
+-- binding or a comparison.
 playerView :: GameState.GameState -> PlayerId.PlayerId -> Filter.View
 playerView gs pid =
   (Filter.playerView pid)
@@ -645,16 +585,14 @@ playerView gs pid =
       -- rule's three subjects, and Parun.Engine.Filter.playerView holds no combat
       -- record to read the answer from.
       Filter.declaredAttackedBy = declaredAttackedAs (AttackTarget.OfPlayer pid) gs,
-      -- CR 506.2 / 608.2i: the same division for the declarations the player
-      -- made as an attacking player (Fire and Brimstone's "target player who
-      -- attacked this turn"), each creature's controller as it was declared
-      -- (CR 805.10c).
+      -- CR 506.2 / 608.2i: the declarations the player made as an attacking
+      -- player, each creature's controller as it was declared (CR 805.10c).
       --
       -- Unprinted: a player who BLOCKED or enlisted this turn, so a player's
       -- block declarations and enlists are left out (Scryfall
       -- `o:/(player|opponent)s? who (blocked|attacked)/`, 2026-12-20, no
       -- "blocked" hit; `o:enlisted`, 2026-12-22, only Aradesh, the Founder's
-      -- creature; a card printing "player who blocked this turn" would refute it).
+      -- creature).
       Filter.declaredThisTurn = declaredWhere ((== pid) . AttackerDeclared.attackingPlayer) (const False) gs
     }
 
@@ -669,16 +607,13 @@ playerMatches viewOf context gs predicate pid =
   Filter.matches context (playerView gs pid) (bakePerspective viewOf context gs pid predicate)
 
 -- CR 110.2 / 109.5: answer every perspective-reframing atom in a predicate
--- against ONE candidate player, rewriting each to a trivially true or trivially
--- false predicate so the match itself stays the pure fold Parun.Engine.Filter
--- performs. That module cannot answer the atom: it holds no game state, and
--- "controls more lands than you" is a question about the board rather than about
--- the candidate. This is Filter.bakeBound's shape, with a board where that one has
--- a binding map.
+-- against one candidate player, rewriting each to a trivially true or false
+-- predicate so the match stays Parun.Engine.Filter's pure fold, which holds no
+-- game state. Filter.bakeBound's shape, with a board for its binding map.
 --
--- The candidate is held as "you" for the INNER count only; the outer context rides
--- through unchanged, so a nested atom reading the perspective still reads the real
--- one. That is the asymmetry the whole atom exists for.
+-- The candidate is "you" for the inner count only: the outer context rides
+-- through unchanged, so a nested atom reading the perspective still reads the
+-- real one.
 bakePerspective :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
 bakePerspective viewOf context gs candidate predicate =
   let recur = bakePerspective viewOf context gs candidate
@@ -686,34 +621,23 @@ bakePerspective viewOf context gs candidate predicate =
         -- CR 110.2: the permanents the candidate controls, against the margin
         -- (marginHolds).
         Filter.Type.Controls margin inner -> truth (marginHolds context gs margin (controlledMatching viewOf context gs inner) candidate)
-        -- CR 108.4 / 608.2h: is this candidate the player who controls the object the
-        -- slot names? Baked here for Controls' reason -- projecting a
-        -- controller is a question about the board -- and off the same view the fold
-        -- reads everything else through, which is what carries CR 608.2h in: the caller
-        -- that has already moved the object supplies a last-known-aware view, and
-        -- Parun.Engine.Filter.View.controller then answers for a permanent that is gone.
+        -- CR 108.4 / 608.2h: is this candidate the player who controls the
+        -- object the slot names? Read through the caller's view, so a caller
+        -- that has already moved the object supplies a last-known-aware one.
         --
-        -- False when the slot names no object or the view cannot describe it, the
-        -- vacuous posture above: an unanswerable atom admits no candidate rather than
-        -- admitting every one.
+        -- False when the slot names no object or the view cannot describe it:
+        -- an unanswerable atom admits no candidate.
         Filter.Type.IsControllerOfBound slot ->
           truth (Just candidate == (Filter.soleInSlot Filter.slotObjects slot context >>= viewOf >>= Filter.controller))
-        -- CR 400.1 / 402.1 / 404.1: how big is THIS candidate's hand or graveyard?
-        -- Baked here for the two atoms above's reason, one rule further out -- the
-        -- question is about a ZONE rather than about the candidate's
-        -- characteristics, and Parun.Engine.Filter holds no game state to size one
-        -- with.
+        -- CR 400.1 / 402.1 / 404.1: how big is this candidate's hand or
+        -- graveyard?
         --
-        -- OWNER-SLICED, which is right here where it is wrong for the battlefield
-        -- (see #161): rule 400.1 gives each player their own hand and graveyard, and
-        -- CR 404.1 puts an object on top of its OWNER's, so Game.cardsIn asks exactly
-        -- the rule's question rather than approximating it. CR 608.2h fixes the
-        -- moment: the answer is determined once, as the effect is applied, which is
-        -- when this fold runs.
+        -- Owner-sliced, which is right here where it is wrong for the
+        -- battlefield (see #161): each player has their own hand and graveyard
+        -- (CR 400.1, CR 404.1).
         --
-        -- Each card is asked of as `viewOf` sees it, the zone's (Keeper of the
-        -- Dead's "creature cards in their graveyard"); a card it cannot
-        -- describe counts for nobody, controlledMatching's posture.
+        -- Each card is asked of as `viewOf` sees it; one it cannot describe
+        -- counts for nobody, controlledMatching's posture.
         Filter.Type.CardsInZone zone margin inner -> truth (marginHolds context gs margin (cardsMatching viewOf context gs zone inner) candidate)
         -- CR 119.1: a life total, the board's for Controls' reason. Keeper of
         -- the Flame's scenarios prove it.
@@ -724,15 +648,13 @@ bakePerspective viewOf context gs candidate predicate =
         -- one player, the vacuous posture above.
         Filter.Type.FromPerspective (FilterPerspective.OfBound slot) inner ->
           truth (maybe False (\you -> playerMatches viewOf context {Filter.perspective = Just you} gs inner candidate) (Filter.soleInSlot Filter.slotPlayers slot context))
-        -- CR 108.3 / 108.4 / 701.9a: how many of the slot's objects does THIS
+        -- CR 108.3 / 108.4 / 701.9a: how many of the slot's objects does this
         -- candidate hold? A card leaves only its owner's hand, so a discard's
         -- arrivals owned by the candidate are the ones the candidate discarded.
-        -- Baked here for CardsInZone's reason, and read and gated by CR
-        -- 400.7j exactly as Scope.OverBound's members are (boundRead,
-        -- boundMember). CR 109.4 leaves a card in a hand no controller, so a
-        -- controller is read BeforeMove, off CR 608.2h's last known information:
-        -- Faerie Slumber Party's "each opponent who controlled a creature
-        -- returned this way", proved by data/scenarios' faerie-slumber-party cases.
+        -- Read and gated by CR 400.7j as Scope.OverBound's members are
+        -- (boundRead, boundMember). CR 109.4 leaves a card in a hand no
+        -- controller, so a controller is read BeforeMove (CR 608.2h), proved by
+        -- data/scenarios' faerie-slumber-party cases.
         Filter.Type.HoldsBoundAtLeast (HoldsBound.MkHoldsBound holder reading n slot inner) ->
           let held oid =
                 boundMember gs Aggregation.Members inner oid
@@ -759,13 +681,9 @@ bakePerspective viewOf context gs candidate predicate =
         Filter.Type.IsAttackedBy f ->
           truth (Foldable.any (\view -> Filter.matches context view f) (Maybe.mapMaybe viewOf (Players.attackersOf gs candidate)))
         -- Descended into through the connectives alone. Every nest describes
-        -- some other OBJECT -- a target, a host, a source, a represented card,
-        -- an anchored permanent -- and never this PLAYER candidate (the sole
-        -- caller folds this over playerView), so baking one would bake a
-        -- question about that object against a player who is not it. CR 115.1
-        -- puts no player on the stack and CR 303.4b makes a player enchanted
-        -- rather than attached, so most of those atoms answer False for a
-        -- player whatever the nest says.
+        -- some other object and never this player candidate, so baking one
+        -- would bake a question about that object against a player who is not
+        -- it.
         _ -> Identity.runIdentity (Children.filterChildren Children.leaves {Children.connective = Identity.Identity . recur} predicate)
 
 -- CR 109.5 / 801.11: does the candidate's number, `numberOf`, clear the margin
@@ -797,16 +715,13 @@ cardsMatching viewOf context gs zone inner pid =
         Nothing -> toInteger (Foldable.length (Prelude.filter matching (Game.cardsIn zone pid gs)))
 
 -- CR 106.12 / 106.12a: did this player tap for mana, earlier this turn, a
--- permanent the filter admits? Each GameEvent.TappedForMana the player wrote is
--- asked of the permanent as its snapshot shows it (asSnapshotted), over its view
--- now or as it last was, so "a land" is asked of what was tapped: Llanowar
--- Elves never counts, and a land sacrificed since still does. The log is
--- cleared at the turn change, which is the rule's "this turn". The filter is
--- matched under the unchanged context, Controls' posture.
+-- permanent the filter admits? Each GameEvent.TappedForMana is asked of the
+-- permanent as its snapshot shows it (snapshotOverLive), so a land sacrificed
+-- since still counts.
 --
--- `player` is the tapper (TappedForMana.player), not the permanent's
--- controller, so a land tapped under Piracy counts for Piracy's controller.
--- Proved by the scenarios in data/scenarios/desolation.
+-- `player` is the tapper, not the permanent's controller, so a land tapped
+-- under Piracy counts for Piracy's controller. Proved by the scenarios in
+-- data/scenarios/desolation.
 tappedForManaThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Bool
 tappedForManaThisTurn viewOf context gs inner candidate =
   let admits tapped = TappedForMana.player tapped == candidate && Filter.matches context (snapshotOverLive viewOf gs (TappedForMana.snapshot tapped)) inner
@@ -828,20 +743,14 @@ snapshotOverLive viewOf gs snapshot =
 truth :: Bool -> Filter.Type.Filter keyword
 truth b = if b then Filter.Type.And [] else Filter.Type.Not (Filter.Type.And [])
 
--- CR 110.2: how many permanents that player CONTROLS match the filter.
+-- CR 110.2: how many permanents that player controls match the filter.
 --
--- Control is read off the projected view rather than off Game.zoneMembers, which
--- slices the shared battlefield by OWNER (see #161): rule 110.2 makes the two come
--- apart, and control is what the card asks about. The view is the injected one
--- every other candidate is seen through, so a land animated or taken at CR 613's
--- layers counts as the layers leave it, and an object the caller's projection
--- cannot describe counts for nobody.
+-- Control is read off the projected view (CR 613) rather than off
+-- Game.zoneMembers, which slices the shared battlefield by owner (see #161). An
+-- object the caller's projection cannot describe counts for nobody.
 --
--- The inner filter is matched under the caller's context, so what it says about
--- CR 109.5's "you" is said about that context's perspective: the real one, or
--- inside a FromPerspective nest the slot's player. The
--- candidate's own board is expressed by the controller test here rather than by a
--- HeldBy Controller conjunct, which could only ever name a relation.
+-- The inner filter is matched under the caller's context, so its CR 109.5 "you"
+-- is that context's perspective, not the candidate.
 --
 -- A departed player's are the permanents they had (departedHoldings).
 controlledMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
@@ -881,14 +790,11 @@ keep predicate context mv = case mv of
   Nothing -> Nothing
   Just v -> if Filter.matches context v predicate then Just v else Nothing
 
--- CR 208.2a: Tarmogoyf counts card TYPES, so Distinct is the size of the
--- union, not the length of the list.
+-- CR 208.2a: Tarmogoyf counts card types, so Distinct is the size of the union,
+-- not the length of the list.
 --
--- Each member carries the object it came from when there is one, and its view
--- either way. An InHistory member has no object -- its view is a CR 608.2i
--- snapshot of a past event rather than of anything on the battlefield now --
--- so Greatest and Total hand the reader both and let it answer from whichever
--- it can.
+-- An InHistory member has no object, only the view of a CR 608.2i snapshot, so
+-- Greatest and Total hand the reader both.
 --
 -- `evaluated` is the view of the object the surrounding quantity is evaluated
 -- against (Filter.evaluatedView), which CardTypesShared intersects with.
@@ -939,14 +845,12 @@ aggregate quantityOf evaluated aggregation members =
         -- CR 201.2b counts names, not members: a Room with both doors unlocked adds
         -- two (CR 709.5), a nameless one none.
         Aggregation.Distinct DistinctOf.Names -> toInteger (Set.size (Set.unions (fmap (Filter.names . snd) members)))
-        -- The size of the largest group of members holding one value in common --
-        -- not "pairwise sharing", which is not transitive (a Human Cleric, a Human
-        -- Rogue and an Elf Rogue are no three sharing a type). A member joins a group
-        -- per value: an artifact creature both card-type groups (CR 205.2b), a
-        -- multicoloured card each colour's (CR 105.2b), a changeling every creature
-        -- type's through its projected subtypes (CR 702.73a). A member with no value
-        -- (a colourless one, CR 105.2c) joins none, nor does a subtype outside the
-        -- trait's family (CR 205.3i / 205.3m). 0 over an empty set.
+        -- The size of the largest group of members holding one value in common,
+        -- not "pairwise sharing", which is not transitive (a Human Cleric, a
+        -- Human Rogue and an Elf Rogue are no three sharing a type). A member
+        -- joins a group per value (CR 205.2b, CR 105.2b, CR 702.73a); one with
+        -- no value joins none, nor does a subtype outside the trait's family
+        -- (CR 205.3i / 205.3m). 0 over an empty set.
         Aggregation.MostSharing trait -> largestGroup (Filter.traitValues trait)
         -- CR 201.2b: the largest group in which every member has a name and no two
         -- share one. Single-named members contribute one per distinct name; a
@@ -980,21 +884,17 @@ aggregate quantityOf evaluated aggregation members =
         -- is 0 too.
         Aggregation.Total quantity -> Foldable.sum (memberValues quantity)
 
--- CR 400.1: whose copy of the zone -- and, for Parun.Engine.ManaCount, whose
--- mana pool, which CR 106.4 attaches to a player the same way. Nothing when the
--- reference cannot be resolved: a relation with no perspective, or a slot the
--- arm reading it can make no player of.
+-- CR 400.1: whose copy of the zone and, for Parun.Engine.ManaCount, whose mana
+-- pool (CR 106.4). Nothing when the reference cannot be resolved: a relation
+-- with no perspective, or a slot that names no player.
 --
--- Parun.Engine.Players.named's reading, the one every "which players" question
--- shares; what is this position's own is how it reads a slot (slotPlayers
--- below, and Filter.soleInSlot) and a controller or owner -- off the
--- caller's view, since CR 613.1b makes control a layer-2 question.
+-- What is this position's own is how it reads a slot (slotPlayers below, and
+-- Filter.soleInSlot) and a controller or owner, off the caller's view since CR
+-- 613.1b makes control a layer-2 question.
 --
--- Observable through Scope.OverPlayers, which folds the players this returns
--- rather than their objects, and data/scenarios/count's "CR 800.4a a player who
--- has conceded is not one of alice's opponents" proves CR 102.1's departed seat
--- stays out. Through Scope.InZone a departed seat named outright reads
--- departedHoldings.
+-- data/scenarios/count's "CR 800.4a a player who has conceded is not one of
+-- alice's opponents" proves the departed seat stays out. Through Scope.InZone a
+-- departed seat named outright reads departedHoldings.
 playersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 playersFor viewOf context gs =
   Players.named
@@ -1044,10 +944,9 @@ reachOf context gs = do
   you <- Filter.ranger context Applicative.<|> Filter.perspective context
   maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
 
--- CR 800.4i: playersFor for a tally of what HAPPENED to players, judged over
--- every seat that began the game rather than over those still in it: a player
--- who lost life and then left still lost it (Skewer the Critics' ruling,
--- 2024-01-12; Florian, Voldaren Scion's, 2021-09-24).
+-- CR 800.4i: playersFor for a tally of what happened to players, judged over
+-- every seat that began the game: a player who lost life and then left still
+-- lost it (Skewer the Critics' ruling, 2024-01-12).
 --
 -- CR 801.11 still hides a seat outside the reader's range, and a seat emptied
 -- this turn is judged by where it stood (Game.wasInRangeOf); CR 801.18 lifts
@@ -1082,40 +981,28 @@ scopePlayers :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.Pla
 scopePlayers viewOf context = playersFor viewOf (withSourceSlot context)
 
 -- CR 113.7: `context` with the source slot naming its source where nothing
--- bound it already, for a reader no announcement stands behind: scopePlayers,
--- a static ability's layer effect (Parun.Engine.Projection's
--- applyModification), where Disturbing Conversion's "its controller's
--- graveyard" reads the Aura's host, Parun.Engine.Condition.holds, where
--- Predator's Gambit's "its controller controls" does, and
--- Parun.Engine.SourceContext.staticContext, where Entropic Specter's CDA reads
--- the player it chose. The scenarios
+-- bound it already, for a reader no announcement stands behind, a static
+-- ability's above all. The scenarios
 -- disturbing-conversion-shrinks-the-enchanted-creature-by-its-controller-s-graveyard
--- and predators-gambit-* prove the two statics.
+-- and predators-gambit-* prove two statics.
 withSourceSlot :: Filter.Context -> Filter.Context
 withSourceSlot context = case Filter.source context of
   Nothing -> context
   Just source -> context {Filter.slotObjects = Map.insertWith (\_ bound -> bound) Binding.triggerSource (Set.singleton source) (Filter.slotObjects context)}
 
 -- CR 601.2c: the players one slot names at this position, or Nothing where no
--- slot of that name is bound here -- which every arm above reads as
--- "unanswerable" rather than as an empty fold.
+-- slot of that name is bound, which every arm above reads as "unanswerable"
+-- rather than as an empty fold.
 --
--- TWO roads, and the first is why Filter.Context carries the map at all. A
--- resolution supplies its own CR 608.2b-filtered slots
--- (Parun.Engine.Resolve.Slots.effectContext), a trigger's intervening "if" its own
--- bindings (Parun.Engine.Event.Trigger.interveningHolds and CR 608.2a's re-check
--- in Parun.Engine.Stack), and that is the only read that answers for an ABILITY:
--- CR 113.7 makes Filter.source the ability's source permanent, while its targets
--- and its trigger's bindings are stamped on the ability object on the stack (see
--- #1783). Ebony Owl Netsuke's "if that player has seven or more cards in hand"
--- is what proves the intervening road (Parun.CountSpec). The SOURCE's own
--- bindings are the fallback, which is the honest read for a caller with no
--- announcement behind it at all -- a static ability's projection -- and for a
--- spell, whose source IS its stack object.
+-- The context's slots come first, being the only read that answers for an
+-- ability: CR 113.7 makes Filter.source its source permanent, while its targets
+-- and bindings are stamped on the ability object on the stack (see #1783).
+-- Ebony Owl Netsuke's intervening "if" proves it (Parun.CountSpec). The
+-- source's own bindings are the fallback, for a static ability's projection and
+-- for a spell, whose source is its stack object.
 --
 -- A floating replacement's condition never takes the fallback for a slot its
--- row captured: Parun.Types.ActiveReplacement.slots holds the installing
--- resolution's players beside its objects, and framedBySlots keys them here.
+-- row captured: framedBySlots keys Parun.Types.ActiveReplacement.slots here.
 slotPlayers :: Filter.Context -> GameState.GameState -> SlotName.SlotName -> Maybe [PlayerId.PlayerId]
 slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) of
   Just pids -> Just (Set.toList pids)
@@ -1127,7 +1014,7 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 
 -- | CR 601.2i: every spell any player cast this turn, as it became cast (CR
 -- 608.2i), in the order cast, so one since countered or still on the stack
--- counts alike: Filter.Context.castViews (Twinning Glass, Mana Maze).
+-- counts alike.
 --
 -- Its colors are those the announcement fixed (CR 601.2b, 719.3b), per Mana
 -- Maze's ruling (2004-10-04): a cost that sacrificed Painter's Servant leaves
@@ -1138,8 +1025,9 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 --
 -- CR 801.11: only casts by a player within the ability's reach (historyViews).
 -- data/scenarios/cr-801-11-mana-maze-sees-only-spells-cast-within-range-of-influence*
--- prove it for a cast ban, and range-of-influence/cr-801-11-a-stolen-twinning-glass-*
--- for an ability whose source changed controllers (CR 113.8).
+-- prove it for a cast ban, and
+-- range-of-influence/cr-801-11-a-stolen-twinning-glass-* for an ability whose
+-- source changed controllers (CR 113.8).
 castViewsThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Seq.Seq Filter.View
 castViewsThisTurn viewOf context gs =
   let castView event = case event of
@@ -1152,12 +1040,12 @@ castViewsThisTurn viewOf context gs =
 -- this turn judged by their seat (Game.wasInRangeOf).
 --
 -- An event is seen where the object it happened to is in range, by its
--- controller as it happened, or its owner where it had none (CR 108.4a, 801.2d).
--- Damage counted by its recipient is seen by the recipient's seat, whoever dealt it:
+-- controller as it happened, or its owner where it had none (CR 108.4a,
+-- 801.2d). Damage counted by its recipient is seen by the recipient's seat,
+-- whoever dealt it:
 -- docs/decisions/which-range-a-tally-of-what-happened-reads-through.md.
 --
--- The scenarios range-of-influence/cr-801-11-brimstone-volley-*,
--- cr-801-11-702-40a-storm-* and cr-801-11-inferno-trap-* prove it.
+-- The scenarios range-of-influence/cr-801-11-* prove it.
 historyViews :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> [GameEvent.GameEvent] -> [Filter.View]
 historyViews viewOf context gs shape =
   let reach = reachOf context gs
@@ -1174,20 +1062,15 @@ historyViews viewOf context gs shape =
 -- CR 608.2i: the view of a past event, built from the snapshot the event
 -- recorded rather than from any object that may no longer exist.
 --
--- The snapshot fills the characteristic fields it records (see viewOfSnapshot
--- below). A move reads the rest off CR 608.2h's record filed under the id it
--- left behind, through lastKnownView -- the view a trigger takes of the same
--- departure, so the two cannot disagree. A cast has no such record: CR 601.2a
--- makes the caster its controller, and what is not a characteristic is
--- vacuously empty over it.
+-- A move reads what the snapshot does not record off CR 608.2h's record filed
+-- under the id it left behind (lastKnownView), the view a trigger takes of the
+-- same departure. A cast has no such record: CR 601.2a makes the caster its
+-- controller, and what is not a characteristic is vacuously empty over it.
 --
--- `viewOf` is the reader the CARD shape needs, and the one lastKnownView reads
--- the permanents attached to a departed object through: CR 400.7 makes the
--- object that ARRIVED a new object of its own, so "a creature card was put into
--- a graveyard" is a question about the card lying there and not about the
--- permanent that left. Injected rather than imported, for the reason ViewOf
--- itself is: Parun.Engine.Projection imports this module. `context` is the
--- count's own, which a damage recipient is judged in (CR 109.5's "you").
+-- `viewOf` reads the card that arrived, a new object (CR 400.7), and the
+-- permanents attached to a departed one. Injected because
+-- Parun.Engine.Projection imports this module. `context` is the count's own,
+-- which a damage recipient is judged in (CR 109.5's "you").
 snapshotView :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> GameEvent.GameEvent -> Maybe Filter.View
 snapshotView viewOf context gs shape event = case event of
   GameEvent.Moved (Moved.MkMoved zc snapshot _ _ _ _ seenArriving causer removal arrivedAs _ putter _ _) -> case shape of
@@ -1198,24 +1081,17 @@ snapshotView viewOf context gs shape event = case event of
     -- re-exiled card (Game.leftOrigin).
     EventShape.MovedFrom from ->
       if ZoneChange.from zc == from && Game.leftOrigin zc then Just (departedView viewOf gs zc snapshot) else Nothing
-    -- CR 713.8e's second half, whose unit is the CARD: this event announces the
-    -- move's LEADING arrival (Parun.Engine.Event.Core.changeZoneAttaching), so it is
-    -- worth one card here and each arrival after it is worth another through the
-    -- CardArrived arm below. An ordinary move has no arrival after the leading
-    -- one, so the two shapes agree about everything but a melded permanent.
+    -- CR 713.8e's second half, whose unit is the card: this event announces the
+    -- move's leading arrival (Parun.Engine.Event.Core.changeZoneAttaching), and
+    -- each arrival after it is counted by the CardArrived arm below.
     --
-    -- The DESTINATION, per the constructor's own note, and the origin only where
-    -- the shape excludes one.
-    --
-    -- CR 608.2i: the arrival as it entered, off Moved.arrived: a land made an
-    -- artifact after it entered is no artifact entering (the scenario
+    -- CR 608.2i: the arrival as it entered, off Moved.arrived (the scenario
     -- iron-man-master-of-machines-draws-nothing-for-a-land-made-an-artifact-after-it-entered).
     -- Where the event recorded none, the arrival as it is or last was, under
-    -- the controller it entered under. Either way over that view, which keeps
-    -- a token that ceased (CR 111.7) a token.
+    -- the controller it entered under. Either way over that view, which keeps a
+    -- token that ceased (CR 111.7) a token.
     --
-    -- Face down as it entered, too, which CR 400.2 makes the one way onto the
-    -- battlefield nobody sees: one since turned face up still entered face
+    -- Face down as it entered, too: one since turned face up still entered face
     -- down, and one since turned face down did not (Oblivious Bookworm). And
     -- put there by the player the event names (Holder.Putter).
     EventShape.CardArrivedIn arrival ->
@@ -1296,40 +1172,30 @@ snapshotView viewOf context gs shape event = case event of
     let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
         -- data/cards/ asks a cast whether it had an activated ability.
         --
-        -- CR 601.2a: where it was cast from is the event's to supply, as its owner
-        -- is, the snapshot recording no zone -- Spider-Man 2099's "cast a spell this
-        -- turn from anywhere other than your hand"
-        -- (data/scenarios/spider-man-2099-deals-damage-after-a-land-played-from-the-graveyard.json).
-        --
-        -- CR 601.2b: the costs announced for it are the event's too, so Vine
-        -- Gecko's "the first kicked spell" sees an earlier kicked cast
-        -- (data/scenarios/vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json).
-        --
-        -- CR 601.2h: so is the mana spent on it, so Rain of Riches' "the first
-        -- spell ... that mana from a Treasure was spent to cast" sees an earlier
-        -- Treasure-paid cast
-        -- (data/scenarios/rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json).
-        --
-        -- CR 708.4: and whether it was cast face down, so Kadena, Slinking
-        -- Sorcerer's "the first face-down creature spell" sees an earlier one
-        -- (data/scenarios/kadena-discounts-only-the-first-face-down-creature-spell-each-turn.json).
+        -- What else the snapshot records no answer to is the event's to supply:
+        -- where it was cast from (CR 601.2a), the costs announced for it (CR
+        -- 601.2b), the mana spent on it (CR 601.2h) and whether it was cast face
+        -- down (CR 708.4). The scenarios
+        -- data/scenarios/spider-man-2099-deals-damage-after-a-land-played-from-the-graveyard.json,
+        -- vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json,
+        -- rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json
+        -- and kadena-discounts-only-the-first-face-down-creature-spell-each-turn.json
+        -- prove each.
         castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
      in case shape of
-          -- CR 601.2a: "that player becomes its controller", so the caster the event
-          -- recorded IS the view's controller and Filter.HeldBy Holder.Controller You answers "a
-          -- spell you've cast". The view is OF the stack object the cast made, so
-          -- Filter.BecameSource can tell the spell that resolved into its source
-          -- (Alania, Divergent Storm's "other than Alania"). A spell still on the
-          -- stack is that same object, and CR 400.7 gives every later one a new id.
-          -- CR 111.1 / 111.7: a token represents a PERMANENT and ceases to exist
-          -- anywhere else, so nothing on the stack to be cast was ever one.
-          -- Unprinted: a count of past casts by the counters each had as a spell,
-          -- which only Skullbriar, the Walking Grave and Me, the Immortal bring to
-          -- the stack (CR 122.2). The view records none.
+          -- CR 601.2a: the caster the event recorded is the view's controller.
+          -- The view is of the stack object the cast made, so
+          -- Filter.BecameSource can tell the spell that resolved into its
+          -- source (Alania, Divergent Storm's "other than Alania"). CR 111.1 /
+          -- 111.7: nothing on the stack to be cast was ever a token.
           --
-          -- CR 108.3's owner comes from Game.ownerWithLastKnown, and is NOT `caster`
-          -- again, whom CR 405.4 makes the spell's controller and no more: Dire Fleet
-          -- Daredevil casts a card its owner never touched (Parun.CountSpec).
+          -- Unprinted: a count of past casts by the counters each had as a
+          -- spell, which only Skullbriar, the Walking Grave and Me, the
+          -- Immortal bring to the stack (CR 122.2). The view records none.
+          --
+          -- CR 108.3's owner comes from Game.ownerWithLastKnown and is not
+          -- `caster` again: Dire Fleet Daredevil casts a card its owner never
+          -- touched (Parun.CountSpec).
           EventShape.SpellCast _ -> Just castView
           EventShape.MovedBetween {} -> Nothing
           EventShape.MovedFrom {} -> Nothing
@@ -1369,12 +1235,11 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.Announced {} -> Nothing
   GameEvent.ChoiceRevealed {} -> Nothing
   -- CR 508.1a / 608.2i: the attacker as it was declared, off the event's
-  -- snapshot, so a Hero that has since stopped being one still attacked (the
-  -- scenario avengers-assemble-draws-at-the-end-step-after-a-hero-attacked-and-stopped-being-one),
-  -- controlled by the player who declared it, whom CR 508.1a requires to
-  -- control it then, and attacking the player CR 508.1b announced, none for a
-  -- planeswalker or a battle (Ramses, Assassin Lord's ruling of 2022-09-09; the
-  -- ramses-assassin-lord-* scenarios).
+  -- snapshot (the scenario
+  -- avengers-assemble-draws-at-the-end-step-after-a-hero-attacked-and-stopped-being-one),
+  -- controlled by the player who declared it, and attacking the player CR
+  -- 508.1b announced, none for a planeswalker or a battle (Ramses, Assassin
+  -- Lord's ruling of 2022-09-09; the ramses-assassin-lord-* scenarios).
   --
   -- Unprinted: a look-back asking its member IsAttacking,
   -- IsAttackingPlaneswalker or IsAttackingBattle, which would read the live
@@ -1475,19 +1340,17 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.LifeLost {} -> Nothing
   GameEvent.LifeGained {} -> Nothing
   -- CR 122.6 / 608.2i: the object as the counters landed, off the event's
-  -- snapshot, so a creature the counter killed still had one put on it (the
-  -- scenario lasting-tarfire-counts-a-creature-its-counter-killed). The one
-  -- placement this event is stands in for the object's whole turn of moves, so
-  -- Filter.CountersMovedThisTurn answers for this putter and this kind alone,
-  -- and Quantity.CountersMovedThisTurn reads this placement's counters alone
-  -- (the scenario iridescent-hornbeetle-counts-each-counter-you-put-on-your-creatures).
+  -- snapshot (the scenario
+  -- lasting-tarfire-counts-a-creature-its-counter-killed). This one placement
+  -- stands in for the object's whole turn of moves, so
+  -- Filter.CountersMovedThisTurn answers for this putter and kind alone (the
+  -- scenario
+  -- iridescent-hornbeetle-counts-each-counter-you-put-on-your-creatures).
   --
-  -- CR 122.6: only a placement on the battlefield, an entering object's
-  -- included, is "counters put on an object"; a suspended card's time counters
-  -- are not (the scenario
+  -- Only a placement on the battlefield, an entering object's included, is
+  -- "counters put on an object" (the scenario
   -- lasting-tarfire-stays-silent-after-time-counters-put-on-a-suspended-creature-card).
-  -- Asked of the snapshot, since a last-known view holds no zone for a card's
-  -- IsInZone to read.
+  -- Asked of the snapshot, since a last-known view holds no zone.
   GameEvent.CountersPut placed -> case shape of
     EventShape.CountersMoved
       | ObjectSnapshot.zone (CountersPlaced.snapshot placed) == Zone.Battlefield ->
@@ -1608,31 +1471,24 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.ActivatedAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityResolved _ -> Nothing
   GameEvent.TriggeredAbilityFinished _ -> Nothing
-  -- CR 713.8e's second half: every arrival AFTER the leading one, which is what
-  -- makes a melded permanent two cards where the Moved arm above makes it one
-  -- object. Read under the card shape alone -- answering it under MovedBetween
-  -- would make Khabal Ghoul's "each creature that died this turn" see a melded
-  -- creature three times.
+  -- CR 713.8e's second half: every arrival after the leading one. Read under
+  -- the card shape alone: under MovedBetween, Khabal Ghoul's "each creature
+  -- that died this turn" would see a melded creature three times.
   --
-  -- Matched on this event's OWN destination and not the move's, which is CR
-  -- 903.9c: a melded commander's component splits off to the command zone while
-  -- the rest of the move goes where it was headed, and only the card that
-  -- arrived in the named zone is counted (data/scenarios/meld/'s CR 903.9c cases).
+  -- Matched on this event's own destination and not the move's: CR 903.9c
+  -- splits a melded commander's component off to the command zone
+  -- (data/scenarios/meld/'s CR 903.9c cases).
   GameEvent.CardArrived zc -> case shape of
-    -- The ARRIVED card, which CR 713.8e is the whole point of here: each
-    -- component of a melded permanent is a card of its own, and reading the
-    -- record filed under the DEPARTED id would give both of them the melded
-    -- permanent's characteristics.
+    -- CR 713.8e: the arrived card, since the record filed under the departed id
+    -- would give each component the melded permanent's characteristics.
     --
-    -- The departed record is still the fallback, for the arrival that has no
-    -- object to read: a token put into a graveyard ceases to exist (CR 111.7),
-    -- and what it WAS is all there is to count it by. Nothing where neither
-    -- answers, the honest blank for a card whose characteristics as it moved
-    -- cannot be recovered.
+    -- The departed record is the fallback for an arrival with no object to
+    -- read, a token that ceased to exist (CR 111.7). Nothing where neither
+    -- answers.
     --
     -- Parun.CountSpec's Raphael group proves the reading, and
-    -- data/scenarios/meld/'s CR 713.8e Case of the Gorgon's Kiss case its melded
-    -- half.
+    -- data/scenarios/meld/'s CR 713.8e Case of the Gorgon's Kiss case its
+    -- melded half.
     EventShape.CardArrivedIn arrival ->
       if arrivalMatches arrival zc
         then
@@ -1742,14 +1598,11 @@ oncePerObject shape = case shape of
 asArrived :: GameState.GameState -> ObjectId.ObjectId -> Filter.View -> Filter.View
 asArrived gs oid view = view {Filter.controller = Game.firstControllerThisTurn oid (Filter.controller view) gs}
 
--- CR 713.8e's destination narrowed by the printed clause's origin: the arrival
--- landed in the named zone, and it did not come from one this shape excludes. An
--- empty exclusion is "from anywhere", which is every producer but Dimir
--- Strandcatcher.
+-- CR 713.8e's destination, narrowed by the origins the shape excludes; an empty
+-- exclusion is "from anywhere".
 --
--- Read off the ARRIVAL's own zone change rather than the move's, which CR 903.9c
--- makes different for a melded commander (Parun.MeldSpec); the origin is the same
--- for every arrival of one move, CR 713.8 having one permanent leave.
+-- Read off the arrival's own zone change rather than the move's, which CR
+-- 903.9c makes different for a melded commander (Parun.MeldSpec).
 arrivalMatches :: CardArrivedIn.CardArrivedIn -> ZoneChange.ZoneChange -> Bool
 arrivalMatches arrival zc =
   ZoneChange.to zc == CardArrivedIn.to arrival
@@ -1768,14 +1621,10 @@ departedView viewOf gs zc snapshot = case Map.lookup (ZoneChange.departed zc) (S
 
 -- CR 113.7a / 608.2h: `live`'s view of an object that exists, else the view of
 -- the record filed under its id once it has left (lastKnownView), else Nothing.
--- The one "live, else last known" fallback over a whole view: every single
--- characteristic a departed object is asked for is a field of this view
--- (Parun.Engine.Projection.controllerWithLastKnown) or of the record's projection
--- (Parun.Engine.Projection.projectWithLastKnown), never a fallback of its own.
 --
--- Game.liveOrLastKnown rather than `live`'s Nothing decides which, because
+-- Game.liveOrLastKnown decides which rather than `live`'s Nothing, because
 -- Projection.fullView answers Just a blank view for an id naming nothing, and a
--- blank view is not a token (the CardArrived arm above).
+-- blank view is not a token.
 orLastKnown :: ViewOf -> GameState.GameState -> ViewOf
 orLastKnown live gs oid = Monad.join (Game.liveOrLastKnown (const (live oid)) (Just . lastKnownView live oid gs) oid gs)
 
@@ -1817,43 +1666,27 @@ viewOfRecipient peers gs r = case Recipient.playerOf r of
     | otherwise -> Nothing
   Nothing -> Recipient.objectOf r >>= peers
 
--- CR 608.2h: an object that has ceased, as its record shows it -- the one view
--- of a LastKnown, read by a trigger or an intervening "if" asking about the
--- object an event named (Parun.Engine.Projection.viewWithLastKnownAnywhere), by
--- an ability whose source has left (CR 113.7a), and by a look-back count's
--- departures here, so that "attacking creatures that died this turn" sees what
--- Brazen Cannonade's trigger sees (CR 608.2i). The count's twin scenarios in
--- data/scenarios/count, cr-608-2i-an-attacking-giant-that-died-is-counted-as-attacking
--- and its kept-home control, are the board.
+-- CR 608.2h: an object that has ceased, as its record shows it: the one view of
+-- a LastKnown, shared by triggers and look-back counts, so the two agree (CR
+-- 608.2i;
+-- data/scenarios/count/cr-608-2i-an-attacking-giant-that-died-is-counted-as-attacking).
 --
 -- The record's characteristics through viewOfSnapshot, and over them what the
--- record keeps beside the characteristics because CR 109.3 counts none of it
--- one: the controller (CR 110.2), the owner (CR 108.3), tokenhood (CR 111.6),
--- the counters CR 122.2 destroyed and CR 613.4c had already consumed, the combat
--- status CR 506.4 took away as it left, and the costs paid for it (CR 400.7d).
---
--- Proved where a trigger reads each: data/scenarios/condition's "CR 608.2i the
--- entrant killed between the two checks still grows the Knight" (owner), Dimir
--- Strandcatcher, Sunpearl Kirin (token status), Guildsworn Prowler (blocking),
--- Garna, Bloodfist of Keld (attacking), Mangara, the Diplomat (attack target)
--- and data/scenarios/cryptic-pursuit (face down). attackingBattle and
--- `blockStatus` answer Nothing, and PROTECTOR is unproved: no card asks.
+-- record keeps beside them, being no characteristic (CR 109.3). PROTECTOR is
+-- unproved: no card asks. attackingBattle and `blockStatus` answer Nothing.
 --
 -- `oid` is the id it had, so the turn's log still answers what it did while it
--- existed (CR 608.2i) -- it attacked, it was dealt damage, it entered -- and
--- IsSource still knows it. `peers` reads the record's attachments, at the
--- caller's depth, as viewOfCharacteristics' own `attachedViews` does.
+-- existed and IsSource still knows it. `peers` reads the record's attachments,
+-- at the caller's depth.
 --
 -- The activated abilities are the snapshot's less those whose CR 604.2 grant
 -- did not function in the zone it left, given its CR 113.6p home
--- (LastKnown.home), or whose clause the record says had lapsed
--- (LastKnown.lapsedGrants). Parun.VanguardSpec's departed Synthetic Steward
--- Avatar proves the home; the zone half is otherwise a regression fence here:
--- no card asks it of an object that left anywhere but the battlefield, where
--- every grant functions.
+-- (LastKnown.home), or whose clause had lapsed (LastKnown.lapsedGrants).
+-- Parun.VanguardSpec's departed Synthetic Steward Avatar proves the home; the
+-- zone half is otherwise a regression fence, since no card asks it of an object
+-- that left anywhere but the battlefield.
 --
--- Every other object field is the snapshot's blank, which is what the live read
--- answers for an id naming nothing too, a zone among them.
+-- Every other object field is the snapshot's blank, a zone among them.
 lastKnownView :: ViewOf -> ObjectId.ObjectId -> GameState.GameState -> LastKnown.LastKnown -> Filter.View
 lastKnownView peers oid gs lastKnown =
   let deploy = deployIn gs (LastKnown.zone lastKnown)
@@ -1987,15 +1820,13 @@ lastKnownView peers oid gs lastKnown =
         }
 
 -- CR 608.2i: did this object attack, enlist, block or become blocked this turn?
--- From the turn's event log, which CR 511.3 does not clear. Only Combat.declareAttackers appends
--- AttackerDeclared (CR 508.3a), and GameEvent.BlocksDeclared leaves out a
--- creature put onto the battlefield blocking (CR 509.3a), so neither CR 508.4's
--- arrival attacking nor its blocking twin counts. Becoming blocked is any road
--- onto the status (Game.wasBlockedThisTurn). An attack answers its CR
--- 508.1b announcement's kind, its CR 506.2 defending player and its attacking
--- player (CR 805.10a) as declared, whatever became of the thing attacked (War
--- Historian's ruling of 2023-04-14). Each role rides beside its narrowest window
--- (`windowedEventsThisTurn`).
+-- From the turn's event log, which CR 511.3 does not clear. Only a declaration
+-- counts (CR 508.3a, CR 509.3a), not a creature put onto the battlefield
+-- attacking or blocking; becoming blocked is any road onto the status
+-- (Game.wasBlockedThisTurn). An attack answers its CR 508.1b announcement's
+-- kind, its CR 506.2 defending player and its attacking player (CR 805.10a) as
+-- declared (War Historian's ruling of 2023-04-14). Each role rides beside its
+-- narrowest window (`windowedEventsThisTurn`).
 declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void)
 declaredThisTurn oid = declaredWhere ((== oid) . AttackerDeclared.attacker) (== oid)
 
@@ -2056,15 +1887,13 @@ controllerWhenLastBlockedBy attacker blocker gs =
     Monad.guard (BecameBlocking.attacker b == attacker && BecameBlocking.blocker b == blocker)
     Maybe.maybeToList (ObjectSnapshot.controller (BecameBlocking.attackerSnapshot b))
 
--- CR 508.1a / 511.3: each of Combat.declaredAttackers' creatures at its LAST
--- AttackerDeclared this turn, which is this combat's, in log order: one declared
--- in an earlier combat phase too (CR 500.8) was declared then first. The target
--- and attacking player are as the attack happened, so a creature leaving combat
--- or the battlefield after it (CR 506.4, 704.5f) keeps its entry, old id
+-- CR 508.1a / 511.3: each of Combat.declaredAttackers' creatures at its last
+-- AttackerDeclared this turn, which is this combat's, in log order: one also
+-- declared in an earlier combat phase (CR 500.8) was declared then first. A
+-- creature that left combat or the battlefield since keeps its entry, old id
 -- included: data/scenarios's
 -- rigo-streetwise-mentor-draws-when-the-small-attacker-dies-after-the-attack
--- proves it. CR 508.4's creature put onto the battlefield attacking is in
--- neither.
+-- proves it.
 declaredThisCombat :: GameState.GameState -> [AttackerDeclared.AttackerDeclared]
 declaredThisCombat gs =
   let declared =
@@ -2219,14 +2048,11 @@ countersMovedThisTurn oid gs =
         _ -> Nothing
    in Map.fromListWith (+) (Maybe.mapMaybe (movedOnIt . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- CR 120.1 / 608.2i: whom this object dealt damage to this turn -- every
--- recipient of a damage event it was the source of, through
+-- CR 120.1 / 608.2i: whom this object dealt damage to this turn, through
 -- Game.damageRecipient so CR 120.8's zero is no damage here either. The
--- recipient is the one the damage was finally dealt to, so CR 614.9's
--- redirection counts against where it landed. Each recipient rides beside the
--- event's kind (CR 510 / 608), for a card that asks about combat damage alone,
--- and whether the event came during the combat phase in progress
--- (Turn.eventsThisCombat).
+-- recipient is the one finally dealt to (CR 614.9). Each rides beside the
+-- event's kind, for a card that asks about combat damage alone, and whether it
+-- came during the combat phase in progress (Turn.eventsThisCombat).
 dealtDamageTo :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (Recipient.Recipient, DamageKind.DamageKind, Set.Set CardType.CardType, Bool)
 dealtDamageTo oid gs =
   let byIt (window, event) = case event of
@@ -2243,20 +2069,13 @@ dealtDamageEarlier oid gs =
     (fmap (\ev -> (DamageEvent.target ev, DamageEvent.kind ev, DamageEvent.recipientCardTypes ev)) (filter (\ev -> DamageEvent.source ev == oid) (Foldable.toList (Game.damageBeforeThisTurn gs))))
 
 -- CR 702.51c: which spells did this object convoke, and which permanents did
--- those spells become? GameEvent.Convoked is written as the cast's cost is paid
--- and names the SPELL, which CR 400.7 ends the moment it resolves -- so a
--- permanent's own entry trigger asking "each creature that convoked it"
--- (Venerated Loxodon) would find nothing to compare against. The BECAME hop is
--- CR 400.7d -- "an ability of a permanent can reference information about the
--- spell that became that permanent as it resolved, including what costs were
--- paid to cast that spell" -- and the becoming is read off the same log:
--- Parun.Engine.Event.Core records the stack-to-battlefield move as a GameEvent.Moved
+-- those spells become? GameEvent.Convoked names the spell, which CR 400.7 ends
+-- as it resolves, so a permanent's own entry trigger (Venerated Loxodon) needs
+-- the became hop (CR 400.7d), read off the stack-to-battlefield GameEvent.Moved
 -- whose `departed` is the spell.
 --
 -- Both ends are kept, so an effect that reads the relation while the spell is
--- still on the stack answers too. A spell that never resolved contributes only
--- itself. Parun.Engine.Filter's ConvokedSourceThisTurn compares the set against
--- the source it is evaluating for.
+-- still on the stack answers too.
 convokedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 convokedThisTurn oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
@@ -2295,14 +2114,11 @@ becamePermanents spell events = do
   Monad.guard (Moved.duringResolution m)
   Foldable.toList (Moved.arrivals m)
 
--- CR 602.1: every activated ability a set of characteristics gives,
--- Keyword.activatedAbilitiesOf over the projection's own list and rule 702's
--- battlefield mint, a lending card's keywords (PC.lentKeywords) after its own, which no CR 612 text change reaches (Projection's
--- mintedTriggeredAbilitiesOf says why). CR
--- 804.2's where `deploys`, which the caller decides: Deploy.grants over the
--- characteristics, and only for a permanent (CR 109.2).
---
--- The hand and graveyard mints take no text change either.
+-- CR 602.1: every activated ability a set of characteristics gives. A lending
+-- card's keywords (PC.lentKeywords) come after its own, and no CR 612 text
+-- change reaches them (Projection's mintedTriggeredAbilitiesOf says why), nor
+-- the hand and graveyard mints. CR 804.2's where `deploys`: Deploy.grants, and
+-- only for a permanent (CR 109.2).
 abilitiesOf :: Bool -> PC.ProjectedCharacteristics -> [ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 abilitiesOf deploys pc =
   Keyword.activatedAbilitiesOf
@@ -2324,18 +2140,15 @@ pastView snapshot =
       Filter.zone = Just (ObjectSnapshot.zone snapshot)
     }
 
--- What only the ABILITY of a past activation can answer
+-- What only the ability of a past activation can answer
 -- (Parun.Types.ActivationCriteria): its rule-702 keyword, its name, CR 605.1a's
--- kind and CR 606.2's loyalty, the last off the printed cost as
--- Parun.Engine.Loyalty.loyaltyKindOf reads it for the activation in progress.
--- CR 305.6's intrinsic mana route records no ability, and is no loyalty ability.
+-- kind and CR 606.2's loyalty. CR 305.6's intrinsic mana route records no
+-- ability, and is no loyalty ability.
 --
 -- The loyalty conjunct is a regression fence for The Chain Veil's "loyalty
 -- ability of a planeswalker": no card in data/cards/ gives a planeswalker a
--- non-loyalty activated ability. Kaito, Bane of Nightmares' ninjutsu would
--- (AtomicCards.json, 2026-10-27, planeswalkers whose text has such a line).
--- The planeswalker half of that phrase is the source filter's, which Luxior,
--- Giada's Gift observes (data/scenarios/the-chain-veil).
+-- non-loyalty activated ability, as Kaito, Bane of Nightmares' ninjutsu would.
+-- The planeswalker half is the source filter's (data/scenarios/the-chain-veil).
 activationMeets :: ActivationCriteria.ActivationCriteria Keyword.Type.Keyword -> PastActivation.PastActivation -> Bool
 activationMeets criteria past =
   Filter.abilityMeets criteria (Game.abilityFacts (PastActivation.kind past) (PastActivation.ability past))
@@ -2357,23 +2170,20 @@ insetFramesOf pc =
         <> (Monad.guard (Maybe.isJust (PC.prepare pc)) *> [Layout.Preparation])
     )
 
--- The Filter.View a recorded snapshot yields, shared by every arm of
--- snapshotView above so that two shapes of event cannot disagree about what a
--- snapshot says. The `controller`, the OWNER, the tokenhood flag and the counters
--- are the arm's to supply, since they are the four fields no
--- ProjectedCharacteristics carries (CR 109.3 / CR 108.3 / CR 111.6 / CR 122.1)
--- and the events differ on where each is recoverable from.
+-- The Filter.View a recorded snapshot yields. The controller, the owner, the
+-- tokenhood flag and the counters are the caller's to supply, since no
+-- ProjectedCharacteristics carries them (CR 109.3) and the events differ on
+-- where each is recoverable from.
 --
 -- `deploy` says whether CR 804.2 reaches the snapshot: the game uses the option
 -- and the snapshot is of a permanent (CR 109.2).
 --
 -- `zone` with `home`, and `lapsed`, are the zone half (CR 604.2) and the clause
 -- half (CR 611.3a) of an "as long as" grant, as they stood when the snapshot
--- was taken: the zone the object was in and the one its unstated abilities
+-- was taken: the zone the object was in, the one its unstated abilities
 -- functioned in (AbilityZone.grantFunctionsIn, CR 113.6 / 113.6p), and the
--- clauses that did not hold there
--- (Projection.View.lapsedGrantsOf), since the snapshot carries each granted
--- ability with its clause unasked.
+-- clauses that did not hold there (Projection.View.lapsedGrantsOf), since the
+-- snapshot carries each granted ability with its clause unasked.
 viewOfSnapshot :: Bool -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Bool -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Natural -> Zone.Zone -> Zone.Zone -> Set.Set Condition.Condition -> PC.ProjectedCharacteristics -> Filter.View
 viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snapshot =
   Filter.MkView
@@ -2400,14 +2210,10 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.basePower = PC.basePower snapshot,
       Filter.baseToughness = PC.baseToughness snapshot,
       Filter.intensity = PC.intensity snapshot,
-      -- CR 202.3 off the snapshot, which carries the number: a
-      -- ProjectedCharacteristics records a mana value, so this reads what the
-      -- object's was AT THE EVENT rather than throwing the question away.
-      --
-      -- Nothing means the snapshot recorded no mana value, which no projection
-      -- writes: CR 202.3a gives even an object with no card behind it a 0
-      -- (Projection.View.baseCharacteristics), so a Nothing here is a
-      -- hand-built ProjectedCharacteristics rather than a rule's answer.
+      -- CR 202.3 off the snapshot: the object's mana value at the event. No
+      -- projection writes Nothing, since CR 202.3a gives even an object with no
+      -- card behind it a 0, so a Nothing here is a hand-built
+      -- ProjectedCharacteristics.
       Filter.manaValue = PC.manaValue snapshot,
       -- CR 202.1 off the snapshot beside the value it totals, so CR 700.5's
       -- devotion reads what the object's cost was AT THE EVENT.
@@ -2586,14 +2392,10 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- CR 123.1: not copiable, so a snapshot holds none; lastKnownView
       -- supplies a departed object's from CR 608.2h's record.
       Filter.stickers = Seq.empty,
-      -- CR 701.54b: a designation, which a ProjectedCharacteristics does not carry
-      -- and never could -- CR 109.3's characteristic list has no room for one. So a
-      -- past event records none, and no CR 608.2h record holds one for the arm to
-      -- supply the way it supplies `counters` above -- `owner`'s position, one
-      -- field of that record short. Nothing rather than a remembered player: an
-      -- event snapshot is not an object, and "is your Ring-bearer" is a question
-      -- about a permanent on the battlefield now (CR 701.54e), not about one at
-      -- the moment of an event.
+      -- CR 701.54b: a designation, which a ProjectedCharacteristics does not
+      -- carry (CR 109.3), so a snapshot records none. No CR 608.2h record holds
+      -- one either: "is your Ring-bearer" is a question about a permanent on
+      -- the battlefield now (CR 701.54e).
       Filter.ringBearerFor = Nothing,
       Filter.paired = Nothing,
       -- CR 701.60b et al.: designations, which a ProjectedCharacteristics does not
@@ -2675,14 +2477,13 @@ snapshotRoster deploy zone home lapsed snapshot =
 grantHeld :: Set.Set Condition.Condition -> ActivatedAbility.ActivatedAbility card ability -> Bool
 grantHeld lapsed = maybe True (\x -> Set.notMember x lapsed) . ActivatedAbility.condition
 
--- CR 113.1a / 113.3: does a projection have any ability at all, given the
--- kinds of activated ability its builder measured (CR 305.6's intrinsic one
--- among them)? The layer-6 lists count as they stand, since CR 613.1f's wipe
--- empties them and a later grant refills them; the lists no layer writes, and
--- CR 306.5b's and CR 310.4b's intrinsic abilities, count unless that wipe
--- applied (PC.lostAbilities). Spell abilities count on an instant or a
--- sorcery only (CR 113.3a). For Just a name, characteristicsHaveNamedAbility; for
--- a mana ability, those lists alone, no keyword minting a triggered one.
+-- CR 113.1a / 113.3: does a projection have any ability at all, given the kinds
+-- of activated ability its builder measured (CR 305.6's intrinsic one among
+-- them)? The layer-6 lists count as they stand; the lists no layer writes, and
+-- CR 306.5b's and CR 310.4b's intrinsic abilities, count unless CR 613.1f's
+-- wipe applied (PC.lostAbilities). Spell abilities count on an instant or a
+-- sorcery only (CR 113.3a). For Just a name, characteristicsHaveNamedAbility;
+-- for a mana ability, those lists alone, no keyword minting a triggered one.
 characteristicsHaveAbility :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)] -> PC.ProjectedCharacteristics -> Maybe AbilityTrait.AbilityTrait -> Bool
 characteristicsHaveAbility activated pc trait = case trait of
   Nothing -> characteristicsHaveAnyAbility activated pc
@@ -2749,26 +2550,21 @@ keepNamedAbilities admits pc =
 characteristicsHaveNamedAbility :: AbilityName.AbilityName -> PC.ProjectedCharacteristics -> Bool
 characteristicsHaveNamedAbility name pc = keepNamedAbilities ((/= Just name) . Binding.asWritten) pc /= pc
 
--- | The live view of an object with a sample's CHARACTERISTICS written over it,
--- for an event whose object is still there to be asked about but whose
--- characteristics the rule pins to the moment of the event -- CR 701.27f's "has
--- the specified characteristic immediately after it does so", read by
--- Parun.Engine.Event.Match's TriggerCondition.Transforms arm, Matching subject.
+-- | The live view of an object with a sample's characteristics written over it,
+-- for an event whose object is still there but whose characteristics the rule
+-- pins to the moment of the event: CR 701.27f's "has the specified
+-- characteristic immediately after it does so".
 --
--- Not viewOfSnapshot alone, and that is the whole point: CR 109.3 names an
--- object's controller and what an Aura enchants among the things that are NOT
--- characteristics, and a zone is no more one (CR 400.1), so a snapshot has
--- nothing to say about them and a Filter naming one would go silently False.
--- Those come from the view this is handed, which CR 603.10 also pins to
--- immediately after the event: the Transforms arm writes the sampled
--- controller onto the live view BEFORE calling this, and the sampled attachments
--- over the result afterwards.
+-- Not viewOfSnapshot alone: a controller, a host and a zone are not
+-- characteristics (CR 109.3, CR 400.1), so a snapshot has nothing to say about
+-- them and a Filter naming one would go silently False. Those come from `live`,
+-- onto which the Transforms arm of Parun.Engine.Event.Match writes the sampled
+-- controller before calling this, and the sampled attachments over the result
+-- afterwards.
 --
--- AN EDIT SITE, and the sampled half is built by calling viewOfSnapshot so that
--- the VALUES cannot disagree -- but the list of fields below is a second
--- hand-kept copy of which of them the snapshot answers. A field added to
--- viewOfSnapshot's PC-derived set and not to this record update is silently read
--- LIVE here, and neither -Werror nor any test says so. Keep the two in step.
+-- Trap: the list of fields below is a second hand-kept copy of which ones the
+-- snapshot answers. A field added to viewOfSnapshot's PC-derived set and not
+-- here is silently read live, and neither -Werror nor any test says so.
 --
 -- `zone` with `home`, and `lapsed`, are viewOfSnapshot's, as they stood when
 -- the snapshot was taken.

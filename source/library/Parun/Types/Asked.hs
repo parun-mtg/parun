@@ -4,41 +4,24 @@ module Parun.Types.Asked where
 
 import qualified Parun.Types.Prompt as Prompt
 
--- A question, together with the game that raised it. This -- not 'Prompt' -- is
--- what the engine actually suspends on, so every question reaches its answerer
--- knowing which game it came from (#153).
+-- A question, together with the game that raised it. This, not 'Prompt', is
+-- what the engine suspends on (#153): without the tag a subgame's question (CR
+-- 730.1a) is indistinguishable from a main-game one, and CR 724.4 makes that
+-- distinction load-bearing for an interface.
 --
--- CR 730.1a: a subgame is "a completely separate Magic game", and the main game
--- "is temporarily discontinued while the subgame is in progress". Both games run
--- through this one channel, so without the tag a subgame's question is
--- indistinguishable from a main-game one -- and CR 724.4 makes that distinction
--- load-bearing for an interface, since information about cards OUTSIDE the game
--- is visible only to the player being controlled and not to their controller.
---
--- The tag is the GAME STATE rather than a minted identifier. A synthetic id
--- would be a concept the rules do not have, and it would answer only "is this
--- the same game as before"; the state answers that and every other question an
--- interface has to ask about the game it is displaying.
+-- The tag is the game state rather than a minted identifier, so an interface
+-- can also display the game it names.
 --
 -- `g` is what the asked party holds of each game. The engine raises every
--- question with the WHOLE state, filtered for nobody, which its own answerers
+-- question with the whole state, filtered for nobody, which its own answerers
 -- (the scenario driver, chance, Parun.Play.Protocol) read. A seat is handed
 -- only its view, a Parun.Types.PlayerView in each game's place: in process
--- through Parun.Engine.Driver.seated, over the line through
--- Parun.Play.Protocol (CR 400.2, 724.4).
---
--- 'Prompt' is deliberately untouched: it stays the vocabulary of questions, the
--- Parun.Engine.Replay transcript stays keyed on it, and an answerer that does not
--- care which game it is in ignores this wrapper (Engine.runGame).
+-- through Parun.Engine.Driver.seated, over the line through Parun.Play.Protocol
+-- (CR 400.2, 724.4).
 data Asked g r = MkAsked
-  { -- | The games this one is nested inside, OUTERMOST first -- so the main game
-    -- heads the list and the game immediately containing `game` ends it. Empty
-    -- for a question raised by the main game itself, which is every question
-    -- parun asks outside CR 729.
-    --
-    -- A stack, which is why it is a list: the style guide reserves lists for
-    -- stacks, and nesting is exactly what this records. Engine.playSubgame pushes
-    -- onto it as each level's program passes outward through its parent's frame.
+  { -- | The games this one is nested inside, outermost first, so the game
+    -- immediately containing `game` ends the list. Empty for a question
+    -- raised by the main game itself.
     enclosing :: [g],
     -- | The game that raised the question, as of the moment it was raised.
     game :: g,

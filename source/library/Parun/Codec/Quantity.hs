@@ -85,17 +85,13 @@ import qualified Parun.Types.TurnTrait as TurnTrait
 import qualified Parun.Types.WhichTurn as WhichTurnType
 import qualified Parun.Types.Zone as ZoneType
 
--- | Quantity.Count's arm is tagged HERE, like every other arm. Parun.Codec.Count
--- writes a bare object, so the tag that picks this arm has to come from the
--- dispatching type, which is this one.
+-- | Recursive: @Negate@ names 'codec' itself, and the parametric payload codecs
+-- take it. Parun.JsonSchema.Define.define breaks the knot at the schema level
+-- by registering the name before running the body, so the schema emits a
+-- @$ref@ on re-entry rather than diverging.
 --
--- RECURSIVE, and directly so: @Negate@ names
--- 'codec' itself, and @Plus@, @Quotient@, @Times@, @Exponentiation@, @AgainstSlot@, @AgainstExiledPile@, @RollTotalsThisTurn@ and @Count@ each pass it to a payload codec that is
--- parametric in the quantity for exactly that reason. That ties the same knot
--- Parun.Codec.Filter already ties at the value level, and
--- Parun.JsonSchema.Define.define breaks it at the schema level by registering the
--- name before running the body -- so the schema emits a @$ref@ on re-entry rather
--- than diverging.
+-- Quantity.Count's arm is tagged here, because Parun.Codec.Count writes a bare
+-- object.
 codec :: Codec.Codec Quantity.Quantity
 codec =
   Arm.tagged
@@ -226,14 +222,11 @@ codec =
       Arm.nullary "AttackersDeclaredThisCombat" Quantity.AttackersDeclaredThisCombat,
       Arm.payload "DeclaredDuring" declaredDuringCodec (\(during, declarations, ref) -> Quantity.DeclaredDuring during declarations ref) (\x -> case x of Quantity.DeclaredDuring during declarations ref -> Just (during, declarations, ref); _ -> Nothing),
       Arm.payload "AttackersInTheirLastTurn" attackersInTheirLastTurnCodec (uncurry Quantity.AttackersInTheirLastTurn) (\x -> case x of Quantity.AttackersInTheirLastTurn attackers attacked -> Just (attackers, attacked); _ -> Nothing),
-      -- The tally is the tag, as ControlGained's window is: CR 603.1b's bending
-      -- verbs, CR 700.17's dilemmas, CR 700.13's crimes and
-      -- CR 305.2a's land plays, with only a PlayerRef on the wire
-      -- (beside the acts done and the origins a land play is not counted from) for
-      -- OpponentsAttackedThisTurn's reason: what is counted comes from the turn's record
-      -- rather than from anything the card names, and the turn is the record's
-      -- extent rather than a window a card could state.
-      -- CR 701.9a's discards name the way, the card and the turns as well.
+      -- The tally is the tag: CR 603.1b's bending verbs, CR 700.17's dilemmas,
+      -- CR 700.13's crimes and CR 305.2a's land plays, with only a PlayerRef on
+      -- the wire (beside the acts done and the origins a land play is not
+      -- counted from), since what is counted comes from the turn's record. CR
+      -- 701.9a's discards name the way, the card and the turns as well.
       Arm.payload "CardsDiscarded" cardsDiscardedCodec (uncurry (Quantity.Tallied . TurnTally.CardsDiscarded)) (\x -> case x of Quantity.Tallied (TurnTally.CardsDiscarded tally) ref -> Just (tally, ref); _ -> Nothing),
       -- CR 121.1's draws name the turn as well, SpellsCast's way.
       Arm.payload "CardsDrawn" cardsDrawnCodec (\(which, ref) -> Quantity.Tallied (TurnTally.CardsDrawn which) ref) (\x -> case x of Quantity.Tallied (TurnTally.CardsDrawn which) ref -> Just (which, ref); _ -> Nothing),

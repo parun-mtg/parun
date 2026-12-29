@@ -437,14 +437,11 @@ resolutionControl decider =
       PlayerControl.timestamp = Timestamp.MkTimestamp 0
     }
 
--- Every attack option turned OFF, leaving CR 507.1's choice of ONE defending
--- player. The one thing that differs from the board handed in, so a case about
--- CR 507.1's prompt and a case about CR 802.2's absence of one are the same
--- board twice.
+-- Every attack option turned off, leaving CR 507.1's choice of one defending
+-- player, so a CR 507.1 case and a CR 802.2 case are the same board twice.
 --
--- Legal only at two seats (CR 806.2b requires one of the three attack options
--- at three or more), which is why every caller is a case about the turn-based
--- action itself rather than about a game being played.
+-- Legal only at two seats: CR 806.2b requires one of the three attack options
+-- at three or more.
 oneDefendingPlayer :: GameState.GameState -> GameState.GameState
 oneDefendingPlayer = attackOption Nothing
 
@@ -641,20 +638,13 @@ isCreatureRecipient r = case r of
   Recipient.ToObject _ -> False
   Recipient.ToPile _ -> False
 
--- The offered way of tapping a source whose YIELD is `wanted`, or the head where
--- it offers no such yield. What a Prompt.ChooseManaYield answerer that cares
--- about a colour wants: the prompt names a whole option, cost and all (#1117),
--- and a caller choosing a colour is indifferent to what it is charged.
+-- The offered way of tapping a source whose yield is `wanted`, or the head
+-- where it offers no such yield. The first such option, where a source offers
+-- one yield for two costs; a fixture that cares which cost it pays picks the
+-- candidate itself.
 --
--- The FIRST such option, where a source offers one yield for two costs (an
--- Urborg'd Mana Confluence). A fixture that cares which cost it pays picks the
--- candidate itself; ManaSpec's Urborg'd Mana Confluence is the one that does.
---
--- RECIPIENT-BLIND (Production.yieldUnits): a fixture says which mana it wants
--- the source tapped for, not whose pool it lands in. A fixture that cares about
--- the recipient asserts on the pools afterwards -- the scenario
--- data/scenarios/mana/cr-106-4-a-mana-ability-s-named-recipient-may-spend-what-it-adds-mid-payment.json
--- is the one that does.
+-- Recipient-blind (Production.yieldUnits): a fixture that cares whose pool the
+-- mana lands in asserts on the pools afterwards.
 optionYielding :: Mana.Mana -> NonEmpty.NonEmpty ManaOption.ManaOption -> ManaOption.ManaOption
 optionYielding wanted candidates =
   Maybe.fromMaybe
@@ -746,37 +736,20 @@ aggressiveAnswer p = case p of
 
 -- castAnswer's actions with aggressiveAnswer's combat: plays lands and casts
 -- what it can afford, then attacks with everything and blocks with everything.
--- Neither half drives a game through combat on its own -- castAnswer never
--- declares an attacker, and aggressiveAnswer never takes an action, so it never
--- puts a creature onto the battlefield to attack with.
 --
 -- The two agree on every other prompt, so castAnswer is this answerer's exact
--- paired control: the same game with combat switched off, and the only
--- difference between the two is CR 508/509's declarations. EngineSpec's
--- whole-game combat case is that pair.
+-- paired control, the same game with combat switched off (EngineSpec's
+-- whole-game combat case).
 fightAnswer :: Prompt.Prompt r -> r
 fightAnswer p = case p of
   Prompt.ChooseAction {} -> castAnswer p
   _ -> aggressiveAnswer p
 
--- Aims the attack at `who`: both halves of that, since CR 802.2 makes every
--- opponent a defending player and CR 802.3 then asks each creature whom it
--- attacks. Prompt.ChooseDefender is answered with `who` for a game whose
--- settings turn CR 802.2 off (CR 507.1), and Prompt.ChooseAttackTarget with
--- `who`'s own seat whenever it is offered -- the announcement CR 802.3 raises,
--- and the one prompt that actually settles which opponent is attacked. Falls
--- through to aggressiveAnswer's head otherwise, which is a board where `who` is
--- not a defending player at all. Everything else is aggressiveAnswer -- the
--- shared shape of CombatSpec's and GameSpec's defending-player fixtures.
---
--- Its own type is the ordinary rank-1 `forall r.
--- PlayerId -> Prompt r -> r` (the implicit forall is outermost, quantifying
--- the whole arrow chain), so it needs no RankNTypes of its own; partially
--- applying `attackTo who` gives exactly the `forall r. Prompt.Prompt r -> r`
--- that runCombat expects, with GHC instantiating attackTo's `r` at the skolem
--- constant runCombat's argument type introduces. GameSpec's gate also needs to
--- decline blocks (CR 509.1 routing, not this module's concern), which stays a
--- group-local refinement rather than a second parameter here.
+-- Aims the attack at `who`: Prompt.ChooseDefender for a game whose settings
+-- turn CR 802.2 off (CR 507.1), and Prompt.ChooseAttackTarget (CR 802.3) with
+-- `who`'s own seat whenever it is offered. Falls through to aggressiveAnswer's
+-- head where `who` is not a defending player at all. Everything else is
+-- aggressiveAnswer.
 attackTo :: PlayerId.PlayerId -> Prompt.Prompt r -> r
 attackTo who p = case p of
   Prompt.ChooseDefender {} -> who
@@ -985,17 +958,14 @@ tapForMana oid = do
     Nothing -> pure False
     Just pid -> Cost.tapForMana manaPerformer pid oid
 
--- The source stand-in for a targeting call whose target slot is source-blind
--- (every slot but the opponent's-creatures one, Parun.ResolveSpec's CR 115.1a
--- cases). Object id 999 names nothing, the same posture withEffectAt's 998
--- takes.
+-- The source stand-in for a targeting call whose target slot is source-blind.
+-- Object id 999 names nothing.
 --
--- SOURCE-BLIND is now a claim about the BOARD as well as about the slot: CR
--- 702.11d's "hexproof from [quality]" makes Target.legalRecipients read the
--- source's characteristics, and this id has none to read, so every quality is
--- vacuously unmatched. A case that puts such a candidate on the board must pass a
--- real object (S.spellOnStack) or it passes for the wrong reason -- see
--- Parun.TargetSpec's rule 702.11d cases, which do.
+-- Trap: CR 702.11d's "hexproof from [quality]" makes Target.legalRecipients
+-- read the source's characteristics, and this id has none, so every quality is
+-- vacuously unmatched. A case that puts such a candidate on the board must pass
+-- a real object (S.spellOnStack) or it passes for the wrong reason; see
+-- Parun.TargetSpec's rule 702.11d cases.
 noSource :: ObjectId.ObjectId
 noSource = ObjectId.MkObjectId 999
 
@@ -1083,16 +1053,11 @@ addGraveyardCard printing pid gs =
           }
       )
 
--- One card of a printing OWNED by pid, in exile. Exile is shared (CR 400.1:
--- "the other zones are shared by all players"), so unlike the graveyard and
--- library helpers above this one files the id in the single GameState.exile set
--- and the owner is carried only on the object -- which is exactly how
--- Game.zoneMembers Zone.Exile then reports whose card it is.
+-- One card of a printing owned by pid, in exile. Exile is shared (CR 400.1), so
+-- the owner is carried only on the object.
 --
--- Face up, per CR 406.3's default ("exiled cards are, by default, kept face
--- up"). A card exiled FACE DOWN is not built here at all: Parun.ExileSpec gets
--- one by casting Ignorant Bliss, so the rider it sets goes through the real
--- funnel rather than being written onto a hand-built object.
+-- Face up, CR 406.3's default. A card exiled face down is not built here:
+-- Parun.ExileSpec gets one by casting Ignorant Bliss, through the real funnel.
 addExiledCard :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 addExiledCard printing pid gs =
   let (printingId, gsP) = Game.intern printing gs
@@ -1277,13 +1242,12 @@ combatBoard :: Printing.Printing -> Int -> Int -> (GameState.GameState, [ObjectI
 combatBoard piker a b = combatBoardOf (replicate a piker) (replicate b piker)
 
 -- CR 800.1: the three-seat twin of combatBoardOf. alice is active with one
--- Settled creature per printing in `mine`; bob gets one per printing in `theirs`
--- and carol one per printing in `others`, so BOTH opponents are legal
--- defending-player choices and both can block.
+-- Settled creature per printing in `mine`, bob gets `theirs` and carol
+-- `others`.
 --
--- Positioned at the BEGINNING of combat, unlike combatBoardOf: Combat.defenders
--- is empty, and running the step is what fills it (CR 703.4h). A test that wants
--- a particular defender without running the step sets the field itself.
+-- Positioned at the beginning of combat, unlike combatBoardOf: Combat.defenders
+-- is empty, and running the step is what fills it (CR 703.4h). A test that
+-- wants a particular defender without running the step sets the field itself.
 threePlayerCombat :: [Printing.Printing] -> [Printing.Printing] -> [Printing.Printing] -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId], [ObjectId.ObjectId])
 threePlayerCombat mine theirs others =
   let addAll pid ps gs =
@@ -1440,14 +1404,9 @@ creaturesInPlay pid gs =
 nameOf :: Card.Type.Card -> CardName.CardName
 nameOf = Face.name . Card.combined
 
--- The printed characteristics a PRINTING carries, which is the seam every test
--- that reaches past Printing.card goes through. Card.combined for nameOf's
--- reason: a characteristic belongs to a face, and which face a card shows is
--- Parun.Engine.Card's question.
---
--- Named for the view it builds. Parun.Engine.Game.faceOf answers a DIFFERENT
--- question -- which face is this OBJECT showing (CR 709.3b) -- and the two
--- carried one name between them.
+-- The printed characteristics a printing carries, through Card.combined.
+-- Parun.Engine.Game.faceOf answers a different question: which face this object
+-- is showing (CR 709.3b).
 combinedFace :: Printing.Printing -> Face.Face Card.Type.Card
 combinedFace = Card.combined . Printing.card
 
@@ -1542,13 +1501,6 @@ permanentSnapshot oid pid power =
       ObjectSnapshot.lapsedGrants = Set.empty
     }
 
--- A state whose UNSCANNED event log IS this list, in this order -- the
--- hand-built-event fixture shape a scan test needs. Takes the whole list rather
--- than one event because it REPLACES the log: the one-event `withEvent` this
--- replaces read like an append, so nesting two calls silently dropped the first
--- (#164), and the two-event case had to be spelled with a trailing
--- Event.recordEvent.
---
 -- A finished turn holding `events`, filed as the newest of History.pastTurns
 -- under the state's active player: what Engine.closeTurn leaves, for a fixture
 -- that states "last turn" (Game.turnLog) without playing one.
@@ -1577,17 +1529,14 @@ afterCasting n gs =
   let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False)
    in withLastTurn (TurnRegisters.events (GameState.turn (withEvents (List.genericReplicate n spell) gs))) gs
 
--- Each event gets its OWN EventGroup, which is what a hand-built list means: the
--- fixture states a sequence, and nothing in it says two of the events were the
--- single event CR 704.3 or CR 608.2f describes. A test that wants simultaneity
--- goes through the funnels that stamp it (Event.simultaneously), since a fixture
--- asserting it directly would be asserting the answer.
+-- A state whose unscanned event log is this list, in this order. It replaces
+-- the log, so nesting two calls drops the first (#164).
 --
--- Bookkeeping.nextEventGroup is advanced PAST them for the same reason: a test that
--- goes on to run a real funnel is continuing the sequence, so what that funnel
--- records must land in a LATER group. Leaving the counter where it was would put
--- the fixture's last event and the funnel's first in one group and claim they
--- were simultaneous.
+-- Each event gets its own EventGroup: a test that wants simultaneity (CR 704.3,
+-- CR 608.2f) goes through the funnels that stamp it (Event.simultaneously).
+--
+-- Bookkeeping.nextEventGroup is advanced past them, or a funnel run afterwards
+-- would record its first event in the group of the fixture's last.
 withEvents :: [GameEvent.GameEvent] -> GameState.GameState -> GameState.GameState
 withEvents events gs =
   gs
@@ -1739,24 +1688,20 @@ addCounter kind n oid gs =
           }
    in gs1 {GameState.objects = Map.adjust bump oid (GameState.objects gs1)}
 
--- CR 303.4b: attach `rider` to `host` directly, without casting. A STATE fixture
--- (the shape addPermanent and withEffect already have), not a synthetic card --
--- every printing a caller passes is real. Type-agnostic on purpose: CR 400.7's
--- reset is a property of the field, so the CR 400.7 test does not need an Aura.
+-- CR 303.4b: attach `rider` to `host` directly, without casting. Type-agnostic
+-- on purpose: CR 400.7's reset is a property of the field, so its test does not
+-- need an Aura.
 --
--- Tagged ToCreature, which is the tag the real attach paths store for a
--- CREATURE-enchanting Aura: those have a Pool.Creatures enchant slot, and
--- Target's candidates for that pool are ToCreature -- so an SBA that re-checks
--- the attachment against the enchant slot (Parun.Engine.Sba.stillLegalEnchant) sees what
--- casting would have left.
+-- Tagged ToCreature, the tag the real attach paths store for a
+-- creature-enchanting Aura, so an SBA that re-checks the attachment against the
+-- enchant slot (Parun.Engine.Sba.stillLegalEnchant) sees what casting would
+-- have left.
 --
--- WRONG for Convincing Mirage, whose "Enchant land" is a Pool.Permanents slot
--- narrowed by a Land filter, and whose candidates are therefore ToObject. That
--- costs nothing for a rule that reads only WHICH object is named -- CR 704.5n,
--- CR 704.5p, CR 400.7, and the Mirage's own HasAttached IsSource, all of which
--- go through Recipient.objectOf -- which is every caller that attaches to a non-creature
--- today. A test that puts Convincing Mirage in front of stillLegalEnchant must
--- CAST it instead; Parun.AuraSpec's whole-card case is that cast.
+-- Wrong for Convincing Mirage, whose "Enchant land" is a Pool.Permanents slot
+-- with ToObject candidates. That costs nothing for a rule that reads only which
+-- object is named (Recipient.objectOf), but a test that puts Convincing Mirage
+-- in front of stillLegalEnchant must cast it instead; Parun.AuraSpec's
+-- whole-card case is that cast.
 attach :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 attach rider host = attachTo rider (Recipient.ToCreature host)
 
@@ -1858,13 +1803,11 @@ drawStep :: Game.Type.Game ()
 drawStep = Engine.runTurnBasedActions (Phase.Beginning BeginningStep.DrawStep)
 
 -- CR 709.3's half-choice, made where the card leaves exactly one answer: the
--- name of the object's sole castable face. Read off that card's own data, so it
--- is never a stand-in for a name a test failed to give.
+-- name of the object's sole castable face.
 --
--- A card with SEVERAL halves is a real choice, and this refuses to make it --
--- LOUDLY, naming the card. A helper that quietly did nothing is how a future
--- multi-face test would pass while exercising nothing. Such a test names the
--- half and calls Parun.Engine.Cast directly.
+-- A card with several halves is a real choice, and this refuses it loudly,
+-- naming the card. Such a test names the half and calls Parun.Engine.Cast
+-- directly.
 soleFaceName :: (Stack.HasCallStack) => ObjectId.ObjectId -> GameState.GameState -> CardName.CardName
 soleFaceName oid gs = case Game.castableFacesOfId oid gs of
   [face] -> Face.name face

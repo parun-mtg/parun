@@ -3,23 +3,14 @@
 -- | CR 903, the Commander variant, as far as a commander in the command zone
 -- reaches it: CR 903.3's designation, CR 903.4's colour identity, CR 903.6's
 -- starting zone, CR 903.8's cost increase, CR 903.9's return to the command
--- zone (rule 903.9a's state-based action from a graveyard or exile, rule
--- 903.9b's replacement from a hand or library), and CR 903.10a's
--- twenty-one-damage loss.
+-- zone, and CR 903.10a's twenty-one-damage loss.
 --
--- A FORMAT and not a card, which is what makes this module the right home for
--- all six. No card's printed text says "cast this from the command zone" or
--- "this costs {2} more" -- rule 903 says both, of whatever card the player
--- designated. So none of this is a Parun.Types.CastingPermission, a
--- Parun.Types.PlayerEffect or a printed replacement: those are things a CARD
--- carries, and reading them here would be the rules core learning from data a
--- rule it already knows. Parun.Engine.Cast.legendaryRestrictionOk makes the same
--- argument for CR 205.4e.
+-- A FORMAT and not a card: rule 903 says these things of whatever card the
+-- player designated, so none of this is a Parun.Types.CastingPermission, a
+-- Parun.Types.PlayerEffect or a printed replacement.
 --
 -- The designation is a CARD IDENTITY on the player, for the reason
--- Parun.Types.Player.commander gives: CR 903.3 designates the card itself, which
--- keeps the designation across CR 400.7's fresh object id and through a change
--- of owner, and no other copy of its printing shares it.
+-- Parun.Types.Player.commander gives.
 module Parun.Engine.Commander where
 
 import qualified Control.Monad as Monad
@@ -140,21 +131,14 @@ deckBuildingPartner settings printing =
                && Set.size (colorIdentity printing) <= 1
            )
 
--- | CR 903.3's requirement of a deck's one commander: a legendary card that is
--- "either (a) a creature card, (b) a Vehicle card, or (c) a Spacecraft card with
--- one or more power\/toughness boxes" -- or, CR 903.3a, a card whose own ability
--- says it can be your commander.
+-- | CR 903.3's requirement of a deck's one commander, or CR 903.3a's card whose
+-- own ability says it can be your commander. Brawl adds a planeswalker card (CR
+-- 903.12c), which is why this takes the settings. A card this refuses is
+-- designated as nothing and starts nowhere.
 --
--- Brawl adds a planeswalker card to those three, which is the whole of CR
--- 903.12c's difference from rule 903.3 and the reason this takes the settings. A
--- card this refuses is designated as nothing and starts nowhere, which is
--- `designations`' posture for every illegal deck.
---
--- Clauses (b) and (c) are REGRESSION FENCES and not proved: no legendary Vehicle
--- and no legendary Spacecraft is in the corpus (Dawnsire, Sunstar Dreadnought and
--- U.S.S. Enterprise-D, Galaxy-Class are what would prove them), so no test tells
--- either from the rule's absence. Clause (a), rule 903.3a and rule 903.12c are
--- each proved by a Parun.CommanderSpec case or a data/scenarios/commander scenario.
+-- The Vehicle and Spacecraft clauses, (b) and (c), are REGRESSION FENCES and
+-- not proved: neither has a legendary printing in the corpus (Dawnsire, Sunstar
+-- Dreadnought and U.S.S. Enterprise-D, Galaxy-Class would prove them).
 soleCommander :: GameSettings.GameSettings -> Printing.Printing -> Bool
 soleCommander settings printing =
   legendary printing
@@ -165,14 +149,12 @@ soleCommander settings printing =
            || Face.canBeYourCommander (Card.frontFace (Printing.card printing))
        )
 
--- | CR 903.3(c)'s "with one or more power\/toughness boxes", which The Eternity
--- Elevator -- a legendary Spacecraft printing none -- is the card that conjunct
--- excludes.
+-- | CR 903.3(c)'s "with one or more power\/toughness boxes", which excludes The
+-- Eternity Elevator, a legendary Spacecraft printing none.
 --
--- Reads a station symbol's base-setting modification beside Face.power, because
--- CR 722.1 puts the box inside a striation and CR 722.2b makes it a static
--- ability: Lumen-Class Frigate's 3\/5 is transcribed as the {12+} ability's
--- Modification.SetBasePowerToughness, and Face.power is empty for CR 722.2c.
+-- Reads a station symbol's Modification.SetBasePowerToughness beside
+-- Face.power, because CR 722.1 puts the box inside a striation and CR 722.2b
+-- makes it a static ability, leaving Face.power empty (CR 722.2c).
 hasPowerToughnessBox :: Printing.Printing -> Bool
 hasPowerToughnessBox printing =
   let face = Card.frontFace (Printing.card printing)
@@ -183,27 +165,23 @@ hasPowerToughnessBox printing =
    in Maybe.isJust (Face.power face) || Foldable.any sets (Face.staticAbilities face)
 
 -- | CR 903.3(a)'s "a creature card", asked of the card as it is in the COMMAND
--- ZONE rather than of its printed type line. Rule 903.3 judges the card before
--- the game begins, where CR 113.6c functions an ability that states which zones
--- it does NOT function in, and CR 903.6 puts the card it designates into the
--- command zone as the game begins. Grist, the Hunger Tide is the printing that
--- makes the two readings differ -- "as long as Grist isn't on the battlefield,
--- it's a 1\/1 Insect creature", which is why a planeswalker card is a legal
--- commander -- and data/scenarios/commander's "CR 903.3 a legendary planeswalker that
--- is a creature card off the battlefield is designated" is the proof.
+-- ZONE rather than of its printed type line, because CR 113.6c functions an
+-- ability stating which zones it does NOT function in before the game begins.
+-- Grist, the Hunger Tide ("as long as Grist isn't on the battlefield, it's a
+-- 1\/1 Insect creature") is the printing that tells the readings apart, and
+-- data/scenarios/commander's "CR 903.3 a legendary planeswalker that is a
+-- creature card off the battlefield is designated" is the proof.
 --
 -- The command zone stands in for "before the game begins" because
--- Parun.Types.StaticAbility.functionsFrom cannot tell rule 113.6b's positive zone
--- statement from rule 113.6c's negative one: both are a Set of Zone, so Anger's
--- graveyard and Grist's every-zone-but-the-battlefield have the same shape. A
--- card printed "as long as this card isn't in the command zone" would tell the
--- two apart; Scryfall o:"isn't in the command zone", 2026-09-18, has none.
+-- Parun.Types.StaticAbility.functionsFrom cannot tell rule 113.6b's positive
+-- zone statement from rule 113.6c's negative one. A card printed "as long as
+-- this card isn't in the command zone" would tell the two apart; Scryfall
+-- o:"isn't in the command zone", 2026-09-18, has none.
 --
 -- Reads the modifications without asking `affected` or `condition`, which is
 -- wider than the rule: an ability making some OTHER object a creature from the
 -- command zone would count here. Grist's is the corpus's only ability that adds
--- a card type from that zone at all, and its affected set is its own source
--- (checked over data\/cards, 2026-09-18), so nothing is wrongly designated today.
+-- a card type from that zone (checked over data\/cards, 2026-09-18).
 creatureCard :: Printing.Printing -> Bool
 creatureCard printing =
   let face = Card.frontFace (Printing.card printing)
@@ -252,16 +230,14 @@ partnerTexts printing =
         pure text
     )
 
--- | CR 702.124j's requirement of the pair: "two legendary cards ... if each has
--- a 'partner with [name]' ability with the other's name". Both memberships,
--- because the rule asks it of EACH card. Every printed pair names both ways, so
--- the two are proved only as a conjunction; no board tells them apart.
+-- | CR 702.124j's requirement of the pair. Both memberships, because the rule
+-- asks it of EACH card; every printed pair names both ways, so the two are
+-- proved only as a conjunction.
 --
--- The legendary test is rule 702.124j's own word and is not idle the way it
--- would be under CR 702.124h: Ley Weaver and Lore Weaver name each other and
--- are not legendary, so they are the pair this conjunct alone refuses.
--- data/scenarios/commander's "CR 702.124j: Ley Weaver and Lore Weaver name each
--- other but are not legendary, so neither is designated" is the proof.
+-- Ley Weaver and Lore Weaver name each other and are not legendary, so they are
+-- the pair the legendary conjunct alone refuses. data/scenarios/commander's "CR
+-- 702.124j: Ley Weaver and Lore Weaver name each other but are not legendary,
+-- so neither is designated" is the proof.
 namesEachOther :: Printing.Printing -> Printing.Printing -> Bool
 namesEachOther a b =
   legendary a
@@ -314,15 +290,11 @@ isBackground printing =
 isDoctorsCompanion :: Printing.Printing -> Bool
 isDoctorsCompanion printing = legendaryCreature printing && printedKeyword Keyword.DoctorsCompanion printing
 
--- | CR 702.124m's requirement of the card that is named: "a legendary Time Lord
--- Doctor creature card that has no other creature types".
---
--- The last clause is why this counts the creature types rather than testing two
--- memberships: Susan Foreman is a legendary Time Lord that is no Doctor, and a
--- legendary Time Lord Doctor Warrior would satisfy both memberships and still be
--- refused. Subtype.isCreatureType is what keeps an artifact creature's Equipment
--- or a Vehicle's subtypes out of the count -- rule 702.124m bounds the CREATURE
--- types, not the subtypes.
+-- | CR 702.124m's "legendary Time Lord Doctor creature card that has no other
+-- creature types". The last clause is why this counts the creature types rather
+-- than testing two memberships, which a Time Lord Doctor Warrior would pass.
+-- Subtype.isCreatureType keeps an Equipment or a Vehicle's subtypes out of the
+-- count.
 isTheDoctor :: Printing.Printing -> Bool
 isTheDoctor printing =
   let face = Card.frontFace (Printing.card printing)
@@ -372,30 +344,18 @@ isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
 -- printing and identity of each designated one, none for an object that is no
 -- commander. The identity keys CR 903.8's and CR 903.10a's tallies.
 --
--- Matches on the card's IDENTITY (Object.identity, Parun.Types.ComponentCard's
--- for a component), looked up under its starting owner, the player whose deck
--- designated it. Another copy of the printing -- a second Cid, Timeless
--- Artificer, or a copy effect's object, which carries no identity (CR 707.10)
--- -- is not the commander. data/scenarios/commander's "CR 903.3 a second copy of the
--- commander's card is not a commander" proves the first.
+-- Matches on the card's IDENTITY, looked up under its starting owner, the
+-- player whose deck designated it. Another copy of the printing, or a copy
+-- effect's object, which carries no identity (CR 707.10), is not the commander.
+-- data/scenarios/commander's "CR 903.3 a second copy of the commander's card is
+-- not a commander" proves the first.
 --
--- CARDS in the plural, which is CR 903.9c: "if a commander is a melded permanent
--- or a merged permanent" -- so the rules do call such a permanent a commander,
--- and the designation sits on the cards representing it rather than on the
--- permanent. Game.componentsOf is the plural read, a classifier over Source
--- and never a case on Source.OfMeld, so CR 731.3's merged permanent arrives
--- through the same door.
---
--- Several for a permanent melded from both of a player's commanders (CR 903.3b),
--- Brisela, Voice of Nightmares: it is each of them.
---
--- What this answers FOR a melded permanent is its component cards, which is
--- exactly what CR 903.9c's procedure needs to single out -- see
--- `commandZoneComponents`. Rule 903.10a's tally is keyed by that same answer, so
--- a melded commander's combat damage lands under each card that is a
--- commander; rule 903.8's cast permission wants only the Bool, and cannot be
--- reached by a melded permanent at all, since none is ever in the command zone
--- to be cast from.
+-- CARDS in the plural for CR 903.9c's melded or merged permanent, read through
+-- Game.componentsOf, a classifier over Source and never a case on
+-- Source.OfMeld. Several for a permanent melded from both of a player's
+-- commanders (CR 903.3b): it is each of them. The component cards are what
+-- `commandZoneComponents` singles out, and a melded commander's combat damage
+-- lands under each card that is a commander (CR 903.10a).
 commanderCardsOf :: ObjectId.ObjectId -> GameState.GameState -> [(PrintingId.PrintingId, CardIdentity.CardIdentity)]
 commanderCardsOf oid gs = do
   obj <- Maybe.maybeToList (Game.lookupObject oid gs)
@@ -498,30 +458,17 @@ definedColors chosen defined =
 chosenColorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Color.Color
 chosenColorOf oid gs = Maybe.listToMaybe (Maybe.mapMaybe (\(printingId, _) -> Game.printingOf printingId gs >>= Printing.chosenColor) (commanderCardsOf oid gs))
 
--- | CR 903.10a / CR 704.6c: "a player who's been dealt 21 or more combat damage
--- by the same commander over the course of the game loses the game". The
--- predicate Parun.Engine.Sba.losesNow reads, kept here for the reason this
--- module's header gives -- Sba owns WHEN a state-based action is checked, not
--- what each one means, the same split it takes with CR 704.5aa and
--- Parun.Engine.Speed.
+-- | CR 903.10a / CR 704.6c: whether this player has been dealt 21 or more
+-- combat damage by the same commander. Parun.Engine.Sba.losesNow reads it: Sba
+-- owns WHEN a state-based action is checked, not what each one means.
 --
--- The MAXIMUM over the tally and never its sum, which is the whole of "by the
--- SAME commander": two commanders that between them dealt 24 have killed
--- nobody. Player.commanderDamage is keyed per commander (CR 702.124d), so that
--- holds of a partner deck's pair as much as of two opponents'.
--- data/scenarios/commander's "CR 702.124d two partners dealing eleven each kill
--- nobody" is the proof.
+-- The MAXIMUM over the tally and never its sum, the rule's "by the SAME
+-- commander" (CR 702.124d). data/scenarios/commander's "CR 702.124d two
+-- partners dealing eleven each kill nobody" is the proof.
 --
--- ">= 21" and not "== 21", because rule 903.10a says "21 or more" and one
--- damage event can carry the difference on its own.
---
--- CR 903.12h removes the rule outright in a Brawl game -- "Brawl games do not
--- use the state-based action described in rule 704.6c" -- so the option is
--- tested before the tally rather than folded into the threshold: there is no
--- number of commander damage that loses a Brawl game, and a higher threshold
--- would be a different rule. The tally itself is still kept (CR 903.10a's
--- "over the course of the game" is not what 903.12h switches off), so a card
--- that reads it still can.
+-- CR 903.12h removes the rule outright in a Brawl game, so the option is tested
+-- before the tally. The tally itself is still kept, so a card that reads it
+-- still can.
 lethalDamage :: PlayerId.PlayerId -> GameState.GameState -> Bool
 lethalDamage pid gs
   | GameSettings.brawl (MatchScope.settings (GameState.match gs)) = False
@@ -624,34 +571,23 @@ returnable events gs =
         _ -> Nothing
    in Maybe.mapMaybe offer (ListUtils.nubOrd arrivals)
 
--- | CR 903.9b: "if a commander would be put into its owner's hand or library from
--- anywhere, its owner may put it into the command zone instead". This is the
--- CONDITION half -- the owner to ask, or Nothing when the rule has nothing to say
--- about this move -- and Parun.Engine.Event.CommandZone.offerCommandZone is the question.
+-- | CR 903.9b's CONDITION half -- the owner to ask, or Nothing when the rule
+-- has nothing to say about this move.
+-- Parun.Engine.Event.CommandZone.offerCommandZone is the question, and reads CR
+-- 903.9c's melded or merged commander.
 --
--- Asked of ZoneChange.departed, the id that still exists: the proposed event has
--- not moved anything yet, so `departed` and `object` are the same value there (see
--- Parun.Types.ZoneChange), and naming the departing one is what keeps this correct
--- if that ever stops being true. `returnable` above takes the opposite id for the
--- opposite reason -- rule 903.9a asks about an object that has ALREADY arrived.
+-- Asked of ZoneChange.departed, the id that still exists: the proposed event
+-- has not moved anything yet. `returnable` above takes the opposite id because
+-- rule 903.9a asks about an object that has ALREADY arrived.
 --
--- Both destinations, because rule 903.9b names both and a fix handling only the
--- hand would leave "put target creature on top of its owner's library" (Griptide)
--- unoffered. CR 400.3 is why no owner check on the destination is needed: an
--- object headed for any hand or library goes to its OWNER's, so every move this
--- admits is already the rule's.
+-- No owner check on the destination: an object headed for any hand or library
+-- goes to its OWNER's (CR 400.3).
 --
--- CR 903.9b's "may apply more than once to the same event", its named exception
--- to CR 614.5, needs nothing here: this is asked once per proposed zone change,
--- and CR 608.2f's batch reaches the funnel one member at a time, in its owners'
--- turn order (Event.inAskingOrder), so a spell returning two commanders in one
--- event puts the question to each owner.
--- data/scenarios/commander/cr-903-9b-the-offer-applies-once-per-commander-in-
--- the-same-event.json is the proof, over Evacuation.
---
--- CR 903.9c's melded or merged commander is the ANSWER's other shape rather than
--- a second question, and Parun.Engine.Event.CommandZone.offerCommandZone is where it is read.
--- Its place in CR 616.1e's ordering is Parun.Engine.Event.CommandZone.offerCommandZoneFirst's.
+-- CR 903.9b's exception to CR 614.5 needs nothing here: this is asked once per
+-- proposed zone change, and CR 608.2f's batch reaches the funnel one member at
+-- a time, in its owners' turn order (Event.inAskingOrder). Proved, over
+-- Evacuation, by
+-- data/scenarios/commander/cr-903-9b-the-offer-applies-once-per-commander-in-the-same-event.json.
 commandZoneOffer :: ZoneChange.ZoneChange -> GameState.GameState -> Maybe PlayerId.PlayerId
 commandZoneOffer zc gs
   | Foldable.notElem (ZoneChange.to zc) [Zone.Hand, Zone.Library] = Nothing
@@ -659,18 +595,13 @@ commandZoneOffer zc gs
   | otherwise = fmap Object.owner (Game.lookupObject (ZoneChange.departed zc) gs)
 
 -- | CR 903.8's counter, bumped as the cast is announced. Called by
--- Parun.Engine.Cast only when the spell left the COMMAND ZONE -- a commander cast
--- from a hand or a graveyard makes no later cast dearer, which is what rule
--- 903.8's "from the command zone" restricts.
+-- Parun.Engine.Cast only when the spell left the COMMAND ZONE.
 --
 -- Counted against THIS commander (CR 702.124d), which is why it takes an object
--- rather than the player alone. The object is the SPELL on the stack, CR 601.2a
--- having already moved the card there: rule 903.3's designation is the card's
--- identity, which Object.newIncarnation keeps across CR 400.7, so the spell
--- answers `commanderCardsOf` exactly as the card in the command zone did.
---
--- Does nothing when the object is not a commander, which its one caller has
--- already ruled out by the zone it was cast from.
+-- rather than the player alone. The object is the SPELL on the stack (CR
+-- 601.2a): the designation is the card's identity, which Object.newIncarnation
+-- keeps across CR 400.7, so the spell answers `commanderCardsOf` as the card in
+-- the command zone did.
 recordCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordCast pid oid gs =
   let count p (_, identity) = p {Player.commanderCasts = Map.insertWith (+) identity 1 (Player.commanderCasts p)}

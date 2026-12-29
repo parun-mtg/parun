@@ -546,15 +546,12 @@ addMany :: Printing.Printing -> Int -> PlayerId.PlayerId -> GameState.GameState 
 addMany mountain n pid gs =
   Foldable.foldl' (\g _ -> snd (S.addPermanent mountain pid g)) gs (replicate n ())
 
--- CR 400.7's per-incarnation state, all of it at once and every field set to
--- something Object.newIncarnation would erase, so a path that forgets to erase
--- one leaves a trace. The counterpart to `forgotten` below: dirty every card in
--- the pool, run the path, then assert nothing survived the move.
+-- CR 400.7's per-incarnation state, every field set to something
+-- Object.newIncarnation would erase, so a path that forgets to erase one leaves
+-- a trace. The counterpart to `forgotten` below.
 --
--- Deliberately hand-written rather than derived from Object.newIncarnation --
--- if this listed the same fields the implementation does, a field the
--- implementation missed would be missing here too and the assertion would pass
--- for the wrong reason.
+-- Deliberately hand-written rather than derived from Object.newIncarnation: a
+-- field the implementation missed would be missing here too.
 dirtied :: PlayerId.PlayerId -> Object.Object -> Object.Object
 dirtied pid object =
   object
@@ -596,13 +593,10 @@ dirtied pid object =
 
 -- CR 400.7: has this object no memory of a previous existence? Applying the
 -- forgetting again changes nothing exactly when the move already applied it in
--- full, so this stays honest as fields are added -- unlike a list of field
--- comparisons, which would have to be extended by hand alongside Object.
+-- full, so this stays honest as fields are added.
 --
--- ONE BLIND SPOT, since the predicate is Object.newIncarnation's own fixed
--- point: a field that function carries across is invisible here however dirty
--- `dirtied` above leaves it. Carrying one more field across in newIncarnation
--- therefore leaves this green.
+-- ONE BLIND SPOT: a field Object.newIncarnation carries across is invisible
+-- here however dirty `dirtied` above leaves it.
 forgotten :: Object.Object -> Bool
 forgotten object = Object.newIncarnation object == object
 
@@ -637,16 +631,12 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
     Spec.assertEqWith s "every rebuilt object is owned by alice or bob (ownership preserved)" (Foldable.all (\o -> Object.owner o == S.alice || Object.owner o == S.bob) (Map.elems (GameState.objects after))) True
 
   Spec.it s "CR 400.7: startGameFromCards puts each card into the library as a NEW object, with no per-incarnation state" $ do
-    -- Every one of alice's and bob's 8 owned cards carries the full set of
-    -- per-incarnation state -- a chosen colour, a chosen land type, a chosen
-    -- name, an attachment, an entry controller, damage, counters, a binding, a
-    -- face, an exile permission. startGameFromCards is a hand-written zone
-    -- move outside Event.changeZone, so it has to erase all of it (#653).
+    -- startGameFromCards is a hand-written zone move outside Event.changeZone,
+    -- so it has to erase all of an object's per-incarnation state (#653).
     --
-    -- Dirtying EVERY card rather than one is what makes this deterministic:
-    -- the rebuild shuffles and draws opening hands, so which cards stay in the
-    -- library is not knowable here. The drawn ones go through changeZone and
-    -- come out clean either way; the ones that stay are the ones under test.
+    -- EVERY card is dirtied: the rebuild shuffles and draws opening hands, so
+    -- which cards stay in the library, the ones under test, is not knowable
+    -- here. The drawn ones go through changeZone and come out clean either way.
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.bothPlayers
         g1 = addMany mountain 8 S.bob (addMany mountain 8 S.alice g0)
@@ -746,11 +736,8 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
     Spec.assertEqWith s "CR 728.3: bob loses, alice wins at the SBA check" (GameState.result afterSba) (Just (Result.Won S.alice))
 
   Spec.it s "CR 728.1/730.4 #147: a rebuild does not revive a player who had already left" $ do
-    -- CR 728.1: "All players in that game when it ended then start a new game
-    -- following the procedures set forth in rule 103" -- bob left BEFORE it
-    -- ended, so he is not one of them. CR 730.4 says the same for a subgame:
-    -- "All players not currently in the subgame are considered outside the
-    -- subgame."
+    -- CR 728.1: bob left BEFORE the game ended, so he is not one of "all
+    -- players in that game when it ended".
     --
     -- Alice's life is knocked down too, so "alice is back to 20" is a real
     -- assertion and not something Setup.emptyGame already produced.
@@ -815,11 +802,10 @@ poolToLibrary pid gs =
 townshipName :: CardName.CardName
 townshipName = CardName.MkCardName (Text.pack "Hanweir, the Writhing Township")
 
--- alice's Hanweir Battlements and Hanweir Garrison put onto `base` with the five
--- Mountains that pay for it, and the Battlements' printed melding ability
--- activated and resolved: the melded permanent's id, and the board it stands on.
--- The real activation rather than the Meld opcode, so what the case below hands
--- the funnel is a board the game can reach.
+-- alice's Hanweir Battlements and Hanweir Garrison put onto `base` with the
+-- five Mountains that pay for it, and the Battlements' melding ability
+-- activated and resolved: the melded permanent's id, and the board it stands
+-- on.
 --
 -- Duplicated from Parun.MeldSpec's `meldedThrough` rather than hoisted into
 -- Parun.Support, which rebuilds every spec in the tree.
@@ -843,14 +829,10 @@ meldedBoard base battlements garrison mountain =
            in (Maybe.listToMaybe township, after)
         _ -> (Nothing, board)
 
--- CR 605.3a's mana window offers Hanweir Battlements itself, and its "{T}: Add
--- {C}" taps the very permanent whose {T} the melding ability being paid still
--- needs; a payer who takes it can no longer pay that {T} (CR 107.5) and loses the
--- activation, which data/scenarios/cost's "CR 107.5 tapping the source for mana loses
--- its own {T}" pins. So this board answers with the first offer that is NOT that
--- permanent, named by identity rather than by index, and with nothing at all when
--- it is the only offer -- which fails the payment loudly rather than repairing it.
--- Every other prompt is left to the identity answerer.
+-- CR 605.3a's mana window offers Hanweir Battlements itself, and tapping it for
+-- mana loses the activation whose {T} still needs it (CR 107.5). So this
+-- answers with the first offer that is NOT that permanent, and with nothing at
+-- all when it is the only offer, which fails the payment loudly.
 --
 -- Duplicated from Parun.MeldSpec's `sparing` rather than hoisted into
 -- Parun.Support, which rebuilds every spec in the tree.
@@ -899,14 +881,10 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "the subgame is a fresh game at turn 1" (TurnRegisters.turnNumber (GameState.turn sub)) 1
 
   Spec.it s "CR 730.5: funnelBack returns every owned subgame card to its owner's library, ids do not collide" $ do
-    -- Parent: alice and bob each own 3 cards on the battlefield plus 2 in their
-    -- library (so the parent has non-library objects that must SURVIVE, and
-    -- library objects that get REPLACED). finalSub is a GENUINELY PLAYED
-    -- subgame -- Setup.startGameFromCards runs on sub0, shuffling each
-    -- player's 2-card library and drawing an opening hand (CR 103.5) -- so
-    -- Event.drawCard's changeZone mints fresh object ids above the parent's
-    -- supply for every card actually drawn (CR 400.7), the way a real
-    -- subgame would.
+    -- Parent: alice and bob each own 3 cards on the battlefield (which must
+    -- SURVIVE) plus 2 in their library (which get REPLACED). finalSub is a
+    -- GENUINELY PLAYED subgame, so Event.drawCard's changeZone mints fresh
+    -- object ids above the parent's supply for every card drawn (CR 400.7).
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.bothPlayers
         g1 = poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain 5 S.bob (addMany mountain 5 S.alice g0)))
@@ -962,15 +940,11 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "no returned object collides with either game's ids" (Map.size (GameState.objects after)) (Foldable.length hers)
     Spec.assertEqWith s "the split minted its ids above the merged supply" (Bookkeeping.nextObjectId (GameState.bookkeeping after) > Bookkeeping.nextObjectId (GameState.bookkeeping finalSub)) True
 
-  -- The gate's whole reason to exist (Parun.Engine.Departure's continuesAfterDeparture
-  -- doc comment): a two-player subgame's departure is caught by CR 104.2a
-  -- before it can be observed, but a subgame seated with three or more still-
-  -- playing parent players is itself CR 800.1 multiplayer, so a departure
-  -- INSIDE it is real and CR 800.4a's object removal reaches the departing
-  -- player's subgame objects outright. CR 730.5 still requires every card they
-  -- owned coming back to their MAIN-game library regardless -- CR 730.4's
-  -- second sentence keeps the two games separate populations, and nothing in
-  -- the CR removes a card from a player's deck for losing a subgame.
+  -- A subgame seated with three or more still-playing parent players is itself
+  -- CR 800.1 multiplayer, so a departure INSIDE it reaches the departing
+  -- player's subgame objects (CR 800.4a), where a two-player subgame just ends
+  -- (CR 104.2a). CR 730.5 still returns every card they owned to their
+  -- MAIN-game library.
   Spec.it s "CR 730.5/800.4a a player who departs inside a MULTIPLAYER subgame still gets their library back" $ do
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.threePlayers
@@ -988,14 +962,11 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
   Spec.it s "CR 400.7: funnelBack returns each card to the library as a NEW object, with no per-incarnation state" $ do
     -- The subgame teardown is the other hand-written zone move outside
     -- Event.changeZone, and it puts cards into a library from TWO pools: the
-    -- finished subgame's objects, and -- for a player who departed inside the
-    -- subgame, so has no objects left there -- the parent's own library
-    -- objects. Both are dirtied here, so both funnels are under test (#653).
+    -- finished subgame's objects and, for a player who departed inside the
+    -- subgame, the parent's own library objects. Both are dirtied here (#653).
     --
-    -- Dirtying the subgame AFTER it is played is what makes the first pool
-    -- meaningful: startGameFromCards and the opening draws would otherwise
-    -- hand funnelBack an already-clean pool and the assertion would pass
-    -- without funnelBack doing anything.
+    -- The subgame is dirtied AFTER it is played: startGameFromCards and the
+    -- opening draws would otherwise hand funnelBack an already-clean pool.
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.threePlayers
         g1 = poolToLibrary S.carol (poolToLibrary S.bob (poolToLibrary S.alice (addMany mountain 3 S.carol (addMany mountain 3 S.bob (addMany mountain 3 S.alice g0)))))
@@ -1016,16 +987,12 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "every returned card forgot its previous existence" (Foldable.all (\x -> forgotten x {Object.exposed = False}) everyone) True
     Spec.assertEqWith s "CR 701.24a and none keeps through the shuffle an id the subgame used" (Foldable.all Object.exposed everyone) True
 
-  -- The narrower door: continuesAfterDeparture reads `finalSub`'s seating
-  -- at the END of the subgame, but objectsLeaveWith's own gate fired at
-  -- DEPARTURE time -- and a restart resolving INSIDE the subgame AFTER the
-  -- departure (Setup.restartGame, reachable via Effect.RestartGame /
-  -- Resolve.hs from a still-running subgame) rewrites seating to
-  -- Game.stillPlayingInOrder, which DROPS the departed seat. So by the
-  -- time funnelBack reads `finalSub`, its seating is back down to two and
-  -- continuesAfterDeparture would read False even though bob's objects were
-  -- genuinely destroyed earlier. funnelBack's guard must not depend on
-  -- `finalSub`'s seating at all for this reason.
+  -- continuesAfterDeparture reads `finalSub`'s seating at the END of the
+  -- subgame, but objectsLeaveWith's own gate fired at DEPARTURE time, and a
+  -- restart resolving INSIDE the subgame after the departure
+  -- (Setup.restartGame) rewrites seating to Game.stillPlayingInOrder, which
+  -- DROPS the departed seat. So funnelBack's guard must not depend on
+  -- `finalSub`'s seating.
   Spec.it s "CR 730.5/800.4a a restart INSIDE the subgame, after the departure, does not un-recover the departed player's library" $ do
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.threePlayers
@@ -1055,20 +1022,17 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "the control: both crossed" (Foldable.toList (GameState.broughtIn crossedSub)) [heldId, fieldId]
     Spec.assertEqWith s "CR 400.2: bob witnesses only the permanent's departure" (seenBy S.bob) (Set.singleton fieldId)
 
-  -- CR 702.26b: "except for rules and effects that specifically mention
-  -- phased-out permanents, a phased-out permanent is treated as though it does
-  -- not exist", with no limit to one game. CR 730.4 mentions none, so a
-  -- phased-out main-game permanent is not outside the subgame at all.
+  -- CR 702.26b: a phased-out main-game permanent is treated as though it does
+  -- not exist, so it is not outside the subgame at all (CR 730.4).
   --
   -- The paired negative for data/scenarios/setup's phased-in Thragtusk
-  -- scenario: the same board, the same seats, the same wish, and the one difference is that the Thragtusk is phased out.
-  -- Carol's control is asserted on the phased-out board too, so rule 702.26b's
-  -- "does not exist" cannot quietly hand the creature back to alice and answer
-  -- for a different reason.
+  -- scenario. Carol's control is asserted on the phased-out board too, so rule
+  -- 702.26b cannot quietly hand the creature back to alice and answer for a
+  -- different reason.
   --
-  -- Built with Parun.Engine.Phasing.phaseOut for Parun.DepartureSpec's reason: no
-  -- printing in the pool has both phasing and a leaves-the-battlefield ability.
-  -- Kept in Haskell: a scenario board has no way to place a phased-out permanent.
+  -- Built with Parun.Engine.Phasing.phaseOut: no printing in the pool has both
+  -- phasing and a leaves-the-battlefield ability, and a scenario board has no
+  -- way to place a phased-out permanent.
   Spec.it s "CR 702.26b a subgame is not offered a phased-out main-game permanent" $ do
     thragtusk <- S.printingOf s registry "Thragtusk"
     let (tusk, g1) = S.addPermanent thragtusk S.alice S.threePlayerGame

@@ -4,18 +4,12 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Mana and Parun.Engine.Production: pools, production and
--- castability -- plus the CR 601.2g mana window, in Parun.Engine.Cost (payMana,
--- chooseSource, tapForMana) because CR 602.2b makes activating a mana ability a
--- cost payment. The window is tested here rather than in CostSpec: the subsystem
--- is mana, and CostSpec covers what a cost IS. CR 605.3a's OTHER window -- a mana
--- ability activated with priority and no payment in flight -- is here too, and
--- is reached through Parun.Engine.Action and Parun.Engine.Engine.
+-- castability, plus the CR 601.2g mana window in Parun.Engine.Cost and CR
+-- 605.3a's OTHER window, a mana ability activated with priority and no payment
+-- in flight.
 --
--- CR 118.13's announcement lives
--- here too (Mana.announce), so the cases that reach it through
--- Cast.castSpell, Activate.activateAbility and Resolve.payGatePaidBy are in this
--- spec rather than in CastSpec, ActivateSpec or ResolveSpec -- the module under
--- test is this one, and the three entry points are how the rule is reached.
+-- CR 118.13's announcement lives here too (Mana.announce), reached through
+-- Cast.castSpell, Activate.activateAbility and Resolve.payGatePaidBy.
 module Parun.ManaSpec where
 
 import qualified Control.Monad as Monad
@@ -282,10 +276,9 @@ manaSpec s registry = Spec.describe s "Mana" $ do
             }
      in Spec.assertBool s (not (ManaAbility.isManaAbility ab)) "no mana produced -> not mana"
 
-  -- The other half of the invariant: WHEN the window asks, counted directly --
-  -- without which an implementation that never asks would still pass the test
-  -- above's first half. Nothing is elided any more, so a lone Forest is asked
-  -- about too: CR 118.3c makes declining an answer on every board (#218).
+  -- The other half of the invariant: WHEN the window asks, counted directly. A
+  -- lone Forest is asked about too: CR 118.3c makes declining an answer on
+  -- every board.
   --
   -- The two counters separate CR 118.3c's question from CR 601.2g's. One Forest
   -- pays {G} and then no source is left, so the second window has nothing to
@@ -323,23 +316,17 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     Spec.assertBool s (not paid) "the cost goes unpaid"
     Spec.assertEqWith s "and no Forest was tapped in its name" (S.tappedCount S.alice after) 0
 
-  -- Paying {0}{G}{U} against three Islands and six Forests was observed to tap
-  -- FOUR lands where two suffice, see #1610. The payer is not over-tapping. CR
-  -- 601.2g's window asks on every pass and taps exactly what the answer names,
-  -- which is the first assertion: name the LAST Island and the LAST Forest --
-  -- the two a head-taking payer would never reach -- and those two are the only
-  -- lands tapped.
+  -- The first assertion: the window asks on every pass and taps exactly what
+  -- the answer names. It names the LAST Island and the LAST Forest, the two a
+  -- head-taking payer would never reach.
   --
-  -- The four are the ANSWERER's, which is the second assertion: the tapped set
-  -- equals the set of ids it named, one per pass. Replay.defaultAnswer takes the
-  -- head because a Prompt.ChooseManaSource carries object ids, a Decider and
-  -- the cost but no board, so a state-free fallback cannot tell an Island from
-  -- a Forest, nor which colour the cost still wants. Three Islands
-  -- named ahead of a Forest is a legal, wasteful line of play, and choosing it
-  -- for a caller with no player attached is what that function is for.
+  -- The second: the tapped set equals the set of ids the answerer named.
+  -- Replay.defaultAnswer takes the head, so it wastefully taps FOUR lands where
+  -- two suffice (see #1610); a Prompt.ChooseManaSource carries no board, so it
+  -- cannot tell an Island from a Forest.
   --
-  -- WHICH lands, never how many: a count cannot tell a payer that spent a source
-  -- nobody named from one that did not.
+  -- WHICH lands, never how many: a count cannot tell a payer that spent a
+  -- source nobody named from one that did not.
   Spec.it s "CR 601.2g paying {0}{G}{U} off nine lands taps exactly the ones the answer named" $ do
     forest <- S.printingOf s registry "Forest"
     island <- S.printingOf s registry "Island"
@@ -389,16 +376,13 @@ manaSpec s registry = Spec.describe s "Mana" $ do
     Spec.assertBool s (not (Foldable.null (manaUnitsOf (Game.poolOf S.alice after)))) "alice received a mana unit"
     Spec.assertBool s (Foldable.null (manaUnitsOf (Game.poolOf S.bob after))) "bob received none"
 
--- Answers Prompt.ChooseManaYield with the ONE-UNIT yield of `wanted` whenever it
--- is on offer, and defers everything else to S.identityAnswer. The
--- ChooseManaYield sibling of prefersSource: a pair of tests differing only in
--- this colour proves the ANSWER decides what is produced, rather than the order
--- Mana.manaYieldsOf happens to return.
+-- Answers Prompt.ChooseManaYield with the ONE-UNIT yield of `wanted` whenever
+-- it is on offer, and defers everything else to S.identityAnswer. A pair of
+-- tests differing only in this colour proves the ANSWER decides what is
+-- produced.
 --
--- One unit, because a source whose yield is longer offers it whole (Sol Ring).
--- Overgrown Zealot's second ability both chooses a colour and adds twice, so this
--- answerer does not reach it; Parun.ManaSourceSpec's zealotPaying hands
--- optionOfTypes the pair instead.
+-- One unit, because a source whose yield is longer offers it whole;
+-- Parun.ManaSourceSpec's zealotPaying hands optionOfTypes a pair instead.
 prefersColor :: Color.Color -> Prompt.Prompt r -> r
 prefersColor wanted p = case p of
   Prompt.ChooseManaYield _ _ _ candidates -> optionOfTypes [ManaType.Colored wanted] candidates
@@ -467,14 +451,10 @@ anyColorSpec s registry = Spec.describe s "Mana of any color" $ do
 
 -- Alice controls one Forest and each printing in `alices`; bob controls one
 -- Forest of his own. Both Forests are tapped for mana, so each player's pool
--- holds one unspent {G} and NOTHING has been spent -- the CR 106.4 "unspent
--- mana" the step end would take away.
+-- holds one unspent {G} (CR 106.4). Both seats float because a You-scoped
+-- Upwelling keeps only alice's.
 --
--- Both seats float, because the symmetry is the assertion: Upwelling's scope is
--- CR 613.11 AnyPlayer, and a You-scoped implementation keeps only alice's.
---
--- Returns the ids of the `alices` printings, in the order given, so a caller can
--- destroy one without hunting the battlefield for it by name.
+-- Returns the ids of the `alices` printings, in the order given.
 floatedPools :: [Printing.Printing] -> Printing.Printing -> ([ObjectId.ObjectId], GameState.GameState)
 floatedPools alices forest =
   let addOne (ids, gs) printing =
@@ -505,29 +485,14 @@ upwellingSpec s registry = Spec.describe s "Upwelling" $ do
     Spec.assertEqWith s "alice lost it" (poolSize S.alice ended) 0
     Spec.assertEqWith s "bob lost it" (poolSize S.bob ended) 0
 
--- CR 605.3a's two windows, gated by the "activate only ..." rider CR 602.5 makes
--- a prohibition. Synthetic Ember Spring is the producer -- "{T}: Add {R}.
--- Activate only during your upkeep", CR 500.1's window under CR 102.1's scope --
--- and CR 605.1's own sentence is why a rider leaves it a mana ability: an
--- ability is one "regardless of ... what timing restrictions ... they may have".
+-- CR 605.3a's two windows, gated by the "activate only ..." rider of CR 602.5,
+-- which leaves the ability a mana ability (CR 605.1). Synthetic Ember Spring:
+-- "{T}: Add {R}. Activate only during your upkeep".
 --
--- SYNTHETIC because no printing reaches CR 500.1's window on the mana path:
--- Scryfall `o:"Activate only" o:"Add {"`, 2026-08-21, answers Grinning Ignus,
--- whose window is CR 307.5's sorcery speed, Lavinia, Foil to Conspiracy, whose
--- is CR 102.1's turn axis alone, and riders naming no window at all. Those are
--- data/scenarios/mana's.
+-- SYNTHETIC because no printing reaches CR 500.1's window on the mana path.
 --
--- The two cases below are the SAME board at two moments, and the phase is the
--- one thing that differs. That is what makes the pair a proof about the rider
--- rather than about the fixture -- and the phase, unlike CR 307.5's sorcery
--- window, cannot change under a caster's feet between the offer and the payment
--- (CR 500.12). SorcerySpeed is the arm that CAN, since CR 601.2a's and CR
--- 602.2a's move puts an object on the stack between the two; the gates ask
--- Parun.Engine.ActivationRestriction.needsEmptyStack about that arm rather than
--- reading the stack of the wrong moment, and the scenarios
--- mana/cr-106-4-the-ignus-s-own-yield-is-no-supply-for-the-r-its-activation-eats and
--- mana/cr-602-2a-nor-is-an-activation-the-ability-going-on-the-stack-before-cr-602-2b-pays-for-it
--- are where both roads are proved.
+-- The two cases below are the SAME board at two moments, differing only in the
+-- phase.
 riderWindowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 riderWindowSpec s registry = Spec.describe s "CR 605.3a a printed rider gates both windows" $ do
   -- CR 605.3a's other window: the same rider asked while a payment is in flight,
@@ -572,22 +537,15 @@ springBoard spring bolt =
         oid
       )
 
--- CR 602.5's board condition on the MANA path, which nothing in `data/cards/`
--- reached before Nimbus Maze: "{T}: Add {W}. Activate only if you control an
--- Island", beside an unridden "{T}: Add {C}" and a second ridden route on the
--- same land. Barbarian Ring carries the arm on an ability CR 605.1a makes no
--- mana ability, so ActivationRestriction.OnlyIf was asked at CR 605.3a's two
--- windows by no card at all.
+-- CR 602.5's board condition on the MANA path. Nimbus Maze: "{T}: Add {W}.
+-- Activate only if you control an Island", beside an unridden "{T}: Add {C}".
 --
--- TWO BOARDS one SUBTYPE apart -- an Island against a Swamp, alice's and TAPPED
--- on both, so the Maze is the only untapped source either board has and the
--- refusal is the rider's rather than the supply's. A tapped land still answers
--- CR 602.5's condition, which asks what she CONTROLS. Luminesce's printed cost
--- is exactly {W}, so the Maze's own {C} route -- live on both boards -- pays
+-- TWO BOARDS one SUBTYPE apart, an Island against a Swamp, TAPPED on both, so
+-- the Maze is the only untapped source and the refusal is the rider's.
+-- Luminesce's printed cost is exactly {W}, so the Maze's own {C} route pays
 -- nothing here.
 --
--- NEITHER condition is one CR 601.2a's move can change: a card leaving a hand
--- for the stack changes no permanent alice controls. data/scenarios/mana holds
+-- CR 601.2a's move cannot change either condition; data/scenarios/mana holds
 -- the board where it does.
 nimbusMazeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 nimbusMazeSpec s registry = Spec.describe s "Nimbus Maze" $ do
@@ -669,28 +627,12 @@ tapEverything p = case p of
   _ -> S.identityAnswer p
 
 -- CR 118.3 on a source offering SEVERAL yields, one of which adds more than one
--- mana. Ashaya, Soul of the Wild ("Each nontoken creature you control is a Forest
--- land in addition to its other types") turns a Palladium Myr ({3} Artifact
--- Creature -- Myr, "{T}: Add {C}{C}") into exactly that: CR 305.6 gives the
--- Forest an intrinsic "{T}: Add {G}", so one permanent offers {G} OR {C}{C}, and
--- nothing else.
+-- mana. Ashaya, Soul of the Wild makes a Palladium Myr a Forest, so one
+-- permanent offers {G} OR {C}{C} (CR 305.6), and nothing else.
 --
--- The pool's first such source, and the falsifier for the supply model that
--- TRANSPOSED a source's yields (#450): position by position that reads the first
--- mana as green-or-colorless and the second as colorless, so one Myr looked able
--- to make {G} AND a second mana -- a mix no single activation of it produces.
--- Both of the model's over-counts are here at once, because a Palladium Myr is
--- credited with the LONGER yield's two mana while keeping the SHORTER yield's
--- green.
---
--- CR 107.5 is why one yield per source is the exact reading: both of the Myr's
--- mana abilities include {T} in their activation cost, and "a permanent that's
--- already tapped can't be tapped again to pay the cost", so an untapped source
--- is tapped for mana at most once and adds what exactly one activation adds.
--- CR 105.4: "two mana of different colors" yields each pair of two colors
--- once, and no pair repeats a colour, so ten yields where any combination
--- would give fifteen. data/scenarios/mana/firemind-vessel-adds-two-mana-of-different-colors.json
--- takes one of them at the table.
+-- A supply model that reads the yields position by position would credit one
+-- Myr with {G} AND a second mana (#450). One yield per source is exact because
+-- both mana abilities include {T} (CR 107.5).
 firemindVesselSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 firemindVesselSpec s registry =
   Spec.describe s "Firemind Vessel" . Spec.it s "CR 105.4 Firemind Vessel yields the ten pairs of different colors" $ do
@@ -729,33 +671,18 @@ palladiumMyrSpec s registry = Spec.describe s "Palladium Myr" $ do
       (Mana.manaYieldsOf myrId gs)
       [Mana.Type.MkMana [green], Mana.Type.MkMana [colorless, colorless]]
 
--- CR 700.2's SELECTION on a mana ability. Synthetic Prismatic Wellspring
--- (Land, "{T}: Choose two -- * Add {R}. * Add {G}. * Add {W}.") is the pool's
--- first mana ability whose selection is not "choose exactly one", and it is
--- what separates "which mode" from "which COMBINATION of modes" (#449). A
--- choose-two ability read one mode at a time under-counts its supply by half,
--- so a cost it can afford is refused.
+-- CR 700.2's SELECTION on a mana ability. Synthetic Prismatic Wellspring (Land,
+-- "{T}: Choose two -- Add {R}; Add {G}; Add {W}.") separates "which mode" from
+-- "which COMBINATION of modes" (#449): read one mode at a time, its supply is
+-- under-counted by half.
 --
--- SYNTHETIC, and legitimate on the rules: CR 700.2 makes an object modal by a
--- bulleted list plus an instruction to choose a NUMBER of those options, CR
--- 700.2a names activated abilities explicitly, CR 700.2d covers a selection of
--- more than one mode, and CR 605.1a admits any activated ability that doesn't
--- target, isn't a loyalty ability, and could add mana. Nothing there bounds a
--- mana ability's selection to one. Every component is printed separately -- a
--- modal activated ability (Bow of Nylea), "Choose two --" (Kozilek's Command),
--- a mana-adding mode inside a modal ability (Jeska's Will) -- and only the
--- composite is missing. A Scryfall search across paper, Arena, MTGO, playtest
--- and un-set printings finds no modal mana ability at all: a bulleted mode
--- beginning "Add" matches five cards, every one a spell or a non-mana triggered
--- ability, and a "{T}: Choose one/two/three" activated ability matches nine,
--- none of which adds mana.
+-- SYNTHETIC because no printing is a modal mana ability, which CR 700.2a,
+-- 700.2d and 605.1a permit.
 wellspringSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wellspringSpec s registry = Spec.describe s "SyntheticPrismaticWellspring" $ do
-  -- THE case, and it is taken with the pool EMPTY and the ability unactivated,
-  -- which is what makes it about the supply model rather than about the pool:
-  -- CR 118.3 counts an untapped source as the mana it could make, and one
-  -- activation of this one makes TWO. Activating first and asking afterwards
-  -- would pass either way, since by then the mana is really in the pool.
+  -- The pool is EMPTY and the ability unactivated, so this is about the supply
+  -- model rather than the pool: CR 118.3 counts an untapped source as the mana
+  -- it could make. Activating first would pass either way.
   --
   -- {3} is the falsifier for a model that simply credited a modal source with
   -- all of its modes: three modes, but the selection demands two.
@@ -833,14 +760,12 @@ circledSpec s registry = Spec.describe s "Mana of the circled colors (CR 207.5)"
 manaConfluenceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaConfluenceSpec s registry = Spec.describe s "Mana Confluence" $ do
   -- Two of ONE permanent's mana abilities adding the SAME mana for different
-  -- costs, which the pool reaches by putting Urborg beside Mana Confluence: the
-  -- land is a Swamp, so CR 305.6's intrinsic "{T}: Add {B}" sits beside the
-  -- printed "{T}, Pay 1 life: Add {B}". The yield cannot tell those two apart,
-  -- and an engine that offers the yield alone answers "which cost" itself (#1117).
+  -- costs: Urborg makes the Confluence a Swamp, so CR 305.6's intrinsic "{T}:
+  -- Add {B}" sits beside the printed "{T}, Pay 1 life: Add {B}". An engine
+  -- offering the yield alone answers "which cost" itself (#1117).
   --
-  -- Asked at the PROMPT and answered at the board, since neither is the whole
-  -- fact: the payload is where the two candidates are visible, and the life total
-  -- is what proves the answer decides which of them is paid for.
+  -- Asked at the PROMPT, where the two candidates are visible, and answered at
+  -- the board, where the life total proves which was paid for.
   Spec.it s "CR 305.6/602.2b an Urborg'd Mana Confluence's black is free or costs a life" $ do
     manaConfluence <- S.printingOf s registry "Mana Confluence"
     urborg <- S.printingOf s registry "Urborg, Tomb of Yawgmoth"
@@ -1062,20 +987,14 @@ sacrificing victim p = case p of
   Prompt.ChooseSacrifices _ _ _ candidates _ _ -> Set.filter (== victim) (Set.fromList candidates)
   _ -> S.identityAnswer p
 
--- CR 118.3's "fully" over untapped-ness -- the resource CR 601.2f's "tapping
--- permanents" spends, and neither an object leaving a zone nor life nor a
--- counter. Heritage Druid ({G} Creature -- Elf Druid, Oracle text checked
--- against Scryfall: "Tap three untapped Elves you control: Add {G}{G}{G}.") is
--- the pool's first repeatable mana ability whose cost taps OTHER permanents: no
--- {T} on the Druid for CR 107.5 to bar a second activation, so nine untapped
--- Elves are three activations and nine mana. `uncountedCeiling` capped the
--- component at 1, so nine Elves supplied three mana and a cast two further
--- activations could have paid for was never offered; see #2173.
+-- CR 118.3 over untapped-ness. Heritage Druid ("Tap three untapped Elves you
+-- control: Add {G}{G}{G}.") has no {T} for CR 107.5 to bar a second activation,
+-- so nine untapped Elves are three activations and nine mana (see #2173).
 --
--- Glistener Elf is the fuel throughout and makes no mana, so every mana on these
--- boards comes through the Druid and no count below can be met any other way.
--- The Druid is itself an untapped Elf, so it is one of the nine and may be one
--- of the three its own cost taps.
+-- Glistener Elf is the fuel throughout and makes no mana, so every mana on
+-- these boards comes through the Druid and no count below can be met any other
+-- way. The Druid is itself an untapped Elf, so it is one of the nine and may be
+-- one of the three its own cost taps.
 heritageDruidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 heritageDruidSpec s registry = Spec.describe s "Heritage Druid" $ do
   -- ONE board for both halves, so what separates {9} from {10} is only how many
@@ -1102,16 +1021,13 @@ heritageDruidBoard s registry elves = do
   elf <- S.printingOf s registry "Glistener Elf"
   pure (alicePermanents (druid : replicate (elves - 1) elf))
 
--- CR 118.3's "fully" over CR 107.14's energy, the resource a player holds rather
--- than a permanent. Synthetic Dynamo Conduit ({2} Artifact, "Pay {E}: Add one
--- mana of any color.") is the pool's first mana ability whose cost spends energy
--- and nothing CR 107.5 bars repeating: Scryfall `o:"{E}" o:/: add/`, 2026-09-30,
--- every "Pay {E}: Add" printing also charges {T}. Three energy is three
--- activations and three mana, and two Conduits share the three rather than each
--- taking them.
+-- CR 118.3 over CR 107.14's energy. Synthetic Dynamo Conduit ("Pay {E}: Add one
+-- mana of any color.") is synthetic because every "Pay {E}: Add" printing also
+-- charges {T}. Three energy is three activations and three mana, and two
+-- Conduits share the three rather than each taking them.
 --
--- Nothing else on these boards makes mana, so every count below comes through
--- a Conduit.
+-- Nothing else on these boards makes mana, so every count below comes through a
+-- Conduit.
 dynamoConduitSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dynamoConduitSpec s registry = Spec.describe s "Synthetic Dynamo Conduit" $ do
   Spec.it s "CR 107.14 three energy supply three mana" $ do
@@ -1150,18 +1066,16 @@ dynamoConduitBoard s registry conduits energy = do
   conduit <- S.printingOf s registry "Synthetic Dynamo Conduit"
   pure (S.addPlayerCounter PlayerCounterKind.Energy energy S.alice (alicePermanents (replicate conduits conduit)))
 
--- CR 118.3's "fully" over CR 701.68a's blight, which spends nothing that runs
--- out: the creature blighted stays on the battlefield through CR 601.2g's mana
--- window, since CR 704.3 checks no state-based action there, and is blighted
--- again. Synthetic Withering Font ({2} Artifact, "Blight 1, Pay 1 life: Add
--- {C}.") is the pool's first mana ability whose cost blights and that nothing
--- caps at one activation: MTGJSON 2026-08-23 and Scryfall
--- `o:/blight [0-9X][^.]*: add/ include:extras`, 2026-09-30, no printing. The
--- life is the bound, so the boards differ in life alone.
+-- CR 118.3 over CR 701.68a's blight: the creature blighted stays on the
+-- battlefield through CR 601.2g's mana window, since CR 704.3 checks no
+-- state-based action there, and is blighted again. Synthetic Withering Font
+-- ("Blight 1, Pay 1 life: Add {C}."): no printing has a mana ability whose cost
+-- blights and that nothing caps at one activation. The life is the bound, so
+-- the boards differ in life alone.
 --
--- The gameplay-level proof (design.md section 4). Crucible of Worlds is {3},
--- all generic, and targets nothing, so the cast turns on the Font being
--- activated three times, blighting the one Goblin Piker (2/1) each time.
+-- The gameplay-level proof. Crucible of Worlds is {3}, all generic, so the cast
+-- turns on the Font being activated three times, blighting the one Goblin Piker
+-- (2/1) each time.
 witheringFontSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 witheringFontSpec s registry =
   Spec.describe s "Synthetic Withering Font"
@@ -1233,14 +1147,12 @@ musterDynamoBoard s registry fuel = do
   creatures <- traverse (\(name, n) -> fmap (replicate n) (S.printingOf s registry name)) fuel
   pure (alicePermanents (dynamo : Foldable.concat creatures))
 
--- The half #1128 gave up: WHICH mana each of a repeatable source's activations
--- makes. Phyrexian Altar ({3} Artifact, "Sacrifice a creature: Add one mana of
--- any color") is the pool's first mana ability that is both repeatable and offers
--- a choice, so two creatures buy two mana of any two colours -- where one option
--- per yield offered "n of one colour" and read {R}{G} as unpayable (#1131).
+-- WHICH mana each of a repeatable source's activations makes. Phyrexian Altar
+-- ("Sacrifice a creature: Add one mana of any color") turns two creatures into
+-- two mana of any two colours, so {R}{G} is payable (#1131).
 --
--- Goblin Piker is the victim throughout and makes no mana, so every mana on these
--- boards comes through the Altar.
+-- Goblin Piker is the victim throughout and makes no mana, so every mana on
+-- these boards comes through the Altar.
 phyrexianAltarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianAltarSpec s registry = Spec.describe s "Phyrexian Altar" $ do
   -- ONE board for all three, so what separates {R}{R} from {R}{G} is only whether
@@ -1274,27 +1186,23 @@ paysColors colors =
   Mana.canPay Cost.manaActivations S.alice (ManaCost.MkManaCost (fmap (ManaSymbol.OfType . ManaType.Colored) colors))
 
 -- CR 601.2g before CR 601.2h, on a mana ability whose activation cost holds
--- MANA: Transmogrant Altar, "{B}, {T}, Sacrifice a creature: Add
--- {C}{C}{C}" ({3} Artifact). CR 602.2b routes an activation cost through rule
--- 601.2b-i, so the mana window opens BEFORE the cost is paid, and the creature
--- the cost eats is still there to be tapped for mana first.
+-- MANA: Transmogrant Altar, "{B}, {T}, Sacrifice a creature: Add {C}{C}{C}".
+-- The mana window opens BEFORE the cost is paid, so the creature the cost eats
+-- can be tapped for mana first.
 --
--- The board is what makes the two orders differ, and it is built to leave no
--- other way through: Birds of Paradise is at once the only source of the {B} and
--- the only legal sacrifice, and alice controls no land. A Swamp, a second Birds
--- or a second creature would let BOTH orders succeed and prove nothing.
+-- Birds of Paradise is at once the only source of the {B} and the only legal
+-- sacrifice. A Swamp, a second Birds or a second creature would let BOTH orders
+-- succeed and prove nothing.
 transmograntAltarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 transmograntAltarSpec s registry = Spec.describe s "Transmogrant Altar" $ do
   -- CR 605.3a's in-payment window: a mana ability whose OWN cost holds mana may
-  -- be activated inside it. Chromatic Star ("{1}, {T}, Sacrifice this artifact:
-  -- Add one mana of any color") is that ability, the Plains pays its {1}, and the
-  -- colour it mints is the Altar's {B}. The pool half is the scenario
-  -- `data/scenarios/mana/cr-605-3a-a-mana-ability-whose-cost-holds-mana-may-be-activated-inside-the-windo.json`;
+  -- be activated inside it, here Chromatic Star ("{1}, {T}, Sacrifice this
+  -- artifact: Add one mana of any color"). The pool half is the scenario
+  -- data/scenarios/mana/cr-605-3a-a-mana-ability-whose-cost-holds-mana-may-be-activated-inside-the-windo.json;
   -- what stays here is the window's candidate list, which no check kind reads.
   --
-  -- CR 605.3c is what bounds it: the Altar's mana ability is mid-activation, so
-  -- its own window and every window nested inside it are closed to that ability
-  -- -- and it is the Altar's only one, so to the Altar.
+  -- CR 605.3c: the Altar's mana ability is mid-activation, so its own window
+  -- and every window nested inside it are closed to it.
   Spec.it s "CR 605.3a the Altar's window offers the Star, and the Star's own window then offers the Plains" $ do
     altar <- S.printingOf s registry "Transmogrant Altar"
     star <- S.printingOf s registry "Chromatic Star"
@@ -1666,15 +1574,12 @@ recordingManaSources p = case p of
     pure (Replay.defaultAnswer p)
   _ -> pure (S.identityAnswer p)
 
--- CR 106.12a's "is tapped for mana" and CR 605.4a's off-stack resolution, on the
--- cheapest printing that needs both: Wild Growth, "{G} Enchantment -- Aura /
--- Enchant land / Whenever enchanted land is tapped for mana, its controller adds
--- an additional {G}".
+-- CR 106.12a's "is tapped for mana" and CR 605.4a's off-stack resolution, on
+-- Wild Growth.
 --
--- The Aura is ALICE's and the land is BOB's, which is the board CR 605.1b's
--- recipient clause needs: "its controller" is the land's controller, and CR
--- 109.5's "you" would answer the Aura's. On one seat the two readings agree and
--- the test would prove nothing.
+-- The Aura is ALICE's and the land is BOB's: "its controller" is the land's
+-- controller, not CR 109.5's "you". On one seat the two readings agree and the
+-- test would prove nothing.
 wildGrowthSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wildGrowthSpec s registry = Spec.describe s "Wild Growth" $ do
   Spec.it s "CR 106.12a tapping the enchanted land adds the Aura's mana to the LAND's controller" $ do
@@ -1745,25 +1650,18 @@ unitOf manaType =
       ManaUnit.undecided = False
     }
 
--- CR 605.1b's FIRST alternative, the trigger source the four groups above leave
--- untouched: Tyvar the Bellicose ({2}{B}{G} Legendary Creature -- Elf Warrior,
--- 5/4), whose second ability grants each creature you control "Whenever a mana
--- ability of this creature resolves, put a number of +1/+1 counters on it equal
--- to the amount of mana this creature produced. This ability triggers only once
--- each turn."
+-- CR 605.1b's FIRST alternative. Tyvar the Bellicose grants each creature you
+-- control "Whenever a mana ability of this creature resolves, put a number of
+-- +1/+1 counters on it equal to the amount of mana this creature produced. This
+-- ability triggers only once each turn."
 --
--- NOT a mana ability, CR 605.5a's third clause: the granted trigger could not
--- produce mana, so it uses the stack like any other -- which is what separates
--- this group from the Wild Growth one, where CR 605.4a keeps the trigger off it.
+-- NOT a mana ability: the granted trigger could not produce mana, so it uses
+-- the stack (CR 605.5a).
 --
--- FOUR permanents can be tapped for mana on the one board, and each is the
--- others' control: alice's Palladium Myr ("{T}: Add {C}{C}") produces two mana,
--- her Llanowar Elves ("{T}: Add {G}") produces one, her Forest is a mana source
--- that is no creature and so was granted nothing, and bob's Llanowar Elves is
--- the first again under the other seat.
---
--- Tyvar's other ability, CR 508.3c's attack trigger, is Parun.CardTriggerSpec's
--- "Tyvar the Bellicose, attacking".
+-- FOUR permanents can be tapped for mana, each the others' control: alice's
+-- Palladium Myr produces two mana, her Llanowar Elves one, her Forest is no
+-- creature and so was granted nothing, and bob's Llanowar Elves is under the
+-- other seat.
 tyvarSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tyvarSpec s registry = Spec.describe s "Tyvar the Bellicose" $ do
   Spec.it s "CR 605.1b a creature's mana ability resolving puts a counter on it per mana it produced" $ do
@@ -1791,11 +1689,6 @@ tyvarSpec s registry = Spec.describe s "Tyvar the Bellicose" $ do
 -- alice controls a Tyvar the Bellicose, a Palladium Myr, a Llanowar Elves and a
 -- Forest; bob controls a Llanowar Elves. Returns the Myr, alice's Elf, the
 -- Forest, bob's Elf and the board.
---
--- Tyvar is placed FIRST, so the three permanents that follow are on the
--- battlefield beside a static ability already granting: CR 604.2's effect is
--- re-derived per projection, so the order is a readability choice rather than a
--- load-bearing one.
 tyvarBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 tyvarBoard s registry = do
   tyvar <- S.printingOf s registry "Tyvar the Bellicose"
@@ -1810,13 +1703,11 @@ tyvarBoard s registry = do
   Spec.assertEqWith s "the fixture: Tyvar is on the battlefield" (S.countOnBattlefieldByName (CardName.MkCardName $ Text.pack "Tyvar the Bellicose") S.alice withBob) 1
   pure (myr, elves, forest, theirElves, withBob)
 
--- Rhystic Cave, Land: "{T}: Choose a color. Add one mana of that color unless
--- any player pays {1}. Activate only as an instant." CR 118.12a's gate on a mana
--- ability's clause, which CR 605.3b gives no stack object -- the source stands in
--- (Resolve.Effect.performManaPayGate) -- and CR 602.5e's rider, which keeps the
--- ability to the priority window: its ruling forbids activating it while
--- casting a spell or activating an ability, so a paid gate never leaves a
--- payment short.
+-- Rhystic Cave: "{T}: Choose a color. Add one mana of that color unless any
+-- player pays {1}. Activate only as an instant." CR 118.12a's gate on a mana
+-- ability's clause has no stack object (CR 605.3b), so the source stands in
+-- (Resolve.Effect.performManaPayGate). CR 602.5e's rider keeps the ability to
+-- the priority window, so a paid gate never leaves a payment short.
 --
 -- THREE SEATS, every one holding an untapped Island, so a decline is never CR
 -- 118.3's "can't" and the "any player" reading is told apart from the "each
@@ -1915,19 +1806,14 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   genericBarSpec s
 
 -- CR 605.3b's road has no ability object, so a mana addition excluding a
--- BINDING SLOT's players names nobody -- Mana.recipientsOf's own stated posture.
--- Function-level
--- because no card in data/cards/ pairs Parun.Types.PlayerRef's EachPlayerExcept
--- with an AddMana, and adding one to buy a gameplay board would be a card no
--- printing reaches (Scryfall o:"each other player adds", 2026-09-08, no hit;
--- Yurlok of Scorch Thrash's "each player adds" is the nearest, and it names no
--- slot).
+-- BINDING SLOT's players names nobody -- Mana.recipientsOf's own stated
+-- posture. Function-level because no printing reaches it: no card pairs
+-- Parun.Types.PlayerRef's EachPlayerExcept with an AddMana.
 --
--- EachPlayerExcept is the one such arm that could answer otherwise:
 -- Count.playersFor reads "a slot naming nobody excludes nobody" off a LIVE
--- SOURCE, so a context carrying one would answer every player here and
--- manaSuppliesGiven would count the excluded seat's share as the payer's supply.
--- The board holds a live object precisely so that the difference is reachable.
+-- SOURCE, so a context carrying one would count the excluded seat's share as
+-- the payer's supply. The board holds a live object precisely so that the
+-- difference is reachable.
 recipientsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 recipientsSpec s registry = Spec.describe s "recipientsOf" $ do
   Spec.it s "CR 605.3b an off-stack mana ability's EachPlayerExcept names nobody" $ do
@@ -1939,19 +1825,13 @@ recipientsSpec s registry = Spec.describe s "recipientsOf" $ do
     -- board has no players to name: the slotless sibling names all three.
     Spec.assertEqWith s "CR 102.1 while the slotless Relative AnyPlayer beside it names the whole table" (Mana.recipientsOf S.alice Map.empty board (PlayerRef.Relative PlayerRelation.AnyPlayer)) [S.alice, S.bob, S.carol]
 
--- CR 106.4's other half, which no printing reaches: a mana ability whose mana
--- the ACTIVATOR can never get. "{T}: Each opponent adds {C}" -- one activated
--- mana ability, an addition naming Relative Opponent, nothing else. Legitimate
--- under CR 605.1a (a mana ability is one whose effect could add mana to "a
--- player's" pool -- not its controller's) and CR 106.4, with Yurlok of Scorch
--- Thrash as the printed sibling. Scryfall oracle:"opponent adds", 2026-09-07,
--- no hit; Spectral Searchlight and Valleymaker choose a player, so their
--- activator can name themself.
+-- A mana ability whose mana the ACTIVATOR can never get: "{T}: Each opponent
+-- adds {C}". No printing reaches it; CR 605.1a (mana added to "a player's"
+-- pool) and CR 106.4 permit it.
 --
 -- What only this shape can prove is the SUPPLY road: whether the offer counts a
--- route's mana as the payer's before the payment finds out it is not. Yurlok
--- cannot -- "each player" includes its controller, so its share is the whole
--- yield and both readings agree.
+-- route's mana as the payer's. "Each player adds" includes the controller, so
+-- both readings agree there.
 almsEngineSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 almsEngineSpec s registry = Spec.describe s "Synthetic Alms Engine" $ do
   -- THREE seats, so "each opponent" cannot collapse onto the one other player
@@ -1981,11 +1861,10 @@ almsEngineSpec s registry = Spec.describe s "Synthetic Alms Engine" $ do
     Spec.assertEqWith s "CR 106.4 and the {C} the Engine does make reaches each opponent instead" (fmap (\pid -> poolTypes pid tapped) [S.alice, S.bob, S.carol]) [[], [ManaType.Colorless], [ManaType.Colorless]]
 
 -- CR 608.2c: a mana ability's clause gated by a printed "if" adds its mana only
--- when the "if" holds on the board. Synthetic Confluence Obelisk ({3} Artifact,
--- "{T}: Add {C}. If you control a Forest, add {G}. If you control an Island,
--- add {U}.") is ONE ability with two independent gates: no printing adds mana
--- from a gated clause without "instead" (MTGJSON dump of 2026-08-23, mana
--- ability lines matching "Add ... . If ... add", every hit an "instead").
+-- when the "if" holds on the board. Synthetic Confluence Obelisk ("{T}: Add
+-- {C}. If you control a Forest, add {G}. If you control an Island, add {U}.")
+-- has two independent gates: no printing adds mana from a gated clause without
+-- "instead".
 --
 -- Three boards differing one permanent at a time, bob's Island on all three so
 -- "you control" cannot be read off the battlefield at large.
@@ -2071,18 +1950,14 @@ poolTypes pid gs = case Game.poolOf pid gs of
 atLife :: Integer -> GameState.GameState -> GameState.GameState
 atLife n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) S.alice (GameState.players gs)}
 
--- CR 602.1b on a MANA ability: Mana Cache ({1}{R}{R} Enchantment, Oracle text
--- checked against Scryfall 2026-09-29): "At the beginning of each player's end
--- step, put a charge counter on this enchantment for each untapped land that
--- player controls. Remove a charge counter from this enchantment: Add {C}. Any
--- player may activate this ability but only during their turn before the end
--- step."
+-- CR 602.1b on a MANA ability: Mana Cache, "Remove a charge counter from this
+-- enchantment: Add {C}. Any player may activate this ability but only during
+-- their turn before the end step."
 --
 -- THREE SEATS, alice controlling the Cache on every board, so "their turn" can
 -- be told apart from its controller's turn and from any one opponent's. The
--- Workhorse board is the control: alice's again, the same "Remove a counter:
--- Add {C}" shape, and no "any player" clause -- so what bob cannot do there is
--- CR 602.2's default rather than a want of mana.
+-- Workhorse board is the control: a "Remove a counter: Add {C}" with no "any
+-- player" clause.
 manaCacheSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaCacheSpec s registry = Spec.describe s "Mana Cache" $ do
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))

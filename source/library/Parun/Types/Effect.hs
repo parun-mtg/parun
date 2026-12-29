@@ -146,27 +146,23 @@ import qualified Parun.Types.Undesignate as Undesignate
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.WaiveRule as WaiveRule
 
--- | The ISA (design.md section 1): first-order, non-recursive in CONTROL FLOW
--- -- no branches and no recursive calls -- and with no functions in any field.
--- The ONLY module that may case on a constructor is Parun.Engine.Resolve; the
--- rules core asks classifications, never identities.
+-- | The ISA (design.md section 1): first-order, non-recursive in CONTROL FLOW and
+-- with no functions in any field. The ONLY module that may case on a
+-- constructor is Parun.Engine.Resolve; the rules core asks classifications,
+-- never identities.
 --
--- ForEach and ForEachNumber iterate over a set or a number fixed before the
--- first pass (CR 608.2h), so their count is data an analysis can read off the
--- instruction, as a counted Repeat's is. An asking Repeat and RepeatIf are the
--- loops whose count is not: each run ends in a question -- a player's choice
--- (CR 608.2d) or a printed condition (CR 608.2c) -- and the body stays
--- first-order either way.
+-- ForEach, ForEachNumber and a counted Repeat iterate over a set or a number
+-- fixed before the first pass (CR 608.2h). An asking Repeat and RepeatIf are
+-- the loops whose count is not: each run ends in a player's choice (CR 608.2d)
+-- or a printed condition (CR 608.2c).
 --
 -- The `card` parameter lets an opcode embed a card's characteristics WITHOUT a
--- module cycle: Card embeds [Effect Card], and ties the knot by instantiating
--- `Effect Card`. The resulting data nesting is structural, not a recursive CALL.
+-- module cycle: Card ties the knot by instantiating `Effect Card`.
 --
 -- Two field conventions recur. An opcode takes an ObjectRef rather than a bare
 -- SlotName once a card names a SET (Murder beside Day of Judgment); only
--- ObjectRef.InSlot is ever a target (CR 115.10a), and the ones that STORE a
--- continuous effect additionally owe CR 611.2c a frozen sweep, where the
--- one-shots under CR 608.2c/608.2f store nothing. An opcode takes a PlayerRef
+-- ObjectRef.InSlot is ever a target (CR 115.10a), and an opcode that STORES a
+-- continuous effect owes CR 611.2c a frozen sweep. An opcode takes a PlayerRef
 -- rather than a SlotName once a rule reaches players the card did not target
 -- (Draw's `Relative You` beside Ancestral Recall's `InSlot`).
 data Effect card ability
@@ -216,15 +212,8 @@ data Effect card ability
     -- the CR 616.1 loop so a regeneration shield (CR 701.19a) can catch it; the
     -- Regenerability is CR 701.19c's rider.
     Destroy Destroy.Destroy
-  | -- | CR 701.21 / 701.21a: a player is instructed to sacrifice the permanents
-    -- the ObjectRef names, moving each to its owner's graveyard and consulting neither
-    -- indestructible nor a regeneration shield. WHICH player is the payload's
-    -- Sacrificer, because rule 701.21a lets only a permanent's controller
-    -- sacrifice it and the two printed templates address different seats: an
-    -- ordinary "sacrifice it" instructs this effect's controller, so a permanent
-    -- that has changed hands since is not sacrificed at all, where CR 701.54c's
-    -- "the blocking creature's controller sacrifices it" instructs whoever holds
-    -- it now.
+  | -- | CR 701.21a: the payload's Sacrificer sacrifices the permanents the
+    -- ObjectRef names, those that player controls.
     Sacrifice SacrificeEffect.SacrificeEffect
   | -- | CR 701.3 / 702.6a: attach this permanent (the effect's source) to the
     -- slot's object or player, a target or one an earlier instruction chose
@@ -267,14 +256,14 @@ data Effect card ability
     -- players -- and nothing moves (CR 701.20b). Its "for as long as necessary"
     -- ends with the resolution (Event.revealResolving).
     Reveal Reveal.Reveal
-  | -- | CR 400.11c: the resolving controller puts as many cards they own from
-    -- outside the game as the payload's count allows where its destination
-    -- says, showing each first where the card prints CR 701.20a's reveal
-    -- (Burning Wish). The Filter is evaluated against the printed face, no
-    -- object existing out there to project.
-    -- The reveal is logged as the card arrives, GameEvent.Revealed being keyed on an
-    -- ObjectId and outside the game having none; see #2450. One an opponent's
-    -- pick leaves out there is logged through an object standing for it alone.
+  | -- | CR 400.11c: the resolving controller puts cards they own from outside the
+    -- game where the payload says (Burning Wish). The Filter is evaluated
+    -- against the printed face, no object existing out there to project.
+    --
+    -- A reveal is logged as the card arrives, GameEvent.Revealed being keyed on
+    -- an ObjectId and outside the game having none; see #2450. One an
+    -- opponent's pick leaves out there is logged through an object standing for
+    -- it alone.
     FromOutsideTheGame FromOutsideTheGame.FromOutsideTheGame
   | -- | CR 608.2n: this spell goes to exile as this instruction runs, rather
     -- than to its owner's graveyard at the end of its resolution (Burning Wish).
@@ -284,14 +273,10 @@ data Effect card ability
     -- player rather than all -- and bound into the slot, so a later clause of
     -- the same resolution can act on what was seen (Into the Wilds).
     LookAt LookAt.LookAt
-  | -- | CR 608.2c / 608.2d: the cards the ObjectRef names go back into the pile
-    -- they lie in -- their owner's library (Ponder's "then put them back in any
-    -- order") or graveyard (CR 404.2, Fossil Find's "reorder your graveyard as
-    -- you choose") -- at the positions they already occupy, in an order the
-    -- payload's chooser states.
-    --
-    -- The cards never leave the pile, so this is an order rewrite and no zone
-    -- change.
+  | -- | CR 608.2c / 608.2d: the cards the ObjectRef names go back into the
+    -- library (Ponder) or graveyard (CR 404.2, Fossil Find) they lie in, at the
+    -- positions they already occupy, in an order the payload's chooser states.
+    -- No zone change.
     Arrange Arrange.Arrange
   | -- | CR 701.22a: the players the PlayerRef names each scry this many, the
     -- ordered partition being theirs (Prompt.ChooseScry). One library rewrite
@@ -387,24 +372,17 @@ data Effect card ability
     -- excepted value joins the token's copiable values (Multiversal Recruitment).
     CreateCopy (CreateCopy.CreateCopy card ability)
   | -- | CR 707.4 / 613.1a: make a permanent already on the battlefield a copy of
-    -- another object (Unstable Shapeshifter), by writing CR 707.2's copiable
-    -- values themselves.
+    -- another object (Unstable Shapeshifter), with the payload's CR 707.9
+    -- exceptions.
     --
-    -- The payload carries CR 707.9's exceptions, so the Shapeshifter keeps the
-    -- trigger that copied and can copy again.
-    --
-    -- The payload's `duration` picks the road: absent, the copiable values are
-    -- stamped onto the subject and last for good; stated (Mirrorweave), they are
-    -- stored as a Parun.Types.ActiveCopy row that Parun.Engine.Expiry can end.
+    -- With no `duration` the copiable values are stamped onto the subject and
+    -- last for good; with one (Mirrorweave) they are stored as a
+    -- Parun.Types.ActiveCopy row that Parun.Engine.Expiry can end.
     BecomeCopy (BecomeCopy.BecomeCopy card ability)
   | -- | CR 707.10: put a copy of a spell or of an activated or triggered ability
-    -- on the stack onto the stack (Twincast, Lithoform Engine), cloning the
-    -- original stack object so CR 707.10's "all decisions made for it" carries
-    -- over.
-    --
-    -- The payload carries CR 707.9's exceptions, BecomeCopy's arm above (Double
-    -- Major), and CR 707.10's own answer to who puts the copy onto the stack
-    -- (Meletis Charlatan).
+    -- on the stack onto the stack (Twincast, Lithoform Engine), with the
+    -- payload's CR 707.9 exceptions (Double Major) and the player who puts it
+    -- there (Meletis Charlatan).
     CopyStackObject (CopyStackObject.CopyStackObject ability)
   | -- | CR 107.3a: the announced X of each spell or ability on the stack the
     -- reference names takes a new value (Unbound Flourishing, Glava,
@@ -569,22 +547,15 @@ data Effect card ability
   | -- | CR 508.7: what each named attacking creature is attacking changes, to
     -- what the payload says (Capricopian, Portal Mage, Portal Manipulator).
     ReselectAttack ReselectAttack.ReselectAttack
-  | -- | CR 509.3b's third road onto the battlefield's blocking side: an effect
-    -- makes creatures ALREADY in combat block the other of two attacking
-    -- creatures (General Jarkeld). The slot holds both attackers, one instance
-    -- of the word "target" taking exactly two (CR 601.2c), as
-    -- Parun.Types.ExchangeSides.BetweenTargets does.
+  | -- | CR 509.3b: creatures ALREADY in combat block the other of two attacking
+    -- creatures (General Jarkeld). The slot holds both attackers (CR 601.2c).
     --
-    -- Neither a declaration (CR 509.1a) nor an entry (CR 509.4), which is the
-    -- distinction Parun.Types.BlockProducer draws: this road records that event
-    -- under BlockProducer.ByEffect, so CR 509.3b and CR 509.3d both fire off it.
+    -- Neither a declaration (CR 509.1a) nor an entry (CR 509.4): recorded under
+    -- BlockProducer.ByEffect, so CR 509.3b and CR 509.3d both fire off it.
     --
-    -- General Jarkeld's hypothetical legality test over CR 509.1b's restrictions
-    -- rides inside
-    -- Parun.Engine.Combat.switchBlockers rather than being a Condition here: the
-    -- printed "if each of those creatures could be blocked by all creatures that
-    -- the other is blocked by" asks a question about the reassignment this
-    -- opcode is, so no clause ahead of it can be handed the pairs to ask about.
+    -- Jarkeld's "if each of those creatures could be blocked by ..." is asked
+    -- inside Parun.Engine.Combat.switchBlockers and is not a Condition: no
+    -- clause ahead of this opcode can be handed the pairs.
     SwitchBlockers SlotName.SlotName
   | -- | CR 509.3a's effect road: remove two blocking creatures from combat, then
     -- each blocks what the other was blocking (Sorrow's Path), if each could.
@@ -681,14 +652,10 @@ data Effect card ability
     -- this ability's controller firebent. CounterAndMark's shape: one opcode so a
     -- firebending ability resolving is told apart from any other red added.
     Firebend ManaAddition.ManaAddition
-  | -- | CR 702.110a's sacrifice and CR 702.110b's marker together: this effect's
-    -- controller sacrifices a creature they control, chosen as the effect is
-    -- applied (CR 608.2d), and that records the source as having exploited it.
-    -- Mentor's shape, one opcode because rule 702.110b's marker names the creature
-    -- the sacrifice picked and nothing else can say which that was.
-    --
-    -- NULLARY where the siblings take a slot: rule 702.110a states no parameter,
-    -- and the creature is chosen rather than targeted, so there is no slot to name.
+  | -- | CR 702.110a / 702.110b: this effect's controller sacrifices a creature
+    -- they control, chosen as the effect is applied (CR 608.2d), and the source
+    -- is recorded as having exploited it. One opcode because the record names
+    -- the creature the sacrifice picked.
     Exploit
   | -- | CR 702.174c's marker: this effect's controller gives a gift. Last in
     -- both of rule 702.174b's abilities, after the gift's own effect
@@ -729,15 +696,14 @@ data Effect card ability
   | -- | CR 702.158d / 700.3: a player chooses a sector or a pile, or randomness
     -- draws a pile, whose permanents are bound into the slot.
     ChooseGroup ChooseGroup.ChooseGroup
-  | -- | CR 706.1: roll dice of the stated kind and number, and bind the result
-    -- as an amount at the payload's slot for a later effect to read as
-    -- Quantity.InSlot (Ancient Copper Dragon, Valiant Endeavor).
+  | -- | CR 706.1: roll dice of the stated kind and number, and bind the result as
+    -- an amount at the payload's slot for a later effect to read as
+    -- Quantity.InSlot (Ancient Copper Dragon).
     --
-    -- CR 706.3's results table needs no arm here: a striation is one Clause of
-    -- the same mode gated on a Condition.Compares over this slot, which CR
-    -- 706.3b's "all part of one ability" is exactly, and Djinni Windseer in
-    -- Parun.DiceSpec is what proves it. CR 706.3c's "Roll again" is Repeat with
-    -- the roll in its body and the striation as its gate (Delina, Wild Mage).
+    -- A results table (CR 706.3) needs no arm: a striation is a Clause of the
+    -- same mode gated on a Condition.Compares over this slot, proved by Djinni
+    -- Windseer in Parun.DiceSpec. CR 706.3c's "Roll again" is Repeat with the
+    -- roll in its body (Delina, Wild Mage).
     RollDie RollDie.RollDie
   | -- | CR 706.2b / 705.1: throw again the die whose modification step is
     -- open, or the coin just flipped, discarding what it came up, or with
@@ -945,43 +911,30 @@ data Effect card ability
     -- card with the name the resolution chose, created outside the game as CR
     -- 707.13's is (Discord, Lord of Disharmony).
     GrantCopyCast GrantCopyCast.GrantCopyCast
-  | -- | CR 406.3: the payload's player (CR 109.5's "you" unless it names
-    -- another) may look at the face-down exiled cards the payload names, for
-    -- as long as they remain in exile (Extract Power), and
-    -- CR 702.75a's rider names the exiling permanent's controller besides
+  | -- | CR 406.3: the payload's player may look at the face-down exiled cards the
+    -- payload names, for as long as they remain in exile (Extract Power); CR
+    -- 702.75a's rider names the exiling permanent's controller besides
     -- (Windbrisk Heights).
     --
-    -- A separate opcode from GrantPlayFromExile above, and rule 406.3 is why the
-    -- two do not merge: the permission it states outlives the instruction that
-    -- gave it, where a play permission takes CR 611.2a's stated duration, and
-    -- the printings come apart as well (Rogue Class grants the look at level 1
-    -- and the play at level 3).
+    -- Separate from GrantPlayFromExile above: this permission has no duration,
+    -- where a play permission takes CR 611.2a's stated one, and a card can
+    -- grant them apart (Rogue Class).
     GrantLookAtExiled GrantLookAtExiled.GrantLookAtExiled
   | -- | CR 702.170c: the objects the ObjectRef names each become plotted
     -- (Kellan Joins Up). Not named Plot, CR 702.170e reserving that verb for CR
     -- 116.2k's special action; CR 702.170d fixes the beneficiary and the timing.
     MakePlotted ObjectRef.ObjectRef
   | -- | CR 702.143d: the objects the payload names each become FORETOLD cards,
-    -- stamped with the current turn, and the payload's reduction is the foretell
-    -- cost the effect gives them (Ethereal Valkyrie). MakePlotted's shape one
-    -- designation over, carrying a cost because rule 702.143d's second sentence
-    -- states one where CR 702.170c has none.
-    --
-    -- Not named Foretell, CR 702.143c reserving that verb for CR 116.2h's
-    -- special action; rule 702.143d fixes the beneficiary and the timing.
+    -- stamped with the current turn, with the payload's reduction as their
+    -- foretell cost (Ethereal Valkyrie). Not named Foretell, CR 702.143c
+    -- reserving that verb for CR 116.2h's special action.
     MakeForetold MakeForetold.MakeForetold
   | -- | CR 702.185b: the objects the ObjectRef names each become WARPED cards,
-    -- stamped with the current turn -- which is what rule 702.185a's "after the
-    -- current turn has ended" is compared against. MakePlotted's shape one
-    -- designation over, and separate for the reason Object.warped is separate
-    -- from Object.plotted: rule 702.185a's permission charges the printed cost
-    -- where rule 702.170d's charges nothing.
+    -- stamped with the current turn, which CR 702.185a's "after the current
+    -- turn has ended" is compared against.
     --
-    -- ONE PRODUCER, and it is the rulebook's: rule 702.185a's own delayed
-    -- triggered ability (Parun.Engine.Keyword.warpExile), which exiles the
-    -- permanent and stamps the card the exile mints in the same clause. No card
-    -- states it, rule 702.185b defining a warped card as one "exiled by the
-    -- delayed triggered ability created by a warp ability" and nothing else.
+    -- Produced only by rule 702.185a's own delayed triggered ability
+    -- (Parun.Engine.Keyword.warpExile); no card states it.
     MakeWarped ObjectRef.ObjectRef
   | -- | CR 608.2f: take the swept set one member at a time and run the body for
     -- each, with that member bound under the payload's slot for that iteration.

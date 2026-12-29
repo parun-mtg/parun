@@ -21,32 +21,23 @@ data ZoneScope
   = -- | CR 109.5, resolved against the reading caller's perspective -- Raise
     -- Dead's "your graveyard", Withered Wretch's "a graveyard".
     Scoped PlayerScope.PlayerScope
-  | -- | Dwell on the Past's "their graveyard" and Angel of Finality's "target
-    -- player's graveyard": the graveyards of the players another target slot
-    -- names. CR 601.2c's one announcement states no order among targets, so at
-    -- the moment a target pool is read the named slot holds not one player but
-    -- the players it could still be answered with -- and at CR 608.2b's
-    -- re-check, the one it was. A SWEEP has only the second moment, since it is
-    -- read as the effect executes (CR 608.2h). All of them are the same lookup
-    -- against whatever bindings the caller has; see
-    -- Parun.Engine.Target.zoneScopePlayers.
+  | -- | The graveyards of the players another target slot names -- Dwell on the
+    -- Past's "their graveyard". CR 601.2c's announcement states no order among
+    -- targets, so as a target pool is read the slot holds the players it could
+    -- still be answered with; at CR 608.2b's re-check, the one it was.
     --
     -- The PRINTED slot name, which a REPEATED mode's later occurrences rename
-    -- alongside the slot keys (Parun.Engine.Modal.instanceTargetSlots), so the
-    -- payload names that occurrence's own slot (CR 700.2d).
+    -- alongside the slot keys (Parun.Engine.Modal.instanceTargetSlots, CR
+    -- 700.2d).
     InSlot SlotName.SlotName
-  | -- | CR 108.4 / CR 608.2h: the controller of the OBJECT a slot names -- Hour
-    -- of Glory's "its controller reveals their hand", where the slot holds the
-    -- creature the spell targeted rather than a player. Read through last known
-    -- information, since the clause naming the player generally moved the object
-    -- first and CR 108.4 leaves a card that is neither permanent nor spell with
-    -- no controller at all; Parun.Types.PlayerRef.HolderOfBound is the same
-    -- read one type over.
+  | -- | CR 108.4 / CR 608.2h: the controller of the OBJECT a slot names (Hour
+    -- of Glory's "its controller reveals their hand"), through last known
+    -- information, since the clause naming the player generally moved the
+    -- object first.
     --
-    -- With Just a second slot, the controller as the object last became
-    -- blocked this turn by the object that slot names instead (CR 509.1h,
-    -- 509.3d), Glyph of Reincarnation's "the player who controlled that
-    -- creature the last time it became blocked by that Wall".
+    -- With Just a second slot, the controller as the object last became blocked
+    -- this turn by the object that slot names (CR 509.1h, 509.3d; Glyph of
+    -- Reincarnation).
     ControllerOfBound SlotName.SlotName (Maybe SlotName.SlotName)
   | -- | CR 601.2c: InSlot with its player resolved -- one copy of a "for each
     -- opponent" slot's "that player's graveyard" (Parun.Engine.Target.announcedSlots).

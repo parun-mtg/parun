@@ -144,12 +144,9 @@ assertMatchesSchema s c x =
 -- | Round-trips EVERY constructor of an all-nullary type through its codec, and
 -- asserts that no two of them encode alike.
 --
--- The exhaustive counterpart to the hand-written literal assertions beside it,
--- which are representative rather than complete -- Parun.Codec.SubtypeSpec covers
--- a fraction of its type. What it pins is the property 'Parun.JsonCodec.Arm.enum'
--- actually rests on: every constructor survives the trip, and the derived tags
--- are distinct. It cannot pin the tag STRINGS without restating 'show', which is
--- what the literal assertions are for.
+-- Exhaustive, where the literal assertions beside it are representative. It
+-- cannot pin the tag STRINGS without restating 'show', which is what those
+-- assertions are for.
 assertEnumCodec ::
   forall m n a.
   (Stack.HasCallStack, Monad m, Bounded a, Enum a, Eq a, Show a) =>
@@ -166,15 +163,14 @@ assertValuesCodec s c values = Stack.withFrozenCallStack $ do
   Spec.assertEq s (traverse (Codec.decode c . Codec.encode c) values) (Right values)
   Spec.assertEq s (Foldable.length (Set.fromList encoded)) (Foldable.length encoded)
 
--- | Forces a codec's schema and checks only that it is an object. It asserts
--- nothing about the content, so editing a schema never edits a test -- but a
--- bottom fails here, and a definition that fails to terminate fails on the
--- suite's timeout. 'Define.toValue' applies 'Value.Object' before its list spine
--- is demanded, so pattern-matching the value (as 'Common.asObject' alone does)
--- forces only the outer tag, not the @$defs@ bodies inside it; rendering to text and
--- parsing it back walks the whole tree, which is what actually forces those.
--- What the schema SAYS is checked by 'assertMatchesSchema', against a value the
--- codec encoded.
+-- | Forces a codec's schema and checks only that it is an object, so editing a
+-- schema never edits a test, but a bottom or a definition that fails to
+-- terminate fails here. 'Define.toValue' applies 'Value.Object' before its list
+-- spine is demanded, so pattern-matching the value (as 'Common.asObject' alone
+-- does) forces only the outer tag, not the @$defs@ bodies inside it; rendering
+-- to text and parsing it back walks the whole tree, which is what actually
+-- forces those. What the schema SAYS is checked by 'assertMatchesSchema',
+-- against a value the codec encoded.
 assertHasSchema :: (Stack.HasCallStack, Applicative m) => Spec.Spec m n -> Codec.Codec a -> m ()
 assertHasSchema s c =
   Stack.withFrozenCallStack $

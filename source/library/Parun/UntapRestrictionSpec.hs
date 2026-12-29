@@ -77,12 +77,8 @@ webBoard s registry web = do
 -- Alice's board for the ONE-SHOT prohibition: an Elvish Hunter, a tapped Goblin
 -- Piker and a tapped Hill Giant, with two Forests to pay the Hunter's {1}{G}.
 -- `atGiant` decides which of the two tapped creatures the ability aims at, and
--- decides NOTHING else -- the two boards this builds are the same five
--- permanents, the same mana spent and the same tap states, so a creature that
--- stays tapped on one board and untaps on the other did so because of the target.
---
--- Alice targets her OWN creature, which "target creature" allows and which keeps
--- the victim under the seat whose untap step runs below.
+-- NOTHING else. Alice targets her OWN creature, so the victim is under the seat
+-- whose untap step runs below.
 hunterBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 hunterBoard s registry atGiant = do
   forest <- S.printingOf s registry "Forest"
@@ -103,13 +99,10 @@ hunterBoard s registry atGiant = do
   pure (hunterId, pikerId, giantId, activated)
 
 -- Alice's board for the PRINTED carrier's power-filtered affected set: a tapped
--- Hill Giant (3/3), a tapped Goblin Piker (2/1) and a tapped Typhoid Rats (1/1),
--- with `stone` deciding whether Meekstone is on the battlefield and `anthem`
--- whether Glorious Anthem is. Three printed powers, one on each side of the
--- card's threshold and one that only the Anthem can push over it.
---
--- Nothing here has an ability that runs at an untap step, so the three tapped
--- creatures differ in their POWER and in nothing else.
+-- Hill Giant (3/3), a tapped Goblin Piker (2/1) and a tapped Typhoid Rats
+-- (1/1), with `stone` deciding whether Meekstone is on the battlefield and
+-- `anthem` whether Glorious Anthem is, which pushes only the Piker over the
+-- threshold.
 meekstoneBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 meekstoneBoard s registry stone anthem = do
   giant <- S.printingOf s registry "Hill Giant"
@@ -200,21 +193,16 @@ prohibitionSpec s registry = Spec.describe s "Prohibition" $ do
     Spec.assertBool s (not (Game.isTapped sorcererId untapped)) "the Sorcerer untapped"
 
 -- CR 502.3 with an affected set that filters on POWER: Meekstone's "creatures
--- with power 3 or greater". The pool's first affected set that filters on a
--- POWER, and the reason it earns a group of its own is CR 613.4c's layer 7c: the
--- set is re-derived at every untap step off the FULL projection, so a creature
--- the printed numbers put under the threshold is caught once an anthem pushes it
--- over.
+-- with power 3 or greater", re-derived at every untap step off the FULL
+-- projection, so a creature is caught once an anthem pushes it over (CR
+-- 613.4c).
 --
--- Reading the full projection is also why this cannot reach the within-layer
--- ordering decision, which reads a mid-fold partial: CR 613.11 keeps an untap
--- prohibition out of the fold entirely. Parun.ProjectionSpec's bannerVehicle is
--- the set that filters on power inside it.
+-- Not the within-layer ordering decision: CR 613.11 keeps an untap prohibition
+-- out of the fold. Parun.ProjectionSpec's bannerVehicle filters on power inside
+-- it.
 --
--- Meekstone's own "creatures" conjunct is faithful to the printed word rather
--- than discriminating: Affected.Matching is battlefield-gated, CR 208.3 gives a
--- noncreature permanent no power at all, and a power comparison is vacuously
--- False without one, so no board can tell the conjunct from its absence.
+-- No board can tell Meekstone's own "creatures" conjunct from its absence: a
+-- noncreature permanent has no power (CR 208.3).
 powerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 powerSpec s registry = Spec.describe s "Power" $ do
   -- The unit's central claim, with all three creatures asserted on one board so
@@ -315,18 +303,14 @@ existenceSpec s registry = Spec.describe s "Existence" $ do
     (clachanId, seatId, _, gs) <- webBoard s registry False
     Spec.assertEqWith s "the Clachan has two activated abilities there" (Foldable.length (Projection.abilitiesOf clachanId gs)) 2
     Spec.assertEqWith s "and the Seat of the Synod has only its mana ability" (Foldable.length (Projection.abilitiesOf seatId gs)) 1
-  -- CR 702.77a's other half, as a pair of boards differing in the Clachan's ZONE
-  -- and in nothing else: the same two Plains pay the same {1}{W}, and the same
-  -- Goblin Piker is the same legal target. So the offer flipping is CR 113.6m
-  -- withholding an ability whose cost discards the card from a hand, and not the
-  -- mana, the timing or an empty target pool.
+  -- CR 702.77a's other half, as a pair of boards differing only in the
+  -- Clachan's ZONE, so the offer flipping is CR 113.6m withholding an ability
+  -- whose cost discards the card from a hand.
   --
-  -- The two OFFER assertions are a fence rather than a proof, and the ABILITY
-  -- LIST below is what discriminates: deleting Activatable.abilitiesForGiven's
-  -- functionsIn filter leaves the offers exactly as they are, because CR 118.3
-  -- then refuses the activation anyway -- a DiscardThis cost is unpayable by a
-  -- permanent (Cost.canPayComponent asks the zone). Two rules answer here, and
-  -- only the list can say which.
+  -- The two OFFER assertions are a regression fence: without
+  -- Activatable.abilitiesForGiven's functionsIn filter CR 118.3 refuses the
+  -- activation anyway (Cost.canPayComponent asks the zone). The ABILITY LIST
+  -- below is what discriminates.
   Spec.it s "CR 702.77a reinforce is offered from a hand and not from the battlefield" $ do
     clachan <- S.printingOf s registry "Rustic Clachan"
     plains <- S.printingOf s registry "Plains"

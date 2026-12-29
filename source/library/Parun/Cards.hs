@@ -1,14 +1,12 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- The decks the played-out-game and setup tests play with. This module is only
--- the four hand-tuned 60-card lists, whose comments explain the swap-ins that
--- keep each at 60 cards (and so the CR 400.7 conservation count at 120).
+-- The hand-tuned 60-card decks the played-out-game and setup tests play with,
+-- whose comments explain the swap-ins that keep each at 60 cards.
 --
--- Each takes HOW TO FETCH a printing rather than a registry, because its two
--- kinds of caller disagree about what to do with a failure: a spec case folds it
--- into an assertion (Parun.Support.printingOf), and the benchmark, which has no
--- spec record, throws (its own fetchOrThrow). One deck list, two adapters.
+-- Each takes HOW TO FETCH a printing, because a spec folds a failure into an
+-- assertion (Parun.Support.printingOf) and the benchmark, which has no spec
+-- record, throws.
 module Parun.Cards where
 
 import qualified Data.Map.Strict as Map

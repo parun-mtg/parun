@@ -19,19 +19,12 @@ import qualified Parun.Types.CopyDomain as CopyDomain.Type
 import qualified Parun.Types.CopyRecipient as CopyRecipient.Type
 import qualified Parun.Types.Zone as Zone.Type
 
--- | A bare object keyed by the record's field names, Parun.Codec.WithCounters'
--- shape. @clauses@ is defaulted rather than required: CR 707.9's "except ..."
--- clause is absent from most printings, so a plain Clone writes the eligible
--- filter alone. @amount@ is defaulted to Nothing, the bound only Mockingbird's
--- printing states. @tapped@ is defaulted for the same reason: only a land that
--- enters tapped as a copy (Vesuva) writes it. So is @whenYouDo@, CR 707.9g's
--- linked trigger (Wall of Stolen Identity). @among@ is defaulted to the
--- battlefield, where most printings look.
--- @duration@ is defaulted to Nothing, the copy every printing but Vesuvan
--- Shapeshifter's makes. @recipient@ is defaulted to the entering object and
--- @optional@ to the printed "may", which the self-copying printings write
--- (Clone); a printed "choose" (Metamorphic Alteration) or a mandatory "enter
--- as a copy" (Essence of the Wild) writes False.
+-- | A bare object keyed by the record's field names. Every key but the
+-- eligible filter is defaulted, so a plain Clone writes the filter alone:
+-- @among@ to the battlefield, @duration@ to Nothing, @recipient@ to the
+-- entering object and @optional@ to the printed "may"; a printed "choose"
+-- (Metamorphic Alteration) or a mandatory "enter as a copy" (Essence of the
+-- Wild) writes False.
 codec :: (Typeable.Typeable ability, Eq ability, Typeable.Typeable effect, Eq effect) => Codec.Codec ability -> Codec.Codec effect -> Codec.Codec (AsCopy.AsCopy ability effect)
 codec abilityCodec effectCodec =
   Fields.object $
