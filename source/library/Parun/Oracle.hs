@@ -194,9 +194,9 @@ scopeOf face =
           line <- fmap Text.strip (Text.lines (Normalise.withoutReminders (Text.toLower (Foldable.fold (Face.oracleText face)))))
           Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
-      -- What is after each "named ", and after the "or" of two names.
+      -- What is after each "named " or "Partner with ", and after the "or" of two names.
       naming = do
-        after <- drop 1 (Text.splitOn (Text.pack "named ") printed)
+        after <- foldMap (\w -> drop 1 (Text.splitOn (Text.pack w) printed)) ["named ", "Partner with "]
         ListUtils.nubOrd (after : drop 1 (Text.splitOn (Text.pack " or ") after))
       printed = Normalise.withoutReminders (Foldable.fold (Face.oracleText face))
       opening = Text.pack "as an additional cost"

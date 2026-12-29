@@ -34,20 +34,21 @@
           "condition": {
             "type": "CountersChange",
             "value": {
+              "grouping": "EachCounter",
               "holder": {
                 "type": "Permanent",
                 "value": {
                   "type": "And",
                   "value": [
                     {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
                       "type": "Not",
                       "value": {
                         "type": "IsSource"
                       }
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
                     }
                   ]
                 }

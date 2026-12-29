@@ -38,8 +38,8 @@
               "value": {
                 "attackers": {
                   "filter": {
-                    "type": "And",
-                    "value": []
+                    "type": "HasCardType",
+                    "value": "Creature"
                   },
                   "floor": 2
                 },

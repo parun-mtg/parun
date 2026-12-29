@@ -40,6 +40,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Melding as Melding
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -60,8 +61,10 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
+import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -87,9 +90,12 @@ import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
+import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
+import qualified Parun.Types.CounterTrigger as CounterTrigger
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.DamagePart as DamagePart
@@ -104,6 +110,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
@@ -179,6 +186,7 @@ import qualified Parun.Types.Search as Search
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -3044,6 +3052,80 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "its mana cost" bases [Just Target.selfSlot]
 
   -- CR 608.2d: what a player chooses who is not the ability's controller.
+  Spec.it s "reads triggers on what you do, and states" $ do
+    Foldable.for_
+      [ "Whenever you investigate, draw a card.",
+        "Whenever you investigate for the first time each turn, draw a card.",
+        "Whenever you forage, draw a card.",
+        "Whenever you waterbend, earthbend, firebend, or airbend, draw a card.",
+        "Whenever you become the monarch, draw a card.",
+        "Whenever you manifest dread, draw a card.",
+        "Whenever you choose a creature as your Ring-bearer, draw a card.",
+        "Whenever you get one or more {E}, draw a card.",
+        "Whenever you pay life, draw a card.",
+        "Whenever you create a token, draw a card.",
+        "Whenever you create one or more creature tokens, draw a card.",
+        "Whenever you create or sacrifice a token, draw a card.",
+        "Whenever you put a +1/+1 counter on a creature you control, draw a card.",
+        "Whenever you turn a permanent face up, draw a card.",
+        "Whenever you tap an untapped creature an opponent controls, draw a card.",
+        "Whenever you tap one or more untapped creatures your opponents control, draw a card.",
+        "Whenever you play an Island, draw a card.",
+        "Whenever you play a card, draw a card.",
+        "Whenever you play a land from exile or cast a spell from exile, draw a card.",
+        "Whenever you put a name sticker on a creature, draw a card.",
+        "Whenever you become the target of a spell, draw a card.",
+        "Whenever two or more creatures you control attack a player, draw a card.",
+        "Whenever two or more creatures attack, draw a card.",
+        "Whenever you attack with creatures with total power 6 or greater, draw a card.",
+        "Whenever you cast a spell that has convoke, draw a card.",
+        "Whenever you cast a spell that's both red and white, draw a card.",
+        "Whenever you cast an instant or sorcery spell with a single target, draw a card.",
+        "Whenever you cast a creature spell from your library, draw a card.",
+        "Whenever a player casts a spell from their hand, draw a card.",
+        "Whenever an opponent draws a card except the first one they draw in each of their draw steps, draw a card.",
+        "When you draw your third card in a turn, draw a card.",
+        "When you control a Dwarf, sacrifice ~.",
+        "When you have 10 or less life, sacrifice ~.",
+        "When no creatures are on the battlefield, sacrifice ~.",
+        "When you control no other artifacts, sacrifice ~.",
+        "Whenever you pay ~'s cumulative upkeep, draw a card.",
+        "Whenever you gain control of ~ from another player, draw a card.",
+        "When you cast or cycle ~, draw a card.",
+        "Whenever you play a legendary land or cast a legendary spell, draw a card."
+      ]
+      (\text -> inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text)
+
+    let partnered = Text.pack "Partner with gorm the great"
+        citing = Scope.empty {Scope.cited = [Text.pack "Gorm the Great"]}
+    Spec.assertEqWith s "partner with" (Foldable.concatMap (Ability.render (Text.pack Reference.self) citing) (Ability.parse citing (Text.toLower partnered))) [partnered]
+    let waits text = do
+          Ability.Triggered t <- Ability.parse Scope.empty (Text.pack text)
+          [TriggeredAbility.condition t]
+        counters text = do
+          TriggerCondition.CountersChange t <- waits text
+          [CounterTrigger.grouping t]
+        entered text = do
+          TriggerCondition.Enters t <- waits text
+          [(EntersTrigger.batching t, Set.toList (EntersTrigger.excluding t))]
+    -- Each counter is an event of its own.
+    Spec.assertEqWith s "each counter" (counters "whenever you put a +1/+1 counter on a creature, draw a card.") [CounterGrouping.EachCounter]
+    -- CR 111.13: a copy of a permanent spell becomes a token, which no one creates.
+    Spec.assertEqWith s "created" (Foldable.concatMap entered ["whenever you create a token, draw a card.", "whenever you create one or more tokens, draw a card."]) [(Batching.EachOccurrence, [Zone.Stack]), (Batching.OneOrMore, [Zone.Stack])]
+    -- An Island is a land (CR 205.3i), and a creature is none.
+    Spec.assertEqWith s "played" (Foldable.length (Foldable.concatMap waits ["whenever you play an island, draw a card.", "whenever you play a creature, draw a card."])) 1
+    -- "No other" leaves this one out.
+    let others = do
+          TriggerCondition.StateIs t <- waits "when you control no other artifacts, sacrifice ~."
+          Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- [StateTrigger.condition t]
+          [Foldable.elem (Filter.Not Filter.IsSource) (Noun.conjuncts (Count.filter n))]
+    Spec.assertEqWith s "no other" others [True]
+    -- What becomes tapped some other way is not what you tapped (CR 701.26a).
+    let tapped = do
+          TriggerCondition.BecomesTapState t <- waits "whenever you tap an untapped creature an opponent controls, draw a card."
+          [BecomesTapState.tapper t]
+    Spec.assertEqWith s "you tap" tapped [Just PlayerRelation.You]
+
   Spec.it s "reads what each player or an opponent chooses" $ do
     let wanting text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         slot = SlotName.MkSlotName . Text.pack

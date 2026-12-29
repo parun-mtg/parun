@@ -101,7 +101,7 @@ protections =
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing, upkept] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
+  let every = Grammar.choice ([bare, partnering, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, crafting, championing, offering, suspending, prototyping, backing, upkept] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every
         { Grammar.render = \s k -> case Keyword.printed (Text.pack Reference.self) k of
             [] -> Grammar.render every s k
@@ -241,6 +241,10 @@ championing = Grammar.partial (Just . Keyword.Type.Champion) (const Nothing) (Gr
 -- | "Goblin offering" (CR 702.48a).
 offering :: Grammar Keyword.Type.Keyword
 offering = Grammar.partial (Just . Keyword.Type.Offering) (const Nothing) (Grammar.after described " offering")
+
+-- | "Partner with Chakram Slinger" (CR 702.124j).
+partnering :: Grammar Keyword.Type.Keyword
+partnering = Grammar.partial (Just . Keyword.Type.PartnerWith) (const Nothing) (Grammar.before "partner with " Noun.title)
 
 -- | "Suspend X--{X}{W}{W}. X can't be 0." (CR 107.3d).
 suspending :: Grammar Keyword.Type.Keyword

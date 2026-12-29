@@ -32,66 +32,44 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "Enters",
-            "value": {
-              "excluding": [
-                "Stack"
-              ],
-              "permanent": {
-                "type": "Matching",
-                "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "IsToken"
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Owner",
-                        "relation": "You"
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "modal": {
-            "modes": [
+            "type": "AnyOf",
+            "value": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "LoseLife",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
+                "type": "Enters",
+                "value": {
+                  "excluding": [
+                    "Stack"
+                  ],
+                  "permanent": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "IsToken"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Owner",
+                            "relation": "You"
                           }
                         }
-                      }
-                    ]
+                      ]
+                    }
                   }
-                ]
+                }
+              },
+              {
+                "type": "PermanentSacrificed",
+                "value": {
+                  "filter": {
+                    "type": "IsToken"
+                  },
+                  "player": "You"
+                }
               }
             ]
-          }
-        },
-        {
-          "condition": {
-            "type": "PermanentSacrificed",
-            "value": {
-              "filter": {
-                "type": "IsToken"
-              },
-              "player": "You"
-            }
           },
           "modal": {
             "modes": [
