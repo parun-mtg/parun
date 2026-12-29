@@ -565,7 +565,8 @@ yourGames shown =
    in rows <> [importView shown]
 
 -- | The games kept, newest first, each to watch or play again, and folded
--- away to download or delete, and the way to delete them all, each deletion asked about first.
+-- away to download or delete, and the way to delete them all, each deletion
+-- asked about first.
 playedRows :: Listing -> [History.Game] -> [Html.Html Event]
 playedRows shown played =
   let gameRow game =

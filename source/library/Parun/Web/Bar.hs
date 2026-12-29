@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- | The top bar of every screen but the game's (#9421): the logo and the
--- name, which lead home, the client's other sections, and the settings, which the game's turn bar
--- carries instead.
+-- name, which lead home, the client's other sections, and the settings, which
+-- the game's turn bar carries instead.
 module Parun.Web.Bar where
 
 import qualified Control.Monad as Monad
