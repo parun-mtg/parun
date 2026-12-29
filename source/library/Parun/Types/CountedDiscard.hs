@@ -17,30 +17,15 @@ import qualified Parun.Types.SlotName as SlotName
 data CountedDiscard = MkCountedDiscard
   { player :: PlayerRef.PlayerRef,
     quantity :: Quantity.Quantity,
-    -- | Where the CARDS this discard moved are written, for a later effect of the
-    -- same resolution to look back at -- Psychic Miasma's "if a land card is
-    -- discarded this way", which is CR 701.70a's "if you discarded a nonland card
-    -- this way" read from the other side. Parun.Types.Destroy's `buried` is the
-    -- shape and the precedent.
+    -- | Where the CARDS this discard moved are written, for a later effect of
+    -- the same resolution to look back at (Psychic Miasma; CR 701.70a). The CR
+    -- 400.7 incarnations the discard funnel MINTED, never the ids the cards had
+    -- in the hand.
     --
-    -- The CR 400.7 incarnations the discard funnel MINTED, never the cards that
-    -- were in the hand: rule 701.9a moves the card, and CR 400.7 gives what
-    -- arrives a fresh id, so a slot holding the hand id would name an object no
-    -- reader of the destination zone can see.
-    --
-    -- Bound wherever the card wound up rather than only in a graveyard: CR
-    -- 701.9a's move happened whatever CR 614 replaced its destination with, and
-    -- CR 400.7j is what decides whether a later part of the effect can then FIND
-    -- it -- a public destination yes, a hidden one no. That is a question about
-    -- the reader, not about this slot.
-    --
-    -- Parun.Types.Scope's OverBound is the reader that asks it: a Count over this
-    -- slot folds the incarnations themselves, so a discard redirected into
-    -- another public zone still answers, where a Count over one ZONE filtered by
-    -- Filter.IsBound sees nothing. Parun.ZoneChangeSpec's Psychic Miasma leg
-    -- under Rest in Peace is what proves it.
-    --
-    -- Absent for a discard nothing looks back at.
+    -- Bound wherever the card wound up, CR 614 redirects included; CR 400.7j
+    -- decides whether a reader can FIND it. Parun.Types.Scope's OverBound is
+    -- that reader, and Parun.ZoneChangeSpec's Psychic Miasma leg under Rest in
+    -- Peace proves a redirected discard still answers.
     discarded :: Maybe SlotName.SlotName,
     -- | CR 701.20a / 701.9c: each card is revealed as it is discarded.
     revealed :: Bool

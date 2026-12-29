@@ -47,10 +47,7 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
           }
       )
       " {\"name\":\"each combat\",\"duration\":{\"type\":\"UntilEndOfTurn\"}} "
-  -- Meandering Towershell's "on your next turn": the onset alone. Under the
-  -- positional payload this was the three-element form, and only its LENGTH
-  -- separated it from the case above -- an onset and a duration are both
-  -- tagged objects.
+  -- Meandering Towershell's "on your next turn": the onset alone.
   Spec.it s "MkArmDelayedTrigger, onset alone" $
     CommonSpec.assertCodec
       s

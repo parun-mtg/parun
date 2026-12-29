@@ -23,8 +23,6 @@ import qualified Parun.Types.Activator as Activator.Type
 import qualified Parun.Types.Copyability as Copyability.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (ActivatedAbility.ActivatedAbility card ability)
 codec cardCodec abilityCodec =
   Fields.object $

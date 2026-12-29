@@ -55,25 +55,18 @@ data ManaOption = MkManaOption
     -- 305.6's intrinsic one. See the note above the record.
     ability :: Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     -- | CR 106.4: WHO gets WHAT -- the mana this activation adds, keyed by the
-    -- reference each AddMana named its recipient with. Llanowar Elves' is a
-    -- single @Relative You@ entry; Yurlok of Scorch Thrash's "Each player adds
-    -- {B}{R}{G}" is a single @Relative AnyPlayer@ one, which is a different set of
-    -- pools.
+    -- reference each AddMana named its recipient with: Llanowar Elves' is
+    -- @Relative You@, Yurlok of Scorch Thrash's "Each player" @Relative
+    -- AnyPlayer@.
     --
-    -- Keyed by the REFERENCE and not by a resolved PlayerId, because an option
-    -- is enumerated off the card (Parun.Engine.Production.manaOptionsOfGiven) and the
-    -- roster it names is a fact about the board at the moment the ability is
-    -- activated. Parun.Engine.Mana.recipientsOf is the one resolver both the
-    -- payment (Parun.Engine.Cost.tapForManaWith) and the supply model
-    -- (Parun.Engine.Mana.manaSuppliesGiven) read it through, so they cannot
-    -- disagree about whose pool a route fills.
+    -- Keyed by the REFERENCE and not by a resolved PlayerId, the roster being a
+    -- fact about the board at activation. Parun.Engine.Mana.recipientsOf is the
+    -- one resolver, so the payment and the supply model cannot disagree about
+    -- whose pool a route fills.
     --
-    -- A Map and not a list of pairs, so two additions naming one reference
-    -- collapse into one entry and Eq on the option stays the question "does this
-    -- put the same mana in the same pools" -- Shizuko, Caller of Autumn spells
-    -- {G}{G}{G} as three additions where another printing would write one of
-    -- count 3. Printed order survives WITHIN a recipient's units, which is the
-    -- only order CR 106.4 can observe: two pools have no order between them.
+    -- A Map, so two additions naming one reference collapse into one entry and
+    -- Eq on the option stays the question "does this put the same mana in the
+    -- same pools". Printed order survives WITHIN a recipient's units.
     yield :: Map.Map PlayerRef.PlayerRef Mana.Mana,
     -- | CR 608.2c: the selection's clauses in printed order, each with its
     -- share of `yield`, so the payment can decide each clause after the cost

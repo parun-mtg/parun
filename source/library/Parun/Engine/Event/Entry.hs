@@ -132,11 +132,11 @@ unlinkEntryExiles oid gs =
 -- the loop stamped lives.
 --
 -- Answers False for CR 303.4g, nothing legal to enchant; the caller unmakes the
--- entry. MINUS what enters or leaves beside it (Attach.hostStands), proved by the
--- scenario
+-- entry. MINUS what enters or leaves beside it (Attach.hostStands), proved by
+-- the scenario
 -- aura/cr-303-4g-a-copy-of-animate-dead-returned-before-the-only-creature-card-stays-in-the-graveyard.
--- Parun.CopySpec's Curse of Death's Hold case proves
--- the player half (CR 702.5d).
+-- data/scenarios/copy's "CR 303.4f Copy Enchantment copying a Curse enchants
+-- the player its controller chooses" proves the player half (CR 702.5d).
 --
 -- CR 303.4f / 303.4i: `seat` is the choice the effect putting it there specified
 -- (EntryRiders.attachedTo), given the entrant, the board and the legal hosts;

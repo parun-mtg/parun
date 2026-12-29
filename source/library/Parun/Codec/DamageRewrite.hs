@@ -24,11 +24,8 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient.Type
 import qualified Parun.Types.RedirectDestination as RedirectDestination.Type
 
--- | The wire format is unchanged by the conversion to a bundle.
---
--- The effect codec is a PARAMETER rather than an import, for the reason
--- Parun.Codec.DamageR gives: @RunEffects@ carries a card's effects and neither
--- module may name the other.
+-- | The effect codec is a PARAMETER, since @RunEffects@ carries a card's
+-- effects and neither module may name the other.
 codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->
@@ -53,9 +50,7 @@ codec effectCodec =
       Arm.nullary "HealSourceFirst" DamageRewrite.HealSourceFirst
     ]
 
--- | The counted redirection's two halves keyed by name rather than positional,
--- the convention every payload follows (#1464): the remaining amount and the
--- destination it moves damage to.
+-- | The remaining amount and the destination it moves damage to.
 redirectNext :: Codec.Codec (Natural.Natural, RedirectDestination.Type.RedirectDestination Recipient.Type.Recipient)
 redirectNext =
   Fields.object $

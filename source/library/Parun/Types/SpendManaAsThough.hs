@@ -39,21 +39,16 @@ data SpendManaAsThough = MkSpendManaAsThough
     -- about what it is, and CR 609.4b speaks only of types and colors. So the
     -- tags ride through untouched (Parun.Engine.Mana.rewriteSupply).
     asThough :: Set.Set ManaType.ManaType,
-    -- | The card's own word: Celestial Dawn prints "You may spend other mana
-    -- ONLY as though it were colorless mana", and that clause takes the mana's
-    -- own type away as well as granting a new one. A clause without the word --
-    -- Celestial Dawn's first, "you may spend white mana as though it were mana
-    -- of any color" -- only adds, so the mana can still be spent as what it is.
+    -- | The card's own word: Celestial Dawn's "you may spend other mana ONLY as
+    -- though it were colorless mana" takes the mana's own type away as well as
+    -- granting a new one. A clause without the word only adds. Neither is CR
+    -- 101.2's prohibition: an exclusive clause still names types the mana may
+    -- be spent as (Parun.Engine.Mana.spendableAs).
     --
-    -- A Bool and not two constructors, because it is one bit of one sentence and
-    -- both halves are otherwise the same clause. What it does NOT mean is a
-    -- prohibition in CR 101.2's sense: an exclusive clause still names types the
-    -- mana may be spent as, so it replaces rather than forbids
-    -- (Parun.Engine.Mana.spendableAs).
-    --
-    -- Sunglasses of Urza's clause names red and not white, so it is the card that
-    -- tells adding from replacing: Parun.ManaSymbolSpec's "Sunglasses of Urza"
-    -- cases prove white mana still pays {W} under it.
+    -- Sunglasses of Urza tells adding from replacing:
+    -- data/scenarios/mana-symbol's "CR 609.4b a white mana pays {W} and under
+    -- Sunglasses of Urza also {R} but not {U}" proves white mana still pays {W}
+    -- under it.
     only :: Bool,
     -- | The payments this clause speaks about: Vizier of the Menagerie's "to cast
     -- creature spells" (CR 118.14), Agatha's Soul Cauldron's "to activate abilities

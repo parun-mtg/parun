@@ -18,9 +18,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Sight as Sight
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
--- never card data.
+-- | Runtime-only: GameEvent serialises transcripts, never card data.
 codec :: Codec.Codec Moved.Moved
 codec =
   Fields.object $

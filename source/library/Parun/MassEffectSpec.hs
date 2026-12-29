@@ -212,15 +212,11 @@ fallOfTheThranSpec s registry =
 -- the Commune with the Gods and Endurance scenarios (data/scenarios/mass-effect/)
 -- each carry one of, on the printing that carries all three at once.
 --
--- Carth the Lion {2}{B}{G} Legendary Creature -- Human Warrior 3/5, "Whenever
--- Carth enters or a planeswalker you control dies, look at the top seven cards
--- of your library. You may reveal a planeswalker card from among them and put it
--- into your hand. Put the rest on the bottom of your library in a random order. /
--- Planeswalkers' loyalty abilities you activate cost an additional [+1] to
--- activate." (name, cost, type line, power, toughness and Oracle text checked
--- against api.scryfall.com, 2026-08-20). The second sentence is
--- Parun.PlaneswalkerSpec's, and data/scenarios/planeswalker is what proves CR
--- 606.2's "loyalty" narrows it.
+-- Carth the Lion: "Whenever Carth enters or a planeswalker you control dies,
+-- look at the top seven cards of your library. You may reveal a planeswalker
+-- card from among them and put it into your hand. Put the rest on the bottom of
+-- your library in a random order." His loyalty line is
+-- Parun.PlaneswalkerSpec's.
 --
 -- ONE CHOICE, revealed AND moved: the reveal names ObjectRef.ChosenCardFromAmong
 -- and binds what it showed to a slot, and the move reads that slot. A second

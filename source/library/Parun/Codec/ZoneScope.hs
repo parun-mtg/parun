@@ -15,8 +15,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- readings: a nested PlayerScope, or a slot name. The two slot-named arms take
 -- the same payload and are told apart by the tag alone, as PlayerRef's InSlot
 -- and ControllerOfBound are; ControllerWhenBlockedByBound is ControllerOfBound
--- with a blocker slot. The wire format is unchanged by the conversion to a
--- bundle; what it adds is the schema.
+-- with a blocker slot.
 codec :: Codec.Codec ZoneScope.ZoneScope
 codec =
   Arm.tagged

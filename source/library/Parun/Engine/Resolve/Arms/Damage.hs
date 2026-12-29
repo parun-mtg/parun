@@ -802,62 +802,21 @@ moveMana settle resolving source controller legal (MoveMana.MkMoveMana fromRef t
 
 search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Search.Search -> Game.Type.Game ()
 search settle performManaAbility runSubgame resolving source controller legal (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
-  -- CR 701.23a: match each candidate through its own CR 613 projection --
-  -- rule 613.1 names no zone, so a card in any of the searched zones is folded
-  -- exactly as a permanent is, and CR 208.2a's characteristic-defining power
-  -- rides along at layer 7a.
+  -- CR 701.23a: each candidate is matched through its own CR 613 projection, in
+  -- whichever zone is searched, under effectContext rather than
+  -- Filter.contextFor so a filter naming one of the resolution's slots or CR
+  -- 201.4's chosen names is answerable: data/scenarios/resolve's Bifurcate
+  -- scenarios prove it. A FUNCTION of the board, so a slot an earlier clause
+  -- bound is read (CR 608.2c).
   --
-  -- Through effectContext and NOT Filter.contextFor, so the resolution's own
-  -- slots ride along and a search filter naming one is answerable: Bifurcate's
-  -- "with the same name as target nontoken creature" is CR 201.2a's
-  -- Filter.Shares Name Bound over the slot the spell targeted, which a bare
-  -- context would have answered False for on every card in the library.
-  -- Parun.ResolveSpec's Bifurcate cases are what prove it.
-  --
-  -- A FUNCTION of the board rather than a value, so the slots come with it: CR
-  -- 608.2c has the clauses carried out in order, so a slot an earlier clause of
-  -- this same resolution bound is read here rather than as it stood when the
-  -- arm was entered.
-  --
-  -- CR 109.5's "you" is the resolving controller, which effectContext supplies
-  -- as the perspective; a search filter in the pool names no player, so no
-  -- candidate's answer turns on it.
-  --
-  -- CR 701.3a: one candidate's VIEW carries the field no projection can fill --
-  -- whether the CANDIDATE could legally be attached to the object this
-  -- instruction fixes (Auratouched Mage's "an Aura card that could enchant
-  -- it"). WHICH object that is comes from Search.subject: the searching
-  -- ability's own SOURCE where the card says "it" of itself (CR 113.7), and
-  -- otherwise the one object a slot this resolution has bound names --
-  -- Sovereigns of Lost Alara's "that creature", CR 506.5's lone attacker, which
-  -- its trigger stamped under Binding.attackingCreature. Answered by
-  -- Attach.attachableWithLastKnown, whose live half is the same function the
-  -- move goes through, so the offer and the move cannot disagree -- and whose
-  -- other half is CR 608.2h: a source killed while its own trigger was on the
-  -- stack is read as it MOST RECENTLY existed, so the search still finds the
-  -- card that could have enchanted it, and putFound's own CR 608.2h branch is
-  -- where that card then goes. Lazy, so a filter that never names
-  -- Filter.CanAttachToSubject pays nothing for it.
-  --
-  -- A slot naming one PLAYER rather than an object makes that player the host
-  -- (CR 303.4b): Curse of Misfortunes' "attached to that player", the enchanted
-  -- player its BindPlayers clause bound. The scenarios
-  -- curse-of-misfortunes-* are the proof.
-  --
-  -- A slot naming no object or player, or more than one, leaves rule 701.3a's question
-  -- with nothing to be about, and the atom is False for every candidate -- a
-  -- search that finds nothing rather than one that finds anything. The same
-  -- reading putFound takes for where the card then goes, so the offer and the
-  -- move agree there too.
-  --
-  -- No recursion to bound: this is called from a resolution rather than from
-  -- inside a CR 613 fold, so the projections that question reaches start fresh.
-  --
-  -- CR 201.4's chosen names ride along with the slots, effectContext filling
-  -- them for every position of a resolution alike (Ancient Vendetta's "cards
-  -- with that name"). A function of the board rather than a value for the same
-  -- reason the slots are: the clause that chose the name is an earlier one of
-  -- this same resolution.
+  -- CR 701.3a: the candidate's VIEW also carries whether it could be attached
+  -- to the object or player Search.subject names, the ability's SOURCE where it
+  -- names none. Attach.attachableWithLastKnown answers, so the offer and
+  -- putFound's move cannot disagree, a dead source included (CR 608.2h). A
+  -- player host is CR 303.4b's; the scenarios curse-of-misfortunes-* are the
+  -- proof. A slot naming nothing, or more than one, makes the atom False for
+  -- every candidate. Lazy, so a filter that never names
+  -- Filter.CanAttachToSubject pays nothing.
   let searchContext g = Slots.effectContext g resolving controller source legal (Slots.slotBindings resolving g)
       subjectOf g = case subject of
         Nothing -> Just (Recipient.ToObject source)
@@ -1765,14 +1724,14 @@ chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastS
 -- division, and the rest of the matching permanents the other, each bound --
 -- Raging River's "left" and "right". Proved by the raging-river scenarios.
 --
--- CR 101.4b: inside a loop, the pick joins Scratch.loopPicks beside its
--- chooser -- the seat asked, or where nobody was, the one seat the chooser ref
--- names -- so a later pick's prompt carries it. Proved by
--- Parun.BoardEffectSpec's "CR 101.4b each player is told the earlier players'
--- picks" (Covetous Elegy) and "CR 101.4b the later opponent is told the earlier
--- one's pick, asked or not" (Summon: Valefor). A pick from a hand is
--- recorded unnamed (CR 101.4a), proved by the worldpurge scenario's View of
--- bob's prompt. A pile chooser's take is Common.takePile's to record.
+-- CR 101.4b: inside a loop, the pick joins Scratch.loopPicks beside its chooser
+-- -- the seat asked, or where nobody was, the one seat the chooser ref names --
+-- so a later pick's prompt carries it. Proved by
+-- data/scenarios/board-effect/cr-101-4b-covetous-elegy-tells-each-player-the-earlier-players-picks.json
+-- and Parun.BoardEffectSpec's "CR 101.4b the later opponent is told the earlier
+-- one's pick, asked or not" (Summon: Valefor). A pick from a hand is recorded
+-- unnamed (CR 101.4a), proved by the worldpurge scenario's View of bob's
+-- prompt. A pile chooser's take is Common.takePile's to record.
 --
 -- A secret pick is shown to its chooser and whoever controls them (CR 724.4)
 -- alone, until the loop ends (Zones.forEach). Proved by
@@ -1877,35 +1836,14 @@ chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among s
 -- Dragon's "roll a d20. You create a number of Treasure tokens equal to the
 -- result").
 --
--- Game.ask and not Game.choose, since a die result is not CR 104.4b's optional
--- action: nobody is deciding, so there is nothing to usurp. The question goes
--- to the INTERPRETER -- the engine never rolls. Filtered rather than trusted,
--- against CR 706.1a's outcomes "numbered from 1 to N", BOTH ends included, so
--- an answer outside the range leaves the floor standing rather than a value no
--- die could show; the instruction is mandatory, so there is no third option.
+-- Game.ask, not Game.choose: nobody is deciding. The answer is filtered to 1..N
+-- (CR 706.1a) before the modifier is added (CR 706.2), and that ORDER IS
+-- LOAD-BEARING: no rule bounds the sum, which CR 107.1b floors at zero. CR
+-- 706.2b's two steps are throwSettled's `offeringAll`, then `adjusting`.
 --
--- CR 706.2: the natural result is the face, and the instruction's own modifier
--- is added to it to give the RESULT, which is what this binds (Diviner's
--- Portent). ORDER IS LOAD-BEARING: CR 706.1a bounds the face at 1..N and no
--- rule bounds the sum, so the filter runs on the face and the modifier is added
--- after -- a d20 answered 20 with a modifier of 5 is a result of 25, past the
--- die's own top face. CR 107.1b for a sum a negative modifier drove below zero.
---
--- CR 706.2b's two steps are taken in the rule's order: throwSettled's
--- `offeringAll`, the rerolls over each die and over several at once in one
--- pick, and then `adjusting`, once every die is up.
---
--- CR 706.1's roll is also the PlayerAction.RollDice TriggerCondition.PlayerActs watches
--- (Feywild Trickster). Recorded under each ROLLER, not `source`: rule 706.1's
--- instruction is aimed at a PLAYER, RollDie's `roller`, read against CR
--- 109.5's "you" -- the resolving controller. Several rollers throw in APNAP
--- order (CR 101.4), all at once (CR 608.2f), each through proposeDice as the
--- player CR 706.2b's pick and CR 706.2a's modifiers belong to, and each chooses
--- their own CR 706.4 result.
---
--- One writer per road: Prompt.RollDie is asked from throwSettled alone, and
--- this arm records the roll it throws -- a reroll records its own, see
--- throwSettled's `recordRerolls`.
+-- Recorded under each ROLLER, not `source`. Several rollers throw in APNAP order
+-- (CR 101.4), all at once (CR 608.2f), and each chooses their own CR 706.4
+-- result. A reroll records its own roll (throwSettled's `recordRerolls`).
 --
 -- Recorded as each roller's number is fixed, so CR 603.10 checks it against the
 -- board it left, not one a later roller's, or a tie reroll's, payment left:
@@ -1914,23 +1852,16 @@ chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among s
 -- proves it. Where several roll, `slot` binds the highest result any of them
 -- used and `extreme` the players at one end of them (Chaos Dragon, Ricochet).
 --
--- ONE ENTRY PER INSTRUCTION, however many dice CR 706.1's count named, where
--- FlipCoin below records one per coin: the condition reading this event is
--- Feywild Trickster's "whenever you roll one or more dice", which the printed
--- words scope to the instruction rather than to the die. An instruction that
--- rolls no dice at all records nothing, having rolled none; a reroll is a
--- roll of its own and records its own.
+-- ONE ENTRY PER INSTRUCTION, however many dice, since Feywild Trickster's
+-- "whenever you roll one or more dice" is scoped to the instruction (FlipCoin
+-- records one per coin). No dice records nothing.
 rollDieArm :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])))) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RollDie.RollDie -> Game.Type.Game ()
 rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
   before <- State.get
   let sides = RollDie.sides rollDie
-      -- How many dice the instruction NAMES -- what a CR 614.1a row is then
-      -- offered below, and not necessarily how many are thrown. Read ONCE
-      -- before the first of them, FlipCoin's count below and for its reason:
-      -- the number is part of the instruction, and re-reading it per die would
-      -- let a count over the board throw a different number than the
-      -- instruction named. CR 107.2's
-      -- posture for a quantity that cannot be evaluated: no dice at all.
+      -- How many dice the instruction NAMES, not necessarily how many are
+      -- thrown (a CR 614.1a row is offered below). Read ONCE, before the
+      -- first; zero where it cannot be evaluated (CR 107.2).
       named =
         Integer.toNaturalSaturating
           ( Maybe.fromMaybe
@@ -2177,17 +2108,12 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 
 -- CR 705.1's flip, its tally bound as RollDie's result is.
 --
--- ONE INSTRUCTION, however many coins: CR 705.1 and CR 705.2 speak only of one
--- coin's flip, and Flock of Rabid Sheep's "flip X coins" is one
--- instruction. The slot binds a TALLY over them -- how many flips the flipper
--- won, or how many coins came up heads, per Parun.Types.CoinReading -- which on
--- the one-coin instruction Winter Sky prints is the 1 or 0 it always was. Mirror
--- March's "flip a coin until you lose a flip" is one instruction too, its slot
--- the flips won before the loss.
+-- ONE INSTRUCTION, however many coins: the slot binds a TALLY over them -- how
+-- many flips the flipper won, or how many coins came up heads, per
+-- Parun.Types.CoinReading. Mirror March's "flip a coin until you lose a flip"
+-- is one instruction too, its slot the flips won before the loss.
 --
--- No filtering back, unlike RollDie: CR 705.1's coin has exactly two sides and
--- Parun.Types.CoinFace has exactly two constructors, so every answer is in
--- range.
+-- No filtering back, unlike RollDie: every CoinFace is in range.
 --
 -- The flippers are the seats `flipper` names in APNAP order (CR 101.4) --
 -- `controller`, CR 109.5's "you", for most printings, Mana Clash's two players
@@ -2196,18 +2122,12 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- coin. The tallies sum over them.
 --
 -- CR 705.1's flip is also the event TriggerCondition.FlipsCoin watches (Tavern
--- Scoundrel, Karplusan Minotaur), recorded
--- under the flipper: the instruction is aimed at that player, and CR 705.2's
--- last sentence keeps every other seat out of it. EVERY coin is recorded, won or lost -- Parun.Types.CoinFlipped
--- says why the outcome is a field rather than the presence of an entry -- and
--- one entry per coin, since the event is the log of flips rather than of
--- instructions.
+-- Scoundrel, Karplusan Minotaur), recorded under the flipper (CR 705.2). EVERY
+-- coin is recorded, won or lost (Parun.Types.CoinFlipped), one entry per coin.
 --
--- THREE WRITERS, three roads. Parun.Engine.Event's ChoiceByCoinFlip arm is the
--- flip made as a permanent enters (Molten Sentry) and Parun.Engine.Cost's
--- CostComponent.FlipCoin arm is the flip a COST names (Karplusan Minotaur),
--- each recording its own CoinFlipped. Every road that flips records, which is
--- what keeps this event the log of CR 705.1 flips rather than of one opcode.
+-- Two other roads flip, each recording its own CoinFlipped:
+-- Parun.Engine.Event's ChoiceByCoinFlip arm (Molten Sentry) and
+-- Parun.Engine.Cost's CostComponent.FlipCoin arm (Karplusan Minotaur).
 --
 -- Recorded per coin and so BEFORE the binding, where the roll above records
 -- after it: the tally is not settled until the last coin, and nothing observes
@@ -2215,12 +2135,11 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- resolution finishes.
 --
 -- CR 705.3's second clause is the `stated` half: an effect may state that this
--- player WINS the flip, and then the call and the face are both ignored
--- ("ignore the actual results of that flip and use the indicated results
--- instead"). Its first clause -- the stated FACE -- is applied inside
--- Parun.Engine.Event.Flip.flipSettled, before the comparison here sees the face at
--- all, which is why a statement of heads alone still loses this flip against a
--- call of tails.
+-- player WINS the flip, and then the call and the face are both ignored. Its
+-- first clause -- the stated FACE -- is applied inside
+-- Parun.Engine.Event.Flip.flipSettled, before the comparison here sees the face
+-- at all, which is why a statement of heads alone still loses this flip against
+-- a call of tails.
 flipCoinArm :: (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> FlipCoin.FlipCoin -> Game.Type.Game ()
 flipCoinArm settleWith runSubgame resolving source controller legal chosen flipCoin = do
   gs <- State.get

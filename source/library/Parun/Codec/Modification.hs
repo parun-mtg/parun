@@ -48,10 +48,7 @@ import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.Modification as Modification
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
---
--- Takes the codec for the GRANTED ABILITY rather than for a card, since that is
+-- | Takes the codec for the GRANTED ABILITY rather than for a card, since that is
 -- what Parun.Types.Modification is parametric in -- and because naming
 -- Parun.Codec.GrantedAbility here would close the same module cycle the type's
 -- own parameter opens.

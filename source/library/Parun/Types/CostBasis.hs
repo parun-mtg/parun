@@ -32,14 +32,12 @@ data CostBasis = MkCostBasis
     -- it at (CR 400.7j) -- Flash's "it" is the creature its first clause put
     -- onto the battlefield.
     --
-    -- Read through the projection (CR 613, CR 707.2), so a permanent that is a
-    -- copy of another card owes the COPIED mana cost: Parun.CostSpec's "CR 706.2
-    -- a Clone put by Flash is bought at the copied mana cost" is what proves
-    -- it.
+    -- Read through the projection (CR 613, CR 707.2), so a copy owes the COPIED
+    -- mana cost: data/scenarios/cost's "CR 707.2: a Clone put onto the
+    -- battlefield by Flash" case proves it.
     --
     -- An object with no mana cost -- a land (CR 202.1b) -- leaves the gate
-    -- unpayable, which is rule 118.6's second sentence stated outright. So does
-    -- a slot naming nothing.
+    -- unpayable (CR 118.6). So does a slot naming nothing.
     slot :: SlotName.SlotName,
     -- | CR 118.7's reduction applied to that mana cost -- Flash's {2}, taken off
     -- by Parun.Engine.CostAdjustments.reducedManaCost exactly as every other reduction is

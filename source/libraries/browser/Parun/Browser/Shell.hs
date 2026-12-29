@@ -350,14 +350,9 @@ home shell =
           _ -> go current
    in go
 
--- | The lobby, from this one once the invited slots' channels said these
--- and this event, if any, is done, until it goes home or starts a game,
--- filling in as decks and cards arrive, and as the players invited from
--- other browsers connect and choose (Parun.Web.Link), each told the
--- match-up and the game's options at every change; where the game, played
--- from here, then leads.
--- A lobby with a game paused leads back to it, or abandons it (Navigate.MkToAbandoned)
--- before it starts another.
+-- | The lobby, from this one, filling in as decks, cards and players invited
+-- from other browsers arrive (Parun.Web.Link), until it goes home or starts a
+-- game; where the game then leads.
 lobby :: (Stack.HasCallStack) => Shell -> Lobby.Lobby -> [Browser.Linked] -> Maybe (Lobby.Event, Text.Text) -> IO Navigate.Next
 lobby shell initial said pending =
   let -- A game played on is reached from the replays.
@@ -1178,29 +1173,13 @@ quiet = const (pure ())
 loadingScreen :: Shell -> Loading.Loading -> IO ()
 loadingScreen shell = Browser.display (page shell) . Loading.view
 
--- | The game `dealt`, its first deck yours unless it has you watch from no
--- seat, once the registry is built, shown
--- while it builds, every bot playing as the lobby
--- last left it (opponent), each bot's slot in `invited`
--- played from another browser over the link of its number there
--- (Parun.Web.Link) and each
--- the game sits on this screen there as it says, `watching` its spectators,
--- by link number, or that
--- game picked up where `resuming` stopped, its bots playing as it was
--- kept; its ending, and the games its Rematch starts; then where it leads.
--- Every game is kept until it is over (Link.saved), for a reload to pick
--- up, and a guest whose connection drops, or every guest of a game picked
--- up, is asked to rejoin (rejoin) when next asked. Home
--- from the game shows the home screen with the game kept; a new game chosen
--- there gives it up. Every player invited is told how it ended; a Rematch
--- with them, or with a spectator still connected, goes back to the lobby on
--- the match-up played (Lobby.rematch),
--- their channels kept open and what they said meanwhile heard there, and a
--- new game closes them. One of a match's games no one has won yet leads to the
--- next instead, kept from then on so that a reload starts it: dealt as the
--- match's first was, a seat handed over during a game back with whoever had
--- it, but a guest's, which stays a bot's, and every spectator still connected
--- watching.
+-- | The game `dealt`, until it is over, then where it leads: each bot's slot in
+-- `invited` played from another browser over the link of its number, `watching`
+-- its spectators by link number, or that game picked up where `resuming`
+-- stopped. Kept until it is over (Link.saved), for a reload to pick up, every
+-- guest then asked to rejoin (rejoin). A Rematch with guests goes back to the
+-- lobby on their open channels (Lobby.rematch); an undecided match leads to its
+-- next game.
 play :: (Stack.HasCallStack) => Shell -> Link.Dealt -> Map.Map Int Int -> Table.Table -> Maybe Link.Saved -> IO Navigate.Next
 play shell dealt invited watching resuming = do
   let seats = Link.seats dealt
@@ -1480,17 +1459,11 @@ onward shell dealt links onlooking = do
   Foldable.for_ (Map.toList (Map.filter Lobby.connected spectators)) (\(n, invite) -> started Nothing n (Lobby.sees invite))
   play shell dealt invited (Table.new (Table.nextLink onlooking) spectators) Nothing
 
--- | The next game of a match, and the link each guest plays it over, once
--- every person has swapped cards between their main deck and sideboard (CR
--- 100.4): those at this screen in seat order, the screen handed over first
--- where two people share it (Web.Question.handsOver), and each guest on
--- their own page meanwhile, this one waiting for them. One with nothing to
--- swap is passed over, as a bot is. Or where leaving the match leads, once
--- it is given up here or by the guest. A guest whose connection is down is
--- asked to rejoin at once (rejoin), their seat a bot's from here on if the
--- host has one play it. `hear` heeds what the spectators say meanwhile. The
--- game stays kept as it was until every player is done, so a reload starts
--- this over.
+-- | The next game of a match, and the link each guest plays it over, once every
+-- person has swapped cards with their sideboard (CR 100.4), those at this screen
+-- in seat order and each guest on their own page; or where leaving the match
+-- leads. `hear` heeds the spectators meanwhile. The game stays kept as it was
+-- until every player is done, so a reload starts this over.
 sideboarding :: (Stack.HasCallStack) => Shell -> (Browser.Linked -> IO ()) -> Between -> IO (Either (IO Navigate.Next) (Link.Dealt, Map.Map PlayerId.PlayerId Int))
 sideboarding shell hear between = do
   built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
@@ -2346,17 +2319,11 @@ playOnLobby shell game aside = opened shell (Link.replayed game) $ \_ _ played _
   Foldable.for_ (Map.toList (Lobby.invites shown)) (\(i, invite) -> Browser.linkHost (Lobby.linkNumber invite) (Lobby.inviteStage shown (Lobby.MkPlayer i)))
   lobby shell shown [] Nothing
 
--- | A game played on from a position of the replay (Hotseat.MkBranched),
--- the host at the seat `game` names, if any, each other filled as it fills them,
--- a seat invited played from another browser over the data channel of its
--- number in `invited`, else of its own number, `watching` its spectators,
--- by link number, every seat a person plays
--- on its clock, or that game picked up where `resuming` stopped, then how
--- it ended, each guest told so, with the way back to the position and to
--- its lobby again, seated as it then is; given up
--- from the home screen for another game, that one. The game is kept until
--- it is over (Link.saved), for a reload to pick up, every guest then asked to rejoin; it keeps how each
--- seat is filled, so it keeps no lobby bots.
+-- | A game played on from a position of the replay (Hotseat.MkBranched), or one
+-- picked up where `resuming` stopped, then how it ended, or the game chosen on
+-- the home screen instead. A seat invited is played over the link of its number
+-- in `invited`, else of its own; `watching` its spectators by link number. Kept
+-- until it is over (Link.saved), with how each seat is filled, so no lobby bots.
 playOnFrom :: (Stack.HasCallStack) => Shell -> Link.PlayedOn -> Map.Map PlayerId.PlayerId Int -> Table.Table -> Maybe Link.Saved -> IO Navigate.Next
 playOnFrom shell game invited watching resuming = opened shell (Link.replayed game) $ \reg _ played puzzle described -> do
   chosen <- IORef.newIORef Navigate.MkToHome

@@ -110,10 +110,9 @@ spec s = Spec.describe s "Parun.Codec.CombatRestriction" $ do
       (CombatRestriction.CantBlockAlone (AloneUnless.MkAloneUnless (Affected.Matching Filter.IsSource) Nothing (CompanyCount.AtLeastOthers 1) Nothing Nothing))
       " {\"type\":\"CantBlockAlone\",\"value\":{\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}}}} "
   -- The SIZE-BOUNDING arms, whose payload spells "limit" where the three above
-  -- spell "affected". They are here as much for the DECODER as for the shape:
-  -- Parun.Codec.CombatRestriction.fromJson dispatches on a string, so an arm
-  -- missing there compiles and fails only when a card file is loaded, and these
-  -- two cases are what turn that into a test failure.
+  -- spell "affected". Parun.Codec.CombatRestriction.codec dispatches on a
+  -- string, so an arm missing there compiles and fails only when a card file is
+  -- loaded; these cases turn that into a test failure.
   Spec.it s "CantAttackMoreThan carries its limit" $
     CommonSpec.assertCodec
       s

@@ -93,27 +93,11 @@ tripleOn oid gs =
     S.counterOf CounterKind.MinusOneMinusOne oid gs
   )
 
--- Scrounging Bandar {1}{G} Creature - Cat Monkey 0/0 (Commander Legends; name,
--- cost, type line, power, toughness and oracle text checked against Scryfall
--- 2026-08-30), data/cards/scrounging-bandar.json:
---
---   This creature enters with two +1/+1 counters on it.
---   At the beginning of your upkeep, you may move any number of +1/+1 counters
---   from this creature onto another target creature.
---
--- The second line is this group's subject, and the card is why "any number of a
--- named kind" exists: the card settles the KIND and leaves the COUNT open, so the
--- prompt is raised over the one kind the card named -- where Resourceful
--- Defense's "any number of counters" offers every kind the first creature bears,
--- which here would let the answerer move a shield counter Scrounging Bandar never
--- mentions. Its "another target creature" is Filter.Not Filter.IsSource, Joraga
--- Auxiliary's shape, so no clause of the printed sentence is omitted.
---
--- Bioshift prints the same spelling on an instant and is cheaper to drive;
--- Parun.TargetSpec is where it is, its "with the same controller" being what that
--- case exists to prove. The Bandar stays this group's subject because the boards
--- below are about which KINDS the prompt offers, which an instant with a second
--- target slot would only make harder to read.
+-- Scrounging Bandar: "At the beginning of your upkeep, you may move any number
+-- of +1/+1 counters from this creature onto another target creature." The card
+-- settles the KIND and leaves the COUNT open, so the prompt is raised over that
+-- one kind, where Resourceful Defense's "any number of counters" offers every
+-- kind the first creature bears.
 --
 -- The counters go on by hand rather than through the printed entry rider, whose
 -- own road is Parun.ReplacementSpec's: these boards need a tally the printed two
@@ -132,8 +116,8 @@ bandarAnswer taker wanted p = case p of
   -- nothing for a reason no case here is about.
   Prompt.ChooseOptional {} -> pure OptionalDecision.Exercises
   -- CR 603.3d's one target slot, FILTERED out of what the engine offered rather
-  -- than built by hand, so CR 608.2b's re-read at resolution finds what was named
-  -- -- aimingTransfer's posture.
+  -- than built by hand, so CR 608.2b's re-read at resolution finds what was
+  -- named.
   Prompt.ChooseTargets _ _ _ asked ->
     pure (Map.map (Set.filter ((==) (Just taker) . Recipient.objectOf) . snd) asked)
   -- Answered VERBATIM rather than derived from what is offered, so an answerer
@@ -152,8 +136,8 @@ namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of c
       -- name and `counters` is what a case puts on the Bandar; between them they
       -- are the ONLY difference between the boards below.
       --
-      -- Wall of Stone at the destination for everyKindSpec's reason: a 0/8 body
-      -- is unmoved by whatever these boards carry onto it.
+      -- Wall of Stone at the destination: a 0/8 body is unmoved by whatever
+      -- these boards carry onto it.
       board extras counters = do
         forest <- S.printingOf s registry "Forest"
         wall <- S.printingOf s registry "Wall of Stone"
@@ -213,33 +197,12 @@ namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of c
     Spec.assertEqWith s "and the Bandar kept all five counters" (tripleOn bandarId after) (3, 2, 0)
     Spec.assertEqWith s "and it was asked anyway, none being one of the numbers" asked 1
 
--- Goldberry, River-Daughter {1}{U} Legendary Creature - Nymph (The Lord of the
--- Rings: Tales of Middle-earth; name, cost, type line, power, toughness and
--- oracle text checked against Scryfall 2026-08-30),
--- data/cards/goldberry-river-daughter.json:
+-- Goldberry, River-Daughter's first ability, "a counter of each kind not on
+-- Goldberry": the DESTINATION's own tally narrows the kinds, and nothing is
+-- asked. Activated by position, so a Goldberry that lost it would fail.
 --
---   {T}: Move a counter of each kind not on Goldberry from another target
---   permanent you control onto Goldberry.
---   {U}, {T}: Move one or more counters from Goldberry onto another target
---   permanent you control. If you do, draw a card.
---
--- The first line is this group's subject, and the card is why "each absent kind"
--- exists: it names no kind, prints no count and asks nothing, yet it is neither
--- Fate Transfer's "all counters" (which takes the whole tally of every kind) nor
--- Agent's Toolkit's "a counter" (which takes one kind out of however many) --
--- the DESTINATION's own tally is what narrows the kinds, a read no other
--- spelling makes.
---
--- The second line is MovedKinds.AtLeastOne -- "any number of counters" with the
--- empty answer struck out -- and atLeastOneSpec below is where it is proved.
--- Every case here activates the FIRST of the card's two printed abilities by
--- position, so a Goldberry that lost one of them would fail this group rather
--- than quietly test the other.
---
--- The counter kinds are three that do not interact -- CR 122.1a's +1/+1, CR
--- 122.1c's shield and CR 122.1h's finality. Not CR 122.1a's -1/-1 beside its
--- +1/+1, which CR 122.3 would annihilate as a state-based action before any
--- assertion ran.
+-- The three kinds do not interact: +1/+1, shield and finality, not -1/-1, which
+-- CR 122.3 would annihilate against +1/+1 before any assertion ran.
 finalityTripleOn :: ObjectId.ObjectId -> GameState.GameState -> (Natural.Natural, Natural.Natural, Natural.Natural)
 finalityTripleOn oid gs =
   ( S.counterOf CounterKind.PlusOnePlusOne oid gs,
@@ -249,7 +212,7 @@ finalityTripleOn oid gs =
 
 -- CR 602.2b through CR 601.2c: the Piker in the ability's one target slot.
 -- FILTERS the offered set rather than building a recipient, so CR 608.2b's
--- re-read at resolution still finds what was named -- aimingTransfer's posture.
+-- re-read at resolution still finds what was named.
 -- Every counter prompt is COUNTED, because what this group asserts about the
 -- arm is that it raises none: a pure @Prompt r -> r@ could not say so.
 goldberryAnswer :: ObjectId.ObjectId -> Prompt.Prompt r -> State.State Int r
@@ -498,12 +461,9 @@ takesiesName :: CardName.CardName
 takesiesName = CardName.MkCardName (Text.pack "Takesies")
 
 -- Which counter the answerer takes off a given first object, and whether it
--- takes one at all. The kind is pinned by POSITION in the offered list for
--- toolkitAnswer's reason, and the object is named because the whole point of the
--- sentence is that each first object is asked about separately: a pure
--- @Prompt r -> r@ could not answer one permanent differently from the next, and
--- every prompt this arm raises is COUNTED so a case can say which permanents
--- were never asked about at all.
+-- takes one at all: each is asked about separately. The kind is pinned by
+-- POSITION in the offered list, and every prompt is COUNTED so a case can say
+-- which permanents were never asked about.
 takesiesAnswer :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Pick -> Prompt.Prompt r -> State.State Int r
 takesiesAnswer destination picks p = case p of
   -- FILTERED, not built: the answer is one of the recipients the engine offered,

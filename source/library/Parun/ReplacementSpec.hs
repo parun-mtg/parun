@@ -389,20 +389,15 @@ galvanicBlastSpec s registry =
 -- 614.1's "they aren't locked in ahead of time" observable: the clause is asked
 -- as the damage would happen, not when the row was created.
 --
--- SYNTHETIC because the shape has no printing. The clause and the rewrite are
--- both taken from cards that do print them -- Anthem of Rakdos ("if a source you
--- control would deal damage to a permanent or player, it deals double that
--- damage . . . instead") and Galvanic Blast's metalcraft count -- and what no
--- card puts together is that pair with a DURATION. Scryfall, 2026-08-21:
--- `(t:instant or t:sorcery) o:"this turn" o:"instead" o:"if you"`,
--- `o:"this turn" o:"would" o:"instead" o:"as long as"`,
--- `o:"this turn" o:"would" o:"instead" (o:"only while" or o:"only as long as" or
--- o:"only if you")` and `o:"the next time" o:"would" o:"instead" o:"if"` return
--- only two families: one-shot spells whose "if" is settled inside their own
--- resolution (Galvanic Blast, Cackling Flames, Twinstrike, Winds of Qal Sisma)
--- and permanents whose "as long as" rides a static ability (Anthem of Rakdos,
--- Aether Revolt, Jared Carthalion). A printing of either family with a stated
--- duration would refute this and replace the synthetic.
+-- SYNTHETIC because no printing has that pair with a DURATION. Scryfall,
+-- 2026-08-21: `(t:instant or t:sorcery) o:"this turn" o:"instead" o:"if you"`,
+-- `o:"this turn" o:"would" o:"instead" o:"as long as"`, `o:"this turn"
+-- o:"would" o:"instead" (o:"only while" or o:"only as long as" or o:"only if
+-- you")` and `o:"the next time" o:"would" o:"instead" o:"if"` return only
+-- one-shot spells whose "if" is settled inside their own resolution (Galvanic
+-- Blast) and permanents whose "as long as" rides a static ability (Anthem of
+-- Rakdos). A printing of either family with a stated duration would replace the
+-- synthetic.
 --
 -- Bonesplitter is the artifact, NOT Darksteel Myr: the case below destroys one to
 -- turn the clause off, and rule 702.12b would refuse. Unattached it modifies

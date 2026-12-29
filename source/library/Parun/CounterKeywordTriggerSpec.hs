@@ -3,10 +3,10 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over keyword triggers that move counters or count damage
--- (CR 702): renown, vanishing, fading, cumulative upkeep, modular, the combat-
--- damage bracket, and flanking through rampage. Split out of
--- Parun.KeywordTriggerSpec, which keeps the machinery.
+-- Parun.Engine.Event.Trigger over keyword triggers that move counters or count
+-- damage (CR 702): renown, vanishing, fading, cumulative upkeep, modular, the
+-- combat- damage bracket, and flanking through rampage. The machinery is
+-- Parun.KeywordTriggerSpec.
 module Parun.CounterKeywordTriggerSpec where
 
 import qualified Data.Foldable as Foldable
@@ -90,6 +90,8 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
+-- CR 702.112a's renown; its other gameplay cases are
+-- data/scenarios/counter-keyword-trigger's.
 renownSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 renownSpec s registry =
   let board mine theirs = do

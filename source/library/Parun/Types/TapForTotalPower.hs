@@ -7,7 +7,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 
--- | The payload of Parun.Types.CostComponent's TapForTotalPower arm (#1305): CR
+-- | The payload of Parun.Types.CostComponent's TapForTotalPower arm: CR
 -- 702.122a's crew cost, or the same choice spent by another act (`act`).
 --
 -- PARAMETRIC in the keyword for the Filter it carries, exactly as

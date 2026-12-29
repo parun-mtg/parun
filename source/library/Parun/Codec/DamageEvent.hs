@@ -20,8 +20,6 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.SlotName as SlotName
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: Codec.Codec DamageEvent.DamageEvent
 codec =
   Fields.object $

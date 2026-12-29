@@ -3,53 +3,21 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 702.122 crew -- Parun.Types.Keyword's Crew arm, the ability
--- Parun.Engine.Keyword.crew mints from it and the route
--- Parun.Engine.Projection.abilitiesGiven takes to offer it; CR 702.122a's cost,
--- Parun.Types.CostComponent's TapForTotalPower and the two arms
--- Parun.Engine.Cost gives it; and CR 208.3 / CR 301.7a-b, the gate
--- Parun.Engine.Projection.noncreaturePT puts on a noncreature permanent's printed
--- power and toughness.
+-- Covers: CR 702.122 crew -- the ability Parun.Engine.Keyword.crew mints and
+-- the route Parun.Engine.Projection.abilitiesGiven takes to offer it; CR
+-- 702.122a's cost, Parun.Types.CostComponent's TapForTotalPower; and CR 208.3 /
+-- CR 301.7a-b, the gate Parun.Engine.Projection.noncreaturePT puts on a
+-- noncreature permanent's printed power and toughness. CR 702.122b, c and e are
+-- data/scenarios/crew's.
 --
--- Gameplay-level throughout. Consulate Dreadnought is the fixture: a {1} Artifact
--- -- Vehicle, 7/11, whose ENTIRE printed text is "Crew 6", so nothing else it
--- prints can make a case pass. Its crew 6 is high enough that the threshold is
--- reached by a SET rather than by one creature, which is what the any-number
--- choice exists for.
+-- Consulate Dreadnought's ENTIRE text is "Crew 6", high enough that a SET of
+-- creatures reaches it rather than one. Hill Giant (3/3) and Blind-Spot Giant
+-- (4/3) total 7, which is not the threshold, the number tapped or either one's
+-- power, so a case cannot pass by summing the wrong thing.
 --
--- The arithmetic is deliberately non-degenerate. Hill Giant is 3/3 and
--- Blind-Spot Giant is 4/3, so the crewing pair totals 7 -- which is not 6 (the
--- threshold), not 2 (how many creatures were tapped), and not either creature's
--- own power. Only one route through the numbers reaches the answer, so a case
--- cannot pass by summing the wrong thing.
---
--- THREE SEATS, not two. CR 702.122a's "you control" is a real narrowing, and on a
--- two-seat board "an opponent" and "the other player" coincide -- so the case that
--- proves an opponent's creatures cannot crew gives one power-4 creature to bob and
--- one power-3 creature to carol, a pair that would pay the cost if control were
--- not being read.
---
--- CR 702.122e has its own fixture, Mobilizer Mech: rule 702.122a's plain crew
--- ability reaches nothing that reads the crewing, so data/scenarios/crew adds a
--- second Vehicle rather than another case on this one.
---
--- CR 702.122e's RIDER has a fixture of its own again, Mighty Servant of Leuk-o:
--- the rider is an intervening "if" that counts the creatures which paid that
--- activation's cost, and neither Vehicle above prints one, so data/scenarios/crew
--- adds a third.
---
--- CR 702.122b has its own fixture too, Gearshift Ace: rule 702.122b is asked of
--- the CREWER, which neither Vehicle above can be, so data/scenarios/crew adds a
--- creature that reads the relation from that side.
---
--- CR 702.122d has its own fixture as well, Revoke Privileges: the prohibition is
--- another permanent's static ability, so cantCrewSpec below adds an Aura rather
--- than another case on the Dreadnought.
---
--- CR 702.122c has its own fixture too, Subterranean Schooner: the relation is
--- read LATER IN THE TURN, by a trigger of the declare attackers step rather than
--- by the crew ability, so data/scenarios/crew runs that whole step instead of
--- watching one resolution.
+-- THREE SEATS: on two, "an opponent" and "the other player" coincide. bob's
+-- power-4 and carol's power-3 creatures would pay the cost if control were not
+-- read.
 module Parun.CrewSpec where
 
 import qualified Data.Foldable as Foldable

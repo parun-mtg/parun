@@ -1410,7 +1410,7 @@ totalBounds offer = Text.pack . (<> (if Protocol.field "orNone" offer == Just (R
   (Nothing, Just m) -> " adding up to at most " <> show m
   (Nothing, Nothing) -> ""
 
--- | Whether a question is answered with an amount per row (amountForm).
+-- | Whether a question is answered with an amount per row.
 amounted :: Request.Request -> Bool
 amounted request =
   let question = Request.question request

@@ -7,7 +7,7 @@ import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ObjectCount as ObjectCount
 
--- | The payload of Parun.Types.CostComponent's Sacrifice arm (#1305): CR 701.21a
+-- | The payload of Parun.Types.CostComponent's Sacrifice arm: CR 701.21a
 -- as a cost, sacrificing this many matching permanents, or every one.
 --
 -- PARAMETRIC in the keyword for the Filter it carries, exactly as

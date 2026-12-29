@@ -105,12 +105,10 @@ dueToTurn pcs gs = case GameState.daytime gs of
 -- | CR 702.145c/f, performed: turn every permanent `dueToTurn` names over, and
 -- report whether any turned.
 --
--- "That player transforms that permanent" names the controller as the actor and
--- gives them nothing to decide about WHICH permanents turn over, so this rule
--- prompts nobody; the one question asked below belongs to CR 613.7m, which
--- orders the stamps a batch receives and is a different rule. Both rules add "this happens
--- immediately and isn't a state-based action", which is why `becomes` calls this
--- itself rather than leaving it to the settle.
+-- The rule leaves its actor nothing to decide, so the one question asked below
+-- is CR 613.7m's, which orders the stamps a batch receives. Both rules add
+-- "this happens immediately and isn't a state-based action", which is why
+-- `becomes` calls this itself rather than leaving it to the settle.
 --
 -- ONE Object.turnedOverAt stamp for the whole sweep: a single nightfall turns
 -- every daybound permanent over at the same moment, so a later CR 701.27g
@@ -126,32 +124,25 @@ dueToTurn pcs gs = case GameState.daytime gs of
 -- data/scenarios/a-clone-of-tavern-ruffian-cannot-transform-when-it-becomes-night.json
 -- proves a one-faced copy does not keep it due.
 --
--- CR 702.145b's FIRST static ability -- "if it is night and this permanent is
--- represented by a double-faced card, it enters transformed" -- is NOT this
--- sweep, and the two must not be confused. That one is a replacement effect
--- ranked by CR 616.1d (EntryRewrite.EntersTransformed, minted by
--- Parun.Engine.Keyword.mintedReplacementsFor), applied as the permanent enters.
--- This sweep is CR 702.145c and CR 702.145f, and reaches only permanents already
--- on the battlefield. data/scenarios/daytime's cr-701-27j-702-145b scenario proves the pair apart,
--- by the back face's trigger the permanent entered with.
+-- CR 702.145b's FIRST static ability, "enters transformed", is NOT this sweep:
+-- it is a replacement effect ranked by CR 616.1d
+-- (EntryRewrite.EntersTransformed, minted by
+-- Parun.Engine.Keyword.mintedReplacementsFor), and this reaches only permanents
+-- already on the battlefield. data/scenarios/daytime's cr-701-27j-702-145b
+-- scenario proves the pair apart, by the back face's trigger the permanent
+-- entered with.
 --
 -- This is the ONE turn CR 702.145b's and CR 702.145e's transform restriction
--- permits, and it reaches Game.turnFaceOver DIRECTLY for exactly that reason:
--- `restrictsTransform` above gates Parun.Engine.Resolve's instruction-level
--- `turnOver`, which this does not go through. data/scenarios/daytime proves the
--- pair -- a spell's transform is refused, the sweep's is not.
+-- permits, so it reaches Game.turnFaceOver DIRECTLY, past the instruction-level
+-- Resolve.Common.turnsOver that `restrictsTransform` gates.
+-- data/scenarios/daytime proves the pair: a spell's transform is refused, the
+-- sweep's is not.
 --
--- CR 701.27a's event is recorded through Event.transformed, so the CR
--- 702.145c/f sweep is not a second, silent way to turn a permanent over.
+-- CR 701.27a's event is recorded through Event.transformed.
+-- data/scenarios/transform/cr-702-145c-701-27f-nightfall-turns-the-piper-over-and-the-back-face-s-trigger-fires.json
+-- proves the record; Parun.DaytimeSpec stays green without it.
 --
--- Proved at gameplay level by data/scenarios/transform/cr-702-145c-701-27f-nightfall-turns-the-piper-over-and-the-back-face-s-trigger-fires.json, whose fixture
--- is Howlpack Piper // Wildsong Howler: its back face prints "whenever this
--- creature enters or transforms into Wildsong Howler", and the permanent is
--- placed rather than cast so only the transform limb can fire. Removing the
--- record here reddens that case's hand assertion and leaves every case in
--- Parun.DaytimeSpec green, the one asserting the permanent turned over included:
--- the record is what is lost, not the turn. `pcs` is the current state's
--- whole-board projection.
+-- `pcs` is the current state's whole-board projection.
 turnDue :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
 turnDue pcs = do
   gs <- State.get

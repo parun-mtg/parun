@@ -10,9 +10,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be. The ordinal, the step and playerWho are
--- ELIDED when absent, so "a card" writes no key.
+-- | The ordinal, the step and playerWho are ELIDED when absent, so "a card"
+-- writes no key.
 codec :: Codec.Codec PlayerDrawsNthCard.PlayerDrawsNthCard
 codec =
   Fields.object $

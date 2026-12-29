@@ -140,29 +140,14 @@ data CounterKind keyword
     -- no keyword. What the rule does with it is replace an event, and CR 614 is
     -- where that lives.
     Finality
-  | -- | CR 122.1d: stun counters on a permanent create a single replacement
-    -- effect that stops it untapping -- "If a permanent with a stun counter on it
-    -- would become untapped, instead remove a stun counter from it."
+  | -- | CR 122.1d: stun, one replacement effect that removes a counter instead
+    -- of the permanent becoming untapped. Shield's posture: the removal is in
+    -- the effect itself, so Parun.Engine.Projection.stunOf mints one row from
+    -- the PRESENCE of any such counter, however many there are.
     --
-    -- SHIELD's posture rather than Finality's, and the rules say which: rule
-    -- 122.1d spells the removal into the effect itself, exactly as CR 122.1c
-    -- does and rule 122.1h does not, so the count is how many times the row may
-    -- still be applied rather than a number any rule reads.
-    -- Parun.Engine.Projection.stunOf mints one row from the PRESENCE of any such
-    -- counter, however many there are.
-    --
-    -- NOT Parun.Types.Effect's DoesNotUntapNext, which is CR 502.3's "effects can
-    -- keep one or more of a player's permanents from untapping": that one
-    -- suppresses the turn-based action for the steps named and reaches nothing
-    -- else, where this replaces the untap EVENT wherever it comes from -- rule
-    -- 701.26b's action, so an Effect.Untap and CR 107.6's untap symbol too -- and
-    -- spends a counter each time.
-    --
-    -- Contributes nothing to the CR 613 layer system, so
-    -- Parun.Engine.Projection.counterGathered grants nothing for this kind -- for
-    -- Shield's reason: this is not CR 122.1b's keyword counter and grants no
-    -- keyword. What the rule does with it is replace an event, and CR 614 is
-    -- where that lives.
+    -- NOT Parun.Types.Effect's DoesNotUntapNext, which suppresses CR 502.3's
+    -- turn-based action alone, where this replaces the untap EVENT wherever it
+    -- comes from (CR 701.26b) and spends a counter each time.
     Stun
   | -- | CR 711.2: the counters a leveler creature tracks its level with. Rule
     -- 122.1 gives level counters no lettered clause of their own -- 122.1a-j
@@ -202,31 +187,15 @@ data CounterKind keyword
     -- Parun.Codec.CounterKind send them there, so each counter has one spelling.
     UnsafePowerToughness Integer Integer
   | -- | CR 122.1: a kind no rule in the CR reads, identified by the NAME the
-    -- card prints -- Zhao, the Moon Slayer's conqueror counter, Gemstone
-    -- Caverns' luck counter. Rule 122.1 letters none of them, so its own first
-    -- sentence is the whole citation: a marker that "interacts with a rule,
-    -- ability, or effect".
+    -- card prints -- Gemstone Caverns' luck counter. ONE arm for the whole open
+    -- set: no module under @source/library/Parun/Engine@ looks inside the
+    -- payload, and only the card's own text reads its count.
     --
-    -- ONE arm for the whole open set, rather than a constructor per printing.
-    -- The closed half never learns which name: no module under
-    -- @source/library/Parun/Engine@ looks inside the payload, and every exhaustive
-    -- case over this type answers the same thing for every name. That is the
-    -- same posture Keyword above takes for CR 122.1b, and the reason this is a
-    -- classification rather than card identity in the rules core.
-    --
-    -- Contributes nothing to the CR 613 layer system, so
-    -- Parun.Engine.Projection.counterGathered grants nothing for this kind. What
-    -- reads such a count is always the card's own text -- an ActivatedAbility or
-    -- StaticAbility condition over Quantity.ObjectCounters -- which is ordinary
-    -- card data, and is what makes this the Loyalty shape rather than the
-    -- Keyword shape.
-    --
-    -- Parun.Codec.CounterName.make is why two spellings cannot be two kinds: CR
-    -- 122.1's last sentence makes counters with the same name interchangeable,
-    -- so the name is the identity and a spelling that collides with a
-    -- constructor above is rejected at card data's only door in. That module's familyOf
-    -- cases over this type without a wildcard, so a constructor added above owes
-    -- a Parun.Types.CounterKindFamily constructor and a spelling there.
+    -- Counters with the same name are interchangeable, so
+    -- Parun.Codec.CounterName.make rejects a spelling that collides with a
+    -- constructor above. That module's familyOf cases over this type without a
+    -- wildcard, so a constructor added above owes a
+    -- Parun.Types.CounterKindFamily constructor and a spelling there.
     Named CounterName.CounterName
   deriving (Eq, Ord, Show)
 

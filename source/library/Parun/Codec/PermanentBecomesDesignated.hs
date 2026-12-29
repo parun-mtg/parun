@@ -9,8 +9,6 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be.
 codec :: Codec.Codec PermanentBecomesDesignated.PermanentBecomesDesignated
 codec =
   Fields.object $

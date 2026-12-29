@@ -29,24 +29,13 @@ data Meld card ability = MkMeld
   { -- | The cards to meld, which the melding ability has already named -- a slot
     -- an earlier 'Parun.Types.Effect.MoveToZone' bound (CR 400.7j).
     objects :: ObjectRef.ObjectRef,
-    -- | The combined back face, INLINE, and interned at resolution.
+    -- | The combined back face, INLINE, and interned at resolution, since the
+    -- engine has no name-keyed map to resolve a name against. Neither component
+    -- prints it (CR 713.1b); the melded permanent has only its characteristics
+    -- (CR 713.5c).
     --
-    -- Carried here for 'Parun.Types.Effect.Create'\'s reason: no Parun.Engine
-    -- module imports Parun.Registry and 'Parun.Types.GameState.GameState' holds no
-    -- name-keyed map, so an opcode naming its result by name would have nothing
-    -- to resolve the name against. Every card an effect brings into being in parun
-    -- is either already an object in the game or is carried inline.
-    --
-    -- CR 713.1b leaves a meld card's own half of the oversized face meaningless
-    -- on its own, so neither component prints this face and nothing is lost by it
-    -- never being a card in a deck. CR 713.5c is what then reads it: the melded
-    -- permanent "has only the characteristics of the combined back face", which
-    -- is 'Parun.Engine.Game.cardOfSource'\'s answer for the
-    -- 'Parun.Types.Source.OfMeld' this opcode builds.
-    --
-    -- Parametric in @card@ for 'Parun.Types.Effect.Effect'\'s reason: the combined
-    -- face is card DATA nested inside card data, and the parameter is what keeps
-    -- 'Parun.Types.Effect' from naming a concrete card type.
+    -- Parametric in @card@ for 'Parun.Types.Effect.Effect'\'s reason: card DATA
+    -- nested inside card data.
     result :: card,
     -- | How the melded permanent enters (Mishra, Claimed by Gix's "It enters
     -- tapped and attacking"); 'EntryRiders.defaultValue' for every other

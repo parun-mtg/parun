@@ -30,7 +30,7 @@ data ForEach effect = MkForEach
     ref :: ObjectRef.ObjectRef,
     -- | Whether the body runs for every swept member or for the ones the
     -- resolving controller picks out of them, asked once before the first
-    -- iteration (CR 608.2d). Proved by Parun.AttackKeywordTriggerSpec's "CR
+    -- iteration (CR 608.2d). Proved by data/scenarios/attack-keyword-trigger's "CR
     -- 702.116a at four seats a token is minted against the chosen opponent
     -- alone".
     members :: LoopMembers.LoopMembers,
@@ -40,63 +40,51 @@ data ForEach effect = MkForEach
     -- and carries CR 608.2b's re-validation, but this name is the loop's, not
     -- the card's announcement.
     slot :: SlotName.SlotName,
-    -- | The instructions run once per member, in written order (CR 608.2c). A
-    -- SEQUENCE is the whole point: an opcode naming a set applies ITSELF across
-    -- it, where this applies a list of them to each member, so a later
-    -- instruction can act on what an earlier one produced FOR THAT MEMBER.
+    -- | CR 608.2c: the instructions run once per member, in written order, so a
+    -- later instruction can act on what an earlier one produced FOR THAT
+    -- MEMBER. One printed sentence; CR 608.2e's second sentence is a second
+    -- loop (Liege of the Hollows).
     --
-    -- One printed sentence. CR 608.2e's second sentence is a second loop:
-    -- Liege of the Hollows' payments and tokens are two.
-    --
-    -- What the body BINDS is scoped to its own member and no further, which
-    -- Parun.Engine.Resolve.Arms.Zones's arm states; once the loop is over those names
-    -- hold the UNION across every member, so an instruction after it names the
-    -- whole batch -- Mirror Match's "exile those tokens", ONE delayed ability
-    -- rather than one per member.
+    -- What the body BINDS is scoped to its own member; once the loop is over
+    -- those names hold the UNION across every member, so an instruction after
+    -- it names the whole batch, which
     -- data/scenarios/combat-cost/cr-509-4-608-2f-whole-card-mirror-match-blocks-every-attacker-with-its-own-copy.json
-    -- proves it. An amount is also kept member
-    -- by member (Parun.Types.Binding's perMember) and is back in scope
-    -- wherever a later loop considers that member, proved by the scenario
+    -- proves. An amount is also kept member by member (Parun.Types.Binding's
+    -- perMember), back in scope wherever a later loop considers that member,
+    -- proved by the scenario
     -- liege-of-the-hollows-an-amount-past-two-swamps-pays-two.
     body :: Seq.Seq effect,
     -- | CR 608.2f's THIRD sentence: True where the loop's action "can't be
-    -- processed simultaneously", so each member is considered individually,
-    -- its whole body before the next member's, and its events stand apart
-    -- from the next member's. False -- rule 608.2f's "in most cases", and what
-    -- a card that says nothing gets -- takes the body action by action (CR
-    -- 608.2e): an action's choices are made for every member, then it is
-    -- processed for every member inside one Parun.Types.EventGroup, so CR
-    -- 603.6a's newcomers see each other enter, then the next action's.
+    -- processed simultaneously", so each member's whole body runs before the
+    -- next member's (Soulfire Eruption; draws, CR 121.2; casts, CR 608.2g).
+    -- False takes the body action by action (CR 608.2e): an action's choices
+    -- are made for every member, then it is processed for every member inside
+    -- one Parun.Types.EventGroup, so CR 603.6a's newcomers see each other
+    -- enter.
     --
-    -- Rule 608.2f's own example is the True: Soulfire Eruption's player "can't
-    -- exile the top card of their library multiple times at the same time".
-    -- Diminishing Returns' draws are another, by CR 121.2 -- cards are
-    -- drawn one at a time -- and Thieves' Auction a third, each player
-    -- choosing from what the player before left. So are casts (CR 608.2g),
-    -- proved by the scenario
-    -- guff-rewrites-history-casts-each-spell-as-its-own-event.
-    --
-    -- The False is proved by the scenario cr-603-6a-608-2f-every-mirror-match-token-sees-every-other-one-enter
-    -- (data/scenarios/combat-cost) and by the scenario
-    -- mutalith-vortex-beast-damages-every-losing-opponent-at-once, one
-    -- action's events each, and the True by the scenario
-    -- cr-608-2f-soulfire-eruption-exiles-a-card-for-each-target-in-turn.
-    -- Parun.CardSpec's "a ForEach is individually processed exactly where its
-    -- body is not simultaneous" holds card data to both.
+    -- The False is proved by the scenarios
+    -- cr-603-6a-608-2f-every-mirror-match-token-sees-every-other-one-enter
+    -- (data/scenarios/combat-cost) and
+    -- mutalith-vortex-beast-damages-every-losing-opponent-at-once, the True by
+    -- cr-608-2f-soulfire-eruption-exiles-a-card-for-each-target-in-turn and
+    -- guff-rewrites-history-casts-each-spell-as-its-own-event. Parun.CardSpec's
+    -- "a ForEach is individually processed exactly where its body is not
+    -- simultaneous" holds card data to both.
     individually :: Bool,
-    -- | CR 118.12a's "unless [a player] pays", offered once PER MEMBER, the body
-    -- running for a member only where the gate's branch selects someone --
+    -- | CR 118.12a's "unless [a player] pays", offered once PER MEMBER, the
+    -- body running for a member only where the gate's branch selects someone --
     -- Cleansing's "for each land, destroy that land unless any player pays 1
     -- life". The gate's references read the member through `slot`; what an
     -- earlier loop bound for that member is not in scope (Unprinted, see
-    -- Parun.Engine.Resolve.Effect.loopOffers). Every offer for every member
-    -- is made before the first body runs, in CR 101.4's APNAP
-    -- order over the payers (each payer's offers in member order), since the
-    -- offers are the choices and the body the action (CR 608.2e) -- but for an
-    -- `individually` processed loop, which offers and acts member by member
-    -- (Sword-Point Diplomacy). Nothing is the
-    -- ungated loop. PayGate.offeredAt is not read here: a loop offers its own.
-    -- Proved by Parun.ResolveSpec's "an offer per member" group (Cleansing).
+    -- Parun.Engine.Resolve.Effect.loopOffers).
+    --
+    -- Every offer for every member is made before the first body runs, in CR
+    -- 101.4's APNAP order over the payers, since the offers are the choices and
+    -- the body the action (CR 608.2e) -- but for an `individually` processed
+    -- loop, which offers and acts member by member (Sword-Point Diplomacy).
+    -- Nothing is the ungated loop. PayGate.offeredAt is not read here: a loop
+    -- offers its own. Proved by data/scenarios/resolve's "CR 118.12a Cleansing
+    -- makes each land its own offer" case.
     payGate :: Maybe PayGate.PayGate,
     -- | CR 118.12: the bodies run, after `body`, for the members each other
     -- outcome of `payGate`'s offer selects -- Winter's Chill's "If that player

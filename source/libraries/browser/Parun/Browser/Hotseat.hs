@@ -103,55 +103,23 @@ data Start
     -- failed.
     MkBranched Scenario.Type.Scenario Natural.Type.Natural (Maybe Puzzle.Puzzle)
 
--- | A game from `start` on the page, each seat called by its entry in
--- the seating the `others` keep (Web.Seating.naming), a guest told only listed
--- names (Web.Seating.wiredNaming),
--- shuffled by `seed`: every request line
--- of the host's seat, where `hosted` has it play one, answered there
--- (Parun.Web.Question), else the page the spectator's screen at the level it
--- has (onlooking), each other level chosen there announced to the `others`, at the auto-pass
--- level kept in `levelRef`, and left with the level last chosen there; each
--- seat another browser plays, as the seating the `others` keep then says,
--- answered and heard over its link's channel (Others), each
--- in `locals` on the page as the host's is, handed the screen first
--- (Web.Question.handOff) unless the host plays it too (Link.MkYours),
--- each in `goldfish` by the goldfish (Game.goldfish), and every other by
--- the search bot at the difficulty and persona its slot has in `bots`
--- (Lobby.botAt), every seat a person plays given `clock`'s minutes, if
--- timed, a seat out of time losing (Web.Clock.timed), as does a seat
--- conceding where that decides the game (Web.Question.decisive), which ends
--- it at once (Conceded.MkConceded), and a seat out of time at its priority,
--- or conceding at any seat's, in a game of three or more or a subgame (CR
--- 730.1a) dealt here, which leaves it at once, the rest playing on
--- (Leaving.MkLeaving), else at its next concession question, the page live
--- while a remote seat decides (awaiting) or the engine works (breathing); leaving
--- for the home screen through `leave`; a puzzle, only until its goal is
--- met or failed, which is then how it came out. A remote seat the host hands over is
--- the lobby's default bot's from then on (BotSettings.defaultBot), a question
--- it was asked the bot's to answer: its channel is let go, its time left set
--- aside. A bot's seat is its new player's from its next question, over their
--- link, with the time set aside for it, if any (Web.Clock.takeUp). Everyone
--- has each change logged. The host's own seat goes to a bot likewise, for
--- good, the page watching from no seat from then on. The game picks
--- up after the steps in `stored`, each reply made again (Protocol.resumed)
--- and each bot's given back to it (Game.remembered), each seat handed over
--- again, its clocks as the last step left them, the
--- clock `running` as the page was left charged (Web.Clock.resumed), and
--- every step made from there, a bot's reply too, is given to `kept` with the
--- time banks then, each made since a seat's concession question taken back
--- through `retract` as it leaves at a priority, and each clock as it starts
--- to `keepRunning` (Web.Clock.keeping); the seat each prompt asks, a
--- bot's too, is given to `decides` first, with the game then, its depth
--- (Link.deciding) and the time banks. Each bot deals what it cannot see from the game's
--- format's pool among `cards` (Command.pooled), by the legality table `table` gives.
--- Once over, `tell` is given each seat's ending, a guest's log and life
--- trail built from what its seat was sent (Link.seeing), which its page
--- loses to a reload: how it came out, or why it could not start, taking
--- no seat's side where another person plays at this screen
--- (Link.MkHandedOver); and a spectator's, from what it was shown from its
--- viewpoint, taking no side (Link.withheld). With how it ended goes the seat
--- drawn at random to choose who played first, if one was (CR 103.1). The `others` are given, as the
--- game is ready to play, what they may do to it (Running).
+-- | A game from `start` on the page, shuffled by `seed`: the host's seat, where
+-- `hosted` has it play one, answered there (Parun.Web.Question), else the
+-- spectator's screen; each seat another browser plays heard over its link's
+-- channel (Others); each in `locals` handed the screen first; each in `goldfish`
+-- by Game.goldfish; every other by the search bot its slot in `bots` sets.
+--
+-- A seat out of time loses (Web.Clock.timed), and one conceding ends the game
+-- where that decides it (Conceded.MkConceded) or else leaves it, the rest playing
+-- on (Leaving.MkLeaving). A seat handed over is its new player's from its next
+-- question. Leaving for the home screen goes through `leave`.
+--
+-- The game picks up after the steps in `stored`, each reply made again
+-- (Protocol.resumed). Every step from there is given to `kept` with the time
+-- banks, those since a concession question taken back through `retract`; each
+-- clock as it starts to `keepRunning`; the seat each prompt asks to `decides`
+-- first. Once over, `tell` is given each seat's and spectator's ending, and the
+-- `others`, as it is ready to play, what they may do to it (Running).
 game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Stops.Stops -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> Maybe Natural.Type.Natural -> Link.Host -> Set.Set PlayerId.PlayerId -> Others -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> (Viewpoint.Viewpoint -> Ending.Seen -> Ending.Ending) -> IO ()) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] (Ending.Played, Maybe PlayerId.PlayerId))
 game page registry cards table levelRef bots start clock hosted goldfish others locals seed stored running kept retract keepRunning decides tell leave = do
   begun <- IORef.readIORef (seating others)
@@ -200,7 +168,6 @@ game page registry cards table levelRef bots start clock hosted goldfish others 
         -- What each guest's seat was sent.
         guestsRef <- IORef.newIORef (Map.mapWithKey (\seat _ -> Link.opening (Seating.wiredNaming begun) (foldMap (pure . Change.MkHostSees) (Link.hostSees hosted)) (Just seat)) (Seating.remote begun))
         breathRef <- IORef.newIORef . Breath.new =<< Clock.getMonotonicTime
-        -- The seat that conceded where that decided the game.
         concededRef <- IORef.newIORef Nothing
         -- The seats that left the game at a priority (leaveNow), or leave
         -- at their next concession question (concedeHeard), each at the

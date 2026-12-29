@@ -768,8 +768,7 @@ borealOutriderSpec s registry = Spec.describe s "BorealOutrider" $ do
 -- `genericLand` the {1}; those two names decide NOTHING else about the board.
 --
 -- The cast trigger goes on the stack above the spell that fired it (CR 603.3)
--- and so resolves first (CR 608.1), which is the order the two resolveTops run
--- in.
+-- and so resolves first (CR 608.1).
 outriderBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> m GameState.GameState
 outriderBoard s registry greenLand genericLand = do
   green <- S.printingOf s registry greenLand
@@ -781,7 +780,7 @@ outriderBoard s registry greenLand genericLand = do
   pure (S.runPure S.identityAnswer gs (S.cast S.alice spellId *> Engine.placePendingTriggers *> Stack.resolveTop *> Stack.resolveTop))
 
 -- Alice's Tomakul Honor Guard on the battlefield, or a placeholder id that reads
--- as nothing -- `bergStriderOn` above's posture, so a board where the spell never
+-- as nothing, so a board where the spell never
 -- resolved answers empty rather than throwing. The PERMANENT and not the spell,
 -- which is CR 400.7d's exception the way Berg Strider needs it.
 honorGuardOn :: GameState.GameState -> ObjectId.ObjectId

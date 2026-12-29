@@ -37,31 +37,17 @@ data Action
     -- face's either -- so Nothing is "no face was chosen", which
     -- Parun.Engine.Game.resolveFace already reads as CR 712.6a's default.
     Play ObjectId.ObjectId (Maybe CardName.CardName)
-  | -- | CR 709.3: which half of a split card is being cast is chosen BEFORE the
-    -- card is put onto the stack, so the choice rides on the ACTION rather than
-    -- becoming a prompt partway through the announcement. CR 601.2b's last
-    -- sentence is what that buys: a previously made choice may restrict the
-    -- later ones.
+  | -- | CR 709.3: cast this card as this half, in this facing. Both are chosen
+    -- BEFORE the card is put onto the stack, so they ride on the ACTION rather
+    -- than becoming prompts partway through the announcement (CR 601.2b).
     --
-    -- A CardName, not an index into Card.faces. CR 709.4a is what gives a
-    -- card's faces names at all, and CR 709.3 has the player choose a half,
-    -- so its name is a reference the rules themselves offer. It is
-    -- also the one that survives a decision log: a name either resolves to a
+    -- A CardName, not an index into Card.faces: a name either resolves to a
     -- face or fails loudly, where an index silently replays as the WRONG half
-    -- if the card data is ever reordered.
-    -- CR 702.37c / 708.4: the Facing is the same kind of already-made choice one
-    -- rule over. "To cast a card using its morph ability, turn it face down and
-    -- announce that you're using a morph ability", and CR 708.4 puts that
-    -- turning-over BEFORE the card is put onto the stack -- so casting face down
-    -- and casting face up are two actions over one card, and the player chooses
-    -- by choosing an action rather than by answering a prompt inside the
-    -- announcement. FaceUp is every ordinary cast.
+    -- if the card data is ever reordered (CR 709.4a).
     --
-    -- Beside the CardName rather than replacing it: the two answer different
-    -- questions. The name is WHICH HALF of the card is underneath (CR 709.3),
-    -- which a face-down cast still has to fix -- CR 702.37e reads the morph cost
-    -- off that half when the permanent is turned face up -- and the Facing is
-    -- whether the object arrives showing it.
+    -- The Facing is CR 702.37c / 708.4's face-down cast, FaceUp every ordinary
+    -- one. The name still says WHICH HALF is underneath, whose morph cost CR
+    -- 702.37e reads when the permanent is turned face up.
     Cast ObjectId.ObjectId CardName.CardName Facing.Facing
   | -- | CR 602: activate the source permanent's ability. Carries the ability
     -- VALUE (validated by membership in Projection.abilitiesOf), never an
@@ -81,47 +67,26 @@ data Action
     -- other two windows) -- so both windows reach the pool through one
     -- mechanism rather than two.
     ActivateManaAbility ObjectId.ObjectId
-  | -- | CR 116.2b / 702.37e: turn a face-down permanent you control face up.
-    -- "A player can take this action any time they have priority", and it does
-    -- not use the stack -- so it is an Action rather than anything that goes
-    -- through Parun.Engine.Stack, exactly as CR 116.2a's land play is.
+  | -- | CR 116.2b / 702.37e: turn a face-down permanent you control face up. A
+    -- special action, off the stack.
     --
-    -- Carries the PROCEDURE as well as the permanent, Unlock's shape below,
-    -- because CR 701.40c makes it a choice: "if a card with morph is manifested,
-    -- its controller may turn that card face up using EITHER the procedure
-    -- described in rule 702.37e ... OR the procedure described above" -- two
-    -- procedures at two different prices, on one permanent. Offering each as its
-    -- own legal action is how the engine declines to pick.
-    --
-    -- What each one COSTS is not carried: CR 702.37e fixes one as "the
-    -- permanent's morph cost ... if it were face up" and CR 701.40b the other as
-    -- the card's mana cost, so Parun.Engine.FaceDown reads both off the card, and
-    -- asks (Prompt.ChooseCost) only when the card prints two morph costs. Nor is the RESULT one -- turning
-    -- face up reveals what the card is, and the card is already decided.
+    -- Carries the PROCEDURE, which CR 701.40c makes a choice at two different
+    -- prices, so each is its own legal action. Parun.Engine.FaceDown reads the
+    -- price off the card, asking Prompt.ChooseCost only when it prints two
+    -- morph costs.
     TurnFaceUp ObjectId.ObjectId TurnUpProcedure.TurnUpProcedure
   | -- | CR 116.2j / 702.106c: turn a face-down conspiracy you control face up,
     -- revealing its chosen name. Not a TurnFaceUp procedure: CR 116.2b and CR
     -- 116.2j are separate special actions, 116.2b's subject is a permanent, and a
     -- conspiracy is never one (CR 315.3).
     TurnConspiracyFaceUp ObjectId.ObjectId
-  | -- | CR 116.2m / 709.5e: pay a locked half's mana cost to give this permanent
-    -- the matching unlocked designation. "A player can take this action any time
-    -- they have priority and the stack is empty during a main phase of their
-    -- turn", and it does not use the stack -- so it is an Action rather than
-    -- anything that goes through Parun.Engine.Stack, exactly as CR 116.2a's land
-    -- play is.
+  | -- | CR 116.2m / 709.5e: pay a locked half's mana cost to give this
+    -- permanent the matching unlocked designation. A special action, off the
+    -- stack.
     --
-    -- Carries the DOOR as well as the permanent, TurnFaceUp's shape above,
-    -- because here there is a choice to make: CR 709.5e says "a locked half", and
-    -- a Room with both doors shut offers two different actions at two different
-    -- prices.
-    -- Naming it rather than indexing into Card.faces is Cast's argument
-    -- unchanged -- CR 709.4a gives the halves names, and a name either resolves
-    -- or fails loudly where an index silently replays as the wrong door.
-    --
-    -- What it COSTS is not a choice: CR 709.5e fixes it as the named half's mana
-    -- cost, so Parun.Engine.Room reads it off the card rather than the player
-    -- naming it.
+    -- Carries the DOOR, a Room with both doors shut offering two actions at two
+    -- prices, by name for Cast's reason (CR 709.4a). Parun.Engine.Room reads
+    -- the price off the card.
     Unlock ObjectId.ObjectId CardName.CardName
   | -- | CR 116.2e: discard a card in your hand whose own text grants the
     -- permission. It does not use the stack (CR 116.1), so it is an Action
@@ -148,24 +113,14 @@ data Action
     -- is offered to them at all is the printed sentence's question (CR 116.2d says
     -- only "a player"), answered by Parun.Engine.Ignore.canIgnore.
     Ignore ObjectId.ObjectId AbilityName.AbilityName
-  | -- | CR 116.2k / 702.170a: pay a card's plot cost and exile it from your hand,
-    -- or from the zone CR 702.170f lets plot function in, making it a plotted
-    -- card. "Any time you have priority during your main phase while the stack
-    -- is empty", and it does not use the stack (CR 702.170b) -- so it is an
-    -- Action rather than anything that goes through Parun.Engine.Stack, exactly
-    -- as CR 116.2a's land play is.
+  | -- | CR 116.2k / 702.170a: pay a card's plot cost and exile it from your
+    -- hand, or from the zone CR 702.170f lets plot function in, making it a
+    -- plotted card. A special action, off the stack (CR 702.170b).
     --
-    -- Carries the PLOT COST beside the card, TurnFaceUp's argument: a card with
-    -- two plot abilities (two printed, or its own and the one Fblthp, Lost on the
-    -- Range grants the top card of a library) offers two actions at two prices,
-    -- and the player picks one. Validated by membership in Parun.Engine.Plot.plotCostsOf,
-    -- Activate's posture; two equal costs are one action.
-    --
-    -- WHICH HALF is not carried either, where Cast and Play both carry a name. CR
-    -- 702.170a exiles "this card" rather than a half, and the keyword is a
-    -- characteristic of a face rather than of the card -- so a split card with
-    -- plot on one half would plot the whole card all the same. No printing has
-    -- plot on a multi-faced card.
+    -- Carries the PLOT COST, since a card with two plot abilities offers two
+    -- actions at two prices (Fblthp, Lost on the Range). Validated by
+    -- membership in Parun.Engine.Plot.plotCostsOf; two equal costs are one
+    -- action. No half is named: CR 702.170a exiles "this card".
     Plot ObjectId.ObjectId (Cost.Cost Keyword.Keyword)
   | -- | CR 116.2h / 702.143a: pay {2} and exile a card with foretell from your
     -- hand face down, making it a foretold card. "Any time a player has priority
@@ -207,26 +162,17 @@ data Action
     -- which Player.companion already names. Outside the game is not a zone (CR
     -- 400.11), so there is no ObjectId to carry in any case.
     PutCompanionIntoHand
-  | -- | CR 116.2c: pay a cost an effect named to END that effect. "You may pay
-    -- {U} to end this effect", the clause every Licid prints. "A player can take
-    -- such an action any time they have priority, unless that effect specifies
-    -- another timing restriction", and it does not use the stack (CR 116.1) -- so
-    -- it is an Action rather than anything that goes through Parun.Engine.Stack,
-    -- exactly as CR 116.2a's land play is.
+  | -- | CR 116.2c: pay a cost an effect named to END that effect, "You may pay
+    -- {U} to end this effect" (every Licid). A special action: it does not use
+    -- the stack (CR 116.1).
     --
-    -- Carries the effect's SOURCE, Ignore's shape above, and the RESOLUTION that
-    -- stored it, because parun gives a stored effect no id of its own. One printed
-    -- sentence stores several effects at once and CR 116.2c ends "that effect",
-    -- the sentence -- so the payment must reach all of them together, and the
-    -- resolution is what they share. Two offers from one object do coexist: each
-    -- of Nafs Asp's hits is its own (its third ruling).
+    -- Carries the effect's SOURCE and the RESOLUTION that stored it. One
+    -- printed sentence stores several effects at once and the payment must
+    -- reach all of them together, while two offers from one object can coexist
+    -- (Nafs Asp's third ruling).
     --
-    -- What it COSTS is not a choice: the effect named the price when it was
-    -- stored (Expiry.WhenPaid), so Parun.Engine.EndEffect reads it off the stored
-    -- effect rather than the player naming it. WHO may take it is CR 109.5's
-    -- "you" for whatever stored the effect -- the ability's activator, or the
-    -- spell's controller -- answered by Parun.Engine.EndEffect.canEnd off the
-    -- seat baked into the stored effect.
+    -- The price and the seat are read off the stored effect (Expiry.WhenPaid;
+    -- Parun.Engine.EndEffect.canEnd).
     EndEffect ObjectId.ObjectId ObjectId.ObjectId
   | -- | CR 116.2c: pay what a Parun.Types.LaterPayment asks, running its effects
     -- without the stack. Carries the row's source and the row's identity. Not

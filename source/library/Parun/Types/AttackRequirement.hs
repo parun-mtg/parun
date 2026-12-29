@@ -11,15 +11,9 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 -- | CR 508.1d: one printed ATTACKING REQUIREMENT. Curse of the Nightly Hunt's
 -- "creatures enchanted player controls attack each combat if able".
 --
--- The FOURTH carrier of a printed static ability, and the twin of
--- Parun.Types.BlockRequirement, which argues why neither
+-- The twin of Parun.Types.BlockRequirement, which argues why neither
 -- Parun.Types.StaticAbility nor Parun.Types.PlayerStaticAbility can hold a
--- requirement. BlockRequirement carries BOTH of CR 509.1c's axes, because the
--- printings use both; this one carries subject, object and both of CR
--- 508.1d's conditions, on the game state and on the declaration.
---
--- Gathered LIVE from the battlefield on every read and never captured, so a
--- Curse leaving the battlefield lifts its requirement with nothing to unwind.
+-- requirement. Gathered LIVE from the battlefield on every read.
 data AttackRequirement = MkAttackRequirement
   { -- | Which creatures are required to attack. An Affected, not a bare
     -- ObjectId, so the set is re-derived every time it is asked. CR 611.2c and
@@ -40,23 +34,14 @@ data AttackRequirement = MkAttackRequirement
     -- its ref once at resolution, and a static ability has no resolution. The
     -- type says why neither PlayerRef nor PlayerScope reaches the phrase.
     object :: Maybe RequiredDefender.RequiredDefender,
-    -- | CR 508.1d's second shape -- "or that it attacks if some condition is
-    -- met" -- read as an "as long as" clause (CR 611.3a). Otarian Juggernaut's
-    -- threshold: "as long as there are seven or more cards in your graveyard,
-    -- this creature ... attacks each combat if able". Nothing is the ungated
-    -- requirement (Curse of the Nightly Hunt, Berserkers of Blood Ridge).
+    -- | CR 508.1d's "or that it attacks if some condition is met", as an "as
+    -- long as" clause (CR 611.3a): Otarian Juggernaut's threshold. Nothing is
+    -- the ungated requirement.
     --
-    -- The same field Parun.Types.BlockPermission spells `while`, with the same
-    -- polarity -- a gate that HOLDS is what puts the requirement in force -- and
-    -- the opposite of Parun.Types.CombatRestriction's "unless", where a gate that
-    -- holds LIFTS the restriction. Re-read on every look like every other field
-    -- here, so a graveyard shrinking below seven lifts the requirement at once,
-    -- and the "you" inside it is CR 109.5's: the controller of the permanent
-    -- printing the sentence.
-    --
-    -- Parun.Types.BlockRequirement spells the twin of this field for CR 509.1c's
-    -- identically worded shape, and Seton's Desire is the same threshold clause
-    -- on that side.
+    -- A gate that HOLDS puts the requirement in force, the opposite of
+    -- Parun.Types.CombatRestriction's "unless". Re-read on every look, and the
+    -- "you" inside it is the controller of the permanent printing the sentence
+    -- (CR 109.5).
     while :: Maybe Condition.Condition,
     -- | CR 508.1d's second shape where the condition is the DECLARATION itself:
     -- the requirement binds a player's subject creatures only in a declaration

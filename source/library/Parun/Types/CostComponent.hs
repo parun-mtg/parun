@@ -301,29 +301,21 @@ data CostComponent keyword
     --
     -- Unprinted: any quality but a subtype of a family, a number by choice up to a most, or a word, which Parun.Codec.CostComponent.unprintedAsCost refuses; a permanent spell choosing anything but a subtype, which Parun.CardSpec's "no permanent card chooses a quality other than a subtype as a cost" keeps out.
     ChooseQuality (ChosenQuality.ChosenQuality keyword)
-  | -- | CR 701.67a as a cost / Geyser Leaper: this much of the cost's generic
-    -- mana is a waterbend cost, so the payer may tap an untapped artifact or
-    -- creature they control rather than pay each of it.
+  | -- | CR 701.67a as a cost: this much of the cost's generic mana is a
+    -- waterbend cost, so the payer may tap an untapped artifact or creature
+    -- they control rather than pay each of it (Geyser Leaper).
     --
-    -- A LICENCE and not a payment. The mana is in the cost's own mana part, so
-    -- CR 601.2f's increases and reductions reach it as they reach every other
-    -- generic symbol and CR 601.2g's window pays it; `payComponent` spends
-    -- nothing for this arm, and `claimOf` states no claim -- the taps the payer
-    -- substitutes arrive as a TapPermanents component of their own
-    -- (Parun.Engine.Cost.manaSubstitutions), which is what puts them on the
-    -- ClaimAxis beside the rest of the cost.
+    -- A LICENCE and not a payment: the mana is in the cost's own mana part, so
+    -- `payComponent` spends nothing for this arm and `claimOf` states no claim.
+    -- The taps the payer substitutes arrive as a TapPermanents component of
+    -- their own (Parun.Engine.Cost.manaSubstitutions).
     --
-    -- The NUMBER is what CR 701.67b scopes the substitution to: the offer is
-    -- capped at it even where the total cost holds other generic mana, so a
-    -- waterbend {4} taxed {2} more by Suppression Field may tap four permanents
-    -- and no more. Katara, Water Tribe's Hope's announced amount is the cost's
-    -- own {X} (ManaSymbol.Variable), which the same announcement fixes.
+    -- The NUMBER caps the substitution (CR 701.67b) even where the total cost
+    -- holds other generic mana, a tax's included.
     --
-    -- A SPELL's mandatory additional waterbend cost rides the same way, its mana
-    -- and this licence one CastingCosts.additionalCostChoices option (Water Whip); an
-    -- optional one is the second option beside an empty one (Spirit Water
-    -- Revival). So do a ward cost and an unless cost, paid at CR 118.12 (The
-    -- Unagi of Kyoshi Island, Waterbending Lesson).
+    -- An additional waterbend cost is a CastingCosts.additionalCostChoices
+    -- option, alone where mandatory (Water Whip) and beside an empty one where
+    -- optional (Spirit Water Revival).
     Waterbend CostAmount.CostAmount
   | -- | CR 118.9 / 701.67a: Waterbend's licence and CR 701.67c event, paid as an
     -- alternative cost rather than an additional one, so it binds no record

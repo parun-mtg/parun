@@ -103,26 +103,16 @@ data Duration
     -- Cannonade), stored as Expiry.AtEndOfCombatOn.
     UntilEndOfCombatOnYourNextTurn
   | -- | CR 611.2a: "You may pay {U} to end this effect", the clause every Licid
-    -- prints. The duration a spell or ability states need not be a window of the
-    -- turn at all -- this one ends when a player takes CR 116.2c's special
-    -- action, which Parun.Types.Action's EndEffect carries and
-    -- Parun.Engine.EndEffect performs.
-    --
-    -- The COST rides here because CR 116.2c fixes neither price nor timing: "for
-    -- as long as the effect allows it", and the effect is this. All twelve Licids
-    -- say one mana symbol, but the field is a whole Parun.Types.Cost --
-    -- SpecialAction.IgnoreThisUntilEndOfTurn's shape one rule over, so the two
-    -- pay-to-take actions are paid through one Parun.Engine.Cost call.
+    -- prints: ends when a player takes CR 116.2c's special action
+    -- (Parun.Engine.EndEffect). The COST rides here because CR 116.2c fixes
+    -- neither price nor timing.
     --
     -- On a delayed trigger this is no stated duration (CR 603.7b): Nafs Asp's
     -- ability still fires once, and the offer goes with it
     -- (Parun.Engine.Expiry.firesOnce).
     --
-    -- No sweep of Parun.Engine.Expiry ends it: the stored counterpart
-    -- (Expiry.WhenPaid) is what the special action looks for, and nothing about
-    -- the turn's structure ends it. Indefinite is therefore the WRONG arm for a
-    -- Licid even though both outlast every window -- an Expiry.Never cannot be
-    -- keyed on, so the performer could not find the effects the payment ends.
+    -- Not Indefinite, though both outlast every window: the performer could not
+    -- find the effects the payment ends by an Expiry.Never.
     UntilPaid UntilPaid.UntilPaid
   | -- | CR 611.2a / Quicken: "the next ... you ... this turn", stored as
     -- Expiry.WhenUsed. The slot, when present, is Savage Summoning's "that

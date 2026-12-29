@@ -58,14 +58,10 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 
--- | RECURSIVE, through the one arm that holds conditions: 'AnyOf' names 'codec'
--- inside its own definition. That terminates because 'Arm.tagged' reaches WHNF
--- as a 'Codec.MkCodec' without forcing its arm list, and the SCHEMA terminates
--- because 'Define.define' registers this type's name before running the body,
--- so the re-entry emits a @$ref@ rather than recursing.
---
--- The five two-element-array payloads this codec used to write are now named
--- objects with records behind them (#1305).
+-- | RECURSIVE, through the arms that hold conditions. That terminates because
+-- 'Arm.tagged' reaches WHNF as a 'Codec.MkCodec' without forcing its arm list,
+-- and the SCHEMA terminates because 'Define.define' registers this type's name
+-- before running the body, so the re-entry emits a @$ref@.
 codec :: Codec.Codec TriggerCondition.TriggerCondition
 codec =
   let filterCodec = Filter.codec Keyword.codec

@@ -904,9 +904,9 @@ defaultAnswer p = case p of
   -- CR 730.2: the head of the turn order is always a legal starting player.
   Prompt.RandomFirstPlayer order -> NonEmpty.head order
   -- The head of the offer is always one of the offered objects. Legal, and
-  -- FIXED -- so a spec asserting WHICH card randomness named must supply its own
-  -- answerer, or it proves nothing about an engine that reveals the first card
-  -- unasked (Parun.ResolveSpec's "RandomReveal" pair).
+  -- FIXED -- so a spec asserting WHICH card randomness named must supply its
+  -- own answerer, or it proves nothing about an engine that reveals the first
+  -- card unasked (Parun.InvestigateSpec's "RandomReveal" group).
   Prompt.RandomObject candidates -> NonEmpty.head candidates
   -- The head of the offer is always an undrawn sheet, and FIXED for the reason
   -- RandomObject gives above.

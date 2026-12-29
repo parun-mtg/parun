@@ -456,7 +456,7 @@ reaching threshold candidates =
         then pure Nothing
         else fmap Just (walk threshold (zip candidates (NonEmpty.tail counts)))
 
--- | `reaching`'s draw over Parun.Types.TallyShares: a subset whose total is at
+-- | `reaching`'s draw over 'TallyShare.TallyShare's: a subset whose total is at
 -- least the threshold, each such subset equally likely, or Nothing.
 tallying :: (Monad m) => Integer -> [(a, TallyShare.TallyShare)] -> State.StateT Generator.Type.Generator m (Maybe [a])
 tallying threshold candidates =

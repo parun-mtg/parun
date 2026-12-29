@@ -856,7 +856,7 @@ combatAndMainPhase = foldMap expandExtraPhase [ExtraPhase.ExtraCombat, ExtraPhas
 --
 -- "THIS STEP" is Combat.declaredAttackedThisStep and not its phase-scoped twin
 -- Combat.declaredAttacked: CR 500.1's step is the span the clause names, and CR
--- 511.3 scopes the twin to the phase. Parun.CastSpec's "CR 508.6 / 500.1 the
+-- 511.3 scopes the twin to the phase. Parun.CastRestrictionSpec's "CR 508.6 / 500.1 the
 -- record is empty in the declare blockers step" case is the proof the two are
 -- told apart.
 attackedThisStep :: PlayerId.PlayerId -> GameState.GameState -> Bool

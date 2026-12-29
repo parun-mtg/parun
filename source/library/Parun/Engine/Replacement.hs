@@ -306,11 +306,10 @@ asZoneChange event = case event of
 -- `lives` below. Segment 3's twin of that is PlayerEffect.applying, whose own
 -- CR 604.2 gate drops a carrier that has stopped applying.
 --
--- The first two segments take separate arguments -- rather than one GameState
--- apiece, which would be two interchangeable parameters of the same type -- so
--- the split cannot be got backwards. The third reads `sources` for segment 1's
--- reason: it is derived from the board, so it must be derived from the board a CR
--- 608.2f batch began in.
+-- The first two segments take separate arguments of different types, so the
+-- split cannot be got backwards. The third reads `sources` for segment 1's
+-- reason: it is derived from the board, so it must be derived from the board a
+-- CR 608.2f batch began in.
 --
 -- `affecting` is Projection.replacementsAffecting of `sources`, taken by the
 -- caller so that collections against one board share its walk; see #11568.
@@ -413,18 +412,16 @@ collect affecting keeps sources floating =
       -- keywords, so its half rides the CR 613.10 axis and is minted here, where
       -- the rows PlayerEffect.protectionCarriers gathers can be read.
       --
-      -- CandidateId.OfPermanent with a MINTED provenance rather than a third arm
-      -- of that type, and the fit is exact rather than a reuse: CR 614.5's
-      -- identity for this row is (carrier, effect value, ordinal), the carrier is
-      -- the object whose static ability grants the protection, and CR 615.13's
-      -- "prevented this way" must not see it -- which is precisely what Minted
-      -- says (see Parun.Types.ReplacementProvenance). The effect value names the
+      -- CandidateId.OfPermanent with a MINTED provenance: CR 614.5's identity
+      -- for this row is (carrier, effect value, ordinal), the carrier being the
+      -- object whose static ability grants the protection, and CR 615.13's
+      -- "prevented this way" must not see it (see
+      -- Parun.Types.ReplacementProvenance). The effect value names the
       -- protected player, so one carrier protecting two seats is two instances,
-      -- and the ordinal is 0 because equal rows here are interchangeable: two of
-      -- one carrier's stored rows share it while baking different names (CR
+      -- and the ordinal is 0 because equal rows here are interchangeable: two
+      -- of one carrier's stored rows share it while baking different names (CR
       -- 608.2h), and whichever applies prevents all of that damage (CR
-      -- 702.16e), leaving the other nothing to prevent. A per-row ordinal leaves
-      -- the Synthetic Name Ward scenario green, so it was not added.
+      -- 702.16e), leaving the other nothing to prevent.
       --
       -- No collision with segment 1's rows off the same carrier: `whichRecipient`
       -- is engine-baked and no card may write it (Parun.CardSpec's
@@ -438,15 +435,8 @@ collect affecting keeps sources floating =
       -- Halo's Filter.HasChosenName and The Stasis Coffin's empty conjunction
       -- read none, and the recipient side is a baked id.
       --
-      -- That atom is also why Runed Halo's effect value no longer varies with
-      -- WHICH names the carrier holds, where the literal disjunction it replaced
-      -- did. The identity above is unharmed: the carrier's id is its own
-      -- component, so two carriers protecting one seat stay two instances, and
-      -- this segment is re-derived from the board every iteration (see below), so
-      -- a row can never outlive what it was built from.
-      --
-      -- Nothing to consume and no rider: this segment is re-derived from the board
-      -- every iteration, exactly as segment 1 is, and CR 615.10 leaves a static
+      -- Nothing to consume and no rider: this segment is re-derived from the
+      -- board every iteration, as segment 1 is, and CR 615.10 leaves a static
       -- shield unreduced.
       fromProtectedPlayer (pid, src, baked, quality) =
         ReplacementCandidate.MkReplacementCandidate
@@ -519,30 +509,18 @@ collect affecting keeps sources floating =
       -- CR 611.3a's there, since a permanent's is a static ability's, and CR
       -- 614.3's here, since a resolution installed this row.
       --
-      -- The BOARD is Projection.boardAsEntering's, as replacementsOf's is, and
-      -- for a reason neither of those two rules states: CR 614.12a puts the
-      -- choice an entry replacement requires "before the permanent enters the
-      -- battlefield", so a permanent the CR 616.1 loop is mid-way through has
-      -- not entered and is on nobody's battlefield for ANY count made in that
-      -- window. That is a claim about zone membership rather than about which
-      -- segment asks, which is why the two segments cannot differ on it -- the
-      -- same reason Event.apply's EntryRewrite.WithCounters arm reads that board
-      -- for a floating row and a printed one alike. The VIEW is
+      -- The BOARD is Projection.boardAsEntering's, as replacementsOf's is: a
+      -- permanent the CR 616.1 loop is mid-way through is on nobody's
+      -- battlefield for ANY count (CR 614.12a). The VIEW is
       -- Projection.viewAsEntering's, as printedRowLives' is, so no entering
       -- permanent's static ability reaches a permanent the clause reads.
       --
-      -- Proven by Parun.ReplacementSpec's Synthetic Magnetic Lockdown pair, the
-      -- floating twin of its Frontier Mastodon pairs.
+      -- Proven by data/scenarios/entry-replacement's Synthetic Magnetic
+      -- Lockdown pair, the floating twin of its Frontier Mastodon pairs.
       --
-      -- Only the CLAUSE narrows, and `applies` below keeps the live board
-      -- deliberately: a row's PATTERN is answered against ONE object's view
-      -- (matchesFiltered), against controllerOf, and against zone ownership, none
-      -- of which folds the battlefield index boardAsEntering subtracts from, and
-      -- the object each of them asks about is the entering permanent itself.
-      -- `admitsEntry`'s Bloodthirst arm is the one measurement on that path, and
-      -- it reads the event log rather than the board. So the two boards cannot
-      -- differ there, and passing the narrowed one would say the same thing more
-      -- obscurely.
+      -- Only the CLAUSE narrows. `applies` below keeps the live board: a row's
+      -- PATTERN reads one object, the entering permanent itself, and never
+      -- folds the battlefield.
       --
       -- CR 109.5's "you" is the row's BAKED controller, and the reading object is
       -- its source: the clause outlives the resolution that installed it, so
@@ -629,8 +607,7 @@ printedRider src you re = case re of
 -- Swapping this for a plain `zip [0 ..]` leaves the suite green, so that is a
 -- fence rather than a proven line: no board in the pool moves a duplicated
 -- replacement's position mid-loop. What the ordinal DOES prove is the duplicate
--- itself -- dropping it to a constant reddens Parun.ReplacementSpec's two
--- "CR 702.136b riot twice" cases.
+-- itself: data/scenarios/entry-replacement's cr-702-136b-* pair.
 --
 -- Only LIVE rows count (CR 611.3a), and lazily: a row's ordinal forces the
 -- clauses of the rows equal to it before it, and nothing else, so `collect`
@@ -1740,23 +1717,11 @@ admitsEntry gs oid rewrite = case rewrite of
   -- opponent, and CR 119.4's bare life loss is not damage at all. "Was an
   -- opponent dealt damage" is that count compared against zero.
   --
-  -- RULE 702.54b'S X FORM STATES NO CONDITION -- "this permanent enters with X
-  -- +1/+1 counters on it, where X is the total damage your opponents have been
-  -- dealt this turn" -- so Nothing admits the entry whatever the log holds, and X
-  -- is read where the row applies (Parun.Engine.Event.Core). Petrified Wood-Kin with no
-  -- damage dealt enters with zero counters because X is zero, not because the row
-  -- was refused.
-  --
-  -- The COUNTERS cannot tell the two readings apart: X is a sum over the same
-  -- opponents the arm below counts, so X is greater than zero exactly when that
-  -- arm answers True, and admitting unconditionally places the same counters as
-  -- admitting under rule 702.54a's condition would. CR 616.1's bucket is where
-  -- they diverge, and a board does make that visible -- an opponent's Kismet
-  -- (EntryRewrite.EntersTapState) is a second CR 616.1e candidate for the entering
-  -- Petrified Wood-Kin, so with nothing dealt this turn admitting the row leaves
-  -- two rows to race and raises Prompt.ChooseReplacement, where refusing it under
-  -- rule 702.54a's condition would leave one row and ask nobody. That prompt is
-  -- what Parun.ReplacementSpec's Kismet case asserts.
+  -- CR 702.54b's X form states no condition, so Nothing admits the entry even
+  -- at X = 0. The counters can't tell the difference, but CR 616.1 can: beside
+  -- an opponent's Kismet the admitted row raises Prompt.ChooseReplacement,
+  -- which data/scenarios/entry-replacement's "CR 616.1e with nothing dealt the
+  -- bloodthirst X row still races an opponent's Kismet" asserts.
   --
   -- CR 109.5's "you" is the ENTERING object's controller, read live off the board
   -- rather than off the candidate -- AsCopy's and ActOnPermanents's posture,
@@ -1992,32 +1957,27 @@ matchesController gs candidate rel oid = relationHolds gs candidate rel (Project
 -- everything and never forces the view, which is what keeps CR 615.10's "if a
 -- source would deal damage" free of a projection.
 --
--- The Context's source is a MAYBE because CR 615.12's carrier has one: a "damage
--- can't be prevented" effect stored by a resolution has no permanent behind it.
--- Nothing names no object, so IsSource -- the "THIS creature" of a printed clause
--- -- is vacuously False for it, and no printing writes that pair anyway.
+-- The Context's source is a MAYBE because CR 615.12's carrier has one: a
+-- "damage can't be prevented" effect stored by a resolution has no permanent
+-- behind it. IsSource is vacuously False for it.
 --
--- CR 608.2h decides WHICH view: a source no longer in the zone it was expected to
--- be in is read from its last known information, which is CR 113.7a's own
+-- CR 608.2h decides WHICH view: a source no longer in the zone it was expected
+-- to be in is read from its last known information, which is CR 113.7a's own
 -- sentence from the shield's side and CR 702.2e's from the keyword's. Ghitu
--- Fire-Eater is the case -- it sacrifices itself to pay for the ability that then
--- deals its damage -- and without the fallback Luminesce's colour disjuncts both
--- answer False on the blank view a dead id projects, so a red source's damage
--- goes unprevented. viewWithLastKnownAnywhere rather than viewWithLastKnown: the
--- id in hand IS the source, so there is no second object for the scoped reader to
--- protect from the substitution.
+-- Fire-Eater, which sacrifices itself to pay for the ability that then deals
+-- its damage, is the case.
 --
--- Nothing from that reader means the object is gone AND nothing was filed, which
--- falls back to the live blank view rather than to False -- today's behaviour,
--- kept because `And []` above must still admit everything when the view is
--- unavailable. No board separates the two: Parun.Engine.Event.Core files a record for
--- every object that leaves a zone, and Parun.Engine.Departure for every object of
--- a departing player.
+-- Nothing from that reader means the object is gone AND nothing was filed,
+-- which falls back to the live blank view rather than to False, because `And
+-- []` above must still admit everything. No board separates the two:
+-- Parun.Engine.Event.Core files a record for every object that leaves a zone,
+-- and Parun.Engine.Departure for every object of a departing player.
 --
 -- Control rides the same view: CR 702.16k judges a departed source by the
 -- controller it last had (CR 113.7a), not by CR 108.4a's owner fallback for the
--- card it left behind. Proved by Parun.DamageSpec's "a stolen Fire-Eater sacrificed at a
--- Nemesis naming its owner still deals its damage".
+-- card it left behind. Proved by data/scenarios/damage's "CR 702.16k/113.7a a
+-- stolen Fire-Eater sacrificed at a Nemesis naming its owner still deals its
+-- damage".
 --
 -- The context's recipient is the player dealt the damage, or the controller of
 -- the permanent dealt it (CR 120.3), so HeldByRecipient relates the source to
@@ -2197,15 +2157,16 @@ matchesDamageRecipient viewOf gs context de filter_ = case Recipient.objectOf (D
 -- moved to another zone as a new object. Deriving it here instead silently
 -- unscoped every floating "your graveyard" redirect the moment its own source
 -- left the stack -- Yawgmoth's Will's second sentence, whose proof is
--- Parun.PlayerEffectSpec's YawgmothsWill group.
+-- data/scenarios/cast-permission's "CR 601.3 with the Will resolved the
+-- graveyard card is cast, resolves and is exiled".
 --
 -- CR 102.3's opponents and not "not mine": a teammate's card reaches their own
 -- graveyard, and the scenario
 -- data/scenarios/team/cr-102-3-a-teammate-s-card-is-not-put-into-an-opponent-s-graveyard.json
--- is the test that proves it through this reader.
--- CR 303.4b's enchanted player is Wheel of Sun and Moon's, and
--- Parun.ZoneChangeSpec's "Wheel of Sun and Moon reroutes only the enchanted
--- player's cards" is the proof.
+-- is the test that proves it through this reader. CR 303.4b's enchanted player
+-- is Wheel of Sun and Moon's, and data/scenarios/zone-change's "CR 303.4b /
+-- 614.1a Wheel of Sun and Moon reroutes only the enchanted player's cards" is
+-- the proof.
 matchesZoneOwner :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ControllerRelation.ControllerRelation -> ObjectId.ObjectId -> Bool
 matchesZoneOwner gs candidate rel oid = relationHolds gs candidate rel (fmap Object.owner (Game.lookupObject oid gs))
 
@@ -2232,9 +2193,10 @@ matchesZoneOwner gs candidate rel oid = relationHolds gs candidate rel (fmap Obj
 -- Treasures you control" names the payer -- and Nothing for a counter pattern,
 -- which names whose permanent through its own field.
 --
--- The source's frame rides along (Projection.framedBy), CR 607.2d's
--- link from "choose a creature type" to a cost printed beside it: Doom Cannon's
--- "Sacrifice a creature of the chosen type" (Parun.CostSpec's Doom Cannon group).
+-- The source's frame rides along (Projection.framedBy), CR 607.2d's link from
+-- "choose a creature type" to a cost printed beside it: Doom Cannon's
+-- "Sacrifice a creature of the chosen type" (data/scenarios/cost's
+-- cr-607-2d-doom-cannon-* pair).
 matchesPermanent :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 matchesPermanent viewOf gs you slots source filter_ oid =
   Filter.matches (permanentContext gs you slots source) (viewOf oid) filter_
@@ -2250,27 +2212,21 @@ permanentContext gs you slots source =
 -- them in, which is what makes both the elision test and the transcript fallback
 -- deterministic.
 --
--- Here rather than in Parun.Engine.Cost, which was where it lived while paying a
--- cost was the only way to sacrifice anything: CR 614.1c's as-enters sacrifice
--- (EntryRewrite.ActOnPermanents) asks the same question from Parun.Engine.Event.Core,
--- which is BELOW Cost. One home keeps CR 701.21a's "a permanent they control"
--- answered once.
+-- Here rather than in Parun.Engine.Cost, because CR 614.1c's as-enters
+-- sacrifice (EntryRewrite.ActOnPermanents) asks the same question from
+-- Parun.Engine.Event.Core, which is BELOW Cost.
 --
 -- The Maybe ObjectId is what the criterion's `Not IsSource` means by "another"
--- -- the permanent whose cost is being paid, whose as-enters ability is
--- asking, or whose resolving edict names it (Lord of the Pit). Gift of Doom is why it is here: its morph cost is "sacrifice ANOTHER
--- creature", and CR 708.2a makes the face-down permanent paying that cost a
--- creature itself, so without the frame it could pay by sacrificing itself.
--- That is the same failure Parun.Engine.Cost.tapCandidates records for CR
--- 702.122a, where a Vehicle that had become a creature could crew itself.
+-- -- the permanent whose cost is being paid, whose as-enters ability is asking,
+-- or whose resolving edict names it (Lord of the Pit). Gift of Doom is why it
+-- is here: its morph cost is "sacrifice ANOTHER creature", and CR 708.2a makes
+-- the face-down permanent paying that cost a creature itself, so without the
+-- frame it could pay by sacrificing itself.
 --
 -- CR 101.2 subtracts the permanents an effect in force says CAN'T be sacrificed
--- (Garland, Royal Kidnapper), which is what makes such a permanent unofferable
--- rather than merely unsacrificeable: this one function is what
--- Parun.Engine.Cost's CR 118.3 payability count, its Prompt.ChooseSacrifices
--- offer, Parun.Engine.Resolve's edict and Parun.Engine.Event's as-enters offer all
--- read. The other half of the gate is in Event.sacrificeIn, for the instructions
--- that name a victim without consulting a candidate list.
+-- (Garland, Royal Kidnapper), so every offer and CR 118.3's payability count
+-- leave them out. Event.sacrificeIn gates the instructions that name a victim
+-- without this list.
 --
 -- `slots` is matchesPermanent's: Parun.Engine.Cost hands over CR 601.2c's targets
 -- (Cost.announcedSlots) and Parun.Engine.Resolve's edict its Context's, while the
@@ -2380,10 +2336,8 @@ zoneCandidatesOnEntry zone pid owners filter_ gs =
    in List.sort (Foldable.concatMap (\owner -> filter offered (Game.cardsIn zone owner gs)) owners)
 
 -- CR 614.1a / 614.1c-d: does the event's subject satisfy this replacement's
--- Filter? Both the ENTERING object of an entry replacement and the MOVING object
--- of a zone-change redirect, which is one question asked of one candidate --
--- CR 614.1a puts no restriction on what a replacement may look at, so the two
--- classes narrow by the same predicate language.
+-- Filter? Both the ENTERING object of an entry replacement and the MOVING
+-- object of a zone-change redirect.
 --
 -- The same evaluator matchesPermanent uses, over the same projected view, but
 -- with a FRAMED Context rather than an empty one, because every filter in the
@@ -2397,16 +2351,13 @@ zoneCandidatesOnEntry zone pid owners filter_ gs =
 -- source here would answer Nothing for every row whose spell has resolved, and a
 -- Nothing perspective makes HeldBy Controller vacuously False.
 --
--- CR 614.12 is why the view is the LIVE projection of the materialized object
--- rather than of the card it came from: a previous iteration's rewrite has to be
--- visible to this one, including CR 616.1b's own change to who would control it.
+-- CR 614.12: the view is the LIVE projection of the materialized object, so a
+-- previous iteration's rewrite is visible to this one, CR 616.1b's change of
+-- controller included.
 --
--- CR 608.2h never fires on the zone-change side, and that is why the plain
--- projection is right for a creature that "would die": Parun.Engine.Event.Core runs
--- this loop BEFORE the move, so the dying creature is still on the battlefield in
--- `gs` and is read as it last existed there rather than as the card it becomes in
--- the graveyard (CR 400.7). For a CR 608.2f batch `gs` is the pre-batch board
--- Replacement.applicable passed down, which is that same reading.
+-- On the zone-change side Parun.Engine.Event.Core runs this loop BEFORE the
+-- move, so a creature that "would die" is still on the battlefield in `gs`, a
+-- CR 608.2f batch's pre-batch board included.
 --
 -- CR 607.5a: a row whose filter reads a choice never made for its source
 -- applies to nothing, a negated one (Ashling's Prerogative) included
@@ -2707,18 +2658,18 @@ bucketOfEffect re = case re of
   -- CR 616.1c: entering as a copy is its own, HIGHER bucket. The split only
   -- becomes observable where an AsCopy races another entry replacement of NO
   -- HIGHER bucket in the SAME iteration, which is an entering Clone under an
-  -- opponent's Kismet -- proved by Parun.ReplacementSpec's "the copy bucket
-  -- outranks Kismet's, so no order is asked", on the absence of the prompt, since
-  -- CR 616.1f makes the two orders converge on one board. An entering Clone on
-  -- its own does not exercise it: AsCopy is the only applicable candidate on the
-  -- first iteration, and what carries the rest is CR 616.1f's re-collection plus CR
-  -- 614.5's identity being keyed on the effect VALUE rather than a list
-  -- position, which keeps the newly-acquired ChoiceOf distinct from the
-  -- already-applied AsCopy. Gather Specimens racing an entering Clone is a real
-  -- same-iteration race, but CR 616.1b's bucket outranks this one, so it
-  -- exercises that arm instead.
-  -- CR 707.9's exceptions do not move the bucket: rule 616.1c asks whether the
-  -- object is entering as a copy, which an excepted copy still is.
+  -- opponent's Kismet -- proved by data/scenarios/replacement's "CR 616.1c the
+  -- copy bucket outranks Kismet's, so no order is asked", on the absence of the
+  -- prompt, since CR 616.1f makes the two orders converge on one board. An
+  -- entering Clone on its own does not exercise it: AsCopy is the only
+  -- applicable candidate on the first iteration, and what carries the rest is
+  -- CR 616.1f's re-collection plus CR 614.5's identity being keyed on the
+  -- effect VALUE rather than a list position, which keeps the newly-acquired
+  -- ChoiceOf distinct from the already-applied AsCopy. Gather Specimens racing
+  -- an entering Clone is a real same-iteration race, but CR 616.1b's bucket
+  -- outranks this one, so it exercises that arm instead. CR 707.9's exceptions
+  -- do not move the bucket: rule 616.1c asks whether the object is entering as
+  -- a copy, which an excepted copy still is.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy _)) -> ReplacementBucket.CopyOnEntry
   -- CR 616.1a-d name self-replacement, entering under a control effect, entering
   -- as a copy and entering with the back face up. None of the next eight arms is
@@ -2800,9 +2751,10 @@ bucketOfEffect re = case re of
   -- That is the whole of what daybound's rewrite does (CR 702.145b), so it ranks
   -- below CR 616.1c's copy bucket and above everything else.
   --
-  -- The ordering is proved by Parun.ReplacementSpec's "the back-face bucket
-  -- outranks Kismet's, so no order is asked": a daybound creature entering at
-  -- night under an opponent's Kismet, again on the absence of the prompt.
+  -- The ordering is proved by data/scenarios/replacement's "CR 616.1d the
+  -- back-face bucket outranks Kismet's, so no order is asked": a daybound
+  -- creature entering at night under an opponent's Kismet, again on the absence
+  -- of the prompt.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ EntryRewrite.EntersTransformed) -> ReplacementBucket.BackFaceOnEntry
   -- CR 616.1e: an as-enters rewrite that runs an effect is none of CR 616.1a-d --
   -- it is not a self-replacement, does not change the permanent's controller, is
@@ -3201,7 +3153,7 @@ readsApplier re = case re of
   -- extra card to different seats. LifeLossRewrite.ExileFromTopOfYourLibrary's
   -- answer, and for its reason. Unlike that one this is a PROVED behaviour rather
   -- than a fence: Alms Collector is not legendary, so two of them under different
-  -- controllers stand at once, and Parun.ReplacementSpec's "CR 616.1 two collectors
+  -- controllers stand at once, and data/scenarios/life-replacement's "CR 616.1 two collectors
   -- under different controllers are told apart, and the drawer chooses" is what
   -- proves the drawer is asked which one applies.
   ReplacementEffect.DrawCountR (DrawCountR.MkDrawCountR _ _ DrawCountRewrite.EachDrawOne) -> True
@@ -3523,26 +3475,15 @@ instructionRewriteReadsSource rewrite = case rewrite of
 -- same way whoever is applying them. readsApplier is the classification that
 -- separates those two.
 --
--- `lifetime` is folded in UNCONDITIONALLY, and for a reason that has nothing to
--- do with how an effect applies: `consume` spends the row that applied and
--- leaves the rest standing, so two rows differing in when they die or how often
--- they may fire leave DIFFERENT boards behind whichever way round they are
--- taken. CR 614.10a says so outright for the case that reaches it -- "one effect
--- will be satisfied in skipping the first occurrence, while the other will remain
--- until another occurrence can be skipped" -- and Brine Elemental's Expiry.Never
--- skip beside Savor the Moment's Expiry.AtCleanup one is that case, two PhaseR
--- rows equal in every other field. Two rows alike in `lifetime` are still elided:
--- spending either leaves a store of the same shape.
+-- `lifetime` is folded in UNCONDITIONALLY: `consume` spends the row that
+-- applied, so rows differing in when they die or how often they fire leave
+-- DIFFERENT boards (CR 614.10a, Brine Elemental's skip beside Savor the
+-- Moment's).
 --
--- Folding `controller` in UNCONDITIONALLY would be sound as well, and wrong the
--- other way: two Rest in Peace under different controllers exile the same card
--- to the same zone whichever applies, so asking about them would raise a
+-- `controller` and `source` are folded in CONDITIONALLY, by `readsApplier` and
+-- by `readsSource`, `movesTo` and `linkedSource`: two Rest in Peace exile the
+-- same card to the same zone whichever applies, so asking would raise a
 -- question the rules leave nothing to decide.
---
--- `source` is folded in CONDITIONALLY, by `readsSource` above and `movesTo` and
--- `linkedSource` below, for the reason
--- `controller` is: unconditionally would ask about two Rest in Peace that exile
--- the same card to the same zone whichever applies.
 --
 -- `rider` is folded in UNCONDITIONALLY, `lifetime`'s reason: CR 615.5's
 -- additional effect runs only for the row that applied, so Test of Faith beside
@@ -4496,19 +4437,18 @@ applyEntryOption source oid option gs =
 -- Into the SNAPSHOT and not onto the object, which is CR 707.9b: the excepted
 -- value "becomes part of the copiable values of the copy", so a token copy of
 -- the copy inherits it (CR 707.2) where a CR 613 layer-7b write would be left
--- behind. Parun.CopySpec's "a token copy of an excepted copy keeps the exception"
+-- behind. data/scenarios/copy's "a token copy of an excepted copy keeps the exception"
 -- is what proves the two apart: it reads 7/7 here and the copied Tarmogoyf's CDA
 -- under the layer reading.
 --
 -- The first argument is the RESOLVING object's Parun.Types.Source -- what CR
 -- 707.9a's "this ability" points at is the ability the copy effect is written
--- inside, and only the caller knows which object that is. A Source and not an
--- ability, because CR 707.9a names no kind: the arm reads a triggered carrier
--- and an activated one out of the same value, and every other arm of CR 113.3's
--- classification has no ability to point at. Nothing on the CR 707.5 entry road,
--- where the copy effect is a replacement effect and no printed card writes those
--- two words (Scryfall @o:"enter as a copy" o:"except it has this ability"@,
--- 2026-09-06, no hit; Copycrook would refute it by quoting an ability instead).
+-- inside, and only the caller knows which object that is. A Source, because the
+-- carrier may be a triggered or an activated ability. Nothing on the CR 707.5
+-- entry road, where the copy effect is a replacement effect and no printed card
+-- writes those two words (Scryfall @o:"enter as a copy" o:"except it has this
+-- ability"@, 2026-09-06, no hit; Copycrook would refute it by quoting an
+-- ability instead).
 --
 -- The second argument is the SUBJECT's own copiable values, read off the board
 -- before this copy effect applied -- CR 707.9c's "the affected objects instead
@@ -4521,8 +4461,9 @@ applyEntryOption source oid option gs =
 -- Into BOTH readings of a copy of a flip card, since CR 707.9b makes the
 -- exception a copiable value whichever half the copy's status picks (CR 707.3)
 -- -- CR 110.5c's flipped Dimir Doppelganger keeps "this ability". Proved by
--- Parun.FlipSpec's flipped Sakashima. The retained value the CR 707.9c arm writes
--- is the subject's UNFLIPPED reading in both, since no flip card prints a
+-- data/scenarios/flip's "CR 707.9b a Sakashima that copied Akki flips into
+-- Tok-Tok named Sakashima". The retained value the CR 707.9c arm writes is the
+-- subject's UNFLIPPED reading in both, since no flip card prints a
 -- decline-to-copy clause.
 --
 -- `granter` is the source of the copy effect's ability, which a quoted ability
@@ -4580,20 +4521,17 @@ copiesSubject effect =
 -- Event.applyReplacementsIn for why the batch set, not 614.13a, is what excludes
 -- them).
 --
--- The Filter comes off the card (Parun.Types.AsCopy's `eligible`) rather than
--- being hardcoded here (#1512): Clone writes "any creature" and Copy Enchantment
--- "any enchantment", and this function must not know which. The domain is the
--- card's too (Parun.Types.AsCopy's `among`): the battlefield for Clone, for
--- Superior Spider-Man's "any creature card in a graveyard" every player's
--- graveyard, for The Master, Formed Anew's "a creature card in exile with a
--- takeover counter on it" every player's exiled cards (no linked pile, CR
--- 607.2a: the text names no exiler), for Dinosaur Headdress's "an exiled
--- creature card used to craft this Equipment" its craft materials
--- (Game.linkedPile), and for Mystic Reflection's "the chosen creature" what the
--- installing resolution's slot named, live or gone (CR 608.2h). Any other zone
--- answers nothing. A gone object's view is blank, so of the Filter only its
--- slot atom (Filter.IsBound) still matches it, which is all Mystic Reflection
--- writes.
+-- The Filter and the domain come off the card (Parun.Types.AsCopy's `eligible`
+-- and `among`): the battlefield for Clone, for Superior Spider-Man's "any
+-- creature card in a graveyard" every player's graveyard, for The Master,
+-- Formed Anew's "a creature card in exile with a takeover counter on it" every
+-- player's exiled cards (no linked pile, CR 607.2a: the text names no exiler),
+-- for Dinosaur Headdress's "an exiled creature card used to craft this
+-- Equipment" its craft materials (Game.linkedPile), and for Mystic Reflection's
+-- "the chosen creature" what the installing resolution's slot named, live or
+-- gone (CR 608.2h). Any other zone answers nothing. A gone object's view is
+-- blank, so of the Filter only its slot atom (Filter.IsBound) still matches it,
+-- which is all Mystic Reflection writes.
 --
 -- Matched through each candidate's own CR 613 projection, revealableFromHand's
 -- reading, so a continuous effect that made a permanent an enchantment reaches
@@ -4749,7 +4687,7 @@ countersOnEntry pid entering filter_ gs =
 -- CR 614.3: a floating replacement whose `uses` is Once is spent by being
 -- applied. A permanent's STATIC replacement ability has no use count at all --
 -- it is re-derived from the battlefield every iteration -- so only the floating
--- store is touched here. Parun.ReplacementSpec's "CR 701.19b a static
+-- store is touched here. data/scenarios/replacement's "CR 701.19b a static
 -- regeneration ability replaces every destruction, not just the next one" is
 -- what proves the difference: a Mossbridge Troll and a Drudge Skeletons take the
 -- same two destructions, and only the Skeletons' shield is spent.
@@ -4991,24 +4929,17 @@ splitDamage covered event = case event of
 -- its chosen source is already damaging moves 2 of a 3 back where they started,
 -- and the recipient is dealt 3 once.
 --
--- Nothing in the CR individuates simultaneous damage more finely than by
--- source. CR 615.7 puts its allocation question only to damage dealt "by two or
--- more applicable sources at the same time"; CR 120.4a computes excess against
--- "damage from other sources that would be dealt at the same time"; CR 120.9
--- scopes a trigger's "damage dealt" to the sources it names. CR 701.14c is the
--- rule's own worked instance of this collapse: a creature that fights itself
--- "deals damage to itself equal to twice its power" -- one blow, not its power
--- twice.
+-- Nothing in the CR individuates simultaneous damage more finely than by source
+-- (CR 615.7, 120.4a, 701.14c):
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md.
 --
 -- Keyed on the whole event but its amount, so two events merge only when their
 -- source, their recipient (the player or object, whichever tag names it: the
--- scenario hungry-flames-naming-one-creature-planeswalker-twice-deals-one-damage-event),
--- their kind and every CR 702 deal-time rider agree --
--- the source among them, so this could not merge two dealers' damage even if it
--- were handed some. The first occurrence keeps its place: the batch's order is
--- the order its events are offered in when CR 615.7 asks which of them a shield
--- prevents.
+-- scenario
+-- hungry-flames-naming-one-creature-planeswalker-twice-deals-one-damage-event),
+-- their kind and every CR 702 deal-time rider agree. The first occurrence
+-- keeps its place: the batch's order is the order its events are offered in
+-- when CR 615.7 asks which of them a shield prevents.
 --
 -- Its callers. A CR 510.2 batch holds several dealers, and the key's source
 -- component is what keeps them apart: two blockers striking one creature stay
@@ -5029,10 +4960,11 @@ splitDamage covered event = case event of
 --     Event.chooseAndApply). Without it that recipient is recorded as taking
 --     two events.
 --
--- Parun.ReplacementSpec's Ajani Steadfast emblem case proves
--- the first: CR 615.10's floor applies once per event, so 4 and 2 at one
--- recipient deal 1 as one event and would deal 2 as two. No test proves the
--- last: an unmoved split rejoins in Event.chooseAndApply, and halves two
+-- data/scenarios/damage-replacement's "CR 615.10 the Ajani Steadfast emblem
+-- floors damage to you and your other planeswalker at 1, and reaches nothing
+-- else" proves the first: CR 615.10's floor applies once per event, so 4 and 2
+-- at one recipient deal 1 as one event and would deal 2 as two. No test proves
+-- the last: an unmoved split rejoins in Event.chooseAndApply, and halves two
 -- redirects land together join earlier, in Event.settleThreads.
 oneEventPerRecipient :: [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
 oneEventPerRecipient = fmap fst . oneThreadPerRecipient (\_ _ -> Set.empty) . fmap (\event -> (event, Set.empty))
@@ -5212,9 +5144,11 @@ recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipien
 -- what it now is (CR 613.1d).
 --
 -- The rule's last sentence, a player destination who has left the game, is
--- Game.stillPlaying. Proven by data/scenarios/damage-replacement/cr-614-9-the-destination-left-the-game-all-5-stays-on-alice.json. Its "from" half needs no guard: no damage is dealt
--- to a departed player (CR 102.1), so none is redirected away from one --
--- Parun.DepartureSpec's Fanatic of Mogis proves it for each opponent.
+-- Game.stillPlaying. Proven by
+-- data/scenarios/damage-replacement/cr-614-9-the-destination-left-the-game-all-5-stays-on-alice.json.
+-- Its "from" half needs no guard: no damage is dealt to a departed player (CR
+-- 102.1), so none is redirected away from one -- data/scenarios/departure's
+-- cr-102-1-damage-to-each-opponent-* proves it for each opponent.
 --
 -- CR 801.10: a destination outside the redirecting effect's controller's
 -- range is no destination either, so the effect does nothing; one outside the
@@ -5351,29 +5285,19 @@ inertRedirect gs candidate de rewrite = case rewrite of
 -- CR 615.12: could a prevention effect prevent any of this damage event, or is
 -- this damage that "can't be prevented" (Spider-Punk)?
 --
--- FALSE does not mean the prevention effect is inapplicable, and the rule is
--- emphatic about the difference: "any applicable prevention effects are STILL
--- APPLIED to it. Those effects won't prevent any damage, but any additional
--- effects they have will take place." So `applies` is untouched by this
--- question, the CR 616.1 loop still offers the row and still marks it applied --
--- which is CR 615.12a's "just once", falling straight out of the applied-set the
--- loop already carries -- and what changes is only that the event survives
--- undiminished and the shield is not spent ("existing damage prevention shields
--- won't be reduced by damage that can't be prevented"). The application's
+-- FALSE does not mean the prevention effect is inapplicable: the CR 616.1 loop
+-- still offers the row and marks it applied (CR 615.12a's "just once"), but the
+-- event survives undiminished and the shield is not spent. The application's
 -- ADDITIONAL effect still happens, in Parun.Engine.Event.Step.applyInertly.
 --
 -- An event can carry the fact itself (DamageEvent.unpreventable), Volcano
 -- Hellion's "the damage can't be prevented" said of one instruction's damage.
 --
--- Asked per EVENT, because that is what the rule's own subject is and what the
--- printed clauses narrow: Spider-Punk's sentence admits every event, and
--- Excruciator's admits only the ones its own 7/7 is the source of, on the same
--- board and in the same batch.
+-- Asked per EVENT: Spider-Punk's sentence admits every event, Excruciator's
+-- only those its own 7/7 is the source of.
 --
--- A DISJUNCTION over the standing effects, for CR 101.2's reason and the shape
--- every prohibition takes: one applicable "can't" is enough and nothing outvotes
--- it. `any` rather than a count because AnyPlayer puts one effect on the list
--- once per seat.
+-- A DISJUNCTION over the standing effects: one applicable "can't" is enough (CR
+-- 101.2).
 --
 -- Delegated to Parun.Engine.PlayerEffect, which owns the CR 613.10/613.11 axis
 -- this lives on, so this module never sees a PlayerEffect constructor -- it
@@ -5493,14 +5417,12 @@ inertPrevention gs candidate event = case (ReplacementCandidate.effect candidate
 -- so the amount is the CR 615.6 arithmetic read off the pair: Nothing means the event
 -- does not happen at all, which is the whole of it prevented.
 --
--- `inert` is Event.loop's own `inertPrevention` answer, Just when CR 615.12 made
--- this application prevent nothing, and it is what makes an UNDIMINISHED event
--- still report a prevention -- at an amount of 0. The rule is emphatic that such
--- an effect is still applied and that "any additional effects they have will take
--- place", and CR 615.5's rider travels on this record. Passed in rather than
--- re-derived: this function is handed no board, and the board it would have to
--- ask is not the one the classification was made against -- `applyInertly` has
--- run in between.
+-- `inert` is Event.loop's own `inertPrevention` answer, Just when CR 615.12
+-- made this application prevent nothing, and it is what makes an UNDIMINISHED
+-- event still report a prevention -- at an amount of 0. The rule still applies
+-- such an effect, and CR 615.5's rider travels on this record. Passed in rather
+-- than re-derived: `applyInertly` has changed the board since the
+-- classification was made.
 --
 -- What the event OFFERED is recorded beside it, which an inert application's
 -- rider still reads ("remove that many"; Parun.Types.Prevention.offered).
@@ -5556,9 +5478,10 @@ preventionBy inert candidate before after = case (ReplacementCandidate.effect ca
 --
 -- A floating row is always a card's: CR 615.3's shields are installed by the
 -- resolution of a spell or ability, and `source` is the object whose text said
--- so. Proved by Parun.ReplacementSpec's "CR 615.9 / 615.13 samite ministration
--- gains life from a black source it named", where the shield and the delayed
--- trigger are both the instant's, so answering Nothing here withholds the life.
+-- so. Proved by data/scenarios/damage-replacement's "CR 615.9 / 615.13 samite
+-- ministration gains life from a black source it named", where the shield and
+-- the delayed trigger are both the instant's, so answering Nothing here
+-- withholds the life.
 --
 -- A permanent's is too, unless the row was minted onto it by a rule rather than
 -- printed on its card -- CR 122.1c's shield-counter pair and CR 702.16e's
@@ -5592,8 +5515,9 @@ printedBy candidate = case candidate of
 -- events", whoever those events were addressed to. A shield over a player and
 -- the permanents they control is the producer that tells the two readings
 -- apart: one source's hits on both run CR 615.5's rider ONCE with that source's
--- total, which Parun.DamageReplacementSpec's Comeuppance "come back as ONE 5"
--- proves by counting the rider's damage events rather than summing them.
+-- total, which data/scenarios/damage-replacement's "CR 615.5 one creature
+-- source over alice and her planeswalker is one rider run with the summed
+-- share" proves.
 --
 -- The recipients survive as the KEYS of the collapsed amount rather than as part
 -- of the key, because a trigger scoped to one of them still has to read its own
@@ -5610,9 +5534,8 @@ printedBy candidate = case candidate of
 -- some of the damage WAS prevented -- and a batch of only inert ones sums to 0,
 -- which Parun.Engine.Damage's record then leaves out.
 --
--- Only the two amounts are summed. CR 615.5's rider is a property of the
--- INSTANCE, and the key already fixes the instance, so every entry merged here
--- carries the same rider and taking either side is taking the same value.
+-- Only the two amounts are summed: every entry merged here carries the same
+-- rider, CR 615.5's being a property of the INSTANCE.
 --
 -- The SOURCE is not keyed on either: it is the OUTER key of the collapsed amount,
 -- beside the recipients within it, so one application covering two sources --
@@ -5641,24 +5564,14 @@ groupPreventions ps =
 -- Asked as an allocation (`allocations`), the countdowns being counted in
 -- points and so divisible.
 --
--- CR 616.1's APNAP clause is honoured here too, and over the WHOLE batch rather
--- than only over the shield questions: `byApnap` groups the batch by chooser
--- before anything is asked, and the batch is walked turn by turn (CR 101.4):
--- `askSeat` asks one seat's divisions, then `settle` runs the threads
--- taking that turn (`turnOf`, Event.Damage.settlingSeat), whose CR 616.1
--- choices and "may" questions are asked there, before the next seat's division.
--- A lone ProposedEvent still has exactly one affected object and therefore one
--- chooser, which is why the batch is the only place the clause can be honoured
--- at all. Proved by the scenario
+-- CR 616.1's APNAP clause is honoured over the WHOLE batch, turn by turn (CR
+-- 101.4): `askSeat` asks one seat's divisions, then `settle` runs the threads
+-- taking that turn (`turnOf`, Event.Damage.settlingSeat), before the next
+-- seat's division. Proved by the scenario
 -- battletide-alchemist-asks-its-active-controller-before-a-later-seat-divides-a-shield.
 --
--- The two rules settle DIFFERENT LEVELS and so cannot contend for this list. CR
--- 615.7's freedom is entirely within one chooser: `allocations` splits
--- a row's contested hits by whoever CR 616.1 asks about each of them -- both
--- read the chooser off the recipient through `chooserOf` -- so a row covering
--- recipients with two different choosers contributes one group each rather than
--- one group asked of the wrong player, and `askAllocation` divides only within
--- that player's own positions.
+-- Each division stays within one chooser: `allocations` splits a row's
+-- contested hits by `chooserOf`.
 --
 -- `asked` narrows the questions to those touching a thread it admits, and only
 -- those threads are settled (Event.settleThreads); answers what `settle` built
@@ -6836,7 +6749,7 @@ installTurnSkips entry gs =
 -- 616.1's loop together and the spell's controller orders them (CR 616.1e). Rest
 -- in Peace over a bought-back Elvish Fury is the board that observes it: buyback
 -- first puts the card in its owner's hand, Rest in Peace first exiles it and CR
--- 614.6 leaves buyback nothing to replace. Parun.CastSpec's "CR 616.1e buyback
+-- 614.6 leaves buyback nothing to replace. data/scenarios/cast's "CR 616.1e buyback
 -- taken before Rest in Peace puts the spell into its owner's hand" and "CR 616.1e
 -- Rest in Peace taken first exiles the bought-back spell instead" drive both
 -- orders.

@@ -46,21 +46,16 @@ import qualified Parun.Types.Zone as Zone
 -- default in place -- an instant or sorcery spell's abilities function on the
 -- stack, everything else's on the battlefield.
 --
--- The two halves are read by the two functions that own the two shapes:
--- costZones below walks the cost's components, Parun.Engine.EffectZone
--- classifies one effect. Neither is a case on which ability this is, and this
--- function is not one either -- it asks the same question of both halves of the
--- rule's own sentence and conjoins every answer (EffectZone.conjoin).
+-- costZones below reads the cost's half and Parun.Engine.EffectZone the
+-- effect's, and every answer is conjoined (EffectZone.conjoin).
 --
--- CR 113.6m applies once per zone named, so an ability whose cost names one
--- zone and whose effect names another functions only in the first AND only in
--- the second: in neither. The scenario "CR 113.6m an ability whose cost and
--- effect name different zones functions in neither" proves it on Synthetic
--- Errant Courier.
+-- CR 113.6m applies once per zone named, so an ability whose cost and effect
+-- name different zones functions in neither. The scenario "CR 113.6m an ability
+-- whose cost and effect name different zones functions in neither" proves it on
+-- Synthetic Errant Courier.
 --
--- ALL MODES, and every effect of each: CR 700.2 makes a modal ability's modes
--- alternatives, so a zone stated by any of them is a zone the ability can move
--- its object out of. No modal ability in the pool states one.
+-- ALL MODES, and every effect of each (CR 700.2). No modal ability in the pool
+-- states a zone.
 --
 -- This is the ACTIVATED reading of a rule that says "an ability";
 -- Parun.Engine.Event.Trigger.zonesFunctionedIn is the triggered one, and has only the
@@ -79,12 +74,10 @@ import qualified Parun.Types.Zone as Zone
 -- zone an earlier part put it into is what would refute that; see #2501.
 --
 -- CR 113.6m's final sentence is read by the fold too, Parun.Engine.EffectZone's
--- ArmDelayedTrigger arm answering off the `delayed` map this carries. The one
--- card in data/cards/ whose ACTIVATED ability arms a delayed trigger is Grist,
--- the Hunger Tide, and what it arms destroys a target rather than moving Grist,
--- so the walk names no zone there. This reading is therefore a regression
--- fence; the sentence itself is proved through the TRIGGERED one, on Prized
--- Amalgam in Parun.ZoneTriggerSpec.
+-- ArmDelayedTrigger arm answering off the `delayed` map this carries. A
+-- regression fence here, no activated ability in data/cards/ arming a trigger
+-- that moves its source; the sentence is proved through the TRIGGERED reading,
+-- on Prized Amalgam in Parun.ZoneTriggerSpec.
 --
 -- Ahead of both halves, CR 113.6b: a keyword whose rule names the zones its
 -- ability functions from answers first (Keyword.statedZones) -- CR 702.57a's

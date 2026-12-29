@@ -16,11 +16,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.HowMany as HowMany
 
--- | A bare object keyed by the record's field names, replacing the three-element
--- array this payload used to be (#1464).
---
--- @count@ is defaulted rather than required, so the printed singular writes no
--- key, and @differentIn@ is elided rather than written empty.
+-- | @count@ is defaulted rather than required, so the printed singular writes
+-- no key, and @differentIn@ is elided rather than written empty.
 codec :: Codec.Codec ChosenCardInGraveyard.ChosenCardInGraveyard
 codec =
   Fields.object $

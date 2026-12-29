@@ -22,9 +22,6 @@ import qualified Parun.Types.BlockPermission as BlockPermission
 -- and the required key keeps it distinguishable from a typo. "while" is the
 -- ordinary optional field, omitted when the card states no gate, exactly as
 -- Parun.Codec.CombatRestriction spells "unless".
---
--- The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: Codec.Codec BlockPermission.BlockPermission
 codec =
   Fields.object $

@@ -100,7 +100,7 @@ data PlayerEffect
     --
     -- The "on each of YOUR TURNS" both cards print needs no turn restriction: CR
     -- 305.3 forbids playing a land on another player's turn for any reason, as
-    -- Parun.GameSpec's "CR 305.3 flash does not let a land be played on another
+    -- data/scenarios/game's "CR 305.3 flash does not let a land be played on another
     -- player's turn" proves.
     PlayAdditionalLands LandAllowance.LandAllowance
   | -- | CR 402.2 / Reliquary Tower: this player has no maximum hand size.

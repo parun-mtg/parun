@@ -27,28 +27,6 @@
 -- turns are what drive it to 0 for CR 704.5i. Lightning Bolt's 3 and Firebolt's 2
 -- are the burn half: the first takes exactly the printed loyalty (CR 704.5i
 -- follows), the second takes less (it does not).
---
--- Carth the Lion -- {2}{B}{G} Legendary Creature -- Human Warrior, 3/5 -- is
--- CR 606.5's card, read in data/scenarios/planeswalker: it is the one card in the pool that adds a
--- loyalty cost to somebody else's loyalty ability, which is what makes CR 606.5
--- observable. Only the second sentence is read here; the first -- the
--- enters-or-planeswalker-dies trigger -- is Parun.MassEffectSpec's CarthTheLion
--- group. Its "loyalty abilities" is ActivationCriteria.whichLoyalty, which asks CR
--- 606.2 of the ability being activated where whichAbilities can only ask about
--- the source permanent; data/scenarios/planeswalker is what proves the two are
--- not the same question.
---
--- A Realm Reborn -- {4}{G}{G} Enchantment, "Other permanents you control have
--- '{T}: Add one mana of any color.'" (name, cost, type line and Oracle text
--- checked against api.scryfall.com, 2026-09-06) -- is the second card there,
--- and it is there to put a NON-loyalty activated ability on the very
--- planeswalker Carth taxes. Scryfall
--- `t:planeswalker (o:/^\{T\}:/ or o:/^\{[0-9WUBRGCXSP\/]+\}(, \{T\})?:/) include:extras`,
--- 2026-09-06, three hits and all of them flip cards whose front face is the
--- creature: no printing gives a planeswalker such an ability of its own, so a
--- GRANTED one is the only board on which both halves of CR 606.2 sit on a single
--- permanent. Gideon Blackblade would refute that. Presence of Gond grants the
--- non-mana one, on a Jace Liquimetal Coating and March of the Machines animate.
 module Parun.PlaneswalkerSpec where
 
 import qualified Control.Monad as Monad
@@ -221,55 +199,20 @@ useLoyaltyAbility answer i p oid gs = case abilityAt i p of
   ability : _ -> S.runPure answer gs (do Activate.activateAbility S.alice oid ability; Stack.resolveTop)
   [] -> gs
 
--- Ashiok, Wicked Manipulator -- {3}{B}{B} Legendary Planeswalker -- Ashiok,
--- printed loyalty 5 (name, cost, type line, loyalty and Oracle text checked
--- against api.scryfall.com 2026-09-05) -- carries two of its three loyalty
--- abilities here:
+-- Ashiok, Wicked Manipulator. The -2 and the -7 are
+-- data/scenarios/planeswalker's, and the static replacement is
+-- data/scenarios/life-replacement's.
 --
---   +1: "Look at the top two cards of your library. Exile one of them and put the
---       other into your hand."
---   -2: "Create two 1/1 black Nightmare creature tokens with 'At the beginning of
---       combat on your turn, if a card was put into exile this turn, put a +1/+1
---       counter on this token.'"
---   -7: "Target player exiles the top X cards of their library, where X is the
---       total mana value of cards you own in exile."
+-- The -7's X is Aggregation.Total over the whole shared exile (CR 400.1), its
+-- filter carrying Filter.HeldBy Holder.Owner You. No case can tell that from
+-- HeldBy Controller: CR 108.4a gives an exiled card's owner to anything asking
+-- its controller. Nor can one read its Not IsToken (CR 111.6), since CR 111.7
+-- takes a token out of exile before any ability could count it.
 --
--- Its static replacement -- "if you would pay life while your library has at
--- least that many cards in it, exile that many cards from the top of your library
--- instead" -- is read by data/scenarios/life-replacement/.
---
--- The -7's X is Aggregation.Total over Scope.InZone Exile: "cards you own" is
--- CR 108.3's ownership, so the filter carries Filter.HeldBy Holder.Owner You and the scope
--- names the whole shared exile (CR 400.1), which is the only way an InZone scope
--- may name it. The scenario
--- data/scenarios/planeswalker/cr-107-3-202-3-the-7-s-x-is-the-total-mana-value-of-the-cards.json
--- is what proves the SUM: its exile holds two cards of unequal mana value,
--- so Members, Greatest and Total each answer a different number.
---
--- CR 108.4a is why that case cannot tell HeldBy Owner from HeldBy Controller: an exiled
--- card is no permanent and no spell, so anything asking its controller gets its
--- owner. HeldBy Owner is here because it is the printed word, and the pair the case
--- CAN tell apart is You against any player -- bob's exiled card is what that
--- turns on. That same -7 filter's Not IsToken is the printed "cards" (CR 111.6) and
--- no case can read it either: CR 111.7's state-based action takes a token out of
--- exile before any ability could count it.
---
--- The -2's token clause reads EventShape.CardArrivedIn as an intervening "if":
--- the printed sentence names only where the card ARRIVED, so its exclusion set is
--- empty and the origin is not part of the question.
--- data/scenarios/planeswalker/cr-603-4-a-card-put-into-exile-from-a-hand-satisfies-the-token-s-intervening-if.json
--- exiles from a HAND, never a library, which is what separates "put into exile"
--- from the library-to-exile move Ashiok's own replacement makes.
---
--- The count's filter is Not IsToken and not the empty one, because the printed
--- word is "a CARD was put into exile" and CR 111.6 says a token is not one --
--- data/cards/synthetic-grave-census.json's spelling of the same shape. The shape
--- itself cannot say so: EventShape.CardArrivedIn tests the destination and, where
--- one is named, the origin, so the card-versus-token half is the filter's. The CR 111.6 pair
--- data/scenarios/planeswalker/cr-111-6-*.json proves it: one board, differing
--- only in whether the one permanent exiled that turn was a card.
---
--- Every -2 case is a scenario.
+-- The -2's intervening "if" reads EventShape.CardArrivedIn with no origin
+-- named, because the printed sentence states only where the card ARRIVED. Its
+-- filter is Not IsToken: "a CARD was put into exile", which a token is not (CR
+-- 111.6, proved by data/scenarios/planeswalker/cr-111-6-*.json).
 
 -- The names of pid's cards in a zone, MassEffectSpec's reader of the same name.
 namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]

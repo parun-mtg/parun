@@ -81,25 +81,16 @@ data ActiveReplacement = MkActiveReplacement
     -- | CR 702.88a / 716.3d: which rule exiles a resolving spell by this row
     -- (Parun.Engine.Replacement.installSpellMoveRow); Nothing on every other row.
     spellExile :: Maybe SpellExile.SpellExile,
-    -- | The printed "if" the installing clause carried (Parun.Types.Replace's own
-    -- field), travelling with the row rather than gating whether it was
-    -- installed. CR 614.1: a replacement effect is not locked in ahead of time,
-    -- so its applicability is asked as the event would happen --
-    -- Parun.Engine.Replacement.collect drops a row whose clause is false, and the
-    -- row stays in StoredEffects.replacements to be asked again.
+    -- | CR 614.1: the printed "if" the installing clause carried
+    -- (Parun.Types.Replace's own field), asked as the event would happen rather
+    -- than gating whether the row was installed:
+    -- Parun.Engine.Replacement.collect drops a row whose clause is false, and
+    -- the row stays to be asked again.
     --
-    -- The SAME posture Parun.Types.PrintedReplacement.condition takes on a
-    -- permanent's static ability, and asked against the same board -- CR
-    -- 614.12a's, which holds no permanent that is mid-entry. This field's reader
-    -- is Parun.Engine.Replacement.collect and that one's is
-    -- Parun.Engine.Projection.replacementsOf; both narrow through
-    -- Parun.Engine.Projection.boardAsEntering. What differs is CR 109.5's "you":
-    -- `controller` above is baked, so a floating clause's "you" survives the
-    -- resolution that is about to end.
-    --
-    -- Nothing on every row the engine bakes: only Parun.Types.Effect's Replace
-    -- opcode carries a printed clause, and every other installer here writes its
-    -- pattern out in full.
+    -- Asked against the board Parun.Types.PrintedReplacement.condition is
+    -- (Parun.Engine.Projection.boardAsEntering, CR 614.12a), but CR 109.5's
+    -- "you" is the baked `controller` above. Nothing on every row the engine
+    -- bakes.
     condition :: Maybe Condition.Condition,
     -- | CR 615.5's additional effect for a FLOATING row: Nothing on every row
     -- but a shield installed by one of the three prevention opcodes whose rider is
@@ -114,36 +105,26 @@ data ActiveReplacement = MkActiveReplacement
     -- keeps both live and needs no such field.
     rider :: Maybe PreventionRider.PreventionRider,
     -- | The objects and players the INSTALLING resolution's slots named,
-    -- captured as the row is installed -- the same snapshot
-    -- Parun.Types.DelayedTrigger takes for CR 603.7c's "it", and taken for the
-    -- same reason: the resolution ends, and with it the object whose bindings
-    -- these were. A player rides here as CR 115.4's "any target" (Words of
-    -- War's), which an object id cannot name. It is what lets a pattern's
-    -- Filter.IsBound name one object rather than a class (Dire Fleet Daredevil's
-    -- "that spell"), which a printed Filter cannot do.
+    -- captured as the row is installed because the resolution's bindings end
+    -- with it (as Parun.Types.DelayedTrigger does, CR 603.7c). It is what lets
+    -- a pattern's Filter.IsBound name one object (Dire Fleet Daredevil's "that
+    -- spell") or a player (Words of War's "any target", CR 115.4).
     --
     -- EMPTY for a row installed outside a resolution, but for a cast
     -- permission's entry rider and a mana rider's, which name their spell
     -- (Parun.Engine.Cast.installPermissionEntry,
-    -- Parun.Engine.ManaRider.granted): the projection's side of
-    -- Parun.Engine.Replacement.collect carries none at all, a permanent's static
-    -- ability having no resolution behind it.
+    -- Parun.Engine.ManaRider.granted).
     --
-    -- NARROWED to what the row itself names -- Parun.Engine.Resolve's
-    -- replacementRowSlots, over the row's pattern and its rewrite alike -- so that
-    -- CR 609.7a can read this map as the objects the waiting effect refers to.
-    -- Both installers restrict it: installDamageRow's rows are empty for a shield
-    -- naming no slot, and an Effect.Replace's keep its clause's reads beside the
-    -- row's. What the map does NOT hold is an id a resolution baked into the
-    -- pattern itself; Parun.Engine.Resolve.Common.referentsOfReplacement reports those.
+    -- NARROWED to what the row itself names (Parun.Engine.Resolve's
+    -- replacementRowSlots), so that CR 609.7a can read this map as the objects
+    -- the waiting effect refers to. An id a resolution baked into the pattern
+    -- is not here; Parun.Engine.Resolve.Common.referentsOfReplacement reports
+    -- those.
     --
-    -- REWRITTEN by CR 400.7h: a card cast under a permission this row's source
-    -- granted becomes a new object (CR 400.7), and Parun.Engine.Cast.followIntoSpell
-    -- moves the name onto it, which is what makes "that spell" a claim about the
-    -- spell rather than about the card that is no longer there. An EntryR
-    -- row's is rewritten again as a spell it names resolves into a permanent
-    -- (Parun.Engine.Event.Carry.reenter, CR 614.1 / 608.3a): Boreal Outrider's "that
-    -- creature enters with".
+    -- REWRITTEN by CR 400.7h: Parun.Engine.Cast.followIntoSpell moves the name
+    -- onto the spell a card cast under this row's source's permission becomes,
+    -- and Parun.Engine.Event.Carry.reenter an EntryR row's onto the permanent
+    -- that spell becomes (CR 608.3a, Boreal Outrider).
     slots :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
     -- | CR 608.2h: the source's CR 607.2d choices, baked as the row is
     -- installed, so a later choice by the same source does not rewrite this

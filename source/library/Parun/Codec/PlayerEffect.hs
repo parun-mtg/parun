@@ -55,8 +55,6 @@ import qualified Parun.Types.CastsCounted as CastsCounted.Type
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: Codec.Codec PlayerEffect.PlayerEffect
 codec =
   let filterCodec = Filter.codec Keyword.codec

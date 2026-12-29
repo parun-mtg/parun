@@ -16,7 +16,7 @@ import qualified Parun.Types.Quantity as Quantity
 --
 -- NEITHER SIDE is confined to the battlefield: CR 707.1's object is a "spell,
 -- permanent, or card", so Synthetic Mirror of the Fallen's subject is a card in
--- a graveyard and Parun.CastSpec's "CR 707.2 a graveyard card that is a copy is
+-- a graveyard and data/scenarios/cast's "CR 707.2 a graveyard card that is a copy is
 -- priced at the copy's mana cost" is what proves the copiable values follow it
 -- there.
 --
@@ -32,20 +32,12 @@ import qualified Parun.Types.Quantity as Quantity
 -- A SPELL on the stack is the third noun in CR 707.1's list: it resolves the
 -- copied text (Parun.Engine.Projection.View.spellFaceOf) with the original's
 -- choices (CR 707.2, Parun.Engine.Resolve.Common.acquireChoices), which Synthetic
--- Mimicry and Parun.CopySpec's "CR 707.2 a spell that becomes a copy of a Bolt"
+-- Mimicry and data/scenarios/copy's "CR 707.2 a spell that becomes a copy of a Bolt"
 -- prove. Transcantation's original is a card NAME (Parun.Types.CopyOriginal),
 -- and its subject acquires no choices -- "it stops having any targets".
 --
--- TWO fields, named rather than positional for Parun.Types.RequireBlock's
--- reason: the sides are not interchangeable, and a card file that swapped them
--- would decode into a copy pointing the wrong way -- the entrant becoming a copy
--- of the Shapeshifter instead.
---
--- The subject is an ObjectRef rather than a bare SlotName, for the reason
--- CreateCopy's comment gives: it is Unstable Shapeshifter's "this permanent" and
--- so an EachMatching over IsSource, and the Mirror's targeted card and so a
--- slot. Mirrorweave's "each other creature becomes a copy of target nonlegendary
--- creature" is the swept shape the same field takes.
+-- The sides are not interchangeable: swapped, the entrant would become a copy of
+-- the Shapeshifter.
 --
 -- The DURATION is Nothing for the printings that state none, and those take a
 -- different road: the copiable values are STAMPED onto the subject's copy

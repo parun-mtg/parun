@@ -14,24 +14,18 @@ data Protection keyword = MkProtection
   { -- | CR 702.16a's "[quality]", which every protection ability states.
     quality :: Filter.Filter keyword,
     -- | CR 702.16n's "this effect doesn't remove [those]": the attached
-    -- permanents this instance leaves standing, Nothing where the ability says
-    -- no such thing. Spectra Ward's "Auras" is the only printing of rule
-    -- 702.16n's all-Auras form -- Scryfall o:"this effect doesn't remove",
-    -- 2026-09-08, fifteen cards, of which the rest state rule 702.16n's "this
-    -- Aura" or rule 702.16p. White Ward's "this Aura" is a bare Filter.IsSource,
-    -- which Parun.Engine.Keyword.grantedBy bakes into the granter's id, and
+    -- permanents this instance leaves standing (Spectra Ward's "Auras"). White
+    -- Ward's "this Aura" is a bare Filter.IsSource, which
+    -- Parun.Engine.Keyword.grantedBy bakes into the granter's id, and
     -- Benevolent Blessing's rule 702.16p spare is baked there too.
     --
-    -- On the KEYWORD rather than on the row Parun.Engine.Keyword mints from it,
-    -- because rule 702.16n's last sentence has another instance of protection
-    -- from the same quality remove those permanents as normal -- which needs the
-    -- two instances to be distinct keys in a permanent's keyword map.
+    -- On the KEYWORD, because rule 702.16n's last sentence has another instance
+    -- of protection from the same quality remove those permanents as normal,
+    -- which needs the two instances to be distinct keys.
     --
     -- Read by the STANDING halves of CR 702.16c and CR 702.16d alone
-    -- (Parun.Engine.AttachRestriction.removesGiven) and not by the
-    -- becoming-attached one, since rule 702.16n says only that the specified
-    -- permanents are not put into their owners' graveyards, where rule 702.16p
-    -- states a becoming-attached sentence of its own.
+    -- (Parun.Engine.AttachRestriction.removesGiven), not by the
+    -- becoming-attached one, whose spare is rule 702.16p's.
     spares :: Maybe (Filter.Filter keyword)
   }
   deriving (Eq, Ord, Show)

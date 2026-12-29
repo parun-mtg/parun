@@ -33,22 +33,11 @@ import qualified Parun.Types.SlotName as SlotName
 -- HEADS. One field beside one slot rather than a slot apiece, because the rule's
 -- two kinds are exclusive -- see Parun.Types.CoinReading.
 --
--- `misses` binds the OTHER side of the same flips -- the flips lost under Wins,
--- the coins that came up tails under Heads -- for a card that reads both from
--- one instruction: Mutalith Vortex Beast's "for each flip you win, draw a card.
--- For each flip you lose, this creature deals 3 damage to that player". A second
--- slot on the instruction rather than a third CoinReading, because a lost flip
--- is not a third KIND of flip: CR 705.2 gives the win\/lose flip two exclusive
--- outcomes, and a card reading both cannot flip twice. Bound from the flips
--- actually made rather than left to the card as `count` less `slot`, so it
--- cannot go stale against a count re-read off a later board. Nothing, and
--- elided on the wire, for the cards that read one tally.
+-- `misses` binds the OTHER side of the same flips, for a card that reads both
+-- (Mutalith Vortex Beast). Bound from the flips made rather than derived as
+-- `count` less `slot`, which a later board could change.
 --
--- `slot` binds a COUNT and not a yes-or-no, which for the one-coin instruction
--- Winter Sky prints is the 1 or 0 this record used to bind. Quantity's
--- vocabulary is numeric -- IsMonarch, IsStartingPlayer and IsActivePlayer each
--- say so at their own sites -- so a card asking "did I win" arrives there as a
--- comparison against a 0 or a 1, and no new Quantity arm is owed.
+-- `slot` binds a COUNT: "did I win" is a comparison against 0 or 1.
 --
 -- CR 705.2's first-sentence flip also has an ENTRY-REWRITE shape, which does not
 -- come here at all: Parun.Types.EntryRewrite's ChoiceByCoinFlip asks
