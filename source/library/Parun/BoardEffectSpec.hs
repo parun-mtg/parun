@@ -273,7 +273,7 @@ countOnLuckSpec s registry =
 -- copy, so nothing on the card but those two sentences reaches these assertions.
 --
 -- The permission lands on Object.playPermissions under Expiry.DuringTurnOf and
--- Parun.Engine.Cast.permitsPlayUnderPermission is the gate that keeps it inert until
+-- Parun.Engine.Expiry.openPermissions is the gate that keeps it inert until
 -- that turn -- the second carrier to ask Parun.Engine.Expiry.begun.
 --
 -- THE PAIR is Commune with Lava {X}{R}{R} Instant, announced at X = 1: the same

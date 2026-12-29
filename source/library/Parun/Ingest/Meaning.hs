@@ -487,6 +487,16 @@ settled ps =
             Just (loose, step) <- lookup comparison [("LessThan", ("AtMost", -1)), ("GreaterThan", ("AtLeast", 1))],
             k : _ <- filter (\n -> lookup "threshold" fs == Just (tagged "Literal" (Value.integer n))) [-30 .. 30] ->
               settled [("type", Value.string "Compares"), ("value", object (("comparison", Value.string loose) : ("threshold", tagged "Literal" (Value.integer (k + step))) : filter (\(key, _) -> Foldable.notElem key ["comparison", "threshold"]) fs))]
+        -- One more than another number, at least, is more than it.
+        (Just "Compares", Just v)
+          | Just fs <- fields v,
+            lookup "comparison" fs == Just (Value.string "AtLeast"),
+            Just more <- lookup "threshold" fs,
+            tagOf more == Just "Plus",
+            Just sum_ <- fields more >>= lookup "value" >>= fields,
+            lookup "right" sum_ == Just (tagged "Literal" (Value.integer 1)),
+            Just left <- lookup "left" sum_ ->
+              settled [("type", Value.string "Compares"), ("value", object (("comparison", Value.string "GreaterThan") : ("threshold", left) : filter (\(key, _) -> Foldable.notElem key ["comparison", "threshold"]) fs))]
         -- The source's own number.
         (Just "Compares", Just v) | v /= sourced v -> settled [("type", Value.string "Compares"), ("value", sourced v)]
         -- A count is never below zero.
@@ -577,7 +587,7 @@ natural q = case tagOf q of
   Just "Count" -> case fields q >>= lookup "value" >>= fields >>= lookup "aggregation" of
     Just a | Foldable.elem (tagOf a) [Just "Total", Just "Greatest"] -> maybe False natural (fields a >>= lookup "value")
     _ -> True
-  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ObjectCountersOfAnyKind", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
+  Just t -> Foldable.elem t ["TimesPaid", "HasPlayerDesignation", "IsMonarch", "LifeChanged", "AttackersDeclaredThisTurn", "CardsDrawn", "LandsPlayedThisTurn", "CrimesCommittedThisTurn", "HasDesignation", "HasDaytime", "PartySize", "DungeonsCompleted", "ObjectCounters", "ObjectCountersOfAnyKind", "ManaSpent", "WasBound", "TributeWasPaid", "Speed", "SpellsCastUsingThisTurn", "TagWasSpent", "WasAttacking", "WasToken"]
   Nothing -> False
 
 -- | A rule or change on the source, or on what it is attached to, while that is

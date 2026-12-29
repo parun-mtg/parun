@@ -6,7 +6,7 @@
 -- Covers Parun.Engine.FaceDown, Parun.Engine.Card.faceDownFace, the
 -- Effect.TurnFaceDown arm of Parun.Engine.Resolve, and the face-down arms
 -- threaded through Parun.Engine.Game.faceOf, Parun.Engine.Cast,
--- Parun.Engine.Cost.costsFor, Parun.Engine.Event.Move.changeZoneFaceDown and
+-- Parun.Engine.Cost.costsFor, Parun.Engine.Event.Move.changeZoneCasting and
 -- Parun.Engine.Stack -- rule 708 as far as morph reaches it, plus CR 708.3's
 -- other producer, the EntryRiders.faceDown rider Event.changeZoneEntering reads.
 --

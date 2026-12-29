@@ -9,8 +9,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.AttackTarget as AttackTarget
 
 -- | CR 508.1b's three announcements. Reached from card data only through
--- Parun.Codec.GameEvent's BecameAttacked arm; the combat record reaches it the
--- other way, through Parun.Codec.Combat (#126).
+-- Parun.Codec.GameEvent's BecameAttacked arm.
 codec :: Codec.Codec AttackTarget.AttackTarget
 codec =
   Arm.tagged

@@ -22,6 +22,8 @@ module Parun.Types.KeywordFamily where
 -- atoms partition: HasKeyword Flying is the only way to write CR 702.9's
 -- question, and HasKeywordFamily Toxic the only way to write CR 702.164's.
 --
+-- A family is owed at its keyword, whether or not a card names it yet.
+--
 -- PAYLOAD-FREE, which is the whole point. A family designator that carried a
 -- representative keyword -- HasKeywordFamily (Toxic 2) meaning "any toxic" --
 -- would make two structurally different values observably equal, which is the
@@ -64,18 +66,15 @@ data KeywordFamily
   | -- | CR 702.23a: rampage N.
     Rampage
   | -- | CR 702.24a: cumulative upkeep [cost]. The family a card writing "a
-    -- permanent with cumulative upkeep" names, as against cumulative upkeep {1};
-    -- no card in the pool asks yet, and it is owed at the keyword rather than at
-    -- the first asker.
+    -- permanent with cumulative upkeep" names, as against cumulative upkeep
+    -- {1}.
     CumulativeUpkeep
-  | -- | CR 702.27a: buyback [cost]. No card in the pool asks yet, and it is owed
-    -- at the keyword rather than at the first asker.
+  | -- | CR 702.27a: buyback [cost].
     Buyback
   | -- | CR 702.29a: cycling [cost], and CR 702.29e's typecycling.
     Cycling
   | -- | CR 702.30a: echo [cost]. The family a card writing "a permanent with
-    -- echo" names, as against echo {1}{G}; no card in the pool asks yet, and it
-    -- is owed at the keyword rather than at the first asker.
+    -- echo" names, as against echo {1}{G}.
     Echo
   | -- | CR 702.32a: fading N.
     Fading
@@ -84,8 +83,7 @@ data KeywordFamily
     Kicker
   | -- | CR 702.34a: flashback [cost].
     Flashback
-  | -- | CR 702.196a: beam me up [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.196a: beam me up [cost].
     BeamMeUp
   | -- | CR 702.37a: morph [cost]. CR 702.37e writes this family in the CR's own
     -- voice -- "a face-down permanent you control with A MORPH ABILITY" -- and
@@ -93,12 +91,10 @@ data KeywordFamily
     -- (#920).
     Morph
   | -- | CR 702.38a: amplify N. The family a card writing "a creature with
-    -- amplify" names, as against amplify 2; no card in the pool asks yet, and it
-    -- is owed at the keyword rather than at the first asker.
+    -- amplify" names, as against amplify 2.
     Amplify
   | -- | CR 702.41a: affinity for [text]. The family a card writing "a spell with
-    -- affinity" names, as against affinity for artifacts; no card in the pool
-    -- asks yet, and it is owed at the keyword rather than at the first asker.
+    -- affinity" names, as against affinity for artifacts.
     Affinity
   | -- | CR 702.42a: entwine [cost].
     Entwine
@@ -115,53 +111,44 @@ data KeywordFamily
   | -- | CR 702.48a: [quality] offering.
     Offering
   | -- | CR 702.49a: ninjutsu [cost], and CR 702.49d's commander ninjutsu, a
-    -- variant of it. Silver-Fur Master's "ninjutsu abilities you
-    -- activate cost {1} less to activate" is the card asking, through
-    -- Parun.Types.ActivationCriteria's @grantedBy@ rather than through a Filter;
-    -- it is not in the pool yet, and the family is owed at the keyword.
+    -- variant of it. Silver-Fur Master's "ninjutsu abilities you activate cost
+    -- {1} less to activate" is the card asking, through
+    -- Parun.Types.ActivationCriteria's @grantedBy@ rather than through a
+    -- Filter.
     Ninjutsu
   | -- | CR 702.52a: dredge N. The family "a card with dredge" would name, as
-    -- against dredge 3; no card in the pool asks yet, and it is owed at the
-    -- keyword rather than at the first asker.
+    -- against dredge 3.
     Dredge
   | -- | CR 702.54a: bloodthirst N, and CR 702.54b's bloodthirst X with it -- the
     -- family is what "a creature with bloodthirst" names, which is the shape a
     -- card would ask in.
     Bloodthirst
   | -- | CR 702.62a: suspend N--[cost]. The family a card would name "a card with
-    -- suspend" by, as against suspend 1--{R}; CR 701.56a's time travel asks that
-    -- question of the keyword itself (Parun.Engine.TimeTravel.suspendedCandidates),
-    -- so no card in the pool asks yet and it is owed at the keyword rather than at
-    -- the first asker.
+    -- suspend" by, as against suspend 1--{R}; CR 701.56a's time travel asks
+    -- that question of the keyword itself
+    -- (Parun.Engine.TimeTravel.suspendedCandidates).
     Suspend
   | -- | CR 702.63a: vanishing N.
     Vanishing
-  | -- | CR 702.58a: graft N. No card in the pool asks yet, and it is owed at the
-    -- keyword rather than at the first asker.
+  | -- | CR 702.58a: graft N.
     Graft
-  | -- | CR 702.64a: absorb N. No card in the pool asks yet, and it is owed at
-    -- the keyword rather than at the first asker.
+  | -- | CR 702.64a: absorb N.
     Absorb
-  | -- | CR 702.65a: aura swap [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.65a: aura swap [cost].
     AuraSwap
-  | -- | CR 702.67a: fortify [cost]. Equip's family one rule over; no card in the
-    -- pool asks yet, and it is owed at the keyword rather than at the first
-    -- asker.
+  | -- | CR 702.67a: fortify [cost]. Equip's family one rule over.
     Fortify
   | -- | CR 702.68a: frenzy N.
     Frenzy
   | -- | CR 702.70a: poisonous N.
     Poisonous
   | -- | CR 702.72a: champion an [object]. The family a card writing "a creature
-    -- with champion" names, as against champion a Merfolk; no card in the pool
-    -- asks yet, and it is owed at the keyword rather than at the first asker.
+    -- with champion" names, as against champion a Merfolk.
     Champion
   | -- | CR 702.74a: evoke [cost]; the family Quantity.CastUsing names.
     Evoke
   | -- | CR 702.75a: hideaway N. The family a card writing "a permanent with
-    -- hideaway" names, as against hideaway 4; no card in the pool asks yet, and
-    -- it is owed at the keyword rather than at the first asker.
+    -- hideaway" names, as against hideaway 4.
     Hideaway
   | -- | CR 702.76a: prowl [cost]; the family Quantity.CastUsing names for Morsel
     -- Theft's "if this spell's prowl cost was paid".
@@ -180,12 +167,10 @@ data KeywordFamily
   | -- | CR 702.86a: annihilator N.
     Annihilator
   | -- | CR 702.87a: level up [cost]. The family a card writing "a creature with
-    -- level up" names, as against level up {W}; no card in the pool asks yet, and
-    -- it is owed at the keyword rather than at the first asker.
+    -- level up" names, as against level up {W}.
     LevelUp
   | -- | CR 702.104a: tribute N. The family "a creature with tribute" names, as
-    -- against tribute 3; no card in the pool asks yet, and it is owed at the
-    -- keyword rather than at the first asker.
+    -- against tribute 3.
     Tribute
   | -- | CR 702.107a: outlast [cost].
     Outlast
@@ -214,33 +199,28 @@ data KeywordFamily
   | -- | CR 702.135a: afterlife N.
     Afterlife
   | -- | CR 702.138a: escape--[cost]. The family a card writing "a creature card
-    -- with escape" would name, as against escape--{4}{G}; no card in the pool
-    -- asks yet, and it is owed at the keyword rather than at the first asker.
+    -- with escape" would name, as against escape--{4}{G}.
     Escape
   | -- | CR 702.94a: miracle [cost].
     Miracle
   | -- | CR 702.162a: more than meets the eye [cost]. The family a card writing
     -- "a card with more than meets the eye" would name, as against more than
-    -- meets the eye {1}{W}; no card in the pool asks yet, and it is owed at the
-    -- keyword rather than at the first asker.
+    -- meets the eye {1}{W}.
     MoreThanMeetsTheEye
   | -- | CR 702.164a: toxic N. The family Flensing Raptor's "another target
     -- creature you control with toxic" names.
     Toxic
   | -- | CR 702.165a: backup N. The family a card writing "a creature with
-    -- backup" would name, as against backup 1; no card in the pool asks yet, and
-    -- it is owed at the keyword rather than at the first asker.
+    -- backup" would name, as against backup 1.
     Backup
   | -- | CR 702.168a: disguise [cost]. CR 702.168d writes this family in the CR's
-    -- own voice -- "a face-down permanent you control with A DISGUISE ABILITY" --
-    -- and CR 701.58d names it again; no card in the pool asks yet, and it is owed
-    -- at the keyword rather than at the first asker.
+    -- own voice -- "a face-down permanent you control with A DISGUISE ABILITY"
+    -- -- and CR 701.58d names it again.
     Disguise
   | -- | CR 702.152a: blitz [cost]; the family Quantity.CastUsing names.
     Blitz
-  | -- | CR 702.117a: surge [cost]. The family a card writing "a card with
-    -- surge" would name; no card in the pool asks yet, and it is owed at the
-    -- keyword rather than at the first asker.
+  | -- | CR 702.117a: surge [cost]. The family a card writing "a card with surge"
+    -- would name.
     Surge
   | -- | CR 702.137a: spectacle [cost]; the family Quantity.CastUsing names.
     Spectacle
@@ -249,62 +229,46 @@ data KeywordFamily
   | -- | CR 702.170a: plot [cost].
     Plot
   | -- | CR 702.171a: saddle N. The family a card writing "a creature with
-    -- saddle" names, as against saddle 2; no card in the pool asks yet, and it
-    -- is owed at the keyword rather than at the first asker.
+    -- saddle" names, as against saddle 2.
     Saddle
   | -- | CR 702.143a: foretell [cost].
     Foretell
   | -- | CR 702.139a: companion--[condition]. The family a card writing "a card
-    -- with companion" would name, as against Zirda's own condition; no card in
-    -- the pool asks yet, and it is owed at the keyword rather than at the first
-    -- asker.
+    -- with companion" would name, as against Zirda's own condition.
     Companion
-  | -- | CR 702.103a: bestow [cost]. No card in the pool asks yet, and it is owed
-    -- at the keyword rather than at the first asker.
+  | -- | CR 702.103a: bestow [cost].
     Bestow
   | -- | CR 702.160a: prototype [cost] -- [power]\/[toughness]. The family a card
     -- writing "a card with prototype" would name, as against one prototype
-    -- card's own inset frame; no card in the pool asks yet, and it is owed at
-    -- the keyword rather than at the first asker.
+    -- card's own inset frame.
     Prototype
   | -- | CR 702.140a: mutate [cost]. Otrimi, the Ever-Playful's "creature card
     -- with mutate" asks.
     Mutate
-  | -- | CR 702.157a: squad [cost]. No card in the pool asks yet, and it is owed
-    -- at the keyword rather than at the first asker.
+  | -- | CR 702.157a: squad [cost].
     Squad
-  | -- | CR 702.175a: offspring [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.175a: offspring [cost].
     Offspring
   | -- | CR 702.174a: gift a [something]. The family a card writing "a spell with
-    -- gift" would name, as against one card's own [something]; no card in the
-    -- pool asks yet, and it is owed at the keyword rather than at the first
-    -- asker.
+    -- gift" would name, as against one card's own [something].
     Gift
-  | -- | CR 702.56a: replicate [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.56a: replicate [cost].
     Replicate
-  | -- | CR 702.59a: recover [cost]. No card in the pool asks yet, and it is owed
-    -- at the keyword rather than at the first asker.
+  | -- | CR 702.59a: recover [cost].
     Recover
-  | -- | CR 702.60a: ripple N. No card in the pool asks yet, and it is owed at
-    -- the keyword rather than at the first asker.
+  | -- | CR 702.60a: ripple N.
     Ripple
-  | -- | CR 702.153a: casualty N. No card in the pool asks yet, and it is owed at
-    -- the keyword rather than at the first asker.
+  | -- | CR 702.153a: casualty N.
     Casualty
   | -- | CR 702.187b / 702.187c: mayhem, with a cost or without; the family
     -- Quantity.CastUsing names for Sandman's Quicksand's "if this spell's
     -- mayhem cost was paid".
     Mayhem
-  | -- | CR 702.35a: madness [cost]. No card in the pool asks yet, and it is owed
-    -- at the keyword rather than at the first asker.
+  | -- | CR 702.35a: madness [cost].
     Madness
-  | -- | CR 702.97a: scavenge [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.97a: scavenge [cost].
     Scavenge
-  | -- | CR 702.141a: encore [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.141a: encore [cost].
     Encore
   | -- | CR 702.148a: cleave [cost]; the family Quantity.CastUsing names for Path
     -- of Peril.
@@ -322,41 +286,32 @@ data KeywordFamily
     -- abilities" names on its graveyard permission, and Quantity.CastUsing names
     -- for Leonardo, Leader in Blue's "if his sneak cost was paid".
     Sneak
-  | -- | CR 702.181a: mobilize N. No card in the pool asks yet, and it is owed at
-    -- the keyword rather than at the first asker.
+  | -- | CR 702.181a: mobilize N.
     Mobilize
-  | -- | CR 702.189a: firebending N. No card in the pool asks yet, and it is owed
-    -- at the keyword rather than at the first asker.
+  | -- | CR 702.189a: firebending N.
     Firebending
   | -- | CR 702.119a: emerge [cost], Adipose Offspring's "emerge cost was paid".
     Emerge
-  | -- | CR 702.53a: transmute [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.53a: transmute [cost].
     Transmute
-  | -- | CR 702.71a: transfigure [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.71a: transfigure [cost].
     Transfigure
   | -- | CR 702.185a: warp [cost] (Blade of the Swarm's "exiled card with warp").
     Warp
-  | -- | CR 702.146a: disturb [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.146a: disturb [cost].
     Disturb
-  | -- | CR 702.180a: harmonize [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.180a: harmonize [cost].
     Harmonize
   | -- | CR 702.176a: impending N--[cost]; the family Quantity.CastUsing names
     -- for rule 702.176a's "this permanent's impending cost was paid".
     Impending
-  | -- | CR 702.151a: reconfigure [cost]. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 702.151a: reconfigure [cost].
     Reconfigure
-  | -- | CR 702.167a: craft with [materials] [cost]. No card in the pool asks yet,
-    -- and it is owed at the keyword rather than at the first asker.
+  | -- | CR 702.167a: craft with [materials] [cost].
     Craft
   | -- | CR 717.2: a class level bar, whatever its level; CR 717.2c's "to gain a
     -- Class level".
     ClassLevel
-  | -- | CR 701.43d: exert, gated or not. No card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+  | -- | CR 701.43d: exert, gated or not.
     Exert
   deriving (Bounded, Enum, Eq, Ord, Show)

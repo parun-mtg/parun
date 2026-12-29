@@ -29,7 +29,6 @@
                         "type": "InSlot",
                         "value": "target"
                       },
-                      "slot": "returned",
                       "zone": "Hand"
                     }
                   }
@@ -51,8 +50,8 @@
                           "value": "Zombie"
                         },
                         "scope": {
-                          "type": "OverBoundBeforeMove",
-                          "value": "returned"
+                          "type": "OverBound",
+                          "value": "target"
                         }
                       }
                     },

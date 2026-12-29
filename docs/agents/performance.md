@@ -5,7 +5,9 @@ the incidents behind them are in git history.
 
 - Find performance work with `--profiling-detail=late` (`-fprof-late`), in its
   own `--builddir`, and a GHC with profiling libraries, which the flake's lack:
-  nixpkgs' `haskell.compiler.native-bignum.ghc9141`, passed by `-w`.
+  nixpkgs' `haskell.compiler.native-bignum.ghc9141`, passed by `-w`, or the
+  bindist from `downloads.haskell.org`, which also wants a `libgmp.so` on
+  `LIBRARY_PATH`. `--disable-library-vanilla` halves that build.
   `toplevel-functions` blocks inlining and inflates small hot
   functions, and even `late` overstates some. Time a fix on an optimized,
   unprofiled build. A fix that is neutral there still ships: clearing a

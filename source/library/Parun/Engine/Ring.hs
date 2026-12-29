@@ -256,8 +256,9 @@ theRingEmblem temptations =
 -- creature another does not would be a Ring-bearer that is legendary but
 -- blockable, or that attacks without looting.
 --
--- No creature-ness conjunct, for the reason isRingBearerOf below gives at length:
--- CR 701.54e's "a creature" is the antecedent of the phrase, not a fourth
+-- No creature-ness conjunct: CR 701.54a ends the designation only when another
+-- creature takes it or another player gains control, and CR 701.54e's "a
+-- creature" is the antecedent of the phrase, not a fourth
 -- condition, and none of rule 701.54c's own sentences adds one either. A
 -- Ring-bearer turned into a land by Song of the Dryads is a legendary land.
 yourRingBearer :: Filter.Filter Keyword.Keyword
@@ -662,9 +663,8 @@ tempt pid = do
 -- every settle, so a control change undone by a later instruction still ends the
 -- designation. Calming Verse's scenario
 -- cr-701-54a-calming-verse-ends-a-ring-bearer-bob-controls-between-its-instructions
--- proves it. Inside one action both readers -- theRingIsLegendary above, and
--- isRingBearerOf below -- ask CR 701.54e's "under your control" alongside the
--- designation, so a mark not yet lifted answers False. Parun.RingSpec pins that
+-- proves it. Inside one action theRingIsLegendary above asks CR 701.54e's "under
+-- your control" alongside the designation, so a mark not yet lifted answers False. Parun.RingSpec pins that
 -- window open with a stored control effect nothing has observed.
 --
 -- ONLY EVER CLEARS. That is the rule, not a conservatism: 701.54a ENDS the
@@ -695,30 +695,3 @@ endOnControlChange = do
   Monad.unless (Foldable.null lapsed) $
     State.put gs {GameState.objects = Foldable.foldr (Map.adjust (\o -> o {Object.ringBearerFor = Nothing}) . fst) (GameState.objects gs) lapsed}
   pure (not (Foldable.null lapsed))
-
--- | CR 701.54e: is this permanent that player's Ring-bearer? True for one on the
--- battlefield under their control carrying the designation, which is the rule's
--- three conjuncts and no more.
---
--- No creature-ness test, deliberately. CR 701.54e's subject is "a creature", but
--- that is the ANTECEDENT -- "some abilities check to see if a creature 'is your
--- Ring-bearer'" -- and the condition it then states is exactly these three. The
--- designation itself outlives creature-ness, since CR 701.54a ends it only when
--- another creature takes it or another player gains control; a Ring-bearer turned
--- into a land by Song of the Dryads is still designated. The caller supplies the
--- creature restriction its own printed sentence carries.
---
--- The IMPERATIVE spelling of the same three conjuncts `yourRingBearer` above
--- spells as a Filter, for a caller with no Filter and no projection fold in hand.
--- The two must not drift: this one reads Projection.controllerOf where the Filter's
--- HeldBy Controller reads the partial projection's controller, which is CR 613.1b's
--- layer 2 either way.
---
--- Still read by no RULE -- what reads CR 701.54e in anger is the emblem's own
--- text, and every ability of it that parun mints reaches the designation through
--- `yourRingBearer` instead. Parun.RingSpec proves the designation through it.
-isRingBearerOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-isRingBearerOf pid oid gs =
-  Set.member oid (GameState.battlefield gs)
-    && Projection.controllerOf oid gs == Just pid
-    && fmap Object.ringBearerFor (Game.lookupObject oid gs) == Just (Just pid)

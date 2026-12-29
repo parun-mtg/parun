@@ -6080,7 +6080,7 @@ canPayToll pid oid cost gs =
 -- `canPay` with a slot map its components' criteria read, which is CR 118.12's
 -- resolution-time payment: the resolving object's slots, so Calim, Djinn
 -- Emperor's "two OTHER cards named Calim" can exclude the card its own discard
--- cost moved (Binding.discardedCard). `payReading` is the payment it measures,
+-- cost moved (Binding.discardedCard). `payReadingThen` is the payment it measures,
 -- which takes out what `subject` can't pay as this does.
 canPayReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPayReading slots subject pid oid stated gs =
@@ -6147,7 +6147,9 @@ afterDraws board slots pid oid paysMana components gs =
   let discardsAnyCards component = case component of
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _ sharing axes) -> not (Filter.statesAQuality criterion) && Maybe.isNothing sharing && Set.null axes
         _ -> False
-   in if paysMana && Foldable.any discardsAnyCards components && Mana.mayDrawMidPayment gs && not (componentsPayableGiven board slots pid oid components gs)
+   in -- mayDrawMidPayment last: it projects the board, and what is payable
+      -- already needs no draw.
+      if paysMana && Foldable.any discardsAnyCards components && not (componentsPayableGiven board slots pid oid components gs) && Mana.mayDrawMidPayment gs
         then filter (not . discardsAnyCards) components
         else components
 
@@ -6201,10 +6203,10 @@ regathering capacity measure = case measure of
 -- The same capacity given the player effects the CALLER has already gathered.
 -- `manaActivationAdjustments` is a walk of everything in play asking each what
 -- player abilities it prints, and it does not depend on which route is being
--- measured -- so a caller that asks per ROUTE of per PERMANENT took an identical
--- one every time, which is one more per-permanent O(N) walk inside
--- Action.legalActions' own loop; see #1073, which an allocation guard caught.
--- Not implemented: nothing asserts it stays hoisted (gap #578).
+-- measured -- so a caller that asks per ROUTE of per PERMANENT took an
+-- identical one every time, which is one more per-permanent O(N) walk inside
+-- Action.legalActions' own loop; see #1073. No test asserts it stays hoisted,
+-- by choice; see #578.
 --
 -- PARTIALLY APPLIED, which is the whole of the hoist: one closure carrying one
 -- thunk, so every route the sweep under it measures shares the one walk.
@@ -8772,7 +8774,7 @@ announceSubstitutions substituting pid oid cost = do
   announceSubstitutionsReading slots substituting pid oid cost
 
 -- `announceSubstitutions` with the slot map its component criteria read handed
--- in (`payReading`).
+-- in (`payReadingThen`).
 announceSubstitutionsReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ([CostComponent.CostComponent Keyword.Type.Keyword] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])
 announceSubstitutionsReading slots substituting pid oid cost = case Cost.mana cost of
   -- CR 118.6: an unpayable cost states no symbol to substitute for.
@@ -8968,11 +8970,8 @@ actionPayableAt subject x pid oid cost = canPay (announcingFor cost subject) pid
 -- CR 701.67a's taps are offered against the same `slots`: The Unagi of Kyoshi
 -- Island's ward and Waterbending Lesson's unless cost are waterbend costs paid
 -- here (Parun.CostSpec's groups of those names).
-payReading :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game Payment.Payment
-payReading slots perform began moment subject spending pid oid cost = ($ []) =<< payReadingThen slots perform began moment subject spending pid oid cost
-
--- `payReading` split at its mana window (`paySubstitutingReadingThen`), the
--- rest handed what other players did in between.
+--
+-- Split at its mana window (`paySubstitutingReadingThen`), the rest handed what other players did in between.
 payReadingThen :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game ([ManaWindow.ManaWindow] -> Game.Type.Game Payment.Payment)
 payReadingThen slots perform began moment subject spending pid oid cost = fmap (fmap (fmap (\(payment, _, spent) -> case payment of Payment.Paid bound -> Payment.Paid (Binding.setPaidMana (Mana.Type.MkMana (foldMap ManaPayment.units spent)) bound); Payment.Unpaid -> Payment.Unpaid))) (paySubstitutingReadingThen (const False) slots perform began [] moment subject Nothing spending pid oid (announceSubstitutionsReading slots statedSubstitutions pid oid) (substitutesOfferedReading slots statedSubstitutions pid oid cost) Set.empty [] cost)
 
@@ -9021,7 +9020,7 @@ paySubstituting refuses perform began earlier moment subject announced spending 
   paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows picked lent cost
 
 -- `paySubstituting` with the slot map its component criteria read handed in
--- rather than read off `announced` (`payReading`).
+-- rather than read off `announced` (`payReadingThen`).
 paySubstitutingReading :: (GameState.GameState -> Bool) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> [ManaWindow.ManaWindow] -> PaymentMoment.PaymentMoment -> PaymentSubject.PaymentSubject -> Maybe ObjectId.ObjectId -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword, [(Keyword.Substitute, Natural.Type.Natural)])) -> (GameState.GameState -> Bool) -> Set.Set ObjectId.ObjectId -> [Bool] -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Map.Map SlotName.SlotName Binding.Type.Binding, Maybe ManaPayment.ManaPayment)
 paySubstitutingReading refuses slots perform began earlier moment subject announced spending pid oid substituting follows picked lent cost = ($ []) =<< paySubstitutingReadingThen refuses slots perform began earlier moment subject announced spending pid oid substituting follows picked lent cost
 
@@ -9415,7 +9414,7 @@ shownCard = Event.shownCard . LoggedEvent.event
 -- FILTERED, NOT TRUSTED: Game.permute keeps the printed order for an answer that
 -- is not a permutation of the offered indices.
 --
--- What is ordered is the cost's INSTRUCTIONS (`instructionsOf`): the parts of one
+-- What is ordered is the cost's INSTRUCTIONS (`instructionsBy`): the parts of one
 -- are paid together, so no order among them exists.
 payComponents :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Game.Type.Game Payment.Payment
 payComponents perform moment paidFor slots pid oid = fmap fst . payParts perform moment paidFor slots pid . partsOf oid []
@@ -9480,11 +9479,8 @@ lifeForSymbolsPart :: PlayerId.PlayerId -> ObjectId.ObjectId -> PaymentSubject.P
 lifeForSymbolsPart pid oid subject life = Monad.guard (life > 0) *> [MkPart {costOf = oid, stillAllowed = not . Set.null . lifeForSymbols pid subject, isLent = False, instruction = CostComponent.PayLife (CostAmount.Fixed life) :| []}]
 
 -- A cost's components as the instructions printed: those a
--- CostComponent.OneInstruction groups are one, any other is its own.
-instructionsOf :: [CostComponent.CostComponent keyword] -> [NonEmpty.NonEmpty (CostComponent.CostComponent keyword)]
-instructionsOf = instructionsBy id
-
--- `instructionsOf` over things that each carry a component.
+-- CostComponent.OneInstruction groups are one, any other is its own. Over things
+-- that each carry a component.
 instructionsBy :: (a -> CostComponent.CostComponent keyword) -> [a] -> [NonEmpty.NonEmpty a]
 instructionsBy componentOf things = case things of
   [] -> []

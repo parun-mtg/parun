@@ -133,43 +133,31 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "CreateCopy",
                         "value": {
-                          "body": [
-                            {
-                              "type": "CreateCopy",
+                          "original": {
+                            "type": "OfObject",
+                            "value": {
+                              "type": "EachMatching",
                               "value": {
-                                "original": {
-                                  "type": "OfObject",
-                                  "value": {
-                                    "type": "InSlot",
-                                    "value": "artifact"
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Artifact"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
                                   }
-                                },
-                                "slot": "token"
+                                ]
                               }
                             }
-                          ],
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Artifact"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
                           },
-                          "slot": "artifact"
+                          "slot": "token"
                         }
                       },
                       {

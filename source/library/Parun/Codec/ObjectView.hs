@@ -39,8 +39,7 @@ import qualified Parun.Types.ObjectView as ObjectView
 -- component as null; `beneathCopy` is omitted for anything but a permanent a
 -- copy effect changed; `printedPowerToughness` for anything but a noncreature
 -- permanent printing both; it, `printed`, `modes`, `links`, `affectedBy`,
--- `awaiting`, `exiledBeforeGame` and each chosen field are omitted when empty,
--- Parun.Codec.Object's keys and shapes otherwise.
+-- `awaiting`, `exiledBeforeGame` and each chosen field are omitted when empty.
 codec :: Codec.Codec ObjectView.ObjectView
 codec =
   Fields.object $

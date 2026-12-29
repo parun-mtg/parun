@@ -2,7 +2,7 @@
 # Turns a release's build artifacts (.github/workflows/build.yml), downloaded
 # into ARTIFACTS one directory each, into its assets in OUT: an archive per
 # platform holding the binary and the data directory it reads (`--data`, by
-# default `data` in the working directory), the sdist, the Wasm build with the web client, the
+# default `data` in the working directory), the sdist, the web client, the
 # Manabrew engine as an npm package, and the schemas. All JSON but the sdist's,
 # which is the source as written, is minified. GitHub publishes each asset's digest, so no checksum file.
 #   script/package-release.sh VERSION ARTIFACTS OUT
@@ -33,7 +33,7 @@ for dir in "$work/parun-$version"-*/; do
   if test "$platform" = wasm; then
     asset=parun-$version-wasm
     mkdir "$work/stage/$asset"
-    cp -R "$dir/artifact/web" "$dir/artifact/parun.wasm" "$work/stage/$asset/"
+    cp -R "$dir/artifact/web" "$work/stage/$asset/"
     tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
     # npm reads a package from the archive's one directory, and installs it by
     # the asset's URL.

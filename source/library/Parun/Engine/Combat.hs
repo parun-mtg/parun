@@ -690,77 +690,6 @@ withinLimit limit size = case limit of
   Nothing -> True
   Just n -> toInteger size <= toInteger n
 
--- CR 508.1d's two halves, computed together because neither is usable alone: the
--- requirement instances in force, and a declaration obeying the maximum number of
--- them that could be obeyed without disobeying any restriction. blockCeiling
--- answers CR 509.1c's twin question, but not the same way: the argument below
--- turns on the attacking restrictions all being set-shaped, and CR 509.1b's are
--- not, so that side is a bounded search rather than a flow.
---
--- A DECLARATION here is CR 508.1a's set and CR 508.1b's announcement together --
--- Map ObjectId AttackTarget, the shape Combat.attackers itself takes -- because
--- CR 508.1d's requirements name both axes: Alluring Siren's "attacks you if able"
--- is obeyed by attacking that player and not by attacking their planeswalker.
--- Nothing else in the maximization changed with that widening; a requirement that
--- names no object mints a pair per target and is obeyed by any announcement.
---
--- ONE SEARCH, and it is a FLOW. Every declaration CR 508.1a and CR 508.1b let
--- the active player write down used to be enumerated here -- O((1 + targets) ^
--- candidates), which no board past a couple of dozen creatures finished; see
--- #714. It is a maximum-weight assignment instead (heaviestBySize, successive
--- shortest paths), polynomial in candidates and targets, and it answers exactly
--- the same question, because TWO properties hold of parun's attacking rules
--- together:
---
---   1. attackDeclarationAllowed reads the declaration as a family of cardinality
---      caps plus one exception at size one (aloneAllows): CR 802.3a's
---      whole-declaration bounds over its per-seat ones, a whole bound counting
---      the announcements at the seats its gate fails (every seat when ungated,
---      CR 508.5a) and each scoped one's the announcements naming what it counts
---      the attackers of (CombatRestriction.attacked). Those
---      caps become a flow network's capacities once a count per class of
---      announcements is fixed, and heaviestBySize ranges over the counts the
---      whole bounds allow. It never asks
---      WHICH creatures beyond the size-one exception -- only how many, and at
---      which seat. What a restriction like Okk's or Errantry's demands is the one
---      exception, and is pinned rather than flowed (`accompany` below).
---   2. attackRequirementsMet's PAIR half is a sum of non-negative weights over
---      independent (creature, target) pairs: Requirement.pairs is keyed by the
---      pair, so no pair requirement spans two creatures. Its GROUP half is not,
---      and is answered by pinning a witness announcement per group and running
---      the search once per system of witnesses (`pinnings` below) -- exact, at a
---      factor per DISTINCT group in force.
---
--- What restricts which target ONE creature may be announced against -- an attack
--- cost (CR 508.1d) or CR 508.1c's aimed-at restriction -- is a fact about that
--- creature and that target alone, so it removes an arc (`announceable`) rather
--- than adding a constraint. A seat-scoped bound (CR 802.3a, Crawlspace) couples
--- two creatures' announcements, which is why each creature's announcement is
--- chosen by the search and not ahead of it: with three creatures required to
--- attack, bob's Crawlspace and carol also defending, two attack bob and the third
--- is re-aimed at carol.
---
--- Either failing silently invalidates this: a restriction naming WHICH
--- creatures may attack together, a pair requirement keyed by something other
--- than a pair, an arity that is neither one-per-subject nor one-over-all, a
--- bound scoped to anything but one announcement or a set of announcements, or
--- an attack cost read off the
--- whole declaration. attackDeclarationAllowed and AttackRequirement.instances
--- both carry a comment saying so, because -Werror cannot.
---
--- The search ranges over the announcements that can be made FREELY, which is CR
--- 508.1d's cost clause: a player is never required to pay to attack. A
--- declaration that does pay is judged against a wider search (`paid`, at
--- attackCeilingGiven). The clause is
--- applied per (creature, target) PAIR rather than per creature, which is what CR
--- 508.1b's announcement makes of it -- a Ghostly Prison taxes attacking its
--- controller and not attacking a planeswalker they control, so a requirement to
--- attack the PLAYER is excused while a requirement to attack the planeswalker
--- stands.
-attackCeiling :: [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
-attackCeiling candidates gs =
-  attackCeilingGiven (CombatRestriction.attackLimit gs) (aloneAnnouncements candidates gs) (barredAnnouncements candidates gs) candidates gs Map.empty
-
 -- CR 508.1c through CR 802.3a: every ANNOUNCEMENT no legal declaration may
 -- contain -- each (creature, attack target) pair some restriction in force
 -- forbids. Hoisted beside the bound and the attacks-alone set, and built from the
@@ -876,7 +805,75 @@ barredAnnouncements candidates gs =
             pure (oid, target)
         )
 
--- attackCeiling against the restrictions the caller already gathered: each caller
+-- CR 508.1d's two halves, computed together because neither is usable alone: the
+-- requirement instances in force, and a declaration obeying the maximum number of
+-- them that could be obeyed without disobeying any restriction. blockCeiling
+-- answers CR 509.1c's twin question, but not the same way: the argument below
+-- turns on the attacking restrictions all being set-shaped, and CR 509.1b's are
+-- not, so that side is a bounded search rather than a flow.
+--
+-- A DECLARATION here is CR 508.1a's set and CR 508.1b's announcement together --
+-- Map ObjectId AttackTarget, the shape Combat.attackers itself takes -- because
+-- CR 508.1d's requirements name both axes: Alluring Siren's "attacks you if able"
+-- is obeyed by attacking that player and not by attacking their planeswalker.
+-- Nothing else in the maximization changed with that widening; a requirement that
+-- names no object mints a pair per target and is obeyed by any announcement.
+--
+-- ONE SEARCH, and it is a FLOW. Every declaration CR 508.1a and CR 508.1b let
+-- the active player write down used to be enumerated here -- O((1 + targets) ^
+-- candidates), which no board past a couple of dozen creatures finished; see
+-- #714. It is a maximum-weight assignment instead (heaviestBySize, successive
+-- shortest paths), polynomial in candidates and targets, and it answers exactly
+-- the same question, because TWO properties hold of parun's attacking rules
+-- together:
+--
+--   1. attackDeclarationAllowed reads the declaration as a family of cardinality
+--      caps plus one exception at size one (aloneAllows): CR 802.3a's
+--      whole-declaration bounds over its per-seat ones, a whole bound counting
+--      the announcements at the seats its gate fails (every seat when ungated,
+--      CR 508.5a) and each scoped one's the announcements naming what it counts
+--      the attackers of (CombatRestriction.attacked). Those
+--      caps become a flow network's capacities once a count per class of
+--      announcements is fixed, and heaviestBySize ranges over the counts the
+--      whole bounds allow. It never asks
+--      WHICH creatures beyond the size-one exception -- only how many, and at
+--      which seat. What a restriction like Okk's or Errantry's demands is the one
+--      exception, and is pinned rather than flowed (`accompany` below).
+--   2. attackRequirementsMet's PAIR half is a sum of non-negative weights over
+--      independent (creature, target) pairs: Requirement.pairs is keyed by the
+--      pair, so no pair requirement spans two creatures. Its GROUP half is not,
+--      and is answered by pinning a witness announcement per group and running
+--      the search once per system of witnesses (`pinnings` below) -- exact, at a
+--      factor per DISTINCT group in force.
+--
+-- What restricts which target ONE creature may be announced against -- an attack
+-- cost (CR 508.1d) or CR 508.1c's aimed-at restriction -- is a fact about that
+-- creature and that target alone, so it removes an arc (`announceable`) rather
+-- than adding a constraint. A seat-scoped bound (CR 802.3a, Crawlspace) couples
+-- two creatures' announcements, which is why each creature's announcement is
+-- chosen by the search and not ahead of it: with three creatures required to
+-- attack, bob's Crawlspace and carol also defending, two attack bob and the third
+-- is re-aimed at carol.
+--
+-- Either failing silently invalidates this: a restriction naming WHICH
+-- creatures may attack together, a pair requirement keyed by something other
+-- than a pair, an arity that is neither one-per-subject nor one-over-all, a
+-- bound scoped to anything but one announcement or a set of announcements, or
+-- an attack cost read off the
+-- whole declaration. attackDeclarationAllowed and AttackRequirement.instances
+-- both carry a comment saying so, because -Werror cannot.
+--
+-- The search ranges over the announcements that can be made FREELY, which is CR
+-- 508.1d's cost clause: a player is never required to pay to attack. A
+-- declaration that does pay is judged against a wider search (`paid`, at
+-- attackCeilingGiven). The clause is
+-- applied per (creature, target) PAIR rather than per creature, which is what CR
+-- 508.1b's announcement makes of it -- a Ghostly Prison taxes attacking its
+-- controller and not attacking a planeswalker they control, so a requirement to
+-- attack the PLAYER is excused while a requirement to attack the planeswalker
+-- stands.
+--
+-- Asked against the restrictions the caller already gathered: each caller
 -- also asks attackDeclarationAllowed of the player's own declaration, and the two
 -- must be judging the same board.
 --

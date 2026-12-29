@@ -55,10 +55,7 @@ codec cardCodec abilityCodec =
       -- only for a keyword rule 702 does NOT state an ability for -- CR 702.177a's
       -- exhaust, which adds rules to the ability printed after it -- and
       -- Parun.CardSpec's "CR 702 no card claims a keyword minted an ability it
-      -- printed" is the lint that keeps the minters' side theirs. It is also on the
-      -- wire because Parun.Codec.GameState reaches this codec through
-      -- Parun.Codec.Object: an ability already on the stack carries its stamp, and a
-      -- state that round-tripped without the key would come back a printed ability.
+      -- printed" is the lint that keeps the minters' side theirs.
       <*> Fields.defaulted "keyword" Nothing (Common.maybe Keyword.codec) ActivatedAbility.keyword
       -- CR 113.6g: emitted only for an ability that says it can't be copied.
       <*> Fields.defaulted "copyability" Copyability.Type.Copyable Copyability.codec ActivatedAbility.copyability

@@ -53,8 +53,17 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "HasSupertype",
-                          "value": "Snow"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            },
+                            {
+                              "type": "HasSupertype",
+                              "value": "Snow"
+                            }
+                          ]
                         },
                         "scope": {
                           "type": "OverBound",

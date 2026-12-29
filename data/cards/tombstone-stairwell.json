@@ -144,24 +144,14 @@
                                 "type": "Members"
                               },
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HeldByRecipient",
-                                    "value": "Owner"
-                                  }
-                                ]
+                                "type": "HasCardType",
+                                "value": "Creature"
                               },
                               "scope": {
                                 "type": "InZone",
                                 "value": {
                                   "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
+                                    "type": "Candidate"
                                   },
                                   "zone": "Graveyard"
                                 }

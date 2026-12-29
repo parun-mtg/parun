@@ -361,8 +361,7 @@ nonEmpty c =
 -- held; the object spelling can and does not. Take this one where the count is
 -- small and comes from PRINTED TEXT that literally repeats the word
 -- (Parun.Types.Face.keywords, whose card says "Cascade, cascade, cascade,
--- cascade"), and 'multiset' where a count is arithmetic and can fall to zero
--- (#126).
+-- cascade"), and 'multiset' where a count is arithmetic and can fall to zero.
 --
 -- A zero entry ENCODES TO NOTHING rather than failing, since encoding is total;
 -- decoding never produces one, so the round trip holds for every value that
@@ -416,7 +415,7 @@ keyValue ck cv =
 -- and recounting on decode made a ZERO count unsayable -- which is a state the
 -- engine really produces, since Parun.Engine.Damage takes loyalty and defense
 -- counters off with Map.insert and a saturating subtraction rather than pruning
--- the entry (#126).
+-- the entry.
 --
 -- A REPEATED key is rejected rather than summed, which is 'set''s and
 -- 'keyedList''s reason: the wire form has exactly one way to say each map, so

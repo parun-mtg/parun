@@ -76,7 +76,11 @@
                             }
                           ]
                         }
-                      },
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "DealDamage",
                         "value": {

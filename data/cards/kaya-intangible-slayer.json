@@ -129,6 +129,20 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "zone": "Exile"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
@@ -140,30 +154,15 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "target"
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasSubtype",
-                                    "value": "Aura"
-                                  }
-                                }
-                              ]
+                              "type": "Not",
+                              "value": {
+                                "type": "HasSubtype",
+                                "value": "Aura"
+                              }
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "target"
                             }
                           }
                         },
@@ -174,16 +173,6 @@
                       }
                     },
                     "effects": [
-                      {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          },
-                          "zone": "Exile"
-                        }
-                      },
                       {
                         "type": "CreateCopy",
                         "value": {
@@ -214,12 +203,6 @@
                               }
                             },
                             {
-                              "type": "AddSubtypes",
-                              "value": [
-                                "Spirit"
-                              ]
-                            },
-                            {
                               "type": "CardTypes",
                               "value": {
                                 "cardTypes": [
@@ -227,6 +210,12 @@
                                 ],
                                 "mode": "InAddition"
                               }
+                            },
+                            {
+                              "type": "AddSubtypes",
+                              "value": [
+                                "Spirit"
+                              ]
                             },
                             {
                               "type": "GainKeywords",
@@ -244,61 +233,6 @@
                               "value": "target"
                             }
                           }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "target"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Aura"
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
-                            }
-                          }
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
-                    "effects": [
-                      {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
-                          },
-                          "zone": "Exile"
                         }
                       }
                     ]

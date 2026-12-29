@@ -52,7 +52,6 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActiveAttackProhibition as ActiveAttackProhibition
 import qualified Parun.Types.ActiveBlockRequirement as ActiveBlockRequirement
 import qualified Parun.Types.ActiveCopy as ActiveCopy
-import qualified Parun.Types.ActiveEvasion as ActiveEvasion
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -1068,17 +1067,6 @@ greenWindowOf payer board =
 tappedCount :: [ObjectId.ObjectId] -> GameState.GameState -> Int
 tappedCount oids gs = Foldable.length (filter (\oid -> fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped) oids)
 
--- A fixture write standing in for haunt's dies trigger (CR 702.55b): the row
--- saying which object a card already in exile haunts. Blind Hunter writing one
--- through the real trigger is Parun.ZoneTriggerSpec's "CR 702.55c whole card"
--- case; only the ROW matters here, and writing it by hand is what keeps the two
--- boards above one field apart.
-haunts :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-haunts hauntingCard haunted gs =
-  gs
-    { GameState.haunting = Map.insert hauntingCard haunted (GameState.haunting gs)
-    }
-
 -- Alice casts this card from her hand at `aimed`, paying from `lands` alone,
 -- and it resolves: the board CR 601.2g's window then opens on.
 castResolving :: (Stack.HasCallStack) => Set.Set ObjectId.ObjectId -> Printing.Printing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -1117,12 +1105,6 @@ saltRoadBoard s registry = do
       (swamps, board) = Foldable.foldl' (\(oids, gs) _ -> let (oid, next) = S.addPermanent swamp S.alice gs in (Set.insert oid oids, next)) (Set.empty, withBears) (replicate 4 ())
   pure (elves, castResolving swamps skirmish bear board)
 
--- Whether a stored continuous effect grants an ability.
-granted :: Modification.Modification ability -> Bool
-granted modification = case modification of
-  Modification.GainAbility _ -> True
-  _ -> False
-
 -- CR 611.2b's condition "while a permanent matching this is on the
 -- battlefield".
 onBattlefield :: Filter.Filter Keyword.Keyword -> Condition.Condition
@@ -1158,15 +1140,6 @@ unregeneratable source oid gs =
       row = ActiveObjectProhibition.MkActiveObjectProhibition {ActiveObjectProhibition.source = source, ActiveObjectProhibition.controller = S.alice, ActiveObjectProhibition.timestamp = ts, ActiveObjectProhibition.expiry = Expiry.AtCleanup, ActiveObjectProhibition.what = Prohibition.Regenerate, ActiveObjectProhibition.affected = RestrictedCreatures.Named oid}
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.objectProhibitions = row : StoredEffects.objectProhibitions (GameState.stored gs1)}}
 
--- A fixture write standing in for Veiling Oddity's trigger resolving: the one
--- CR 509.1b row Parun.Engine.Resolve.Effect stores for ForbidBeingBlocked, over
--- this class, from this source, until end of turn.
-evasion :: ObjectId.ObjectId -> Filter.Filter Keyword.Keyword -> GameState.GameState -> GameState.GameState
-evasion source affected gs =
-  let (ts, gs1) = Game.freshTimestamp gs
-      row = ActiveEvasion.MkActiveEvasion {ActiveEvasion.source = source, ActiveEvasion.controller = S.alice, ActiveEvasion.timestamp = ts, ActiveEvasion.expiry = Expiry.AtCleanup, ActiveEvasion.affected = affected, ActiveEvasion.blockers = Filter.HasCardType CardType.Creature, ActiveEvasion.allowed = 0}
-   in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.evasions = row : StoredEffects.evasions (GameState.stored gs1)}}
-
 -- Bob's attacker declared at alice and, when given, the creature blocking it
 -- (CR 508.1, 509.1) -- the combat record, and nothing tapped or moved.
 inCombat :: ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
@@ -1199,17 +1172,8 @@ freeze oid gs =
     { GameState.objects = Map.adjust (\o -> o {Object.doesNotUntapFor = 1}) oid (GameState.objects gs)
     }
 
--- One mana of one type carrying no production tag: what a basic land really puts
--- in a pool, and the unit other cases seat directly.
--- A unit as a creature source stamps it (Parun.Engine.Production.taggedCardTypes).
-fromCreature :: ManaUnit.ManaUnit -> ManaUnit.ManaUnit
-fromCreature unit = unit {ManaUnit.tags = Set.singleton (ProductionTag.CardType CardType.Creature)}
-
 plainOf :: ManaType.ManaType -> ManaUnit.ManaUnit
 plainOf manaType = ManaUnit.MkManaUnit {ManaUnit.manaType = manaType, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
-
-plainRed :: ManaUnit.ManaUnit
-plainRed = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Red, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
 
 -- CR 106.6 naming a SPECIAL ACTION rather than a cast or an activation. Overgrown
 -- Zealot ({1}{G} Creature -- Elf Druid 0/4, "{T}: Add one mana of any color." /

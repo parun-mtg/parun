@@ -35,7 +35,7 @@ import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Casting as Casting
-import qualified Parun.Oracle.Syntax.Condition as Syntax.Condition
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -97,6 +97,7 @@ import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
+import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
@@ -110,6 +111,7 @@ import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
+import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
@@ -2844,6 +2846,127 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- No filter reads the cards in a hand but as an amount worked out for it.
     Spec.assertEqWith s "a rule on attacking" (Foldable.length (heard "creatures with power greater than the number of cards in your hand can't attack.")) 0
 
+  Spec.it s "reads conditions on what a player has or did, and on what was dealt with before" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        clauses scope text = do
+          a <- Ability.parse scope (Text.pack text)
+          m <- case a of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+        named = SlotName.MkSlotName . Text.pack
+    Foldable.for_
+      [ "If an opponent has more cards in hand than you, draw two cards.",
+        "If a player has more life than each other player, draw a card.",
+        "If an opponent controls at least two more creatures than you, draw a card.",
+        "If you control an artifact and an enchantment, draw a card.",
+        "If you've cast both a red spell and a blue spell this turn, draw a card.",
+        "If you control five or more lands with different names, draw a card.",
+        "If you have less life than an opponent, you gain 6 life.",
+        "Destroy target creature if it has mana value 2 or less.",
+        "Destroy target creature. If it wasn't attacking, its controller draws a card.",
+        "Return target creature card from your graveyard to your hand. If it's a Zombie card, draw a card.",
+        "Draw a card if you control a creature. If you don't control a creature, scry 1."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "At the beginning of each opponent's upkeep, if that player has two or fewer cards in hand, ~ deals 2 damage to that player.",
+        "Whenever ~ attacks, if defending player controls more lands than you, draw a card.",
+        "When ~ dies, if it's not a token, draw a card.",
+        "Whenever another creature you control enters, if it wasn't cast, draw a card.",
+        "Whenever ~ attacks, if it's modified, draw a card.",
+        "At the beginning of your upkeep, if your library has no cards in it, you win the game.",
+        "{T}: If you control a creature with power 4 or greater, draw a card.",
+        "~ gets +2/+0 as long as it isn't attacking or blocking.",
+        "~ has flash as long as you control a Desert.",
+        "As long as the top card of your library is a creature card, ~ gets +3/+3."
+      ]
+      (wanting standing)
+    -- What an "if" says is on the battlefield must be there (CR 113.6b).
+    let checked = do
+          a <- Ability.parse standing (Text.pack "at the beginning of your upkeep, if ~ is on the battlefield, draw a card.")
+          case a of Ability.Triggered t -> [TriggeredAbility.intervening t]; _ -> []
+        present = Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone Filter.IsSource))
+    Spec.assertEqWith s "on the battlefield" checked [Just present]
+    -- The land entered, but the creature is the target.
+    let kept e = case e of
+          Effect.DoesNotUntapNext d -> [DoesNotUntapNext.ref d]
+          _ -> []
+    Spec.assertEqWith s "that land and that creature" (Foldable.concatMap (Foldable.concatMap kept . Clause.effects) (clauses standing "whenever a land you control enters, tap target creature an opponent controls. if that land is an island, that creature doesn't untap during its controller's next untap step.")) [ObjectRef.InSlot (named "target")]
+    -- CR 608.2c: what is drawn changes no answer.
+    let asked e = case e of
+          Effect.BindAmount _ -> True
+          _ -> False
+    Spec.assertEqWith s "asked once" (Foldable.length (filter (Foldable.any asked . Clause.effects) (clauses Scope.empty "draw a card if you control a creature. if you don't control a creature, scry 1."))) 1
+    -- Another ability is about the tokens, which this one does not say (CR 607.2c).
+    Spec.assertEqWith s "tokens another ability is about" (Foldable.length (Ability.parse standing {Scope.tokened = True} (Text.pack "at the beginning of your upkeep, create a 1/1 green saproling creature token."))) 0
+
+  Spec.it s "reads \"that creature\", \"that card\" and \"that player\" for what was dealt with before" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        aura = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Enchantment), Scope.bearer = Set.singleton (Filter.HasCardType CardType.Creature)}
+        effects scope text = do
+          a <- Ability.parse scope (Text.pack text)
+          m <- case a of
+            Ability.Spell m -> [m]
+            Ability.Triggered t -> [TriggeredAbility.modal t]
+            _ -> []
+          Foldable.concatMap (Foldable.toList . Mode.allEffects) (Modal.modes m)
+        named = SlotName.MkSlotName . Text.pack
+    Foldable.for_
+      [ "Return target creature to its owner's hand. Create X 1/1 green Saproling creature tokens, where X is that creature's mana value.",
+        "~ deals 3 damage to target player or planeswalker. That player or that planeswalker's controller discards two cards.",
+        "Counter target spell unless its controller pays {3}. That player discards a card.",
+        "Destroy target land, then ~ deals damage to that land's controller equal to the number of land cards in that player's graveyard.",
+        "For each creature target player controls, create a token that's a copy of that creature.",
+        "Sacrifice a creature. When you do, all creatures get -X/-X until end of turn, where X is the sacrificed creature's toughness."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "Whenever ~ becomes the target of a spell or ability an opponent controls, counter that spell or ability unless its controller pays {2}.",
+        "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player controls.",
+        "Whenever a creature with a fungus counter on it dies, create a 1/1 green Saproling creature token for each fungus counter on that creature.",
+        "Whenever a creature you control with a counter on it dies, you may return another target permanent card with mana value less than or equal to the number of counters on that creature from your graveyard to your hand.",
+        "Whenever you cast a creature spell, that creature enters with an additional +1/+1 counter on it.",
+        "Whenever you discard a card, exile that card from your graveyard.",
+        "When ~ becomes monstrous, it deals damage to each opponent equal to the number of cards in that player's hand.",
+        "As long as you control exactly one creature, that creature gets +3/+3 and has lifelink.",
+        "Whenever ~ becomes unattached from a permanent, destroy that permanent."
+      ]
+      (wanting standing)
+    -- The creature the spell or ability targets, not the spell or ability.
+    let gained e = case e of
+          Effect.GainControl g -> [GainControl.ref g]
+          _ -> []
+    Spec.assertEqWith s "that creature" (Foldable.concatMap gained (effects aura "whenever enchanted creature becomes the target of a spell or ability, that spell or ability's controller gains control of that creature.")) [ObjectRef.InSlot (named "became")]
+    -- The creature chosen, not the card revealed.
+    let dealt e = case e of
+          Effect.DealDamage d -> fmap DamagePart.ref (Foldable.toList (DealDamage.parts d))
+          _ -> []
+    Spec.assertEqWith s "that card and that creature" (Foldable.concatMap dealt (effects Scope.empty "choose target attacking creature. reveal the top card of your library. ~ deals damage equal to that card's mana value to that creature.")) [ObjectRef.InSlot (named "target")]
+    -- Another than the card the creature became, which ~ is not.
+    let others = do
+          a <- Ability.parse standing (Text.pack "whenever a creature you control dies, you may return another target permanent card from your graveyard to your hand.")
+          m <- case a of Ability.Triggered t -> Foldable.toList (Modal.modes (TriggeredAbility.modal t)); _ -> []
+          Foldable.concatMap (foldMap (\f -> case f of Filter.And fs -> filter (\x -> case x of Filter.Not _ -> True; _ -> False) fs; _ -> []) . TargetSlot.filter) (Mode.targetSlots m)
+    Spec.assertEqWith s "another card" others [Filter.Not (Filter.IsBound (named "became"))]
+    -- CR 608.2f: the copies are made at once.
+    let copied e = case e of
+          Effect.CreateCopy _ -> [True]
+          Effect.ForEach _ -> [False]
+          _ -> []
+    Spec.assertEqWith s "copies at once" (Foldable.concatMap copied (effects Scope.empty "for each creature you control, create a token that's a copy of that creature.")) [True]
+    -- What must be sacrificed may not be there to be.
+    let duties = do
+          a <- Ability.parse Scope.empty (Text.pack "sacrifice a creature. when you do, draw a card.")
+          m <- case a of Ability.Spell m -> Foldable.toList (Modal.modes m); _ -> []
+          Foldable.concatMap (Maybe.mapMaybe (fmap PayGate.obligation . Clause.payGate) . pure) (Mode.clauses m)
+    Spec.assertEqWith s "when you do" duties [PayObligation.Mandatory]
+    -- Fiery Annihilation's ruling: not where that creature is an illegal target.
+    Spec.assertEqWith s "attached to another target" (Foldable.length (Ability.parse Scope.empty (Text.pack "~ deals 5 damage to target creature. exile up to one target equipment attached to that creature."))) 0
+
   Spec.it s "reads numbers a player chooses, and two targets named together" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
@@ -3000,7 +3123,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           Foldable.toList (TriggeredAbility.intervening t)
     -- A spell not yet cast has no cast of its own to leave out (CR 601.2f).
     Spec.assertEqWith s "asked of a cost" (Foldable.length (Ability.parse Scope.empty (Text.pack "~ costs {2} less to cast if you've cast another spell this turn."))) 1
-    Spec.assertEqWith s "never" compared [Syntax.Condition.compares (Quantity.AttackersDeclaredThisTurn Reference.you) Comparison.Exactly 0]
+    Spec.assertEqWith s "never" compared [Comparing.compares (Quantity.AttackersDeclaredThisTurn Reference.you) Comparison.Exactly 0]
 
   -- Card data counts the spells or keeps the player's tally of them.
   Spec.it s "takes a player's spells this turn by either name" $ do

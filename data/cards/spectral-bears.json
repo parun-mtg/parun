@@ -57,8 +57,11 @@
                         }
                       },
                       {
-                        "type": "ControlledByRole",
-                        "value": "Defending"
+                        "type": "HeldByBound",
+                        "value": {
+                          "holder": "Controller",
+                          "slot": "thatPlayer"
+                        }
                       }
                     ]
                   },

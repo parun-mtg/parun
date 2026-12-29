@@ -12,7 +12,7 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 -- | Tagged, in Parun.Codec.AffectedPlayers' shape and PARAMETRIC for its reason:
 -- a card writes @RestrictedCreatures ObjectRef@ (Parun.Codec.ForbidAttack passes
 -- Parun.Codec.ObjectRef's codec) and the store holds @RestrictedCreatures
--- ObjectId@ (Parun.Codec.ActiveAttackProhibition passes Parun.Codec.ObjectId's).
+-- ObjectId@.
 codec ::
   (Typeable.Typeable named) =>
   Codec.Codec named ->

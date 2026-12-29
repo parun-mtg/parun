@@ -106,8 +106,11 @@
                             "value": "Hand"
                           },
                           {
-                            "type": "ControllerIs",
-                            "value": "CastFromPile"
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "CastFromPile",
+                              "relation": "You"
+                            }
                           }
                         ]
                       },

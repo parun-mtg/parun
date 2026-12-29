@@ -195,7 +195,6 @@ import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.PregameExile as PregameExile
 import qualified Parun.Types.Prevention as Prevention
-import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Quantity as Quantity
@@ -1468,9 +1467,6 @@ powerNames asking x = case x of
 
 preventionNames :: (Monoid r) => Asking r -> Prevention.Prevention -> r
 preventionNames asking = Const.getConst . Children.preventionChildren (storedVisitors asking)
-
-preventionRiderNames :: (Monoid r) => Asking r -> PreventionRider.PreventionRider -> r
-preventionRiderNames asking = Const.getConst . Children.preventionRiderChildren (storedVisitors asking)
 
 printedReplacementNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> (effect -> r) -> PrintedReplacement.PrintedReplacement card ability effect -> r
 printedReplacementNames asking onCard onAbility onEffect = Const.getConst . Children.printedReplacementChildren (abilityVisitors asking onCard onAbility onEffect)

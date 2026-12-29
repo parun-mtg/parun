@@ -20,7 +20,6 @@ import qualified Parun.Codec.RemoveCountersSpec
 import qualified Parun.Codec.RemoveFromCombatSpec
 import qualified Parun.Codec.RemovePlayerCountersSpec
 import qualified Parun.Codec.RepeatIfSpec
-import qualified Parun.Codec.RepeatPicksSpec
 import qualified Parun.Codec.RepeatSpec
 import qualified Parun.Codec.ReplaceSpec
 import qualified Parun.Codec.ReplacedEventSpec
@@ -36,20 +35,16 @@ import qualified Parun.Codec.RequirementAritySpec
 import qualified Parun.Codec.RerollReachSpec
 import qualified Parun.Codec.ReselectAttackSpec
 import qualified Parun.Codec.ReselectedAttackSpec
-import qualified Parun.Codec.RestartSignalSpec
 import qualified Parun.Codec.RestrictedActionSpec
 import qualified Parun.Codec.RestrictedCreaturesSpec
 import qualified Parun.Codec.ResultSpec
 import qualified Parun.Codec.RetainedCharacteristicSpec
-import qualified Parun.Codec.ReturnEndingSpec
 import qualified Parun.Codec.ReturnPermanentsSpec
-import qualified Parun.Codec.ReturnWatchSpec
 import qualified Parun.Codec.RevealAnyNumberSpec
 import qualified Parun.Codec.RevealCauseSpec
 import qualified Parun.Codec.RevealObligationSpec
 import qualified Parun.Codec.RevealSpec
 import qualified Parun.Codec.RevealTimingSpec
-import qualified Parun.Codec.RevealWindowSpec
 import qualified Parun.Codec.RevealedSpec
 import qualified Parun.Codec.RevealedThisWaySpec
 import qualified Parun.Codec.RiderClauseSpec
@@ -92,11 +87,9 @@ import qualified Parun.Codec.SetClassLevelSpec
 import qualified Parun.Codec.SetHalfLockedSpec
 import qualified Parun.Codec.SetPowerToughnessSpec
 import qualified Parun.Codec.ShownCardsSpec
-import qualified Parun.Codec.ShownComponentSpec
 import qualified Parun.Codec.ShownDieSpec
 import qualified Parun.Codec.ShowsSpec
 import qualified Parun.Codec.ShuffleIntoLibrarySpec
-import qualified Parun.Codec.SicknessSpec
 import qualified Parun.Codec.SideDeckSpec
 import qualified Parun.Codec.SightSpec
 import qualified Parun.Codec.SkipPhaseSpec
@@ -109,11 +102,9 @@ import qualified Parun.Codec.SoleDesignationSpec
 import qualified Parun.Codec.SourceChoicesSpec
 import qualified Parun.Codec.SourceDealtDamageSpec
 import qualified Parun.Codec.SourcePlayerSpec
-import qualified Parun.Codec.SourceSpec
 import qualified Parun.Codec.SpecialActionSpec
 import qualified Parun.Codec.SpeedDecreaseSpec
 import qualified Parun.Codec.SpellCastSpec
-import qualified Parun.Codec.SpellExileSpec
 import qualified Parun.Codec.SpellTallySpec
 import qualified Parun.Codec.SpellWasCastSpec
 import qualified Parun.Codec.SpellWasCopiedSpec
@@ -184,7 +175,6 @@ spec s = do
   Parun.Codec.RemoveFromCombatSpec.spec s
   Parun.Codec.RemovePlayerCountersSpec.spec s
   Parun.Codec.RepeatIfSpec.spec s
-  Parun.Codec.RepeatPicksSpec.spec s
   Parun.Codec.RepeatSpec.spec s
   Parun.Codec.ReplacementEffectSpec.spec s
   Parun.Codec.ReplacementOriginSpec.spec s
@@ -195,13 +185,10 @@ spec s = do
   Parun.Codec.RequiredDefenderSpec.spec s
   Parun.Codec.RequirementAritySpec.spec s
   Parun.Codec.RequiredBlockersSpec.spec s
-  Parun.Codec.RestartSignalSpec.spec s
   Parun.Codec.RestrictedCreaturesSpec.spec s
   Parun.Codec.ResultSpec.spec s
   Parun.Codec.RetainedCharacteristicSpec.spec s
-  Parun.Codec.ReturnEndingSpec.spec s
   Parun.Codec.ReturnPermanentsSpec.spec s
-  Parun.Codec.ReturnWatchSpec.spec s
   Parun.Codec.RevealAnyNumberSpec.spec s
   Parun.Codec.RevealCauseSpec.spec s
   Parun.Codec.RevealTimingSpec.spec s
@@ -210,7 +197,6 @@ spec s = do
   Parun.Codec.RiderObligationSpec.spec s
   Parun.Codec.RevealedSpec.spec s
   Parun.Codec.RevealSpec.spec s
-  Parun.Codec.RevealWindowSpec.spec s
   Parun.Codec.RollDieSpec.spec s
   Parun.Codec.RollTotalsThisTurnSpec.spec s
   Parun.Codec.RerollReachSpec.spec s
@@ -240,11 +226,9 @@ spec s = do
   Parun.Codec.SetPowerToughnessSpec.spec s
   Parun.Codec.ShownCardsSpec.spec s
   Parun.Codec.SightSpec.spec s
-  Parun.Codec.ShownComponentSpec.spec s
   Parun.Codec.ShownDieSpec.spec s
   Parun.Codec.ShowsSpec.spec s
   Parun.Codec.ShuffleIntoLibrarySpec.spec s
-  Parun.Codec.SicknessSpec.spec s
   Parun.Codec.SideDeckSpec.spec s
   Parun.Codec.SkipPhaseSpec.spec s
   Parun.Codec.SkipWindowSpec.spec s
@@ -254,10 +238,8 @@ spec s = do
   Parun.Codec.SlotStepSpec.spec s
   Parun.Codec.SoleDesignationSpec.spec s
   Parun.Codec.SourceChoicesSpec.spec s
-  Parun.Codec.SpellExileSpec.spec s
   Parun.Codec.SourceDealtDamageSpec.spec s
   Parun.Codec.SourcePlayerSpec.spec s
-  Parun.Codec.SourceSpec.spec s
   Parun.Codec.SpecialActionSpec.spec s
   Parun.Codec.SpeedDecreaseSpec.spec s
   Parun.Codec.SpellCastSpec.spec s

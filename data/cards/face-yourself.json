@@ -30,141 +30,129 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "CreateCopy",
                     "value": {
-                      "body": [
+                      "exceptions": [
                         {
-                          "type": "CreateCopy",
+                          "type": "GainKeywords",
+                          "value": [
+                            {
+                              "type": "Haste"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "GainAbility",
                           "value": {
-                            "exceptions": [
-                              {
-                                "type": "GainKeywords",
-                                "value": [
-                                  {
-                                    "type": "Haste"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "GainAbility",
+                            "type": "Triggered",
+                            "value": {
+                              "condition": {
+                                "type": "StepBegins",
                                 "value": {
-                                  "type": "Triggered",
-                                  "value": {
-                                    "condition": {
-                                      "type": "StepBegins",
-                                      "value": {
-                                        "phase": {
-                                          "type": "Ending",
-                                          "value": "EndStep"
-                                        },
-                                        "scope": {
-                                          "type": "PlayersTurn",
-                                          "value": {
-                                            "type": "Relative",
-                                            "value": "AnyPlayer"
-                                          }
-                                        }
-                                      }
-                                    },
-                                    "intervening": {
-                                      "type": "Compares",
-                                      "value": {
-                                        "comparison": "Exactly",
-                                        "measured": {
-                                          "type": "Count",
-                                          "value": {
-                                            "aggregation": {
-                                              "type": "Members"
-                                            },
-                                            "filter": {
-                                              "type": "And",
-                                              "value": [
-                                                {
-                                                  "type": "HasCardType",
-                                                  "value": "Planeswalker"
-                                                },
-                                                {
-                                                  "type": "HeldBy",
-                                                  "value": {
-                                                    "holder": "Controller",
-                                                    "relation": "You"
-                                                  }
-                                                }
-                                              ]
-                                            },
-                                            "scope": {
-                                              "type": "InZone",
-                                              "value": {
-                                                "player": {
-                                                  "type": "Relative",
-                                                  "value": "AnyPlayer"
-                                                },
-                                                "zone": "Battlefield"
-                                              }
-                                            }
-                                          }
-                                        },
-                                        "threshold": {
-                                          "type": "Literal",
-                                          "value": 0
-                                        }
-                                      }
-                                    },
-                                    "modal": {
-                                      "modes": [
-                                        {
-                                          "clauses": [
-                                            {
-                                              "effects": [
-                                                {
-                                                  "type": "Sacrifice",
-                                                  "value": {
-                                                    "ref": {
-                                                      "type": "InSlot",
-                                                      "value": "self"
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
+                                  "phase": {
+                                    "type": "Ending",
+                                    "value": "EndStep"
+                                  },
+                                  "scope": {
+                                    "type": "PlayersTurn",
+                                    "value": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
                                     }
                                   }
                                 }
-                              }
-                            ],
-                            "original": {
-                              "type": "OfObject",
-                              "value": {
-                                "type": "InSlot",
-                                "value": "creature"
+                              },
+                              "intervening": {
+                                "type": "Compares",
+                                "value": {
+                                  "comparison": "Exactly",
+                                  "measured": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "HasCardType",
+                                            "value": "Planeswalker"
+                                          },
+                                          {
+                                            "type": "HeldBy",
+                                            "value": {
+                                              "holder": "Controller",
+                                              "relation": "You"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "scope": {
+                                        "type": "InZone",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "AnyPlayer"
+                                          },
+                                          "zone": "Battlefield"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "threshold": {
+                                    "type": "Literal",
+                                    "value": 0
+                                  }
+                                }
+                              },
+                              "modal": {
+                                "modes": [
+                                  {
+                                    "clauses": [
+                                      {
+                                        "effects": [
+                                          {
+                                            "type": "Sacrifice",
+                                            "value": {
+                                              "ref": {
+                                                "type": "InSlot",
+                                                "value": "self"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
                               }
                             }
                           }
                         }
                       ],
-                      "ref": {
-                        "type": "EachMatching",
+                      "original": {
+                        "type": "OfObject",
                         "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "HeldByBound",
-                              "value": {
-                                "holder": "Controller",
-                                "slot": "target"
+                          "type": "EachMatching",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HeldByBound",
+                                "value": {
+                                  "holder": "Controller",
+                                  "slot": "target"
+                                }
                               }
-                            }
-                          ]
+                            ]
+                          }
                         }
-                      },
-                      "slot": "creature"
+                      }
                     }
                   }
                 ]

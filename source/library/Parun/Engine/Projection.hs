@@ -141,9 +141,9 @@ import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
-import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LentCards as LentCards
@@ -175,7 +175,6 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PowerToughnessSticker as PowerToughnessSticker
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
-import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Quantity as Quantity.Type
@@ -3340,7 +3339,7 @@ gather gs =
   let ungated = gatherUngated gs
    in -- Almost every board has no ability-removing effect and no conditional
       -- static ability, and then the gathered list IS the ungated one.
-      if Foldable.any (removesAbilities . gModification) ungated || anyConditional gs
+      if Foldable.any (removesAbilities . gModification) ungated || anyConditional ungated
         then
           let functioning = conditionHolds ungated gs
               (stripped, waited) = layerSixGate functioning ungated gs
@@ -3382,51 +3381,12 @@ gatherUngated =
 alwaysFunctioning :: ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
 alwaysFunctioning _ _ _ _ = True
 
--- Does any static ability in play carry an "as long as" clause (CR 611.3a) at
--- all? gather's cheap structural precondition, with no projection behind it.
--- Emblems, the stack, graveyards, hands, libraries and exile are all walked,
--- because gatherGiven gathers abilities from each (CR 114.4 / 113.6 / 113.6b /
--- 113.6f) and skipping one would leave its clause wired open by
--- alwaysFunctioning.
---
--- Each arm reads the SAME list its walk in gatherGiven does, which is the whole
--- of what makes this precondition sound. On the battlefield that is the copiable
--- list (CR 707.2a); everywhere else it is abilityFaceOf's, the face with any copy
--- stamp laid over it.
-anyConditional :: GameState.GameState -> Bool
-anyConditional gs =
-  let -- A printed read here would leave a copy's "as long as" clause answered by
-      -- alwaysFunctioning on a board whose only conditional static ability is
-      -- the copy's, which Parun.ClassSpec's "CR 604.2 a copy's own as-long-as
-      -- clause is still gated once the original is exiled" proves.
-      -- The granted list too, which permanentParts gathers beside the copiable one.
-      conditionalPermanent oid = Foldable.any carriesCondition (View.staticAbilitiesOf oid gs <> fmap snd (View.grantedStaticAbilitiesOf oid gs))
-      conditional oid = case View.abilityFaceOfId oid gs of
-        Nothing -> False
-        Just face -> Foldable.any carriesCondition (Face.staticAbilities face)
-      stateable = stateableIn gs
-      conditionalStating zone stating oid = case Game.lookupObject oid gs of
-        Nothing -> False
-        Just obj | not (mayStateZone stating obj) -> False
-        Just obj -> case View.abilityFaceOf oid obj gs of
-          Nothing -> False
-          Just face -> Foldable.any (\sa -> carriesCondition sa && statesZone zone sa) (Face.staticAbilities face)
-   in Foldable.any conditionalPermanent (Set.toList (GameState.battlefield gs))
-        || Foldable.any conditional (Set.toList (GameState.command gs))
-        || Foldable.any conditional (Game.allStacks gs)
-        -- Every card in the graveyard rather than only the ones whose ability
-        -- gatherGiven will keep: a superset costs a second walk, where a subset
-        -- ungates a clause.
-        || Foldable.any conditional (graveyardCards gs)
-        -- The two hidden zones and exile narrow instead, and cost nothing for
-        -- it: CR 113.6b's stated set is a printed field, so asking it here is the
-        -- same read this function was already doing, and an ability that does not
-        -- state the zone is one gatherGiven's fromStatingCard walks cannot keep
-        -- however the clause answers. Without the narrowing an ordinary Kird Ape
-        -- in hand would buy a second whole-board walk on every projection.
-        || anyStatingCard stateable GameState.hand (staticStating Zone.Hand gs) (conditionalStating Zone.Hand) gs
-        || anyStatingCard stateable GameState.library (staticStating Zone.Library gs) (conditionalStating Zone.Library) gs
-        || Foldable.any (conditionalStating Zone.Exile (staticStating Zone.Exile gs)) (Set.toList (GameState.exile gs))
+-- Does any part of gather's seed list carry an "as long as" clause (CR 611.3a),
+-- or grant a static ability that does? With every gate open the list holds a
+-- part of each ability gather could keep, a copy's included (CR 707.2a), so
+-- without one no gate has a clause to ask.
+anyConditional :: [Gathered] -> Bool
+anyConditional = Foldable.any (\part -> Maybe.isJust (gClause part) || grantsCondition (gModification part))
 
 -- CR 601.2a: can a permanent's projection turn on which cards lie off the
 -- battlefield, one of which a cast is about to put on the stack? `pcs` is
@@ -3452,6 +3412,40 @@ projectsByCards pcs gs =
       affectedReadsCards = Monoid.getAny . Const.getConst . Children.affectedChildren (Children.MkAffectedChildren {Children.affectedObjects = \_ -> Const.Const mempty, Children.affectedFilter = Const.Const . Monoid.Any . filterReadsCards, Children.affectedDuration = \_ -> Const.Const mempty, Children.affectedOrdinal = \_ -> Const.Const mempty, Children.affectedAmount = Const.Const . Monoid.Any . quantityReadsCards})
       readsCards part = stated part || Foldable.any conditionReadsCards (gClause part) || affectedReadsCards (gAffected part) || modificationReadsCards (gModification part)
    in Foldable.any (Foldable.any definedByCards . PC.characteristicPT) pcs || Foldable.any (\part -> reaches part && readsCards part) (gatherUngated gs)
+
+-- CR 601.2a: gather's list for every board proposing a cast of `oid` from a
+-- hand in `gs`, on which it lies or is on the stack, where that is the list
+-- `gs` has, `ungated` (gatherUngated): only the card's object and zone tell the
+-- boards apart, so nothing it bears may be gathered and no gate or round of
+-- gather may read a board. Nothing wherever that is not plain. The filters and
+-- quantities in the list are asked of the board projected on (projectFrom).
+-- Parun.CastSpec's "#435 castableSpells agrees with the per-card castable on a
+-- mixed hand" holds it against each proposal's own gather, and "a hand card's
+-- proposal shares the board's gather only where neither can change it" proves
+-- both refusals.
+gatheredAsProposed :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Maybe [Gathered]
+gatheredAsProposed ungated gs =
+  let readsBoard part =
+        removesAbilities (gModification part)
+          || setsLandSubtype (gModification part)
+          || gLayer part == Layer.Text
+          || ( case gModification part of
+                 Modification.GainAbility (GrantedAbility.Static _) -> True
+                 _ -> False
+             )
+      settled = not (anyConditional ungated || Foldable.any readsBoard ungated) && Foldable.null (StoredEffects.copyEffects (GameState.stored gs))
+      bearsNothing obj card =
+        Object.zone obj == Zone.Hand
+          && not (Facing.isFaceDown (Object.facing obj))
+          && Maybe.isNothing (Game.copyStampOf obj)
+          && not (Object.bestowed obj)
+          && Foldable.null (Object.castGrants obj)
+          && Foldable.null (Object.counters obj)
+          && Seq.null (Object.stickers obj)
+          && Foldable.all (Foldable.null . Face.staticAbilities) (Card.Type.faces card)
+   in \oid -> case (Game.lookupObject oid gs, Game.cardOf oid gs) of
+        (Just obj, Just card) | settled && bearsNothing obj card -> Just ungated
+        _ -> Nothing
 
 -- CR 400.1: does this scope list what a zone off the battlefield holds? One
 -- naming no zone counts as reading one.
@@ -3548,15 +3542,17 @@ modificationReadsCards modification =
 -- so its clause needs the gate as much as a printed one. Sedge Sliver's "This
 -- creature gets +1/+1 as long as you control a Swamp" is the grant.
 carriesCondition :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility card) -> Bool
-carriesCondition sa =
-  let grantsConditional m = case m of
-        Modification.GainAbility (GrantedAbility.Static inner) -> carriesCondition inner
-        -- CR 612.6: the top card's static abilities are gathered too, and any
-        -- of them may carry a clause. A regression fence: Volrath's
-        -- Shapeshifter's own ability is conditional, so the gate is on anyway.
-        Modification.HasFullText _ -> True
-        _ -> False
-   in Maybe.isJust (StaticAbility.condition sa) || Foldable.any grantsConditional (StaticAbility.modifications sa)
+carriesCondition sa = Maybe.isJust (StaticAbility.condition sa) || Foldable.any grantsCondition (StaticAbility.modifications sa)
+
+-- Does this modification grant a static ability carrying such a clause?
+grantsCondition :: Modification.Modification (GrantedAbility.GrantedAbility card) -> Bool
+grantsCondition m = case m of
+  Modification.GainAbility (GrantedAbility.Static inner) -> carriesCondition inner
+  -- CR 612.6: the top card's static abilities are gathered too, and any
+  -- of them may carry a clause. A regression fence: Volrath's
+  -- Shapeshifter's own ability is conditional, so the gate is on anyway.
+  Modification.HasFullText _ -> True
+  _ -> False
 
 -- CR 611.3a: is this static ability's "as long as" clause true right now?
 --
@@ -4017,6 +4013,7 @@ gatherGiven typesSettled stripped waited functioning gs =
       spells = Foldable.concatMap fromSpell (Game.allStacks gs)
       fromGraveyardCard cardId = case Game.lookupObject cardId gs of
         Nothing -> []
+        Just cardObj | not (mayBearStatic gs cardObj) -> []
         Just cardObj -> case View.abilityFaceOf cardId cardObj gs of
           Nothing -> []
           Just face ->
@@ -4066,25 +4063,24 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- and exile, so what the walk costs per card is the whole of what it costs:
       -- mayStateZone below settles the common card without building a face, and
       -- Game.faceOfObject takes one lookup where the chain through Game.faceOf
-      -- took three. Not implemented: nothing asserts what that walk costs per
-      -- card -- a per-library-card ceiling held both until measuring bytes was
-      -- judged too compiler-specific to keep (gap #578). See #1935, which
-      -- measured the walk at 26% of the suite before them.
+      -- took three. No test asserts that cost, by choice; see #578. The walk
+      -- was 26% of the suite before them; see #1935.
       stateable = stateableIn gs
-      fromStatingCard zone stating cardId = case Game.lookupObject cardId gs of
+      stating = staticStating gs
+      fromStatingCard zone printings cardId = case Game.lookupObject cardId gs of
         Nothing -> []
         Just cardObj | Object.exiledFaceDown cardObj -> []
-        Just cardObj | not (mayStateZone stating cardObj) -> []
+        Just cardObj | not (mayStateZone printings cardObj) -> []
         Just cardObj -> case View.abilityFaceOf cardId cardObj gs of
           Nothing -> []
           Just face -> fromElsewhere cardId cardObj (statesZone zone) face
-      hands = foldStatingCards stateable GameState.hand (staticStating Zone.Hand gs) (fromStatingCard Zone.Hand) gs
-      libraries = foldStatingCards stateable GameState.library (staticStating Zone.Library gs) (fromStatingCard Zone.Library) gs
+      hands = foldStatingCards stateable GameState.hand (stating Zone.Hand) (fromStatingCard Zone.Hand) gs
+      libraries = foldStatingCards stateable GameState.library (stating Zone.Library) (fromStatingCard Zone.Library) gs
       -- Grist, the Hunger Tide's CR 113.6c clause names every zone but the
       -- battlefield, so a Grist card in exile is a 1/1 Insect creature card --
       -- Parun.ProjectionSpec's "CR 113.6c a Grist card in exile is a creature card
       -- Bioplasm's attack trigger reads" proves it.
-      exiles = Foldable.concatMap (fromStatingCard Zone.Exile (staticStating Zone.Exile gs)) (Set.toList (GameState.exile gs))
+      exiles = Foldable.concatMap (fromStatingCard Zone.Exile (stating Zone.Exile)) (Set.toList (GameState.exile gs))
       counters = counterGathered gs
       designations = designationGathered gs
       bestows = bestowGathered gs
@@ -4197,7 +4193,7 @@ statesZone zone = Set.member zone . StaticAbility.functionsFrom
 
 -- A zone-stating question asked of an object's CARD rather than of the face it
 -- is showing: could any face this object might be showing answer `states`?
--- `staticStatesZone` asks it of the static abilities, `statesZoneOfRow` of the
+-- `staticStating` asks it of the static abilities, `rowStating` of the
 -- printed replacement rows, and Parun.Engine.Event.Trigger of the triggered
 -- abilities (CR 113.6b throughout).
 --
@@ -4213,8 +4209,8 @@ statesZone zone = Set.member zone . StaticAbility.functionsFrom
 -- Game.resolveFaceFor's layout case, a NonEmpty, and Card.foldSplit's merge.
 -- gatherGiven's stating walks read it once per card in every hand, every
 -- library and exile on every projection, so that difference is the walk; see
--- #1935. The fold over the printed faces is statingPrintings', once per
--- printing rather than once per card, so a walk binds its set once and asks it
+-- #1935. The fold over the printed faces is KnownPrintings.fromMap's, once per
+-- printing a game learns, so a walk binds its set once and asks it
 -- of every card; on a board where no printing states the zone the set is empty
 -- and the question costs nothing (#6465).
 --
@@ -4230,21 +4226,21 @@ mayStateZone stating obj = case Object.facing obj of
   -- common empty set costs no printing lookup (#9687).
   Facing.FaceUp -> (not (Set.null stating) && maybe False (\x -> Set.member x stating) (Game.printingIdOfSource (Object.source obj))) || Maybe.isJust (Game.copyStampOf obj)
 
--- The printings any of whose faces answers `states`: mayStateZone's set.
--- Game.printingIdOfSource names the printing Game.cardOfSource reads, so a
--- member is exactly a card whose printed faces could state the zone.
-statingPrintings :: (Face.Face Card.Type.Card -> Bool) -> GameState.GameState -> Set.Set PrintingId.PrintingId
-statingPrintings states = Map.keysSet . Map.filter (Foldable.any states . Card.Type.faces . Printing.card) . (Bookkeeping.printings . GameState.bookkeeping)
+-- mayStateZone's question of any static ability at all, whatever zone it
+-- functions from: a graveyard's cards, which may state none (CR 113.6f).
+mayBearStatic :: GameState.GameState -> Object.Object -> Bool
+mayBearStatic gs = mayStateZone (KnownPrintings.withStatics (Bookkeeping.printings (GameState.bookkeeping gs)))
 
--- Does any static ability of this face state `zone`? mayStateZone's question
--- for the static walks.
-staticStatesZone :: Zone.Zone -> Face.Face card -> Bool
-staticStatesZone zone = Foldable.any (statesZone zone) . Face.staticAbilities
+-- The printings any of whose faces states a zone, by `stated`: mayStateZone's
+-- sets. Game.printingIdOfSource names the printing Game.cardOfSource reads, so
+-- a member is exactly a card whose printed faces could state the zone.
+statingPrintings :: (KnownPrintings.KnownPrintings -> Map.Map Zone.Zone (Set.Set PrintingId.PrintingId)) -> GameState.GameState -> Zone.Zone -> Set.Set PrintingId.PrintingId
+statingPrintings stated gs zone = Map.findWithDefault Set.empty zone (stated (Bookkeeping.printings (GameState.bookkeeping gs)))
 
--- The printings with a static ability stating `zone`: mayStateZone's set for
+-- The printings with a static ability stating a zone: mayStateZone's sets for
 -- the static walks.
-staticStating :: Zone.Zone -> GameState.GameState -> Set.Set PrintingId.PrintingId
-staticStating zone = statingPrintings (staticStatesZone zone)
+staticStating :: GameState.GameState -> Zone.Zone -> Set.Set PrintingId.PrintingId
+staticStating = statingPrintings KnownPrintings.staticsStating
 
 -- Fold over every card in one per-player zone, across every player, WITHOUT
 -- materializing the ids: gatherGiven walks the two hidden zones on every
@@ -4293,7 +4289,7 @@ castZoneKeyword face keyword = not (Foldable.null (Keyword.permissionsFor (TypeL
 -- CR 113.6b / 113.6f: does this static of `face` function while its card is in a
 -- graveyard? A stated set decides alone; an unstated one functions there only
 -- if it grants a keyword castZoneKeyword classifies. gatherGiven's
--- fromGraveyardCard gathers exactly these, and Cast.unpermittedInGraveyard
+-- fromGraveyardCard gathers exactly these, and Cast.unpermittedWhereItLies
 -- rules out a card printing none of them.
 functionsInGraveyard :: Face.Face Card.Type.Card -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 functionsInGraveyard face sa =
@@ -4302,9 +4298,7 @@ functionsInGraveyard face sa =
     else statesZone Zone.Graveyard sa
 
 -- CR 113.6's first sentence: the card types whose object has its abilities
--- function on the stack rather than on the battlefield. anyConditional
--- deliberately does NOT narrow by this -- a superset costs a second walk, where
--- a subset would leave an "as long as" clause (CR 611.3a) wired open.
+-- function on the stack rather than on the battlefield.
 spellStaticTypes :: Set.Set CardType.CardType
 spellStaticTypes = Set.fromList [CardType.Instant, CardType.Sorcery]
 
@@ -4519,7 +4513,7 @@ removalsReaching gs =
 -- do, sharing the seed and the gate's answers with gather.
 gatedFrom :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> [Gathered]
 gatedFrom functioning ungated gs =
-  if anyConditional gs
+  if anyConditional ungated
     then gatherGiven landTypesSettled (\_ _ _ -> False) (const False) functioning gs
     else ungated
 
@@ -5265,10 +5259,15 @@ bestowGathered gs =
                 )
                 Keyword.bestowModifications
         _ -> []
-   in Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs) <> Game.allStacks gs <> Set.toList (GameState.exile gs) <> Set.toList (GameState.command gs))
-        <> foldZoneCards GameState.hand fromObject gs
-        <> foldZoneCards GameState.graveyard fromObject gs
-        <> foldZoneCards GameState.library fromObject gs
+   in -- Asked of the object map first: almost no board has one, and every
+      -- card in every zone is a lookup of its own.
+      if Foldable.any Object.bestowed (GameState.objects gs)
+        then
+          Foldable.concatMap fromObject (Set.toList (GameState.battlefield gs) <> Game.allStacks gs <> Set.toList (GameState.exile gs) <> Set.toList (GameState.command gs))
+            <> foldZoneCards GameState.hand fromObject gs
+            <> foldZoneCards GameState.graveyard fromObject gs
+            <> foldZoneCards GameState.library fromObject gs
+        else []
 
 -- CR 701.60c / 613.1f: a SUSPECTED permanent has menace, emitted as a layer-6
 -- grant on the permanent itself. Read off Object.designations on every
@@ -7621,7 +7620,10 @@ noValueWhere admits = if admits Layer.CharacteristicPT then noValuePT else id
 -- (projectAll) instead of re-gathering per object. Where CR 208.5 goes for the
 -- FINISHED fold; noValueAt above is where it goes for a bounded one.
 projectFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-projectFrom cands oid gs = noValuePT (projectWith (const True) cands oid gs)
+projectFrom cands =
+  -- Bound before the object, so a sweep shares projectWith's candidate-only work.
+  let forObject = projectWith (const True) cands
+   in \oid gs -> noValuePT (forObject oid gs)
 
 -- projectFrom beside CR 613.6's decisions from the same fold: by gEffect, whether
 -- each static ability's effect applied to `oid`, one never asked having no key.
@@ -7782,7 +7784,7 @@ lendersFrom from src gs = case from of
   LentCards.Bound -> (Zone.Stack, [])
 
 -- CR 702: an object's keyword abilities after the layer fold, counted per
--- keyword. Most readers want hasKeyword or totalToxic.
+-- keyword. Most readers want hasKeyword.
 keywordsOf :: ObjectId.ObjectId -> GameState.GameState -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
 keywordsOf = keywordsGiven Map.empty
 
@@ -8529,9 +8531,12 @@ replacementsAffecting gs =
       --
       -- ReplacementProvenance.Minted, replacementsOfGiven's mark for every row a
       -- rule writes onto an object rather than a face printing it.
-      mintedInHand oid = fmap (\re -> (True, (oid, ReplacementProvenance.Minted, re))) (Keyword.handReplacementsOf (handMintingKeywordsGiven handGrantInForce oid gs))
+      mintedInHand oid = fmap (\re -> (True, (oid, ReplacementProvenance.Minted, re))) (Keyword.handReplacementsOf (handMintingKeywordsGiven keywordsHere handGrantInForce oid gs))
       -- A thunk, so the grantor walk runs once per gather rather than per card.
       handGrantInForce = madnessGrantInForce gs
+      -- One gather for every card in a hand or a graveyard the two walks
+      -- project, and none where they project none.
+      keywordsHere = let forObject = projectFrom (gather gs) in \oid -> PC.keywords (forObject oid gs)
       -- CR 702.52a's replacement, minted for a card in a GRAVEYARD --
       -- `mintedInHand`'s sibling one zone over.
       -- Parun.Engine.Keyword.graveyardReplacementsOf is what decides which
@@ -8555,7 +8560,7 @@ replacementsAffecting gs =
         Nothing -> []
         Just face
           | not (mintsOffBattlefield Keyword.graveyardReplacementsOf graveyardGrantInForce face) -> []
-          | otherwise -> fmap (\re -> (True, (oid, ReplacementProvenance.Minted, re))) (Keyword.graveyardReplacementsOf (Map.keysSet (keywordsOf oid gs)))
+          | otherwise -> fmap (\re -> (True, (oid, ReplacementProvenance.Minted, re))) (Keyword.graveyardReplacementsOf (Map.keysSet (keywordsHere oid)))
       -- Does anything grant a keyword that mints a graveyard row? A thunk: only
       -- a graveyard card whose ability face has no such keyword forces it.
       graveyardGrantInForce = mintingGrantInForce Keyword.graveyardReplacementsOf gs
@@ -8568,7 +8573,7 @@ replacementsAffecting gs =
           <> foldStatingCards stateable GameState.library (rowStating Zone.Library) (statedFrom Zone.Library) gs
           <> Foldable.concatMap (statedFrom Zone.Exile (rowStating Zone.Exile)) (Set.toList (GameState.exile gs))
           <> Foldable.concatMap (statedFrom Zone.Command (rowStating Zone.Command)) statingCommand
-      rowStating zone = statingPrintings (Foldable.any (statesZoneOfRow zone) . Face.replacementEffects) gs
+      rowStating = statingPrintings KnownPrintings.replacementsStating gs
       stateable = stateableIn gs
       -- The short-circuit guards the two walks that PROJECT, and nothing else:
       -- `stated` reads ability faces, behind mayStateZone everywhere but the
@@ -8591,16 +8596,16 @@ replacementsAffecting gs =
 -- projection's set differing there only in keywords that mint nothing in a
 -- hand.
 handMintingKeywordsOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
-handMintingKeywordsOf oid gs = handMintingKeywordsGiven (madnessGrantInForce gs) oid gs
+handMintingKeywordsOf oid gs = handMintingKeywordsGiven (\x -> keywordsOf x gs) (madnessGrantInForce gs) oid gs
 
--- `handMintingKeywordsOf` with `madnessGrantInForce`'s answer handed in, for a
--- walk over every hand that asks it once.
-handMintingKeywordsGiven :: Bool -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
-handMintingKeywordsGiven granted oid gs = case View.abilityFaceOfId oid gs of
+-- `handMintingKeywordsOf` with `madnessGrantInForce`'s answer and a card's
+-- projected keywords handed in, for a walk over every hand that takes both once.
+handMintingKeywordsGiven :: (ObjectId.ObjectId -> Map.Map Keyword.Type.Keyword Natural.Type.Natural) -> Bool -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
+handMintingKeywordsGiven projected granted oid gs = case View.abilityFaceOfId oid gs of
   Nothing -> Set.empty
   Just face
     | not (mintsOffBattlefield Keyword.handReplacementsOf granted face) -> Set.empty
-    | otherwise -> Map.keysSet (keywordsOf oid gs)
+    | otherwise -> Map.keysSet (projected oid)
 
 -- Does anything grant madness (`keywordGrantInForce`)?
 madnessGrantInForce :: GameState.GameState -> Bool
@@ -8682,15 +8687,14 @@ storedWrites p gs = Foldable.any (Foldable.any p . grantedDefiningParts . Contin
 -- 113.6p names), and CR 113.6b / 113.6f put a card's abilities to work from the stack, a graveyard, a
 -- hand, a library or exile.
 --
--- anyConditional's walk with its predicate swapped, and sound for that
--- function's reason: each arm reads the SAME list its walk in gatherGiven does.
+-- Sound because each arm reads the SAME list its walk in gatherGiven does.
 -- The first three take functionsFromZone, a SUPERSET of what gatherGiven keeps
 -- -- rule 113.6b's stated set answers the same either way, and where an ability
 -- states no zone this admits it against gatherGiven's narrower default (rule
 -- 113.6's card types on the stack, rule 113.6f's classification in a graveyard).
 -- A superset costs the board one walk it did not need; a subset would drop a
 -- rule 614.1 row. The two HIDDEN zones and exile narrow instead and cost nothing
--- for it, for the reason anyConditional states: rule 113.6b's stated set is a
+-- for it: rule 113.6b's stated set is a
 -- printed field, and an ability that states no zone is one gatherGiven's stating
 -- walks cannot keep however `p` answers.
 --
@@ -8701,28 +8705,28 @@ storedWrites p gs = Foldable.any (Foldable.any p . grantedDefiningParts . Contin
 elsewhereGrants :: (Rewrite.Modification -> Bool) -> GameState.GameState -> Bool
 elsewhereGrants p gs =
   let stateable = stateableIn gs
+      stating = staticStating gs
       writes sa = Foldable.any p (StaticAbility.modifications sa)
       grants zone oid = case View.abilityFaceOfId oid gs of
         Nothing -> False
         Just face -> Foldable.any (\sa -> View.functionsFromZone zone sa && writes sa) (Face.staticAbilities face)
-      grantsStating zone stating oid = case Game.lookupObject oid gs of
+      grantsStating zone printings oid = case Game.lookupObject oid gs of
         Nothing -> False
-        Just obj | not (mayStateZone stating obj) -> False
+        Just obj | not (mayStateZone printings obj) -> False
         Just obj -> case View.abilityFaceOf oid obj gs of
           Nothing -> False
           Just face -> Foldable.any (\sa -> statesZone zone sa && writes sa) (Face.staticAbilities face)
    in Foldable.any (grants Zone.Command) (Set.toList (GameState.command gs))
         || Foldable.any (grants Zone.Stack) (Game.allStacks gs)
-        || Foldable.any (grants Zone.Graveyard) (graveyardCards gs)
-        || anyStatingCard stateable GameState.hand (staticStating Zone.Hand gs) (grantsStating Zone.Hand) gs
-        || anyStatingCard stateable GameState.library (staticStating Zone.Library gs) (grantsStating Zone.Library) gs
-        || Foldable.any (grantsStating Zone.Exile (staticStating Zone.Exile gs)) (Set.toList (GameState.exile gs))
+        || Foldable.any (\oid -> maybe False (mayBearStatic gs) (Game.lookupObject oid gs) && grants Zone.Graveyard oid) (graveyardCards gs)
+        || anyStatingCard stateable GameState.hand (stating Zone.Hand) (grantsStating Zone.Hand) gs
+        || anyStatingCard stateable GameState.library (stating Zone.Library) (grantsStating Zone.Library) gs
+        || Foldable.any (grantsStating Zone.Exile (stating Zone.Exile)) (Set.toList (GameState.exile gs))
 
 -- Does a granted ability write a modification satisfying `p` once its new host
 -- holds it? Only a STATIC one writes anything (CR 113.3d); the gates asking
 -- this widen what is gathered, so a stored grant of one is read as its parts.
--- A regression fence: no card in the pool grants a static ability that grants
--- a keyword or a type.
+-- Rune of Flight's grant is one.
 grantedStaticWrites :: (Rewrite.Modification -> Bool) -> GrantedAbility.GrantedAbility Card.Type.Card -> Bool
 grantedStaticWrites p g = case g of
   GrantedAbility.Static sa -> Foldable.any p (StaticAbility.modifications sa)
@@ -9183,16 +9187,12 @@ isBattleFrom :: [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> Bool
 isBattleFrom cands oid gs = Set.member CardType.Battle (PC.cardTypes (projectFrom cands oid gs))
 
 -- Membership, which DISCARDS the count -- right for every keyword whose extra
--- instances the rules call redundant (CR 702.3c). totalToxic is the other shape.
+-- instances the rules call redundant (CR 702.3c). Keyword.totalValue is the other shape.
 hasKeyword :: Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasKeyword = hasKeywordGiven Map.empty
 
 hasKeywordGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 hasKeywordGiven pcs keyword oid gs = Map.member keyword (keywordsGiven pcs oid gs)
-
--- Rule 702.164b: a creature's total toxic value (Keyword.totalValue).
-totalToxic :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-totalToxic oid gs = Keyword.totalValue KeywordFamily.Toxic (keywordsOf oid gs)
 
 -- The battlefield permanents a player controls (CR 108.4). Computes the grant
 -- list ONCE and threads it, which is linear rather than quadratic.

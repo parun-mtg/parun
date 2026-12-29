@@ -5,7 +5,6 @@ module Parun.Codec.SpellWasCastSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
-import qualified Parun.Codec.LastKnownSpec as LastKnownSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.SpellWasCast as SpellWasCast
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
@@ -21,13 +20,36 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.Zone as Zone
+
+-- | One untagged unit of green mana, for the mana-spent fields.
+greenUnit :: ManaUnit.ManaUnit
+greenUnit =
+  ManaUnit.MkManaUnit
+    { ManaUnit.manaType = ManaType.Colored Color.Green,
+      ManaUnit.tags = Set.empty,
+      ManaUnit.retention = ManaRetention.Ordinary,
+      ManaUnit.restrictions = Set.empty,
+      ManaUnit.rider = Nothing,
+      ManaUnit.spendTrigger = Nothing,
+      ManaUnit.sourceChoices = Nothing,
+      ManaUnit.sourceLastExiled = Nothing,
+      ManaUnit.producer = Nothing,
+      ManaUnit.undecided = False
+    }
+
+-- | `greenUnit`'s encoding.
+greenUnitJson :: String
+greenUnitJson = "{\"manaType\":{\"type\":\"Colored\",\"value\":\"Green\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null}"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
@@ -59,7 +81,7 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
                   }
               ],
             SpellWasCast.permission = Just (ObjectId.MkObjectId 5),
-            SpellWasCast.manaSpent = Mana.MkMana [LastKnownSpec.greenUnit],
+            SpellWasCast.manaSpent = Mana.MkMana [greenUnit],
             SpellWasCast.faceDown = True
           }
       )
@@ -68,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
           <> ",\"announcedColors\":[\"Red\",\"Green\"],\"zone\":\"Hand\",\"pileOf\":1,\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3},\"targets\":[{\"object\":4,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}],\"permission\":5,\"manaSpent\":["
-          <> LastKnownSpec.greenUnitJson
+          <> greenUnitJson
           <> "],\"faceDown\":true}"
       )
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellWasCast.codec

@@ -317,10 +317,11 @@ performed quotation person who =
         fmap ((,) tapped) (NonEmpty.nonEmpty (fmap (fmap snd) ks))
       created :: Grammar Effect
       created =
-        Grammar.embed
-          make
-          (\e -> case e of Effect.Create c -> Just ((EntryRiders.tapped (Create.riders c), EntryRiders.attacking (Create.riders c)), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
-          (Grammar.choice [forEach charging, Grammar.partial (\(tapped, ks) -> Just ((tapped, Nothing), ks)) (\((tapped, attacking), ks) -> Monad.guard (Maybe.isNothing attacking) *> Just (tapped, ks)) minted, charging])
+        Grammar.admitting (\s _ -> not (Scope.tokened s)) $
+          Grammar.embed
+            make
+            (\e -> case e of Effect.Create c -> Just ((EntryRiders.tapped (Create.riders c), EntryRiders.attacking (Create.riders c)), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
+            (Grammar.choice [forEach charging, Grammar.partial (\(tapped, ks) -> Just ((tapped, Nothing), ks)) (\((tapped, attacking), ks) -> Monad.guard (Maybe.isNothing attacking) *> Just (tapped, ks)) minted, charging])
       -- "A Royal Role token attached to target creature" (CR 303.4i).
       hosted =
         Grammar.partial
@@ -364,6 +365,7 @@ performed quotation person who =
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Grammar.choice [created, hosted])))),
           Grammar.before (if person == Mood.Third then "creates " else "create ") (Grammar.only (Minting.minting (Reference.forgetting (Copying.duplicate quotation who)))),
           Grammar.choice (Monad.guard (person == Mood.Bare) *> [Grammar.only (Copying.spell quotation who)]),
+          Grammar.choice (Monad.guard (person == Mood.Imperative) *> [Grammar.only (Minting.minting (Reference.forgetting (Copying.mirrored quotation who)))]),
           Grammar.partial several several (Grammar.listed ", then" g),
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g)

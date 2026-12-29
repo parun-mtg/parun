@@ -280,8 +280,7 @@ defendingPlayerSpec s registry = Spec.describe s "DefendingPlayer" $ do
   Spec.it s "CR 507.1 an answer that is not one of the candidates falls back to the first" $ do
     -- A broken interpreter, not a game state: it names the ACTIVE player.
     -- Discriminating against `defender = Just answer` unchecked, which would
-    -- let alice attack herself and, once Task 4 lands, deal combat damage to
-    -- the attacking player.
+    -- let alice attack herself and deal combat damage to the attacking player.
     let (after, _) =
           State.runState
             (fmap snd (Engine.runGame (choosesDefender S.alice) (S.oneDefendingPlayer S.threePlayerGame) (Engine.runTurnBasedActions (Phase.Combat CombatStep.BeginningOfCombat))))

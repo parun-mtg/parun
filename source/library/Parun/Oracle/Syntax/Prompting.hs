@@ -8,7 +8,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Parun.Oracle.Reflexive as Reflexive
-import qualified Parun.Oracle.Syntax.Condition as Condition
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Payment as Payment
@@ -27,6 +27,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
 
@@ -45,6 +46,10 @@ whenDone literal modal = Grammar.embed Reflexive.arm Reflexive.payload (Grammar.
 reflexive :: Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 reflexive = Payment.whenPaid . Grammar.only . whenDone ". when you do, "
 
+-- | "Sacrifice a creature. When you do, ...": there may be none to sacrifice.
+compelled :: Grammar (Modal.Modal Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+compelled = Grammar.mentioning ". when you do, " . Payment.sacrificing . Grammar.only . whenDone ". when you do, "
+
 -- | What must be done rather than may, which the ability asks of itself whether
 -- it was. Tokens created instead of others would each be one it was done for,
 -- and so would counters (Craig Boone, Novac Guard's ruling).
@@ -57,13 +62,16 @@ prompted sentence modal =
         Effect.Create _ -> True
         Effect.CreateCopy _ -> True
         _ -> False
+      sacrifices e = case e of
+        Effect.PlayerSacrifices x -> PlayerSacrifices.players x == Reference.you
+        _ -> False
    in Grammar.mentioning ". when you do, " $
         Grammar.partial
-          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || counted e || Sentence.isLater e || Sentence.enters e) es)) *> Just (Sentence.clause Optionality.Mandatory Nothing (es <> [a])))
+          (\(es, a) -> Monad.guard (not (Foldable.any (\e -> creates e || counted e || sacrifices e || Sentence.isLater e || Sentence.enters e) es)) *> Just (Sentence.clause Optionality.Mandatory Nothing (es <> [a])))
           ( \c -> do
               Monad.guard (c == Sentence.clause Optionality.Mandatory Nothing (Sentence.effects c))
               (es, a) <- List.unsnoc (Sentence.effects c)
-              Monad.guard (not (Foldable.null es) && not (Foldable.any creates es)) *> Just (es, a)
+              Monad.guard (not (Foldable.null es) && not (Foldable.any (\e -> creates e || sacrifices e) es)) *> Just (es, a)
           )
           (Grammar.both sentence (whenDone ". when you do, " modal))
 
@@ -72,7 +80,7 @@ vanished :: Grammar (Modal.Modal Card.Card Ability) -> Grammar [Clause.Clause Ca
 vanished modal =
   let -- The card the source became, which its name is once it has left.
       became = Grammar.admitting (\st _ -> Scope.departed st == Just Target.selfSlot) (Grammar.exactly Reference.self Target.becameSlot)
-      did = Condition.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound Move.goneSlot) (Filter.And []) Aggregation.Members))
+      did = Comparing.least 1 (Quantity.Count (Count.Type.MkCount (Scope.Type.OverBound BoundReading.AsBound Move.goneSlot) (Filter.And []) Aggregation.Members))
    in Grammar.mentioning ". when you do, " $
         Grammar.embed
           (\(r, a) -> [Sentence.clause Sentence.may Nothing (Move.departing r), (Sentence.clause Optionality.Mandatory Nothing [a]) {Clause.condition = Just did}])

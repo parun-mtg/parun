@@ -32,31 +32,18 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
+                      "type": "AgainstSlot",
                       "value": {
-                        "aggregation": {
-                          "type": "Members"
+                        "quantity": {
+                          "type": "Measure",
+                          "value": "Power"
                         },
-                        "filter": {
-                          "type": "Measures",
-                          "value": {
-                            "comparison": "AtLeast",
-                            "measure": "Power",
-                            "operand": {
-                              "type": "Literal",
-                              "value": 4
-                            }
-                          }
-                        },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "mine"
-                        }
+                        "slot": "mine"
                       }
                     },
                     "threshold": {
                       "type": "Literal",
-                      "value": 1
+                      "value": 4
                     }
                   }
                 },

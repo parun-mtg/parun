@@ -921,9 +921,9 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
 -- CR 303.4a/601.2c: an Aura spell's target is its enchant slot, defined by the
 -- card, not by a mode -- Unholy Strength (the Auras gate card) has one empty
 -- mode and a Face.enchant of "target creature" (CardSpec's auraCardSpec).
--- Task 6 merges Card.enchantSlotMap into allTargetSlots/modesTargetSlots and
--- teaches Target.fillableModes the extra slots a card declares outside its
--- modes, so castability sees the enchant slot too -- without either function
+-- allTargetSlots/modesTargetSlots hold Card.enchantSlotMap, and
+-- Target.fillableModes takes the slots a card declares outside its modes, so
+-- castability sees the enchant slot too -- without either function
 -- learning what an Aura is.
 auraTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraTargetSpec s registry = Spec.describe s "AuraTarget" $ do
@@ -1567,9 +1567,6 @@ castResolved answer oid gs =
 throughEndStep :: GameState.GameState -> GameState.GameState
 throughEndStep gs = Foldable.foldl' (\g _ -> S.runPure (payingAttacking []) g Engine.runStep) gs [1 .. (8 :: Int)]
 
-theBlue :: ManaSymbol.ManaSymbol
-theBlue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
-
 -- Cast.entwineOffer's and Cast.announceOptionalCosts' candidate list: each
 -- candidate cost beside the CR 601.2f reductions it brings, which is empty for
 -- every candidate but CR 702.119a's emerge, and its spend rule, which none here has.
@@ -1801,7 +1798,7 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
     Spec.assertBool s (not (Foldable.null (plain tight)) && Foldable.length (plain tight) < Foldable.length (plain roomy) && Foldable.length (plain roomy) < Foldable.length (Cast.castProposals (const True) S.alice roomy)) "some casts are offered and some refused on each board"
 
   -- #6472: castableSpells skips a graveyard card printing nothing under an
-  -- anthem alone (Cast.unpermittedInGraveyard), and must skip none that
+  -- anthem alone (Cast.unpermittedWhereItLies), and must skip none that
   -- Muldrotha's CastFrom row or Lier's granted flashback opens.
   Spec.it s "#6472 castableSpells skips no graveyard card a permission could name" $ do
     let named = S.printingOf s registry
@@ -1864,7 +1861,46 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
         plain = filter (\(oid, name, facing) -> Cast.castable S.alice oid name facing gs) (Cast.castProposals (const True) S.alice gs)
     Spec.assertEqWith s "the enumeration offers what the plain one does" (Cast.castableSpells S.alice gs) plain
     Spec.assertBool s (Foldable.any (\(oid, _, _) -> oid == anglerId) plain && Foldable.any (\(oid, _, _) -> oid == thinkId) plain) "both the flashback and the disturb cast are offered"
-    Spec.assertEqWith s "Serra Angel is ruled out, Think Twice and the Angler are not" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows gs) gs) [angelId, thinkId, anglerId]) [True, False, False]
+    Spec.assertEqWith s "Serra Angel is ruled out, Think Twice and the Angler are not" (fmap (Cast.unpermittedWhereItLies (PlayerEffect.printedRows gs) (Projection.gatherUngated gs) gs) [angelId, thinkId, anglerId]) [True, False, False]
+
+  -- CR 601.3: nor is an exiled card carrying no permission projected, while a
+  -- foretold one (CR 702.143a) is left to `castable`.
+  Spec.it s "an exiled card with no permission is ruled out unprojected" $ do
+    let named = S.printingOf s registry
+    lands <- traverse named ["Plains", "Plains", "Plains", "Plains", "Plains"]
+    angel <- named "Serra Angel"
+    let base = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (Setup.emptyGame S.bothPlayers) lands
+        (angelId, g1) = S.addExiledCard angel S.alice base
+        (foretoldId, g2) = S.addExiledCard angel S.alice g1
+        gs =
+          g2
+            { GameState.objects = Map.adjust (\o -> o {Object.foretold = Just 0}) foretoldId (GameState.objects g2),
+              GameState.turn =
+                (GameState.turn g2)
+                  { TurnRegisters.phase = Phase.PrecombatMain,
+                    TurnRegisters.activePlayer = S.alice,
+                    TurnRegisters.priority = Just S.alice
+                  }
+            }
+        plain = filter (\(oid, name, facing) -> Cast.castable S.alice oid name facing gs) (Cast.castProposals (const True) S.alice gs)
+    Spec.assertEqWith s "the unmarked Angel is ruled out, the foretold one is not" (fmap (Cast.unpermittedWhereItLies (PlayerEffect.printedRows gs) (Projection.gatherUngated gs) gs) [angelId, foretoldId]) [True, False]
+    Spec.assertEqWith s "the enumeration offers what the plain one does" (Cast.castableSpells S.alice gs) plain
+
+  -- CR 611.3a: a proposal shares the board's gather only where no "as long as"
+  -- clause gates it (Kird Ape's) and the card prints no static ability of its
+  -- own (a second Anthem's).
+  Spec.it s "a hand card's proposal shares the board's gather only where neither can change it" $ do
+    let named = S.printingOf s registry
+    anthem <- named "Glorious Anthem"
+    ape <- named "Kird Ape"
+    piker <- named "Goblin Piker"
+    let (pikerId, g1) = S.addHandCard piker S.alice (snd (S.addPermanent anthem S.alice (Setup.emptyGame S.bothPlayers)))
+        (heldId, plain) = S.addHandCard anthem S.alice g1
+        (_, gated) = S.addPermanent ape S.alice g1
+        shares gs oid = Maybe.isJust (Projection.gatheredAsProposed (Projection.gatherUngated gs) gs oid)
+    Spec.assertEqWith s "beside an unconditional anthem" (shares g1 pikerId) True
+    Spec.assertEqWith s "beside a conditional static ability" (shares gated pikerId) False
+    Spec.assertEqWith s "a card with a static ability" (shares plain heldId) False
 
   -- An effect beyond colour and power and toughness rules a graveyard card out
   -- unprojected unless its candidate set holds the card. Levitation's flying
@@ -1896,9 +1932,9 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
         (angelP, _, painted) = board [levitation, painter]
     Spec.assertEqWith s "under Levitation the enumeration offers what the plain one does" (Cast.castableSpells S.alice levitated) (plain levitated)
     Spec.assertBool s (Foldable.any (\(oid, _, _) -> oid == thinkL) (plain levitated)) "Think Twice's flashback is offered"
-    Spec.assertEqWith s "under Levitation Serra Angel is ruled out and Think Twice is not" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows levitated) levitated) [angelL, thinkL]) [True, False]
+    Spec.assertEqWith s "under Levitation Serra Angel is ruled out and Think Twice is not" (fmap (Cast.unpermittedWhereItLies (PlayerEffect.printedRows levitated) (Projection.gatherUngated levitated) levitated) [angelL, thinkL]) [True, False]
     Spec.assertEqWith s "beside Painter's Servant the enumeration offers what the plain one does" (Cast.castableSpells S.alice painted) (plain painted)
-    Spec.assertEqWith s "and Serra Angel is still ruled out" (Cast.unpermittedInGraveyard (PlayerEffect.printedRows painted) painted angelP) True
+    Spec.assertEqWith s "and Serra Angel is still ruled out" (Cast.unpermittedWhereItLies (PlayerEffect.printedRows painted) (Projection.gatherUngated painted) painted angelP) True
 
   -- CR 113.6b / 113.6f: a static functioning only on the battlefield is no
   -- reason to project a buried card. Glorious Anthem's and Goblin King's state
@@ -1927,9 +1963,9 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
         plain gs = filter (\(oid, name, facing) -> Cast.castable S.alice oid name facing gs) (Cast.castProposals (const True) S.alice gs)
         (statics, quiet) = board [anthem, king]
         (spawningIds, corrupted) = board [spawning]
-    Spec.assertEqWith s "the Anthem and the King are ruled out" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows quiet) quiet) statics) [True, True]
+    Spec.assertEqWith s "the Anthem and the King are ruled out" (fmap (Cast.unpermittedWhereItLies (PlayerEffect.printedRows quiet) (Projection.gatherUngated quiet) quiet) statics) [True, True]
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice quiet) (plain quiet)
-    Spec.assertEqWith s "Viral Spawning is not ruled out" (fmap (Cast.unpermittedInGraveyard (PlayerEffect.printedRows corrupted) corrupted) spawningIds) [False]
+    Spec.assertEqWith s "Viral Spawning is not ruled out" (fmap (Cast.unpermittedWhereItLies (PlayerEffect.printedRows corrupted) (Projection.gatherUngated corrupted) corrupted) spawningIds) [False]
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice corrupted) (plain corrupted)
     Spec.assertBool s (Foldable.any (\(oid, _, _) -> Foldable.elem oid spawningIds) (plain corrupted)) "Viral Spawning's flashback is offered"
 

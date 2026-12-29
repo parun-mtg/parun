@@ -291,15 +291,13 @@ fortificationSpec s registry = Spec.describe s "Fortification" $ do
 -- anything at all. Both detach and leave the permanent on the battlefield.
 unattachableSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 unattachableSpec s registry = Spec.describe s "Unattachable" $ do
-  -- CR 704.5p, second sentence: "if any nonbattle, noncreature permanent
-  -- that's neither an Aura, an Equipment, nor a Fortification is attached to
-  -- an object or player, it becomes unattached and remains on the
-  -- battlefield." No card can produce this state -- nothing in the pool
-  -- strips the Equipment subtype, and nothing attaches a land -- so the
-  -- attachment is hand-built, the way the CR 301.5 case in the Equipment
-  -- group above hand-builds an Equipment on a land. What it pins is that the
-  -- branch reads the permanent's own types and not its host's: the Piker here
-  -- is a legal host for anything that may be attached at all.
+  -- CR 704.5p, second sentence: "if any nonbattle, noncreature permanent that's
+  -- neither an Aura, an Equipment, nor a Fortification is attached to an object
+  -- or player, it becomes unattached and remains on the battlefield." The
+  -- attachment is hand-built, the way the CR 301.5 case in the Equipment group
+  -- above hand-builds an Equipment on a land. What it pins is that the branch
+  -- reads the permanent's own types and not its host's: the Piker here is a
+  -- legal host for anything that may be attached at all.
   Spec.it s "CR 704.5p a land attached to a creature detaches and stays on the battlefield" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -441,16 +439,6 @@ spec s registry = Spec.describe s "Parun.Engine.Aura" $ do
   animateDeadSpec s registry
   groupAttachSpec s registry
   auraSwapSpec s registry
-
--- What every attached battlefield permanent is attached to. The whole-board read
--- an Aura test wants when the id it would look up is not the one it holds: CR
--- 400.7 mints a fresh id for the battlefield incarnation of a resolved Aura
--- spell.
-attachments :: GameState.GameState -> [Maybe Recipient.Recipient]
-attachments gs =
-  fmap
-    Object.attachedTo
-    (filter (\o -> Object.zone o == Zone.Battlefield && Maybe.isJust (Object.attachedTo o)) (Map.elems (GameState.objects gs)))
 
 -- The battlefield permanents attached to `host`. How a test finds the Aura a
 -- resolved Aura SPELL entered as: CR 400.7 mints a fresh id for the battlefield

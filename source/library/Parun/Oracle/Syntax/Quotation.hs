@@ -255,9 +255,11 @@ paidFor =
               let granter = Cost.granterNamed (Cost.Type.components c)
                in (Cost.numbered_ (Cost.Type.components c) (Cost.removals (Cost.Type.components c) s))
                     { Scope.activating = False,
+                      Scope.responding = False,
                       Scope.announced = varies c,
                       Scope.known = if varies c then Scope.Announced else Scope.Unknown,
                       Scope.victim = Cost.victims (Cost.Type.components c),
+                      Scope.discarding = Cost.discards (Cost.Type.components c),
                       Scope.banishing = Cost.banishes (Cost.Type.components c),
                       -- A loyalty ability is no mana ability (CR 605.1a): its "or" is
                       -- chosen as it resolves.
@@ -300,10 +302,10 @@ triggered payload =
   let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = maybe zones (Set.union zones) (gate >>= whence), TriggeredAbility.limit = limit}
       match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), maybe id (flip Set.difference) (TriggeredAbility.intervening t >>= whence) (TriggeredAbility.functionsFrom t)), TriggeredAbility.modal t), TriggeredAbility.limit t)
       -- Where a condition has the source be (CR 113.6).
-      whence gate = Monad.guard (gate == Condition.buried) *> Just (Set.singleton Zone.Graveyard)
+      whence gate = lookup gate [(Condition.buried, Set.singleton Zone.Graveyard), (Condition.eminent, Set.fromList [Zone.Battlefield, Zone.Command])]
       limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1)), Grammar.exactly " Do this only once each turn." (TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex 0)))]
       -- An X in the source's mana cost is no triggered ability's.
-      unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) (Trigger.header intervening)
+      unannounced = Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) (Trigger.header intervening)
       -- "If [condition]" after the event (CR 603.4).
       intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after (Grammar.choice [Condition.resolving, Condition.ofNamed, Melding.paired, Grammar.exactly (Reference.self <> " is in your graveyard") Condition.buried]) ", "))]
       -- Not of the first instruction, whose "if" a trigger's own words end with.
@@ -313,7 +315,7 @@ triggered payload =
         TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> Foldable.all (Foldable.any (\c -> Clause.optionality c /= Optionality.Mandatory || Maybe.isJust (Clause.payGate c)) . take 1 . Foldable.toList . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
         _ -> True
       whole = Grammar.admitting (\_ t -> ungated t && declinable t) (Grammar.embed make match (Grammar.both (Grammar.both (Trigger.speaking unannounced) payload) limited))
-      beside = Reference.laxly (Grammar.partial (\((c, m), limit) -> Just ((triggering c m) {TriggeredAbility.intervening = Just Condition.yourTurn, TriggeredAbility.limit = limit})) (const Nothing) (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition)) " during your turn, ") payload) limited))
+      beside = Reference.laxly (Grammar.partial (\((c, m), limit) -> Just ((triggering c m) {TriggeredAbility.intervening = Just Condition.yourTurn, TriggeredAbility.limit = limit})) (const Nothing) (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) Trigger.condition)) " during your turn, ") payload) limited))
       theirs =
         Grammar.partial
           (\((c, m), limit) -> fmap (\d -> (triggering d m) {TriggeredAbility.limit = limit}) (Trigger.within PlayerRelation.Opponent c))
@@ -321,7 +323,7 @@ triggered payload =
               c <- Trigger.without PlayerRelation.Opponent (TriggeredAbility.condition t)
               Monad.guard (Maybe.isNothing (TriggeredAbility.intervening t)) *> Just ((c, TriggeredAbility.modal t), TriggeredAbility.limit t)
           )
-          (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition)) " during an opponent's turn, ") payload) limited)
+          (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking (Reference.noting (\_ s -> s {Scope.announced = False, Scope.responding = True}) Trigger.condition)) " during an opponent's turn, ") payload) limited)
    in Grammar.choice [whole, Grammar.mentioning " during your turn, " beside, Grammar.mentioning " during an opponent's turn, " theirs]
 
 -- | A triggered ability on that event and no more words.

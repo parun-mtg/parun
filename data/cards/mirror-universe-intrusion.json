@@ -117,52 +117,40 @@
                 },
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "CreateCopy",
                     "value": {
-                      "body": [
+                      "exceptions": [
                         {
-                          "type": "CreateCopy",
-                          "value": {
-                            "exceptions": [
-                              {
-                                "type": "GainKeywords",
-                                "value": [
-                                  {
-                                    "type": "Menace"
-                                  }
-                                ]
-                              }
-                            ],
-                            "original": {
-                              "type": "OfObject",
-                              "value": {
-                                "type": "InSlot",
-                                "value": "creature"
-                              }
-                            }
-                          }
-                        }
-                      ],
-                      "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
+                          "type": "GainKeywords",
                           "value": [
                             {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "HeldByBound",
-                              "value": {
-                                "holder": "Controller",
-                                "slot": "opponent"
-                              }
+                              "type": "Menace"
                             }
                           ]
                         }
-                      },
-                      "slot": "creature"
+                      ],
+                      "original": {
+                        "type": "OfObject",
+                        "value": {
+                          "type": "EachMatching",
+                          "value": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HeldByBound",
+                                "value": {
+                                  "holder": "Controller",
+                                  "slot": "opponent"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
                     }
                   }
                 ]

@@ -306,33 +306,6 @@ crucibleBoard swamp mountain sorcerer crucible present =
           }
       )
 
--- Is this the offer to play THAT object as a land? Enumerated rather than
--- wildcarded, so a new Action constructor is named by -Werror.
-playing :: ObjectId.ObjectId -> Action.Type.Action -> Bool
-playing wanted action = case action of
-  Action.Type.Play oid _ -> oid == wanted
-  Action.Type.Pass -> False
-  Action.Type.Cast {} -> False
-  Action.Type.Activate _ _ -> False
-  Action.Type.TurnFaceUp {} -> False
-  Action.Type.Unlock _ _ -> False
-  Action.Type.DiscardFromHand _ -> False
-  Action.Type.PerformAsASorcery _ -> False
-  Action.Type.TurnConspiracyFaceUp _ -> False
-  Action.Type.Plot {} -> False
-  Action.Type.Foretell _ -> False
-  Action.Type.Suspend _ -> False
-  Action.Type.PutCompanionIntoHand -> False
-  Action.Type.RollPlanarDie -> False
-  Action.Type.RepeatPass -> False
-  Action.Type.PassAhead -> False
-  Action.Type.RerollShownDie _ _ -> False
-  Action.Type.Ignore _ _ -> False
-  Action.Type.EndEffect {} -> False
-  Action.Type.MakeLaterPayment {} -> False
-  Action.Type.PayLifeForMana _ _ -> False
-  Action.Type.ActivateManaAbility _ -> False
-
 -- Crucible of Worlds {3} Artifact: "You may play lands from your graveyard." The
 -- unrestricted producer of PlayerEffect.PlayLandsFromGraveyard -- one sentence, a
 -- static ability of a battlefield permanent, PlayerScope.Related You, and nothing else on
@@ -410,17 +383,6 @@ crucibleSpec s registry =
           Spec.assertEqWith s "and no land play is offered at all" (filter CastProhibitionSpec.isPlay (Action.legalActions S.alice played)) []
           Spec.assertBool s (Foldable.elem (Zone.Graveyard, S.alice) (PlayerEffect.playLandPiles (PlayerEffect.applying S.alice played) S.alice played)) "though the permission is still standing"
           Spec.assertBool s (Foldable.notElem (Action.Type.Play hers Nothing) (Action.legalActions S.alice played)) "so the Swamp is refused by the count"
-
--- Cast ONE named object and pass at every other prompt -- playOnly above for a
--- cast. Pinned to an id rather than to "whichever cast is offered", so a board
--- that stopped offering it passes rather than repairing the case with some other
--- cast.
-castOnly :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-castOnly wanted p = case p of
-  Prompt.ChooseAction _ _ actions -> case filter (S.isCastOf wanted) actions of
-    h : _ -> h
-    [] -> Action.Type.Pass
-  _ -> S.identityAnswer p
 
 -- alice, bob and carol each have three Forests and a library whose top card is a
 -- creature; alice's library holds a SECOND creature one card down, and her hand
@@ -647,8 +609,8 @@ futureSightSpec s registry =
           (_, _, _, _, _, without) <- board False
           let (withTop, withElves) = S.addLibraryCard elves S.alice with
               (withoutTop, withoutElves) = S.addLibraryCard elves S.alice without
-          Spec.assertEqWith s "without it the top card is ruled out unprojected" (Cast.unpermittedRowGated (PlayerEffect.printedRows withoutElves) S.alice withoutElves withoutTop) True
-          Spec.assertEqWith s "with it the top card is left to castable" (Cast.unpermittedRowGated (PlayerEffect.printedRows withElves) S.alice withElves withTop) False
+          Spec.assertEqWith s "without it the top card is ruled out unprojected" (Cast.unpermittedRowGated (PlayerEffect.printedRows withoutElves) (Projection.gatherUngated withoutElves) S.alice withoutElves withoutTop) True
+          Spec.assertEqWith s "with it the top card is left to castable" (Cast.unpermittedRowGated (PlayerEffect.printedRows withElves) (Projection.gatherUngated withElves) S.alice withElves withTop) False
 
 -- Cast whichever of these objects the engine offers, and pass otherwise. Pinned
 -- to a LIST of ids rather than to "whichever cast is offered", so a board that
@@ -899,22 +861,6 @@ voidWinnowerBoard mountain piker bolt disaster extra =
                 }
           }
       )
-
--- Whatever that player may do, asked in their own precombat main phase with an
--- empty stack -- so a sorcery, a creature spell and an instant are all inside CR
--- 307.1's window and timing is never the reason one is missing.
-askedOf :: PlayerId.PlayerId -> GameState.GameState -> [Action.Type.Action]
-askedOf pid gs =
-  Action.legalActions
-    pid
-    ( gs
-        { GameState.turn =
-            (GameState.turn gs)
-              { TurnRegisters.activePlayer = pid,
-                TurnRegisters.priority = Just pid
-              }
-        }
-    )
 
 voidWinnowerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 voidWinnowerSpec s registry =
@@ -1198,13 +1144,6 @@ dawnhandBoard s registry giantPlusOne active = do
               }
         }
     )
-
--- castOnly, answering CR 601.2h's division of the counters with the one given.
--- PINNED, so an answer the engine did not ask for cannot be repaired.
-castLinkedAnswering :: ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) -> Prompt.Prompt r -> r
-castLinkedAnswering wanted answer p = case p of
-  Prompt.ChooseMixedCounterRemoval {} -> answer
-  _ -> castOnly wanted p
 
 -- Urianger Augurelt {W}{U} Legendary Creature -- Elf Advisor 1/3 (Oracle text
 -- checked against Scryfall 2026-10-07): "Draw Arcanum -- {T}: Look at the top card

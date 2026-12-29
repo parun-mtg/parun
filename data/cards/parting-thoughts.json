@@ -23,21 +23,6 @@
               {
                 "effects": [
                   {
-                    "type": "BindAmount",
-                    "value": {
-                      "quantity": {
-                        "type": "AgainstSlot",
-                        "value": {
-                          "quantity": {
-                            "type": "ObjectCountersOfAnyKind"
-                          },
-                          "slot": "target"
-                        }
-                      },
-                      "slot": "counted"
-                    }
-                  },
-                  {
                     "type": "Destroy",
                     "value": {
                       "ref": {
@@ -55,8 +40,13 @@
                         "value": "You"
                       },
                       "quantity": {
-                        "type": "InSlot",
-                        "value": "counted"
+                        "type": "AgainstSlot",
+                        "value": {
+                          "quantity": {
+                            "type": "ObjectCountersOfAnyKind"
+                          },
+                          "slot": "target"
+                        }
                       }
                     }
                   },
@@ -68,8 +58,13 @@
                         "value": "You"
                       },
                       "quantity": {
-                        "type": "InSlot",
-                        "value": "counted"
+                        "type": "AgainstSlot",
+                        "value": {
+                          "quantity": {
+                            "type": "ObjectCountersOfAnyKind"
+                          },
+                          "slot": "target"
+                        }
                       }
                     }
                   }

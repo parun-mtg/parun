@@ -14,6 +14,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -122,7 +123,7 @@ replacing saying =
       timed = Grammar.choice [Grammar.exactly "" Nothing, Damage.some (Grammar.before " while " (Grammar.admitting (const (/= countered)) Condition.condition))]
       -- What Damage.covered reads as the permanent's own: "~ while it has a +1/+1
       -- counter on it".
-      countered = Condition.compares (Quantity.ObjectCounters CounterKind.PlusOnePlusOne) Comparison.AtLeast 1
+      countered = Comparing.compares (Quantity.ObjectCounters CounterKind.PlusOnePlusOne) Comparison.AtLeast 1
       made = printed Set.empty
       apart p = (PrintedReplacement.condition p, PrintedReplacement.effect p)
       -- It says so wherever it is (CR 113.6).

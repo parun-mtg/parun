@@ -30,9 +30,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- rows one AnySubject requirement stored are one group
 -- (Parun.Engine.BlockRequirement's storedGroups).
 --
--- Runtime-only: card data writes the printed carrier, never one of these. It
--- does have a codec (Parun.Codec.ActiveBlockRequirement), because a game in
--- progress has to be writable to JSON (#126).
+-- Runtime-only: card data writes the printed carrier, never one of these.
 data ActiveBlockRequirement = MkActiveBlockRequirement
   { source :: ObjectId.ObjectId,
     -- | CR 109.5's "you" for a Matching class, baked at resolution:

@@ -116,10 +116,6 @@ wolfToken = CardName.MkCardName (Text.pack "Wolf Token")
 gargoyleName :: CardName.CardName
 gargoyleName = CardName.MkCardName (Text.pack "Thraben Gargoyle")
 
--- The back face Thraben Gargoyle's card prints.
-antagonizerName :: CardName.CardName
-antagonizerName = CardName.MkCardName (Text.pack "Stonewing Antagonizer")
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Transform" $ do
   -- CR 712.8: "A double-faced spell is cast with its front face up by default."

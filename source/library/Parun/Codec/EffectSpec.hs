@@ -2041,9 +2041,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.PhaseOut (PhaseOut.MkPhaseOut (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) Nothing Nothing Nothing (Just (Filter.HasCardType CardType.Creature))))
       " {\"type\":\"PhaseOut\",\"value\":{\"phasingIn\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
-  -- CR 708.2. One slot and no ObjectRef, since Backslide names a target and
-  -- nothing in the pool sweeps a set face down; the listed characteristics are
-  -- CR 708.2a's here, so that key is absent.
+  -- CR 708.2. The listed characteristics are CR 708.2a's here, so that key is
+  -- absent.
   Spec.it s "TurnFaceDown" $
     CommonSpec.assertJsonCodec
       s

@@ -25,9 +25,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- ActiveAttackProhibition's reasons. `timestamp` is stored for
 -- ActiveObjectProhibition's reason, and nothing observes it.
 --
--- Runtime-only: card data writes Parun.Types.ForbidBeingBlocked, never one of
--- these. It has a codec (Parun.Codec.ActiveEvasion) because a game in progress
--- has to be writable to JSON (#126).
+-- Runtime-only: card data writes Parun.Types.ForbidBeingBlocked, never one of these.
 data ActiveEvasion = MkActiveEvasion
   { source :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId,

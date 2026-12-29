@@ -13,7 +13,6 @@ import qualified Parun.Codec.CantSearchLibrariesSpec
 import qualified Parun.Codec.CardAbilitiesSpec
 import qualified Parun.Codec.CardArrivedInSpec
 import qualified Parun.Codec.CardGuessSpec
-import qualified Parun.Codec.CardIdentitySpec
 import qualified Parun.Codec.CardNameSpec
 import qualified Parun.Codec.CardSelectionSpec
 import qualified Parun.Codec.CardSpec
@@ -88,7 +87,6 @@ import qualified Parun.Codec.CombatDamageOptionSpec
 import qualified Parun.Codec.CombatDeclarationSpec
 import qualified Parun.Codec.CombatPartSpec
 import qualified Parun.Codec.CombatRestrictionSpec
-import qualified Parun.Codec.CombatSpec
 import qualified Parun.Codec.CombatStepSpec
 import qualified Parun.Codec.CommanderColorsSpec
 import qualified Parun.Codec.CommanderDeckRuleSpec
@@ -99,17 +97,13 @@ import qualified Parun.Codec.ComparedToSpec
 import qualified Parun.Codec.ComparesSpec
 import qualified Parun.Codec.ComparisonSpec
 import qualified Parun.Codec.CompletedDungeonSpec
-import qualified Parun.Codec.ComponentCardSpec
 import qualified Parun.Codec.ComputedLifeSpec
 import qualified Parun.Codec.ConditionSpec
 import qualified Parun.Codec.ConjureCardsSpec
 import qualified Parun.Codec.ConjureDestinationSpec
 import qualified Parun.Codec.ConjureSpec
-import qualified Parun.Codec.ContinuousEffectSpec
 import qualified Parun.Codec.ControlChangedSpec
-import qualified Parun.Codec.ControlClockSpec
 import qualified Parun.Codec.ControlDirectionSpec
-import qualified Parun.Codec.ControlDurationSpec
 import qualified Parun.Codec.ControlMarginSpec
 import qualified Parun.Codec.ControlPlayerNextSpec
 import qualified Parun.Codec.ControlPlayerSpec
@@ -124,7 +118,6 @@ import qualified Parun.Codec.ConvokingSpec
 import qualified Parun.Codec.CopiesSpec
 import qualified Parun.Codec.CopyChoiceSpec
 import qualified Parun.Codec.CopyClauseSpec
-import qualified Parun.Codec.CopyCoverageSpec
 import qualified Parun.Codec.CopyDomainSpec
 import qualified Parun.Codec.CopyExceptionSpec
 import qualified Parun.Codec.CopyOriginalSpec
@@ -155,7 +148,6 @@ import qualified Parun.Codec.CountSpec
 import qualified Parun.Codec.CountedAgainstSpec
 import qualified Parun.Codec.CountedDiscardSpec
 import qualified Parun.Codec.CounterActSpec
-import qualified Parun.Codec.CounterCauseSpec
 import qualified Parun.Codec.CounterChangeSpec
 import qualified Parun.Codec.CounterDestinationSpec
 import qualified Parun.Codec.CounterGroupingSpec
@@ -163,7 +155,6 @@ import qualified Parun.Codec.CounterHolderSpec
 import qualified Parun.Codec.CounterKindSpec
 import qualified Parun.Codec.CounterKindsFromSpec
 import qualified Parun.Codec.CounterLimitSpec
-import qualified Parun.Codec.CounterLinkSpec
 import qualified Parun.Codec.CounterLinkedSpec
 import qualified Parun.Codec.CounterLossRSpec
 import qualified Parun.Codec.CounterMotionSpec
@@ -210,7 +201,6 @@ spec s = do
   Parun.Codec.CantSearchLibrariesSpec.spec s
   Parun.Codec.CardArrivedInSpec.spec s
   Parun.Codec.CardGuessSpec.spec s
-  Parun.Codec.CardIdentitySpec.spec s
   Parun.Codec.CardNameSpec.spec s
   Parun.Codec.CardSpec.spec s
   Parun.Codec.CardTypeOfferSpec.spec s
@@ -272,7 +262,6 @@ spec s = do
   Parun.Codec.ColorSpreadSpec.spec s
   Parun.Codec.ColorWordingSpec.spec s
   Parun.Codec.CombatRestrictionSpec.spec s
-  Parun.Codec.CombatSpec.spec s
   Parun.Codec.CombatStepSpec.spec s
   Parun.Codec.CommanderDeckRuleSpec.spec s
   Parun.Codec.CompanionConditionSpec.spec s
@@ -281,17 +270,13 @@ spec s = do
   Parun.Codec.CompanyCountSpec.spec s
   Parun.Codec.ComparisonSpec.spec s
   Parun.Codec.CompletedDungeonSpec.spec s
-  Parun.Codec.ComponentCardSpec.spec s
   Parun.Codec.ConditionSpec.spec s
   Parun.Codec.ConjureCardsSpec.spec s
   Parun.Codec.ConjureDestinationSpec.spec s
   Parun.Codec.CardSelectionSpec.spec s
   Parun.Codec.ConjureSpec.spec s
-  Parun.Codec.ContinuousEffectSpec.spec s
   Parun.Codec.ControlChangedSpec.spec s
-  Parun.Codec.ControlClockSpec.spec s
   Parun.Codec.ControlDirectionSpec.spec s
-  Parun.Codec.ControlDurationSpec.spec s
   Parun.Codec.ControlMarginSpec.spec s
   Parun.Codec.ControllerGrantSpec.spec s
   Parun.Codec.ControllerRelationSpec.spec s
@@ -305,7 +290,6 @@ spec s = do
   Parun.Codec.ConvokingSpec.spec s
   Parun.Codec.CopiesSpec.spec s
   Parun.Codec.CopyClauseSpec.spec s
-  Parun.Codec.CopyCoverageSpec.spec s
   Parun.Codec.CopyExceptionSpec.spec s
   Parun.Codec.CopyPowerToughnessSpec.spec s
   Parun.Codec.CopyOriginalSpec.spec s
@@ -334,7 +318,6 @@ spec s = do
   Parun.Codec.CountedDiscardSpec.spec s
   Parun.Codec.CounterabilitySpec.spec s
   Parun.Codec.CounterActSpec.spec s
-  Parun.Codec.CounterCauseSpec.spec s
   Parun.Codec.CounterChangeSpec.spec s
   Parun.Codec.CounterDestinationSpec.spec s
   Parun.Codec.CounteredEndSpec.spec s
@@ -381,7 +364,6 @@ spec s = do
   Parun.Codec.CasualtySpec.spec s
   Parun.Codec.CardsFromHandSpec.spec s
   Parun.Codec.CardAbilitiesSpec.spec s
-  Parun.Codec.CounterLinkSpec.spec s
   Parun.Codec.CounterLinkedSpec.spec s
   Parun.Codec.CommittedCrimeSpec.spec s
   Parun.Codec.CausedActSpec.spec s

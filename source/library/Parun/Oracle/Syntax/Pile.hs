@@ -921,15 +921,26 @@ permitted =
   let priced free e = case e of
         Effect.GrantPlayFromExile g | free -> Effect.GrantPlayFromExile g {GrantPlayFromExile.alternativeCost = Just (PermissionCost.InsteadOfManaCost (ManaCost.MkManaCost []))}
         _ -> e
-      make (owned, (duration, (((verb, ref), free), spending))) = case (owned, priced free (permission duration verb ref spending)) of
+      zoned zone e = case e of
+        Effect.GrantPlayFromExile g -> Effect.GrantPlayFromExile g {GrantPlayFromExile.zone = zone}
+        _ -> e
+      make (owned, (duration, (((verb, (zone, ref)), free), spending))) = case (owned, priced free (zoned zone (permission duration verb ref spending))) of
         (True, Effect.GrantPlayFromExile g) | ObjectRef.InSlot slot <- ref -> Just (Effect.GrantPlayFromExile g {GrantPlayFromExile.player = PlayerRef.HoldersOfBound Holder.Owner Hop.Itself (NonEmpty.singleton slot)})
         (True, _) -> Nothing
         (False, e) -> Just e
       match e = case e of
-        Effect.GrantPlayFromExile g -> Just (GrantPlayFromExile.player g /= Reference.you, (GrantPlayFromExile.duration g, (((GrantPlayFromExile.verb g, GrantPlayFromExile.ref g), Maybe.isJust (GrantPlayFromExile.alternativeCost g)), GrantPlayFromExile.spending g)))
+        Effect.GrantPlayFromExile g -> Just (GrantPlayFromExile.player g /= Reference.you, (GrantPlayFromExile.duration g, (((GrantPlayFromExile.verb g, (GrantPlayFromExile.zone g, GrantPlayFromExile.ref g)), Maybe.isJust (GrantPlayFromExile.alternativeCost g)), GrantPlayFromExile.spending g)))
         _ -> Nothing
       exiled = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Exiled)
-      any_ = Grammar.choice [exiled (ofNumber Oracle.Filter.Singular allowed), exiled (ofNumber Oracle.Filter.Plural allowed), unseen, gone False ["it", "that card"], gone True ["them", "those cards"], Scope.rarely (gone False ["the exiled card"])]
+      any_ = Grammar.choice [exiledly banned, elsewhere GrantZone.Graveyard interred, elsewhere GrantZone.AnyPublic milled]
+      elsewhere zone within = Grammar.embed ((,) zone . ObjectRef.InSlot) (\(z, r) -> case r of ObjectRef.InSlot slot | z == zone -> Just slot; _ -> Nothing) (Grammar.admitting within (Grammar.choice [Reference.pronoun "that card", Reference.pronoun "it"]))
+      -- "Choose target artifact card in your graveyard. You may cast that card
+      -- this turn", "mill a card. You may play that card this turn".
+      interred s slot = Scope.interred s == Just slot && Scope.adrift s /= Just slot && Maybe.isNothing (Scope.exiled s)
+      milled s slot = Foldable.any (\d -> Scope.done d == slot && Foldable.elem (Text.pack "milled") (Scope.participles d)) (Scope.deeds s)
+      exiledly :: Grammar ObjectRef.ObjectRef -> Grammar (GrantZone.GrantZone, ObjectRef.ObjectRef)
+      exiledly = Grammar.embed ((,) GrantZone.Exile) (\(z, r) -> Monad.guard (z == GrantZone.Exile) *> Just r)
+      banned = Grammar.choice [exiled (ofNumber Oracle.Filter.Singular allowed), exiled (ofNumber Oracle.Filter.Plural allowed), unseen, gone False ["it", "that card"], gone True ["them", "those cards"], Scope.rarely (gone False ["the exiled card"])]
       -- What was exiled from elsewhere, as a target.
       gone several literals = Reference.inSlot (Reference.banished several literals)
       -- What was exiled face down, whatever has been done with the rest since.
@@ -942,7 +953,7 @@ permitted =
         Grammar.choice
           [ Grammar.both (Grammar.exactly "play " PermissionVerb.Play) any_,
             Grammar.both (Grammar.exactly "cast " PermissionVerb.Cast) any_,
-            Grammar.both (Grammar.exactly "cast spells from among " PermissionVerb.Cast) (exiled (ofNumber Oracle.Filter.Plural allowed))
+            Grammar.both (Grammar.exactly "cast spells from among " PermissionVerb.Cast) (exiledly (exiled (ofNumber Oracle.Filter.Plural allowed)))
           ]
       nextEnd = Duration.UntilNextStepOf NextStepOf.MkNextStepOf {NextStepOf.step = Phase.Ending EndingStep.EndStep, NextStepOf.player = Reference.you, NextStepOf.edge = StepEdge.Begins}
       leading = [("until end of turn", Duration.UntilEndOfTurn), ("until the end of your next turn", Duration.UntilEndOfYourNextTurn)]

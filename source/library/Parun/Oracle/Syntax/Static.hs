@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Copying as Copying
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -86,6 +87,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryPrice as EntryPrice
@@ -120,7 +122,9 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RequiredBlockers as RequiredBlockers
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedAction as RestrictedAction
@@ -146,6 +150,7 @@ import qualified Parun.Types.Times as Times
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.UntapHold as UntapHold
 import qualified Parun.Types.UntapRestriction as UntapRestriction
+import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
@@ -476,7 +481,7 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, everywhere quotation, inert, capped, taxed, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing]
+   in Grammar.choice [sentence, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing]
 
 -- | "You may have ~ assign its combat damage as though it weren't blocked" (CR
 -- 510.1c).
@@ -643,7 +648,20 @@ controlling =
 
 -- | A gate before what it is of: "during your turn, ".
 opening :: Grammar Gate
-opening = whiles (Grammar.choice [Grammar.exactly "During your turn, " Condition.yourTurn, Grammar.before "As long as " (Grammar.after Condition.condition ", ")])
+opening = Reference.noting lonely $ whiles (Grammar.choice [Grammar.exactly "During your turn, " Condition.yourTurn, Grammar.before "As long as " (Grammar.after Condition.condition ", ")])
+
+-- | "You control exactly one creature", after which "that creature" is it.
+lonely :: Gate -> Scope.Scope -> Scope.Scope
+lonely gate s =
+  let creature = Filter.HasCardType CardType.Creature
+   in s
+        { Scope.lone = case gate of
+            While (Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) Comparison.Exactly (Quantity.Literal 1)))
+              | Foldable.elem creature (Noun.conjuncts (Count.Type.filter n)),
+                Condition.Type.Compares (Compares.MkCompares (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Count.Type.filter n))) Comparison.Exactly (Quantity.Literal 1)) == Comparing.compares (Quantity.Count n) Comparison.Exactly 1 ->
+                  Just (Count.Type.filter n)
+            _ -> Nothing
+        }
 
 -- | A gate after what it is of: " unless you control another creature".
 closing :: Grammar Gate
@@ -910,6 +928,23 @@ while who gate ms =
       StaticAbility.modifications = ms
     }
 
+-- | "This spell has flash as long as you control a Spirit", which counts wherever
+-- the card may be cast from (CR 601.3d), and on the battlefield where it can be
+-- there, but that of an Aura says it of the spell alone.
+ambushing :: Grammar Statics
+ambushing =
+  let zones s = Set.fromList (filter (\z -> z /= Zone.Ante && (z /= Zone.Battlefield || Scope.permanent s && Foldable.null (Scope.host s))) [minBound .. maxBound])
+      make s gate = mempty {changes = [(while (Affected.MatchingAnywhere Filter.IsSource) (Just gate) (NonEmpty.singleton (Modification.GainKeyword Keyword.Flash))) {StaticAbility.functionsFrom = zones s}]}
+      match s x = case changes x of
+        [a] | Just gate <- StaticAbility.condition a, x == make s gate -> Just gate
+        _ -> Nothing
+      worded s = Grammar.embed (make s) (match s) (Grammar.before (Reference.self <> " has flash as long as ") Condition.condition)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.starting [Reference.self <> " has flash as long as "],
+          Grammar.parse = \s -> Grammar.parse (worded s) s,
+          Grammar.render = \s -> Grammar.render (worded s) s
+        }
+
 -- | Whom "can't be blocked" leaves out: no words for every creature, " by
 -- creatures with flying", " except by Walls" (CR 509.1b).
 blockers :: Grammar Noun.Conjunct
@@ -1169,6 +1204,9 @@ subject number =
       itself = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just Filter.IsSource) (\f -> Monad.guard (f == Filter.IsSource) *> Just Target.selfSlot)
       each :: Grammar ObjectRef.ObjectRef -> Grammar Noun.Conjunct
       each = Grammar.partial (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Just . ObjectRef.EachMatching)
+      exactlyOne =
+        let one s = Grammar.choice (foldMap (pure . Grammar.exactly "that creature") (Scope.lone s))
+         in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that creature"], Grammar.parse = \s t -> Grammar.parse (one s) s t, Grammar.render = \s f -> Grammar.render (one s) s f}
       -- "Saproling creatures and other Treefolk creatures": the source only as one
       -- of the first.
       besides =
@@ -1183,7 +1221,7 @@ subject number =
         Affected.Matching f -> Reference.bearing (Noun.conjuncts f)
         _ -> id
    in Reference.noting described . matching . Grammar.choice $ case number of
-        Oracle.Filter.Singular -> [itself Reference.source, itself (Reference.pronoun "it"), host, each (Reference.every "each " number)]
+        Oracle.Filter.Singular -> [itself Reference.source, itself (Reference.pronoun "it"), host, each (Reference.every "each " number), exactlyOne]
         Oracle.Filter.Plural -> [each (Reference.every "" number), each (Reference.every "all " number), besides]
 
 -- | "Enchanted creature": what the source is attached to, while it is that (CR
@@ -1404,6 +1442,26 @@ arrival =
           kind "" Oracle.Filter.Plural " enter " " on them"
         ]
 
+-- | "Whenever you cast a creature spell, that creature enters with an additional
+-- +1/+1 counter on it" (CR 614.1c), of the permanent the spell becomes.
+entrant :: Grammar Effect
+entrant =
+  let make rewrite =
+        Effect.Replace
+          Replace.MkReplace
+            { Replace.duration = Duration.Indefinite,
+              Replace.uses = Uses.Once,
+              Replace.origin = ReplacementOrigin.Other,
+              Replace.condition = Nothing,
+              Replace.effect = ReplacementEffect.EntryR EntryR.MkEntryR {EntryR.matching = Filter.IsBound Trigger.castSpell, EntryR.rewrite = rewrite}
+            }
+      match e = case e of
+        Effect.Replace r | ReplacementEffect.EntryR x <- Replace.effect r -> Just (EntryR.rewrite x)
+        _ -> Nothing
+      cast = Grammar.admitting (\s _ -> Scope.befallen s == [Trigger.castSpell]) (Grammar.word "that creature enters with ")
+   in Grammar.partial (Just . make . snd) (\e -> Monad.mfilter ((== e) . make) (match e) >>= \r -> Just ((), r)) $
+        Grammar.both cast (Count.defining (const id) (const Nothing) (ladenWith " on it" (Grammar.choice [Syntax.Cost.further, Scope.rarely Syntax.Cost.tallied])))
+
 -- | The counters something enters with (CR 614.1c): "two +1/+1 counters on it",
 -- "a +1/+1 counter on it for each creature you control", "a number of +1/+1
 -- counters on it equal to the amount of mana spent to cast it".
@@ -1511,7 +1569,7 @@ choosable =
 anchored :: (Condition.Type.Condition -> a -> Maybe b) -> (b -> Maybe (Condition.Type.Condition, a)) -> Grammar a -> Grammar b
 anchored make match g =
   let among s = foldMap (\c -> case c of Scope.Word ws -> zip ws [1 ..]; _ -> []) (Scope.choices s)
-      chosenAt = Condition.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly
+      chosenAt = Comparing.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly
       opened w = Text.pack "\8226 " <> w <> Text.pack " \8212 "
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting ["\8226 "],

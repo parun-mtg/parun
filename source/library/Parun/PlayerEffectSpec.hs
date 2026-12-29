@@ -1130,51 +1130,6 @@ storedSpec s registry =
       Spec.assertEqWith s "deleted, not masked" (StoredEffects.playerEffects (GameState.stored swept)) []
       Spec.assertBool s (not (PlayerEffect.prohibitsCasting S.bob anySpellId VariableChoice.Announced swept)) "no longer prohibited"
 
--- The board is BOB's turn on purpose: the "only casting is stopped" ruling
--- names playing a land and activating an ability, and both are only
--- available to the active player or need his own permanents. alice casts
--- Silence at instant speed during his main phase, which is the card's real
--- use. Loaded fresh inside each case that needs it -- equivalent because
--- loading is deterministic and cached (batch-recipe.md).
-silenceBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-silenceBoard plains silence mountain prodigalSorcerer piker =
-  let gs0 = Setup.emptyGame S.bothPlayers
-      -- alice: two Plains, two Silences in hand.
-      (_, gs1) = S.addPermanent plains S.alice gs0
-      (_, gs2) = S.addPermanent plains S.alice gs1
-      (silenceId, gs3) = S.addHandCard silence S.alice gs2
-      (silence2Id, gs4) = S.addHandCard silence S.alice gs3
-      -- bob: two Mountains, a Prodigal Sorcerer (a NON-mana activated
-      -- ability), a Goblin Piker in hand to cast and a Mountain in hand to
-      -- play.
-      (_, gs5) = S.addPermanent mountain S.bob gs4
-      (_, gs6) = S.addPermanent mountain S.bob gs5
-      (_, gs7) = S.addPermanent prodigalSorcerer S.bob gs6
-      (pikerId, gs8) = S.addHandCard piker S.bob gs7
-      (landId, gs9) = S.addHandCard mountain S.bob gs8
-   in ( silenceId,
-        silence2Id,
-        pikerId,
-        landId,
-        gs9
-          { GameState.turn =
-              (GameState.turn gs9)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.bob,
-                  TurnRegisters.priority = Just S.bob
-                }
-          }
-      )
-
--- alice casts Silence and it resolves.
-silenceAfter :: (Stack.HasCallStack) => Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
-silenceAfter plains silence mountain prodigalSorcerer piker =
-  let (silenceId, silence2Id, pikerId, landId, before) = silenceBoard plains silence mountain prodigalSorcerer piker
-      resolveAll gs = S.runPure S.identityAnswer gs Engine.priorityLoop
-      after :: GameState.GameState
-      after = resolveAll (S.runPure S.identityAnswer before (S.cast S.alice silenceId))
-   in (silenceId, silence2Id, pikerId, landId, before, after)
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   adjustmentSpec s

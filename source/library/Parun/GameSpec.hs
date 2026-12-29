@@ -67,6 +67,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LoopTally as LoopTally.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.MatchScope as MatchScope
@@ -776,7 +777,7 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "CR 730.6/100.6a: both levels are on the match's books" (MatchScope.subgamesThisMatch (GameState.match after)) 2
     Spec.assertEqWith s "CR 730.6: the main game resumes as the match's first game of three" (MatchScope.gameNumber (GameState.match after), MatchScope.gamesThisMatch (GameState.match after)) (1, 3)
 
-  Spec.it s "a subgame replays deterministically (the reason Prompt.PlaySubgame was rejected, CR 730 / M0's determinism criterion)" $ do
+  Spec.it s "a subgame replays deterministically (the reason Prompt.PlaySubgame was rejected, CR 730)" $ do
     -- A Prompt would run the subgame INSIDE the answer function, below
     -- Replay.record's interposition point, so its inner choices could never
     -- be recovered from the recorded transcript. Round-tripping this nested
@@ -800,10 +801,10 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
             }
         ((_, after), log_) = Replay.record subgameAnswer gStart Engine.priorityLoop
         ((_, replayed), desync) = Replay.replay log_ gStart Engine.priorityLoop
-    Spec.assertEqWith s "a subgame replays deterministically (the reason PlaySubgame is not a Prompt, CR 730 / M0 determinism)" replayed after
+    Spec.assertEqWith s "a subgame replays deterministically (the reason PlaySubgame is not a Prompt, CR 730)" replayed after
     Spec.assertEqWith s "and the transcript answered every prompt" desync Nothing
 
-  Spec.it s "M5.6b gate: three-player setup -- a free first mulligan (CR 103.5c) and no first-turn draw skip (CR 103.8c)" $ do
+  Spec.it s "three-player setup -- a free first mulligan (CR 103.5c) and no first-turn draw skip (CR 103.8c)" $ do
     -- A real newGame at three seats: build and shuffle three 60-card
     -- libraries, draw opening hands, run the CR 103.5 round loop with every
     -- player taking exactly one mulligan, then run turn one's draw step.
@@ -915,7 +916,7 @@ concedeSpec s _ = Spec.describe s "concede (CR 104.3a)" $ do
     Spec.assertEqWith s "CR 104.2a: had bob got out first, alice wins" (GameState.result beforeSettle) (Just (Result.Won S.alice))
     Spec.assertBool s (GameState.result atOwnPriority /= GameState.result beforeSettle) "the race decides the game, not its timing"
 
--- M5.6a / CR 800.4: the turn order and priority control flow around a departure
+-- CR 800.4: the turn order and priority control flow around a departure
 -- that does NOT end the game. Most cases here need three seats: at two players
 -- a departure ends the game before the next thing happens, which is exactly why
 -- these defects survived five milestones. One case below is the exception on
@@ -1259,7 +1260,7 @@ printingSpec s registry = Spec.describe s "PrintingTable" $ do
     let (a, gs1) = Game.intern mountain (Setup.emptyGame S.bothPlayers)
         (b, gs2) = Game.intern mountain gs1
     Spec.assertEqWith s "same id" a b
-    Spec.assertEqWith s "and no second entry" (Map.size (Bookkeeping.printings (GameState.bookkeeping gs2))) 1
+    Spec.assertEqWith s "and no second entry" (Map.size (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs2)))) 1
 
   Spec.it s "intern mints a distinct id for a distinct printing" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -1267,7 +1268,7 @@ printingSpec s registry = Spec.describe s "PrintingTable" $ do
     let (a, gs1) = Game.intern mountain (Setup.emptyGame S.bothPlayers)
         (b, gs2) = Game.intern piker gs1
     Spec.assertBool s (a /= b) "ids differ"
-    Spec.assertEqWith s "two entries" (Map.size (Bookkeeping.printings (GameState.bookkeeping gs2))) 2
+    Spec.assertEqWith s "two entries" (Map.size (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs2)))) 2
 
   Spec.it s "an unminted id names nothing" $
     Spec.assertEqWith

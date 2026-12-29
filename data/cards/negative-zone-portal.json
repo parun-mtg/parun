@@ -29,7 +29,6 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       }
@@ -52,7 +51,7 @@
                             },
                             "scope": {
                               "type": "OverBound",
-                              "value": "exiled"
+                              "value": "target"
                             }
                           }
                         },

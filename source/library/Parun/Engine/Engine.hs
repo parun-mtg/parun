@@ -1129,8 +1129,8 @@ placeSourceless pending = do
 -- object, choosing its mode(s) and their targets as it is placed (CR 603.3d).
 -- Mirrors Cast.castSpell's cast-time flow: CR 700.2b's mode choice, forced and
 -- unprompted exactly when the fillable modes are no more than the selection
--- demands, then CR 603.3d's targets. ModalSpec's "M4h trigger modal" proves a
--- real choice is really asked. CR 603.3c/700.2b: if no mode is chosen, the
+-- demands, then CR 603.3d's targets. data/scenarios/modal's Aether Channeler
+-- scenarios prove a real choice is really asked. CR 603.3c/700.2b: if no mode is chosen, the
 -- ability is removed from the stack -- the trigger-only half of the rule, a SPELL
 -- that can't choose a mode never being offered for casting (CR 700.2a). The
 -- guard precedes the mode prompt.

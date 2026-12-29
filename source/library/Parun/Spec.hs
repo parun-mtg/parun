@@ -57,14 +57,6 @@ assertLt s = Stack.withFrozenCallStack (assertLtWith s "")
 assertLtWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
 assertLtWith s m = Stack.withFrozenCallStack (assertOp s m "<" (<))
 
--- | Asserts that the first value is less than or equal to the second.
-assertLe :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> a -> a -> m ()
-assertLe s = Stack.withFrozenCallStack (assertLeWith s "")
-
--- | 'assertLe' with a message.
-assertLeWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
-assertLeWith s m = Stack.withFrozenCallStack (assertOp s m "<=" (<=))
-
 -- | Asserts that the first value is greater than the second.
 assertGt :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> a -> a -> m ()
 assertGt s = Stack.withFrozenCallStack (assertGtWith s "")
@@ -72,14 +64,6 @@ assertGt s = Stack.withFrozenCallStack (assertGtWith s "")
 -- | 'assertGt' with a message.
 assertGtWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
 assertGtWith s m = Stack.withFrozenCallStack (assertOp s m ">" (>))
-
--- | Asserts that the first value is greater than or equal to the second.
-assertGe :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> a -> a -> m ()
-assertGe s = Stack.withFrozenCallStack (assertGeWith s "")
-
--- | 'assertGe' with a message.
-assertGeWith :: (Stack.HasCallStack, Applicative m, Ord a, Show a) => Spec m n -> String -> a -> a -> m ()
-assertGeWith s m = Stack.withFrozenCallStack (assertOp s m ">=" (>=))
 
 -- | A pool too long for one case to walk, in parts, each a name and the slugs in
 -- it: every slug, a card's or not, is in just one.

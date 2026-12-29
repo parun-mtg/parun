@@ -130,6 +130,7 @@ import qualified Parun.Types.HeldBoard as HeldBoard
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -318,7 +319,7 @@ battlefieldAbilitiesOf pc = Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.del
 -- placement) triggered under the old one.
 --
 -- Out of the record and into the pair the rest of the scan's unions use.
--- Only the STORED shape is named (#126); eventTriggersGiven's `candidates`
+-- Only the STORED shape is named; eventTriggersGiven's `candidates`
 -- unions this with sibling maps that are computed there and never serialized.
 --
 -- `battlefieldAt` is the sample, and its fallback to the LIVE board is the
@@ -511,7 +512,7 @@ standingOf gs =
       -- Not implemented: Arena keeps a covercast trigger from a hidden zone
       -- hidden from opponents; here it is put on the stack in the open (#6391).
       statesHere zone = Foldable.any (Set.member zone . TriggeredAbility.functionsFrom) . Face.triggeredAbilities
-      statingIn zone = Projection.statingPrintings (statesHere zone) gs
+      statingIn = Projection.statingPrintings KnownPrintings.triggersStating gs
       statedCandidate zone stating oid = case Game.lookupObject oid gs of
         Just obj
           | statedGrantInForce || Projection.mayStateZone stating obj,

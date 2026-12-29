@@ -43,27 +43,12 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "slot": "exiled",
                           "zone": "Exile"
                         }
                       }
                     ]
                   },
                   {
-                    "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measured": {
-                          "type": "BoundCount",
-                          "value": "exiled"
-                        },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
-                        }
-                      }
-                    },
                     "effects": [
                       {
                         "type": "LoseLife",
@@ -79,7 +64,7 @@
                                 "type": "Measure",
                                 "value": "ManaValue"
                               },
-                              "slot": "exiled"
+                              "slot": "target"
                             }
                           }
                         }
@@ -151,12 +136,18 @@
                                 "type": "Measure",
                                 "value": "ManaValue"
                               },
-                              "slot": "exiled"
+                              "slot": "target"
                             }
                           }
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ],
                 "targetSlots": {

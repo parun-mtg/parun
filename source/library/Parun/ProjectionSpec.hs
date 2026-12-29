@@ -129,26 +129,6 @@ withDynamicEffect aff ts m gs =
           }
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs)}}
 
--- Aims every target slot at one object, deferring the rest to S.identityAnswer
--- (ModalSpec.chooseModeAt's shape). Liquimetal Coating's "target permanent" admits
--- every permanent on the board, so the choice has to be answered rather than
--- forced by construction.
-aimAtObject :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimAtObject oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject oid))) sets
-  _ -> S.identityAnswer p
-
--- The card names behind a set of object ids, as a Set so an assertion reads as
--- "exactly these cards" without depending on library order.
-namesOf :: GameState.GameState -> [ObjectId.ObjectId] -> Set.Set Text.Text
-namesOf gs = Set.fromList . fmap CardName.unwrap . Maybe.mapMaybe (fmap Face.name . flip Game.faceOf gs)
-
--- aimAtObject for a Pool.Creatures slot, whose recipients are ToCreature.
-aimAtCreature :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimAtCreature oid p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToCreature oid))) sets
-  _ -> S.identityAnswer p
-
 -- The object timestamp of the (single) Humility on the battlefield.
 humilityTimestamp :: Printing.Printing -> GameState.GameState -> Timestamp.Timestamp
 humilityTimestamp humility gs =
@@ -899,12 +879,9 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "still Forest" (Projection.subtypesOf landId gs) (Set.singleton Subtype.Type.Forest)
 
   -- CR 612.1 into the OTHER place a trigger condition keeps card text: the
-  -- Filter that rule 509.3's narrowed forms carry. Hand-built for the reason the
-  -- cross-family case below is -- no printing in the pool puts a SUBTYPE word in
-  -- one of these Filters (Netcaster Spider's says "with flying", Serra
-  -- Inquisitors' "black"), so no board can make the swap visible and an arm that
-  -- returned the condition unchanged would pass every gameplay case in
-  -- Parun.TriggerSpec.
+  -- Filter that rule 509.3's narrowed forms carry. Battering Ram's "becomes
+  -- blocked by a Wall" is one; hand-built here to state all three forms
+  -- together.
   Spec.it s "CR 612.1 a rule 509.3 condition's Filter is rewritten, and the source's own is not" $ do
     let rewrite = Projection.rewriteTriggerCondition [(TextWord.SubtypeWord Subtype.Type.Wraith, TextWord.SubtypeWord Subtype.Type.Elf)]
     Spec.assertEqWith

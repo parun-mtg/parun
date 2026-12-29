@@ -43,7 +43,7 @@
                 "condition": {
                   "type": "Compares",
                   "value": {
-                    "comparison": "Exactly",
+                    "comparison": "AtLeast",
                     "measured": {
                       "type": "Count",
                       "value": {
@@ -58,17 +58,20 @@
                               "value": "target"
                             },
                             {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Vehicle"
-                                }
-                              ]
+                              "type": "Not",
+                              "value": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Vehicle"
+                                  }
+                                ]
+                              }
                             }
                           ]
                         },
@@ -86,7 +89,7 @@
                     },
                     "threshold": {
                       "type": "Literal",
-                      "value": 0
+                      "value": 1
                     }
                   }
                 },
