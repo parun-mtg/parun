@@ -634,6 +634,35 @@ spec s registry =
             kept <- traverse (searchedAt s (budget method) Weights.neutral petal) [1 .. 8]
             Spec.assertEqWith s ("the Petal kept in every seed, " <> show method) kept (Action.Pass <$ kept)
 
+        Spec.it s "CR 702.107a the search bot keeps its Salt Road Patrol untapped rather than outlast it before Bob's Summit Prowler and Glacial Stalker attack, and outlasts it before no creature, flat or by an information-set tree" $ do
+          let budget method = PlayOptions.budget {SearchBudget.method = method}
+          facing <- outlasting s registry ["Summit Prowler", "Glacial Stalker"]
+          alone <- outlasting s registry []
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+            kept <- traverse (searchedAt s (budget method) Weights.neutral facing) [1 .. 8]
+            Spec.assertEqWith s ("a pass in every seed, " <> show method) kept (Action.Pass <$ kept)
+            taken <- traverse (searchedAt s (budget method) Weights.neutral alone) [1 .. 8]
+            Spec.assertBool s (Foldable.all isActivation taken) ("outlasted in every seed, " <> show method <> ": " <> show taken)
+
+        Spec.it s "CR 502.3 an activation exposes a creature it taps on its controller's own turn, before an opponent's creature: Salt Road Patrol's or Llanowar Behemoth's, not Icy Manipulator's" $ do
+          let exposing permanents creatures active = do
+                gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (S.battlefield S.alice (fmap (\name -> S.settled name name) permanents <> replicate 2 (S.cardSetup "Plains")) :| [S.battlefield S.bob (fmap (\name -> S.settled name name) creatures)]) S.alice Phase.PostcombatMain)
+                asked <- alicesPriority s gs
+                let world = gs {GameState.turn = (GameState.turn gs) {TurnRegisters.activePlayer = active}}
+                pure $ case Asked.prompt asked of
+                  Prompt.ChooseAction _ pid menu -> fmap (Search.exposes pid world) (filter isActivation menu)
+                  _ -> []
+          patrol <- exposing ["Salt Road Patrol"] ["Summit Prowler"] S.alice
+          Spec.assertEqWith s "the Patrol tapping itself" patrol [True]
+          behemoth <- exposing ["Llanowar Behemoth"] ["Summit Prowler"] S.alice
+          Spec.assertEqWith s "the Behemoth tapping a creature" behemoth [True]
+          icy <- exposing ["Icy Manipulator"] ["Summit Prowler"] S.alice
+          Spec.assertEqWith s "the Manipulator, no creature" icy [False]
+          unopposed <- exposing ["Salt Road Patrol"] ["Icy Manipulator"] S.alice
+          Spec.assertEqWith s "the Patrol before no creature" unopposed [False]
+          away <- exposing ["Salt Road Patrol"] ["Summit Prowler"] S.bob
+          Spec.assertEqWith s "the Patrol on Bob's turn, untapping before his next" away [False]
+
         Spec.it s "CR 303.4a the search bot casts Wild Growth on its own Forest, not the opponent's, flat or by an information-set tree" $ do
           asked <- holdingAfterCombat s registry "Wild Growth" "Forest"
           let gs = Asked.game asked
@@ -1257,6 +1286,20 @@ holdingAfterCombat s registry card land = do
       bob = (S.battlefield S.bob [S.cardSetup land]) {Seat.library = library}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice Phase.PostcombatMain)
   alicesPriority s gs
+
+-- Alice's priority decision in her postcombat main phase at 17 life, a Salt
+-- Road Patrol and two Plains untapped, her Sungrace Pegasus and Abzan Battle
+-- Priest tapped and her hand empty, Bob with these creatures.
+outlasting :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m (Asked.Asked GameState.GameState Action.Action)
+outlasting s registry creatures = do
+  let library = Seq.fromList (replicate 5 (S.cardSetup "Plains"))
+      settled name = S.settled name name
+      alice = (S.battlefield S.alice (fmap settled ["Salt Road Patrol", "Sungrace Pegasus", "Abzan Battle Priest"] <> replicate 2 (S.cardSetup "Plains"))) {Seat.life = 17, Seat.library = library}
+      bob = (S.battlefield S.bob (fmap settled creatures)) {Seat.library = library}
+  built <- S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice Phase.PostcombatMain)
+  let gs = Staged.state built
+      attacked = Maybe.mapMaybe (\name -> Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built)) ["Sungrace Pegasus", "Abzan Battle Priest"]
+  alicesPriority s gs {GameState.objects = Foldable.foldl' (flip (Map.adjust (\o -> o {Object.tapped = TapState.Tapped}))) (GameState.objects gs) attacked}
 
 -- Alice's priority decision on this board, hers to make first.
 alicesPriority :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> m (Asked.Asked GameState.GameState Action.Action)
