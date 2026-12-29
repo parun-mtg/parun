@@ -33,25 +33,18 @@ data Snapshots state = MkSnapshots
     -- Parun.Engine.Count.departedHoldings.
     departedHoldings :: !(Map.Map PlayerId.PlayerId (Map.Map ObjectId.ObjectId LastKnown.LastKnown)),
     -- | CR 608.2h for a STACK object, keyed by the id it had before it left the
-    -- stack (CR 400.7): the whole object, so an effect armed while it was still
-    -- there can put a copy of it onto the stack afterwards (CR 707.10), or cast
-    -- one from exile (rule 702.192a's paradigm).
+    -- stack (CR 400.7), so an effect can still copy it (CR 707.10) or cast one
+    -- from exile (rule 702.192a's paradigm). The whole object and not a
+    -- LastKnown record, because CR 707.10 copies the DECISIONS -- modes,
+    -- targets, X, costs -- none of them a characteristic (CR 109.3).
     --
-    -- The whole object and not a LastKnown record, because CR 707.10 copies the
-    -- DECISIONS -- the modes, the targets, the value of X, the announced costs --
-    -- and CR 109.3 makes none of them a characteristic, so `lastKnown` has
-    -- nowhere to keep them.
-    --
-    -- THREE writers, and the ARMING one wins: an effect that arms a copier files
-    -- the object as that effect copies it -- rule 702.50a's epic files the spell
-    -- without its own ability ("copy this spell except for its epic ability")
-    -- rather than making Effect.CopyStackObject case on which keyword armed it
-    -- (Parun.Engine.Resolve.applyEpic) -- and the zone-change funnel files
-    -- whatever is left unfiled as the object leaves the stack
-    -- (Parun.Engine.Event.Core.changeZoneAttaching), which is CR 608.2h for a trigger
-    -- whose spell was countered out from under it -- and Parun.Engine.Game.cease
-    -- files an ability as it ceases, the same reading for "copy that ability".
-    -- Grows for the whole game, as `lastKnown` does.
+    -- THREE writers, and the ARMING one wins: an effect that arms a copier
+    -- files the object as that effect copies it (Parun.Engine.Resolve.applyEpic
+    -- files the spell without its own ability, CR 702.50a); the zone-change
+    -- funnel files whatever is left unfiled as it leaves the stack
+    -- (Parun.Engine.Event.Core.changeZoneAttaching); and
+    -- Parun.Engine.Game.cease files an ability as it ceases. Grows for the
+    -- whole game, as `lastKnown` does.
     stackArchive :: !(Map.Map ObjectId.ObjectId Object.Object),
     -- | CR 603.10: the battlefield as it stood immediately after each unscanned
     -- event, keyed by group, one lazy entry per group; read by

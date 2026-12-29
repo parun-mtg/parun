@@ -2,45 +2,24 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 502.3 / CR 101.2's UNTAP PROHIBITION in its printed and one-shot
--- carriers -- Parun.Types.UntapRestriction, the set Parun.Engine.UntapRestriction
--- answers, and Object.doesNotUntapFor, the one-shot Effect.DoesNotUntapNext
--- stores (CR 508.1g's exert stores Object.exertedBy beside it, and
--- data/scenarios/combat-cost/cr-701-43a-701-43b-an-exerted-attacker-misses-one-untap-step-then-untaps.json
--- proves that carrier) -- plus
--- the one place all are subtracted (Parun.Engine.Engine.untapAll); CR 602.1 /
--- 605.1a read as
--- Parun.Types.Filter's HasActivatedAbility atom off
--- Parun.Engine.Filter.View's `activatedAbilityCosts` field; and CR 702.77b's
--- claim that a reinforce ability "continues to exist while the object is on the
--- battlefield and in all other zones".
+-- Covers: CR 502.3 / CR 101.2's UNTAP PROHIBITION in its printed carrier
+-- (Parun.Types.UntapRestriction, answered by Parun.Engine.UntapRestriction) and
+-- its one-shot one (Object.doesNotUntapFor, stored by Effect.DoesNotUntapNext),
+-- both subtracted in Parun.Engine.Engine.untapAll; CR 602.1 / 605.1a read as
+-- Parun.Types.Filter's HasActivatedAbility atom; and CR 702.77b's claim that a
+-- reinforce ability exists in every zone. CR 508.1g's exert is
+-- data/scenarios/combat-cost/cr-701-43a-701-43b-an-exerted-attacker-misses-one-untap-step-then-untaps.json.
 --
--- Meekstone is the printed carrier's SECOND fixture, in the Power group below,
--- and the one whose affected set filters on a characteristic the CR 613 fold can
--- move rather than on a card type.
+-- Meekstone is the prohibition whose affected set filters on a characteristic
+-- the CR 613 fold can move.
 --
--- Tsabo's Web and Rustic Clachan are the PRINTED carrier's fixtures, and the
--- pairing is the whole
--- point: rule 702.77b is unobservable without an effect that depends on an object
--- having an activated ability, and Tsabo's Web is that effect. Rustic Clachan is
--- the one printing that is a LAND with reinforce, which is what puts the two
--- cards on the same board at all.
---
--- THE BOARD SHAPE that makes those cases discriminating: two of alice's
--- lands, both tapped, differing in exactly one thing. Seat of the Synod's only
--- activated ability is "{T}: Add {U}", which CR 605.1a excludes; Rustic Clachan
--- has that same shape of mana ability PLUS reinforce. So the Clachan staying
--- tapped while the Seat untaps is rule 702.77b and rule 605.1a and nothing else
--- -- not the card type, not the tap state, not who controls them.
---
--- Prodigal Sorcerer is the third permanent, tapped beside them: a NON-LAND with
--- an activated ability that is not a mana ability, so it untaps and the "each
--- land" conjunct is proved rather than assumed.
---
--- Rustic Clachan's CR 614.1c "you may reveal a Kithkin card from your hand" plays
--- no part here: every board in that group starts the land already on the
--- battlefield, so no entry replacement runs. Parun.ReplacementSpec is where that
--- sentence is proved.
+-- Rule 702.77b is unobservable without an effect that reads whether an object
+-- has an activated ability, which is Tsabo's Web, and Rustic Clachan is the one
+-- LAND with reinforce. Its board holds two tapped lands differing in exactly
+-- one thing: Seat of the Synod has only a mana ability, which CR 605.1a
+-- excludes, and the Clachan has that plus reinforce. Prodigal Sorcerer, a
+-- NON-LAND with an activated ability, untaps beside them, which proves the
+-- "each land" conjunct.
 module Parun.UntapRestrictionSpec where
 
 import qualified Data.Foldable as Foldable

@@ -717,8 +717,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       PlayerEffect.codec
       (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))) (Filter.And []) PermissionLimit.Unlimited PermissionVerb.Cast PermissionPool.EveryCard [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False))
       " {\"type\":\"CastFrom\",\"value\":{\"from\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"And\",\"value\":[]}}} "
-  -- CR 601.3 / Garruk's Horde's "creature spells", the arm that used to be a
-  -- CastFromTopOfLibrary of its own: the zone is all that told the two apart.
+  -- CR 601.3: Garruk's Horde's "creature spells".
   Spec.it s "CastFrom, a filter that names qualities" $
     CommonSpec.assertCodec
       s

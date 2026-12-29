@@ -14,8 +14,6 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Face as Face
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: (Typeable.Typeable card, Eq card) => Codec.Codec card -> Codec.Codec (DungeonRoom.DungeonRoom card)
 codec cardCodec =
   Fields.object $

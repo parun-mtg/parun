@@ -8,7 +8,7 @@ import qualified Parun.Types.Quantity as Quantity
 -- | One comparison: the measured Quantity relates thus to the threshold. The
 -- payload of Parun.Types.Condition's Compares arm, given a record of its own so
 -- that the arm carries a named type rather than three positional fields
--- (#1305) -- docs/style-guide.md's @data T = C1 T1@ shape.
+-- -- docs/style-guide.md's @data T = C1 T1@ shape.
 --
 -- BOTH SIDES are a full Quantity, and both are evaluated symmetrically --
 -- Parun.Engine.Condition.holds passes each through Parun.Engine.Quantity.evaluate

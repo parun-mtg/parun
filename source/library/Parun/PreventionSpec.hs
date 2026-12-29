@@ -88,9 +88,6 @@ answersFor answer gs game = snd (Replay.record answer gs game)
 -- The single activated ability of a printing (Drudge Skeletons and Liquimetal
 -- Coating each have exactly one). Total: the empty-ability fallback is
 -- unreachable in this fixture.
--- Same shape as ActivateSpec.theAbility -- duplicated per this test suite's
--- existing convention of group-local helpers rather than centralizing a helper
--- this small in Support.
 theAbility :: Printing.Printing -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 theAbility p = case Face.activatedAbilities (S.combinedFace p) of
   ab : _ -> ab

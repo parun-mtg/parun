@@ -108,9 +108,8 @@ isPayResponse response = case response of
 --
 -- THE INTERPRETER DECLINES EVERYTHING (S.identityAnswer), which is what makes
 -- this discriminating: an optional gate would be declined, Standstill would
--- survive and nobody would draw. Boil, {3}{R} Instant "Destroy all Islands", is
--- bob's spell for kambalSpec's reason -- it targets nothing and nobody here
--- controls an Island.
+-- survive and nobody would draw. Boil is bob's spell because it targets nothing
+-- and nobody here controls an Island.
 standstillSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 standstillSpec s registry =
   Spec.describe
@@ -360,7 +359,7 @@ floodMawChain s registry swap = do
       after = S.runPure S.identityAnswer evolved Stack.resolveTop
   pure (S.tokensOf after, after)
 
--- The same shape as dragonFodderChain for a synthetic token-minting sorcery
+-- A synthetic token-minting sorcery
 -- named by `cardName`: cast it, optionally resolve an Artificial Evolution at it
 -- on the stack, then resolve it. Returns the tokens and the final state.
 --
@@ -507,8 +506,8 @@ insuredChain s registry hostName swap = do
         S.runPure S.identityAnswer evolved $ do
           S.cast S.alice insuranceId
           Stack.resolveTop
-      -- Named for ministrantChain's reason: Murder's Pool.Creatures slot wants a
-      -- Recipient.ToCreature where evolveAt answers with a Recipient.ToObject.
+      -- Named outright: Murder's Pool.Creatures slot wants a Recipient.ToCreature
+      -- where evolveAt answers with a Recipient.ToObject.
       killed =
         S.runPure (aimAtCreature hostId) insured $
           do
@@ -1126,9 +1125,8 @@ counterKindTextChangeSpec s registry = Spec.describe s "CounterKindTextChange" $
 -- Parun.Engine.Projection.View.baseCharacteristics answered before -- refuses it
 -- too.
 --
--- The Piker surviving is stifleSpec's own observation, one card over: Aether
--- Flash's 2 damage kills the 2/1 in Parun.TriggerSpec, so a live Piker with no
--- damage marked is rule 701.6a's "none of its effects occur".
+-- The Piker surviving undamaged is rule 701.6a's "none of its effects occur":
+-- Aether Flash's 2 damage would kill the 2/1.
 weighTheTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $ do
   Spec.it s "CR 202.3a a triggered ability has mana value 0, so 'mana value 2 or less' counters it" $ do
@@ -1192,16 +1190,10 @@ weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $
 
 fizzleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fizzleSpec s registry = Spec.describe s "Fizzle" $ do
-  -- CR 608.2b pins the `targeted` restriction (Resolve.hs's
-  -- resolveEffects/resolveSpellWith): a reserved slot (Binding.triggerSource)
-  -- is vacuously legal, since CR 608.2b is about TARGETS and a reserved
-  -- slot was never one -- but its vacuous legality must not rescue a
-  -- fizzle whose one genuinely-targeted slot IS illegal. This needs an
-  -- ability with BOTH kinds of slot at once, plus a second, targetless
-  -- effect (Draw) whose execution is the only way to observe whether the
-  -- fizzle happened: with a single targeted slot alone, fizzling and
-  -- resolving-with-the-slot-skipped are indistinguishable (Destroy's own
-  -- per-slot legality check already no-ops it either way).
+  -- CR 608.2b is about TARGETS, so a reserved slot (Binding.triggerSource) is
+  -- vacuously legal, but that must not rescue a fizzle whose one real target IS
+  -- illegal (Resolve.fizzles). The targetless Draw is the only way to observe
+  -- the fizzle: Destroy no-ops on an illegal slot either way.
   Spec.it s "CR 608.2b the reserved trigger-source slot does not rescue a fizzle: the targetless Draw after the ability's only real target dies does not run" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     forest <- S.printingOf s registry "Forest"

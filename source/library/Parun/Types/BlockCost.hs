@@ -9,41 +9,26 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
 
--- | CR 509.1b / CR 509.1d: one printed COST TO BLOCK (Oppressive Rays). CR 509.1b
--- classifies it as a RESTRICTION -- the second arm of its parenthetical, whose
--- condition CR 509.1d-509.1f then determine and pay -- and CR 509.1c's third
--- sentence makes paying it optional.
+-- | CR 509.1b / CR 509.1d: one printed COST TO BLOCK (Oppressive Rays), which
+-- CR 509.1b classifies as a RESTRICTION and CR 509.1c makes optional to pay.
+-- Parun.Types.AttackCost's blocking twin, whose header argues the choice of
+-- carrier.
 --
--- The SEVENTH carrier of a printed static ability, alongside
--- Parun.Types.StaticAbility, Parun.Types.PlayerStaticAbility,
--- Parun.Types.BlockRequirement, Parun.Types.AttackRequirement,
--- Parun.Types.CombatRestriction and Parun.Types.AttackCost.
+-- The "YOU" is the BLOCKER's controller and not the source's: Oppressive Rays
+-- says "its controller pays", and CR 509.1a makes every chosen creature one the
+-- defending player controls.
 --
--- Parun.Types.AttackCost's blocking twin, and everything that type's header argues
--- about carrier choice holds here with CR 509 substituted for CR 508: a creature
--- under an Oppressive Rays is not one Parun.Engine.CombatRestriction.cantBlock may
--- name, because it CAN block, and does so the moment CR 509.1f's payment is made.
---
--- The "YOU" is the BLOCKER's controller and not the source's, which is the one
--- axis on which this type is simpler than its twin. Oppressive Rays says "its
--- controller pays", and CR 509.1a makes every chosen creature one the defending
--- player controls, so the payer is that player under any phrasing.
---
--- No `scope` field either: CR 508.1b makes an attack an announcement ABOUT
--- something, which is what Ghostly Prison's "you" narrows, while CR 509.1d totals
--- over the CHOSEN CREATURES. What a blocker is assigned to block can still decide
--- whether its cost is owed at all (Hipparion), which is `attackers` below.
+-- No `scope` field: CR 509.1d totals over the CHOSEN CREATURES. What a blocker
+-- is assigned to block can still decide whether its cost is owed at all
+-- (Hipparion), which is `attackers` below.
 --
 -- A resolution installs one for a duration through Parun.Types.PlayerEffect's
--- CostToBlock (War Cadence), over the player whose creatures it taxes; its "you"
--- is then the row's controller.
+-- CostToBlock (War Cadence), over the player whose creatures it taxes; its
+-- "you" is then the row's controller.
 --
--- Gathered LIVE from the battlefield on every read and never captured, the posture
--- every carrier on this axis takes -- so an Oppressive Rays leaving the
--- battlefield lifts its cost with nothing to unwind. CR 509.1d's "locked in" is
--- the one moment that is deliberately NOT live, and it is Parun.Engine.Combat's to
--- enforce: the total is computed once from the finished declaration and never
--- recomputed.
+-- Gathered LIVE from the battlefield on every read, except that
+-- Parun.Engine.Combat computes the total once from the finished declaration (CR
+-- 509.1d's "locked in").
 data BlockCost = MkBlockCost
   { -- | Which creatures the cost is on -- Oppressive Rays' "enchanted creature".
     -- An Affected, and not a bare Filter, for the reason

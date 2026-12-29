@@ -25,12 +25,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- Hydra's "roll X dice" is the announced X where Valiant Endeavor's "roll two
 -- d6" is a literal. One is the value the codec elides.
 --
--- `modifier` is CR 706.2's second sentence -- what the roll's OWN instruction
--- adds to or subtracts from the natural result (Diviner's Portent, "roll a d20
--- and add the number of cards in your hand"). Nothing where the instruction
--- prints none, which is every other roll in data/cards/. Applied to EACH die of
--- the instruction: CR 706.2 words the modifier against "the roll", and no
--- printing pairs a modifier with a count above one.
+-- `modifier` is what the roll's OWN instruction adds to or subtracts from the
+-- natural result (CR 706.2), applied to EACH die. Nothing where it prints none.
 --
 -- `slot` binds the result the roller USES. With one die that is the only result
 -- there is; with more, `reading` below says which number it is -- under a
@@ -69,10 +65,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- (Luck Bobblehead's even results and its sixes), zero of no dice again.
 -- `other` is never meaningful beside the total.
 --
--- CR 706.3's results table is NOT a field here and never will be: a striation
--- is a Parun.Types.Clause of the same mode whose `condition` compares this slot
--- against the striation's range, which is what CR 706.3b's "all part of one
--- ability" already says (Djinni Windseer, Parun.DiceSpec).
+-- CR 706.3's results table is not a field: a striation is a Parun.Types.Clause
+-- gated on this slot (CR 706.3b, Parun.DiceSpec).
 --
 -- `roller` is CR 706.1's player the instruction is aimed at: You for every
 -- printing but Chaos Dragon's "each player rolls a d20", which is AnyPlayer,

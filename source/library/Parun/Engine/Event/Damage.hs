@@ -46,13 +46,12 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
 -- One damage event, with its deal-time riders read off the projection HERE
--- rather than re-derived when they are consumed: each is a fact about the source
--- AS THE DAMAGE IS DEALT, and the source may be gone by the time the CR 704.5h
--- SBA or a later reader asks. CR 702.2e, CR 702.90d, CR 702.15c and CR 702.80b
--- say so outright for deathtouch, infect, lifelink and wither. Rule 702.164 has
--- NO such clause, so toxic's total value (CR 702.164b) is captured by analogy
--- rather than by citation -- observably the same today, since applyDamage runs
--- in the same instant, and it keeps the CR 608.2i record self-contained.
+-- rather than re-derived when they are consumed: each is a fact about the
+-- source AS THE DAMAGE IS DEALT, and the source may be gone by the time the CR
+-- 704.5h SBA or a later reader asks. CR 702.2e, CR 702.90d, CR 702.15c and CR
+-- 702.80b say so outright for deathtouch, infect, lifelink and wither. Rule
+-- 702.164 has NO such clause, so toxic's total value (CR 702.164b) is captured
+-- by analogy.
 --
 -- Lifelink's rider carries WHO rather than WHETHER, because CR 702.15b's answer
 -- is a player. Projection.controllerWithLastKnown answers controllerOf for a
@@ -62,23 +61,18 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 -- Read through the ...WithLastKnown readers rather than the plain ones, because
 -- the source may already have CEASED by the time it deals damage -- Ghitu
 -- Fire-Eater sacrifices itself to pay for the ability that then deals its
--- damage. The plain readers answer False, 0 and Nothing for an id that names
--- nothing, which would silently report every rider absent rather than as it last
--- was, against CR 702.2e, CR 702.15c, CR 702.90d, CR 702.80b and CR 608.2h.
+-- damage. The plain readers would silently report every rider absent for it.
 --
--- One fallback for all of the riders, not one each: they are read here at a
--- single site off readers that share one liveness test (Game.lastKnownOf),
--- so deathtouch and lifelink cannot come to disagree about whether the source is
--- still there. Every damage the engine deals is built here, so no assignment
--- site can capture two riders and forget the third.
+-- Every damage the engine deals is built here, off readers sharing one liveness
+-- test (Game.lastKnownOf), so no site can capture two riders and forget the
+-- third.
 --
--- CR 702.76a's and CR 702.173a's three reads join them for that reason and not
--- only for uniformity: both rules ask what the source WAS "at the time it dealt
--- that damage", so a creature that connected and then died has to keep
--- answering. Commander.isCommander is the one read with no last-known fallback
--- of its own -- CR 903.3's designation sits on the OWNER (Parun.Types.Player), so
--- it survives the object, but Game.componentsOf needs the object to find the
--- card, which is why the answer is frozen here.
+-- CR 702.76a's and CR 702.173a's three reads join them: both rules ask what the
+-- source WAS "at the time it dealt that damage". Commander.isCommander is the
+-- one read with no last-known fallback of its own -- CR 903.3's designation
+-- sits on the OWNER (Parun.Types.Player), so it survives the object, but
+-- Game.componentsOf needs the object to find the card, which is why the answer
+-- is frozen here.
 --
 -- `cause` is CR 609.1's spell or ability whose effect deals the damage, the
 -- object resolving; Nothing for damage no effect deals (CR 510's combat

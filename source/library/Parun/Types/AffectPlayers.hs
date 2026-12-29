@@ -7,7 +7,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | The payload of Parun.Types.Effect's AffectPlayers arm (#1305): install this
+-- | The payload of Parun.Types.Effect's AffectPlayers arm: install this
 -- player effect over the players named, for this duration.
 data AffectPlayers = MkAffectPlayers
   { duration :: Duration.Duration,

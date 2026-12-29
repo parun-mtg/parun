@@ -262,18 +262,12 @@ maybe c =
       Codec.schema = fmap Schema.nullable (Codec.schema c)
     }
 
--- The element-generic combinators. Each is ONE bidirectional definition rather
--- than a codec wrapping a separate encode/decode pair: the function-shaped
--- halves this module used to export are gone, their last callers converted
--- (#1263). 'set', 'seq', 'nonEmpty' and 'multiset' are written in terms of
--- 'list', which is where the array itself is read and written.
+-- The element-generic combinators. 'set', 'seq', 'nonEmpty' and 'multiset' are
+-- written in terms of 'list', which is where the array itself is read and
+-- written.
 
--- | Encodes to a two-element array and rejects any other length on decode.
--- There is no existing encodeTuple/decodeTuple pair to wrap.
---
--- No caller left in parun: #1464 gave every positional payload a record. Kept as
--- the worked example of a codec that is not a bare object, which is why it is
--- not deleted along with the three-element version (#1467).
+-- | Encodes to a two-element array and rejects any other length on decode. Not
+-- for a card-facing payload with fields to name, which takes a record.
 tuple :: Codec.Codec a -> Codec.Codec b -> Codec.Codec (a, b)
 tuple ca cb =
   Codec.MkCodec
@@ -377,14 +371,11 @@ repeats c =
       Codec.schema = Schema.array <$> Codec.schema c
     }
 
--- | A key and a value as an OBJECT rather than a two-element array, which is the
--- positional shape #1466 removed.
+-- | A key and a value as an OBJECT.
 --
--- Named GENERICALLY, because the helpers built on this are generic and cannot
--- know what their halves mean. A codec that does know says so instead, as
--- Parun.Codec.EntryRiders' counter pairs do with @kind@ and @count@ -- that one
--- is authored by hand in card files, where the domain names are worth the
--- duplication.
+-- Named GENERICALLY, because the helpers built on this cannot know what their
+-- halves mean. A codec that does know names them itself, as
+-- Parun.Codec.EntryRiders' counter pairs do with @kind@ and @count@.
 --
 -- Written against the primitives rather than Parun.JsonCodec.Fields, which
 -- imports this module.
@@ -465,22 +456,17 @@ nonEmptyKeyedList c =
     }
 
 -- | A name-keyed map, on the wire as a JSON OBJECT keyed by the name, ascending
--- by key -- which is canonical and byte-stable because 'Object.Object' is a LIST
--- OF PAIRS rather than a map, so the order written is the order rendered
--- (#1303). A repeated key is REJECTED rather than letting the first win, which
--- is 'set''s reason; a JSON object genuinely can carry one, since
--- 'Object.Object' does not dedupe.
+-- by key -- canonical because 'Object.Object' is a LIST OF PAIRS, so the order
+-- written is the order rendered. That list does not dedupe, so a repeated key
+-- is REJECTED here, for 'set''s reason.
 --
 -- The key's unwrap and wrap are passed rather than a @Codec k@, because a JSON
--- object's key is a string rather than a 'Value.Value'; this module cannot name
--- the key type either, since the json-codec layer does not import the types
--- layer.
+-- object's key is a string rather than a 'Value.Value'; the json-codec layer
+-- does not import the types layer, so it cannot name the key type either.
 --
--- The wrap is FALLIBLE, because a key that is a rendering of something rather
--- than a bare string can be malformed: see 'naturalMap', whose keys are
--- numbers. A key type that accepts any string recovers the total form as
--- @Right . f@, which is what all three @Text@-newtype call sites pass, so their
--- wire format is unchanged.
+-- The wrap is FALLIBLE, because a key that renders something can be malformed:
+-- see 'naturalMap', whose keys are numbers. A key type that accepts any string
+-- passes @Right . f@.
 textMap ::
   (Ord k) =>
   (k -> Text.Text) ->

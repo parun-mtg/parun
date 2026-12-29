@@ -21,21 +21,12 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | A bare object keyed by the record's field names, replacing the positional
--- payload this arm used to write.
---
--- That payload was FOUR shapes: two, three or four elements, and the
--- three-element form was itself two shapes told apart by JSON TYPE, since a slot
--- name is a string and riders are an object. Independently elided keys say all
--- of it with nothing to disambiguate, and CR 111.2's creator joined them as a
--- third.
---
--- The card codec is a PARAMETER, the posture Parun.Codec.Filter takes with its
--- keyword: this arm is where card data nests inside card data, and
--- Parun.Codec.Card is what ties the knot.
+-- | The card codec is a PARAMETER: this arm is where card data nests inside
+-- card data, and Parun.Codec.Card ties the knot.
 --
 -- Unprinted: further kinds beside a field that says something of one kind
--- alone. Refused, as Parun.Codec.CreateSpec's "rejects also beside" cases prove.
+-- alone. Refused, as Parun.Codec.CreateSpec's "rejects also beside" cases
+-- prove.
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Create.Create card ability)
 codec cardCodec abilityCodec =
   Fields.objectWith alsoIsPlain $

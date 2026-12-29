@@ -3,98 +3,30 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: Parun.Engine.Replacement's EntryR AsCopy arm (the CR 614.12a copy choice, run
--- from inside Parun.Engine.Event's changeZone) and its CR 707.9 exceptions
--- (Replacement.applyCopyExceptions -- CR 707.9b's Quicksilver Gargantuan and
--- Phyrexian Metamorph, the second of which is where CR 707.9d's carve-out keeps
--- the copied characteristic-defining ability, and CR
--- 707.9a's Dack's Duplicate and Omni-Changeling, the second of which is where CR
--- 604.3a makes the gained ability characteristic-defining, and CR 707.9b's
--- Sakashima the Impostor, whose name and additive supertype clauses are read
--- together by CR 704.5j, and CR 707.9a's quoted ability, Mercurial Pretender,
--- which a Clone of the copy keeps), its CR 707.5 eligible set
--- (Replacement.legalCopyTargets, Copy Enchantment's "any enchantment" against Clone's
--- "any creature", and Clever Impersonator's negated "any nonland permanent"), the
--- P2 copy gate (Clone), and
--- Parun.Engine.Resolve's CreateCopy arm (CR 707.2's token copy, Cackling
--- Counterpart and Watchful Radstag; its count, and the simultaneous entry that
--- count buys, kicked Rite of Replication; CR 122.6's entry rider on it,
--- Littjara Mirrorlake; its tap and attack riders and its bound slot, Flamerush
--- Rider; and CR 707.9b's exception riding it, Multiversal
--- Recruitment's "except it isn't legendary" read by CR 704.5j; CR 702.128a's
--- embalm and CR 702.129a's eternalize, whose colour, mana-cost, subtype and P/T
--- exceptions a Clone of the token keeps -- data/scenarios/copy) and its BecomeCopy arm (CR 707.4's
--- change of a permanent already on the battlefield, and CR 707.9a's "except it
--- has this ability" riding it -- Unstable Shapeshifter, which copies twice
--- because of it, and whose token copy copies again because CR 707.9a put the
--- ability in the copiable values; and CR 707.9c's decline-to-copy exception
--- riding both roads at once -- Vesuvan Doppelganger, whose copy keeps its own
--- colour on entry and keeps it again when the ability it quoted copies a second
--- creature), and CR 611.2a's stated DURATION riding it -- Mirrorweave, whose
--- copy ends in the cleanup step while a token copy taken under it keeps the
--- values (CR 707.2b), and under which a Clone's own stamp is masked and then
--- revealed again.
--- Gameplay-level: Clone enters via the zone-change funnel, the Counterpart is
--- cast and resolved, the Radstag evolves and the Shapeshifter's trigger resolves,
--- and their projected characteristics are asserted.
+-- Covers CR 707's copies. Most cases are scenarios under data/scenarios/copy;
+-- the roads are:
 --
--- Also CR 305.7's copiable-effects clause, where a copy meets the layer system:
--- Vesuva is played as a land, copies Mutavault, and a Blood Moon arriving after
--- takes the copied abilities with the printed ones
--- (Parun.Engine.Projection.setLandSubtypeTo) -- plus the other order, where CR
--- 614.12 leaves Vesuva no copy ability to apply at all.
+-- \* Parun.Engine.Replacement's EntryR AsCopy arm: CR 614.12a's copy choice, CR
+--   707.5's eligible set (legalCopyTargets) and CR 707.9's exceptions
+--   (applyCopyExceptions).
+-- \* Parun.Engine.Resolve's CreateCopy arm (CR 707.2's token copy, its count,
+--   entry riders and exceptions; CR 702.128a's embalm, CR 702.129a's
+--   eternalize) and BecomeCopy arm (CR 707.4, with CR 611.2a's duration and CR
+--   707.2b).
+-- \* Its CopyStackObject arm: CR 707.10's copy of a spell or an ability, CR
+--   707.10c's re-target prompt, CR 707.10d's and CR 707.10e's stated targets,
+--   the CR 704.5e sweep of the resolved copy, and Parun.Engine.Stack's
+--   OfSpellCopy arm.
+-- \* CR 707.12's copy of a CARD, cast from the zone it is in
+--   (Parun.Engine.Resolve.Common's castableCopy), CR 702.99's cipher over it,
+--   CR 707.13's copy of a card defined by name and CR 707.14's of one noted as
+--   it went face down.
 --
--- And CR 707.2's copiable values at the two BATTLEFIELD-WIDE SHORT-CIRCUITS that
--- decide whether a walk is needed at all -- Parun.Engine.Projection's
--- copiableReplacementsOf, anyCopiableKeyword and copiableMintsType, in
--- replacementsAffecting's baseHas, and Parun.Engine.CombatRestriction's
--- baseCouldMint -- on a board that has been left holding the only copy of the
--- departed original's text, whether an Unstable Shapeshifter or a Copy
--- Enchantment / Clever Impersonator put it there (data/scenarios/copy).
---
--- And Parun.Engine.Resolve's CopyStackObject arm (CR 707.10's copy of a spell on the
--- stack, Twincast) with the CR 707.10c re-target prompt it raises -- including
--- the announcement that prompt's offer is judged inside, CR 707.10's copied X
--- read by a copied Stir the Grave's own target slot (data/scenarios/copy) -- the CR
--- 704.5e state-based action in Parun.Engine.Sba that removes the resolved copy,
--- and Parun.Engine.Stack's OfSpellCopy resolution arm.
---
--- And that arm's two answers to the rest of CR 707.10's sentence: who puts the
--- copy onto the stack, where the effect names somebody other than its own
--- controller (Meletis Charlatan, whose copy is the copied spell's controller's
--- and who is therefore CR 707.10c's chooser), and CR 707.9's "except ..." clause
--- riding it (Double Major's "except it isn't legendary", read by CR 704.5j over
--- the token CR 707.10f mints).
---
--- And that same arm over CR 707.10's other two nouns -- an activated and a
--- triggered ability on the stack, copied by Lithoform Engine, where CR 707.10b
--- keeps the original's source (data/scenarios/copy).
---
--- And CR 613.2b's ordering of the two halves of layer 1, where a permanent is
--- both a copy and face down: CR 708.2's listed characteristics win over what the
--- copy effect stamped, read off an attack declaration a copied Silent Arbiter
--- would otherwise bound and off the projected 2/2 (data/scenarios/copy).
---
--- And CR 707.10d's and CR 707.10e's answers whole, end to end: Zada, Hedron
--- Grinder's one copy per candidate and Ivy, Gleeful Spellthief's one copy on a
--- stated new target, the second of which is where "the copy isn't created" is
--- read off an illegal one. Radiate's candidates include players, and Precursor
--- Golem's "other" is not its source (all data/scenarios/copy).
---
--- And CR 707.12's copy of a CARD, made in the zone that card is in and then cast
--- (Parun.Engine.Resolve.Common's castableCopy, under Parun.Types.OfferCast's
--- `copied`): Mizzix's Mastery, whose exiled instant stays in exile while the copy
--- goes on the stack, and whose declined copy is swept by CR 704.5e
--- (data/scenarios/copy).
---
--- And CR 702.99's cipher, whose granted trigger casts a CR 707.12 copy of the
--- encoded card: Last Thoughts (data/scenarios/copy).
---
--- And CR 707.13's copy of a card defined by NAME, created outside the game and
--- then cast: Garth One-Eye (data/scenarios/copy, and garthSpec's unknown name).
---
--- And CR 707.14's copy of a card noted as it went face down: Magar of the
--- Magic Strings (data/scenarios/copy).
+-- And where a copy meets the layers: CR 305.7 taking copied abilities with the
+-- printed ones (Parun.Engine.Projection.setLandSubtypeTo), CR 613.2b's order
+-- for a permanent both a copy and face down, and the two battlefield-wide
+-- short-circuits that must see copied text (Parun.Engine.Projection's baseHas
+-- in replacementsAffecting, Parun.Engine.CombatRestriction's baseCouldMint).
 module Parun.CopySpec where
 
 import qualified Data.Foldable as Foldable

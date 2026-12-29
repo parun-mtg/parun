@@ -7,8 +7,6 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464).
 codec :: Codec.Codec ModifyPowerToughness.ModifyPowerToughness
 codec =
   Fields.object $

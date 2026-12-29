@@ -7,7 +7,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's ModifyTarget arm (#1305): apply this
+-- | The payload of Parun.Types.Effect's ModifyTarget arm: apply this
 -- modification to the objects the ObjectRef names, for this duration.
 --
 -- Parametric in `ability` for Parun.Types.Modification's reason, and it is the

@@ -68,35 +68,25 @@ data StoredEffects = MkStoredEffects
     -- | CR 116.2c: what a resolution left a player to pay for later, each row
     -- offered until its expiry.
     laterPayments :: [ActiveLaterPayment.ActiveLaterPayment],
-    -- | CR 603.7: delayed triggered abilities awaiting their event, in creation
-    -- order; not cleared at turn handoff.
     -- | CR 601.3 / 707.12: the standing permissions to cast a copy of a named
     -- card (Parun.Types.GrantCopyCast), each spent by the one cast it allows.
     copyCasts :: [ActiveCopyCast.ActiveCopyCast],
+    -- CR 603.7: the delayed triggered abilities armed and waiting for their
+    -- trigger events.
     delayedTriggers :: Seq.Seq DelayedTrigger.DelayedTrigger,
     -- | CR 615.5: prevention applications whose additional effect has not run
     -- yet, drained by Resolve.runPreventionRiders before the next state-based
     -- action check (CR 704.3). Empty at every priority window.
     pendingPreventionRiders :: Seq.Seq Prevention.Prevention,
     -- | CR 614.1a: the effects a replacement applied in an event's place and
-    -- that have not run yet -- a damage event's (DamageRewrite.RunEffects), a
-    -- zone change's (ZoneChangeR.riders), a loss of the game's (GameLossR), a
-    -- draw's (DrawRewrite.FromGraveyardOrLose, DrawRewrite.RunEffects) or a
-    -- transformation's (TransformRewrite.RunEffects, CR 701.27i) -- drained by
-    -- Resolve.runReplacementEffects.
+    -- that have not run yet, drained by Resolve.runReplacementEffects.
     --
     -- Empty at every priority window because every road that can fill it drains
-    -- it: for damage, each road into Parun.Engine.Damage.applyDamage (Resolve's
-    -- Effect.DealDamage and Effect.Fight arms, and Parun.Engine.Engine's combat
-    -- damage step); for a loss, a draw or a zone change, the state-based
-    -- action pass that met it (Sba.checkOnce, Engine.settlePasses) and each
-    -- resolved instruction
-    -- (Resolve.applyEffectWith), and each draw of a sequence, an instruction's
-    -- or a replacement's (Event.drawSeries); for a transformation, the CR
-    -- 702.145 sweep that turned it, in the untap step
-    -- (Engine.runTurnBasedActions) or before the state-based action pass
-    -- (Engine.settlePasses), and each resolved instruction; for the untap
-    -- step's untap, that step's turn-based action (Engine.runTurnBasedActions).
+    -- it: each road into Parun.Engine.Damage.applyDamage, the state-based
+    -- action pass (Sba.checkOnce, Engine.settlePasses), each resolved
+    -- instruction (Resolve.applyEffectWith), each draw of a sequence
+    -- (Event.drawSeries), and the untap step's turn-based actions
+    -- (Engine.runTurnBasedActions).
     pendingReplacementEffects :: Seq.Seq PendingReplacementEffect.PendingReplacementEffect,
     -- | CR 614.10b: the actions a skip put first in the next step, phase or turn
     -- to actually occur (PhaseRewrite.MaySkipFor), drained by

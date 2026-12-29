@@ -4,7 +4,7 @@ module Parun.Types.SetBasePowerToughness where
 
 import qualified Parun.Types.Quantity as Quantity
 
--- | The payload of Parun.Types.Modification's SetBasePowerToughness arm (#1305):
+-- | The payload of Parun.Types.Modification's SetBasePowerToughness arm:
 -- layer 7b's replacement box. Both are Quantity, so Opalescence can set them to
 -- the object's mana value. CR 613.4b sets "power and/or toughness", so either
 -- may be absent and is then left alone (CR 701.12g's exchange sets one).

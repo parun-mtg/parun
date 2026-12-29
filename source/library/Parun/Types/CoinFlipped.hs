@@ -23,17 +23,15 @@ import qualified Parun.Types.PlayerId as PlayerId
 --
 -- Such a flip still reaches Just True when CR 705.3 states a win, which is
 -- Edgar, King of Figaro and the sentence "this can cause a player to win a flip
--- that couldn't otherwise be won" -- proved by Parun.CoinSpec's "CR 705.3 reaches
+-- that couldn't otherwise be won" -- proved by data/scenarios/coin's "CR 705.3 reaches
 -- the flip CR 705.2 leaves winnerless".
 --
 -- Nothing IS TOLD FROM Just False by a Lost TriggerCondition.FlipsCoin, which
 -- matches the second and not the first where a Won one matches neither
--- -- proved by Parun.CardTriggerSpec's "CR 705.2 a winnerless flip fires neither
+-- -- proved by data/scenarios/card-trigger's "CR 705.2 a winnerless flip fires neither
 -- trigger", a Molten Sentry entering beside a Karplusan Minotaur.
 --
--- The flipper is CR 109.5's "you" on the resolving object, which CR 705.2's last
--- sentence ("no other players are involved") makes the only seat this event
--- concerns.
+-- The flipper is whom Parun.Types.FlipCoin's `flipper` names (CR 705.2).
 --
 -- No FACE. CR 705.2 draws the line itself: an effect either cares about the
 -- win\/loss or cares about heads\/tails, and Parun.Types.FlipCoin's haddock argues

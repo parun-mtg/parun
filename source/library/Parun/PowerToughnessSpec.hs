@@ -2,40 +2,17 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: Parun.Engine.Projection (CR 613 layer 7 -- 7a characteristic-defined P/T, the
--- CR 608.2h freeze that 7b's stored effects owe, 7c modification and 7d P/T
--- switching), Parun.Engine.Quantity and Parun.Engine.ManaCount (the counting
--- quantities, and CR 208.2a's substitution of 0 for a number a CDA cannot
--- determine) and the cards that count (Tarmogoyf, Inner Calm Outer Strength,
--- Twisted Image, Nightmare, Monstrous War-Leech, Omnath Locus of Mana, Serra
--- Avatar), plus CR 604.2's "as long as" gate on a printed static ability (Kird
--- Ape for the clause that names a player, Knight of Grace for the one that names
--- none), CR 613.4c's layer 7c anthem narrowed by a keyword its affected
--- objects have (Hand of the Praetors), and CR 208.5's 0 for a creature left
--- with no value for its power or toughness (Ashaya, Soul of the Wild under
--- Blood Moon) -- read off the finished fold, off the MID-FOLD view a same-layer
--- count gets (Synthetic Withering Comparison), off the fold's own
--- accumulator, where CR 613.4c's modification has to have the substituted 0 to
--- add to (Glorious Anthem), and off the running board's picture of ANOTHER
--- object, where the count reads the modification the anthem made there (both
--- cards on one board) --, plus
--- CR 109.5's static-ability perspective on a player-scoped
--- count (Empyrial Armor on an opponent's creature) and CR 613.4c's NEGATIVE
--- layer-7c modification of an announced value (Toxic Deluge's -X/-X, CR 107.1b),
--- and CR 107.1a's rounding -- both directions in one modification (Aspect of
--- Wolf), and a CDA halving a maximum folded over the PLAYERS (Malignus), and CR
--- 607.2a's linked exile pile read from a static ability, where there is no
--- resolution slot to aim at (Phyrexian Ingester), and CR 614.14's linked pile,
--- filled by an as-enters exile out of a graveyard and read by a CDA (Living
--- Lore), and CR 701.10's and CR 701.11's arithmetic on a creature's box, which
--- rules 701.10b-c and 701.11b-c define as a layer-7c modification read off the
--- fold (Unleash Fury, Synthetic Threefold Growth).
--- Omnath, Knight of Grace/Malice, Phyrexian Ingester, Living Lore, Sutured Ghoul,
--- Bruenor and the Aura/Equipment counters are scenarios under
--- data/scenarios/power-toughness/; only the CDA seed cases of Serra Avatar and
--- Malignus stay here, as unit calls on a seed's Quantity (no check kind reads it).
--- Gameplay-level: each card is cast or resolved through the stack and the
--- resulting game state is asserted on.
+-- Covers: Parun.Engine.Projection's CR 613 layer 7 -- 7a's
+-- characteristic-defined P/T, the CR 608.2h freeze that 7b's stored effects
+-- owe, 7c's modification and 7d's switching -- with Parun.Engine.Quantity and
+-- Parun.Engine.ManaCount under it: CR 208.2a's 0 for a number a CDA cannot
+-- determine, CR 208.5's 0 for a creature with no P/T value, CR 109.5's
+-- perspective on a player-scoped count, CR 107.1a's rounding, and the
+-- arithmetic of CR 701.10 and CR 701.11.
+--
+-- Most card cases are scenarios under data/scenarios/power-toughness; the CDA
+-- seed cases of Serra Avatar and Malignus stay here, as unit calls on a seed's
+-- Quantity (no check kind reads it).
 module Parun.PowerToughnessSpec where
 
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -196,58 +173,23 @@ spec s registry = Spec.describe s "Parun.Engine.PowerToughness" $ do
   malignusSpec s registry
   unleashFurySpec s registry
 
--- CR 208.5: "If a creature somehow has no value for its power, its power is 0.
--- The same is true for toughness."
+-- CR 208.5: 0 for a creature with no value for its power, asked of a MID-FOLD
+-- view. Ashaya, Soul of the Wild makes herself a nonbasic Forest land, so Blood
+-- Moon sets her subtype and CR 305.7 takes her characteristic-defining ability,
+-- her only source of a P/T value; she stays a creature. The finished fold's
+-- cases are data/scenarios/power-toughness/'s. Goblin Piker is the control:
+-- Blood Moon makes it a Mountain too, but its 2/1 is PRINTED.
 --
--- Ashaya, Soul of the Wild ({3}{G}{G} Legendary Creature -- Elemental, printed
--- \*/*), whole text: "Ashaya, Soul of the Wild's power and toughness are each
--- equal to the number of lands you control. Each nontoken creature you control
--- is a Forest land in addition to its other types." Blood Moon ({2}{R}
--- Enchantment), whole text: "Nonbasic lands are Mountains." Oracle text for
--- both verified against Scryfall.
+-- Below CR 613.4a's layer 7a every star creature is legitimately without a
+-- value, so substituting 0 there would report it for all of them; from layer 7b
+-- on, whether the creature has one is settled. Projection.noValueAt is that
+-- gate.
 --
--- It takes both cards to reach the rule at all, and the path runs through
--- Ashaya's SECOND sentence pointed at herself: she is a nontoken creature her
--- controller controls, so she makes herself a Forest land -- a land with no
--- Basic supertype, which is what Blood Moon's "nonbasic" means (CR 205.4a).
--- Blood Moon then sets that land's subtype, and CR 305.7's "it loses all
--- abilities generated from its rules text" takes her characteristic-defining
--- ability (CR 604.3 makes a CDA a static ability like any other) -- which was
--- her only source of a P/T value, the printed box being a star.
---
--- She is still a creature afterwards: CR 305.7's "Setting a land's subtype
--- doesn't add or remove any card types (such as creature)". So the state is
--- exactly rule 208.5's premise -- a creature with no value for its power --
--- and 0 rather than blank is what CR 704.5f then acts on. The scenarios under
--- data/scenarios/power-toughness/ prove the 5/5 before Blood Moon and the anthem
--- cases; what stays here is the layer fold seen mid-way, below.
---
--- Goblin Piker rides along as the control. Blood Moon makes it a Mountain too
--- (Ashaya made it a land as well), but its 2/1 is PRINTED rather than defined
--- by an ability, so CR 305.7 leaves the numbers alone and rule 208.5 never
--- reaches it. Its 2 is also the one number on this board that no other
--- assertion's expected value could be confused with.
--- CR 208.5 asked of a MID-FOLD view rather than of the finished one. Rule 613
--- lets an effect's magnitude be a count, and CR 613 puts no bound on the state
--- that count is computed from, so a count taken while layer 7c is being applied
--- reads the same creature the rule above describes -- one whose only source of a
--- P/T value CR 305.7 stripped. The finished fold answered 0 there long before
--- this; the fold's own view answered "no value", and the two disagreeing is the
--- defect.
---
--- The sublayer is what makes the question askable. Below CR 613.4a's layer 7a
--- every star creature is legitimately without a value, so substituting 0 there
--- would report it for all of them; from layer 7b on, whether the creature has one
--- is settled. Projection.noValueAt is that gate, and CR 613.1's order is Layer's
--- derived Ord.
---
--- Synthetic Withering Comparison, {2}{B} Enchantment, whole text: "Creatures your
--- opponents control get -X/-X, where X is the greatest power among Mountain
--- creatures you control." Synthetic because no printed card puts a P/T read
--- inside the layer fold: every printed "greatest power" reader is a resolving
--- spell's X, which CR 608.2h freezes at resolution and never re-reads. Nothing in
--- the CR forbids the card -- CR 613.4c is an ordinary layer-7c modification and
--- CR 613.8a clause (b) is what orders its magnitude.
+-- Synthetic Withering Comparison: "Creatures your opponents control get -X/-X,
+-- where X is the greatest power among Mountain creatures you control."
+-- Synthetic because no printed card reads a P/T inside the layer fold: every
+-- printed "greatest power" reader is a resolving spell's X, frozen by CR
+-- 608.2h.
 --
 -- Blood Moon is what makes the count's members Mountains at all, so before it
 -- resolves the count folds over an EMPTY set. Count.evaluate answers Nothing

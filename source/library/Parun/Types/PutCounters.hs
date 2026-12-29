@@ -12,7 +12,7 @@ import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's PutCounters arm (#1305). The
+-- | The payload of Parun.Types.Effect's PutCounters arm. The
 -- `quantity` is read per permanent, so a division's part (Quantity.Share) is
 -- each one's own: Crashing Wave's "distribute three stun counters" is an
 -- Effect.Divide and then this (CR 608.2d).

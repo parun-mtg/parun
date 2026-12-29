@@ -598,25 +598,17 @@ data GameEvent
     -- outcome is CR 705.3's. Parun.Types.CoinFlipped says why the outcome is an
     -- optional field rather than a second constructor.
     CoinFlipped CoinFlipped.CoinFlipped
-  | -- | CR 608.2n: an ACTIVATED ability RESOLVED -- the source object and the
-    -- ability, which is the pair CR 707.10b's third sentence counts by. Appended
-    -- by Parun.Engine.Resolve.resolveModesWith, the one loop every ability's
-    -- clauses run through.
+  | -- | CR 608.2n: an ACTIVATED ability RESOLVED, the source object and the
+    -- ability (CR 707.10b's third sentence). Appended by
+    -- Parun.Engine.Resolve.resolveModesWith.
     --
-    -- Filed as the resolution BEGINS rather than at rule 608.2n's own cease, and
-    -- after CR 608.2b's fizzle: the clause that asks "if this is the third time
-    -- this ability has resolved this turn" is part of the resolution it counts,
-    -- so this one has to be in the log before its own clauses run. A countered or
-    -- fizzled ability never resolved and writes none.
+    -- Filed as the resolution BEGINS, after CR 608.2b's fizzle: the clause that
+    -- asks "if this is the third time this ability has resolved this turn" is
+    -- part of the resolution it counts. A countered or fizzled ability writes
+    -- none. A copy keeps the original's Source, so the two are one key here.
     --
-    -- A copy of the ability keeps the original's Source
-    -- (Parun.Engine.Resolve.Common.copyOnStackOf), so the two are one key here,
-    -- which is rule 707.10b's third sentence holding by construction.
-    --
-    -- CR 605.3b's mana ability never reaches this loop at all.
-    --
-    -- Distinct from ManaAbilityResolved above, which CR 605.3b's off-stack
-    -- resolution writes and which names the PERMANENT rather than the ability.
+    -- A mana ability never reaches that loop (CR 605.3b); ManaAbilityResolved
+    -- above is its event.
     ActivatedAbilityResolved ActivatedAbilitySource.ActivatedAbilitySource
   | -- | CR 608.2n: a TRIGGERED ability resolved, keyed as the activated twin
     -- above is. Two firings of one CR 603.7 delayed ability share the entry's

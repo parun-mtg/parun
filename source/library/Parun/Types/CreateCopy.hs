@@ -9,7 +9,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's CreateCopy arm (#1305).
+-- | The payload of Parun.Types.Effect's CreateCopy arm.
 --
 -- The quantity is how many copies. Above one (Rite of Replication's five), they
 -- enter SIMULTANEOUSLY, which is what CR 614.12's entry loop and CR 616.1g's

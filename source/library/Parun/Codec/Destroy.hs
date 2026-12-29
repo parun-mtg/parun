@@ -11,10 +11,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Destroy as Destroy
 
--- | Each of the three bound slots is ELIDED when absent, so a card that says
--- nothing about counting its sweep writes only the two keys it always did. That
--- elision was previously a third array element recovered by JSON TYPE; as a
--- named key it is just an absent key, and nothing has to be told apart (#1305).
+-- | Each of the three bound slots is ELIDED when absent.
 codec :: Codec.Codec Destroy.Destroy
 codec =
   Fields.object $

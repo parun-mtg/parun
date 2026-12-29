@@ -17,8 +17,8 @@
 -- Gameplay-level throughout. Muraganda Raceway is the fixture for everything on
 -- the battlefield: a Land printing "Start your engines!", "{T}: Add {C}" and "Max
 -- speed — {T}: Add {C}{C}", so one card supplies both halves -- the resource and
--- something whose presence depends on it. maxSpeedZoneSpec needs a second
--- printing, because rule 702.178b is only observable off the battlefield.
+-- something whose presence depends on it. Rule 702.178b's cases, observable only
+-- off the battlefield, are data/scenarios/speed's.
 --
 -- Every case about how speed CHANGES gets there through the rules: started by the
 -- state-based action, raised by an opponent losing life to a Sign in Blood or a
@@ -26,10 +26,6 @@
 -- module writes a speed directly, and only cases about what READS speed use it --
 -- rule 702.179d admits one increase a turn, so a board at 4 is four turns of
 -- setup that would prove nothing the increase cases have not already proved.
---
--- cardDecreaseSpec is the group whose subject is not Muraganda Raceway. It
--- proves that a CARD's printed instruction reaches the speed opcode, through
--- Spikeshell Harrier, and its own header carries what is particular to it.
 module Parun.SpeedSpec where
 
 import qualified Data.Foldable as Foldable

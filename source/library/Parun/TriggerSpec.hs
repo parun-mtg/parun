@@ -1,13 +1,14 @@
--- Parun.Engine.Trigger's machinery, and the part of Parun.Engine.Event.Core that
--- feeds it: the turn-scoped event log and its per-reader watermarks, the CR
--- 603.2b step-beginning event, the CR 603.6a scan, CR 608.2i turn history, CR
--- 603.7 delayed triggers and their object slots, the CR 603.3b ordering prompt,
--- and the CR 603.4 / 608.2a intervening "if".
+-- Parun.Engine.Event.Trigger's machinery, and the part of
+-- Parun.Engine.Event.Core that feeds it: the turn-scoped event log and its
+-- per-reader watermarks, the CR 603.2b step-beginning event, the CR 603.6a
+-- scan, CR 608.2i turn history, CR 603.7 delayed triggers and their object
+-- slots, the CR 603.3b ordering prompt, and the CR 603.4 / 608.2a intervening
+-- "if".
 --
--- The triggers themselves live in three sibling modules --
+-- The triggers themselves live in sibling modules, each reached from
 -- Parun.KeywordTriggerSpec (CR 702 keywords), Parun.ZoneTriggerSpec (zone
--- changes) and Parun.EventTriggerSpec (everything else). All four report under
--- the same describe name, so the split is invisible to a pattern.
+-- changes) or Parun.EventTriggerSpec (everything else). All report under the
+-- same describe name, so the split is invisible to a pattern.
 {-# LANGUAGE GADTs #-}
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE Safe #-}
@@ -612,29 +613,14 @@ delayedSpec s registry =
               fired = fst (fst (S.runPureWith S.identityAnswer gs (Event.delayedPending (fmap (LoggedEvent.MkLoggedEvent group) [lost 2, milled two, lost 4, milled one]) gs)))
           Spec.assertEqWith s "one per loss, and one for both mills" (fmap (foldMap (fmap LoggedEvent.event . NonEmpty.toList) . PendingTrigger.firedBy) fired) [[lost 2], [milled two, milled one], [lost 4]]
           Spec.assertEqWith s "each loss reads its own amount, the mill the batch's" (fmap (Binding.amountOf Binding.eventAmount . PendingTrigger.bindings) fired) [Just 2, Just 3, Just 4]
-        -- IMPORTANT-1 (fix pass 1): Engine.placeOne merges a delayed ability's
-        -- OWN placement-time bindings (its chosen modes/targets, chosen just now)
-        -- with the environment CAPTURED when the ability was armed, under
-        -- Map.union -- left-biased, so the argument ORDER decides which side
-        -- wins a collision on a reserved slot such as Binding.chosenModes. The
-        -- two DO collide in practice: Parun.Engine.Cast builds an arming spell's
-        -- bindings through the same Binding.fromChoices that stamps chosenModes
-        -- whenever the spell chooses a mode, so a modal arming spell's captured
-        -- environment carries a "modes" entry that belongs to the SPELL, not to
-        -- the delayed ability being placed.
+        -- Engine.placeOne merges a delayed ability's placement-time bindings over
+        -- those CAPTURED when it was armed, and the merge is left-biased per field,
+        -- so argument ORDER decides a collision. The two DO collide: a modal arming
+        -- spell's captured bindings carry its own chosenModes.
         --
-        -- Tidal Wave cannot exercise this: both it and its one delayed ability
-        -- have exactly one mode, so both always choose mode 0 and the two
-        -- possible union orders are indistinguishable through it (the earlier
-        -- Tidal Wave tests above pass under EITHER order). This test instead
-        -- calls Engine.placeOne directly with a hand-built PendingTrigger whose
-        -- CAPTURED bindings carry a chosenModes entry for a mode index (7) the
-        -- ability being placed does not even have -- standing in for "whatever
-        -- mode a modal arming spell happened to choose". The ability itself has
-        -- one legal mode (index 0, forced/unprompted), so a correct placement
-        -- can only ever stamp {0} for ITS OWN choice. Under the pre-fix
-        -- direction (`Map.union captured placementTime`) the captured {7} would
-        -- win instead, and this assertion would fail.
+        -- Tidal Wave cannot show it, both sides always choosing mode 0. So the
+        -- captured bindings here name a mode (7) the ability does not have: a correct
+        -- placement stamps only {0}, a backwards merge {7}.
         Spec.it s "CR 603.7c placement-time's own chosen mode wins a collision with the captured environment" $ do
           let ability = Mint.triggerOf (TriggerCondition.Enters EntersTrigger.defaultValue) Nothing (Mint.oneModeOf Map.empty Seq.empty)
               -- Stands in for a modal arming spell's own captured chosenModes --
@@ -655,14 +641,10 @@ delayedSpec s registry =
 -- flying. It gains haste until end of turn. Sacrifice it at the beginning of your
 -- next end step."
 --
--- tokenGroupReadSpec's SINGULAR, and the whole reason it is a separate group: a
--- Create binds one token into the binding's target field and several into its
--- objects group (Parun.Engine.Resolve.Common.bindSlot and bindObjectsSlot), and the two
--- are read back by different routes. Salt Road Skirmish's "they" reads the group,
--- which has always been live; this card's "it" reads the single target, which the
--- ability path once fixed before its effect fold began -- so CR 608.2c's "in the
--- order written" was violated for the second sentence only, and only when the
--- sentence before it made exactly one token.
+-- A Create binds one token into the binding's target field and several into its
+-- objects group (Parun.Engine.Resolve.Common.bindSlot and bindObjectsSlot), read
+-- back by different routes. This card's "it" is the single one, written
+-- mid-resolution (CR 608.2c).
 --
 -- ATTACKING is the discriminating observable, not the keyword. CR 302.6 keeps a
 -- creature that has not been controlled continuously since the turn began from

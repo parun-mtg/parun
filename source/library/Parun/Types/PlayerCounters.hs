@@ -9,7 +9,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 122: "these players, this kind, this many" -- the payload of
--- Parun.Types.Effect's GainPlayerCounters arm (#1305). RemovePlayerCounters
+-- Parun.Types.Effect's GainPlayerCounters arm. RemovePlayerCounters
 -- shared it until the removal alone needed a tally, and has its own
 -- (Parun.Types.RemovePlayerCounters); the two are separate CONSTRUCTORS for the
 -- reason LoseLife and GainLife are.

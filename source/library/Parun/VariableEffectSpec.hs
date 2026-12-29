@@ -356,7 +356,7 @@ minusCountersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.MinusOneMinusOn
 -- line, P/T and oracle text checked against Scryfall.) Its second printed ability,
 -- "Tap three untapped Elves you control: Proliferate. Activate only as a
 -- sorcery", is transcribed as of #1650's fix: CostComponent's TapPermanents is
--- the count-plus-criterion cost that ability wants, and Parun.CostSpec's "High
+-- the count-plus-criterion cost that ability wants, and Parun.VariableEffectSpec's "High
 -- Perfect Morcant" group is what proves it pays.
 --
 -- THREE SEATS, because "each opponent" and "every player but you" and "the one
@@ -644,43 +644,25 @@ perCreatureCountersSpec s registry =
 
 -- CR 608.2f over the OTHER road a batch of counters is placed by: one written
 -- Effect.PutCounters instruction whose ObjectRef sweeps a set, where
--- blightSimultaneitySpec above reads rule 101.4's several seats. "An action taken
--- on multiple objects is processed simultaneously", so one instruction is one
--- event however many permanents it touched, and CR 603.2c's batch condition is
--- again the only thing that can tell that from one event per permanent.
+-- blightSimultaneitySpec above reads rule 101.4's several seats. One
+-- instruction is one event however many permanents it touched, and CR 603.2c's
+-- batch condition is the only thing that can tell that from one event per
+-- permanent.
 --
---   * Soul Snuffers {2}{B}{B} 3/3 Creature -- Elemental Shaman
---     (data/cards/soul-snuffers.json): "When this creature enters, put a -1/-1
---     counter on each creature." The whole card, and a 3/3, so it survives the
---     counter it puts on itself.
+-- Soul Snuffers ("When this creature enters, put a -1/-1 counter on each
+-- creature") is the sweeper, a 3/3 that survives its own counter. The control
+-- is Synthetic Twofold Wilting, two placing instructions in ONE resolution, in
+-- the scenario "CR 608.2c two clauses of one resolution are two trigger events"
+-- (data/scenarios/variable-effect); two casts would be told apart by the CR
+-- 117.5 scan boundary alone.
 --
---   * Synthetic Twofold Wilting {2}{B} Sorcery
---     (data/cards/synthetic-twofold-wilting.json): "Put a -1/-1 counter on each
---     Goblin. Then put a -1/-1 counter on each Zombie." The control's card, in
---     the scenario "CR 608.2c two clauses of one resolution are two trigger
---     events" (data/scenarios/variable-effect/).
---
--- (Soul Snuffers' name, cost, type line, P/T and oracle text checked against
--- Scryfall.)
---
--- WHY THE CONTROL'S CARD IS SYNTHETIC, in three queries. The control needs TWO
--- counter-placing instructions in ONE resolution -- two casts would be told apart
--- by the CR 117.5 scan boundary alone and so would prove nothing about the
--- group. Scryfall oracle:/put a -1\/-1 counter on [^.]*\.[^.]*put a -1\/-1
--- counter on/, 2026-08-28, matches no printing; oracle:/put a \+1\/\+1 counter on
--- [^.(]*\.[^.(]*put a \+1\/\+1 counter on/, same date, matches three printings, of
--- which Tempt with Glory and Moment of Glory really do place twice in one
--- resolution (Shelinda, Yevon Acolyte's two are exclusive branches), so the shape
--- is printed for +1/+1 counters -- but oracle:/counters are put on one or more/,
--- same date, matches one
--- printing that could watch them, Cloaked Cadet, and its "This ability triggers
--- only once each turn" (TriggerLimit.PerTurn) caps it at one trigger whatever
--- the arity. A printing refuting the synthetic is one whose two clauses each place
--- counters of a kind some printed batch condition watches with no per-turn limit.
---
--- The SWEEPER needs no synthetic, which is why Soul Snuffers is the proving
--- board's card: Scryfall oracle:/put a -1\/-1 counter on each creature/, same
--- date, matches eight printings.
+-- The control is SYNTHETIC because no printing places -1/-1 counters twice in
+-- one resolution (Scryfall oracle:/put a -1\/-1 counter on [^.]*\.[^.]*put a
+-- -1\/-1 counter on/, 2026-08-28). Two do for +1/+1 counters, but the one
+-- printing watching those (oracle:/counters are put on one or more/, Cloaked
+-- Cadet) is capped at one trigger a turn. A printing whose two clauses each
+-- place counters some batch condition watches without that limit would replace
+-- it.
 sweptCountersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sweptCountersSpec s registry =
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
@@ -747,21 +729,14 @@ sweptCountersSpec s registry =
 -- the pool prints it in and the one CR 701.68b's "they can't choose to blight"
 -- decides. Two cards, one for each of the two moments a cost is paid:
 --
---   * Dawnhand Dissident {B} 1/2 Creature -- Elf Warlock
---     (data/cards/dawnhand-dissident.json): "{T}, Blight 1: Surveil 1." CR 602.1a
---     and CR 601.2h -- paid as the ability is ACTIVATED, which is what the first
---     case reads off a board whose stack has not resolved yet. Its third
---     ability is Parun.CastPermissionSpec's DawnhandDissident group.
+--   * Dawnhand Dissident, "{T}, Blight 1: Surveil 1": paid as the ability is
+--     ACTIVATED (CR 602.1a, 601.2h), read off a board whose stack has not
+--     resolved yet. Its third ability is Parun.CastPermissionSpec's.
 --
---   * Boggart Mischief {2}{B} Kindred Enchantment -- Goblin
---     (data/cards/boggart-mischief.json): "When this enchantment enters, you may
---     blight 1. If you do, create two 1/1 black and red Goblin creature tokens."
---     CR 118.12's "[A player] may [do something]. If [that player] does, [effect]"
---     -- a cost paid on RESOLUTION, so rule 701.68b's refusal arrives as CR 118.3's
+--   * Boggart Mischief, "When this enchantment enters, you may blight 1. If you
+--     do, create two 1/1 black and red Goblin creature tokens": paid on
+--     RESOLUTION (CR 118.12), so rule 701.68b's refusal arrives as CR 118.3's
 --     unpayable cost and the offer is never made.
---
--- (Both cards' names, costs, type lines, P/T and oracle text checked against
--- Scryfall.)
 --
 -- WHY BOGGART MISCHIEF and not one of the six creatures printing the same "you may
 -- blight": an ENCHANTMENT can enter while its controller controls no creature, and
@@ -817,9 +792,9 @@ blightCostSpec s registry = Spec.describe s "BlightCost" $ do
     Spec.assertEqWith s "and no token was created" (Foldable.length (S.tokensOf after)) 0
 
 -- Boggart Mischief cast from alice's hand off three Swamps and resolved, with its
--- CR 603.6a enters trigger settled onto the stack but NOT resolved --
--- kinGuardOnStack's shape. Goblin Piker and Wall of Stone go to `pid`; Typhoid
--- Rats always to bob. Returns the three creatures and that state.
+-- CR 603.6a enters trigger settled onto the stack but NOT resolved. Goblin Piker
+-- and Wall of Stone go to `pid`; Typhoid Rats always to bob. Returns the three
+-- creatures and that state.
 --
 -- The seat is the ONLY parameter, so the two boards below are the same five
 -- printings, the same three Swamps and the same trigger.

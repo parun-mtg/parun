@@ -802,11 +802,11 @@ endTurnSpec s registry = Spec.describe s "EndTheTurn" $ do
     Spec.assertEqWith s "alice's Divination is still in her hand" (fmap Object.zone (Game.lookupObject divine after)) (Just Zone.Hand)
 
 -- alice, active and mid-combat at the DECLARE BLOCKERS step with her Goblin
--- Piker already attacking, holding Mandate of Peace ({1}{W} Instant, "Cast this
--- spell only during combat. / Your opponents can't cast spells this turn. / End
--- the combat phase.") and a Burst Lightning; bob holds a Burst Lightning of his
--- own and has a third one ALREADY ON THE STACK. Returns the board, alice's Jade
--- Statue, her attacker, her Mandate and the two spare Burst Lightnings.
+-- Piker already attacking, holding Mandate of Peace ("Your opponents can't cast
+-- spells this turn. / End the combat phase.") and a Burst Lightning; bob holds
+-- a Burst Lightning and has another ALREADY ON THE STACK. Returns the board,
+-- alice's Jade Statue, her attacker, her Mandate and the two spare Burst
+-- Lightnings.
 --
 -- Every element earns its place:
 --

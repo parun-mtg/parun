@@ -2,31 +2,11 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 801's limited range of influence option -- Parun.Types.RangeOfInfluence,
--- the Parun.Types.GameSettings field that carries it, Parun.Engine.Game.inRangeOf,
--- and its readers: Parun.Engine.Combat's attackableOpponents (CR 801.3),
--- Parun.Engine.Target's legalRecipientsGiven (CR 801.4),
--- Parun.Engine.Activate's activatableGiven (CR 801.6), Parun.Engine.Turn's
--- turnScopeAdmits (which CR 801 does not cut), Parun.Engine.Sba's
--- fallsOff and becomesUnattached (CR 801.8 / CR 801.9),
--- Parun.Engine.Projection's affectsWith and Parun.Engine.PlayerEffect's printedRows
--- (CR 801.10 for static abilities), Parun.Engine.Projection.View's
--- controlNames (CR 801.10 for a layer-2 grant), Parun.Engine.CombatRestriction's
--- attackLimit and blockLimit (CR 801.10 for a declaration's bound) and Sba's
--- worldVictims (CR 801.12), Parun.Engine.Event.Trigger's eventWithinRange (CR
--- 801.7), Parun.Engine.Replacement's reaches, preventsInRange,
--- redirectDestination and sourceReaches (CR 801.13), Parun.Engine.Resolve.Slots'
--- playerRefPlayers and battlefieldMatching, Parun.Engine.Target.zoneScopePlayers,
--- Parun.Engine.Resolve.Common's objectRefRecipients, Parun.Engine.Count's
--- playersFor, historyPlayersFor and historyViews and the choice offers Parun.Engine.Players.offer and
--- Game.inRangeOf feed (CR 801.5a, 801.10, 801.11), and
--- Parun.Engine.Resolve.Arms.Zones's WinGame and DrawGame (CR 801.14,
--- 801.15), and Parun.Engine.Departure's checkMandatoryLoop (CR 801.16); CR
--- 801.5a's chooser cut in Resolve.Effect's Vote arm, changeTargetsFor and
--- chooseNewTargetsFor (Target.inChooserRange), Parun.Engine.Cost's offerAssist
--- and Parun.Engine.Replacement's legalCopyTargets, and the AttachAll arm's
--- destination; and CR
--- 801.2c's turn-start seating, Parun.Types.GameState's departedThisTurn.
+-- Covers: CR 801's limited range of influence option --
+-- Parun.Types.RangeOfInfluence, Parun.Engine.Game.inRangeOf and its readers
+-- across the engine, plus Parun.Engine.Turn's turnScopeAdmits, which CR 801
+-- does not cut, and CR 801.2c's turn-start seating (Parun.Types.GameState's
+-- departedThisTurn).
 --
 -- FOUR SEATS, at range 1 unless a case says otherwise, turn order [alice, bob,
 -- carol, dave]: bob and dave sit next to alice and carol sits two seats away.

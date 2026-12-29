@@ -116,8 +116,8 @@ spec s = Spec.describe s "Parun.Codec.DamageRewrite" $ do
       (DamageRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7))))
       " {\"type\":\"Redirect\",\"value\":{\"type\":\"Fixed\",\"value\":{\"type\":\"ToCreature\",\"value\":7}}} "
-  -- Redirect with CR 615.7's countdown (Harm's Way), keyed by name for #1464's
-  -- reason; the replay path's, as Redirect's is.
+  -- Redirect with CR 615.7's countdown (Harm's Way); the replay path's, as
+  -- Redirect's is.
   Spec.it s "RedirectNext" $
     CommonSpec.assertCodec
       s

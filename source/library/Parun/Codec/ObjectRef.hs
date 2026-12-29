@@ -30,21 +30,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ObjectRef as ObjectRef
 
--- | Tagged like every other sum. The arms were previously told apart by
--- JSON TYPE -- a string was a slot, an object the battlefield sweep's Filter,
--- and everything else an array leading with its own word -- which no schema can
--- state as a claim the decoder guarantees (#1304). The word an array led with
--- was already a tag in all but name; it now sits under @type@ where every other
--- sum's does, and the arms carrying no payload or one need no array at all.
---
--- A BUNDLE since 'Parun.Codec.PlayerRef' became one, which is what 'TopOfLibrary'
--- was waiting on. The wire format is unchanged by that conversion -- the same
--- tags, emitted identically -- and what it adds is the schema.
---
--- 'EachCardInGraveyard', 'EachCardInHiddenZone', 'EachCardInExiledPile', 'TopOfLibrary', 'TopOfLibraryUntil', 'TopOfGraveyard', 'ChosenCardInGraveyard',
--- 'ChosenCardInHand', 'ChosenCardFromAmong', 'EachCardFromAmong', 'RandomCard', 'RandomCardInGraveyard',
--- 'FromAnywhere', 'ChosenPermanents', 'HostOfBound' and 'Players' each carry a payload record of their own (#1464), so no arm here writes a
--- positional array.
+-- | Tagged like every other sum, each multi-field arm carrying a payload record
+-- of its own.
 codec :: Codec.Codec ObjectRef.ObjectRef
 codec =
   let -- Written once so the encoder, the decoder and the schema cannot disagree
@@ -76,8 +63,7 @@ codec =
           Arm.payload "EachCardFromAmong" EachCardFromAmong.codec ObjectRef.EachCardFromAmong (\x -> case x of ObjectRef.EachCardFromAmong y -> Just y; _ -> Nothing),
           Arm.payload "RandomCard" RandomCard.codec ObjectRef.RandomCard (\x -> case x of ObjectRef.RandomCard y -> Just y; _ -> Nothing),
           Arm.payload "RandomCardInGraveyard" RandomCardInGraveyard.codec ObjectRef.RandomCardInGraveyard (\x -> case x of ObjectRef.RandomCardInGraveyard y -> Just y; _ -> Nothing),
-          -- OneAmong's two selections under a tag each, so the random arm's
-          -- printings kept their wire format.
+          -- OneAmong's two selections under a tag each.
           Arm.payload "AtRandom" codec (ObjectRef.OneAmong CardSelection.AtRandom) (\x -> case x of ObjectRef.OneAmong CardSelection.AtRandom y -> Just y; _ -> Nothing),
           Arm.payload "OneChosenAmong" codec (ObjectRef.OneAmong CardSelection.ByChoice) (\x -> case x of ObjectRef.OneAmong CardSelection.ByChoice y -> Just y; _ -> Nothing),
           Arm.payload "ChosenPermanents" ChosenPermanents.codec ObjectRef.ChosenPermanents (\x -> case x of ObjectRef.ChosenPermanents y -> Just y; _ -> Nothing),

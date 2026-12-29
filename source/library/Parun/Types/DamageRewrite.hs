@@ -78,22 +78,14 @@ import qualified Parun.Types.Scaling as Scaling
 data DamageRewrite effect
   = PreventAll
   | -- | CR 122.1c: "if damage would be dealt to this permanent, prevent that
-    -- damage and remove a shield counter from it". A prevention (it says
-    -- "prevent", CR 615.1a), so `prevents` admits it and CR 615.13's trigger sees
-    -- it.
+    -- damage and remove a shield counter from it". A prevention (CR 615.1a), so
+    -- `prevents` admits it and CR 615.13's trigger sees it.
     --
-    -- A separate arm from PreventAll rather than PreventAll plus CR 615.5's
-    -- rider, because the counter removal, though an additional effect, is the
-    -- rule's own: rule 122.1c
-    -- is one sentence of the rulebook, so what it removes is fixed and needs
-    -- neither Parun.Types.PreventionRider's snapshotted targets nor its
-    -- controller. So it needs none of DamageR.riders either: this pair is
-    -- minted rather than printed, and a rule's own removal is not a card's
-    -- additional effect.
+    -- Not PreventAll with a rider: the removal is the rule's own, and this pair
+    -- is minted rather than printed.
     --
     -- Prevents every simultaneous event for one counter, whatever the amount
-    -- (docs/decisions/whether-one-shield-counter-covers-two-simultaneous-hits.md),
-    -- unlike CR 615.7's PreventNext below, which counts damage.
+    -- (docs/decisions/whether-one-shield-counter-covers-two-simultaneous-hits.md).
     PreventRemovingShieldCounter
   | -- | CR 615.1a / Rock Hydra: the row's own permanent pays one counter of this
     -- kind for each 1 damage prevented, and pays it for damage that can't be
@@ -122,30 +114,18 @@ data DamageRewrite effect
     -- on an event SMALLER than the number -- Exactly would raise a 1 to a 3.
     PreventAllBut Natural.Natural
   | -- | CR 702.64a: a static prevention that stops this much of each applicable
-    -- damage event and lets the rest through -- absorb N's "prevent N of that
-    -- damage", which Urza's Armor prints.
+    -- damage event and lets the rest through -- absorb N, and Urza's Armor. A
+    -- CEILING on what is stopped, where PreventAllBut names what survives.
     --
-    -- A CEILING on what is stopped, and thereby the arm above read from the other
-    -- end: PreventAllBut names what survives, this one what does not happen, and
-    -- the two agree only where the event's amount is the sum of the two numbers.
-    --
-    -- Not PreventNext with the same number, which is the same contrast CR 615.7
-    -- draws against CR 615.10: rule 702.64b renews the ceiling for each source
-    -- and each time, so nothing is written back. A countdown
-    -- of N would be spent by the first event and let the second through whole.
-    --
-    -- Per source, per recipient and per batch, which is rule 702.64b's "from any
-    -- one source at any one time": CR 510.4's two combat damage steps are the
-    -- different TIMES its second sentence renews the ceiling at, and a redirect
-    -- (Pariah) landing a second event of one source on one recipient shares it
+    -- Not PreventNext with the same number: rule 702.64b renews the ceiling for
+    -- each source and each time, so nothing is written back. Per source, per
+    -- recipient and per batch, and a redirect (Pariah) landing a second event
+    -- of one source on one recipient shares it
     -- (Parun.Engine.Replacement.ceilingLeft).
     --
-    -- Power Leak's "prevent X of that damage" is this ceiling on a CR 614.15
-    -- self-replacement with Uses.Once, its X settled as the row is installed.
-    --
     -- The CeilingSpan widens "per recipient" to the source's every recipient,
-    -- divided as CR 615.7's countdown is (Parun.Engine.Replacement.allocations),
-    -- proved by the scenario
+    -- divided as CR 615.7's countdown is
+    -- (Parun.Engine.Replacement.allocations), proved by the scenario
     -- cover-of-winter-prevents-x-of-a-tramplers-damage-in-all-divided-by-you,
     -- over the damage as proposed:
     -- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
@@ -166,34 +146,16 @@ data DamageRewrite effect
     -- does Redirect. Engine-baked for PreventNext's reason.
     RedirectNext Natural.Natural (RedirectDestination.RedirectDestination Recipient.Recipient)
   | -- | CR 614.9's redirection with a PRINTED destination: the damage is dealt
-    -- instead to the one permanent on the battlefield this Filter describes.
+    -- instead to the one permanent on the battlefield this Filter describes, in
+    -- practice Filter.IsHostOfSource or Filter.IsSource.
     --
-    -- A Filter rather than an identity enum beside it, for the reason
-    -- DamagePattern's `whatRecipient` gives and #163 states: "the enchanted
-    -- creature" and "this permanent" are one relation asked in two directions,
-    -- and Parun.Types.Filter already spells both (IsHostOfSource, IsSource).
+    -- The destination is the UNIQUE match: a filter admitting none or several
+    -- redirects nowhere (Parun.Engine.Replacement.printedDestination).
     --
-    -- The rule redirects to ONE recipient -- "the same damage dealt to another
-    -- battle, creature, planeswalker, or player" -- so the destination is the
-    -- UNIQUE match, and a filter admitting none or several redirects nowhere:
-    -- CR 614.9's "the effect does nothing", which
-    -- Parun.Engine.Replacement.printedDestination answers. Nothing in this type
-    -- stops a card describing several; the pool's destinations are
-    -- Filter.IsHostOfSource and Filter.IsSource, which cannot.
-    --
-    -- A PLAYER destination has no spelling here: a Filter describes objects and
-    -- CR 120.3's other kind of recipient is not one, which is why DamagePattern
-    -- splits its printed recipient across `whatRecipient` and `whoRecipient`
-    -- rather than widening the Filter.
-    --
-    -- Nothing is lost by it today. The printings that redirect damage to a
-    -- player -- Blood of the Martyr, Sivvi's Valor and Vassal's Duty, Scryfall
-    -- `o:/dealt to you instead/`, 2026-08-28 -- are all one-shot RESOLUTIONS, so
-    -- their destination is baked by Effect.RedirectDamage into the Redirect
-    -- above. A static one naming the controller of the damage source (Harsh
-    -- Judgment) or of the damaged permanent (Treacherous Link) is Redirect's
-    -- ControllerOf; a card that printed a static one to any other player would
-    -- want a player half here the way DamagePattern has one.
+    -- Unprinted: a static redirection to a PLAYER, whom a Filter cannot
+    -- describe, other than Redirect's ControllerOf (Harsh Judgment, Treacherous
+    -- Link). Those printed are one-shot resolutions, baked into Redirect by
+    -- Effect.RedirectDamage (Scryfall `o:/dealt to you instead/`, 2026-08-28).
     RedirectMatching (Filter.Filter Keyword.Keyword)
   | -- | CR 614.1a / Kill-Suit Cultist: the damage does not happen and these
     -- effects run instead, in printed order.

@@ -498,8 +498,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       (Effect.ControlPlayerThisResolution (ControlPlayer.MkControlPlayer (SlotName.MkSlotName (Text.pack "opponent")) True))
       " {\"type\":\"ControlPlayerThisResolution\",\"value\":{\"slot\":\"opponent\",\"manaFromLandsOnly\":true}} "
   -- Both ObjectRef arms, plus the two shapes CR 701.19c's regeneration rider
-  -- takes. The two-element literal pins the elided (Nothing) arm of the
-  -- bound-count slot below.
+  -- takes. An absent bound-count slot writes no key.
   Spec.it s "Destroy carries its CR 701.19c rider both ways" $ do
     CommonSpec.assertJsonCodec
       s
@@ -519,10 +518,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) Regenerability.Regenerable Nothing Nothing Nothing))
       " {\"type\":\"Destroy\",\"value\":{\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"regenerability\":\"Regenerable\"}} "
-  -- The slot the sweep binds its count into is ELIDED when absent, so the case
-  -- above writes two keys and this one writes three. Since #1305 that is
-  -- Fields.defaulted omitting a key, not a trailing array element recovered by
-  -- JSON type.
+  -- The slot the sweep binds its count into, elided in the case above.
   Spec.it s "Destroy's bound-count slot round-trips and is written only when present" $
     CommonSpec.assertJsonCodec
       s
@@ -664,16 +660,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.Unattach (ObjectRef.EachMatching Filter.IsSource))
       " {\"type\":\"Unattach\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"IsSource\"}}} "
-  -- MoveToZone's payload is the ObjectRef and the destination zone, then four
-  -- independently elided extras -- the EntryRiders, the bound slot, CR 113.6m's
-  -- origin zone and CR 401.2's library position -- so it is told apart by JSON
-  -- TYPE alone, at every length. A string is the bound slot; an object is the
-  -- origin zone or the library position if it decodes as one and the riders
-  -- otherwise, which is why the cases below put those objects side by side.
-  --
-  -- The ObjectRef in first position is a tagged object at every arm since
-  -- #1304, so it takes no part in that reckoning: it is positional, and the
-  -- tail begins after it.
+  -- The ref and the zone are required; every other key is elided at its
+  -- default.
   Spec.it s "MoveToZone round-trips every shape, and elides the defaults" $ do
     let slot = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
         bound = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))
@@ -711,18 +699,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.MoveToZone (MoveToZone.MkMoveToZone slot Zone.Hand EntryRiders.defaultValue Nothing (Just Zone.Graveyard) LibraryPlacement.defaultValue Nothing Piling.Unpiled))
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Hand\",\"origin\":\"Graveyard\"}} "
-    -- Reassembling Skeleton's own shape: riders AND an origin, two objects in a
-    -- row, which only the type-directed read tells apart.
+    -- Reassembling Skeleton's own shape: riders AND an origin.
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MoveToZone (MoveToZone.MkMoveToZone slot Zone.Battlefield attacking Nothing (Just Zone.Graveyard) LibraryPlacement.defaultValue Nothing Piling.Unpiled))
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Battlefield\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}},\"origin\":\"Graveyard\"}} "
-    -- All four extras at once, so the encoder's order is pinned and the reader
-    -- is shown to need none of it. The origin zone and the library position sit
-    -- next to each other here, which is the pair only their disjoint tags tell
-    -- apart.
+    -- The origin zone and the library position, beside the riders and the slot.
     CommonSpec.assertJsonCodec
       s
       toJson
@@ -730,25 +714,21 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       (Effect.MoveToZone (MoveToZone.MkMoveToZone slot Zone.Battlefield attacking (Just boundSlot) (Just Zone.Exile) (LibraryPlacement.Stated LibraryPosition.Top) Nothing Piling.Unpiled))
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Battlefield\",\"riders\":{\"tapped\":\"Tapped\",\"attacking\":{\"type\":\"Chosen\"}},\"slot\":\"exiled\",\"origin\":\"Exile\",\"placement\":{\"type\":\"Stated\",\"value\":\"Top\"}}} "
     -- Griptide's shape: a library destination with the end it arrives at, and
-    -- nothing else. The position is the only extra, so this is what proves it is
-    -- not read positionally as the riders.
+    -- nothing else.
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MoveToZone (MoveToZone.MkMoveToZone slot Zone.Library EntryRiders.defaultValue Nothing Nothing (LibraryPlacement.Stated LibraryPosition.Top) Nothing Piling.Unpiled))
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\",\"placement\":{\"type\":\"Stated\",\"value\":\"Top\"}}} "
-    -- And the default end is ELIDED, so Unsummon's two-element payload is
-    -- unchanged by the field's arrival. Decoding that payload is what fills it
-    -- back in.
+    -- The default end is ELIDED (Unsummon), and decoding fills it back in.
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
       (Effect.MoveToZone (MoveToZone.MkMoveToZone slot Zone.Library EntryRiders.defaultValue Nothing Nothing (LibraryPlacement.Stated LibraryPosition.Bottom) Nothing Piling.Unpiled))
       " {\"type\":\"MoveToZone\",\"value\":{\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\"}} "
-    -- Evacuation's shape: an EachMatching ref in first position, which is an
-    -- object where every case above is a string.
+    -- Evacuation's shape: an EachMatching ref.
     CommonSpec.assertJsonCodec
       s
       toJson
@@ -1101,9 +1081,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       (Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Literal 1) (CopyOriginal.OfObject (ObjectRef.EachMatching (Filter.HasKeyword Keyword.Flying))) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing))
       " {\"type\":\"CreateCopy\",\"value\":{\"original\":{\"type\":\"OfObject\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasKeyword\",\"value\":{\"type\":\"Flying\"}}}}}} "
-  -- Kicked Rite of Replication's five. Before #1305 this was a second payload
-  -- SHAPE told apart by length; it is now the same shape with the defaulted key
-  -- present.
+  -- Kicked Rite of Replication's five.
   Spec.it s "CreateCopy round-trips a count above one" $
     CommonSpec.assertJsonCodec
       s
@@ -2366,10 +2344,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.MakePlotted (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "warped card"))))
       )
       "MakeWarped and MakePlotted of the same slot encode differently"
-  -- The shapes the encoder can emit, told apart by LENGTH: a bare ability name
-  -- (CR 603.7a/b's defaults), a two-element form (a stated duration, onset
-  -- still the default), and a three-element form (a stated onset, whose last
-  -- element is the duration or null).
+  -- The default onset is elided (CR 603.7a), as an absent duration is.
   Spec.it s "ArmDelayedTrigger round-trips all three shapes, and elides the default onset" $ do
     let sacrificeIt = AbilityName.MkAbilityName (Text.pack "sacrifice it")
         eachCombat = AbilityName.MkAbilityName (Text.pack "each combat")

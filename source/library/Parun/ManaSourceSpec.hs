@@ -359,8 +359,7 @@ offersCast printing board =
   let (withSpell, oid) = S.handOne printing board
    in Foldable.any (S.isCastOf oid) (Action.legalActions S.alice withSpell)
 
--- One green mana with no production tags, plainRed's twin: what the Emissary's
--- trigger adds alongside it.
+-- One green mana with no production tags: what the Emissary's trigger adds.
 plainGreen :: ManaUnit.ManaUnit
 plainGreen = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored Color.Green, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
 
@@ -437,8 +436,8 @@ tappedAtUpkeep printing =
           }
    in S.runPure S.identityAnswer upkeep (S.tapForMana oid)
 
--- carolMain one seat over: alice active with priority in her own precombat main
--- phase, which is what a sorcery-speed cast of hers needs (CR 307.1 / 117.1a).
+-- alice active with priority in her own precombat main phase, which a
+-- sorcery-speed cast of hers needs (CR 307.1 / 117.1a).
 aliceMain :: GameState.GameState -> GameState.GameState
 aliceMain gs =
   gs
@@ -496,8 +495,8 @@ omenHawkerSpec s registry = Spec.describe s "Omen Hawker" $ do
             equipped = S.runPure S.identityAnswer activated Stack.resolveTop
         Spec.assertEqWith s "CR 400.7d the equip records no mana spent on the Bonesplitter" (fmap Object.manaSpent (Game.lookupObject equipId equipped)) (Just (Mana.Type.MkMana []))
 
--- One mana of `color` carrying no production tag, plainRed's and plainGreen's
--- generalisation: CR 107.4h reads the SOURCE, and a nonsnow source adds no tag.
+-- One mana of `color` carrying no production tag: CR 107.4h reads the SOURCE,
+-- and a nonsnow source adds no tag.
 plainColor :: Color.Color -> ManaUnit.ManaUnit
 plainColor color = ManaUnit.MkManaUnit {ManaUnit.manaType = ManaType.Colored color, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
 

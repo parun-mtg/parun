@@ -49,15 +49,12 @@ data PlayerStaticAbility = MkPlayerStaticAbility
     functionsFrom :: Set.Set Zone.Zone,
     -- | CR 116.2d: the name this face gives the ability, so its own
     -- SpecialAction.IgnoreThisUntilEndOfTurn can say WHICH effect a payment
-    -- ignores -- "the effect from that ability", singular. Parun.Types.AbilityName
-    -- named rather than positional, its third carrier, and joined to the grant by
-    -- a dataflow lint in Parun.AbilitySlotLintSpec.
+    -- ignores, joined to the grant by a dataflow lint in
+    -- Parun.AbilitySlotLintSpec.
     --
-    -- Nothing for the overwhelming majority, which grant no such permission and
-    -- so have nothing to be referred to by. Damping Engine's one sentence
-    -- declares two of these rows and both carry the SAME name, which is what
-    -- makes one payment cover both. A CR 613.1f Modification.LoseNamedAbility
-    -- reads it too (Synthetic Hushed Warden).
+    -- Damping Engine's one sentence declares two of these rows and both carry
+    -- the SAME name, which makes one payment cover both. A CR 613.1f
+    -- Modification.LoseNamedAbility reads it too (Synthetic Hushed Warden).
     name :: Maybe AbilityName.AbilityName,
     effect :: PlayerEffect.PlayerEffect
   }

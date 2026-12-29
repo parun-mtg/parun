@@ -17,12 +17,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Filter as FilterType
 import qualified Parun.Types.PreventNextDamage as PreventNextDamage
 
--- | A bare object keyed by the record's field names, replacing the
--- three-or-four-element array this arm used to write.
---
--- The effect codec is a PARAMETER rather than an import, for the reason
--- Parun.Types.PreventNextDamage gives: the record is parametric in the effect so
--- that neither module has to name the other.
+-- | The effect codec is a PARAMETER, since neither module may name the other.
 codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->

@@ -116,7 +116,6 @@ data Lobby = MkLobby
     -- holds its deck, and how it is played there; a bot plays every seat in
     -- neither map.
     locals :: Map.Map Int Link.Sitting,
-    -- | Whether you are ready to start a game with the players invited.
     ready :: Bool,
     -- | How strongly each bot plays and what it values in a position
     -- (Parun.Play.Opponent), by its place in 'theirs'; 'BotSettings.defaultBot' in a
@@ -134,7 +133,6 @@ data Lobby = MkLobby
     -- | What was tapped that abandons the game in progress, and the value
     -- typed with it, asked about first.
     abandoning :: Maybe (Event, Text.Text),
-    -- | The options the game is started with.
     options :: Options,
     -- | The team each seat chose (CR 808.1), by its place at the table,
     -- yours first; 'defaultTeam' in a place absent ('teamAt').
@@ -214,7 +212,6 @@ invitedFor lobby = case playingOn lobby of
 playedOn :: Lobby -> Maybe Link.PlayedOn
 playedOn lobby = (\table -> (begun table) {Link.seatNames = seatNames lobby, Link.minutes = clock (options lobby)}) <$> playingOn lobby
 
--- | The level the host watches the game at, if it plays no seat.
 hostSees :: Lobby -> Maybe Viewpoint.Viewpoint
 hostSees lobby = maybe (watching lobby) (Link.hostSees . Link.host . begun) (playingOn lobby)
 
@@ -229,7 +226,6 @@ yourPlace lobby = case playingOn lobby of
 placeIn :: PlayerId.PlayerId -> Int
 placeIn = Natural.toIntSaturating . PlayerId.unwrap
 
--- | Your name: your seat's, or the one kept while you watch.
 yourName :: Lobby -> Maybe Name.Name
 yourName lobby = maybe (nameKept lobby) (\place -> Map.lookup place (naming lobby)) (yourPlace lobby)
 
@@ -485,7 +481,6 @@ variants =
 variantOf :: Lobby -> Variant
 variantOf lobby = if multiplayer (seatCount lobby) && not (archenemyGame lobby) then variant (options lobby) else MkFreeForAll
 
--- | Whether the game is an Archenemy game (CR 904).
 archenemyGame :: Lobby -> Bool
 archenemyGame = Maybe.isJust . archenemy . options
 

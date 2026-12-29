@@ -324,10 +324,7 @@ doorSpec s registry =
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource three gs)) "but not for three"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource islands gs)) "and not for an Island"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.bob S.noSource two gs)) "and bob controls none of them"
-    -- CR 118.6: unpayable below the count, payable at or above it -- the same
-    -- shape CR 118.3's Sacrifice test above takes, for the SPENT direction of
-    -- the player-counter substrate (P10 #37 GainPlayerCounters is the ADD
-    -- direction).
+    -- CR 118.6: unpayable below the count, payable at or above it.
     Spec.it s "CR 118.6 PayEnergy is unpayable below the count and payable at or above" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (oid, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -651,18 +648,8 @@ frailExhumationBoard swamp nightmare exhumation battlefield buried =
 -- land has to be described by its CR 613 projection rather than by its printed
 -- face.
 --
--- It is also what pins CR 208.2a's power still ARRIVING now that the criterion
--- reads Projection.viewOfObject: the number comes from layer 7a of the graveyard
--- card's own fold rather than from a printed-card view, and these five cases say
--- it is the same number.
---
--- Why the card is synthetic: no printing exiles a graveyard card qualified by
--- POWER as a cost. Every printed power criterion over a graveyard -- Alesha's and
--- Reveillark's "target creature card with power 2 or less" -- is a TARGET,
--- admitted off the full projection, and Imperial Recruiter's search reads one
--- too. Nothing in the CR forbids the card: CR 601.2f admits any additional cost,
--- CR 406.2 lets one move a card out of a graveyard, and Headless Skaab above is
--- the same component with the qualifier dropped.
+-- Synthetic because no printing exiles a graveyard card qualified by POWER as a
+-- cost: every printed power criterion over a graveyard is a TARGET.
 frailExhumationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 frailExhumationSpec s registry =
   Spec.describe s "Synthetic Frail Exhumation" $ do
@@ -779,7 +766,7 @@ asmorBoard swamp asmorPrinting vultures =
 -- Both of its other abilities are transcribed too: the enters-the-battlefield
 -- tutor, whose Filter.HasName is proved by Parun.ResolveSpec's
 -- TheUnderworldCookbook group, and "Sacrifice two Foods: Target creature deals 6
--- damage to itself", which asmorFoodSpec below exercises.
+-- damage to itself".
 asmorSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 asmorSpec s registry =
   Spec.describe s "Asmoranomardicadaistinaculdacar" $ do
@@ -942,10 +929,10 @@ hatredSpec s registry =
     -- The fence one keyword action further over, and the half that differs: a
     -- waterbend cost's demand is the {X} in its own MANA part, so the cost
     -- Katara, Water Tribe's Hope states does grow with the value and the board
-    -- can refuse one -- Parun.CostSpec's "an announced waterbend X larger than the
-    -- board is not paid at all" is that refusal at gameplay level. The component
-    -- alone still carries no demand, which is what leaves this pair about CR
-    -- 601.2b's announcement and nothing else.
+    -- can refuse one
+    -- (data/scenarios/cost/cr-701-67b-an-announced-waterbend-x-larger-than-the-board-is-not-paid-at-all.json).
+    -- The component alone still carries no demand, which is what leaves this
+    -- pair about CR 601.2b's announcement and nothing else.
     Spec.it s "CR 601.2b an unannounced waterbend X is unpayable, and the mana beside it is what the board refuses" $ do
       swamp <- S.printingOf s registry "Swamp"
       piker <- S.printingOf s registry "Goblin Piker"
@@ -2609,10 +2596,8 @@ assisting helper amount forestId plainsIds p =
         _ -> S.identityAnswer p
 
 -- `assisting` with bob chosen to pay as much as his tapped Plains made, and CR
--- 734.1's question answered `alice` or `bob` by whoever is asked, the askers
--- recorded in order.
--- `reversingAssist` over the whole question, recording the game bob is asked
--- in.
+-- 734.1's question answered `alice` or `bob` by whoever is asked. Records the
+-- game bob is asked in.
 seeingAssist :: OptionalDecision.OptionalDecision -> OptionalDecision.OptionalDecision -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Asked.Asked GameState.GameState r -> State.State [GameState.GameState] r
 seeingAssist alice bob forestId plainsIds asked = case Asked.prompt asked of
   Prompt.ReverseManaAbilities _ player _

@@ -11,8 +11,6 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope.Type
 
--- | A bare object keyed by the record's field names, as every other
--- Parun.Types.PlayerEffect payload is (#1464).
 codec :: Codec.Codec SpendManaAsThough.SpendManaAsThough
 codec =
   Fields.object $

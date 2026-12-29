@@ -7,7 +7,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 
--- | The payload of Parun.Types.Effect's RequireBlock arm (#1305): CR 509.1c's
+-- | The payload of Parun.Types.Effect's RequireBlock arm: CR 509.1c's
 -- requirement that the blockers named block the attackers named, for this
 -- duration. The resolution-created twin of Parun.Types.BlockRequirement, on its
 -- axes: subject, optional attacker, arity.

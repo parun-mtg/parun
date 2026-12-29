@@ -3,91 +3,43 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.PlayerEffect and Parun.Engine.Cost, plus the types they case on
--- (Parun.Types.PlayerEffect, PlayerScope, AffectedPlayers, PlayerStaticAbility) and
--- the stored carrier Parun.Types.ActivePlayerEffect. The spell match runs through
--- the identity-blind Parun.Engine.Filter over a Parun.Types.Filter. CR 613.10/613.11: the
--- continuous effects that affect PLAYERS and the RULES OF THE GAME, which sit
--- outside the CR 613 layer system entirely.
+-- Covers Parun.Engine.PlayerEffect and Parun.Engine.Cost, with the types they
+-- case on and the stored carrier Parun.Types.ActivePlayerEffect: CR 613.10 /
+-- 613.11's continuous effects on PLAYERS and on the RULES OF THE GAME, outside
+-- the CR 613 layers. Most card cases are scenarios under
+-- data/scenarios/player-effect.
 --
--- The gate cards: Thalia Guardian of Thraben, Reliquary Tower, Silence and Null
--- Chamber; Rule of Law, Sapphire Medallion, Patrician Geist, Humility, Titania's
--- Song, Edgewalker and Angelic Arbiter are scenarios (data/scenarios/player-effect). Synthetic
--- Phyrexian Discount, Synthetic Snow Discount, Synthetic Monocolored Hybrid
--- Discount and Synthetic Hybrid Discount are SYNTHETIC, one per reduction CR
--- 118.7e-g describes and no card prints. Khabál
--- Ghoul, Withered Wretch and Sol Ring are the costs the last two are aimed at;
--- Synthetic Hybrid Discount's cases are all scenarios (data/scenarios/player-effect).
+-- The synthetic discounts are one per reduction CR 118.7e-g describes and no
+-- card prints. Synthetic Conditional Silence is a stored effect with CR
+-- 611.2b's "for as long as" duration, synthetic for the reason its own group
+-- states.
 --
--- Blossoming Calm and Synthetic Conditional Silence are the stored carrier's
--- other two durations (CR 611.2a's "until your next turn", CR 611.2b's "for as
--- long as"), the second synthetic for the reason its own group states.
+-- Pairs that are pairs on purpose:
 --
--- Exploration and Azusa, Lost but Seeking are the CR 305.2 pair, and they are a
--- PAIR on purpose: they grant different numbers of extra land plays, which is
--- what tells a real count apart from a boolean-plus-one.
+-- \* Exploration and Azusa grant different numbers of land plays (CR 305.2),
+--   which tells a real count from a boolean plus one.
+-- \* Null Chamber and Conjurer's Ban are one prohibition on the printed and the
+--   stored carrier: the first name is chosen on entry (CR 614.1c), the second
+--   during resolution (CR 608.2c) and baked into
+--   Parun.Types.ActivePlayerEffect.choices.
+-- \* The Ten Rings and Sea Gate Restoration disagree about the maximum hand
+--   size, so the CR 613.11 timestamp decides. Their outcomes are scenarios;
+--   only the stored effect's timestamp, which no check kind reads, stays here.
+-- \* Void Winnower against Molten Disaster is CR 601.3a's lookahead: an {X}
+--   spell's mana value is even only while it sits in a hand (CR 202.3e).
 --
--- Null Chamber also brings CR 201.4's card-name choice and CR 614.1c's entry
--- replacement in with it, so the group covers Parun.Engine.Replacement's
--- EntryRewrite.ChooseCardNames arm and Parun.Engine.Action.playableLands as well.
--- Conjurer's Ban is the same two prohibitions on the STORED carrier, which is
--- what makes the pair worth having: its name is chosen by CR 608.2c during the
--- resolution rather than by CR 614.1c as a permanent enters, so the rows it
--- stores carry the name baked (Parun.Types.ActivePlayerEffect.choices).
--- Cheering Fanatic is the stored carrier's other producer, whose source stays on
--- the battlefield and names again (data/scenarios/cost).
+-- Runed Halo gives a PLAYER protection from a CHOSEN NAME, so it covers rule
+-- 702.16b's and rule 702.16c's player halves (Parun.Engine.Target.targetable,
+-- Parun.Engine.Sba.fallsOff).
 --
--- Runed Halo is the card-name choice's other shape -- CR 614.1c with ONE chooser
--- rather than Null Chamber's two -- and the pool's one card that gives a PLAYER
--- protection from a CHOSEN NAME, so it carries rule 702.16b's and rule 702.16c's
--- player halves in with it (Parun.Engine.Target.targetable and
--- Parun.Engine.Sba.fallsOff). The Stasis Coffin is the other quality shape, one
--- the card states. Curse of Vitality is the enchant-player Aura on the other side
--- of both.
+-- Cease-Fire needs three seats: its restriction is stored against the one
+-- player it targeted (CR 601.2c), which two seats cannot tell from "your
+-- opponent". Brothers of Fire appears twice under Oppressive Rays, to tell "the
+-- tax reached this object" from "the tax reached everything".
 --
--- Artificial Evolution and Magical Hack reach Edgewalker for CR 612.1, a
--- rule reaching this axis from outside it: the word naming which spells a player
--- static ability discounts is printed text like any other, so a text change moves
--- the discount off it. Magical Hack reaches the STORED carrier too, at Synthetic
--- Conditional Silence on the stack, where the word it swaps is the one CR
--- 611.2b's duration counts.
---
--- The Ten Rings and Sea Gate Restoration are the CR 613.11 TIMESTAMP pair, and
--- they are a pair on purpose: a set maximum hand size and a removed one disagree,
--- so which of them entered later decides the answer -- and one rides each carrier.
--- Their outcomes, with Reliquary Tower, Minamo Scrollkeeper, Gnat Miser, Zhao,
--- Blood Moon and Nerd Rage, are scenarios (data/scenarios/player-effect); only
--- the stored effect's timestamp, which no check kind reads, stays here.
---
--- Void Winnower brings CR 601.3a's LOOKAHEAD, and Molten Disaster is the second
--- half of that pair: a prohibition on even mana values, against an {X} spell
--- whose mana value is even only while it sits in a hand (CR 202.3e).
---
--- Cease-Fire is the TARGETED seat, and the reason it is a three-seat fixture:
--- its restriction is stored against one player the spell chose (CR 601.2c)
--- rather than against a scope, which two seats cannot tell from "your opponent".
---
--- Spider-Punk brings CR 701.6a onto the axis, with Cancel and Stifle as the two
--- counterers it has to stop -- the one place this file reaches
--- Parun.Engine.Event's countering funnel. Prowling Serpopard is its NARROWED
--- counterpart, in data/scenarios/cast-permission: one board, one Cancel, and the
--- filter alone deciding whether the victim spell survives.
---
--- Oppressive Rays is CR 601.2f's ACTIVATION side, on a criterion no other group
--- here has: CR 303.4b's "enchanted", answered off the source the row carries.
--- Brothers of Fire is the taxed ability, and the group runs two of them so that
--- "the tax reached this object" is told apart from "the tax reached everything".
---
--- Scout's Warning is CR 601.1a's PLAY-scoped sibling of Vedalken Orrery's
--- CastAsThoughItHadFlash, and the one producer whose criterion a LAND card can
--- match: Dryad Arbor is a creature land, so its play (never a cast, CR 305.1)
--- is what Parun.Engine.Action.landTimingOk has to reach. Its grant is also
--- Expiry.WhenUsed -- CR 611.2a's "or until you play a matching card,
--- whichever comes first" -- so Mountain beside it is the
--- Filter's own negative and Goblin Piker proves the same grant widens a CAST.
---
--- Ethersworn Canonist asks the per-player question of a filtered count of the
--- turn's casts; Angelic Arbiter's is a scenario.
+-- Scout's Warning is CR 601.1a's PLAY-scoped grant: Dryad Arbor is a creature
+-- land, whose play is never a cast (CR 305.1), so
+-- Parun.Engine.Action.landTimingOk has to read it. It is also Expiry.WhenUsed.
 module Parun.PlayerEffectSpec where
 
 import qualified Data.Foldable as Foldable

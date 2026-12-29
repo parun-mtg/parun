@@ -11,10 +11,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DamageR as DamageR
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464).
---
--- The effect codec is a PARAMETER rather than an import, for the reason
+-- | The effect codec is a PARAMETER rather than an import, for the reason
 -- Parun.Types.DamageR gives: the record is parametric in the effect so that
 -- neither module has to name the other.
 codec ::

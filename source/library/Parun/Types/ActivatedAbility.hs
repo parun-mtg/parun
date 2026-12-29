@@ -65,42 +65,20 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- prints both at once. A list arm would also make "no clause at all" and
     -- "only the controller" two different values for one fact.
     activator :: Activator.Activator,
-    -- | The "as long as" clause of a static ability that GRANTS this one, or
-    -- Nothing for an ability the object simply has, which is nearly all of them.
+    -- | CR 611.3a: the "as long as" clause of a static ability that GRANTS this
+    -- one, or Nothing for an ability the object simply has. Producers are CR
+    -- 702.178a's "Max speed" and a printed clause (Villainous Ogre's "as long
+    -- as you control a Demon"), whose clause reads the BOARD and so is judged
+    -- at the caller's own layer depth
+    -- (Parun.Engine.Projection.View.abilitiesFromCharacteristics).
     --
-    -- CR 702.178a is one producer: "Max speed — [Ability]" means "as long as your
-    -- speed is 4, this object has '[Ability]'". A printed clause is the other, and
-    -- Villainous Ogre's "as long as you control a Demon, this creature has '{B}:
-    -- Regenerate this creature'" is the pool's -- unlike max speed's, its clause
-    -- reads the BOARD, so the reader it is judged through has to be the one at the
-    -- caller's own layer depth (Parun.Engine.Projection.View.abilitiesFromCharacteristics).
-    -- A grant whose grantee is the granting object itself and whose granted
-    -- ability is printed right there is indistinguishable from the printed ability
-    -- plus its own gate, so parun carries the gate on the ability rather than
-    -- minting a layer-6 grant.
-    -- Parun.Types.Modification's GainAbility is the layer-6 grant, and
-    -- it is for the OTHER case: an ability handed to a DIFFERENT object, which
-    -- is not indistinguishable from anything -- CR 113.7 moves the source and
-    -- CR 303.4e the player who may activate it.
+    -- On the ability because granter and grantee are one object; an ability
+    -- handed to a DIFFERENT object is Parun.Types.Modification's GainAbility.
     --
-    -- The SAME shape as Parun.Types.StaticAbility.condition, which spells an
-    -- "as long as" (CR 611.3a) for a continuous effect, and the same rule about
-    -- what it is not: not a Parun.Types.Duration, because CR 611.2b's "for as
-    -- long as" ends a stored effect once, while this is re-asked on every read
-    -- (Parun.Engine.Projection.abilitiesGiven) and so takes the ability away and
-    -- gives it back as the board moves, with no resolution in between.
-    --
-    -- Read AFTER the layer fold rather than at the projection seed: the seed can
-    -- describe no object, so its view determines nothing, and CR 604.2's own gate -- the object being
-    -- on the battlefield with the ability -- is the fold's job, which this only
-    -- narrows.
-    --
-    -- CR 702.178b's zone clause is why abilitiesGiven is not the only reader: "if
-    -- an ability granted by a max speed ability states which zones it functions
-    -- from, the max speed ability that grants that ability functions from those
-    -- zones". Parun.Engine.Activatable.zoneAbilitiesOf asks the same gate of a
-    -- card in a GRAVEYARD, for an ability whose cost or effect names that zone
-    -- (CR 113.6m).
+    -- Re-asked on every read (Parun.Engine.Projection.abilitiesGiven), AFTER
+    -- the layer fold, since the projection's seed can describe no object.
+    -- Parun.Engine.Activatable.zoneAbilitiesOf asks the same gate of a card in
+    -- a GRAVEYARD (CR 113.6m, 702.178b).
     condition :: Maybe Condition.Condition,
     -- | The name another clause of the SAME card uses to refer to this ability,
     -- or Nothing for an ability nothing refers to, which is nearly all of them.
@@ -109,58 +87,27 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- loses this ability" is a layer-6 removal of the very ability that created
     -- it, and Modification.LoseNamedAbility carries the name back.
     --
-    -- A MAYBE field rather than a second Modification arm reading a positional
-    -- index, and rather than a name every ability must invent. This module's own
-    -- header rules out the index -- Action.Activate carries the ability by VALUE
-    -- and validates by membership, so no index into a face's list is a reference
-    -- the rules could follow -- and a required name would put a made-up string on
-    -- every ability in data/cards/ to serve the handful that are referred to.
-    -- Parun.Types.Search.quantity takes the same fork one type over: absent means "no
-    -- such clause was printed", which is a different fact from any name.
-    --
-    -- NOT an identity: two abilities may share a name, and a removal naming it
-    -- removes both. Nothing in the rules gives an ability an identity distinct
-    -- from its text, and CR 613.1f removes abilities rather than one instance of
-    -- one, so a name is a REFERENCE the card's own author writes and parun's card
-    -- lint checks, never a key the engine assumes unique.
+    -- A reference and not an identity: two abilities may share a name, and a
+    -- removal naming it removes both.
     name :: Maybe AbilityName.AbilityName,
-    -- | CR 702: the keyword whose rules this ability is under, or Nothing for an
-    -- ability no keyword bears on -- which is nearly all of them.
+    -- | CR 702: the keyword whose rules this ability is under, or Nothing.
     --
-    -- TWO WRITERS, because rule 702 reaches an activated ability two ways. It
-    -- STATES one a permanent or a card in a hand has for holding a keyword -- CR
-    -- 702.6a's equip, CR 702.29a's cycling, CR 702.67a's fortify, CR 702.77a's
-    -- reinforce, CR 702.87a's level up, CR 702.107a's outlast, CR 702.122a's crew
-    -- and CR 702.184a's station -- and Parun.Engine.Keyword's minters stamp each
-    -- of those. Or it ADDS RULES to an ability the card prints after it (CR
-    -- 702.177a's exhaust), and then the CARD writes the stamp, since no minter
-    -- ever sees that ability. Parun.Engine.Keyword.addsRulesToPrintedAbility is
-    -- the line, and
+    -- TWO WRITERS. Parun.Engine.Keyword's minters stamp an ability a keyword
+    -- STATES (CR 702.6a's equip); the CARD writes the stamp for a keyword that
+    -- ADDS RULES to an ability it prints (CR 702.177a's exhaust),
+    -- Parun.Engine.Keyword.addsRulesToPrintedAbility being the line.
     -- Parun.CardSpec's "CR 702 no card claims a keyword minted an ability it
-    -- printed" is the lint that holds a card to the second side of it.
+    -- printed" holds cards to it.
     --
-    -- Parun.Types.ActivationCriteria.grantedBy is what asks, through
-    -- Parun.Engine.Keyword.designates, so that Bureau Headmaster's "equip
-    -- abilities you activate" reaches rule 702.6a's ability and not a printed
-    -- twin of it, and Boom Scholar's "exhaust abilities of other permanents you
-    -- control" reaches the printed one. Parun.ActivateSpec's "CR 118.7 a printed
-    -- twin of rule 702.6a's ability is not an equip ability" is what proves the
-    -- first, and its "CR 118.7 Boom Scholar's reduction reaches an exhaust
-    -- ability and not an ordinary one" the second.
+    -- ORIGIN, not shape: a card may print rule 702.6a's words without its being
+    -- an equip ability. Read by Parun.Types.ActivationCriteria.grantedBy,
+    -- through Parun.Engine.Keyword.designates. Parun.ActivateSpec's "CR 118.7 a
+    -- printed twin of rule 702.6a's ability is not an equip ability" and "CR
+    -- 118.7 Boom Scholar's reduction reaches an exhaust ability and not an
+    -- ordinary one" prove both writers.
     --
-    -- ORIGIN, not shape. The classification used to be re-minting plus value
-    -- equality, which cannot tell rule 702.6a's ability from a card that printed
-    -- the same words. The objection to a field was that it would let a card
-    -- author a lie about a minter's work; the answer is a lint rather than an
-    -- absent key, since a card writes the key for an exhaust ability.
-    -- Parun.CardSpec's "CR 702 no card claims a keyword minted an ability it
-    -- printed" is that lint, over every ability a face prints and every ability a
-    -- layer-6 grant carries.
-    --
-    -- THE WHOLE KEYWORD rather than a Parun.Types.KeywordFamily, because CR
-    -- 702.184a's station and CR 702.177a's exhaust are nullary and that type
-    -- deliberately has no arm for a nullary keyword.
-    -- Parun.Types.KeywordDesignator is what a card names either kind with.
+    -- THE WHOLE KEYWORD rather than a Parun.Types.KeywordFamily, which has no
+    -- arm for a nullary keyword such as exhaust.
     keyword :: Maybe Keyword.Keyword,
     -- | CR 113.6g: whether an effect may copy this ability once it is on the
     -- stack -- Gogo, Master of Mimicry's "This ability can't be copied".

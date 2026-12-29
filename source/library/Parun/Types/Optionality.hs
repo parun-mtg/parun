@@ -32,31 +32,22 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 -- which is why they are two types.
 data Optionality
   = Mandatory
-  | -- | WHO is asked. CR 603.5 says only that the choice is made on resolution;
-    -- the printed sentence says whose it is, and it is not always the resolving
-    -- controller -- Jungle Wayfinder's "EACH PLAYER may search their library"
-    -- asks the whole table, one question each. CR 608.2e then orders them: every
-    -- choice for the action is made in APNAP order before the action is taken.
+  | -- | CR 603.5: WHO is asked -- Jungle Wayfinder's "EACH PLAYER may search
+    -- their library" asks the whole table, in APNAP order (CR 608.2e). Relative
+    -- You is what every printed "you may" means (CR 113.8, 405.4), and the
+    -- codec writes it as a bare tag.
     --
-    -- Parun.Types.OfferCast.caster and Parun.Types.PayGate.payer are the same field
-    -- on the neighbouring two questions, and the reason it rides HERE rather than
-    -- on Parun.Types.Clause is that a mandatory clause has nobody to name: the
-    -- pairing "Mandatory, asked of each player" is one this type cannot express
-    -- and a Clause field would admit.
+    -- HERE rather than on Parun.Types.Clause because a mandatory clause has
+    -- nobody to name.
     --
-    -- Relative You is the unmarked value -- what every printed "you may" means
-    -- (CR 405.4 for a spell, CR 113.8 for an ability) -- and the codec writes it
-    -- as a bare tag, so a card says nothing unless it means somebody else.
-    --
-    -- The seats that ACCEPT are bound under Binding.mayPlayers, which is how the
-    -- clause's own instructions say "they" -- Binding.gatePlayers one question
-    -- over.
+    -- The seats that ACCEPT are bound under Binding.mayPlayers, which is how
+    -- the clause's own instructions say "they".
     --
     -- The MayPass is AllSeatsFirst, CR 608.2e's order, unless a ruling has each
-    -- seat decide and act in turn: Círdan the Shipwright's of 2023-06-16, proved
-    -- by Parun.VoteSpec's "CR 101.4b each seat with no votes decides and puts its
-    -- card before the next seat is asked"; or has the first acceptance end the
-    -- asking: Sin Prodder's of 2016-04-08, proved by the scenario
-    -- sin-prodder-stops-asking-once-an-opponent-accepts.
+    -- seat decide and act in turn (Círdan the Shipwright's of 2023-06-16,
+    -- proved by Parun.VoteSpec's "CR 101.4b each seat with no votes decides and
+    -- puts its card before the next seat is asked"), or has the first
+    -- acceptance end the asking (Sin Prodder's of 2016-04-08, proved by the
+    -- scenario sin-prodder-stops-asking-once-an-opponent-accepts).
     Optional PlayerRef.PlayerRef MayPass.MayPass
   deriving (Eq, Ord, Show)

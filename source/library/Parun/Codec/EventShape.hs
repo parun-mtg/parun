@@ -16,8 +16,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.EventShape as EventShape
 
 -- | Every arm is tagged, and each payload's own codec says what its value looks
--- like: CardArrivedIn's is an object rather than the bare Zone it once was,
--- since the shape now carries an origin exclusion beside the destination.
+-- like.
 codec :: (Typeable.Typeable keyword, Ord keyword) => Codec.Codec keyword -> Codec.Codec (EventShape.EventShape keyword)
 codec keywordCodec =
   Arm.tagged

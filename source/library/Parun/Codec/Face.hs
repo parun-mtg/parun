@@ -105,9 +105,6 @@ chooserHasModes f =
 
 -- | @Eq card@ because several fields below carry card-shaped payloads and
 -- 'Fields.defaulted' omits a key by comparing its value to the default.
---
--- The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: (Typeable.Typeable card, Eq card) => Codec.Codec card -> Codec.Codec (Face.Face card)
 codec cardCodec =
   Fields.objectWith (modeCostsInRange >=> chooserHasModes) $

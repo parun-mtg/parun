@@ -281,52 +281,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
             pure (slug card)
       Spec.assertEq s silent []
 
-  -- A card built from its printed face alone (Parun.Ingest.Reading): one mode per
-  -- kind of mana, a star, a static ability, tokens, an Aura, a land that may enter
-  -- tapped, a cost paid as an ability resolves, a preparation card, a power
-  -- below zero, a spell that can't be countered, counters it enters with, a
-  -- creature that must attack, a rule for players, an Aura that keeps its host
-  -- tapped, a counter for each color of mana spent, energy, rad counters, the
-  -- monarch, the initiative and who has it, and keywords with a quality, a
-  -- number and a cost, or both: suspend, ninjutsu, affinity, backup below
-  -- another keyword, splice, typecycling, emerge, impending, champion, offering,
-  -- equip, devour and protection; and additional costs: a sacrifice whose power
-  -- is read, an X with and without {X} in the mana cost, one of two costs, mana,
-  -- a card revealed, and one on a creature; tokens the rules define, one of them
-  -- tapped; and what CR 701 names: investigating twice, exploring, conniving,
-  -- incubating, amassing, discovering, adapting, monstrosity, bolstering,
-  -- earthbending, manifesting dread, detaining, populating, proliferating for a
-  -- cost, learning, time traveling, recruiting, venturing, Attractions and the
-  -- Ring; and an extra turn and a won game; and what a permanent chose as it
-  -- entered: a color, a subtype, a card type, a card name or a player, and an
-  -- Aura that stops activated abilities; and an ability a payment triggers, one
-  -- exerting does, and damage dealt in the amount of an event; and costs that
-  -- change: a spell's own for what it targets, by a total, a party and what was
-  -- cast, other spells' in colored mana alone or the first of a turn, and
-  -- abilities'; and a hand looked at, and the top cards of a library: one put
-  -- onto the battlefield, one revealed, all put back, one exiled, one put into
-  -- a graveyard, and one asked about; and planeswalkers, one making an emblem and
-  -- one of two loyalty costs apart in size, levels, station symbols with the box
-  -- beside the first, the second or none, and chapters; and hands: a card
-  -- chosen from one, one discarded whole, one searched and a card revealed at
-  -- random; a clash, a coin and dice, by a table and by the result; a color, a
-  -- creature type and a land type chosen as a spell or ability resolves, and
-  -- mana of a color chosen; and a price for entering untapped and words that
-  -- name abilities; and an exile that lasts while the source does, by either
-  -- way of writing it; and each layout of more than one face, a meld card, and
-  -- what only their faces say; and other costs to cast for, when and from where
-  -- a spell may be cast, one with the delayed ability its permission names;
-  -- keywords and max speed heading an ability; mana for some spells alone, a
-  -- loyalty ability's among it; and what players may cast or play, or activate;
-  -- and a prototype card and a mutating creature; and what an effect makes of
-  -- an object: an artifact creature, one that's still a land, one that loses
-  -- its abilities, one of a chosen color or land type or protected from one,
-  -- its power and toughness set, switched or counted, and who controls it; and
-  -- prices for each card in a hand and of a defined X, a life total no less
-  -- than zero, a size of one and a star, cards of its own name, life lost and
-  -- counters removed "this way" and as many cards as discarded, a tax on
-  -- attackers, counters and power doubled, half a life total, mana in the
-  -- amount of a power, and a life total set.
+  -- A card built from its printed face alone (Parun.Ingest.Reading): one card
+  -- per kind of thing the reading builds.
   Spec.it s "reads a card in full from what is printed on it" $ do
     let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Extravagant Spirit", "In the Eye of Chaos", "Death's Shadow", "Gaea's Avenger", "Accumulated Knowledge", "Exsanguinate", "Mage-Ring Network", "Cavalier of Flame", "Propaganda", "Big Mother Mouser", "Bulk Up", "Quietus Spike", "Rainveil Rejuvenator", "Blessed Wind", "Blitz Automaton", "Boneyard Lurker", "Azorius Keyrune", "Stalking Stones", "Ovinize", "Distorting Lens", "Dream Thrush", "Stave Off", "Act of Treason", "Threads of Disloyalty", "Humility", "Inside Out", "Calming Licid", "Vastwood Animist", "Nightsnare", "Raphael's Technique", "Test of Talents", "Hired Torturer", "Oaken Brawler", "Goblin Archaeologist", "Earth-Cult Elemental", "Ancient Copper Dragon", "Brave the Elements", "Kindred Dominance", "Tribal Unity", "Terraformer", "Astral Cornucopia", "Blood Crypt", "Rustic Clachan", "Palace Siege", "Cave-In", "Massacre", "Blazing Shoal", "Assassin's Blade", "Skyshroud Condor", "Armor of Thorns", "Rout", "Gravecrawler", "Skaab Ruinator", "Scourge of Nel Toth", "Boommobile", "Brave Brawler", "Piercing Rays", "Aether Syphon", "Avishkar Raceway", "Mishra's Workshop", "Future Sight", "Scandalmonger", "Nakaya Shade", "Explore", "Lone Wolf", "Doran, the Siege Tower", "Hightide Hermit", "Fist of Suns", "Crucible of Worlds", "Emergence Zone", "Vedalken Orrery"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards

@@ -844,34 +844,9 @@ aimRecipient recipient p = case p of
 handNames :: PlayerId.PlayerId -> GameState.GameState -> [CardName.CardName]
 handNames pid gs = Maybe.mapMaybe (fmap S.nameOf . flip Game.cardOf gs) (Game.zoneMembers Zone.Hand pid gs)
 
--- CR 613.1f's NAMED ability removal and CR 116.2c's pay-to-end, which are one
--- printed sentence: "This creature loses this ability and becomes an Aura
--- enchantment with enchant creature. Attach it to target creature. You may pay
--- {U} to end this effect."
---
--- Gliding Licid is the producer and the whole card. It is Cloudform's chain --
--- CR 205.1b's Aura subtype, CR 702.5a's granted enchant, CR 701.3a's attach --
--- plus three things that card has not got: CR 205.1a's card-type set, the
--- layer-6 removal of the ability the effect came from
--- (Modification.LoseNamedAbility), and a duration that is not a window of the
--- turn (Duration.UntilPaid).
---
--- Its eleven siblings differ only in the static half: Calming's "can't attack"
--- needs a combat restriction, Dominating's needs SetControllerToSource, and so
--- on. Gliding's is GainKeyword Flying, already in the vocabulary and readable off
--- the enchanted creature, which is what makes the removal's SCOPE observable --
--- see the first case.
---
--- CR 704.3 never runs between the effects of one resolution, so the moment the
--- Licid is an unattached Aura is not a moment CR 704.5m sees, exactly as for
--- Cloudform.
--- CR 702.103: bestow. The one thing a choice made while casting could not do
--- before this group -- change what the spell IS. Nyxborn Rollicker is the
--- producer: {R} 1/1 Enchantment Creature -- Satyr, "Bestow {1}{R}", "Enchanted
--- creature gets +1/+1", the cheapest bestow printing whose non-bestow clauses are
--- a bare P/T buff (Scryfall keyword:bestow ordered by mana value, 2026-08-26; the
--- other five at that tier each print a second keyword, a "can't block", a
--- control change or prowess).
+-- CR 702.103: bestow, a choice made while casting that changes what the spell
+-- IS. Nyxborn Rollicker ({R} 1/1, "Bestow {1}{R}") is the producer, its other
+-- clause a bare +1/+1.
 --
 -- ONE board and two answerers, so mana, seats, timing and stock cannot be the
 -- difference, only which candidate CR 601.2b's announcement settles on. Both
@@ -957,6 +932,10 @@ payingPrinted = castingFor [theRed]
 theRed :: ManaSymbol.ManaSymbol
 theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
 
+-- CR 613.1f's NAMED ability removal and CR 116.2c's pay-to-end, on Gliding
+-- Licid: "This creature loses this ability and becomes an Aura enchantment with
+-- enchant creature. Attach it to target creature. You may pay {U} to end this
+-- effect."
 licidSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 licidSpec s registry = Spec.describe s "Licid" $ do
   -- The SCOPE of the removal, as a pair of boards differing in exactly one thing:
@@ -1004,14 +983,10 @@ licidSpec s registry = Spec.describe s "Licid" $ do
 equipmentTokenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 equipmentTokenSpec s registry = Spec.describe s "EquipmentToken" $ do
   -- CR 614.16 doubles the create, so living weapon's "it" stands for two Germs
-  -- -- Parun.Engine.Resolve.bindObjects binds BOTH, which is what the rulings on
-  -- Anointed Procession and Flamerush Rider require of every rider a creating
-  -- effect attaches. The attach is the one reader that cannot take them all:
-  -- CR 301.5c, "an Equipment can't equip more than one creature. If a spell or
-  -- ability would cause an Equipment to equip more than one creature, the
-  -- Equipment's controller chooses which creature it equips". Batterskull's own
-  -- ruling states the outcome -- the Equipment attaches to one of them and the
-  -- other dies.
+  -- -- Parun.Engine.Resolve.Common.bindObjects binds BOTH, as the rulings on
+  -- Anointed Procession and Flamerush Rider require. The attach is the one
+  -- reader that cannot take them all: under CR 301.5c the Equipment's
+  -- controller chooses one, and the other dies (Batterskull's ruling).
   --
   -- Pinned to the LAST Germ offered rather than searched: the engine's own
   -- fallback is the first, so answering last is what discriminates.
@@ -1075,7 +1050,7 @@ auraTokenSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regi
 auraTokenSpec s registry =
   let combatStep = Phase.Combat CombatStep.BeginningOfCombat
       -- CR 603.2b's record this trigger matches, written by hand rather than by
-      -- walking a whole turn, historySpec's shape one phase over.
+      -- walking a whole turn.
       beginCombat gs =
         Event.recordEvent
           (GameEvent.StepBegan (StepBegan.MkStepBegan combatStep S.alice))

@@ -73,18 +73,15 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       ObjectRef.codec
       (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))
       " {\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
-  -- A two-payload arm, so its value is a payload record keyed by the field
-  -- names (#1464) rather than the positional array it once was.
   Spec.it s "EachCardInGraveyard" $
     CommonSpec.assertCodec
       s
       ObjectRef.codec
       (ObjectRef.EachCardInGraveyard (EachCardInGraveyard.MkEachCardInGraveyard (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)) (Filter.HasCardType CardType.Creature)))
       " {\"type\":\"EachCardInGraveyard\",\"value\":{\"graveyards\":{\"type\":\"Scoped\",\"value\":{\"type\":\"AnyPlayer\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  -- The record codec rejects an ARRAY of any length, which is what keeps the
-  -- old positional wire format from decoding silently. Both lengths are asserted
-  -- rather than one: a decoder that had kept a tuple fallback would reject the
-  -- short payload on arity alone, so the too-long case is what discriminates.
+  -- The record codec rejects an ARRAY of any length. Both lengths are asserted:
+  -- a decoder with a tuple fallback would reject the short payload on arity
+  -- alone, so the too-long case is what discriminates.
   Spec.it s "EachCardInGraveyard rejects a too-short payload" $
     Spec.assertBool
       s
@@ -242,11 +239,9 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"type\":\"TopOfLibrary\",\"value\":{\"type\":\"Relative\",\"value\":{\"type\":\"You\"}}} ") >>= Codec.decode ObjectRef.codec))
       "expected a decode failure"
-  -- The depth was a bare number before it became a Quantity, so a card file
-  -- written against that shape fails to decode rather than reading as a literal.
-  -- A NEGATIVE depth is no longer a decode failure -- Quantity.Literal takes an
-  -- Integer -- and is clamped to zero where it is read instead (CR 107.1b),
-  -- which Parun.Engine.Resolve.Slots.objectRefObjects' own note records.
+  -- The depth is a Quantity, so a bare number fails to decode rather than
+  -- reading as a literal. A NEGATIVE one decodes and is clamped to zero where
+  -- it is read (CR 107.1b, Parun.Engine.Resolve.Slots.objectRefObjects).
   Spec.it s "TopOfLibrary rejects a bare number as a depth" $
     Spec.assertBool
       s
@@ -376,8 +371,6 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       ObjectRef.codec
       (ObjectRef.RandomCard (RandomCard.MkRandomCard HiddenZone.Library (PlayerRef.Relative PlayerRelation.You) (Filter.Not (Filter.HasCardType CardType.Land)) (Quantity.Literal 1)))
       " {\"type\":\"RandomCard\",\"value\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
-  -- The bare PlayerRef this arm used to take is not a whole payload any more,
-  -- ChosenCardFromAmong's slot-name case above and for its reason.
   Spec.it s "RandomCard rejects a bare player reference" $
     Spec.assertBool
       s
@@ -558,9 +551,6 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"type\":\"NotAnObjectRef\"} ") >>= Codec.decode ObjectRef.codec))
       "expected a decode failure"
-  -- A bare string was the slot arm's whole spelling before #1304. It is not a
-  -- ref at all now, which is what stops a card file written against the old
-  -- shape from decoding into something plausible.
   Spec.it s "a bare slot name is rejected" $
     Spec.assertBool
       s

@@ -24,37 +24,14 @@ import qualified Parun.Types.Condition as Condition
 -- spell mastery, CR 207.2c), judged when a counter reaches the spell, with the
 -- spell's controller as "you" (its ruling); Nothing is unconditional.
 --
--- Modelled on the CARD rather than as a StaticAbility. Under the rules it IS a
--- static ability (CR 604.1), and CR 604.2 keeps its continuous effect active as
--- long as the object stays in the zone CR 113.6 names -- CR 113.6g's stack.
--- But Parun.Types.StaticAbility implements only the battlefield-scoped part of
--- CR 113.6 -- an Affected set plus Modifications folded through the CR 613
--- layers. A prohibition functioning on the stack has no layer, no affected set
--- and modifies no characteristic.
+-- On the CARD rather than as a StaticAbility, though it is one under CR 604.1: it
+-- has no layer, no affected set and modifies no characteristic.
 --
--- SELF-referential, which is the whole of what separates this from
--- Parun.Types.PlayerEffect.CantBeCountered. CR 113.6g is about "an object's
--- ability that states IT can't be countered", so the ability and the object it
--- protects are the same object and the card is where it can live. Spider-Punk's
--- "spells and abilities can't be countered" is an ability of a BATTLEFIELD
--- PERMANENT about OTHER objects, which CR 113.6 leaves functioning from the
--- battlefield in the ordinary way and CR 611.1's third clause makes a
--- rules-modifying continuous effect. Neither carrier could hold the other's
--- card: Parun.Engine.PlayerEffect.applying walks the battlefield, where a spell
--- on the stack is not, and this field is read off a card, which an ability on
--- the stack has none of.
---
--- A THIRD carrier joins them, and is neither: Parun.Types.ManaRider is CR 106.6's
--- clause on the MANA that paid for the spell (Boseiju, Who Shelters All), which
--- belongs to no object on the battlefield and to no card of the protected
--- spell's own. Parun.Engine.Event.Counterspell.counterOne asks all three.
---
--- Prowling Serpopard prints one sentence of each and so declares both, which is
--- the clearest demonstration that they are two carriers rather than one written
--- two ways: "This spell can't be countered" is this field, and "Creature spells
--- you control can't be countered" is the player-axis constructor. The proof is
--- in data/scenarios/cast-permission, where a Serpopard SPELL survives a Cancel
--- with no Serpopard on the battlefield at all.
+-- SELF-referential (CR 113.6g), which separates it from
+-- Parun.Types.PlayerEffect.CantBeCountered, a battlefield permanent's ability
+-- about OTHER objects. A third carrier is the mana's (Parun.Types.ManaRider, CR
+-- 106.6). Parun.Engine.Event.Counterspell.counterOne asks all three;
+-- data/scenarios/cast-permission's Prowling Serpopard proves the first two apart.
 data Counterability
   = Counterable
   | CantBeCountered (Maybe Condition.Condition)

@@ -12,8 +12,6 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.While as While
 import qualified Parun.Types.WhileLimit as WhileLimit
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be.
 codec :: Codec.Codec While.While
 codec =
   Fields.object $

@@ -3,37 +3,23 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers CR 710 flip cards end to end: Parun.Types.Layout's Flip arm and the two
--- Parun.Engine.Card functions that read it (CR 710.2's normal view through
--- `combined`, CR 710.1b/710.1c's alternative view through `flippedFace`),
--- Parun.Types.Object's flipped status (CR 110.5) with the substitution
--- Parun.Engine.Game.resolveFaceFor and `namesFor` make of it, the writer
--- Parun.Engine.Game.flipPermanent with its `flipsOver` gate, the Effect.Flip arm
--- of Parun.Engine.Resolve, and CR 710.4's clearing on departure through
--- Parun.Types.Object.newIncarnation.
+-- Covers CR 710 flip cards end to end: the two Parun.Engine.Card functions that
+-- read the layout (CR 710.2's normal view through `combined`, CR
+-- 710.1b/710.1c's alternative view through `flippedFace`), the flipped status
+-- (CR 110.5) as Parun.Engine.Game.resolveFaceFor and `namesFor` substitute it,
+-- the writer Parun.Engine.Game.flipPermanent with its `flipsOver` gate, and CR
+-- 710.4's clearing on departure through Parun.Types.Object.newIncarnation.
 --
--- Every case runs against the printed Akki Lavarunner // Tok-Tok, Volcano Born,
--- which is CR 710.2's own worked Example: a {3}{R} 1/1 Goblin Warrior with haste
--- and "whenever this creature deals damage to an opponent, flip it", whose
--- alternative half is the legendary 2/2 Goblin Shaman Tok-Tok, Volcano Born with
--- protection from red. It was picked because the rule prints it, and because the
--- two halves disagree about every characteristic CR 710.2 swaps while agreeing
--- about the two CR 710.1c withholds.
---
--- CR 603.2's recipient half -- Akki's trigger names an OPPONENT -- is
--- data/scenarios/flip/'s Harm's Way and Soul's Fire scenarios.
+-- Akki Lavarunner // Tok-Tok, Volcano Born is CR 710.2's own Example: its halves
+-- disagree about every characteristic CR 710.2 swaps and agree about the two CR
+-- 710.1c withholds.
 --
 -- CR 710.5's alternative name needs nothing here: Prompt.ChooseCardName offers
--- no candidate list, so a player may already choose it -- Parun.AdventureSpec
--- says the same of CR 716.5.
+-- no candidate list, so a player may already choose it.
 --
--- CR 710.2's flip in play, CR 707.2 / 707.3's copies of it and CR 707.9b's
--- exceptions on a copy that flips are data/scenarios/flip/'s too, as are CR
--- 710.2's unflipped permanent and library card, and CR 110.5c's flipped
--- permanent that copies a Room (Mirrorweave).
---
--- CR 731.2h's merged permanent containing a flip card is Parun.MutateSpec's, this
--- card being the pool's only flip printing and Cubwarden what merges with it.
+-- Copies of a flip card, CR 603.2's recipient half and the unflipped and library
+-- readings are data/scenarios/flip's; CR 731.2h's merged permanent is
+-- Parun.MutateSpec's.
 module Parun.FlipSpec where
 
 import qualified Data.Foldable as Foldable

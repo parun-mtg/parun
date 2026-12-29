@@ -72,26 +72,15 @@ data Expiry
     -- current turn is not mistaken for their next one.
     AtEndOfTurnOf AfterTurn.AfterTurn
   | -- | CR 611.2a: "during that player's next turn" -- a WINDOW rather than a
-    -- deadline. Ends where AtEndOfTurnOf above ends, off the same
-    -- Parun.Types.AfterTurn and by the same reading, and BEGINS where AtTurnOf
-    -- ends: the effect does nothing until that turn is under way.
+    -- deadline: ends where AtEndOfTurnOf above ends, and does nothing until
+    -- that turn is under way.
     --
-    -- One of the arms whose stored row is inert for part of its life (the
-    -- others are DuringUntapStepOf, DuringExtraTurn, DuringAddedCombatPhase and
-    -- DuringCombatPhaseOfControllerOf below), which is why
-    -- Parun.Engine.Expiry.begun exists beside the sweeps -- a reader that asks
-    -- only "has this ended" sees this row from the moment it is stored and
-    -- applies it a turn early.
-    --
-    -- Six carriers ask `begun`: StoredEffects.attackProhibitions (Wall of Dust),
-    -- StoredEffects.attackRequirements (Taunt, Gideon, Battle-Forged),
-    -- StoredEffects.playerEffects (Sphinx's Decree), Object.playPermissions
-    -- (Galvanic Relay), StoredEffects.replacements (False Peace) and
-    -- StoredEffects.objectProhibitions (Exhaustion). A row on any
-    -- other would apply from the moment it is stored, so Parun.EffectLintSpec's
-    -- windowOffends refuses a card writing one (Scryfall o:/during [^.]*next
-    -- turn/, 2026-10-11: every hit is one of the first four or CR 724's player
-    -- control).
+    -- Its stored row is inert for part of its life, so a reader must ask
+    -- Parun.Engine.Expiry.begun and not only whether it has ended. Only some
+    -- carriers do -- StoredEffects' attackProhibitions, attackRequirements,
+    -- playerEffects, replacements and objectProhibitions, and
+    -- Object.playPermissions -- so Parun.EffectLintSpec's windowOffends refuses
+    -- a card writing one elsewhere.
     DuringTurnOf AfterTurn.AfterTurn
   | -- | CR 611.2a: Duration.DuringNextOf's untap step, stored -- a WINDOW, open while
     -- this player's untap step is under way and ended as it ends. A third arm
@@ -133,28 +122,15 @@ data Expiry
     AtEndOf PhaseSelector.PhaseSelector
   | -- | CR 500.5a / 611.2a: Duration.UntilEndOfCombatOnYourNextTurn, stored.
     AtEndOfCombatOn AfterTurn.AfterTurn
-  | -- | CR 611.2a / 116.2c: ends when a player pays this cost, which they may do
-    -- "any time they have priority ... for as long as the effect allows it". The
-    -- stored counterpart of Duration.UntilPaid.
+  | -- | CR 611.2a / 116.2c: ends when a player pays this cost, the stored
+    -- counterpart of Duration.UntilPaid. No sweep ends it. Apart from Never
+    -- because Parun.Engine.EndEffect finds the stored effects one payment ends
+    -- by this arm plus the effect's source; every effect one resolution stored
+    -- carries the same PaidExpiry.resolution.
     --
-    -- Survives every sweep in Parun.Engine.Expiry, as Never does -- no window of
-    -- the turn ends it. It is a separate arm from Never all the same, and the
-    -- reason is IDENTITY rather than lifetime: Parun.Engine.EndEffect has to find
-    -- the stored effects one payment ends, and it finds them by this arm plus the
-    -- effect's source. A Never entry names no price and belongs to no offer, so
-    -- it cannot be told from any other end-of-game effect the same object made.
-    --
-    -- Carries the COST for the same reason Duration.UntilPaid does: it is what
-    -- the offer quotes and what the payment charges. Both halves of one printed
-    -- sentence therefore end together -- every effect the resolution stored
-    -- carries this same arm and the same PaidExpiry.resolution.
-    --
-    -- Carries the SEAT beside it, as While above does: CR 109.5's "you" is the
-    -- player who activated the ability or controlled the spell, so the offer is
-    -- baked at arming time rather than re-read off the source's current
-    -- controller. A
-    -- Licid taken by Confiscate after it animated itself is the board that tells
-    -- the two apart.
+    -- Carries the COST the offer quotes and charges, and the SEAT CR 109.5's
+    -- "you" names, baked at arming time: a Licid taken by Confiscate after it
+    -- animated itself tells that from the source's current controller.
     WhenPaid PaidExpiry.PaidExpiry
   | -- | CR 611.2a / Quicken, Scout's Warning: ends the moment the effect it
     -- carries is exercised, not at a moment the clock could name. Also ends at

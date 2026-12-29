@@ -511,21 +511,11 @@ upwellingSpec s registry = Spec.describe s "Upwelling" $ do
 -- and CR 605.1's own sentence is why a rider leaves it a mana ability: an
 -- ability is one "regardless of ... what timing restrictions ... they may have".
 --
--- SYNTHETIC because no printing reaches CR 500.1's window on the mana path, not
--- because none prints a rider there. Scryfall `o:"Activate only" o:"Add {"`,
--- 2026-08-21: Grinning Ignus is the one printing whose mana ability names a
--- STEP-or-phase window this vocabulary can say, and what it says is CR 307.5's
--- "activate only as a sorcery" rather than a step -- the scenario
--- scenarios/mana/cr-307-5-the-sorcery-speed-rider-offers-the-ability-only-in-her-main-phase
--- is where that card is exercised. Lavinia, Foil to Conspiracy is in the pool and
--- gates these same two windows, but through CR 102.1's turn axis alone
--- (scenarios/mana/cr-605-3a-the-payment-window-pays-a-wretch-s-cost-from-lavinia-on-bob-s-turn), so she leaves the phase axis unexercised. Vivi
--- Ornitier and every other hit ride on "only once each turn" -- which is
--- ActivationRestriction.TimesEachTurn and names no window either
--- (data/scenarios/mana is where that arm is exercised on this road) -- or on
--- "only if <condition>", which is its OnlyIf arm and names no window either
--- (nimbusMazeSpec below is where that arm is exercised on this road), so neither
--- kind reaches the phase axis this pair is about.
+-- SYNTHETIC because no printing reaches CR 500.1's window on the mana path:
+-- Scryfall `o:"Activate only" o:"Add {"`, 2026-08-21, answers Grinning Ignus,
+-- whose window is CR 307.5's sorcery speed, Lavinia, Foil to Conspiracy, whose
+-- is CR 102.1's turn axis alone, and riders naming no window at all. Those are
+-- data/scenarios/mana's.
 --
 -- The two cases below are the SAME board at two moments, and the phase is the
 -- one thing that differs. That is what makes the pair a proof about the rider
@@ -971,8 +961,6 @@ foodChainSpec s registry = Spec.describe s "Food Chain" $ do
             )
     Spec.assertBool s (S.castable S.alice oid held) "Progenitus is offered"
 
--- Answers Prompt.ChooseSacrifices with `victim` alone, and defers everything
--- else to S.identityAnswer.
 -- CR 106.7 / 608.2h: Squandered Resources' "Sacrifice a land: Add one mana of
 -- any type the sacrificed land could produce." The type is read off the land
 -- the cost sacrificed, as it last was, and chosen once the cost is paid.
@@ -1351,12 +1339,12 @@ transmograntAltarSpec s registry = Spec.describe s "Transmogrant Altar" $ do
         asked = snd (State.execState (Engine.runGame (recordsSources altarId birdsId) board Engine.priorityLoop) (0 :: Int, []))
     Spec.assertEqWith s "one window, and the Birds is the only source its {B} may come from" asked [[birdsId]]
 
--- The board Parun.Benchmark's payable group times: every shape that keeps a source
--- plural in payableResolutions' search at once. Treasonous Ogre pays life,
--- Springleaf Drum's tap contends with every Llanowar Elves, and Transmogrant
--- Altar and Chromatic Star eat mana. Each assertion sits on a boundary of the
--- relaxation that refuses a cost before the search, so a relaxation tighter
--- than the boards reddens the payable half of a pair.
+-- The board Parun.Benchmark's payable group times: every shape that keeps a
+-- source plural in Mana.payableResolutionsGiven's search at once. Treasonous
+-- Ogre pays life, Springleaf Drum's tap contends with every Llanowar Elves, and
+-- Transmogrant Altar and Chromatic Star eat mana. Each assertion sits on a
+-- boundary of the relaxation that refuses a cost before the search, so a
+-- relaxation tighter than the boards reddens the payable half of a pair.
 pluralBoardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pluralBoardSpec s registry = Spec.describe s "plural sources" $ do
   -- Six red from the Ogres, four green from the Elves, one from the Drum tapping

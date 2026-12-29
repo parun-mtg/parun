@@ -79,11 +79,6 @@ required key c get =
 
 -- | A field written only when it differs from a default, absent from the
 -- schema's @required@, and carrying that default as the schema's @default@.
---
--- The default is passed once. It was previously held by hand across
--- 'Common.optionalPair' and 'Common.defaultedField', which had to agree or a
--- round trip stopped being the identity; here they cannot disagree, and neither
--- can the schema, whose @default@ is this same value through this same encoder.
 defaulted :: (Eq a) => String -> a -> Codec.Codec a -> (o -> a) -> Fields o a
 defaulted key d c get =
   let k = Text.pack key
