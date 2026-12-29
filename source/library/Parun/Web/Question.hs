@@ -615,7 +615,8 @@ table naming request screen ways controls given prompt =
           <> foldMap (Board.hand naming marks) board
           <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel ways (level screen)])] (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logView naming board (viewerOf request) screen)
 
--- | The side column, top to bottom: the prompt, labelled; the card tapped,
+-- | The side column: the prompt, labelled, which a wide screen shows last
+-- (style.css); the card tapped,
 -- which on a phone opens over the table instead (style.css); and the log.
 -- Then, beside the column, the card previewed, which floats by the pointer
 -- (page.js's placePeek) and leaves the column as it was.
@@ -1586,7 +1587,7 @@ form naming request texts picked focused typed =
         "ChooseStarter" -> heading "Who takes the first turn?" : fmap (\option -> button (MkAnswer option) (if option == R.Text (Text.pack (show (PlayerId.unwrap (Question.seat question)))) then Text.pack "You" else Offer.playerName naming option)) (Foldable.fold (Protocol.arrayOf offer))
         "DeclareMulligan" ->
           heading ("Keep this hand, or mulligan?" <> foldMap (\n -> " A mulligan puts " <> Text.unpack (Wording.count n "card") <> " on the bottom.") (Protocol.field "bottom" offer >>= Protocol.naturalOf))
-            : [primary (MkAnswer . R.Text $ Text.pack "Keep") (Text.pack "Keep"), button (MkAnswer . R.Text $ Text.pack "Mulligan") (Text.pack "Mulligan")]
+            : [Element.el "div" ["passes"] [] [primary (MkAnswer . R.Text $ Text.pack "Keep") (Text.pack "Keep"), button (MkAnswer . R.Text $ Text.pack "Mulligan") (Text.pack "Mulligan")]]
         "ProposeShortcut"
           | Just shown <- Request.view request,
             Just passes <- repeatables naming shown request,
@@ -1676,17 +1677,16 @@ form naming request texts picked focused typed =
                   need = foldMap (\left -> Text.pack " (need " <> Wording.manaCost left <> Text.pack ")") (Monad.mfilter ((/= cost) . Just) owed)
                in Html.element (Text.pack "h2") [] (Mana.rich $ foldMap (\whole -> Text.pack "Paying " <> Wording.manaCost whole <> need <> Text.pack ". ") cost <> Text.pack (if kind == "ChooseManaSource" then "Choose a source." else "The cost is covered. Activate another source, or pay now."))
                     : do
-                      Monad.guard (Maybe.isJust (auto request))
-                      Monad.guard (not (oneTap shown offer sources))
-                      pure (primary MkAuto (Text.pack "Pay automatically"))
                       -- Sources the seat can't tell apart are one button, for the first.
-                      <> do
-                        (source : _, label, count) <- collapsed (const True) (fmap (\(source, yields) -> (source, Offer.listedName naming shown source <> makes yields)) sources)
-                        pure (button (MkAnswer source) (label <> many count))
-                      -- CR 734.1: where stopping takes the cast back, it is its Cancel.
-                      <> [ if kind /= "ChooseManaSource"
-                             then primary (MkAnswer R.Null) (Text.pack "Pay now")
-                             else maybe (button (MkAnswer R.Null) (Text.pack "Stop paying")) cancel (Question.withdraw question)
+                      (source : _, label, count) <- collapsed (const True) (fmap (\(source, yields) -> (source, Offer.listedName naming shown source <> makes yields)) sources)
+                      pure (button (MkAnswer source) (label <> many count))
+                      <> [ Element.el "div" ["passes"] [] $
+                             (Monad.guard (Maybe.isJust (auto request) && not (oneTap shown offer sources)) *> [primary MkAuto (Text.pack "Pay automatically")])
+                               -- CR 734.1: where stopping takes the cast back, it is its Cancel.
+                               <> [ if kind /= "ChooseManaSource"
+                                      then primary (MkAnswer R.Null) (Text.pack "Pay now")
+                                      else maybe (button (MkAnswer R.Null) (Text.pack "Stop paying")) cancel (Question.withdraw question)
+                                  ]
                          ]
         kind
           | Foldable.elem kind ["ChooseOptional", "ReverseManaAbilities"],

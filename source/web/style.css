@@ -2818,7 +2818,7 @@ main.game {
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(min(420px, 45dvh), 1fr) auto minmax(0, auto);
+  grid-template-rows: auto minmax(min(420px, 36dvh), 1fr) auto minmax(0, auto);
   grid-template-areas:
     "bar"
     "play"
@@ -3086,6 +3086,7 @@ main.game {
 
 .auto-pass :is(.customize, .automatic) > summary {
   display: flex;
+  gap: 12px;
   align-items: center;
   min-height: 44px;
   cursor: pointer;
@@ -4680,6 +4681,43 @@ details.pile.phased .card {
   min-width: 0;
 }
 
+/* With no answers beside it the menu takes no row of its own: it ends the
+   line above the question. */
+.prompt:has(> .foot > .auto-pass:first-child) {
+  position: relative;
+}
+
+.foot:has(> .auto-pass:first-child) {
+  position: static;
+  padding-top: 0;
+}
+
+.foot > .auto-pass:first-child {
+  position: absolute;
+  top: 0;
+  right: 12px;
+}
+
+.foot > .auto-pass:first-child > summary {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.foot > .auto-pass:first-child > .stops {
+  right: 0;
+  max-width: calc(100vw - 24px);
+  max-height: 42dvh;
+}
+
+.prompt:has(> .foot > .auto-pass:first-child) > .question > .eyebrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding-right: 11em;
+}
+
 .prompt h2 {
   font-size: 17px;
   font-weight: 700;
@@ -4741,6 +4779,13 @@ details.pile.phased .card {
 
 .passes > :only-child {
   grid-column: 1 / -1;
+}
+
+/* A short screen's room goes to the answers: the turn bar says the step. */
+@media (max-height: 700px) {
+  .prompt:has(> .foot > .passes) > .question > .eyebrow {
+    display: none;
+  }
 }
 
 /* A pass a shortcut repeats, a line for each step (Question.stepList). */
@@ -4895,6 +4940,7 @@ details.pile.phased .card {
 
 /* The log: a heading opening the whole of it, then the newest few. */
 .log-pane {
+  flex: none;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -5062,9 +5108,9 @@ details.log[open] + .log-recent {
   color: var(--act);
 }
 
-/* From 900px: the side column beside the table and the hand, the prompt
-   first, then the card read (in place of a sheet over the table), then the
-   log taking the rest. */
+/* From 900px: the side column beside the table and the hand: the card read
+   (in place of a sheet over the table), then the log taking the rest, then
+   at the foot the prompt; a replay's or an onlooker's prompt comes first. */
 @media (min-width: 900px) {
   main.game {
     grid-template-columns: minmax(0, 1fr) var(--side-w);
@@ -5099,6 +5145,7 @@ details.log[open] + .log-recent {
      answers in one place however long it is. */
   .prompt:has(> .foot) {
     order: 1;
+    max-height: 52dvh;
     margin-top: auto;
     padding: 0;
     border-top: 1px solid var(--line);
@@ -5114,7 +5161,12 @@ details.log[open] + .log-recent {
     padding: 12px 20px 20px;
   }
 
-  .auto-pass > .stops {
+  .foot > .auto-pass:first-child {
+    top: 10px;
+    right: 20px;
+  }
+
+  .auto-pass:not(:first-child) > .stops {
     right: 20px;
     max-width: calc(100% - 40px);
   }
@@ -5237,7 +5289,7 @@ details.log[open] + .log-recent {
   }
 
   /* Over the table, under the turn bar: the foot has the hand below it. */
-  .auto-pass > .stops {
+  .foot > :is(.auto-pass, .auto-pass:first-child) > .stops {
     position: fixed;
     top: calc(68px + env(safe-area-inset-top));
     bottom: auto;

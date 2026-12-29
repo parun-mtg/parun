@@ -1018,6 +1018,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let (land, gs) = S.addObjectIn Zone.Hand mountain S.alice (inMain (Setup.emptyGame S.bothPlayers))
         priority = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.Play land Nothing])
         attack = requestFor gs (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [land])
+        mulligan = requestFor gs (Prompt.DeclareMulligan (Decider.MkDecider S.alice) S.alice (MulliganOffer.MkMulliganOffer 0 1))
         part name html = filter (Text.isPrefixOf (Text.pack ("<div class=\"" <> name <> "\"")) . Html.toText) (Html.elements (Text.pack "div") html)
         buttons name = fmap (Text.unpack . Html.spoken) . foldMap (Html.elements (Text.pack "button")) . part name
         shown request = Question.Web.view Wording.unnamed request Question.Web.blank
@@ -1027,6 +1028,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the foot" (take 4 (buttons "foot" (shown priority))) ["End turn", "Pass", "Pass to end step", "Pass until a spell or ability"]
     Spec.assertEqWith s "the menu beside Pass" (menus (shown priority)) ["More ways to pass", "Automatic passing: Standard", "Customize"]
     Spec.assertEqWith s "an attack's answers" (take 2 (buttons "foot" (shown attack))) ["No attack", "Attack with all"]
+    Spec.assertEqWith s "a mulligan's" (take 2 (buttons "foot" (shown mulligan))) ["Keep", "Mulligan"]
     Spec.assertEqWith s "the stops by themselves without a Pass" (menus (shown attack)) ["Automatic passing: Standard", "Customize"]
     Spec.assertEqWith s "and while others decide" (fmap menus waiting) (Just ["Automatic passing: Standard", "Customize"])
 
