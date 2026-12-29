@@ -74,10 +74,6 @@
                                     "type": "And",
                                     "value": [
                                       {
-                                        "type": "HasCardType",
-                                        "value": "Creature"
-                                      },
-                                      {
                                         "type": "Not",
                                         "value": {
                                           "type": "IsToken"
@@ -89,6 +85,10 @@
                                           "type": "HasSubtype",
                                           "value": "Vehicle"
                                         }
+                                      },
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
                                       },
                                       {
                                         "type": "HeldByBound",
@@ -115,11 +115,7 @@
                           },
                           "slot": "player"
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -127,11 +123,8 @@
                             "type": "UntilLeavesTheBattlefield"
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsBound",
-                              "value": "chosen"
-                            }
+                            "type": "InSlot",
+                            "value": "chosen"
                           },
                           "zone": "Exile"
                         }

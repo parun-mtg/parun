@@ -88,37 +88,25 @@
                     },
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "DealDamage",
                         "value": {
-                          "body": [
+                          "parts": [
                             {
-                              "type": "DealDamage",
-                              "value": {
-                                "parts": [
-                                  {
-                                    "quantity": {
-                                      "type": "Literal",
-                                      "value": 3
-                                    },
-                                    "ref": {
-                                      "type": "InSlot",
-                                      "value": "other"
-                                    }
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 3
+                              },
+                              "ref": {
+                                "type": "Players",
+                                "value": {
+                                  "players": {
+                                    "type": "EachOpponentExcept",
+                                    "value": "target"
                                   }
-                                ]
+                                }
                               }
                             }
-                          ],
-                          "ref": {
-                            "type": "Players",
-                            "value": {
-                              "players": {
-                                "type": "EachOpponentExcept",
-                                "value": "target"
-                              }
-                            }
-                          },
-                          "slot": "other"
+                          ]
                         }
                       }
                     ]

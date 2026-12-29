@@ -700,13 +700,14 @@ arrived fs =
         ([f], others) -> Just (others, Just f)
         _ -> Nothing
 
--- | " that player controls", of the player named last.
+-- | " that player controls", of the player named last, or " they control", of one
+-- who chooses among them.
 thatPlayers :: Grammar.Grammar Scope.Scope Conjunct
 thatPlayers =
-  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " that player controls" (held s slot)]) (Scope.person s))
+  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly " they control" (Filter.HeldByBound Holder.Controller slot)]) (Scope.chooser s) <> foldMap (\slot -> [Grammar.exactly " that player controls" (held s slot)]) (Scope.person s))
       -- Of another target it is asked together with that one (CR 601.2c).
       held s slot = if Maybe.isJust (Scope.limit s) && Foldable.elem slot (Scope.targeted s) then heldByEither slot else Filter.HeldByBound Holder.Controller slot
-   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [" that player controls", " they control"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s f -> Grammar.render (named s) s f}
 
 -- | A card's name after "named", cased as the source's text has it: up to any
 -- mark or space, what comes after telling which.
@@ -1041,10 +1042,14 @@ foremost kind plain =
           (\(fs, m) -> Monad.guard (Foldable.any isHeld fs) *> Just (fs <> [most CandidateScope.SameController m]))
           (\fs -> case List.partition (Maybe.isJust . mostOf) fs of ([f], others) | Just (CandidateScope.SameController, m) <- mostOf f, Foldable.any isHeld others -> Just (others, m); _ -> Nothing)
           chosen_
+      -- Of a player choosing among them, whose they are is said nowhere else.
+      theirOwn =
+        let named s = among CandidateScope.SameController (foldMap (pure . Filter.HeldByBound Holder.Controller) (Scope.chooser s)) " they control"
+         in Grammar.MkGrammar {Grammar.opens = Grammar.opens (named Scope.empty), Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s fs -> Grammar.render (named s) s fs}
    in Grammar.whereSaid [" with the greatest "] $
         Grammar.choice
           [ among CandidateScope.EveryCandidate [] " on the battlefield",
-            among CandidateScope.SameController [] " they control",
+            theirOwn,
             among CandidateScope.SameController [] " that player controls",
             among CandidateScope.EveryCandidate [theirs] " your opponents control",
             alone

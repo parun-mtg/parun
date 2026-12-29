@@ -218,29 +218,36 @@
                             {
                               "type": "Not",
                               "value": {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "IsBound",
-                                    "value": "plains"
-                                  },
-                                  {
-                                    "type": "IsBound",
-                                    "value": "island"
-                                  },
-                                  {
-                                    "type": "IsBound",
-                                    "value": "swamp"
-                                  },
-                                  {
-                                    "type": "IsBound",
-                                    "value": "mountain"
-                                  },
-                                  {
-                                    "type": "IsBound",
-                                    "value": "forest"
-                                  }
-                                ]
+                                "type": "IsBound",
+                                "value": "plains"
+                              }
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsBound",
+                                "value": "island"
+                              }
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsBound",
+                                "value": "swamp"
+                              }
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsBound",
+                                "value": "mountain"
+                              }
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsBound",
+                                "value": "forest"
                               }
                             }
                           ]

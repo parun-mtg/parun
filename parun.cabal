@@ -2758,6 +2758,7 @@ library
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Searching
     Parun.Oracle.Syntax.Section
+    Parun.Oracle.Syntax.Selecting
     Parun.Oracle.Syntax.Sentence
     Parun.Oracle.Syntax.Spending
     Parun.Oracle.Syntax.Static

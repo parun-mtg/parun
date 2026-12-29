@@ -845,9 +845,30 @@ targetsJoined =
         _ -> Nothing
    in forgetting (Grammar.partial make (\r -> case r of ObjectRef.AllOf (a :| rest) -> Monad.mfilter ((== Just r) . make) (Just (a : rest)); _ -> Nothing) listed)
 
+-- | "The chosen creatures" and "the rest", of what a player other than you chose
+-- among (CR 608.2d).
+elected :: Grammar ObjectRef.ObjectRef
+elected =
+  let nouns e = ListUtils.nubOrd (Foldable.concatMap Noun.callings (Scope.electing e) <> [Text.pack "permanent"])
+      said e w = "the chosen " <> Text.unpack w <> (if Scope.manifold e then "s" else "")
+      -- One slot holds what each of them chose of a kind.
+      picked e = case Scope.elected e of
+        [slot] -> fmap (\w -> Grammar.exactly (said e w) (ObjectRef.InSlot slot)) (nouns e)
+        slots -> nouns e >>= \w -> fmap (\the_ -> Grammar.exactly (the_ <> Text.unpack w <> "s") (ObjectRef.EachMatching (Filter.Or (fmap Filter.IsBound slots)))) ["those ", "the chosen "]
+      -- "All nonland permanents not chosen this way".
+      left e =
+        let unchosen = fmap (Filter.Not . Filter.IsBound) (Scope.elected e)
+            passed = Noun.conjuncts (Scope.passed e)
+         in Grammar.partial
+              (\f -> Monad.guard (List.sort (Noun.conjuncts f <> unchosen) == List.sort passed) *> Just (ObjectRef.EachMatching (Scope.passed e)))
+              (\r -> Monad.guard (r == ObjectRef.EachMatching (Scope.passed e)) *> Just (Noun.conjunction (filter (\f -> Foldable.notElem f unchosen) passed)))
+              (Grammar.before "all " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " not chosen this way"))
+      named s = Grammar.choice (foldMap (\e -> [Grammar.exactly "the rest" (ObjectRef.EachMatching (Scope.passed e)), left e] <> picked e) (Scope.election s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "those ", "all "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s r -> Grammar.render (named s) s r}
+
 -- | The permanents an instruction to all of them names.
 objects :: Grammar ObjectRef.ObjectRef
-objects = Grammar.choice [object, targetsJoined, namesakes, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
+objects = Grammar.choice [object, elected, targetsJoined, namesakes, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
 
 -- | What a sentence says something of, with its number, which its verb agrees
 -- with: "target creature" gets, "creatures you control" get.
@@ -919,7 +940,9 @@ otherPlayers = besidesPerson "each other player" (maybe (PlayerRef.Relative Play
 
 -- | "Each other opponent", likewise. You are no opponent of yours.
 otherOpponents :: Grammar PlayerRef.PlayerRef
-otherOpponents = Grammar.admitting (\s _ -> Maybe.isJust (Scope.person s)) (besidesPerson "each other opponent" (maybe (PlayerRef.Relative PlayerRelation.Opponent) PlayerRef.EachOpponentExcept))
+otherOpponents =
+  let except = maybe (PlayerRef.Relative PlayerRelation.Opponent) PlayerRef.EachOpponentExcept
+   in Grammar.admitting (\s _ -> Maybe.isJust (Scope.person s)) (Grammar.choice [besidesPerson "each other opponent" except, Scope.rarely (besidesPerson "each of your other opponents" except)])
 
 besidesPerson :: String -> (Maybe SlotName.SlotName -> PlayerRef.PlayerRef) -> Grammar PlayerRef.PlayerRef
 besidesPerson literal make =
@@ -1225,7 +1248,8 @@ player =
           [ Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
             Scope.rarely (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
             Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer),
-            otherPlayers
+            otherPlayers,
+            otherOpponents
           ]
     ]
 
