@@ -46,8 +46,10 @@ data Opened = MkOpened
   }
 
 -- | Whether text may be opened so.
-opened :: Text.Text -> Opening -> Bool
-opened t = maybe True (\o -> empties o || Foldable.any (\p -> Text.isPrefixOf p t) (phrases o))
+opened :: Opening -> Text.Text -> Bool
+opened opening = case opening of
+  Just o | not (empties o || Foldable.any Text.null (phrases o)) -> \t -> Foldable.any (\p -> Text.isPrefixOf p t) (phrases o)
+  _ -> const True
 
 -- | Any text might do.
 anything :: Opening
@@ -175,12 +177,14 @@ after g literal =
 choice :: [Grammar s a] -> Grammar s a
 choice gs =
   let -- The grammars to try by the next letter, and at any other or the end.
-      allowing letter = filter (maybe True (\o -> empties o || Set.member letter (letters o)) . opens) gs
+      allowing letter = trying (maybe True (\o -> empties o || Set.member letter (letters o)) . opens)
       byLetter = Map.fromSet allowing (foldMap (foldMap letters . opens) gs)
-      rest = filter (maybe True empties . opens) gs
+      rest = trying (maybe True empties . opens)
+      trying allows = Foldable.foldr (tried . (\g -> (opened (opens g), parse g))) (\_ _ -> mempty) (filter allows gs)
+      tried (allows, reads_) others s t = if allows t then reads_ s t <> others s t else others s t
    in MkGrammar
         { opens = anyOf (fmap opens gs),
-          parse = \s t -> Attempt.at t [] <> foldMap (\g -> if opened t (opens g) then parse g s t else mempty) (maybe rest (\(letter, _) -> Map.findWithDefault rest letter byLetter) (Text.uncons t)),
+          parse = \s t -> Attempt.at t [] <> maybe rest (\(letter, _) -> Map.findWithDefault rest letter byLetter) (Text.uncons t) s t,
           render = \s a -> Foldable.concatMap (\g -> render g s a) gs
         }
 
