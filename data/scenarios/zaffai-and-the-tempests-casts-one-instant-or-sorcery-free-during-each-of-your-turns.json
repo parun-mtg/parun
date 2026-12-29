@@ -145,48 +145,9 @@
     {
       "do": {
         "Cast": {
+          "cost": [],
           "mana": [],
           "object": "$d1"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChoosePlayPermission",
-          "with": [
-            "$zaffai",
-            {
-              "alternativeCost": {
-                "type": "InsteadOfManaCost",
-                "value": []
-              },
-              "from": {
-                "player": {
-                  "type": "Relative",
-                  "value": "You"
-                },
-                "zone": "Hand"
-              },
-              "limit": "OnceEachOfYourTurns",
-              "matching": {
-                "type": "Or",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Instant"
-                  },
-                  {
-                    "type": "HasCardType",
-                    "value": "Sorcery"
-                  }
-                ]
-              }
-            }
-          ]
         }
       },
       "player": "alice",
@@ -299,48 +260,9 @@
     {
       "do": {
         "Cast": {
+          "cost": [],
           "mana": [],
           "object": "$d3"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 3
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChoosePlayPermission",
-          "with": [
-            "$zaffai",
-            {
-              "alternativeCost": {
-                "type": "InsteadOfManaCost",
-                "value": []
-              },
-              "from": {
-                "player": {
-                  "type": "Relative",
-                  "value": "You"
-                },
-                "zone": "Hand"
-              },
-              "limit": "OnceEachOfYourTurns",
-              "matching": {
-                "type": "Or",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Instant"
-                  },
-                  {
-                    "type": "HasCardType",
-                    "value": "Sorcery"
-                  }
-                ]
-              }
-            }
-          ]
         }
       },
       "player": "alice",

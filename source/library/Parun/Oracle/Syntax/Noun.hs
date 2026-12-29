@@ -1008,15 +1008,20 @@ lesser =
 -- | "Mana value less than or equal to ~'s power", "power greater than the number
 -- of cards in your hand".
 outnumbered :: Grammar.Grammar Scope.Scope Conjunct
-outnumbered =
+outnumbered = surpassed " "
+
+-- | 'outnumbered', with the words given before the comparison: "mana value is
+-- less than the number of Mountains you control".
+surpassed :: String -> Grammar.Grammar Scope.Scope Conjunct
+surpassed verb =
   let against (comparison, joint) =
         Grammar.embed
           (\(m, n) -> Filter.Measures (Measures.MkMeasures m comparison n))
           (\f -> case f of Filter.Measures (Measures.MkMeasures m c n) | c == comparison -> Just (m, n); _ -> Nothing)
-          (Grammar.both (Grammar.after characteristic joint) standard)
+          (Grammar.both (Grammar.after characteristic (verb <> joint)) standard)
    in Grammar.choice
-        ( fmap against [(Comparison.AtMost, " less than or equal to "), (Comparison.LessThan, " less than "), (Comparison.GreaterThan, " greater than "), (Comparison.Exactly, " equal to "), (Comparison.AtLeast, " greater than or equal to ")]
-            <> fmap (Scope.rarely . against) [(Comparison.AtMost, " equal to or less than "), (Comparison.AtLeast, " equal to or greater than ")]
+        ( fmap against [(Comparison.AtMost, "less than or equal to "), (Comparison.LessThan, "less than "), (Comparison.GreaterThan, "greater than "), (Comparison.Exactly, "equal to "), (Comparison.AtLeast, "greater than or equal to ")]
+            <> fmap (Scope.rarely . against) [(Comparison.AtMost, "equal to or less than "), (Comparison.AtLeast, "equal to or greater than ")]
         )
 
 -- | The number a description is measured against. A target's slot holds it (CR

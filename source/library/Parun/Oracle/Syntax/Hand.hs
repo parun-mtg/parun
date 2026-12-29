@@ -321,7 +321,7 @@ choose offered =
                   done (moving Zone.Exile Nothing . among slot) (moved Monad.>=> found slot) one (Grammar.choice (fmap Grammar.word exiling)),
                   done (moving Zone.Exile (Just (MoveDuration.UntilLeavesTheBattlefield Nothing)) . among slot) (moved Monad.>=> found slot) one (Grammar.choice (fmap (\w -> Grammar.word (w <> " until " <> Reference.self <> " leaves the battlefield")) (take 2 exiling)))
                 ]
-   in Reference.noting (\_ s -> s {Scope.hand = Nothing}) (Reference.forgetting (Grammar.admitting (\s _ -> fmap Scope.holder (Scope.hand s) /= Just Reference.you) (over ["choose ", "you choose "] taking)))
+   in Reference.noting (\_ s -> s {Scope.hand = Nothing}) (Reference.forgetting (Grammar.admitting (\s _ -> fmap Scope.holder (Scope.hand s) /= Just Reference.you) (Move.exiling (over ["choose ", "you choose "] taking))))
 
 -- | "Choose a nonland card from it", after "you may" and before "if you do": the
 -- choice is what is taken or not, and what is done comes after it.
@@ -369,7 +369,7 @@ either_ =
         _ -> Nothing
       flipped = Grammar.partial (\(f, who) -> Just (who, f)) (\(who, f) -> Just (f, who))
       from h = Grammar.embed (make (Scope.shownIn h)) match (Grammar.before "you choose " (flipped (Grammar.both (Grammar.after (Cost.articled Noun.Card) " from ") (Grammar.after Reference.thatPlayer "'s graveyard or hand and exile it"))))
-   in Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you choose "], Grammar.parse = \s t -> foldMap (\h -> Grammar.parse (from h) s t) (Scope.hand s), Grammar.render = \s e -> foldMap (\h -> Grammar.render (from h) s e) (Scope.hand s)}
+   in Move.exiling $ Reference.forgetting Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you choose "], Grammar.parse = \s t -> foldMap (\h -> Grammar.parse (from h) s t) (Scope.hand s), Grammar.render = \s e -> foldMap (\h -> Grammar.render (from h) s e) (Scope.hand s)}
 
 -- | "Search target player's graveyard, hand, and library for all cards with that
 -- name and exile them. Then that player shuffles" (CR 701.23a, CR 701.24b), and

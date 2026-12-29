@@ -46,6 +46,46 @@
                     "type": "OfferCast",
                     "value": {
                       "offer": {
+                        "restriction": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Instant"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Sorcery"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Planeswalker"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "Measures",
+                              "value": {
+                                "comparison": "AtMost",
+                                "measure": "ManaValue",
+                                "operand": {
+                                  "type": "OfBound",
+                                  "value": {
+                                    "measure": "ManaValue",
+                                    "slot": "spell"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        },
                         "withoutPayingManaCost": true
                       },
                       "ref": {
@@ -53,43 +93,7 @@
                         "value": {
                           "filter": {
                             "type": "And",
-                            "value": [
-                              {
-                                "type": "Or",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Instant"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Sorcery"
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Planeswalker"
-                                  }
-                                ]
-                              },
-                              {
-                                "type": "Measures",
-                                "value": {
-                                  "comparison": "AtMost",
-                                  "measure": "ManaValue",
-                                  "operand": {
-                                    "type": "OfBound",
-                                    "value": {
-                                      "measure": "ManaValue",
-                                      "slot": "spell"
-                                    }
-                                  }
-                                }
-                              }
-                            ]
+                            "value": []
                           },
                           "graveyards": {
                             "type": "Scoped",

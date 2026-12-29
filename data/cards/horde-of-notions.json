@@ -58,7 +58,7 @@
                             "type": "InSlot",
                             "value": "target"
                           },
-                          "slot": "spell"
+                          "verb": "Play"
                         }
                       }
                     ]

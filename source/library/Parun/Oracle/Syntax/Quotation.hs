@@ -54,6 +54,8 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -90,6 +92,26 @@ quotation costed payload =
         Just (said, c) | Foldable.elem c (".," :: String) -> (said, Text.singleton c)
         Just (said, '\'') | Just more <- Text.stripSuffix stop said -> (more <> inner, stop)
         _ -> (body, Text.empty)
+      -- A way to word it, and that of the text wanted alone if it is one: the
+      -- words around it are tried with each.
+      worded s a =
+        let ways within_ = do
+              (t, after) <- Grammar.render g within_ a
+              -- An X no words say the value of.
+              Monad.guard (Maybe.isNothing (Scope.defined after))
+              foldMap pure (Text.stripSuffix stop t)
+            said = do
+              text <- Foldable.toList (Scope.wanted s)
+              each <- quoted_ (Text.splitOn (markIn s) (Text.toLower text))
+              let body = Maybe.fromMaybe each (Text.stripSuffix stop each)
+              filter ((== body) . Text.toLower) (ways (within s) {Scope.wanted = Just body})
+         in case said of
+              body : _ -> [body]
+              [] -> ways (within s)
+      -- What is between marks.
+      quoted_ pieces = case pieces of
+        _ : inside : rest -> inside : quoted_ rest
+        _ -> []
       -- An apostrophe is no closing mark: a letter follows it.
       ends s t = filter (maybe True (not . Char.isAlphaNum . fst) . Text.uncons . Text.drop 1 . snd) (if Scope.quoted s then Text.Extra.breakOnAll ('\'' :| "") t else [Text.Extra.breakOn (markIn s) t])
    in Grammar.MkGrammar
@@ -110,10 +132,7 @@ quotation costed payload =
             a <- tried {Attempt.left = if Attempt.left tried == maxBound then maxBound else followed (Attempt.left tried)}
             pure (a, s, punctuation <> Text.drop 1 end),
           Grammar.render = \s a -> do
-            (t, after) <- Grammar.render g (within s) a
-            -- An X no words say the value of.
-            Monad.guard (Maybe.isNothing (Scope.defined after))
-            body <- foldMap pure (Text.stripSuffix stop t)
+            body <- worded s a
             let mark = markIn s
             -- A third quotation has no marks left.
             Monad.guard (not (Text.isInfixOf mark body) || Scope.quoted s && not (Text.isInfixOf (Text.pack " '") body))
@@ -299,9 +318,14 @@ restrictions =
 -- | A triggered ability (CR 603.1), likewise.
 triggered :: Grammar Payload -> Grammar (TriggeredAbility.TriggeredAbility Card.Card Ability)
 triggered payload =
-  let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = maybe zones (Set.union zones) (gate >>= whence), TriggeredAbility.limit = limit}
-      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), maybe id (flip Set.difference) (TriggeredAbility.intervening t >>= whence) (TriggeredAbility.functionsFrom t)), TriggeredAbility.modal t), TriggeredAbility.limit t)
-      -- Where a condition has the source be (CR 113.6).
+  let make ((((c, gate), zones), m), limit) = (triggering c m) {TriggeredAbility.intervening = gate, TriggeredAbility.functionsFrom = Set.union zones (homes gate m), TriggeredAbility.limit = limit}
+      match t = Just ((((TriggeredAbility.condition t, TriggeredAbility.intervening t), Set.difference (TriggeredAbility.functionsFrom t) (homes (TriggeredAbility.intervening t) (TriggeredAbility.modal t))), TriggeredAbility.modal t), TriggeredAbility.limit t)
+      -- Where a condition (CR 113.6b), or an offer to cast it (CR 113.6m), has the
+      -- source be.
+      homes gate m = Set.union (Foldable.fold (gate >>= whence)) (if Foldable.any (Foldable.any (Foldable.any offersSource . Clause.effects) . Mode.clauses) (Modal.modes m) then Set.singleton Zone.Graveyard else Set.empty)
+      offersSource e = case e of
+        Effect.OfferCast o -> OfferCast.ref o == Just (ObjectRef.InSlot Target.selfSlot)
+        _ -> False
       whence gate = lookup gate [(Condition.buried, Set.singleton Zone.Graveyard), (Condition.eminent, Set.fromList [Zone.Battlefield, Zone.Command])]
       limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1)), Grammar.exactly " Do this only once each turn." (TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex 0)))]
       -- An X in the source's mana cost is no triggered ability's.

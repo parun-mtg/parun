@@ -26,21 +26,11 @@
       "playerAbilities": [
         {
           "effect": {
-            "type": "CastFrom",
+            "type": "PayRatherThanManaCost",
             "value": {
-              "alternativeCost": {
-                "type": "InsteadOfManaCost",
-                "value": []
-              },
-              "from": {
-                "player": {
-                  "type": "Relative",
-                  "value": "You"
-                },
-                "zone": "Hand"
-              },
+              "from": "Hand",
               "limit": "OnceEachOfYourTurns",
-              "matching": {
+              "spells": {
                 "type": "Or",
                 "value": [
                   {

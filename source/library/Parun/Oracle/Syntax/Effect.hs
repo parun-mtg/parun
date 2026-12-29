@@ -163,7 +163,8 @@ stated =
     Grammar.only Restricting.unblockable,
     Grammar.only Restricting.undefending,
     Grammar.only Restricting.harmless,
-    Grammar.only Offer.castFree,
+    Offer.offered,
+    Offer.lent,
     Grammar.only Restricting.elided,
     Combat.required,
     Combat.elided,
@@ -179,7 +180,7 @@ stated =
     Grammar.only Pile.turned,
     Grammar.only Pile.permitted,
     Offer.viewed,
-    Grammar.only (Grammar.before "you may " Pile.casting),
+    Grammar.only (Grammar.before "you may " Offer.casting),
     Grammar.only Choosing.retype,
     Grammar.only Hand.either_,
     Grammar.only (Move.exiling (Return.move Pile.Allowed)),
@@ -188,7 +189,6 @@ stated =
     Restricting.allowed,
     Grammar.only Retargeting.choosing,
     Grammar.only Static.unlimited,
-    Offer.regranting,
     Changing.licid,
     Control.surrendered,
     Pile.instruction Pile.Told,
@@ -572,7 +572,7 @@ modal =
 -- to the period ending it.
 mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
-  let -- "The exiled card" of 'Pile.casting' is what another ability exiled (CR
+  let -- "The exiled card" of 'Offer.casting' is what another ability exiled (CR
       -- 607.2a), so not where this one exiles something.
       linked e = case e of
         Effect.OfferCast o | Just (ObjectRef.EachCardInExiledPile _) <- OfferCast.ref o -> True
