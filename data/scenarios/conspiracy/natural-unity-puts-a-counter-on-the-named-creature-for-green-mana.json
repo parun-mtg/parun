@@ -1,0 +1,202 @@
+{
+  "description": "CR 507.1 / 113.7a: a creature with Natural Unity's chosen name gets a +1/+1 counter for {G} as combat begins on its controller's turn",
+  "game": [
+    {
+      "deck": [
+        "1 Forest",
+        "1 Memnite",
+        "26 Wastes",
+        "Conspiracies",
+        "Natural Unity"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "28 Mountain"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Memnite"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Forest",
+            "Memnite",
+            "Wastes",
+            "Wastes#2",
+            "Wastes#3",
+            "Wastes#4",
+            "Wastes#5",
+            "Wastes#6",
+            "Wastes#7",
+            "Wastes#8",
+            "Wastes#9",
+            "Wastes#10",
+            "Wastes#11",
+            "Wastes#12",
+            "Wastes#13",
+            "Wastes#14",
+            "Wastes#15",
+            "Wastes#16",
+            "Wastes#17",
+            "Wastes#18",
+            "Wastes#19",
+            "Wastes#20",
+            "Wastes#21",
+            "Wastes#22",
+            "Wastes#23",
+            "Wastes#24",
+            "Wastes#25",
+            "Wastes#26"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20",
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27",
+            "Mountain#28"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "TurnConspiracyFaceUp Natural Unity"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Forest"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [],
+          "object": "Memnite"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays",
+          "mana": [
+            "Forest"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Memnite",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    }
+  ]
+}

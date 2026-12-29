@@ -60,10 +60,15 @@ openingHand :: Numeric.Natural.Natural
 openingHand = 7
 
 -- CR 103.5 / CR 902.5: how many cards THIS player draws for an opening hand:
--- rule 103.5's seven, as modified by CR 313.6's hand modifier. A mulligan draws
--- the same number (CR 902.5a).
+-- rule 103.5's seven, or what a face-up card in their command zone states
+-- instead (Sovereign's Realm, CR 315.5a), as modified by CR 313.6's hand
+-- modifier. A mulligan draws the same number (CR 902.5a).
+--
+-- Unprinted: two cards stating different sizes, of which the first is read.
 startingHandSize :: PlayerId.PlayerId -> GameState.GameState -> Numeric.Natural.Natural
-startingHandSize = Vanguard.handSize openingHand
+startingHandSize pid gs =
+  let stated = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face.startingHandSize) (Game.zoneMembers Zone.Command pid gs)
+   in Vanguard.handSize (Maybe.fromMaybe openingHand (Maybe.listToMaybe stated)) pid gs
 
 -- CR 103.5: draw opening hands, then run the declaration/mulligan/bottom round
 -- loop to completion. Assumes each player's library is already built and

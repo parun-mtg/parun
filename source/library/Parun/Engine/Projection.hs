@@ -119,6 +119,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
 import qualified Parun.Types.DistinctOf as DistinctOf
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryOrigin as EntryOrigin
@@ -167,6 +168,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
@@ -583,7 +585,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         Modification.GainKeywordsAmong designator from among ->
           let holderView = Count.orLastKnown viewOf gs
               holders = filter (maybe False (\view -> Filter.matches context view among) . holderView) (keywordHolders from src gs)
-              found = foldMap (foldMap (Map.keysSet . Filter.keywords) . holderView) holders
+              found = foldMap (foldMap (Map.keysSet . Filter.keywords) . holderView) holders <> notedKeywords from src gs
            in Foldable.foldl' grantingTo pc (filter (Keyword.designates designator) (Set.toAscList found))
         -- CR 613.1f / 607.2a: the activated abilities of each card the payload
         -- walks that its Filter matches, as it has them (`lenderOf`), each with
@@ -3314,6 +3316,8 @@ modificationReadsCards modification =
           KeywordHolders.InZone zone -> zone /= Zone.Battlefield
           -- CR 608.2i: a card that has left exile still counts.
           KeywordHolders.EverExiledWithSource -> False
+          -- Never written after the draft (CR 905.1d).
+          KeywordHolders.RemovedFromDraft _ -> False
         Modification.GainCardAbilities lent -> case CardAbilities.from lent of
           LentCards.InExile -> True
           LentCards.TopOfYourLibrary -> True
@@ -6008,6 +6012,7 @@ quantityReads q = case q of
   -- Reads Player.eventTeam, which nothing writes in a game.
   Quantity.Type.OnEventTeam {} -> Set.empty
   Quantity.Type.IsStartingPlayer _ -> Set.empty
+  Quantity.Type.PlayedWholePool _ -> Set.empty
   Quantity.Type.IsActivePlayer _ -> Set.empty
   Quantity.Type.TurnsBegun {} -> Set.empty
   Quantity.Type.TurnIs _ -> Set.empty
@@ -7238,9 +7243,24 @@ combatDamageObligation option oid gs = Map.lookup option (PC.combatDamageOptions
 -- (docs/decisions/whether-soulflayer-keeps-the-keywords-of-a-card-that-has-left-exile.md).
 keywordHolders :: KeywordHolders.KeywordHolders -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 keywordHolders from src gs = case from of
+  KeywordHolders.RemovedFromDraft _ -> []
   KeywordHolders.EverExiledWithSource -> Set.toAscList (Game.everExiled Nothing (Game.acquisitionOf src gs) ExiledPile.OwnAbilities src gs)
   KeywordHolders.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
   KeywordHolders.InZone zone -> filter (\oid -> Game.zoneOf oid gs == Just zone && Game.isCardObject oid gs) (Map.keys (GameState.objects gs))
+
+-- CR 905.2b: the keywords `src`'s controller noted of the creature cards they
+-- removed from the draft, for a grant reading those; none for any other. The
+-- animus-of-predation-* scenarios prove it.
+notedKeywords :: KeywordHolders.KeywordHolders -> ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
+notedKeywords from src gs = case from of
+  KeywordHolders.RemovedFromDraft card ->
+    let notes = View.controllerOf src gs >>= (\pid -> Map.lookup pid (GameState.players gs)) >>= Map.lookup card . Player.draftNotes
+        ofNote note = case note of
+          DraftNote.Removed _ keywords -> keywords
+          _ -> Set.empty
+     in foldMap (foldMap ofNote) notes
+  KeywordHolders.EverExiledWithSource -> Set.empty
+  KeywordHolders.InZone _ -> Set.empty
 
 -- Where a static lend of `src`'s walks for its lenders, and the objects there,
 -- before its Filter is asked (Modification.GainCardAbilities).

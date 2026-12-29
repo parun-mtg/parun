@@ -19,6 +19,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
@@ -109,3 +110,14 @@ turnFaceUp :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 turnFaceUp pid oid = do
   gs <- State.get
   Monad.when (Foldable.elem oid (turnable pid gs)) (State.modify' (Game.turnFacing Facing.FaceUp oid))
+
+-- | CR 100.2b / 315.5a: a minimum deck size less what the faces of a player's
+-- conspiracies, each with how many copies, take off it, cumulatively
+-- (Advantageous Proclamation's 2014-05-29 ruling).
+reducedMinimum :: [(Face.Face Card.Card, Natural.Natural)] -> Natural.Natural -> Natural.Natural
+reducedMinimum conspiracies least =
+  let taken = Foldable.sum $ do
+        (face, copies) <- conspiracies
+        DeckRule.MinimumReducedBy n <- Set.toList (Face.deckRules face)
+        pure (copies * n)
+   in least - min least taken

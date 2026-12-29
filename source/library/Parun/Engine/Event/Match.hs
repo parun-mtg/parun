@@ -129,6 +129,7 @@ import qualified Parun.Types.FlipOutcome as FlipOutcome
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.History as History
 import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
@@ -156,6 +157,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.OwnedZone as OwnedZone
+import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
@@ -202,6 +204,7 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.SpellWasCopied as SpellWasCopied
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.StickerPut as StickerPut
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
@@ -583,9 +586,26 @@ stepPlayers gs bearer scope own =
 -- its scope admits? The StepBegins condition's match, and a draw trigger's step.
 stepBeginsAdmits :: (PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]) -> GameState.GameState -> PlayerId.PlayerId -> StepBegins.StepBegins -> StepBegan.StepBegan -> Bool
 stepBeginsAdmits scopeNamed gs you (StepBegins.MkStepBegins wanted ordinal scope) (StepBegan.MkStepBegan began active) =
-  began == wanted
-    && Maybe.maybe True (== stepsOfKindBegun wanted gs) ordinal
-    && Turn.turnScopeAdmits scopeNamed gs scope active you
+  let admits nth = case nth of
+        StepOrdinal.OfTurn n -> n == stepsOfKindBegun wanted gs
+        StepOrdinal.FirstOfGame -> firstOfGame wanted active gs
+   in began == wanted
+        && Foldable.all admits ordinal
+        && Turn.turnScopeAdmits scopeNamed gs scope active you
+
+-- CR 500.1 / 603.2b: is the step under way the active player's first of the
+-- wanted kind this game -- the first this turn, with none on an earlier turn of
+-- theirs? Read off History.pastTurns, so an upkeep CR 500.11 skipped leaves the
+-- next one the first. The hold-the-perimeter-* scenarios prove it.
+firstOfGame :: Phase.Phase -> PlayerId.PlayerId -> GameState.GameState -> Bool
+firstOfGame wanted active gs =
+  let earlier = do
+        past <- Foldable.toList (History.pastTurns (GameState.history gs))
+        Monad.guard (Foldable.elem active (PastTurn.activePlayers past))
+        GameEvent.StepBegan (StepBegan.MkStepBegan phase _) <- fmap LoggedEvent.event (Foldable.toList (PastTurn.events past))
+        Monad.guard (ofKind wanted phase)
+        pure ()
+   in stepsOfKindBegun wanted gs == 1 && Foldable.null earlier
 
 -- CR 500.1 / 121.1: the step under way in this game, and how many cards the
 -- player had drawn this turn before it began; Nothing before the turn's first
@@ -616,9 +636,12 @@ drawsBeforeStep drawer gs =
 -- Read off the log at SCAN time, which names the right step because
 -- Parun.Engine.Engine.placePendingTriggers scans at every priority boundary.
 stepsOfKindBegun :: Phase.Phase -> GameState.GameState -> Natural.Type.Natural
-stepsOfKindBegun wanted =
-  let ofKind phase = if isMainPhase wanted then isMainPhase phase else phase == wanted
-   in Natural.length . filter ofKind . Turn.stepsBegun
+stepsOfKindBegun wanted = Natural.length . filter (ofKind wanted) . Turn.stepsBegun
+
+-- CR 505.1b: is a step one of the wanted kind -- any main phase for a main
+-- phase, the step itself for any other?
+ofKind :: Phase.Phase -> Phase.Phase -> Bool
+ofKind wanted phase = if isMainPhase wanted then isMainPhase phase else phase == wanted
 
 -- CR 505.1: the precombat and postcombat main phases, and no step of any other.
 isMainPhase :: Phase.Phase -> Bool

@@ -130,10 +130,10 @@ spec s =
           Spec.it s "leaves out a synthetic card" $ do
             Spec.assertEq s (fmap CardIndex.name (CardIndex.entryOf (card True "Instant"))) Nothing
 
-          Spec.it s "CR 309.2 / 313.1 / 314.1 / 315.3 marks the cards the builder does not offer" $ do
+          Spec.it s "CR 309.2 / 313.1 / 314.1 / 315.2 marks the cards the builder does not offer" $ do
             let marked kind = fmap CardIndex.buildable (CardIndex.entryOf (card False kind))
-            Spec.assertEqWith s "not offered" (fmap marked ["Dungeon", "Vanguard", "Scheme", "Conspiracy"]) (replicate 4 (Just False))
-            Spec.assertEqWith s "offered" (fmap marked ["Instant", "Plane", "Phenomenon"]) (replicate 3 (Just True))
+            Spec.assertEqWith s "not offered" (fmap marked ["Dungeon", "Vanguard", "Scheme"]) (replicate 3 (Just False))
+            Spec.assertEqWith s "offered" (fmap marked ["Instant", "Plane", "Phenomenon", "Conspiracy"]) (replicate 4 (Just True))
 
           Spec.it s "CR 901.3 indexes a plane and a phenomenon card for a planar deck" $ do
             Spec.assertEq s (fmap (fmap CardIndex.pileOf . CardIndex.entryOf . card False) ["Plane", "Phenomenon", "Instant"]) [Just (Just SideDeck.Planar), Just (Just SideDeck.Planar), Just Nothing]

@@ -72,6 +72,7 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
@@ -123,11 +124,14 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
 import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PerCreature as PerCreature
@@ -5290,6 +5294,17 @@ spendManaAsThoughForGiven general pid subject gs = case subject of
   PaymentSubject.Foretelling {} -> general
   PaymentSubject.SettingAside {} -> general
   PaymentSubject.ForNeither _ _ -> general
+
+-- CR 202.3e / 609.4b: what the clauses about casting a spell among `effects`
+-- ask of it, for a gate to sample its X by (Cost.priceXs), the number a
+-- clause's source chose beside them as the mana value it may be compared with
+-- (Emissary's Ploy).
+spendManaAsThoughCriteria :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [Filter.Type.Filter Keyword.Type.Keyword]
+spendManaAsThoughCriteria effects pid gs = do
+  (source, PlayerEffect.SpendManaAsThough clause) <- effects
+  SpendScope.Casting spell <- [SpendManaAsThough.scope clause]
+  let chosen n = Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly (Operand.Literal (toInteger n)))
+  spell : foldMap (pure . chosen) (Filter.sourceChosenNumber (contextFor (Just pid) source gs))
 
 -- spendManaAsThoughFor's clauses for a cast of `oid`, `here` being its
 -- Projection.project on `gs`.

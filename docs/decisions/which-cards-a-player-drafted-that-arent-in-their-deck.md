@@ -1,8 +1,8 @@
 # Which cards a player drafted that aren't in their deck
 
 - **Question**: Arcane Savant exiles "an instant or sorcery card you drafted
-  that isn't in your deck". Parun plays no draft (#4006), so which cards
-  outside a deck count as drafted?
+  that isn't in your deck". A deck list does not say which cards were drafted
+  (#4006), so which cards outside a deck count as drafted?
 - **Rules**: CR 100.4b, 100.4c, 400.11a, 607.2n, 905.1d (CR of 2026-11-06);
   the card's rulings of 2016-08-23 speak only of how many Savants are
   revealed.

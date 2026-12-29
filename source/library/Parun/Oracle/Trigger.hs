@@ -86,6 +86,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnKind as TurnKind
@@ -533,8 +534,13 @@ step s = case (StepBegins.phase s, StepBegins.ordinal s, StepBegins.scope s) of
       TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent) -> ["each opponent's " <> name]
       TurnScope.PlayersTurn ref -> namedPlayers name ref
       TurnScope.FirstTurnOfGame -> []
+  -- Hold the Perimeter.
+  (Phase.Beginning BeginningStep.Upkeep, Just StepOrdinal.FirstOfGame, TurnScope.PlayersTurn (PlayerRef.Relative relation)) -> case relation of
+    PlayerRelation.You -> ["your first upkeep"]
+    PlayerRelation.AnotherPlayer -> ["each other player's first upkeep"]
+    _ -> []
   -- Two Streams Facility.
-  (Phase.Beginning BeginningStep.Upkeep, Just 1, TurnScope.FirstTurnOfGame) -> ["the first upkeep of the game"]
+  (Phase.Beginning BeginningStep.Upkeep, Just (StepOrdinal.OfTurn 1), TurnScope.FirstTurnOfGame) -> ["the first upkeep of the game"]
   (Phase.Combat CombatStep.BeginningOfCombat, Nothing, scope) -> case scope of
     TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You) -> ["combat on your turn"]
     TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer) -> ["each combat"]
@@ -547,7 +553,7 @@ step s = case (StepBegins.phase s, StepBegins.ordinal s, StepBegins.scope s) of
     TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.Opponent) -> ["each opponent's end step"]
     TurnScope.PlayersTurn ref -> namedPlayers "end step" ref
     TurnScope.FirstTurnOfGame -> []
-  (Phase.PostcombatMain, Just 2, TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) -> ["your second main phase"]
+  (Phase.PostcombatMain, Just (StepOrdinal.OfTurn 2), TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) -> ["your second main phase"]
   (Phase.PostcombatMain, Nothing, TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)) -> ["each of your postcombat main phases"]
   _ -> []
 

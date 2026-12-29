@@ -147,7 +147,6 @@ import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CommanderColors as CommanderColors
-import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Compares as Compares
@@ -229,6 +228,7 @@ import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.DefinedX as DefinedX
@@ -577,6 +577,7 @@ import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
+import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.Surveil as Surveil
@@ -1061,6 +1062,7 @@ quantityChildren children quantity =
         Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> fmap (\renamed -> Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally renamed mark)) (player children ref)
         Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> fmap (\renamed -> Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally renamed team)) (player children ref)
         Quantity.IsStartingPlayer ref -> fmap Quantity.IsStartingPlayer (player children ref)
+        Quantity.PlayedWholePool ref -> fmap Quantity.PlayedWholePool (player children ref)
         Quantity.IsActivePlayer ref -> fmap Quantity.IsActivePlayer (player children ref)
         Quantity.TurnsBegun kind ref -> fmap (Quantity.TurnsBegun kind) (player children ref)
         Quantity.TurnIs _ -> pure quantity
@@ -1990,7 +1992,11 @@ triggerLeaves =
 -- | A StepBegins' ordinal and turn, each through its visitor: the condition's
 -- own and a draw trigger's step alike.
 stepBeginsChildren :: (Applicative f) => TriggerChildren f -> StepBegins.StepBegins -> f StepBegins.StepBegins
-stepBeginsChildren c (StepBegins.MkStepBegins phase ordinal turn) = StepBegins.MkStepBegins phase <$> traverse (triggerOrdinal c HistoryRead.StepBegins) ordinal <*> triggerTurn c turn
+stepBeginsChildren c (StepBegins.MkStepBegins phase ordinal turn) =
+  let stepOrdinal nth = case nth of
+        StepOrdinal.OfTurn n -> fmap StepOrdinal.OfTurn (triggerOrdinal c HistoryRead.StepBegins n)
+        StepOrdinal.FirstOfGame -> StepOrdinal.FirstOfGame <$ triggerOrdinal c HistoryRead.StepBegins 1
+   in StepBegins.MkStepBegins phase <$> traverse stepOrdinal ordinal <*> triggerTurn c turn
 
 -- | A TriggerCondition's immediate children, each through its visitor. A
 -- nested condition is handed to triggerNested and not descended here.
@@ -3583,7 +3589,7 @@ data FaceChildren card f = MkFaceChildren
     -- | A printed toughness (CR 208.1), whole.
     faceToughness :: Toughness.Toughness -> f Toughness.Toughness,
     -- | A deck-construction rule a commander prints (CR 903.5), whole.
-    faceCommanderDeckRule :: CommanderDeckRule.CommanderDeckRule -> f CommanderDeckRule.CommanderDeckRule,
+    faceDeckRule :: DeckRule.DeckRule -> f DeckRule.DeckRule,
     -- | A printed exile before the game (CR 607.2n), whole.
     facePregameExile :: PregameExile.PregameExile -> f PregameExile.PregameExile,
     -- | A keyword (CR 702), whole. Keywords a visitor maps together merge, their counts summed.
@@ -3672,7 +3678,7 @@ faceLeaves =
   MkFaceChildren
     { facePower = pure,
       faceToughness = pure,
-      faceCommanderDeckRule = pure,
+      faceDeckRule = pure,
       facePregameExile = pure,
       faceKeyword = pure,
       faceColor = pure,
@@ -3718,7 +3724,7 @@ faceLeaves =
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
 {-# SPECIALIZE faceChildren :: FaceChildren card (Const.Const [a]) -> Face.Face card -> Const.Const [a] (Face.Face card) #-}
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand startingHandSize anteOnly circlesTwo deckLimit deckRules pregameExile draftAbilities countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3729,11 +3735,13 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> pure canBeYourCommander
     <*> pure claimsStartingPlayer
     <*> pure additionalHand
+    <*> pure startingHandSize
     <*> pure anteOnly
     <*> pure circlesTwo
     <*> pure deckLimit
-    <*> traverseSet (faceCommanderDeckRule c) commanderDeckRules
+    <*> traverseSet (faceDeckRule c) deckRules
     <*> traverse (facePregameExile c) pregameExile
+    <*> pure draftAbilities
     <*> pure countsAsNamedFor
     <*> fmap (Map.fromListWith (+)) (traverse (\(printed, count) -> (\k -> (k, count)) <$> faceKeyword c printed) (Map.toList keywords))
     <*> traverseSet (faceColor c) colorIndicator

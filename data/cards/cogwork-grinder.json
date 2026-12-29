@@ -1,6 +1,14 @@
 {
   "faces": [
     {
+      "draftAbilities": [
+        {
+          "type": "FaceUp"
+        },
+        {
+          "type": "RemoveFaceDown"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

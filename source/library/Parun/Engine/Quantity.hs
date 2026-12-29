@@ -575,6 +575,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.IsStartingPlayer ref -> case playersOf ref of
           Nothing -> Nothing
           Just pids -> Just (if Foldable.any (\pid -> Foldable.any (Turn.sharesTurn gs pid) (Maybe.listToMaybe (GameState.seating gs))) pids then 1 else 0)
+        -- CR 905.1d: did every one of those players' card pools start the game whole?
+        Quantity.PlayedWholePool ref -> case playersOf ref of
+          Nothing -> Nothing
+          Just pids -> Just (if Foldable.all (\pid -> maybe False (not . Player.leftCardsOut) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
         -- CR 102.1: is that player the active player? The two arms above's shape again,
         -- and the simplest of the three: TurnRegisters.activePlayer is a PlayerId rather
         -- than a Maybe, so there is no "no active player" board for this arm to have a
@@ -1756,6 +1760,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.HasPlayerDesignation {} -> False
   Quantity.OnEventTeam {} -> False
   Quantity.IsStartingPlayer _ -> False
+  Quantity.PlayedWholePool _ -> False
   Quantity.IsActivePlayer _ -> False
   Quantity.TurnsBegun {} -> False
   Quantity.TurnIs _ -> False

@@ -1,6 +1,11 @@
 {
   "faces": [
     {
+      "draftAbilities": [
+        {
+          "type": "NoteNextCard"
+        }
+      ],
       "manaCost": [
         {
           "type": "Generic",

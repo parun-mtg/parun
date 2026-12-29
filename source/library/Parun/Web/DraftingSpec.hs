@@ -15,7 +15,7 @@ import qualified Parun.Web.Html as Html
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Drafting" $ do
-  let start = Drafting.new (Text.pack "Test draft") Map.empty DraftSpec.small
+  let start = Drafting.new (Text.pack "Test draft") [] Map.empty DraftSpec.small
       tapping shown label = let drawn = Drafting.view shown in Html.labelled (Text.pack "button") (Text.pack label) drawn >>= \path -> Html.handler (Text.pack "click") path drawn
       shows' shown t = Text.isInfixOf (Text.pack t) (Html.toText (Drafting.view shown))
       tap i = Drafting.update (Drafting.MkTap i)

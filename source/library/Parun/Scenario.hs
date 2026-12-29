@@ -760,7 +760,7 @@ stage registry board =
               seatsPlaced <- placeSeats registry (NonEmpty.toList seated) (Staged.MkStaged positioned ids Map.empty)
               placed <- either (pure . Left) (placeStack registry board) seatsPlaced
               withDecks <- either (pure . Left) (recordOutsideCards registry (NonEmpty.toList seated)) placed
-              pure (fmap (designateDefenders . settleStartingLife) (withDecks >>= recordStickerSheets registry (NonEmpty.toList seated) >>= attachAll (placementsOf board) >>= stickerAll (placementsOf board)))
+              pure (fmap (designateDefenders . notePools . settleStartingLife) (withDecks >>= recordStickerSheets registry (NonEmpty.toList seated) >>= attachAll (placementsOf board) >>= stickerAll (placementsOf board)))
 
 -- | CR 500.7: each seat's turns of the game on a board that starts at `turn`
 -- with `active`'s turn, as an ordinary rotation with no extra turn taken would
@@ -792,6 +792,11 @@ settleStartingLife board =
       seats = Foldable.length (GameState.seating gs)
       record pid p = p {Player.startingLife = Setup.startingLifeOf (MatchScope.settings (GameState.match gs)) seats pid (Player.commander p) (Setup.lifeModifierOf pid gs)}
    in board {Staged.state = gs {GameState.players = Map.mapWithKey record (GameState.players gs)}}
+
+-- | CR 905.1d: which seats' card pools started the game whole, as setup would
+-- have settled it off the board's cards outside the game.
+notePools :: Staged.Staged -> Staged.Staged
+notePools board = board {Staged.state = Setup.notePools (Staged.state board)}
 
 -- | CR 103.2a / 400.11a / 309.2: each seat's starting deck, cards outside the
 -- game and dungeons, as setup would have recorded them, each card interned as

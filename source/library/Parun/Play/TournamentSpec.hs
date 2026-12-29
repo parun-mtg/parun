@@ -22,7 +22,10 @@ import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Tournament as Tournament
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Persona as Persona
 import qualified Parun.Types.PlayerId as PlayerId
@@ -35,13 +38,13 @@ keyed = Generator.derive (Key.UnsafeKey (Seq.replicate 8 7))
 -- | An event of eight under this key, nothing played.
 begun :: Key.Key -> Tournament.Tournament
 begun key =
-  let entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack ("deck " <> show n)) (Text.pack ("list " <> show n)) []
+  let entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack ("deck " <> show n)) (Text.pack ("list " <> show n)) [] Map.empty
    in Tournament.new key Tournament.MkConstructed (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
 
 -- | An event of eight under this key who build their decks, none built.
 sealed :: Key.Key -> Tournament.Tournament
 sealed key =
-  let entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack "Foundations sealed") Text.empty []
+  let entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack "Foundations sealed") Text.empty [] Map.empty
    in Tournament.new key (Tournament.MkSealed (Text.pack "FDN")) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
 
 -- | A draft event of eight under this key, its packs of two cards each
@@ -49,7 +52,7 @@ sealed key =
 drafting :: Key.Key -> Tournament.Tournament
 drafting key =
   let card n r c = PrintingIdentity.MkPrintingIdentity (Text.pack "FDN") (Text.pack (Foldable.concatMap show [n, r, c]))
-      entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack "Foundations draft") Text.empty (fmap (\r -> fmap (card n r) [1, 2]) [1 .. 3])
+      entrant n = Tournament.MkEntrant (Text.pack ("Bot " <> show n) <$ Monad.guard (n > 0)) (Text.pack "Foundations draft") Text.empty (fmap (\r -> fmap (card n r) [1, 2]) [1 .. 3]) Map.empty
    in Tournament.new key (Tournament.MkDraft (Text.pack "FDN")) (Difficulty.MkEasy, Persona.MkAggro) (fmap entrant [0 .. 7 :: Int])
 
 -- | The event after the player's next game went to this seat.
@@ -245,6 +248,14 @@ spec s = Spec.describe s "Parun.Play.Tournament" $ do
     Spec.assertEqWith s "no draft to go on with" (fmap (\event -> maybe event (\now -> Tournament.drafted now event) (Tournament.draft start)) done) done
     CommonSpec.assertValuesCodec s Tournament.codec states
 
+  Spec.it s "CR 905.2b lists a player noted for a Cogwork Tracker in a match against them alone" $ do
+    let noted = Map.singleton (CardName.MkCardName (Text.pack "Cogwork Tracker")) (Seq.fromList (fmap (DraftNote.Player . PlayerId.MkPlayerId) [1, 2, 3]))
+        event = Tournament.entered (Tournament.entrantChanged 0 (\you -> you {Tournament.notes = noted, Tournament.list = Text.pack "40 Forest\n"}) (sealed (keyed 8)))
+        against n = Tournament.lists (Tournament.begun event (0, n))
+    Spec.assertEqWith s "noted" (fmap Text.unpack (take 1 (against 2))) ["40 Forest\n\nDraft Notes\nCogwork Tracker {player: 2}\n"]
+    Spec.assertEqWith s "not noted" (fmap Text.unpack (take 1 (against 5))) ["40 Forest\n"]
+    Spec.assertEqWith s "every other note is in the list" (Map.keys (Tournament.notesListed (Map.insert (CardName.MkCardName (Text.pack "Regicide")) (Seq.singleton (DraftNote.Color Color.Red)) noted))) [CardName.MkCardName (Text.pack "Regicide")]
+
   Spec.it s "reads an event kept before events had kinds with sets or packs" $ do
     let start = begun (keyed 8)
         kept = Common.render (Codec.encode Tournament.codec start)
@@ -256,6 +267,6 @@ spec s = Spec.describe s "Parun.Play.Tournament" $ do
     CommonSpec.assertValuesCodec s Tournament.codec [start, won 0 start, won 1 (won 0 start), after [0] start, after [0, 1] start, after [0, 1, 0] start, snd (Tournament.dealing start)]
 
   Spec.it s "draws each part of an event from a key of its own" $ do
-    let parts = Tournament.MkField : Tournament.MkLots : foldMap (\n -> [Tournament.MkPairings n, Tournament.MkResults n, Tournament.MkDeal n, Tournament.MkPacks n]) [0 .. 4]
+    let parts = Tournament.MkField : Tournament.MkLots : Tournament.MkChance : foldMap (\n -> [Tournament.MkPairings n, Tournament.MkResults n, Tournament.MkDeal n, Tournament.MkPacks n]) [0 .. 4]
         keys = fmap (Foldable.toList . Key.unwrap . Tournament.drawing (keyed 0)) parts
     Spec.assertEq s (Map.size (Map.fromList (zip keys parts))) (Foldable.length parts)

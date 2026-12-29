@@ -22,11 +22,14 @@ marked = PrintingIdentity.MkPrintingIdentity (Text.pack "TST") . Text.pack
 small :: Draft.Draft
 small = Draft.new (fmap (\seat -> fmap (\r -> fmap (\card -> marked (List.intercalate "-" (fmap show [r, seat, card]))) [0 .. 3 :: Int]) [1 .. 3]) [0 .. 7])
 
--- | The draft before each pick, the player picking as a bot would, and once it
--- is over.
+-- | The draft before each answer, the player answering as a bot would, and
+-- once it is over.
 played :: Draft.Cards -> Draft.Draft -> [Draft.Draft]
-played cards draft = case Maybe.listToMaybe (Draft.seats draft) >>= \you -> Draft.choice cards (Draft.pack you) (Draft.picks you) of
-  Just card -> draft : played cards (Draft.picking cards card draft)
+played cards draft = case Draft.asked cards draft of
+  Just asking ->
+    let you = Maybe.fromMaybe (Draft.seated []) (Maybe.listToMaybe (Draft.seats (Draft.during asking)))
+        answer = Draft.deciding cards you (Draft.question asking) (Draft.options asking)
+     in draft : played cards (Draft.answered cards (Maybe.fromMaybe 0 (List.elemIndex answer (Draft.options asking))) draft)
   Nothing -> [draft]
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()

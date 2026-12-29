@@ -185,7 +185,7 @@
         }
       ],
       "canBeYourCommander": true,
-      "commanderDeckRules": [
+      "deckRules": [
         {
           "type": "AnyColorIdentity",
           "value": {

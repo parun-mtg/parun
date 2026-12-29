@@ -39,8 +39,8 @@ data Builder = MkBuilder
     -- | The main deck: how many of each card.
     deck :: Map.Map CardName.CardName Natural.Natural,
     -- | Every other zone's cards, by its section (`zones`): CR 100.4a's
-    -- sideboard, unless a pool makes it (CR 100.4b), CR 903.3's commanders
-    -- and CR 901.3's planar deck.
+    -- sideboard, unless a pool makes it (CR 100.4b), CR 903.3's commanders,
+    -- CR 315.2's conspiracies and CR 901.3's planar deck.
     zoned :: Map.Map DeckList.Section (Map.Map CardName.CardName Natural.Natural),
     -- | Which of those the search's cards go to.
     target :: DeckList.Section,
@@ -126,7 +126,7 @@ snapshot builder = (fmap (\x -> zoneOf x builder) zones, chosen builder, format 
 
 -- | The sections the builder edits.
 zones :: [DeckList.Section]
-zones = [DeckList.Main, DeckList.Side, DeckList.Commander, planar]
+zones = [DeckList.Main, DeckList.Side, DeckList.Commander, DeckList.Conspiracies, planar]
 
 -- | CR 901.3: the planar deck's section.
 planar :: DeckList.Section
@@ -243,7 +243,7 @@ new named =
 forEvent :: Text.Text -> Text.Text -> Builder -> Builder
 forEvent called listed builder =
   let opened = open Nothing Text.empty listed builder
-      named = Map.unionWith (+) (deck opened) (zoneOf DeckList.Side opened)
+      named = Map.unionsWith (+) [deck opened, zoneOf DeckList.Side opened, zoneOf DeckList.Conspiracies opened]
    in (withZone DeckList.Side Map.empty opened)
         { event = Just called,
           format = Text.pack "limited",
@@ -262,7 +262,7 @@ fixed what = case what of
   MkClosePool -> True
   MkDropPool -> True
   MkTarget _ -> True
-  MkAdd section _ -> section /= DeckList.Main
+  MkAdd section _ -> Foldable.notElem section [DeckList.Main, DeckList.Conspiracies]
   _ -> False
 
 -- | Why the deck may not enter its event as it stands; none where it may.
@@ -285,6 +285,7 @@ update what typed builder =
         MkValue -> withQuery (CardSearch.valuing typed)
         MkMore -> builder {showing = showing builder + CardIndex.cap}
         MkAdd section card
+          | home builder section card /= section -> update (MkAdd (home builder section card) card) typed builder
           | section == DeckList.Side, pooledSide builder -> builder
           | Just most <- limitOf builder section card, Map.findWithDefault 0 card (zoneOf section builder) >= most -> builder
           -- A card added answers a save refused for want of any.
@@ -366,8 +367,8 @@ recentShown = 3
 
 -- | The deck as a deck list: its format's header, if it names one, its
 -- commander under its own header, the main deck by name, its sideboard (a
--- pool's unused cards, if a pool makes it), its planar deck, then the rest
--- of a list opened, as written, each after a blank line.
+-- pool's unused cards, if a pool makes it), its conspiracies, its planar
+-- deck, then the rest of a list opened, as written, each after a blank line.
 listText :: Builder -> Text.Text
 listText builder =
   let linesIn section cards =
@@ -385,6 +386,7 @@ listText builder =
           <> (if Foldable.null commanders then [] else DeckList.heading DeckList.Commander : commanders <> [Text.empty, DeckList.heading DeckList.Main])
           <> linesIn DeckList.Main (Map.toList (deck builder))
           <> block DeckList.Side sideboard
+          <> block DeckList.Conspiracies (linesIn DeckList.Conspiracies (Map.toList (zoneOf DeckList.Conspiracies builder)))
           <> block planar (linesIn planar (Map.toList (zoneOf planar builder)))
           <> (if Foldable.null (rest builder) then [] else Text.empty : rest builder)
 
@@ -528,18 +530,19 @@ view builder =
             : fmap (\(section, title, _) -> Element.el "button" (CardSearch.toggled (target builder == section)) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if target builder == section then "true" else "false")), Element.on "click" (MkTarget section)] [Element.string title]) (filter (\(_, _, offered') -> offered') [(DeckList.Main, "Deck", True), (DeckList.Side, "Sideboard", not (pooledSide builder)), (DeckList.Commander, "Commander", commanderZone), (planar, "Planar deck", True)])
       reader = CardSearch.nameButton searchEvents
       option = CardSearch.option
+      homeOf e = home builder (target builder) (CardIndex.name e)
       -- What a result shows of the deck, and its Add.
       inDeck e =
-        ( Monad.guard (Map.member (CardIndex.name e) (zoneOf (target builder) builder)) *> ["in-deck"],
+        ( Monad.guard (Map.member (CardIndex.name e) (zoneOf (homeOf e) builder)) *> ["in-deck"],
           -- Empty while none are, so a card added keeps its row's buttons where
           -- a tap queued meanwhile finds them.
-          [Element.el "span" ["copies"] [] (fmap (\n -> Element.string (show n <> " " <> whereIn (target builder))) (Maybe.maybeToList (Map.lookup (CardIndex.name e) (zoneOf (target builder) builder))))]
+          [Element.el "span" ["copies"] [] (fmap (\n -> Element.string (show n <> " " <> whereIn (homeOf e))) (Maybe.maybeToList (Map.lookup (CardIndex.name e) (zoneOf (homeOf e) builder))))]
             <> ( do
-                   Monad.guard (target builder == DeckList.Main)
+                   Monad.guard (Foldable.elem (homeOf e) [DeckList.Main, DeckList.Conspiracies])
                    most <- Maybe.maybeToList (capOf builder (CardIndex.name e))
-                   pure (Element.el "span" ["left"] [] [Element.string (show (most - min most (Map.findWithDefault 0 (CardIndex.name e) (deck builder))) <> " left")])
+                   pure (Element.el "span" ["left"] [] [Element.string (show (most - min most (Map.findWithDefault 0 (CardIndex.name e) (zoneOf (homeOf e) builder))) <> " left")])
                )
-            <> [adding (target builder) (CardIndex.name e)]
+            <> [adding (homeOf e) (CardIndex.name e)]
         )
       kindBlock title k =
         let these = List.sortOn (\l -> (DeckBrowser.value l, named (DeckBrowser.card l))) (filter (\l -> DeckBrowser.kind l == k) lines')
@@ -595,11 +598,10 @@ view builder =
       whereIn section = case section of
         DeckList.Side -> "in sideboard"
         DeckList.Commander -> "as commander"
+        DeckList.Conspiracies -> "in the command zone"
         DeckList.Supplementary SideDeck.Planar -> "in planar deck"
         _ -> "in deck"
-      -- Draft notes and sticker sheets are not cards, so their lines count none.
-      countsCards part = Foldable.notElem part [DeckList.DraftNotes, DeckList.Stickers]
-      keptNote = Monad.guard (not (Foldable.null (kept builder))) *> [Element.el "p" ["kept"] [] [Element.string "Also kept: ", Element.text (Text.intercalate (Text.pack ", ") (fmap (\(part, n) -> DeckList.heading part <> (if countsCards part then Text.pack " \x00b7 " <> Text.pack (show n) else Text.empty)) (kept builder)))]]
+      keptNote = Monad.guard (not (Foldable.null (kept builder))) *> [Element.el "p" ["kept"] [] [Element.string "Also kept: ", Element.text (Text.intercalate (Text.pack ", ") (fmap (\(part, n) -> DeckList.heading part <> (if holdsCards part then Text.pack " \x00b7 " <> Text.pack (show n) else Text.empty)) (kept builder)))]]
       reading' = do
         card <- reading builder
         pure (Text.pack "card", CardSearch.reader MkCloseCard card (Map.lookup (canonical builder card) (byName builder)))
@@ -721,6 +723,7 @@ view builder =
                     <> kindBlock "Lands" DeckBrowser.MkLand
                     <> (if pooledSide builder then [] else zoneBlock DeckList.Side "Sideboard")
                     <> pooledBlock
+                    <> zoneBlock DeckList.Conspiracies "Conspiracies"
                     <> zoneBlock planar "Planar deck"
                     <> (Monad.guard (Foldable.null lines' && Map.null (zoned builder)) *> [Element.el "p" ["empty"] [] [Element.string "Add cards from the search."]])
               ]
@@ -784,7 +787,8 @@ open savedName offered text builder =
         pure (CardName.unwrap card)
       format' = Maybe.fromMaybe Text.empty fmt'
       zone section = Map.findWithDefault Map.empty section counts'
-      -- CR 100.4b: a limited list's main deck and sideboard are its pool.
+      -- CR 100.4b, 315.2: a limited list's main deck, sideboard and
+      -- conspiracies are its pool.
       pooled = format' == Text.pack "limited" && not (Map.null (zone DeckList.Side))
       opened =
         builder
@@ -811,7 +815,7 @@ open savedName offered text builder =
               fmap (\line -> Text.pack "Couldn't read this line, which saving drops: " <> line) (reverse unreadable')
                 <> fmap (\card -> Text.pack "The copies of " <> card <> Text.pack " choose differently, so each line keeps its own choice.") split',
             leaving = False,
-            pool = if pooled then Just (Map.unionWith (+) (zone DeckList.Main) (zone DeckList.Side)) else Nothing,
+            pool = if pooled then Just (Map.unionsWith (+) (fmap zone [DeckList.Main, DeckList.Side, DeckList.Conspiracies])) else Nothing,
             scope = if pooled then MkPoolCards else MkEveryCard,
             pasting = Nothing,
             poolProblems = []
@@ -909,31 +913,48 @@ capOf builder card
   | otherwise = Nothing
 
 -- | How many of a card a zone may hold, when it is capped: the main deck's
--- by a pool (capOf), the planar deck's at one, each card a different name
--- (CR 901.3).
+-- and the conspiracies' by a pool (capOf), the planar deck's at one, each card
+-- a different name (CR 901.3).
 limitOf :: Builder -> DeckList.Section -> CardName.CardName -> Maybe Natural.Natural
 limitOf builder section card
-  | section == DeckList.Main = capOf builder card
+  | section == DeckList.Main || section == DeckList.Conspiracies = capOf builder card
   | section == planar = Just 1
   | otherwise = Nothing
+
+-- | The section a card sent to one goes to: a conspiracy's is its own, since no
+-- deck holds one (CR 315.3), unless it stays in the sideboard.
+home :: Builder -> DeckList.Section -> CardName.CardName -> DeckList.Section
+home builder section card
+  | section /= DeckList.Side, maybe False (Set.member CardType.Conspiracy . CardIndex.types) (Map.lookup (canonical builder card) (byName builder)) = DeckList.Conspiracies
+  | section == DeckList.Conspiracies, Map.member (canonical builder card) (byName builder) = DeckList.Main
+  | otherwise = section
 
 -- | Whether a card is a basic land, by the index, else by name.
 isBasic :: Builder -> CardName.CardName -> Bool
 isBasic builder card = maybe (Foldable.elem card basics) CardIndex.basic (Map.lookup (canonical builder card) (byName builder))
 
 -- | The cards a list's lines name, whatever section they are in, headers,
--- a format and a name skipped.
+-- a format, a name and the sections of no cards skipped.
 entriesOf :: [Text.Text] -> [(CardName.CardName, Natural.Natural)]
 entriesOf lines' =
-  do
-    raw <- lines'
-    let line = Text.strip raw
-    Monad.guard (not (Text.null line))
-    Monad.guard (Maybe.isNothing (DeckList.sectionNamed line))
-    Monad.guard (Maybe.isNothing (DeckList.formatNamed line))
-    Monad.guard (not (DeckList.isNameHeader line))
-    Just (n, card, _, _) <- [DeckList.entryOf line]
-    pure (card, n)
+  let step (within, found) raw =
+        let line = Text.strip raw
+         in case DeckList.sectionNamed line of
+              Just section -> (section, found)
+              Nothing
+                | holdsCards within,
+                  not (Text.null line),
+                  Maybe.isNothing (DeckList.formatNamed line),
+                  not (DeckList.isNameHeader line),
+                  Just (n, card, _, _) <- DeckList.entryOf line ->
+                    (within, (card, n) : found)
+                | otherwise -> (within, found)
+   in reverse (snd (Foldable.foldl' step (DeckList.Main, []) lines'))
+
+-- | Whether a section's lines are cards: draft notes and sticker sheets are
+-- not.
+holdsCards :: DeckList.Section -> Bool
+holdsCards section = Foldable.notElem section [DeckList.DraftNotes, DeckList.Stickers]
 
 -- | The pool's cards a Limited deck leaves out, by name, basic lands aside:
 -- its sideboard (CR 100.4b).
@@ -941,7 +962,7 @@ unused :: Builder -> [(CardName.CardName, Natural.Natural)]
 unused builder
   | format builder /= Text.pack "limited" = []
   | otherwise =
-      let used = Map.fromListWith (+) (fmap (Bifunctor.first (canonical builder)) (Map.toList (deck builder)))
+      let used = Map.fromListWith (+) (fmap (Bifunctor.first (canonical builder)) (Map.toList (deck builder) <> Map.toList (zoneOf DeckList.Conspiracies builder)))
        in do
             (card, n) <- Map.toAscList (held builder)
             Monad.guard (not (isBasic builder card))

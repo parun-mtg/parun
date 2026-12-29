@@ -47,6 +47,7 @@ import qualified Parun.Play.Command.Flag as Flag
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Key as Key
+import qualified Parun.Play.Limited as Limited
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Play.Record as Record
 import qualified Parun.Play.Search as Search
@@ -268,7 +269,7 @@ game report client send stored kept watchers breathe playing prior registry sett
     Just (first, picked) -> do
       memories <- IORef.newIORef Map.empty
       aims <- IORef.newIORef Map.empty
-      let matchup = seated first decks
+      let matchup = seated first (fmap (Identity.runIdentity . Limited.stocked registry (GameSettings.format settings)) decks)
           seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) (NonEmpty.toList numbers))
       entries <- IORef.newIORef Seq.empty
       -- The game and depth the pending prompt was asked at.

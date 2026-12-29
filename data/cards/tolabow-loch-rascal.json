@@ -1,7 +1,7 @@
 {
   "faces": [
     {
-      "commanderDeckRules": [
+      "deckRules": [
         {
           "type": "AnyColorIdentity",
           "value": {

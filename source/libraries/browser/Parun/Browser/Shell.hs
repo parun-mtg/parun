@@ -518,7 +518,7 @@ enter shell chooser styles = do
   key <- Key.fresh
   yours <- maybe (pure 0) (deckSize shell) (Lobby.mine chooser)
   drawn <- Lobby.botsDrawn key (fmap (>= Lobby.fewestDealt yours) . deckSize shell) chooser
-  let entrant (name, deck) = fmap (\list -> Tournament.MkEntrant (fmap Name.text name) deck list []) <$> deckText shell deck
+  let entrant (name, deck) = fmap (\list -> Tournament.MkEntrant (fmap Name.text name) deck list [] Map.empty) <$> deckText shell deck
   entrants <- traverse entrant (fmap ((,) (Lobby.yourName chooser)) (Maybe.maybeToList (Lobby.mine chooser)) <> fmap (Bifunctor.first Just) drawn)
   pure (Tournament.new key Tournament.MkConstructed styles <$> (sequenceA entrants >>= \everyone -> everyone <$ Monad.guard (Foldable.length everyone == Tournament.size)))
 
@@ -527,14 +527,18 @@ enter shell chooser styles = do
 -- that leads.
 openPacks :: (Stack.HasCallStack) => Shell -> Maybe Name.Name -> Web.Tournament.Source -> Text.Text -> (Difficulty.Difficulty, Persona.Persona) -> IO Navigate.Next
 openPacks shell you source set styles =
-  withBoosters shell set $ \_ booster coloured named -> do
+  withBoosters shell set $ \reg booster coloured named -> do
     key <- Key.fresh
     began <- Clock.getMonotonicTime
     let drafting = source == Web.Tournament.MkDraft
         (kind, count) = if drafting then (Tournament.MkDraft set, Draft.count) else (Tournament.MkSealed set, Sealed.count)
         packs i = if i == 0 || drafting then Sealed.opened count coloured booster key i else []
-        entrant i name = Tournament.MkEntrant (Name.text <$> name) (Web.Tournament.called source named) Text.empty (packs i)
-    changeEvent shell (const (Just (Tournament.new key kind styles (zipWith entrant [0 ..] (you : fmap Just (Lobby.botsNamedFor key you))))))
+        entrant i name = Tournament.MkEntrant (Name.text <$> name) (Web.Tournament.called source named) Text.empty (packs i) Map.empty
+        started = Tournament.new key kind styles (zipWith entrant [0 ..] (you : fmap Just (Lobby.botsNamedFor key you)))
+        -- A pack for each card that may add one, and one for each of theirs.
+        known = Either.fromRight Map.empty (Identity.runIdentity (Draft.known reg booster (Tournament.cards started)))
+        extra = 2 * Draft.adders known (Tournament.cards started)
+    changeEvent shell (const (Just (Tournament.stocked (Sealed.opened extra coloured booster key Tournament.size) started)))
     timed "Opened your packs" began
     pure Navigate.MkToBuilding
 
@@ -572,8 +576,9 @@ nextRound shell = do
             began <- Clock.getMonotonicTime
             -- A drafter's pool is its picks, which the event keeps.
             let picked = foldMap Tournament.packs (Tournament.entrantAt event bot)
+                noted = foldMap Tournament.notes (Tournament.entrantAt event bot)
                 packs = if Foldable.null picked then Sealed.opened Sealed.count coloured booster (Tournament.seed event) bot else picked
-            case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Sealed.built reg booster packs) of
+            case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Sealed.built reg booster noted packs) of
               Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
               Right (_ : _, _) -> pure Navigate.MkToEvents
               Right ([], list) -> do
@@ -598,7 +603,7 @@ building shell = do
             case (,) <$> Identity.runIdentity (Sealed.missing reg event) <*> Identity.runIdentity (Draft.known reg booster (Tournament.cards event)) of
               Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
               Right (_ : _, _) -> pure Navigate.MkToEvents
-              Right ([], known) -> draftScreen shell (Drafting.new (Tournament.deck you) known draft)
+              Right ([], known) -> draftScreen shell (Drafting.new (Tournament.deck you) (fmap (Maybe.fromMaybe Text.empty . Tournament.called) (Tournament.entrants event)) known draft)
     Just (event, you) | Tournament.building event -> do
       built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
       case built of
@@ -613,17 +618,18 @@ building shell = do
                     entries = Maybe.mapMaybe (CardIndex.entryOf . Printing.card) (Map.keys held <> lands)
                     each = Map.elems (Map.fromList (fmap (\e -> (CardIndex.name e, e)) entries))
                  in Builder.withIndex (Seq.fromList each) (Builder.forEvent (Tournament.deck you) list (Builder.new []))
+              unbegun = Sealed.unbegun reg (Tournament.notes you)
            in case pooled (Foldable.concat (Tournament.packs you)) of
                 Left corpus -> notice shell [Text.pack (Exception.displayException corpus)]
                 Right (_, _ : _) -> pure Navigate.MkToEvents
                 Right (held, [])
-                  | Text.null (Tournament.list you), Tournament.MkDraft _ <- Tournament.kind event -> deckBuilder shell (screen held (Sealed.unbegun reg held)) Navigate.MkToEvents
+                  | Text.null (Tournament.list you), Tournament.MkDraft _ <- Tournament.kind event -> deckBuilder shell (screen held (unbegun held)) Navigate.MkToEvents
                   | Text.null (Tournament.list you) -> do
                       onwards <- packsScreen shell (Packs.MkPacks (Tournament.deck you) (fmap (Foldable.concatMap cardsOf) (Tournament.packs you)) 0)
                       if onwards == Navigate.MkToBuilding
                         then do
-                          changeEvent shell (fmap (Tournament.rebuilt (Sealed.unbegun reg held)))
-                          deckBuilder shell (screen held (Sealed.unbegun reg held)) Navigate.MkToEvents
+                          changeEvent shell (fmap (Tournament.rebuilt (unbegun held)))
+                          deckBuilder shell (screen held (unbegun held)) Navigate.MkToEvents
                         else pure onwards
                   | otherwise -> deckBuilder shell (screen held (Tournament.list you)) Navigate.MkToEvents
     _ -> pure Navigate.MkToEvents

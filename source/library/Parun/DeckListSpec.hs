@@ -445,21 +445,22 @@ spec s dataRoot = Spec.describe s "Parun.DeckList" $ do
   Spec.it s "CR 905.2b a Draft Notes section notes colours, names, creature types and players, and a rendered list writes them back"
     . withPool dataRoot "draft-notes-braced"
     $ \registry -> do
-      deck <- deckOf s "draft-notes-braced" registry "Draft Notes\nRegicide {color: r} {color: U}\nRegicide {color: B}\nSmuggler Captain {name: goblin piker}\nPaliano Vanguard {type: goblin}\nCogwork Tracker {player: 2}\n"
+      deck <- deckOf s "draft-notes-braced" registry "Draft Notes\nRegicide {color: r} {color: U}\nRegicide {color: B}\nSmuggler Captain {name: goblin piker}\nPaliano Vanguard {type: goblin}\nCogwork Tracker {player: 2}\nAnimus of Predation {removed: goblin piker}\n"
       let named = CardName.MkCardName . Text.pack
       Spec.assertEqWith
         s
         "the notes, in order"
         (Deck.draftNotes deck)
         ( Map.fromList
-            [ (named "Regicide", Seq.fromList [DraftNote.Color Color.Red, DraftNote.Color Color.Blue, DraftNote.Color Color.Black]),
+            [ (named "Animus of Predation", Seq.singleton (DraftNote.Removed (named "Goblin Piker") Set.empty)),
+              (named "Regicide", Seq.fromList [DraftNote.Color Color.Red, DraftNote.Color Color.Blue, DraftNote.Color Color.Black]),
               (named "Smuggler Captain", Seq.singleton (DraftNote.Name (named "Goblin Piker"))),
               (named "Paliano Vanguard", Seq.singleton (DraftNote.CreatureType Subtype.Goblin)),
               (named "Cogwork Tracker", Seq.singleton (DraftNote.Player (PlayerId.MkPlayerId 1)))
             ]
         )
       let text = DeckList.render registry Nothing deck
-      Spec.assertBool s (Text.isInfixOf (Text.pack "\nDraft Notes\nCogwork Tracker {player: 2}\nPaliano Vanguard {type: Goblin}\nRegicide {color: R}\nRegicide {color: U}\nRegicide {color: B}\nSmuggler Captain {name: Goblin Piker}\n") text) ("one a line: " <> show text)
+      Spec.assertBool s (Text.isInfixOf (Text.pack "\nDraft Notes\nAnimus of Predation {removed: Goblin Piker}\nCogwork Tracker {player: 2}\nPaliano Vanguard {type: Goblin}\nRegicide {color: R}\nRegicide {color: U}\nRegicide {color: B}\nSmuggler Captain {name: Goblin Piker}\n") text) ("one a line: " <> show text)
       again <- deckOf s "draft-notes-braced-again" registry (Text.unpack text)
       Spec.assertEqWith s "the same deck" again deck
 

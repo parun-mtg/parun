@@ -3041,6 +3041,7 @@ matches context view predicate = case predicate of
           DraftNote.CreatureType subtype -> Just (Filter.HasSubtype subtype)
           DraftNote.Number _ -> Nothing
           DraftNote.Player _ -> Nothing
+          DraftNote.Removed _ _ -> Nothing
      in Foldable.any (matches context view) (Maybe.mapMaybe asked (Foldable.toList noted))
   -- CR 205.3 read off the PROJECTION, the HasSubtype arm above with the subtype
   -- arriving on the Context: whatever CR 613.1d's layer left the candidate

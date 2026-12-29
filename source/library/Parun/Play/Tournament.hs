@@ -15,11 +15,13 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import Data.Ratio ((%))
 import Data.Sequence ((|>))
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Codec.PrintingIdentity as Codec.PrintingIdentity
+import qualified Parun.DeckList as DeckList
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Arm as Arm
@@ -28,9 +30,10 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Play.Draft as Draft
 import qualified Parun.Play.Generator as Generator
-import qualified Parun.Play.Key as Key
 import qualified Parun.Play.Series as Series
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Difficulty as Difficulty
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Generator as Generator.Type
 import qualified Parun.Types.Key as Key.Type
 import qualified Parun.Types.Persona as Persona
@@ -79,7 +82,10 @@ data Entrant = MkEntrant
     -- | The packs they opened, or their picks as one, which make their pool;
     -- none for a deck brought, in a draft under way, or for a bot whose packs
     -- are still to open ('unbuilt').
-    packs :: [[PrintingIdentity.PrintingIdentity]]
+    packs :: [[PrintingIdentity.PrintingIdentity]],
+    -- | CR 905.2b: what they noted as they drafted, a player by their place in
+    -- 'entrants'.
+    notes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote)
   }
   deriving (Eq, Show)
 
@@ -133,8 +139,11 @@ data Drawing
     MkResults Natural.Type.Natural
   | -- | The game dealt after so many.
     MkDeal Natural.Type.Natural
-  | -- | The packs of the entrant at this place.
+  | -- | The packs of the entrant at this place, or after them all those a
+    -- draft may add.
     MkPacks Natural.Type.Natural
+  | -- | What a draft leaves to chance.
+    MkChance
   deriving (Eq, Show)
 
 -- | The key this is drawn from.
@@ -149,6 +158,7 @@ drawing key what =
         MkResults n -> part 3 n
         MkDeal n -> part 4 n
         MkPacks n -> part 5 n
+        MkChance -> part 6 0
 
 -- | What these draws make from that key.
 drawn :: Key.Type.Key -> State.State Generator.Type.Generator a -> a
@@ -164,6 +174,11 @@ new key kind' bots' everyone =
         MkConstructed -> paired event
         MkSealed _ -> event
         MkDraft _ -> event {draft = Just (Draft.new (fmap packs everyone)), entrants = fmap (\entrant' -> entrant' {packs = []}) everyone}
+
+-- | An event with these packs for its draft's abilities to add
+-- ('Draft.spare'), its draft's chance drawn from its seed.
+stocked :: [[PrintingIdentity.PrintingIdentity]] -> Tournament -> Tournament
+stocked extra event = event {draft = fmap (\now -> now {Draft.spare = extra, Draft.key = drawing (seed event) MkChance}) (draft event)}
 
 -- | The set an event's packs are of, by its code; none where decks are
 -- brought.
@@ -182,7 +197,7 @@ building event = Foldable.null (rounds event) && Maybe.isNothing (draft event)
 drafted :: Draft.Draft -> Tournament -> Tournament
 drafted now event
   | Maybe.isNothing (draft event) = event
-  | Draft.over now = event {draft = Nothing, entrants = zipWith (\entrant' seat -> entrant' {packs = [Draft.picks seat]}) (entrants event) (Draft.seats now)}
+  | Draft.over now = event {draft = Nothing, entrants = zipWith (\entrant' seat -> entrant' {packs = [Draft.picks seat], notes = Draft.notes seat}) (entrants event) (Draft.seats now)}
   | otherwise = event {draft = Just now}
 
 -- | Every card the event keeps.
@@ -246,8 +261,27 @@ paired event
 -- player's from the decks they entered with.
 begun :: Tournament -> (Int, Int) -> Pairing
 begun event (a, b)
-  | a == 0 = let held = listsOf event [a, b] in MkPairing a b (Series.new held) held
+  | a == 0 = let held = zipWith (<>) (listsOf event [a, b]) [passersIn event a b 1, passersIn event b a 0] in MkPairing a b (Series.new held) held
   | otherwise = MkPairing a b (Series.new []) []
+
+-- | The draft notes a deck list says in every match: all but those of a
+-- player, who may not be in it ('passersIn').
+notesListed :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote) -> Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote)
+notesListed =
+  let names note = case note of
+        DraftNote.Player _ -> False
+        _ -> True
+   in Map.filter (not . Seq.null) . fmap (Seq.filter names)
+
+-- | The lines a list ends with in a match against this opponent, for each card
+-- the entrant noted them for: the opponent by the seat they take in it, from 0
+-- (Cogwork Tracker).
+passersIn :: Tournament -> Int -> Int -> Natural.Type.Natural -> Text.Text
+passersIn event i opponent seat =
+  let noted = DraftNote.Player (PlayerId.MkPlayerId (Int.toNaturalSaturating opponent))
+      named = Map.keys (Map.filter (Foldable.elem noted) (foldMap notes (entrantAt event i)))
+      line name = CardName.unwrap name <> Text.pack (" {player: " <> show (seat + 1) <> "}")
+   in if Foldable.null named then Text.empty else Text.unlines (Text.empty : DeckList.heading DeckList.DraftNotes : fmap line named)
 
 -- | The deck lists these entrants entered with.
 listsOf :: Tournament -> [Int] -> [Text.Text]
@@ -375,7 +409,7 @@ codec :: Codec.Codec Tournament
 codec =
   Fields.object $
     MkTournament
-      <$> Fields.required "seed" (reading "not a seed" Common.text Key.fromHex Key.toHex) seed
+      <$> Fields.required "seed" Draft.keyCodec seed
       <*> Fields.required "kind" kindCodec kind
       <*> Fields.required "entrants" (Common.list entrantCodec) entrants
       <*> ( (,)
@@ -385,15 +419,6 @@ codec =
       <*> Fields.required "rounds" (Common.list (Common.list pairingCodec)) rounds
       <*> Fields.defaulted "draft" Nothing (Common.maybe Draft.codec) draft
       <*> Fields.required "deals" Common.natural deals
-
--- | Another codec's values read as these, or refused for this reason.
-reading :: String -> Codec.Codec b -> (b -> Maybe a) -> (a -> b) -> Codec.Codec a
-reading refusal other from to =
-  Codec.MkCodec
-    { Codec.encode = Codec.encode other . to,
-      Codec.decode = Codec.decode other Monad.>=> maybe (Left (Text.pack refusal)) Right . from,
-      Codec.schema = Codec.schema other
-    }
 
 -- | A kind alone is its bare tag, as an event kept before any other was.
 kindCodec :: Codec.Codec Kind
@@ -417,13 +442,13 @@ entrantCodec =
       <*> Fields.required "deck" Common.text deck
       <*> Fields.required "list" Common.text list
       <*> Fields.defaulted "packs" [] (Common.list (Common.list Codec.PrintingIdentity.codec)) packs
+      <*> Fields.defaulted "notes" Map.empty Draft.notesCodec notes
 
 pairingCodec :: Codec.Codec Pairing
 pairingCodec =
-  let index = reading "not a place" Common.natural Natural.toInt Int.toNaturalSaturating
-   in Fields.object $
-        MkPairing
-          <$> Fields.required "one" index one
-          <*> Fields.required "two" index two
-          <*> Fields.required "series" Series.codec series
-          <*> Fields.required "lists" (Common.list Common.text) lists
+  Fields.object $
+    MkPairing
+      <$> Fields.required "one" Draft.index one
+      <*> Fields.required "two" Draft.index two
+      <*> Fields.required "series" Series.codec series
+      <*> Fields.required "lists" (Common.list Common.text) lists

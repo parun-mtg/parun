@@ -148,6 +148,11 @@ data Player = MkPlayer
     -- CR 728.1's restart and CR 730.2's subgame,
     -- Parun.Engine.Setup.startGameFromCards.
     startingDeck :: Map.Map PrintingId.PrintingId Natural.Natural,
+    -- | CR 905.1d: whether a card of this player's card pool started this game
+    -- outside their library and the command zone: in their sideboard or exiled
+    -- before the game. A SNAPSHOT for `startingDeck`'s reason, written as each
+    -- game begins (Parun.Engine.Setup.notePools).
+    leftCardsOut :: Bool,
     -- | CR 103.2b \/ 702.139a: the card this player revealed from outside the
     -- game as their companion, if any; at most ONE. An OutsideCard and not an
     -- ObjectId, since CR 400.11 gives it no object until CR 116.2g brings it

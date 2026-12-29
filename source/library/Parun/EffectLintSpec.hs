@@ -180,6 +180,7 @@ import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
+import qualified Parun.Types.DraftAbility as DraftAbility
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DungeonRoom as DungeonRoom
@@ -524,6 +525,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.HasPlayerDesignation {} -> False
   Quantity.Type.OnEventTeam {} -> False
   Quantity.Type.IsStartingPlayer {} -> False
+  Quantity.Type.PlayedWholePool {} -> False
   Quantity.Type.IsActivePlayer {} -> False
   Quantity.Type.TurnsBegun {} -> False
   Quantity.Type.PlayerCounters {} -> False
@@ -2964,8 +2966,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
            in Foldable.any (\stem -> Foldable.elem (Text.pack stem) (Text.words (Text.map (\c -> if Char.isAlpha c then c else ' ') text))) stems
         -- The Celestial Toymaker's own count prints both words.
         counts = Map.member (Text.pack "InstructedThisTurn") . CardSpec.surveyedStrings
+        -- Spire Phantasm's guess is made as it is drafted, in no game.
+        inTheDraft = Foldable.elem DraftAbility.GuessNextCard . Face.draftAbilities . CardSpec.surveyedFace
+        aside surveyed = counts surveyed || inTheDraft surveyed
         marked p = Foldable.any (Foldable.any p . CardSpec.surveyedResolutionEffects)
-        mismatched stems p surveyed = Foldable.any (prints stems) (filter (not . counts) surveyed) /= marked p (filter (not . counts) surveyed)
+        mismatched stems p surveyed = Foldable.any (prints stems) (filter (not . aside) surveyed) /= marked p (filter (not . aside) surveyed)
         offenders stems p = fmap (S.nameOf . Printing.card . fst) (filter (mismatched stems p . snd) pool)
         pileWords = ["pile", "piles"]
         guessWords = ["guess", "guesses", "guessed"]
@@ -4948,17 +4953,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "vanguard iff modifiers" (fmap (S.nameOf . Printing.card) offenders) []
   -- Parun.Engine.Setup.takeGameStartActions takes Face.gameStartActions off a
-  -- player's vanguard only (CR 902.7), so the field on any other card is never
-  -- read, and performs each action without reading its HandAction.condition.
+  -- player's vanguard and conspiracies only (CR 902.7, 315.5a), so the field on
+  -- any other card is never read, and performs each action without reading its HandAction.condition.
   -- Buried Ogre (CMB2) prints a non-vanguard game-start action and is not in
   -- the pool (#9918).
-  Spec.it s "only a vanguard begins the game with something, unconditionally" $ do
+  Spec.it s "only a vanguard or a conspiracy acts as the game begins, unconditionally" $ do
     ps <- S.allPrintings s corpus
     let offends c =
-          (not (Foldable.null (Face.gameStartActions c)) && not (Set.member CardType.Vanguard (TypeLine.types (Face.typeLine c))))
+          (not (Foldable.null (Face.gameStartActions c)) && Set.disjoint (Set.fromList [CardType.Vanguard, CardType.Conspiracy]) (TypeLine.types (Face.typeLine c)))
             || Foldable.any (Maybe.isJust . HandAction.condition) (Face.gameStartActions c)
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
-    Spec.assertEqWith s "no card in the pool but a vanguard begins the game with something" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no other card in the pool acts as the game begins" (fmap (S.nameOf . Printing.card) offenders) []
     avatar <- S.combinedFace <$> S.printingOf s registry "Elvish Champion Avatar"
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
     Spec.assertBool s (not (offends avatar)) "the real Elvish Champion Avatar is accepted"

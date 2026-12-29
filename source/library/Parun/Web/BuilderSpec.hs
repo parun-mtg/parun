@@ -299,6 +299,20 @@ spec s =
             let built = tap (Builder.MkAdd DeckList.Main bolt) (pooled "2 Lightning Bolt\n1 Shock\n")
             Spec.assertEq s (Builder.listText built) (Text.pack "Format: limited\n1 Lightning Bolt\n\nSideboard\n1 Lightning Bolt\n1 Shock\n")
 
+          Spec.it s "CR 315.2 puts a conspiracy added beside the deck, capped by the pool" $ do
+            let agenda = CardName.MkCardName (Text.pack "Double Stroke")
+                indexed' = Builder.withIndex (Seq.fromList [card "Lightning Bolt", (card "Double Stroke") {CardIndex.types = Set.singleton CardType.Conspiracy}])
+                begun = indexed' (Builder.forEvent (Text.pack "Draft") (Text.pack "Format: limited\n\nSideboard\n1 Double Stroke\n1 Lightning Bolt\n\nDraft Notes\n3 Lurking Automaton\n") fresh)
+                added = tap (Builder.MkAdd DeckList.Main agenda) (tap (Builder.MkAdd DeckList.Main agenda) begun)
+                kept = Text.pack "Format: limited\n\nSideboard\n1 Lightning Bolt\n\nConspiracies\n1 Double Stroke\n\nDraft Notes\n3 Lurking Automaton\n"
+            Spec.assertEqWith s "beside it" (Builder.listText added) kept
+            Spec.assertEqWith s "and back" (Builder.listText (indexed' (Builder.forEvent (Text.pack "Draft") kept fresh))) kept
+            Spec.assertEqWith s "its pool then" (Builder.held (indexed' (Builder.forEvent (Text.pack "Draft") kept fresh))) (Map.fromList [(agenda, 1), (bolt, 1)])
+            Spec.assertEqWith s "taken out" (Builder.listText (tap (Builder.MkRemove DeckList.Conspiracies agenda) added)) (Builder.listText begun)
+
+          Spec.it s "CR 905.2b takes a pasted pool's draft notes for no cards" $ do
+            Spec.assertEq s (Builder.held (pooled "2 Lightning Bolt\nDraft Notes\n3 Shock\n")) (Map.singleton bolt 2)
+
           Spec.it s "returns a removed card to the Sideboard" $ do
             let built = tap (Builder.MkRemove DeckList.Main bolt) (tap (Builder.MkAdd DeckList.Main bolt) (pooled "2 Lightning Bolt\n"))
             Spec.assertEq s (Builder.listText built) (Text.pack "Format: limited\n\nSideboard\n2 Lightning Bolt\n")

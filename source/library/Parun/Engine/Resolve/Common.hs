@@ -5074,7 +5074,8 @@ expandGrant legal resolving controller source gs modification = case modificatio
     let holders = case from of
           KeywordHolders.InZone Zone.Battlefield -> Slots.battlefieldMatching legal resolving controller source gs among
           _ -> Slots.matchingFromAmong legal resolving controller source gs among (Projection.keywordHolders from source gs)
-     in fmap Modification.GainKeyword (keywordsNamed designator gs holders)
+        noted = filter (Keyword.designates designator) (Set.toAscList (Projection.notedKeywords from source gs))
+     in fmap Modification.GainKeyword (keywordsNamed designator gs holders <> noted)
   Modification.GainAbilitiesOfSource above ->
     let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics source gs) (Binding.placedSourceCopyOf (Slots.slotBindings resolving gs)))
         printedAbove keyword = Set.member keyword above
