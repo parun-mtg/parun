@@ -112,10 +112,6 @@
                   "value": {
                     "type": "IsSource"
                   }
-                },
-                {
-                  "type": "HasColor",
-                  "value": "White"
                 }
               ]
             }
@@ -126,180 +122,15 @@
               "value": {
                 "type": "Hexproof",
                 "value": {
-                  "type": "HasColor",
-                  "value": "White"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "affected": {
-            "type": "Matching",
-            "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HeldBy",
+                  "type": "Shares",
                   "value": {
-                    "holder": "Controller",
-                    "relation": "You"
+                    "anchor": {
+                      "type": "Evaluated"
+                    },
+                    "trait": {
+                      "type": "Color"
+                    }
                   }
-                },
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                },
-                {
-                  "type": "HasColor",
-                  "value": "Blue"
-                }
-              ]
-            }
-          },
-          "modifications": [
-            {
-              "type": "GainKeyword",
-              "value": {
-                "type": "Hexproof",
-                "value": {
-                  "type": "HasColor",
-                  "value": "Blue"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "affected": {
-            "type": "Matching",
-            "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
-                },
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                },
-                {
-                  "type": "HasColor",
-                  "value": "Black"
-                }
-              ]
-            }
-          },
-          "modifications": [
-            {
-              "type": "GainKeyword",
-              "value": {
-                "type": "Hexproof",
-                "value": {
-                  "type": "HasColor",
-                  "value": "Black"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "affected": {
-            "type": "Matching",
-            "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
-                },
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                },
-                {
-                  "type": "HasColor",
-                  "value": "Red"
-                }
-              ]
-            }
-          },
-          "modifications": [
-            {
-              "type": "GainKeyword",
-              "value": {
-                "type": "Hexproof",
-                "value": {
-                  "type": "HasColor",
-                  "value": "Red"
-                }
-              }
-            }
-          ]
-        },
-        {
-          "affected": {
-            "type": "Matching",
-            "value": {
-              "type": "And",
-              "value": [
-                {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                },
-                {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
-                },
-                {
-                  "type": "Not",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                },
-                {
-                  "type": "HasColor",
-                  "value": "Green"
-                }
-              ]
-            }
-          },
-          "modifications": [
-            {
-              "type": "GainKeyword",
-              "value": {
-                "type": "Hexproof",
-                "value": {
-                  "type": "HasColor",
-                  "value": "Green"
                 }
               }
             }

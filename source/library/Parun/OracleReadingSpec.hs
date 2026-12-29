@@ -3254,7 +3254,13 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           foldMap shared (conjuncts (PlayerSacrifices.filter e))
     Spec.assertEqWith s "what died" mourned [Anchor.Bound Nothing (slot "thatDepartedPermanent")]
     let unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack text))) 0
-    unread "each other creature you control has hexproof from each of its colors."
+    let shielded = do
+          Ability.Static changes <- Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "each other creature you control has hexproof from each of its colors.")
+          ability <- Static.changes changes
+          Modification.GainKeyword (Keyword.Hexproof (Just f)) <- NonEmpty.toList (StaticAbility.modifications ability)
+          shared f
+    -- CR 702.11d.
+    Spec.assertEqWith s "its own colors" shielded [Anchor.Evaluated]
     unread "each opponent chooses a creature they control and sacrifices it."
     unread "when ~ enters, you may exile a creature card from your graveyard. when you do, put a +1/+1 counter on each creature you control that shares a creature type with the exiled card."
     let filters text = do

@@ -2030,9 +2030,9 @@ pooledAtom atom = case atom of
 --   atoms alone (permanentPoolAtoms); a static player effect, the cast pool's
 --   or the battlefield pool's alone. Every other source-framed position answers
 --   them too, and stays refused until a card wants one.
--- - A static ability's granted bare protection quality, Color or ManaValue at
---   AnyObject's Permanents including the candidate (grantedShared), baked in
---   the granter's frame.
+-- - A static ability's granted bare hexproof or protection quality, Color or
+--   ManaValue at AnyObject's Permanents including the candidate
+--   (grantedShared), baked in the granter's frame.
 -- - A printed triggered ability's AddMana count (triggeredManaCounts), which
 --   both its readers frame by the trigger's bindings. An activated ability's is
 --   not, Production.manaOptionsOfGiven reading its count in a bare source
@@ -2050,9 +2050,9 @@ framedNameCounts card
               + Foldable.sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
        in (total True + inside, total False - inside)
 
--- The bare protection qualities granted by a STATIC ability that
+-- The bare hexproof and protection qualities granted by a STATIC ability that
 -- Parun.Engine.Projection bakes in through Parun.Engine.Keyword.grantedBy (CR
--- 702.16a, 607.2a): Shares Color or ManaValue at AnyObject's Permanents
+-- 702.11d, 702.16a, 607.2a): Shares Color or ManaValue at AnyObject's Permanents
 -- including the candidate, Shares CardType at AnyObject's ExiledCards including
 -- the candidate, and Shares Color at Evaluated, the receiver. A printed
 -- keyword, a resolution's grant, or the atom buried in a quality stays an
@@ -2061,8 +2061,11 @@ framedNameCounts card
 grantedShared :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
 grantedShared card = do
   ability <- Face.staticAbilities card
-  Modification.GainKeyword (Keyword.Protection protection) <- NonEmpty.toList (StaticAbility.modifications ability)
-  let quality = Protection.quality protection
+  Modification.GainKeyword keyword <- NonEmpty.toList (StaticAbility.modifications ability)
+  quality <- case keyword of
+    Keyword.Protection protection -> [Protection.quality protection]
+    Keyword.Hexproof quality -> Maybe.maybeToList quality
+    _ -> []
   case quality of
     Filter.Type.Shares Trait.Color (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate _) -> pure quality
     Filter.Type.Shares Trait.ManaValue (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate _) -> pure quality
@@ -2519,7 +2522,7 @@ sourceFramedPool pool = case pool of
   AnchorPool.BoundAt _ -> False
 
 -- How many source-framed-pool atoms this card asks where `sourceFramed` admits
--- them, a static grant's protection quality grantedShared admits among them,
+-- them, a static grant's quality grantedShared admits among them,
 -- and how many elsewhere.
 sourcePoolAnchorCounts :: CardSpec.Surveyed -> (Int, Int)
 sourcePoolAnchorCounts card
@@ -2669,7 +2672,7 @@ unreadAnchorCounts value =
    in (count unread, count (const True))
 
 -- How many of those atoms this card carries in a Count's filter, a damage
--- tally's, a damage pattern's recipient or a static protection grant's quality
+-- tally's, a damage pattern's recipient or a static keyword grant's quality
 -- grantedEvaluated admits, and how many its encoding carries in all.
 evaluatedCounts :: CardSpec.Surveyed -> (Int, Int)
 evaluatedCounts card
@@ -2740,7 +2743,7 @@ evaluatedOffends card =
   let (inCounts, total) = evaluatedCounts card
    in inCounts /= total
 
--- The evaluated-object atoms in the static protection grants' qualities
+-- The evaluated-object atoms in the static keyword grants' qualities
 -- grantedShared admits: the bare Shares Color Evaluated alone, the one atom
 -- Parun.Engine.Projection answers with the receiver. A group filter's atoms
 -- stay offences, since the bake matches the group with Filter.matches, where
@@ -4415,7 +4418,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 406.1's exiled pool and CR 401.2's library tops are answerable only
   -- where Filter.Context.exiledViews and libraryTopViews are filled, which
   -- Parun.Engine.SourceContext.framedWith fills: the positions `sourceFramed`
-  -- admits, and a static grant's protection quality, which grantedShared admits.
+  -- admits, and a static grant's quality, which grantedShared admits.
   -- Filter.contextFor leaves them empty, so the anchor elsewhere is a silent
   -- False. See sourcePoolAnchorOffends.
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
@@ -4791,11 +4794,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "an evasion's blockers asking it are an offence" (hostOfSourceCounts (CardSpec.survey doctored)) (1, 1)
   -- CR 613.4c's "it": the atoms aimed at a quantity's object are answerable only
   -- in a Count's filter, a damage tally's source filter, a damage pattern's
-  -- recipient, or a static protection grant's quality naming its receiver. See
-  -- evaluatedOffends.
-  Spec.it s "CR 613.4c no card asks an evaluated-object atom outside a Count, a damage tally, a damage pattern's recipient or a static protection grant" $ do
+  -- recipient, or a static hexproof or protection grant's quality naming its
+  -- receiver. See evaluatedOffends.
+  Spec.it s "CR 613.4c no card asks an evaluated-object atom outside a Count, a damage tally, a damage pattern's recipient or a static hexproof or protection grant" $ do
     let offenders = fmap fst (filter (Foldable.any evaluatedOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a Count's, a damage tally's, a damage recipient's or a protection grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "the atom sits only in a Count's, a damage tally's, a damage recipient's or a keyword grant's filter" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: Thran Power Suit writes it twice, once per half of its pump.
     suit <- S.printingOf s registry "Thran Power Suit"
     Spec.assertEqWith s "Thran Power Suit's two atoms are both in Counts" (evaluatedCounts (CardSpec.survey (S.combinedFace suit))) (2, 2)

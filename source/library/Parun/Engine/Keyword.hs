@@ -4428,8 +4428,9 @@ mintedAttachRestrictionsOf = Foldable.concatMap mintedAttachRestrictionsFor . Ma
 -- `shared` answers a Filter.Shares anchor with the values it reads in the
 -- granter's frame (withShared): "each color among permanents you control"
 -- (Empty-Shrine Kannushi), "each mana value among artifacts you control"
--- (Rebbec), "each of its colors" (Earnest Fellowship), and CR 607.2a's "each of
--- the exiled card's card types" (Mirror Golem).
+-- (Rebbec), "each of its colors" (Earnest Fellowship; CR 702.11d's hexproof,
+-- Tam, Mindful First-Year), and CR 607.2a's "each of the exiled card's card
+-- types" (Mirror Golem).
 grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
 grantedBy granter chosen colorless subtype cardType number chosenPlayer you already shared keyword =
   let spare filter_ = case filter_ of
@@ -4598,20 +4599,22 @@ boundColorSlot trait anchor = case (trait, anchor) of
   (Trait.Color, Anchor.Bound Nothing slot) -> Just slot
   _ -> Nothing
 
--- CR 702.16a: a bare Filter.Shares protection quality as the Or of the
--- qualities `shared` answers its trait and anchor with, and the empty Or,
--- protection from nothing, where it answers none; left standing where it
--- answers Nothing. Sharing a value with some member of a pool is having one of
--- the pool's values, so an anchor whose pool may hold the candidate itself
--- loses nothing in the bake. A static grant answered none grants nothing
--- instead (qualityAdmitsNothing).
+-- CR 702.11d / 702.16a: a bare Filter.Shares hexproof or protection quality as
+-- the Or of the qualities `shared` answers its trait and anchor with, and the
+-- empty Or, hexproof or protection from nothing, where it answers none; left
+-- standing where it answers Nothing. Sharing a value with some member of a pool
+-- is having one of the pool's values, so an anchor whose pool may hold the
+-- candidate itself loses nothing in the bake. A static grant answered none
+-- grants nothing instead (qualityAdmitsNothing).
 withShared :: (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
-withShared shared keyword = case keyword of
-  Keyword.Protection protection
-    | Filter.Shares trait anchor <- Protection.quality protection,
-      Just qualities <- shared trait anchor ->
-        Keyword.Protection protection {Protection.quality = Filter.Or qualities}
-  _ -> keyword
+withShared shared keyword =
+  let written quality = case quality of
+        Filter.Shares trait anchor | Just qualities <- shared trait anchor -> Filter.Or qualities
+        _ -> quality
+   in case keyword of
+        Keyword.Protection protection -> Keyword.Protection protection {Protection.quality = written (Protection.quality protection)}
+        Keyword.Hexproof quality -> Keyword.Hexproof (fmap written quality)
+        _ -> keyword
 
 -- CR 607.5a: is this a baked keyword whose quality the bake left empty -- a
 -- choice never made (withChoices), or "each of" no values (withShared) -- so
