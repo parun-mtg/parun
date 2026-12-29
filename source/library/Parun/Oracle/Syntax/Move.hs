@@ -120,6 +120,7 @@ move =
           Grammar.embed detaining (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.admitting (\s _ -> Scope.permanent s) (between "exile " Reference.objects (" until " <> Reference.self <> " leaves the battlefield"))),
           returning,
           Reference.noting owned (put Zone.Hand (between "return " (Grammar.choice [one, Reference.jointly, Reference.hosting]) " to its owner's hand")),
+          put Zone.Hand (between "return " (Grammar.embed (\r -> ObjectRef.AllOf (r :| [ObjectRef.InSlot Target.selfSlot])) (\r -> case r of ObjectRef.AllOf (a :| _) -> Just a; _ -> Nothing) (Grammar.after (Grammar.choice [one, Reference.hosting]) (" and " <> Reference.self))) " to their owners' hands"),
           -- A spell returns itself from the stack.
           put Zone.Hand (between "return " (Grammar.admitting (\s _ -> not (Scope.permanent s)) (Grammar.exactly Reference.self (ObjectRef.EachSpell Filter.IsSource))) " to its owner's hand"),
           Reference.forgetting (put Zone.Exile (Grammar.before "exile " picks)),
@@ -149,6 +150,7 @@ move =
           -- CR 401.4.
           to Zone.Library Nothing (LibraryPlacement.EndChosenBy (Just Reference.you)) (between "put " one " on your choice of the top or bottom of its owner's library"),
           sacrifice Sacrificer.EffectController (Grammar.before "sacrifice " (Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, those]))),
+          sacrifice Sacrificer.PermanentController (Grammar.after (Reference.possessed Reference.hosting) " controller sacrifices it"),
           sacrifice Sacrificer.PermanentController (Reference.inSlot (Grammar.choice [Grammar.after (Reference.pronoun "its") " controller sacrifices it", Grammar.after (Reference.possessed Reference.that) " controller sacrifices it"]))
         ]
 

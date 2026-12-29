@@ -94,7 +94,7 @@ type Restricted = RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef
 
 -- | The objects a restriction is on, by name, one and several.
 one, many :: Grammar Restricted
-one = named (Grammar.choice [Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular]), Reference.jointly])
+one = named (Grammar.choice [Reference.inSlot (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular]), Reference.jointly, Reference.hosting])
 many = named (Grammar.choice [Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, Reference.pronouns "they", Reference.pronouns "those creatures"]), Reference.gathered ["they", "those creatures"]])
 
 named :: Grammar ObjectRef.ObjectRef -> Grammar Restricted

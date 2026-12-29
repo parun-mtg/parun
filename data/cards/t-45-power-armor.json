@@ -106,9 +106,9 @@
                       {
                         "type": "Untap",
                         "value": {
-                          "type": "HostOfBound",
+                          "type": "EachMatching",
                           "value": {
-                            "slot": "self"
+                            "type": "IsHostOfSource"
                           }
                         }
                       },
@@ -140,9 +140,9 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "HostOfBound",
+                            "type": "EachMatching",
                             "value": {
-                              "slot": "self"
+                              "type": "IsHostOfSource"
                             }
                           }
                         }

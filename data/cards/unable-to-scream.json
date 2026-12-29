@@ -24,7 +24,25 @@
             "type": "TurnFaceUp"
           },
           "affected": {
-            "type": "Attached"
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                },
+                {
+                  "type": "IsFaceDown"
+                }
+              ]
+            }
           }
         }
       ],

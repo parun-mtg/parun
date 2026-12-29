@@ -5544,8 +5544,9 @@ blockPermissionFilters permission =
 --     resolution: a static ability's CR 604.2 clause
 --     (Parun.Engine.Projection.conditionHolds), a triggered ability's CR 603.4
 --     clause (Parun.Engine.Event.Trigger.interveningHolds and
---     Parun.Engine.Stack's CR 608.2a re-check), and a printed PLAYER ability's
---     own clause.
+--     Parun.Engine.Stack's CR 608.2a re-check), a printed PLAYER ability's own
+--     clause, and an activated ability's CR 602.5 one
+--     (Parun.Engine.ActivationRestriction.onlyIfHolds).
 --
 --     Apart from SourceHostFramed over ONE atom, CR 201.4's
 --     Filter.HasChosenName, whose lint admits only where a card asks;
@@ -6882,8 +6883,9 @@ activatedAbilityFilters ability =
     -- CR 702.178a's "as long as" gate, the triggeredAbilityFilters treatment of
     -- CR 603.4's intervening "if" one field over.
     <> frame Unframed (Foldable.concatMap conditionFilters (Maybe.maybeToList (ActivatedAbility.condition ability)))
-    -- CR 602.5's rider. Unframed because Parun.Engine.ActivationRestriction's
-    -- OnlyIf arm reads no announcement: slotAmount is Nothing there and
+    -- CR 602.5's rider. Parun.Engine.ActivationRestriction's OnlyIf arm asks it
+    -- through Projection.sourceContext, which fills the source's host
+    -- (Earthlore), and reads no announcement: slotAmount is Nothing there and
     -- sourceMeasures, slotObjects, slotNames and slotControllers are empty. The tag is
     -- what FENCES the atoms that would read those rather than leaving them
     -- silent -- CR 709.4a's Shares Name Bound and CR 110.2's
@@ -6893,7 +6895,7 @@ activatedAbilityFilters ability =
     -- Parun.FilterPositionLintSpec's CR 702.134a / CR 702.149a case, which
     -- refuses them in every card-authored position but a pairwise combat
     -- restriction and a wish's filter rather than in the ones a tag names.
-    <> frame Unframed (Foldable.concatMap conditionFilters (Foldable.concatMap restrictionConditions (ActivatedAbility.restrictions ability)))
+    <> frame StandingHostFramed (Foldable.concatMap conditionFilters (Foldable.concatMap restrictionConditions (ActivatedAbility.restrictions ability)))
     <> modalFilters (ActivatedAbility.modal ability)
 
 -- EVERY Filter position reachable from a card, each paired with whether an attach

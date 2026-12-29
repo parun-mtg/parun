@@ -19,6 +19,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 
 type Conjunct = Filter.Filter Keyword.Keyword
 
@@ -50,6 +51,7 @@ clause number =
       aimed =
         [ ("attacking you", player PlayerRelation.You),
           ("attacking you or a planeswalker you control", Filter.Or [player PlayerRelation.You, Filter.IsAttackingPlaneswalker PlayerRelation.You]),
+          ("attacking enchanted player", Filter.IsAttackingPlayer (ControllerRelation.NamedBySource SourcePlayer.Enchanted)),
           ("attacking your opponents", player PlayerRelation.Opponent),
           ("attacking your opponents and/or planeswalkers they control", Filter.Or [player PlayerRelation.Opponent, Filter.IsAttackingPlaneswalker PlayerRelation.Opponent])
         ]

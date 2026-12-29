@@ -30,7 +30,22 @@
       "staticAbilities": [
         {
           "affected": {
-            "type": "Attached"
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Artifact"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                }
+              ]
+            }
           },
           "modifications": [
             {
@@ -79,8 +94,8 @@
                                 "mana": null
                               },
                               "payer": {
-                                "type": "Relative",
-                                "value": "You"
+                                "type": "InSlot",
+                                "value": "you"
                               }
                             }
                           }

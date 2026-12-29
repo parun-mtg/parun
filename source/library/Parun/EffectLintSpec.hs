@@ -5952,11 +5952,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     aegis <- S.printingOf s registry "Assimilation Aegis"
     earthbind <- S.printingOf s registry "Earthbind"
     Spec.assertEqWith s "a duration and a given static ability are accepted" (count aegis, count earthbind) (0, 0)
-    -- The rejected side is the list above, whose reads are target slots, an
-    -- intervening "if" and an effect's subject.
+    -- The rejected side is the list above, whose reads are target slots and an
+    -- effect's subject, and an intervening "if" planted in Arachnus Web's place.
     secret <- S.printingOf s registry "Secret Invasion"
     web <- S.printingOf s registry "Arachnus Web"
-    Spec.assertEqWith s "a target slot, a subject and an intervening if are rejected" (count secret, count web) (2, 1)
+    let hosting = FilterPositionLintSpec.atomJson Filter.Type.IsHostOfSource
+        attached = FilterPositionLintSpec.atomJson (Filter.Type.HasAttached Filter.Type.IsSource)
+        planted v = case v of
+          Value.Object o
+            | v == hosting -> attached
+            | otherwise -> Value.Object (Object.MkObject (fmap (\p -> p {Pair.value = planted (Pair.value p)}) (Object.unwrap o)))
+          Value.Array a -> Value.Array (Array.MkArray (fmap planted (Array.unwrap a)))
+          _ -> v
+        misread = Foldable.sum (fmap (standingHostReads . planted . CardSpec.encodeFace) (Card.Type.faces (Printing.card web)))
+    Spec.assertEqWith s "a target slot, a subject and an intervening if are rejected" (count secret, count web, misread) (2, 0, 1)
   -- CR 113.7a / 603.4 / 608.2h, swept over the pool. See standingSourceReads.
   Spec.it s "CR 608.2h no resolving ability reads its own source off the battlefield" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . standingSourceReads . CardSpec.surveyedEncoding) . snd) pool)
@@ -6651,7 +6660,7 @@ standingHostReads =
 standingHostReaders :: [String]
 standingHostReaders =
   -- The effect touches only the Aura.
-  ["Arachnus Web", "Domestication", "Kjeldoran Pride"]
+  ["Kjeldoran Pride"]
     -- The exclusion was settled as the target was chosen.
     <> ["Due Diligence", "Pain for All", "Veteran's Voice"]
     -- The same exclusion, and a copy that ends as the Aura leaves.

@@ -61,6 +61,7 @@ import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -350,7 +351,9 @@ victims cs =
         [t] -> [t, Text.pack "permanent"]
         types -> Text.pack "permanent" : types
    in case Maybe.mapMaybe (\c -> case c of CostComponent.Sacrifice s -> Just s; _ -> Nothing) cs of
-        [s] | Sacrifice.count s == ObjectCount.Exactly (CostAmount.Fixed 1) -> nouns (typed (Sacrifice.whichPermanents s))
+        [s]
+          | Sacrifice.whichPermanents s == Filter.HasAttached Filter.IsSource -> fmap Text.pack ["creature", "permanent"]
+          | Sacrifice.count s == ObjectCount.Exactly (CostAmount.Fixed 1) -> nouns (typed (Sacrifice.whichPermanents s))
         _ -> []
 
 -- | Whether these discard one card, known afterward.
@@ -584,6 +587,10 @@ component =
             Grammar.partial (\(h, kind) -> Just (WhichCounters.OfKind kind, h)) (\(which, h) -> case which of WhichCounters.OfKind kind -> Just (h, kind); _ -> Nothing) (Grammar.both many_ (Grammar.after CounterWord.counterKind " counters"))
           ]
       granted slot = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = Filter.IsBound slot, Sacrifice.differentIn = Set.empty}
+      -- "Enchanted creature".
+      lodging :: Grammar Noun.Conjunct
+      lodging = Grammar.partial (const (Just attached)) (\f -> Monad.guard (f == attached) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) Reference.host
+      attached = Filter.HasAttached Filter.IsSource
       -- Braid of Fire's cumulative upkeep.
       types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
       producing, giving :: Grammar Component
@@ -611,6 +618,8 @@ component =
             Grammar.exactly ("Reveal " <> Reference.self <> " from your hand") CostComponent.RevealThis,
             Grammar.exactly "Discard your hand" everything,
             Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
+            Grammar.embed (sacrifice . (,) (CostAmount.Fixed 1)) (\c -> case c of CostComponent.Sacrifice s -> Just (Sacrifice.whichPermanents s); _ -> Nothing) (Grammar.before "Sacrifice " lodging),
+            Grammar.embed (tapping . (,) (CostAmount.Fixed 1)) (\c -> case c of CostComponent.TapPermanents p -> Just (TapPermanents.whichPermanents p); _ -> Nothing) (Grammar.before "Tap " lodging),
             Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", whichever sacrificeCount Noun.Permanent "", Scope.rarely (Grammar.after one " of their choice")])),
             -- Written only, for a description whose "you control" was printed
             -- (Ruthless Technomancer).

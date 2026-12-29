@@ -1023,8 +1023,9 @@ data Wording = MkWording
 -- abilities, and what the renderer words them as. What the face says
 -- is the object under its own static abilities alone (ObjectView.ownEffects,
 -- `own`), where one applies to it or it is merged: a Sliver's grant to itself
--- is its printed text, as Karlov Watchdog's "during your turn" is, and a
--- mutated permanent's abilities from under it its cards' (CR 702.140e).
+-- is its printed text, as Gobhobbler Rats' "as long as you have no cards in
+-- hand" is, and a mutated permanent's abilities from under it its cards' (CR
+-- 702.140e).
 wording :: Maybe ProjectedCharacteristics.ProjectedCharacteristics -> ProjectedCharacteristics.ProjectedCharacteristics -> Face.Face Card.Card -> Wording
 wording own c face =
   let present = current c face

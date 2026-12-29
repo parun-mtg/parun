@@ -197,6 +197,7 @@ returned =
    in Reference.noting owned . Reference.forgetting $
         Grammar.choice
           [ intoOwners (Grammar.before "shuffle " (Grammar.after (Grammar.choice [Reference.preferring fallen object, Reference.inSlot (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular)]) " into its owner's library")),
+            hostInto (Grammar.before "shuffle " (Grammar.after Reference.hosting " into its owner's library")),
             beneath (Grammar.both (Grammar.before "put " (Grammar.after object " into its owner's library ")) nth)
           ]
 
@@ -236,6 +237,14 @@ intoOwners :: Grammar ObjectRef.ObjectRef -> Grammar Effect
 intoOwners =
   Grammar.embed
     (\ref -> Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Nothing, ShuffleIntoLibrary.ref = ref, ShuffleIntoLibrary.slot = Nothing})
+    (\e -> case e of Effect.ShuffleIntoLibrary s -> Just (ShuffleIntoLibrary.ref s); _ -> Nothing)
+
+-- | 'intoOwners', of what the source is attached to, whose owner shuffles even if
+-- it is gone (CR 701.24d).
+hostInto :: Grammar ObjectRef.ObjectRef -> Grammar Effect
+hostInto =
+  Grammar.embed
+    (\ref -> Effect.ShuffleIntoLibrary ShuffleIntoLibrary.MkShuffleIntoLibrary {ShuffleIntoLibrary.library = Just (PlayerRef.HolderOfBound Holder.Owner Hop.Host Target.selfSlot), ShuffleIntoLibrary.ref = ref, ShuffleIntoLibrary.slot = Nothing})
     (\e -> case e of Effect.ShuffleIntoLibrary s -> Just (ShuffleIntoLibrary.ref s); _ -> Nothing)
 
 beneath :: Grammar (ObjectRef.ObjectRef, Integer) -> Grammar Effect

@@ -27,80 +27,35 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "Blocks",
-            "value": {
-              "count": {
-                "type": "EachCreature",
+            "type": "AnyOf",
+            "value": [
+              {
+                "type": "Blocks",
                 "value": {
-                  "type": "HasCardType",
-                  "value": "Creature"
+                  "count": {
+                    "type": "EachCreature",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  },
+                  "role": "Blocker"
                 }
               },
-              "role": "Blocker"
-            }
-          },
-          "modal": {
-            "modes": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "DealDamage",
-                        "value": {
-                          "parts": [
-                            {
-                              "quantity": {
-                                "type": "Literal",
-                                "value": 3
-                              },
-                              "ref": {
-                                "type": "InSlot",
-                                "value": "thatAttacker"
-                              }
-                            },
-                            {
-                              "quantity": {
-                                "type": "Literal",
-                                "value": 3
-                              },
-                              "ref": {
-                                "type": "Players",
-                                "value": {
-                                  "players": {
-                                    "type": "HolderOfBound",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "hop": "Itself",
-                                      "slot": "thatAttacker"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                ]
+                "type": "Blocks",
+                "value": {
+                  "count": {
+                    "type": "EachCreature",
+                    "value": {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  },
+                  "role": "Attacker"
+                }
               }
             ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Blocks",
-            "value": {
-              "count": {
-                "type": "EachCreature",
-                "value": {
-                  "type": "HasCardType",
-                  "value": "Creature"
-                }
-              },
-              "role": "Attacker"
-            }
           },
           "modal": {
             "modes": [
@@ -118,8 +73,17 @@
                                 "value": 3
                               },
                               "ref": {
-                                "type": "InSlot",
-                                "value": "thatBlocker"
+                                "type": "AllOf",
+                                "value": [
+                                  {
+                                    "type": "InSlot",
+                                    "value": "thatAttacker"
+                                  },
+                                  {
+                                    "type": "InSlot",
+                                    "value": "thatBlocker"
+                                  }
+                                ]
                               }
                             },
                             {
@@ -131,11 +95,14 @@
                                 "type": "Players",
                                 "value": {
                                   "players": {
-                                    "type": "HolderOfBound",
+                                    "type": "HoldersOfBound",
                                     "value": {
                                       "holder": "Controller",
                                       "hop": "Itself",
-                                      "slot": "thatBlocker"
+                                      "slots": [
+                                        "thatAttacker",
+                                        "thatBlocker"
+                                      ]
                                     }
                                   }
                                 }

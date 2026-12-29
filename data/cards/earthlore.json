@@ -13,25 +13,10 @@
                     "value": 1
                   },
                   "whichPermanents": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "HasCardType",
-                        "value": "Land"
-                      },
-                      {
-                        "type": "HasAttached",
-                        "value": {
-                          "type": "IsSource"
-                        }
-                      },
-                      {
-                        "type": "Not",
-                        "value": {
-                          "type": "IsTapped"
-                        }
-                      }
-                    ]
+                    "type": "HasAttached",
+                    "value": {
+                      "type": "IsSource"
+                    }
                   }
                 }
               }
@@ -102,19 +87,7 @@
                         "type": "And",
                         "value": [
                           {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Land"
-                              },
-                              {
-                                "type": "HasAttached",
-                                "value": {
-                                  "type": "IsSource"
-                                }
-                              }
-                            ]
+                            "type": "IsHostOfSource"
                           },
                           {
                             "type": "Not",

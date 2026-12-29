@@ -41,6 +41,7 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Crown as Crown
+import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -130,6 +131,8 @@ phrase kind number =
          in orders as ns qs
               <> (Monad.guard (not (Foldable.null choices)) *> orders as plainly (choices <> qs))
               <> (Monad.guard rare *> following >>= \f -> orders (List.delete f following <> leading) ns (f : qs))
+              -- "Creatures you control that are enchanted".
+              <> (Monad.guard (rare && Foldable.elem enchanted as) *> orders (List.delete enchanted as) ns (enchanted : qs))
       -- Whatever order the text has, so that the same words come of either.
       whole ((as, ns), qs) =
         let moved = if Foldable.any Oracle.Filter.isDisjunction ns then [] else filter (Maybe.isJust . rank) qs
@@ -172,7 +175,12 @@ union kind number =
       described f = kind == Permanent && Foldable.any (Maybe.isJust . rank) (conjuncts f)
       -- An adjective before the first alone may be meant of them all, but not
       -- where each has its own "card".
-      sound fs = Foldable.length fs > 1 && not (trailing fs) && Foldable.any ((> 1) . Foldable.length . conjuncts) fs && (Foldable.all described fs || not (Foldable.any described (take 1 fs)))
+      sound fs = Foldable.length fs > 1 && not (trailing fs) && Foldable.any ((> 1) . Foldable.length . conjuncts) fs && (Foldable.all described fs || not (Foldable.any described (take 1 fs)) || repeated fs)
+      -- "Enchanted creature or enchantment creature", which would otherwise be a
+      -- creature twice over.
+      repeated fs = case fs of
+        [a, b] -> Foldable.elem enchanted (conjuncts a) && Foldable.length (conjuncts b) == 2 && Foldable.all (\f -> Foldable.elem f (conjuncts b)) (List.delete enchanted (conjuncts a))
+        _ -> False
       -- "Elf or Soldier creature" is a creature either way.
       trailing fs = case List.unsnoc fs of
         Just (front, Filter.And _) -> kind == Permanent && Foldable.all (\f -> case f of Filter.HasSubtype _ -> True; _ -> False) front
@@ -259,6 +267,8 @@ adjectiveWords =
         (Text.pack "tapped", Filter.IsTapped),
         -- CR 701.15b.
         (Text.pack "goaded", Filter.IsGoaded),
+        -- CR 701.60a.
+        (Text.pack "suspected", Filter.HasDesignation Designation.Suspected),
         -- CR 700.6.
         (Text.pack "historic", Oracle.Filter.historicFilter),
         -- CR 708.2.
@@ -271,10 +281,14 @@ adjectiveWords =
         -- CR 105.2.
         <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
-        -- CR 301.5a, CR 700.9.
-        <> [(Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)), (Text.pack "modified", Oracle.Filter.modifiedFilter), (Text.pack "transformed", Filter.Transformed)]
+        -- CR 301.5a, CR 303.4b, CR 700.9.
+        <> [(Text.pack "enchanted", enchanted), (Text.pack "equipped", Filter.HasAttached (Filter.HasSubtype Subtype.Equipment)), (Text.pack "modified", Oracle.Filter.modifiedFilter), (Text.pack "transformed", Filter.Transformed)]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) [minBound .. maxBound]
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
+
+-- | Whether an Aura is attached (CR 303.4b).
+enchanted :: Conjunct
+enchanted = Filter.HasAttached (Filter.HasSubtype Subtype.Aura)
 
 -- | So many colors (CR 105.2).
 colorCount :: Comparison.Comparison -> Integer -> Conjunct
@@ -466,7 +480,8 @@ isQualifier f = case f of
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
   -- "Other than ~".
   Filter.Not Filter.IsSource -> True
-  Filter.Not (Filter.HasAttached Filter.IsSource) -> True
+  Filter.HasAttached g | g /= Filter.IsSource -> True
+  Filter.Not (Filter.HasAttached _) -> True
   Filter.Not (Filter.And [Filter.HasSupertype _, Filter.HasCardType _]) -> True
   Filter.Not g | isChosen g -> True
   _ -> isChosen f
@@ -518,12 +533,27 @@ qualifiers kind number =
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") colored,
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") (eitherOf number),
+          Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") worn,
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " that isn't enchanted"; Oracle.Filter.Plural -> " that aren't enchanted") (Filter.Not enchanted),
           -- CR 105.2.
           Grammar.exactly (case number of Oracle.Filter.Singular -> " that's one or more colors"; Oracle.Filter.Plural -> " that are one or more colors") (colorCount Comparison.AtLeast 1),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's exactly "; Oracle.Filter.Plural -> " that are exactly ") (Grammar.partial (Just . colorCount Comparison.Exactly) (\f -> case f of Filter.Measures (Measures.MkMeasures Measure.ColorCount Comparison.Exactly (Operand.Literal n)) | n > 1 -> Just n; _ -> Nothing) (Grammar.after Number.several " colors")),
           -- A spell's place among the turn's casts.
           Grammar.before " that's the " (Grammar.after (Grammar.embed (Filter.Measures . Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly . Operand.Literal) (\f -> case f of Filter.Measures (Measures.MkMeasures _ _ (Operand.Literal n)) -> Just n; _ -> Nothing) (Grammar.spelled (Foldable.concatMap (\n -> fmap (\w -> (w, n)) (Prose.ordinal n)) [1 .. 10]))) " spell cast this turn")
         ]
+      -- What is attached to it.
+      worn =
+        let aura = Filter.HasSubtype Subtype.Aura
+            yours = Filter.HasAttached (Filter.And [aura, holder PlayerRelation.You])
+            (first, second) = case number of
+              Oracle.Filter.Singular -> ("enchanted by an Aura you control", "enchanted by Auras you control")
+              Oracle.Filter.Plural -> ("enchanted by Auras you control", "enchanted by an Aura you control")
+         in Grammar.choice
+              [ Scope.rarely (Grammar.exactly "enchanted" enchanted),
+                Grammar.exactly "enchanted or equipped" (Filter.HasAttached (Filter.Or [aura, Filter.HasSubtype Subtype.Equipment])),
+                Grammar.exactly first yours,
+                Scope.rarely (Grammar.exactly second yours)
+              ]
       -- What it is none of: "a creature other than ~". "Another creature" says the
       -- same, and of a card "a nonbasic" is no land's alone.
       others, other :: Grammar.Grammar Scope.Scope Conjunct
