@@ -114,7 +114,6 @@ spec s = Spec.describe s "Parun.Web.Navigate" $ do
       Foldable.for_
         [ (Home.MkNewGame (Just deck), Navigate.MkToLobby (Just deck)),
           (Home.MkBuildDeck, Navigate.MkToBuilder Nothing Navigate.MkToHome),
-          (Home.MkEditDeck deck, Navigate.MkToBuilder (Just deck) Navigate.MkToHome),
           (Home.MkBrowseDecks Nothing, Navigate.MkToDecks Nothing),
           (Home.MkBrowseCards, Navigate.MkToCards Nothing),
           (Home.MkReplays, Navigate.MkToReplays Nothing),

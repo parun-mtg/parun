@@ -489,13 +489,11 @@ main.message {
 
 .tagline,
 .splash .phase,
-.splash .hint,
 .matchup-line {
   color: var(--muted);
 }
 
-.splash .phase,
-.splash .hint {
+.splash .phase {
   font-size: 13px;
 }
 
@@ -550,66 +548,69 @@ main.message {
   border-radius: 24px;
 }
 
-/* The steps of loading: a filled dot with a tick once done, a ringed one
-   and a bold name while under way, a grey one while waiting. */
-.steps {
-  list-style: none;
-  margin: 0;
-  padding: 8px 24px;
-  width: min(340px, 100%);
-  text-align: left;
+/* How far loading has come: what is loading over a bar. */
+.load-progress {
+  width: min(280px, 100%);
+  display: grid;
+  gap: 8px;
 }
 
-.steps li {
+progress {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+progress::-webkit-progress-value {
+  background: var(--act);
+}
+
+progress::-moz-progress-bar {
+  background: var(--act);
+}
+
+/* A part folded away (Parun.Web.Element.fold): its summary a row to tap, its
+   mark turned while open. */
+.fold {
+  display: grid;
+  gap: 8px;
+}
+
+.fold > summary {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 0;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
 }
 
-.steps .dot {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid var(--control);
-  display: grid;
-  place-items: center;
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::before {
+  content: "";
   flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
 }
 
-.steps .now .dot {
-  border-color: var(--act);
-}
-
-.steps .done .dot {
-  background: var(--act);
-  border-color: var(--act);
-}
-
-.steps .done .dot::after {
-  content: "\2713";
-  color: var(--on-act);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.steps .label {
-  flex-grow: 1;
-}
-
-.steps .now .label {
-  font-weight: 700;
-}
-
-.steps .waiting .label,
-.steps .state {
-  color: var(--muted);
-}
-
-.steps .state {
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+.fold[open] > summary::before {
+  transform: rotate(45deg);
 }
 
 .icon {
@@ -821,10 +822,14 @@ body.busy .turn-bar .settings-button > svg {
   border-bottom: 1px solid var(--line);
 }
 
-.topbar .brand {
+#app .topbar button.brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
 }
 
 .topbar .logo {
@@ -880,14 +885,21 @@ body.busy .turn-bar .settings-button > svg {
   height: 22px;
 }
 
-/* On a narrow screen the sections take a row of their own, under the name
-   and the settings. */
+/* On a narrow screen the logo stands for the name, so the bar is one row. */
 @media (max-width: 560px) {
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .topbar .wordmark {
+    display: none;
+  }
+
   .sections {
-    order: 1;
-    flex-basis: 100%;
     flex-wrap: nowrap;
     gap: 2px;
+    min-width: 0;
   }
 
   #app .sections button.section {
@@ -900,7 +912,7 @@ body.busy .turn-bar .settings-button > svg {
 /* ---------- Home ---------- */
 
 main.home {
-  max-width: 1200px;
+  max-width: 980px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -964,66 +976,36 @@ main.home .in-progress {
   min-width: 150px;
 }
 
-/* The ways on: tiles, the lead one in the act's tint. */
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
-}
-
-#app button.tile {
-  appearance: none;
+/* What Parun is, where no game is in progress, and the ways to start. */
+main.home .welcome {
+  padding: 28px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 8px;
-  min-height: 132px;
-  padding: 24px;
-  border: 1px solid var(--control);
-  border-radius: 16px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.08s ease;
 }
 
-#app button.tile:active {
-  transform: scale(0.98);
-}
-
-#app button.tile.lead {
-  background: var(--act-soft);
-  border-color: var(--act-line);
-}
-
-@media (max-width: 560px) {
-  #app button.tile {
-    min-height: 0;
-    padding: 16px;
-  }
-}
-
-#app button.tile strong {
-  font-size: 17px;
+.welcome h1 {
+  font-size: 30px;
   font-weight: 700;
+  line-height: 1.15;
 }
 
-@media (hover: hover) {
-  #app button.tile:hover {
-    border-color: var(--act);
-  }
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.welcome .start-actions {
+  margin-top: 12px;
+}
+
+#app .start-actions button.new-game {
+  min-width: 150px;
 }
 
 main.home .your-decks {
   padding: 20px 24px;
-}
-
-.your-decks h2 {
-  font-size: 17px;
-  font-weight: 700;
-  margin-bottom: 8px;
 }
 
 .deck-rows {
@@ -1040,9 +1022,18 @@ main.home .your-decks {
   border-top: 1px solid var(--line);
 }
 
-.deck-row-name {
-  flex-grow: 1;
+#app .deck-row-name {
+  flex: 1 1 0;
+  padding-inline: 0;
+  min-width: 0;
   font-weight: 600;
+  text-align: left;
+}
+
+@media (max-width: 359px) {
+  .deck-rows .muted {
+    display: none;
+  }
 }
 
 /* The games finished here (Parun.Web.History): on the home screen the
@@ -1144,6 +1135,12 @@ main.home .recent-games,
 .game-row-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.row-more .choices {
+  display: flex;
   gap: 8px;
 }
 
@@ -1251,6 +1248,19 @@ main.lobby.new-game {
     align-self: start;
     height: calc(100dvh - var(--bar-height));
     overflow-y: auto;
+  }
+
+  /* Start keeps to the column's foot however many seats scroll above it. */
+  .new-game .seats:has(> .lobby-start) {
+    padding-bottom: 0;
+  }
+
+  .new-game .lobby-start {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-bottom: 16px;
+    background: var(--surface);
   }
 }
 
@@ -1439,13 +1449,27 @@ main.lobby.new-game {
   font-size: 13px;
 }
 
-/* A seat to add, by who fills it, and the spectators: a label above the
-   choices, each spectator's card between. */
-.seat-tools,
+/* A seat's name, or how its bot plays, folded on its card. */
+.seat-more {
+  margin: -8px 16px 8px;
+  font-size: 13px;
+}
+
+.seat-more .bot-settings,
+.seat-more .seat-name-field {
+  margin: 0;
+}
+
+/* The spectators: a label above the choices, each spectator's card between. */
 .lobby-spectators,
 .spectator-list {
   display: grid;
   gap: 6px;
+}
+
+/* Its summary says the same. */
+.fold > .lobby-spectators > .eyebrow {
+  display: none;
 }
 
 .seat-choices {
@@ -2051,8 +2075,9 @@ table.standings {
     flex-basis: 100%;
   }
 
-  .browser-head button {
+  #app .browser-head button {
     flex: 1;
+    text-align: center;
   }
 }
 
@@ -2090,7 +2115,7 @@ table.standings {
 }
 
 .deck-tools input {
-  flex: 1 1 240px;
+  flex: 1 1 160px;
   width: auto;
   min-width: 0;
 }
@@ -2098,6 +2123,29 @@ table.standings {
 .deck-tools .random,
 .deck-tools .open-import {
   flex: none;
+}
+
+.deck-tools .filters-toggle {
+  flex: none;
+}
+
+/* The filters, folded away until opened, a row under the search box. */
+.deck-filters {
+  flex-basis: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.deck-filters:not(.open) {
+  display: none;
+}
+
+.deck-filters select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* The colour toggles: pressed ones take a heavier, text-coloured edge. */
@@ -2218,6 +2266,10 @@ table.standings {
 .pips {
   flex: none;
   font-size: 0.9rem;
+}
+
+.pips:empty {
+  display: none;
 }
 
 .deck-format,
@@ -2438,6 +2490,10 @@ table.standings {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+}
+
+.fold.import > * + * {
+  margin-top: 0.6em;
 }
 
 .import h2,
@@ -6740,8 +6796,12 @@ main.sideboarding {
   flex: none;
 }
 
+.cards-screen .filters:not(.open) {
+  display: none;
+}
+
 @media (max-width: 899px) {
-  .card-search .filters:not(.open),
+  .builder-body .filters:not(.open),
   .builder-body.deck-shown .card-search,
   .builder-body:not(.deck-shown) .builder-deck {
     display: none;
@@ -6750,7 +6810,7 @@ main.sideboarding {
 
 @media (min-width: 900px) {
   .deck-summary,
-  #app .search-row button.filters-toggle {
+  #app .builder-body button.filters-toggle {
     display: none;
   }
 }
@@ -6802,7 +6862,7 @@ main.sideboarding {
 
 #app .filters button.toggle.on,
 #app .targets button.toggle.on,
-#app .search-row button.filters-toggle.on {
+#app button.filters-toggle.on {
   background: var(--act-soft);
   border-color: var(--act-line);
   box-shadow: inset 0 0 0 1px var(--act-line);
@@ -7195,21 +7255,13 @@ main.cards-screen {
   padding: 24px max(16px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
-.cards-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.cards-head h1 {
-  flex-grow: 1;
+.cards-screen h1 {
   font-size: 30px;
   font-weight: 700;
   line-height: 1.15;
 }
 
-.cards-head select {
+.cards-screen .filters select {
   max-width: 100%;
 }
 

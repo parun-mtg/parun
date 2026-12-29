@@ -1,8 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- | The top bar of every screen but the game's (#9421): the logo and the
--- name, the client's sections, and the settings, which the game's turn bar
--- carries instead.
+-- name, which lead home, the client's other sections, and the settings, which
+-- the game's turn bar carries instead.
 module Parun.Web.Bar where
 
 import qualified Control.Monad as Monad
@@ -34,27 +34,26 @@ title section = case section of
   MkReplays -> "Replays"
 
 -- | The bar, the section shown marked as the current page; a tap on a
--- section sends it.
+-- section sends it, and one on the logo or the name, home.
 view :: Maybe Section -> Html.Html Section
 view current =
-  let link section =
+  let link classes section attrs =
         Element.el
           "button"
-          ["section"]
-          ([Element.attr "type" (Text.pack "button"), Element.on "click" section] <> (Monad.guard (current == Just section) *> [Element.attr "aria-current" (Text.pack "page")]))
-          [Element.string (title section)]
+          classes
+          ([Element.attr "type" (Text.pack "button"), Element.on "click" section] <> attrs <> (Monad.guard (current == Just section) *> [Element.attr "aria-current" (Text.pack "page")]))
    in Element.el
         "header"
         ["topbar"]
         []
-        [ Element.el
-            "div"
+        [ link
             ["brand"]
-            []
+            MkHome
+            [Element.attr "aria-label" (Text.pack ("Parun: " <> title MkHome))]
             [ Element.el "img" ["logo"] [Element.attr "src" (Text.pack "./icon.svg"), Element.attr "alt" Text.empty, Element.attr "width" (Text.pack "34"), Element.attr "height" (Text.pack "34")] [],
               Element.el "span" ["wordmark"] [] [Element.string "Parun"]
             ],
-          Element.el "nav" ["sections"] [Element.attr "aria-label" (Text.pack "Sections")] (fmap link [minBound .. maxBound]),
+          Element.el "nav" ["sections"] [Element.attr "aria-label" (Text.pack "Sections")] (fmap (\section -> link ["section"] section [] [Element.string (title section)]) (filter (/= MkHome) [minBound .. maxBound])),
           settingsButton Icon.MkGear "Settings" Nothing Nothing Nothing
         ]
 

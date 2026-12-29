@@ -2,16 +2,17 @@
 
 -- | The web client's first screen: what to do, drawn before any data has
 -- loaded (#9075). A game left for here comes first, to resume; then the
--- way to start a game, to build a deck and to watch a replay; then the games
--- finished lately and the decks saved in this browser; then the legal
--- notice.
+-- way to start a game or build a deck; then the decks saved in this browser
+-- and the games finished lately; then the legal notice.
 module Parun.Web.Home where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Ord as Ord
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -70,8 +71,6 @@ data Choice
     MkNewGame (Maybe Text.Text)
   | -- | The deck builder, on a new deck.
     MkBuildDeck
-  | -- | The deck builder, on this saved deck.
-    MkEditDeck Text.Text
   | -- | The Decks screen, with this deck selected if any.
     MkBrowseDecks (Maybe Text.Text)
   | -- | The Cards screen.
@@ -135,38 +134,49 @@ update event home = case event of
   MkResume -> MkBack
   MkCancel -> MkStay home
 
+-- | The game in progress, to resume, else what Parun is; the ways to start
+-- one; then the decks saved here and the games finished lately.
 view :: Home -> Html.Html Event
 view home =
-  let tile classes choice title said =
-        Element.button
-          ("tile" : classes)
-          (MkChoose choice)
-          [Element.el "strong" [] [] [Element.string title], Element.el "span" ["muted"] [] [Element.string said]]
-   in Element.el "main" ["home"] [] $
-        fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (problem home))
-          <> foldMap (pure . pausedView) (paused home)
-          <> [ Element.el
-                 "nav"
-                 ["tiles"]
-                 [Element.attr "aria-label" (Text.pack "What to do")]
-                 [ tile
-                     (Monad.guard (Maybe.isNothing (paused home)) *> ["lead"])
-                     (MkNewGame Nothing)
-                     "New game"
-                     "Pick your deck, then add a seat for each bot or player, or play alone.",
-                   tile [] MkBuildDeck "Build a deck" "Start from a blank list, then save it to play.",
-                   tile [] MkReplays "Replays" "Watch your games again, solve a puzzle, or see the scenarios the rules are tested on."
-                 ]
-             ]
-          <> ( do
-                 Monad.guard (not (Foldable.null (finished home)))
-                 [recentView (take recentCount (finished home))]
-             )
-          <> ( do
-                 Monad.guard (not (Foldable.null (saved home)))
-                 [decksView (saved home)]
-             )
-          <> [legal]
+  Element.el "main" ["home"] [] $
+    fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (problem home))
+      <> [maybe welcome pausedView (paused home)]
+      <> ( do
+             Monad.guard (Maybe.isJust (paused home))
+             [starting []]
+         )
+      <> ( do
+             Monad.guard (not (Foldable.null (saved home)))
+             [decksView (History.lastPlayed (finished home)) (saved home)]
+         )
+      <> ( do
+             Monad.guard (not (Foldable.null (finished home)))
+             [recentView (take listed (finished home))]
+         )
+      <> [legal]
+
+-- | What Parun is, and the ways to start.
+welcome :: Html.Html Event
+welcome =
+  Element.el
+    "section"
+    ["panel", "welcome"]
+    [Element.attr "aria-label" (Text.pack "Play")]
+    [ Element.el "h1" [] [] [Element.string "Play Magic: The Gathering"],
+      Element.el "p" ["muted"] [] [Element.string "Against a bot, with friends, or on your own."],
+      starting ["primary"]
+    ]
+
+-- | The ways to start: a game, its button with these classes, or a deck.
+starting :: [String] -> Html.Html Event
+starting classes =
+  Element.el
+    "div"
+    ["start-actions"]
+    []
+    [ Element.button ("new-game" : classes) (MkChoose (MkNewGame Nothing)) [Element.string "New game"],
+      Element.button [] (MkChoose MkBuildDeck) [Element.string "Build a deck"]
+    ]
 
 -- | The game in progress: its turn, each seat's life total and deck, and
 -- the way back to it.
@@ -192,9 +202,10 @@ pausedView game =
       Element.button ["primary", "resume"] MkResume [Element.string "Resume"]
     ]
 
--- | How many of the games finished lately the home screen lists.
-recentCount :: Int
-recentCount = 5
+-- | How many of the saved decks, and of the games finished lately, the home
+-- screen lists.
+listed :: Int
+listed = 5
 
 -- | The games finished lately, each to watch again, and the way to every one.
 recentView :: [History.Game] -> Html.Html Event
@@ -207,10 +218,11 @@ recentView games =
       Element.el "ul" ["game-rows"] [] (fmap (\game -> History.row game [Element.button ["quiet"] (MkChoose (MkWatch (Replay.MkPlayed (History.key game)))) [Element.string "Watch"]]) games)
     ]
 
--- | The decks saved in this browser, each opening the Decks screen on it,
--- and each with the way to edit it.
-decksView :: [Deck] -> Html.Html Event
-decksView decks =
+-- | The decks saved in this browser, those `played` most recently first,
+-- each to play, its name opening the Decks screen on it, and the way to every
+-- one.
+decksView :: Map.Map Text.Text Integer -> [Deck] -> Html.Html Event
+decksView played decks =
   let row deck =
         Element.el
           "li"
@@ -219,14 +231,14 @@ decksView decks =
           [ Element.el "span" ["pips"] [] (fmap (Mana.symbol . Text.pack . Card.letterUpper) (Set.toList (colours deck))),
             Element.button ["quiet", "deck-row-name"] (MkChoose (MkBrowseDecks (Just (name deck)))) [Element.text (shownAs deck)],
             Element.el "span" ["muted"] [] [Element.string (maybe "" (\n -> show n <> " cards") (size deck))],
-            Element.button ["quiet"] (MkChoose (MkEditDeck (name deck))) [Element.string "Edit"]
+            Element.el "button" ["quiet"] [Element.attr "type" (Text.pack "button"), Element.attr "aria-label" (Text.pack "Play " <> shownAs deck), Element.on "click" (MkChoose (MkNewGame (Just (name deck))))] [Element.string "Play"]
           ]
    in Element.el
         "section"
         ["panel", "your-decks"]
         []
-        [ Element.el "h2" [] [] [Element.string "Your decks"],
-          Element.el "ul" ["deck-rows"] [] (fmap row decks)
+        [ Element.el "div" ["panel-head"] [] [Element.el "h2" [] [] [Element.string "Your decks"], Element.button ["quiet"] (MkChoose (MkBrowseDecks Nothing)) [Element.string "All decks"]],
+          Element.el "ul" ["deck-rows"] [] (fmap row (take listed (List.sortOn (\deck -> Ord.Down (Map.lookup (name deck) played)) decks)))
         ]
 
 -- | The Fan Content Policy's notice, and where Parun's source is.

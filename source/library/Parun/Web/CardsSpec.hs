@@ -60,6 +60,11 @@ spec s =
             Spec.assertEqWith s "chosen" (has "<option value=\"isd\" selected=\"\">Innistrad</option>" within) True
             Spec.assertEqWith s "every card" (Foldable.length (listed (tap Cards.MkSet within))) (Seq.length pool)
 
+          Spec.it s "counts the set among the filters" $ do
+            let within = Cards.ofSet (Text.pack "isd") (Right [named "Shock"]) screen0
+            Spec.assertEqWith s "none" (tapping "Filters" screen0) (Just Cards.MkToggleFilters)
+            Spec.assertEqWith s "a set" (tapping "Filters \x00b7 1" within) (Just Cards.MkToggleFilters)
+
           Spec.it s "says why a set was not read, the search as it was" $ do
             let refused = Cards.ofSet (Text.pack "zzz") (Left (Text.pack "No such set: zzz")) screen0
             Spec.assertEq s (has "No such set: zzz" refused, listed refused) (True, listed screen0)

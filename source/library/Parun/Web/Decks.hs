@@ -204,9 +204,10 @@ browserView screen =
                (Text.pack "decks", DeckBrowser.resultsView MkBrowse MkSelect ((== selected screen) . Just) none (DeckBrowser.decks browsing) browsing)
              ]
 
--- | The deck selected, detailed (DeckBrowser.detailBody), with its actions:
--- a saved deck's Play, Edit, Rename, Duplicate, Export and Delete, which
--- asks first; a precon's Play, Edit a copy and Export.
+-- | The deck selected, its actions under its name (DeckBrowser.detailHead),
+-- then the rest of it (DeckBrowser.detailBody): a saved deck's Play and Edit,
+-- and folded away Rename, Duplicate, Export and Delete, which asks first; a
+-- precon's Play, Edit a copy and Export.
 detailView :: Decks -> Html.Html Event
 detailView screen =
   let actions name
@@ -250,12 +251,21 @@ detailView screen =
                 "div"
                 ["saved-tools"]
                 []
-                [ Element.button ["play"] (MkPlay name) [Element.string "Play"],
-                  Element.button ["edit"] (MkEdit name) [Element.string "Edit"],
-                  Element.button ["rename-deck"] MkRename [Element.string "Rename"],
-                  Element.button ["duplicate"] (MkDuplicate name) [Element.string "Duplicate"],
-                  Element.button ["export-deck"] (MkBrowse (DeckBrowser.MkExport name)) [Element.string "Export"],
-                  Element.button ["danger", "delete"] (MkAskDelete name) [Element.string "Delete"]
+                [ Element.button ["primary", "play"] (MkPlay name) [Element.string "Play"],
+                  Element.button ["edit"] (MkEdit name) [Element.string "Edit"]
+                ],
+              Element.fold
+                ["more-tools"]
+                "More"
+                [ Element.el
+                    "div"
+                    ["saved-tools"]
+                    []
+                    [ Element.button ["rename-deck"] MkRename [Element.string "Rename"],
+                      Element.button ["duplicate"] (MkDuplicate name) [Element.string "Duplicate"],
+                      Element.button ["export-deck"] (MkBrowse (DeckBrowser.MkExport name)) [Element.string "Export"],
+                      Element.button ["danger", "delete"] (MkAskDelete name) [Element.string "Delete"]
+                    ]
                 ]
             ]
         | otherwise =
@@ -263,7 +273,7 @@ detailView screen =
                 "div"
                 ["saved-tools"]
                 []
-                [ Element.button ["play"] (MkPlay name) [Element.string "Play"],
+                [ Element.button ["primary", "play"] (MkPlay name) [Element.string "Play"],
                   Element.button ["edit"] (MkEdit name) [Element.string "Edit a copy"],
                   Element.button ["export-deck"] (MkBrowse (DeckBrowser.MkExport name)) [Element.string "Export"]
                 ]
@@ -286,6 +296,7 @@ detailView screen =
                   Element.el "button" ["quiet", "close-detail"] [Element.attr "type" (Text.pack "button"), Element.on "click" MkClose, Element.attr "aria-label" (Text.pack "Close the deck")] [Element.string "Close"]
                 ]
             ]
-              <> DeckBrowser.detailBody (browser screen) name
+              <> DeckBrowser.detailHead (browser screen) name
               <> actions name
               <> fmap (fmap MkBrowse) (DeckBrowser.exportedView (browser screen) name)
+              <> DeckBrowser.detailBody (browser screen) name

@@ -60,6 +60,8 @@ data DeckBrowser = MkDeckBrowser
     formatFilter :: Maybe Text.Text,
     -- | How the decks shown are ordered.
     order :: Order,
+    -- | Whether the filters beside the search box, and the order, are shown.
+    filtersOpen :: Bool,
     -- | Each set's name and release, by its code, as data/decks/sets.json
     -- holds them.
     releases :: Map.Map Text.Text Release,
@@ -138,6 +140,8 @@ data Event
     MkFormat
   | -- | Orders the decks as chosen (orderKey).
     MkOrder
+  | -- | Shows or hides the filters.
+    MkToggleFilters
   | -- | Shows these decks.
     MkShelf Shelf
   | -- | Opens the panel a deck list is pasted into.
@@ -175,6 +179,7 @@ new =
       setFilter = Nothing,
       formatFilter = Nothing,
       order = MkByName,
+      filtersOpen = False,
       releases = Map.empty,
       played = Map.empty,
       shelf = MkPrecons,
@@ -201,6 +206,7 @@ update event typed browser = case event of
   MkSet -> browser {setFilter = if Text.null typed then Nothing else Just typed, drawn = page}
   MkFormat -> browser {formatFilter = if Text.null typed then Nothing else Just typed, drawn = page}
   MkOrder -> browser {order = Maybe.fromMaybe MkByName (Foldable.find ((== typed) . orderKey) [minBound .. maxBound]), drawn = page}
+  MkToggleFilters -> browser {filtersOpen = not (filtersOpen browser)}
   MkShelf which -> browser {shelf = which, drawn = page}
   MkOpenImport -> browser {importing = Just (MkImport Text.empty Text.empty [] False)}
   MkCloseImport -> browser {importing = Nothing}
@@ -360,8 +366,8 @@ orderKey which = Text.pack $ case which of
 -- | An order as its menu names it.
 orderTitle :: Order -> String
 orderTitle which = case which of
-  MkByName -> "Name"
-  MkByPlayed -> "Recently played"
+  MkByName -> "name"
+  MkByPlayed -> "last played"
 
 -- | Whether any deck is saved here.
 anySaved :: DeckBrowser -> Bool
@@ -564,9 +570,9 @@ shelvesView browser =
         [Element.attr "role" (Text.pack "tablist"), Element.attr "aria-label" (Text.pack "Which decks")]
         (fmap tab [MkSaved, MkPrecons])
 
--- | The filters every shelf shares: the search box, the colour toggles, the
--- format menu and the order; then, for the precons, the set menu; its events
--- sent as `wrap` makes them, then `extra`.
+-- | The filters every shelf shares: the search box, then `extra`; and, folded
+-- away until opened, the colour toggles, the format menu, for the precons the
+-- set menu, and the order; its events sent as `wrap` makes them.
 filtersView :: (Event -> msg) -> [Html.Html msg] -> DeckBrowser -> Html.Html msg
 filtersView wrap extra browser =
   let toggle c = colourToggle (Set.member c (colourFilter browser)) (MkColour c) c
@@ -581,18 +587,34 @@ filtersView wrap extra browser =
           []
           ([Element.attr "value" value'] <> (Monad.guard (chosen == if Text.null value' then Nothing else Just value') *> [Element.attr "selected" Text.empty]))
           [Element.text label']
+      open = filtersOpen browser
+      bySet = shelf browser == MkPrecons
+      -- How many filters narrow the decks shown, the search's text aside.
+      filtering = Set.size (colourFilter browser) + Foldable.length (formatFilter browser) + (if bySet then Foldable.length (setFilter browser) else 0)
    in Element.el "div" ["deck-tools"] [] $
         fmap
           (fmap wrap)
-          ( [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "deck-search")] [Element.string "Filter decks"],
-              Element.el "input" ["search"] [Element.attr "id" (Text.pack "deck-search"), Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Filter decks"), Element.attr "autocomplete" (Text.pack "off"), Element.on "input" MkSearch] [],
-              Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap toggle [minBound .. maxBound])
-            ]
-              <> menu "deck-format" "Legal in" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : fmap (\f -> (f, formatTitle f)) (formatsOf browser))
-              <> menu "deck-order" "Order" MkOrder (Just (orderKey (order browser))) (fmap (\o -> (orderKey o, Text.pack (orderTitle o))) [minBound .. maxBound])
-              <> (if shelf browser == MkPrecons then menu "deck-set" "Set" MkSet (setFilter browser) ((Text.empty, Text.pack "Any set") : fmap (\code -> (code, setTitle browser code)) (setsOf browser)) else [])
-          )
+          [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "deck-search")] [Element.string "Filter decks"],
+            Element.el "input" ["search"] [Element.attr "id" (Text.pack "deck-search"), Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Filter decks"), Element.attr "autocomplete" (Text.pack "off"), Element.on "input" MkSearch] [],
+            filtersToggle "deck-filters" open filtering MkToggleFilters
+          ]
           <> extra
+          <> [ fmap wrap . Element.el "div" (["deck-filters"] <> (Monad.guard open *> ["open"])) [Element.attr "id" (Text.pack "deck-filters"), Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Filters")] $
+                 [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap toggle [minBound .. maxBound])]
+                   <> menu "deck-format" "Legal in" MkFormat (formatFilter browser) ((Text.empty, Text.pack "Any format") : fmap (\f -> (f, formatTitle f)) (formatsOf browser))
+                   <> (if bySet then menu "deck-set" "Set" MkSet (setFilter browser) ((Text.empty, Text.pack "Any set") : fmap (\code -> (code, setTitle browser code)) (setsOf browser)) else [])
+                   <> menu "deck-order" "Order" MkOrder (Just (orderKey (order browser))) (fmap (\o -> (orderKey o, Text.pack ("By " <> orderTitle o))) [minBound .. maxBound])
+             ]
+
+-- | The button showing or hiding the filters of this id, pressed while
+-- `open`, saying how many narrow what is listed.
+filtersToggle :: String -> Bool -> Int -> msg -> Html.Html msg
+filtersToggle controlled open filtering msg =
+  Element.el
+    "button"
+    (["toggle"] <> (Monad.guard open *> ["on"]) <> ["filters-toggle"])
+    [Element.attr "type" (Text.pack "button"), Element.attr "aria-expanded" (Text.pack (if open then "true" else "false")), Element.attr "aria-controls" (Text.pack controlled), Element.on "click" msg]
+    [Element.string (Element.counting "Filters" filtering)]
 
 -- | Those of the decks `offered` shown, as many as are `drawn` as tiles,
 -- each sending `pick` with its name and marked where `picked`, the way to
@@ -639,10 +661,9 @@ tile pick picked browser name =
             <> fmap (curve ["spark"]) (Maybe.maybeToList (Map.lookup name (curves browser)))
         )
 
--- | A deck's detail: its name, provenance, size, colours and format, then its
--- curve, its kinds of card and its list once read.
-detailBody :: DeckBrowser -> Text.Text -> [Html.Html msg]
-detailBody browser name =
+-- | A deck's name, then its provenance, size, colours and format.
+detailHead :: DeckBrowser -> Text.Text -> [Html.Html msg]
+detailHead browser name =
   let colours = Map.findWithDefault Set.empty name (palette browser)
    in [ Element.el "div" ["detail-name"] [] [pips colours, Element.el "h2" [] [] [Element.text (snd (describe (titles browser) name))]],
         Element.el
@@ -662,46 +683,51 @@ detailBody browser name =
               )
           ]
       ]
-        <> case Map.lookup name (previews browser) of
-          Nothing -> [Element.el "p" ["empty"] [] [Element.string "Reading the list\x2026"]]
-          Just lines' ->
-            [ Element.el "div" ["panel", "detail-curve"] [] [Element.el "span" ["eyebrow"] [] [Element.string "Mana curve"], curve [] (curveOf lines')],
-              Element.el
-                "dl"
-                ["panel", "kinds"]
-                []
-                (fmap (\(title, k) -> Element.el "div" [] [] [Element.el "dt" [] [] [Element.string title], Element.el "dd" ["muted"] [] [Element.string (show (Foldable.sum (fmap copies (filter (\l -> kind l == k) lines'))))]]) kinds),
-              Element.el
-                "details"
-                ["deck-preview"]
-                []
-                [ Element.el
-                    "summary"
-                    []
-                    []
-                    [ Element.string
-                        ( "See all "
-                            <> show
-                              ( Foldable.sum
-                                  (fmap copies (filter inDeck lines'))
-                              )
-                            <> " cards"
-                            <> foldMap
-                              ( \part ->
-                                  ", and the "
-                                    <> Text.unpack (Text.toLower (DeckList.heading part))
-                                    <> "\x2019s "
-                                    <> show
-                                      ( Foldable.sum
-                                          (fmap copies (filter (\l -> kind l == MkBeside part) lines'))
-                                      )
-                              )
-                              (besides lines')
+
+-- | The rest of a deck's detail: its curve, its kinds of card and its list
+-- once read.
+detailBody :: DeckBrowser -> Text.Text -> [Html.Html msg]
+detailBody browser name =
+  case Map.lookup name (previews browser) of
+    Nothing -> [Element.el "p" ["empty"] [] [Element.string "Reading the list\x2026"]]
+    Just lines' ->
+      [ Element.el "div" ["panel", "detail-curve"] [] [Element.el "span" ["eyebrow"] [] [Element.string "Mana curve"], curve [] (curveOf lines')],
+        Element.el
+          "dl"
+          ["panel", "kinds"]
+          []
+          (fmap (\(title, k) -> Element.el "div" [] [] [Element.el "dt" [] [] [Element.string title], Element.el "dd" ["muted"] [] [Element.string (show (Foldable.sum (fmap copies (filter (\l -> kind l == k) lines'))))]]) kinds),
+        Element.el
+          "details"
+          ["deck-preview"]
+          []
+          [ Element.el
+              "summary"
+              []
+              []
+              [ Element.string
+                  ( "See all "
+                      <> show
+                        ( Foldable.sum
+                            (fmap copies (filter inDeck lines'))
                         )
-                    ],
-                  cardList lines'
-                ]
-            ]
+                      <> " cards"
+                      <> foldMap
+                        ( \part ->
+                            ", and the "
+                              <> Text.unpack (Text.toLower (DeckList.heading part))
+                              <> "\x2019s "
+                              <> show
+                                ( Foldable.sum
+                                    (fmap copies (filter (\l -> kind l == MkBeside part) lines'))
+                                )
+                        )
+                        (besides lines')
+                  )
+              ],
+            cardList lines'
+          ]
+      ]
 
 -- | This deck's list to copy, while it is the one exported.
 exportedView :: DeckBrowser -> Text.Text -> [Html.Html Event]

@@ -888,6 +888,11 @@ new =
 holding :: Text.Text -> Lobby
 holding name = browsed (\b -> b {DeckBrowser.shelf = DeckBrowser.shelfOf name}) new {mine = Just name}
 
+-- | The lobby with a bot seated against you, your own deck still the one to
+-- choose.
+againstBot :: Lobby -> Lobby
+againstBot lobby = (update (MkAdd MkBot) Text.empty lobby) {choosing = choosing lobby}
+
 -- | The lobby on its side for events, the deck chosen for one yours unless
 -- one was already.
 forEvents :: Lobby -> Lobby
@@ -2015,17 +2020,18 @@ levelMenu field event label current =
     Element.el "p" ["level-note", "muted"] [] [Element.text (Level.note current)]
   ]
 
--- | The choice to play or watch; the seats: yours, if you play, then each
--- bot's with how it plays, invited player's,
+-- | The seats: yours, if you play, then each bot's, invited player's,
 -- player's here or one you play too, each with its team where the game has
--- teams; the way to unseat each that is
--- 'removable'; a seat to add, by who fills it, while there is room; the
--- game's options; and Start at the foot, saying what it waits on.
+-- teams, and the way to unseat each that is 'removable'; Start at the foot,
+-- saying what it waits on; and between, folded away: a seat to add, by who
+-- fills it, while there is room; the spectators; and the choice to play or
+-- watch, with the game's options. A seat's name and how a bot plays are
+-- folded away on its card.
 seatsView :: Lobby -> Html.Html Event
 seatsView lobby =
   let -- A named seat's initial, else `unnamed`, by its place at the table.
       avatarOf place unnamed = maybe unnamed (Element.text . Name.initial) (Monad.join (Maybe.listToMaybe (drop place (seatNames lobby))))
-      nameField place = seatNameField ("seat-name-" <> show place) (MkName place) (Map.lookup place (naming lobby))
+      nameField place = Element.fold ["seat-more"] (maybe "Choose a name" (const "Change the name") (Map.lookup place (naming lobby))) [seatNameField ("seat-name-" <> show place) (MkName place) (Map.lookup place (naming lobby))]
       -- The seat's team where the game has teams, by its place at the table.
       teamMenu place =
         do
@@ -2078,41 +2084,42 @@ seatsView lobby =
             held = chosen lobby which
             number = Element.string (show (place + 1))
          in case which of
-              MkMine -> seat which (avatarOf place (Element.string "Y")) held (nameField place : teamMenu place) []
+              MkMine -> seat which (avatarOf place (Element.string "Y")) held (teamMenu place <> [nameField place]) []
               MkTheirs i -> case (Map.lookup i (invites lobby), Map.lookup i (locals lobby)) of
                 (Just invite, _) -> inviteView (Name.naming (seatNames lobby)) i place (Text.pack (slotLabel lobby which)) (avatarOf place number) invite (teamMenu place <> remove i)
-                (_, Just sitting) -> seat which (avatarOf place (if sitting == Link.MkYours then Element.string "Y" else number)) held (nameField place : teamMenu place) (remove i)
-                _ -> seat which (avatarOf place (Icon.icon [] Icon.MkBot)) held (BotSettings.botView (show i) (MkDifficulty i) (MkPersona i) (botAt i (bots lobby)) : teamMenu place) (remove i)
+                (_, Just sitting) -> seat which (avatarOf place (if sitting == Link.MkYours then Element.string "Y" else number)) held (teamMenu place <> [nameField place]) (remove i)
+                _ -> seat which (avatarOf place (Icon.icon [] Icon.MkBot)) held (teamMenu place <> [Element.fold ["seat-more"] (BotSettings.summary (botAt i (bots lobby))) [BotSettings.botView (show i) (MkDifficulty i) (MkPersona i) (botAt i (bots lobby))]]) (remove i)
       plays = Maybe.isNothing (watching lobby)
-      alone = plays && seatCount lobby == 1
-   in Element.el "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
-        [ sidesView lobby,
-          Element.el "h1" [] [] [Element.string "New game"],
-          hostView lobby,
-          Element.el "span" ["eyebrow"] [] [Element.string "At the table"]
+      versus which = (Text.pack ("versus-" <> show (placeOf lobby which)), Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"])
+   in -- Keyed, so what is folded open stays so as a seat comes or goes.
+      Element.keyed "section" ["seats"] [Element.attr "aria-label" (Text.pack "Seats")] $
+        [ (Text.pack "sides", sidesView lobby),
+          (Text.pack "title", Element.el "h1" [] [] [Element.string "New game"])
         ]
-          <> List.intersperse (Element.el "span" ["eyebrow", "versus"] [] [Element.string "versus"]) (fmap seated (slots lobby))
+          <> drop 1 (foldMap (\which -> [versus which, (Text.pack ("seat-" <> show (placeOf lobby which)), seated which)]) (slots lobby))
           <> ( do
                  Monad.guard (roomy lobby)
                  List.singleton
-                   ( Element.el
-                       "div"
-                       ["seat-tools"]
-                       [Element.attr "role" (Text.pack "group"), Element.attr "aria-labelledby" (Text.pack "add-seat")]
-                       [ Element.el "span" ["eyebrow"] [Element.attr "id" (Text.pack "add-seat")] [Element.string (if alone then "Add a seat, or play alone" else "Add a seat")],
-                         Element.el
-                           "div"
-                           ["seat-choices"]
-                           []
-                           ( [Element.button ["add-bot"] (MkAdd MkBot) [Element.string "Bot"]]
-                               <> (Monad.guard plays *> [Element.button ["add-here"] (MkAdd (MkHere Link.MkHandedOver)) [Element.string "Player here"]])
-                               <> [Element.button ["add-invite"] (MkAdd MkInvited) [Element.string "Invite a player"]]
-                               <> (Monad.guard plays *> [Element.button ["add-yours"] (MkAdd (MkHere Link.MkYours)) [Element.string "Yourself"]])
-                           )
-                       ]
+                   ( (,) (Text.pack "add") $
+                       Element.fold
+                         ["seat-tools"]
+                         "Add or invite a player"
+                         [ Element.el
+                             "div"
+                             ["seat-choices"]
+                             []
+                             ( [Element.button ["add-bot"] (MkAdd MkBot) [Element.string "Bot"]]
+                                 <> (Monad.guard plays *> [Element.button ["add-here"] (MkAdd (MkHere Link.MkHandedOver)) [Element.string "Player here"]])
+                                 <> [Element.button ["add-invite"] (MkAdd MkInvited) [Element.string "Invite a player"]]
+                                 <> (Monad.guard plays *> [Element.button ["add-yours"] (MkAdd (MkHere Link.MkYours)) [Element.string "Yourself"]])
+                             )
+                         ]
                    )
              )
-          <> [spectatorsView (const Nothing) (labelled lobby), optionsView lobby, startView lobby]
+          <> [ (,) (Text.pack "spectators") $ Element.fold [] (Element.counting "Spectators" (Map.size (spectators lobby))) [spectatorsView (const Nothing) (labelled lobby)],
+               (,) (Text.pack "options") $ Element.fold [] (Element.counting "Game options" (optionsChanged lobby)) [hostView lobby, optionsView lobby],
+               (Text.pack "start", startView lobby)
+             ]
 
 -- | Each spectator's label, in link-number order: their name, else their number
 -- among them, counting from one.
@@ -2156,6 +2163,26 @@ spectatorsView noted invited =
           Element.el "div" ["seat-choices"] [] [Element.button ["add-spectator"] MkAddSpectator [Element.string "Invite a spectator"]]
         ]
 
+-- | How many of the game's options, watching it among them, differ from a
+-- new game's, each counted only where it is in use.
+optionsChanged :: Lobby -> Int
+optionsChanged lobby =
+  let chosen' = options lobby
+   in Foldable.length . filter id $
+        [ Maybe.isJust (hostSees lobby),
+          playsSeries lobby,
+          variantOf lobby /= variant noOptions,
+          ante chosen',
+          planechase chosen',
+          planechase chosen' && singlePlanarDeck chosen',
+          archenemyGame lobby,
+          Maybe.isJust (clock chosen'),
+          deployOffered lobby && deployCreatures chosen',
+          sharesTurns lobby,
+          chosesAttacks lobby && not (sharesTurns lobby) && attackOption chosen' /= attackOption noOptions,
+          chosesAttacks lobby && Maybe.isJust (rangeOfInfluence chosen')
+        ]
+
 -- | The game's options, each shown only where it can be chosen: the variant at
 -- three seats or more but in an Archenemy game; CR 804's deploy creatures
 -- ('deployOffered') and CR 805's shared team turns ('sharedTurnsOffered'); and
@@ -2179,7 +2206,7 @@ optionsView lobby =
             Element.el "p" ["muted"] [Element.attr "id" (Text.pack (field <> "-note"))] [Element.string note]
           ]
    in Element.el "fieldset" ["game-options"] [] $
-        [Element.el "legend" ["eyebrow"] [] [Element.string "Game options"]]
+        [Element.el "legend" ["sr-only"] [] [Element.string "Game options"]]
           <> ( do
                  Monad.guard (seriesOffered lobby)
                  List.singleton
@@ -2358,7 +2385,8 @@ detailView lobby =
             Element.el "p" ["muted"] [] [Element.string (if choosing lobby == MkMine then "Pick one of the decks to see it here." else "A deck sharing " <> (if Maybe.isJust (watching lobby) then "the other bots'" else "your deck's") <> " format, drawn when the game starts. Pick one to choose it.")]
           ]
         Just name ->
-          DeckBrowser.detailBody (browser lobby) name
+          DeckBrowser.detailHead (browser lobby) name
+            <> DeckBrowser.detailBody (browser lobby) name
             <> [ Element.el "div" ["saved-tools"] [] $
                    if DeckBrowser.isSaved name
                      then [Element.button ["edit"] (MkEdit name) [Element.string "Edit"], Element.button ["export-deck"] (MkBrowse (DeckBrowser.MkExport name)) [Element.string "Export"], Element.button ["delete"] (MkBrowse (DeckBrowser.MkDelete name)) [Element.string "Delete"]]

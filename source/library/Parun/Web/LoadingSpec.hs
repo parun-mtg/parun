@@ -43,14 +43,13 @@ spec s = Spec.describe s "Parun.Web.Loading" $ do
       Spec.assertEqWith s "scenarios" (Loading.problemFor Loading.MkScenarios both) (Just (Text.pack "Couldn't load the scenarios. Reload to try again."))
       Spec.assertEqWith s "cards" (Loading.problemFor Loading.MkCards both) Nothing
 
-  Spec.describe s "steps" $ do
+  Spec.describe s "progress" $ do
     Spec.it s "says how far the cards have come, then sets the table" $ do
-      Spec.assertEqWith s "none" (fmap snd (Loading.steps Loading.new)) [Loading.MkDoing (Just 0), Loading.MkWaiting]
-      Spec.assertEqWith s "half" (fmap snd (Loading.steps (arrived ["cards-0", "cards-2"] Loading.new))) [Loading.MkDoing (Just 50), Loading.MkWaiting]
-      Spec.assertEqWith s "all" (fmap snd (Loading.steps (arrived ["cards-0", "cards-1", "cards-2", "cards-3"] Loading.new))) [Loading.MkDone, Loading.MkDoing Nothing]
+      let at ns = Loading.progress (arrived ns Loading.new)
+      Spec.assertEqWith s "none" (at []) ("Loading the cards\x2026", 0)
+      Spec.assertEqWith s "half" (at ["cards-0", "cards-2"]) ("Loading the cards\x2026", 50)
+      Spec.assertEqWith s "all" (at ["cards-0", "cards-1", "cards-2", "cards-3"]) ("Setting the table\x2026", 100)
 
   Spec.describe s "view" $ do
-    Spec.it s "shows a percentage only where one is known" $ do
-      let page ns = Html.toText (Loading.view (arrived ns Loading.new))
-      Spec.assertEqWith s "cards" (Text.isInfixOf (Text.pack "<li class=\"now\"><span class=\"dot\" aria-hidden=\"true\"></span><span class=\"label\">Fetching the engine and the cards</span><span class=\"state\">Cards 75%</span></li>") (page ["cards-0", "cards-1", "cards-2"])) True
-      Spec.assertEqWith s "table" (Text.isInfixOf (Text.pack "<span class=\"label\">Setting the table</span><span class=\"state\"></span>") (page ["cards-0", "cards-1", "cards-2", "cards-3"])) True
+    Spec.it s "draws how far it has come as a bar" $ do
+      Spec.assertEq s (Text.isInfixOf (Text.pack "max=\"100\" value=\"75\"") (Html.toText (Loading.view (arrived ["cards-0", "cards-1", "cards-2"] Loading.new)))) True

@@ -189,8 +189,9 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertEqWith s "an action, by its index" (line (Just (request 1 "ChooseAction" (Reply.Array [Reply.Object [(Text.pack "action", Reply.Text (Text.pack "Pass"))]]))) attacking (answering "ChooseAction" (Reply.Number 0))) (Text.pack "Turn 2 \x00b7 Declare attackers \x00b7 Player 2 passes")
 
   Spec.describe s "picker" $ do
+    let scenarios = (Replay.listing []) {Replay.shelf = Replay.MkScenarios}
     Spec.it s "lists the names holding what is typed, whatever its case" $ do
-      let view = Replay.picker (Replay.listing []) {Replay.typed = Text.pack "PIKER"} (Just (Map.empty, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"])) Nothing
+      let view = Replay.picker scenarios {Replay.typed = Text.pack "PIKER"} (Just (Map.empty, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"])) Nothing
           page = Html.toText view
       Spec.assertEqWith s "match" (Html.labelled (Text.pack "button") (Text.pack "Goblin piker attacks") view >>= \path -> Html.handler (Text.pack "click") path view) (Just (Replay.MkOpen (Text.pack "goblin-piker-attacks")))
       Spec.assertBool s (not (Text.isInfixOf (Text.pack "href=\"?scenario=") page)) "no link"
@@ -199,7 +200,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
 
     Spec.it s "lists the manifest's matching names under their themes ahead of every name" $ do
       let themes = Map.fromList [(Text.pack "Combat", fmap Text.pack ["a-piker-blocks", "shock-kills"]), (Text.pack "Burn", fmap Text.pack ["shock-kills"])]
-          page = Html.toText $ Replay.picker (Replay.listing []) {Replay.typed = Text.pack "piker"} (Just (themes, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"])) Nothing
+          page = Html.toText $ Replay.picker scenarios {Replay.typed = Text.pack "piker"} (Just (themes, Map.empty, fmap Text.pack ["goblin-piker-attacks", "shock-kills", "a-piker-blocks"])) Nothing
           at :: String -> Int
           at needle = Text.length (fst (Text.Extra.breakOn (Text.pack needle) page))
       Spec.assertBool s (at ">Combat<" < at "Every scenario" && at "Every scenario" < at "goblin-piker-attacks") "the theme first"
@@ -208,11 +209,11 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
 
     Spec.it s "titles a scenario from its description where it was read, and matches the title" $ do
       let described = Map.fromList [(Text.pack "shock-kills", Text.pack "CR 120.3: Shock deals 2 damage to a bear")]
-          view = Replay.picker (Replay.listing []) {Replay.typed = Text.pack "bear"} (Just (Map.empty, described, fmap Text.pack ["goblin-piker-attacks", "shock-kills"])) Nothing
+          view = Replay.picker scenarios {Replay.typed = Text.pack "bear"} (Just (Map.empty, described, fmap Text.pack ["goblin-piker-attacks", "shock-kills"])) Nothing
       Spec.assertEqWith s "titled" (Html.labelled (Text.pack "button") (Text.pack "Shock deals 2 damage to a bear") view >>= \path -> Html.handler (Text.pack "click") path view) (Just (Replay.MkOpen (Text.pack "shock-kills")))
 
     Spec.it s "says the scenarios are being fetched until they are" $ do
-      Spec.assertBool s (Text.isInfixOf (Text.pack "Fetching the scenarios") (Html.toText (Replay.picker (Replay.listing []) Nothing Nothing))) "fetching"
+      Spec.assertBool s (Text.isInfixOf (Text.pack "Fetching the scenarios") (Html.toText (Replay.picker scenarios Nothing Nothing))) "fetching"
 
   Spec.describe s "puzzles" $ do
     let shown = (Replay.listing []) {Replay.shelf = Replay.MkPuzzles}
@@ -231,7 +232,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
       Spec.assertBool s (Text.isInfixOf (Text.pack "Fetching the puzzles") (Html.content (page Nothing))) "fetching"
 
     Spec.it s "waits on the decks' chunk, never the scenarios'" $ do
-      Spec.assertEq s (fmap Replay.needs [minBound .. maxBound]) [[], [Loading.MkScenarios], [Loading.MkDecks]]
+      Spec.assertEq s (fmap Replay.needs [minBound .. maxBound]) [[], [Loading.MkDecks], [Loading.MkScenarios]]
 
     Spec.it s "asks before giving up a game in progress" $ do
       Spec.assertEqWith s "give up" (tapping "Abandon and play" Replay.abandoning) (Just Replay.MkBranch)
@@ -243,7 +244,7 @@ spec s = Spec.describe s "Parun.Web.Replay" $ do
         page listing = Html.toText (Replay.picker listing Nothing Nothing)
         tapping label listing = let view = Replay.picker listing Nothing Nothing in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
     Spec.it s "shows the games finished here first, newest first, each to watch, play again or download" $ do
-      Spec.assertEqWith s "the shelf" (Replay.shelf shown, Replay.shelf (Replay.listing [])) (Replay.MkYourGames, Replay.MkScenarios)
+      Spec.assertEqWith s "the shelf" (Replay.shelf shown, Replay.shelf (Replay.listing [])) (Replay.MkYourGames, Replay.MkPuzzles)
       Spec.assertEqWith s "newest first" (fmap History.ended (Replay.games shown)) [3, 2, 1]
       Spec.assertEqWith s "watch" (tapping "Watch" shown) (Just (Replay.MkWatch (Text.pack "3")))
       Spec.assertEqWith s "play again" (tapping "Play again" shown) (Just (Replay.MkPlayAgain (Text.pack "3")))

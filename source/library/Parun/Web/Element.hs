@@ -39,6 +39,16 @@ string = Html.text . Text.pack
 button :: [String] -> msg -> [Html.Html msg] -> Html.Html msg
 button classes msg = el "button" classes [attr "type" (Text.pack "button"), on "click" msg]
 
+-- | What a screen's common case needs not show, under a summary the browser
+-- opens and closes by itself: closed as it is first drawn.
+fold :: [String] -> String -> [Html.Html msg] -> Html.Html msg
+fold classes title held = el "details" ("fold" : classes) [] (el "summary" [] [] [string title] : held)
+
+-- | A folded part's title, saying how many of its settings are changed, if
+-- any, so none is hidden.
+counting :: String -> Int -> String
+counting title n = title <> (if n > 0 then " \x00b7 " <> show n else "")
+
 -- | A read-only box holding `value`, wrapped onto as many lines as it
 -- needs, with a Copy button beside it: the page selects the whole of it on
 -- focus and copies it on the button (page.js's data-copy).

@@ -15,7 +15,13 @@ spec s = Spec.describe s "Parun.Web.Bar" $ do
   Spec.describe s "view" $ do
     Spec.it s "sends each section from its button" $ do
       let bar = Bar.view Nothing
-      Spec.assertEq s (fmap (\section -> tapping (Bar.title section) bar) [minBound .. maxBound]) (fmap Just [minBound .. maxBound])
+          sections = filter (/= Bar.MkHome) [minBound .. maxBound]
+      Spec.assertEq s (fmap (\section -> tapping (Bar.title section) bar) sections) (fmap Just sections)
+
+    Spec.it s "leads home from the logo and the name, once, marked there" $ do
+      Spec.assertEqWith s "the name" (tapping "Parun" (Bar.view Nothing)) (Just Bar.MkHome)
+      Spec.assertEqWith s "no section of its own" (tapping "Home" (Bar.view Nothing)) Nothing
+      Spec.assertEqWith s "marked" (Text.isInfixOf (Text.pack "aria-label=\"Parun: Home\" aria-current=\"page\"") (Html.toText (Bar.view (Just Bar.MkHome)))) True
 
     Spec.it s "marks the section shown, and only it" $ do
       let page = Html.toText (Bar.view (Just Bar.MkDecks))

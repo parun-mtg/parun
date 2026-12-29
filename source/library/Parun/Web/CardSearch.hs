@@ -30,7 +30,7 @@ data Events msg = MkEvents
     onKind :: CardType.CardType -> msg,
     -- | The mana value chosen.
     onValue :: msg,
-    -- | Shows or hides a narrow screen's filters.
+    -- | Shows or hides the filters.
     onFilters :: msg,
     -- | Shows more of the results.
     onMore :: msg,
@@ -71,12 +71,13 @@ option current (value, label) =
     ([Element.attr "value" value] <> (Monad.guard (current == value) *> [Element.attr "selected" Text.empty]))
     [Element.text label]
 
--- | The text box, and the filters, these card types among them, which a
--- narrow screen folds away unless `open`.
-controls :: Events msg -> [CardType.CardType] -> Bool -> CardIndex.Query -> [Html.Html msg]
-controls events offered open q =
+-- | The text box, and the filters, these card types among them, after
+-- `extra`, `narrowing` the search so many ways, folded away unless `open`: the
+-- builder's on a narrow screen alone.
+controls :: Events msg -> [Html.Html msg] -> Int -> [CardType.CardType] -> Bool -> CardIndex.Query -> [Html.Html msg]
+controls events extra narrowing offered open q =
   let -- How many filters narrow the search, its text aside.
-      filtering = Set.size (CardIndex.wanted q) + Set.size (CardIndex.kinds q) + Foldable.length (Maybe.maybeToList (CardIndex.valued q))
+      filtering = narrowing + Set.size (CardIndex.wanted q) + Set.size (CardIndex.kinds q) + Foldable.length (Maybe.maybeToList (CardIndex.valued q))
       valueChoices = (Text.empty, Text.pack "Any mana value") : fmap (\n -> (Text.pack (show n), Text.pack (show n))) [0 .. 6 :: Int] <> [(Text.pack "7", Text.pack "7+")]
       chosenValue = maybe Text.empty (Text.pack . show) (CardIndex.valued q)
    in [ Element.el
@@ -85,13 +86,14 @@ controls events offered open q =
           []
           [ Element.el "label" ["sr-only"] [Element.attr "for" (Text.pack "card-search")] [Element.string "Search cards"],
             Element.el "input" ["search"] [Element.attr "id" (Text.pack "card-search"), Element.attr "type" (Text.pack "search"), Element.attr "placeholder" (Text.pack "Search names and rules text"), Element.attr "autocomplete" (Text.pack "off"), Element.on "input" (onText events)] [],
-            Element.el "button" (toggled open <> ["filters-toggle"]) [Element.attr "type" (Text.pack "button"), Element.attr "aria-expanded" (Text.pack (if open then "true" else "false")), Element.attr "aria-controls" (Text.pack "card-filters"), Element.on "click" (onFilters events)] [Element.string ("Filters" <> (if filtering > 0 then " \x00b7 " <> show filtering else ""))]
+            DeckBrowser.filtersToggle "card-filters" open filtering (onFilters events)
           ],
         Element.el
           "div"
           (["filters"] <> (Monad.guard open *> ["open"]))
           [Element.attr "id" (Text.pack "card-filters"), Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Filters")]
-          $ [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> DeckBrowser.colourToggle (Set.member c (CardIndex.wanted q)) (onColour events c) c) [minBound .. maxBound])]
+          $ extra
+            <> [Element.el "div" ["colour-toggles"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Colours")] (fmap (\c -> DeckBrowser.colourToggle (Set.member c (CardIndex.wanted q)) (onColour events c) c) [minBound .. maxBound])]
             <> [Element.el "select" ["mana-value", "deck-menu"] [Element.attr "aria-label" (Text.pack "Mana value"), Element.on "change" (onValue events)] (fmap (option chosenValue) valueChoices)]
             <> fmap (\k -> Element.el "button" (toggled (Set.member k (CardIndex.kinds q))) [Element.attr "type" (Text.pack "button"), Element.attr "aria-pressed" (Text.pack (if Set.member k (CardIndex.kinds q) then "true" else "false")), Element.on "click" (onKind events k)] [Element.string (show k)]) offered
       ]

@@ -60,6 +60,10 @@ botView suffix pickLevel pickStyle (level, style) =
           choice styleId "bot-persona" pickStyle Opponent.personaName style
         ]
 
+-- | How a bot plays, in a line: its difficulty then its persona.
+summary :: (Difficulty.Difficulty, Persona.Persona) -> String
+summary (level, style) = snd (Opponent.difficultyName level) <> " \x00b7 " <> snd (Opponent.personaName style)
+
 -- | A bot playing at the difficulty of this name, as it was where none has it.
 levelled :: Text.Text -> (Difficulty.Difficulty, Persona.Persona) -> (Difficulty.Difficulty, Persona.Persona)
 levelled typed (level, style) = (Maybe.fromMaybe level (Opponent.named Opponent.difficultyName (Text.unpack typed)), style)

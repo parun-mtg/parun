@@ -9,6 +9,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Color as Color
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Html as Html
 
@@ -93,6 +94,16 @@ spec s = Spec.describe s "Parun.Web.DeckBrowser" $ do
       Spec.assertEqWith s "named" (Text.isInfixOf (Text.pack "<option value=\"10E\">Tenth Edition</option>") (page DeckBrowser.MkPrecons)) True
       Spec.assertEqWith s "no set menu on my decks" (Text.isInfixOf (Text.pack "deck-set") (page DeckBrowser.MkSaved)) False
       Spec.assertEqWith s "formats on my decks" (Text.isInfixOf (Text.pack "<option value=\"pauper\">Pauper</option>") (page DeckBrowser.MkSaved)) True
+
+    Spec.it s "folds the filters away until opened, saying how many narrow the decks" $ do
+      let page browser = Html.toText (DeckBrowser.filtersView id [] browser)
+          narrowed = DeckBrowser.update DeckBrowser.MkSet (Text.pack "10E") (DeckBrowser.update (DeckBrowser.MkColour Color.Red) Text.empty dated)
+          opened = DeckBrowser.update DeckBrowser.MkToggleFilters Text.empty narrowed
+      Spec.assertEqWith s "none" (Text.isInfixOf (Text.pack ">Filters</button>") (page dated)) True
+      Spec.assertEqWith s "folded" (Text.isInfixOf (Text.pack "class=\"deck-filters\"") (page narrowed), Text.isInfixOf (Text.pack ">Filters \x00b7 2</button>") (page narrowed)) (True, True)
+      Spec.assertEqWith s "opened" (Text.isInfixOf (Text.pack "class=\"deck-filters open\"") (page opened)) True
+      -- My decks ignore the set.
+      Spec.assertEqWith s "my decks" (Text.isInfixOf (Text.pack ">Filters \x00b7 1</button>") (page narrowed {DeckBrowser.shelf = DeckBrowser.MkSaved})) True
 
     Spec.it s "offers each format a deck shown is legal in" $ do
       let page = Html.toText (DeckBrowser.filtersView id [] dated {DeckBrowser.legalIn = Map.singleton a (Set.singleton (Text.pack "legacy"))})

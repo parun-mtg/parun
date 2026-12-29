@@ -142,8 +142,8 @@ data Source
 -- | Which list the replays screen shows.
 data Shelf
   = MkYourGames
-  | MkScenarios
   | MkPuzzles
+  | MkScenarios
   deriving (Bounded, Enum, Eq, Show)
 
 -- | What a list, and a replay opened from it, is read from, a replay's cards
@@ -176,9 +176,9 @@ data Listing = MkListing
   deriving (Eq, Show)
 
 -- | The replays screen over these games, newest first: theirs shown first,
--- if any.
+-- if any, else the puzzles.
 listing :: [History.Game] -> Listing
-listing played = MkListing (if Foldable.null played then MkScenarios else MkYourGames) (History.newestFirst played) Nothing Text.empty Text.empty Nothing
+listing played = MkListing (if Foldable.null played then MkPuzzles else MkYourGames) (History.newestFirst played) Nothing Text.empty Text.empty Nothing
 
 -- | The replays screen after a tap that changes only what it shows.
 listed :: Event -> Text.Text -> Listing -> Listing
@@ -529,7 +529,7 @@ sheet naming frame r = do
   pure (Card.sheet naming (written frame) b (Just o) r [] (MkTable . Web.Question.MkSwitch) (MkTable Web.Question.MkClose))
 
 -- | The replays screen, laid out as the Decks screen is: its heading, the
--- games finished here, the scenarios and the puzzles as tabs, then the list
+-- games finished here, the puzzles and the scenarios as tabs, then the list
 -- shown.
 picker :: Listing -> Maybe (Map.Map Text.Text [Text.Text], Map.Map Text.Text Text.Text, [Text.Text]) -> Maybe [(Text.Text, Puzzle.Puzzle)] -> Html.Html Event
 picker shown listedScenarios listedPuzzles =
@@ -540,7 +540,7 @@ picker shown listedScenarios listedPuzzles =
         ["shelves"]
         [Element.attr "role" (Text.pack "tablist"), Element.attr "aria-label" (Text.pack "Replays to list")]
         ( do
-            (which, label) <- [(MkYourGames, "Your games"), (MkScenarios, "Scenarios"), (MkPuzzles, "Puzzles")]
+            (which, label) <- [(MkYourGames, "Your games"), (MkPuzzles, "Puzzles"), (MkScenarios, "Scenarios")]
             let on = which == shelf shown
             pure
               ( Element.el
@@ -564,8 +564,9 @@ yourGames shown =
         played -> playedRows shown played
    in rows <> [importView shown]
 
--- | The games kept, newest first, each to watch, play again, download or
--- delete, and the way to delete them all, each deletion asked about first.
+-- | The games kept, newest first, each to watch or play again, and folded
+-- away to download or delete, and the way to delete them all, each deletion
+-- asked about first.
 playedRows :: Listing -> [History.Game] -> [Html.Html Event]
 playedRows shown played =
   let gameRow game =
@@ -580,8 +581,7 @@ playedRows shown played =
                              Monad.guard (Foldable.all (Maybe.isJust . History.deckName) (History.seats game))
                              [Element.button [] (MkPlayAgain k) [Element.string "Play again"]]
                          )
-                      <> [Element.button [] (MkDownload k) [Element.string "Download"]]
-                      <> [Element.button ["danger"] (MkForget (MkForgetGame k)) [Element.string "Delete"]]
+                      <> [Element.fold ["row-more"] "More" [Element.el "div" ["choices"] [] [Element.button [] (MkDownload k) [Element.string "Download"], Element.button ["danger"] (MkForget (MkForgetGame k)) [Element.string "Delete"]]]]
                   )
       asking asked confirm =
         Element.el
@@ -596,7 +596,7 @@ playedRows shown played =
           "section"
           ["panel", "your-games"]
           []
-          [ Element.el "ul" ["game-rows"] [] (fmap gameRow played),
+          [ Element.keyed "ul" ["game-rows"] [] (fmap (\game -> (History.key game, gameRow game)) played),
             case forgetting shown of
               Just MkForgetAll -> asking "Delete every game kept here? This cannot be undone." "Delete all"
               _ -> Element.el "div" ["history-actions"] [] [Element.button ["danger"] (MkForget MkForgetAll) [Element.string "Clear history"]]
@@ -604,20 +604,16 @@ playedRows shown played =
       ]
 
 -- | The panel a replay or scenario file is imported from (#10658), chosen
--- or pasted, and why the last import was refused.
+-- or pasted, folded away until opened, and why the last import was refused.
 importView :: Listing -> Html.Html Event
 importView shown =
-  Element.el
-    "section"
-    ["import"]
-    [Element.attr "aria-label" (Text.pack "Import a replay")]
-    $ [ Element.el "h2" [] [] [Element.string "Import a replay"],
-        Element.el "p" ["muted"] [Element.attr "id" (Text.pack "import-hint")] [Element.string "A replay\x2019s or a scenario\x2019s file, as Download saves it, to watch or to play on from any position."],
-        Element.el "label" [] [Element.attr "for" (Text.pack "import-file")] [Element.string "File"],
-        Element.el "input" ["import-file"] [Element.attr "id" (Text.pack "import-file"), Element.attr "type" (Text.pack "file"), Element.attr "accept" (Text.pack ".json,application/json"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "change" MkImportFile] [],
-        Element.el "label" [] [Element.attr "for" (Text.pack "import-text")] [Element.string "Or its text"],
-        Element.el "textarea" ["import-text"] [Element.attr "id" (Text.pack "import-text"), Element.attr "rows" (Text.pack "6"), Element.attr "spellcheck" (Text.pack "false"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "input" MkImportText] []
-      ]
+  Element.fold ["import"] "Import a replay" $
+    [ Element.el "p" ["muted"] [Element.attr "id" (Text.pack "import-hint")] [Element.string "A replay\x2019s or a scenario\x2019s file, as Download saves it, to watch or to play on from any position."],
+      Element.el "label" [] [Element.attr "for" (Text.pack "import-file")] [Element.string "File"],
+      Element.el "input" ["import-file"] [Element.attr "id" (Text.pack "import-file"), Element.attr "type" (Text.pack "file"), Element.attr "accept" (Text.pack ".json,application/json"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "change" MkImportFile] [],
+      Element.el "label" [] [Element.attr "for" (Text.pack "import-text")] [Element.string "Or its text"],
+      Element.el "textarea" ["import-text"] [Element.attr "id" (Text.pack "import-text"), Element.attr "rows" (Text.pack "6"), Element.attr "spellcheck" (Text.pack "false"), Element.attr "aria-describedby" (Text.pack "import-hint"), Element.on "input" MkImportText] []
+    ]
       <> fmap (\problem -> Element.el "ul" ["problems"] [Element.attr "role" (Text.pack "alert")] [Element.el "li" [] [] [Element.text problem]]) (Maybe.maybeToList (refused shown))
       <> [ Element.el
              "div"
