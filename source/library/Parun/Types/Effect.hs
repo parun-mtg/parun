@@ -273,10 +273,8 @@ data Effect card ability
     -- (Burning Wish). The Filter is evaluated against the printed face, no
     -- object existing out there to project.
     -- The reveal is logged as the card arrives, GameEvent.Revealed being keyed on an
-    -- ObjectId and outside the game having none; see #2450.
-    --
-    -- Not implemented: showing a revealed card that stays outside the game
-    -- (#16357).
+    -- ObjectId and outside the game having none; see #2450. One an opponent's
+    -- pick leaves out there is logged through an object standing for it alone.
     FromOutsideTheGame FromOutsideTheGame.FromOutsideTheGame
   | -- | CR 608.2n: this spell goes to exile as this instruction runs, rather
     -- than to its owner's graveyard at the end of its resolution (Burning Wish).
