@@ -161,7 +161,7 @@ bare =
 -- say.
 conditionOver :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Conjunct) -> Grammar Condition.Condition
 conditionOver ofSource sourceStatus =
-  let one = Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost]
+  let one = Grammar.choice [stated ofSource sourceStatus, happened, standing ofSource sourceStatus, ofHost, answering]
       -- "If you control a Desert or there is a Desert card in your graveyard".
       more = Grammar.choice [Grammar.exactly "" Nothing, second " or " False, second " or if " False, second " and " True]
       second :: String -> Bool -> Grammar (Maybe (Bool, Condition.Condition))
@@ -624,6 +624,17 @@ matched left right =
         ( fmap how [(Comparison.AtMost, " is less than or equal to "), (Comparison.LessThan, " is less than "), (Comparison.GreaterThan, " is greater than "), (Comparison.AtLeast, " is greater than or equal to "), (Comparison.Exactly, " is equal to ")]
             <> fmap (Syntax.Scope.rarely . how) [(Comparison.AtMost, " is equal to or less than "), (Comparison.LessThan, " was less than ")]
         )
+
+-- | "That player chooses self", of one word of those they were to choose from
+-- (CR 608.2d).
+answering :: Grammar Condition.Condition
+answering =
+  let among s = Grammar.choice $ do
+        Syntax.Scope.Word ws <- Set.toList (Syntax.Scope.choices s)
+        (w, n) <- zip ws [1 ..]
+        player <- ["that player", "the player"]
+        [Grammar.exactly (player <> " chooses " <> Text.unpack (Text.toLower w)) (Comparing.compares (Quantity.ChosenNumber Nothing) Comparison.Exactly n)]
+   in Grammar.mentioning " chooses " Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that player chooses ", "the player chooses "], Grammar.parse = \s t -> Grammar.parse (among s) s t, Grammar.render = \s c -> Grammar.render (among s) s c}
 
 -- | "Enchanted creature is red", "equipped creature has flying" (CR 303.4b).
 ofHost :: Grammar Condition.Condition

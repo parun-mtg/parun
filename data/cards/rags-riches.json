@@ -113,7 +113,7 @@
                             "permanents": {
                               "chooser": {
                                 "type": "InSlot",
-                                "value": "opponent"
+                                "value": "player"
                               },
                               "filter": {
                                 "type": "And",
@@ -126,7 +126,7 @@
                                     "type": "HeldByBound",
                                     "value": {
                                       "holder": "Controller",
-                                      "slot": "opponent"
+                                      "slot": "player"
                                     }
                                   }
                                 ]
@@ -145,7 +145,7 @@
                           }
                         }
                       },
-                      "slot": "opponent"
+                      "slot": "player"
                     }
                   },
                   {
@@ -155,11 +155,8 @@
                         "type": "Indefinite"
                       },
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "IsBound",
-                          "value": "chosen"
-                        }
+                        "type": "InSlot",
+                        "value": "chosen"
                       }
                     }
                   }

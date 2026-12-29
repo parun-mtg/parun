@@ -111,7 +111,7 @@ move =
       one = Reference.inSlot (Grammar.choice [Reference.remains, became, Reference.again itself (Reference.pronoun "it"), Grammar.admitting (\s _ -> Maybe.isJust (Scope.departed s)) (Reference.pronoun "that card"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
       picks = Grammar.choice [Picking.one, Picking.several]
       those = Grammar.choice [Reference.pronouns "them", Reference.pronouns "those creatures", Reference.thoseTokens]
-      many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, those]), Reference.every "all " Oracle.Filter.Plural]
+      many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, those]), Reference.elected, Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
         [ destroy Regenerability.Regenerable (Grammar.before "destroy " Reference.objects),
           destroy Regenerability.CantBeRegenerated (unregenerated Reference.object ["it", "that creature"]),

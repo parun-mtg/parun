@@ -554,16 +554,26 @@ facedown =
 separated :: Grammar [Effect]
 separated =
   let opponent = PlayerRef.Relative PlayerRelation.Opponent
+      -- Cards only you have seen are parted face down and face up (CR 700.3).
       parts pile (separator, chooser) = do
-        Monad.guard (Scope.act pile == Scope.Revealed && Scope.whose pile == Reference.you && not (Scope.parted pile))
-        let one = ObjectRef.ChosenCardFromAmong (amongst (Scope.cards pile) (HowMany.UpTo Nothing) (Filter.And [])) {ChosenCardFromAmong.chooser = separator, ChosenCardFromAmong.pileChooser = Just chooser}
+        Monad.guard (Scope.whose pile == Reference.you && not (Scope.parted pile))
+        faced <- case Scope.act pile of
+          Scope.Revealed -> Just False
+          Scope.Looked | separator == Reference.you -> Just True
+          _ -> Nothing
+        let one = ObjectRef.ChosenCardFromAmong (amongst (Scope.cards pile) (HowMany.UpTo Nothing) (Filter.And [])) {ChosenCardFromAmong.chooser = separator, ChosenCardFromAmong.pileChooser = Just chooser, ChosenCardFromAmong.faceUpPile = faced}
             into zone ref = putting ref (zone, (TapState.Untapped, LibraryPlacement.defaultValue))
         Just [into Zone.Hand one, into Zone.Graveyard (ObjectRef.InSlot (Scope.cards pile))]
       ways = [(opponent, Reference.you), (Reference.you, opponent)]
+      unseen = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Looked)
+      shown = Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Revealed)
+      ending = ". put that pile into your hand and the other into your graveyard"
    in Reference.forgetting . from parts (\pile es -> Foldable.find (\way -> parts pile way == Just es) ways) (\_ pile -> pile {Scope.parted = True, Scope.left = Just 0}) $
         Grammar.choice
           [ Grammar.exactly "an opponent separates those cards into two piles. put one pile into your hand and the other into your graveyard" (opponent, Reference.you),
-            Grammar.exactly "separate them into two piles. an opponent chooses one of those piles. put that pile into your hand and the other into your graveyard" (Reference.you, opponent)
+            shown (Grammar.exactly ("separate them into two piles. an opponent chooses one of those piles" <> ending) (Reference.you, opponent)),
+            unseen (Grammar.exactly ("separate them into a face-down pile and a face-up pile. an opponent chooses one of those piles" <> ending) (Reference.you, opponent)),
+            Scope.rarely (unseen (Grammar.exactly ("separate them into a face-down pile and a face-up pile. an opponent chooses one of the piles" <> ending) (Reference.you, opponent)))
           ]
 
 -- | "Choose one of them. Until the end of your next turn, you may play that
@@ -635,6 +645,33 @@ picked manner =
             (Grammar.both (Grammar.after (Cost.single Noun.Card) " and/or ") (Grammar.after (Cost.single Noun.Card) " from among them"))
    in Grammar.choice (Grammar.partial (\(n, r) -> Just (number n, r)) match (Grammar.admitting (const (admits . fst)) chosen) : (Monad.guard (manner == Allowed) *> [both_]))
 
+-- | "An opponent chooses one of them. Put that card", of a card another player
+-- picks to be put somewhere (CR 608.2d).
+conceded :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
+conceded =
+  let who =
+        Grammar.choice
+          [ Grammar.exactly "an opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+            Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) Reference.targetPlayer
+          ]
+      picks number = Grammar.partial (\(n, r) -> Monad.guard (numbered n == number) *> Just r) (\r -> case r of ObjectRef.ChosenCardFromAmong c -> Just (ChosenCardFromAmong.count c, r); _ -> Nothing) chosen
+      numbered n = if n == HowMany.one then Oracle.Filter.Singular else Oracle.Filter.Plural
+      named number = case number of
+        Oracle.Filter.Singular -> [Grammar.word "that card", Scope.rarely (Grammar.word "the chosen card")]
+        Oracle.Filter.Plural -> [Grammar.word "the chosen cards", Scope.rarely (Grammar.word "those cards")]
+      by p r = case r of
+        ObjectRef.ChosenCardFromAmong c -> Just (ObjectRef.ChosenCardFromAmong c {ChosenCardFromAmong.chooser = p})
+        _ -> Nothing
+      pickedBy r = case r of
+        ObjectRef.ChosenCardFromAmong c | ChosenCardFromAmong.chooser c /= Reference.you -> Just (ChosenCardFromAmong.chooser c)
+        _ -> Nothing
+      of_ number =
+        Grammar.partial
+          (\((p, r), ()) -> fmap ((,) number) (by p r))
+          (\(k, r) -> Monad.guard (k == number) *> ((\p own -> ((p, own), ())) <$> pickedBy r <*> by Reference.you r))
+          (Grammar.both (Grammar.both (Grammar.after who " chooses ") (picks number)) (Grammar.before ". put " (Grammar.choice (named number))))
+   in Grammar.choice (fmap of_ [Oracle.Filter.Singular, Oracle.Filter.Plural])
+
 -- | "Put one of them into your hand and the rest into your graveyard".
 put :: Manner -> Grammar [Effect]
 put = putAs "put "
@@ -690,7 +727,14 @@ putAs verb manner =
           (\(a, (b, c)) -> Just [a, b, c])
           (\es -> case es of [a, b, c] -> Just (a, (b, c)); _ -> Nothing)
           (Grammar.both first (Grammar.both (Grammar.before ", " (placed [picked Told])) (Grammar.before ", and " (placed [rest_]))))
-   in Grammar.before verb (Grammar.choice (one : (if manner == Offered then [] else [two, three])))
+      -- A card that can't enter is still not among "the rest", which the slot
+      -- holding them all would have it be.
+      yielded = Grammar.admitting (const stays) (placed [conceded])
+      stays e = case e of
+        Effect.MoveToZone m -> MoveToZone.zone m /= Zone.Battlefield
+        _ -> True
+      other_ = Grammar.partial (\(a, b) -> Just (a : foldMap pure b)) (\es -> case es of [a] -> Just (a, Nothing); [a, b] -> Just (a, Just b); _ -> Nothing) (Grammar.both yielded (Grammar.choice [Grammar.embed Just id (Grammar.before " and " (placed [rest_])), Grammar.exactly "" Nothing]))
+   in Grammar.choice (Grammar.before verb (Grammar.choice (one : (if manner == Offered then [] else [two, three]))) : (Monad.guard (manner == Told && verb == "put ") *> [other_]))
 
 -- | "Reveal a creature card from among them", after which "it" is that card.
 reveal :: Manner -> Grammar Effect

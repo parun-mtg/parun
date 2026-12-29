@@ -72,6 +72,7 @@ import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CombatRestriction as CombatRestriction
@@ -118,6 +119,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HostOfBound as HostOfBound
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -171,6 +173,7 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
@@ -3039,6 +3042,73 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
           fmap (fmap CostBasis.slot . (PayGate.basis Monad.<=< Clause.payGate)) (Foldable.toList (Mode.clauses mode))
     Spec.assertEqWith s "its mana cost" bases [Just Target.selfSlot]
+
+  -- CR 608.2d: what a player chooses who is not the ability's controller.
+  Spec.it s "reads what each player or an opponent chooses" $ do
+    let wanting text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        slot = SlotName.MkSlotName . Text.pack
+        said text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          Foldable.concatMap (Foldable.toList . Mode.allEffects) (Modal.modes m)
+        -- What each player does in a loop, and what is done after it.
+        looped e = case e of
+          Effect.ForEach l -> Foldable.toList (ForEach.body l)
+          _ -> []
+        mine who = Filter.HeldByBound Holder.Controller (slot who)
+    Foldable.for_
+      [ "Each player chooses a creature or planeswalker they control, then sacrifices the rest.",
+        "Each player chooses any number of creatures they control with total power 4 or less, then sacrifices all other creatures they control.",
+        "Each player chooses from among the permanents they control an artifact, a creature, an enchantment, and a land, then sacrifices the rest.",
+        "Each player chooses an artifact and a creature from among the nonland permanents they control, then sacrifices the rest.",
+        "Each player chooses from the lands they control a land of each basic land type, then sacrifices the rest.",
+        "Each player chooses a land they control of each basic land type. Return those lands to their owners' hands.",
+        "Each opponent chooses a permanent they control of each permanent type and sacrifices the rest.",
+        "Each player chooses a party from among creatures they control, then sacrifices the rest.",
+        "Each player chooses a creature they control. Destroy the rest.",
+        "Each player chooses three nonland permanents they control. Destroy all other nonland permanents.",
+        "Each player chooses a nonland permanent they control. Destroy all nonland permanents not chosen this way.",
+        "Each player chooses a nonland permanent and puts a doom counter on it.",
+        "Each opponent chooses a creature they control and exiles it.",
+        "Each opponent chooses a creature they control. You gain control of those creatures.",
+        "Target opponent chooses a creature they control. Other creatures they control can't block this turn.",
+        "Target opponent chooses self or others. If that player chooses self, that player discards four cards. If the player chooses others, each of your other opponents discards two cards.",
+        "Each player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the same way.",
+        "Reveal the top three cards of your library. An opponent chooses one of them. Put that card into your graveyard and the rest into your hand.",
+        "Look at the top four cards of your library and separate them into a face-down pile and a face-up pile. An opponent chooses one of the piles. Put that pile into your hand and the other into your graveyard."
+      ]
+      wanting
+    -- The greatest is among what the chooser controls, and so is the choice.
+    let greatest = do
+          e <- take 1 (said "each opponent chooses a creature with the greatest mana value among creatures they control.")
+          Effect.ChoosePermanents p <- looped e
+          Filter.And fs <- [ChosenPermanents.filter (ChoosePermanents.permanents p)]
+          [Foldable.elem (mine "player") fs]
+    Spec.assertEqWith s "among creatures they control" greatest [True]
+    -- CR 101.4: all choose, then what they chose is exiled at once.
+    let exiled = said "each opponent chooses a creature they control and exiles it."
+    Spec.assertEqWith s "exiled together" [Foldable.length (Foldable.concatMap looped exiled), Foldable.length exiled] [1, 2]
+    -- One permanent two of them chose gets a counter from each.
+    let doomed = said "each player chooses a nonland permanent and puts a doom counter on it."
+    Spec.assertEqWith s "a counter each" [Foldable.length (Foldable.concatMap looped doomed), Foldable.length doomed] [2, 1]
+    -- "The rest" of what opponents chose among is none of yours.
+    let spared text = do
+          Effect.Sacrifice x <- said text
+          ObjectRef.EachMatching (Filter.And fs) <- [SacrificeEffect.ref x]
+          [Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs]
+    Spec.assertEqWith s "the rest of each opponent's" (spared "each opponent chooses a creature they control, then sacrifices the rest.") [True]
+    Spec.assertEqWith s "the rest of each player's" (spared "each player chooses a creature they control, then sacrifices the rest.") [False]
+    -- Each of the five is one of "those lands".
+    let returned = do
+          Effect.MoveToZone m <- said "each player chooses a land they control of each basic land type. return those lands to their owners' hands."
+          ObjectRef.EachMatching (Filter.Or fs) <- [MoveToZone.ref m]
+          [Foldable.length fs]
+    Spec.assertEqWith s "those lands" returned [5]
+    -- CR 700.8d: at most one of each type.
+    let party = do
+          e <- take 1 (said "each player chooses a party from among creatures they control, then sacrifices the rest.")
+          Effect.ChoosePermanents p <- looped e
+          [ChosenPermanents.count (ChoosePermanents.permanents p)]
+    Spec.assertEqWith s "a party" party (replicate 4 (HowMany.UpTo (Just (Quantity.Literal 1))))
 
   Spec.it s "reads numbers a player chooses, and two targets named together" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text

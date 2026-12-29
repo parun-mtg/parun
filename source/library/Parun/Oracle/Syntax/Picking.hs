@@ -79,24 +79,30 @@ described number =
 -- | "A land you control", "another creature you control", "up to one Aura you
 -- control".
 one :: Grammar ObjectRef.ObjectRef
-one =
-  picking $
-    Grammar.choice
-      [ numbering HowMany.one (Cost.articled Noun.Permanent),
-        numbering (HowMany.UpTo (Just (Quantity.Literal 1))) (Grammar.before "up to one " (described Oracle.Filter.Singular))
-      ]
+one = picking lone
 
 -- | "Two lands you control", "up to two lands", "any number of other creatures
 -- you control".
 several :: Grammar ObjectRef.ObjectRef
-several =
+several = picking many
+
+-- | However many, whoever picks.
+numbers :: Grammar (HowMany.HowMany, Noun.Conjunct)
+numbers = Grammar.choice [lone, many]
+
+lone, many :: Grammar (HowMany.HowMany, Noun.Conjunct)
+lone =
+  Grammar.choice
+    [ numbering HowMany.one (Cost.articled Noun.Permanent),
+      numbering (HowMany.UpTo (Just (Quantity.Literal 1))) (Grammar.before "up to one " (described Oracle.Filter.Singular))
+    ]
+many =
   let counted make held = Grammar.partial (\(n, f) -> Just (make n, f)) (\(m, f) -> fmap (\n -> (n, f)) (held m)) (Grammar.both (Grammar.after (Number.literal Number.several) " ") (described Oracle.Filter.Plural))
-   in picking $
-        Grammar.choice
-          [ counted HowMany.Exactly (\m -> case m of HowMany.Exactly n@(Quantity.Literal _) -> Just n; _ -> Nothing),
-            Grammar.before "up to " (counted (HowMany.UpTo . Just) (\m -> case m of HowMany.UpTo (Just n@(Quantity.Literal _)) -> Just n; _ -> Nothing)),
-            numbering (HowMany.UpTo Nothing) (Grammar.before "any number of " (described Oracle.Filter.Plural))
-          ]
+   in Grammar.choice
+        [ counted HowMany.Exactly (\m -> case m of HowMany.Exactly n@(Quantity.Literal _) -> Just n; _ -> Nothing),
+          Grammar.before "up to " (counted (HowMany.UpTo . Just) (\m -> case m of HowMany.UpTo (Just n@(Quantity.Literal _)) -> Just n; _ -> Nothing)),
+          numbering (HowMany.UpTo Nothing) (Grammar.before "any number of " (described Oracle.Filter.Plural))
+        ]
 
 -- | An instruction's one object, and the instruction with another in its place.
 object :: Effect -> Maybe (ObjectRef.ObjectRef, ObjectRef.ObjectRef -> Effect)

@@ -58,6 +58,7 @@ import qualified Parun.Oracle.Syntax.Restricting as Restricting
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Searching as Searching
+import qualified Parun.Oracle.Syntax.Selecting as Selecting
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Status as Status
@@ -168,6 +169,9 @@ stated =
     Grammar.only Combat.obstructed,
     Grammar.exactly "the Ring tempts you" [Effect.TemptWithTheRing],
     Grammar.only Voting.vote,
+    Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
+    Selecting.evening,
+    Grammar.only Selecting.wording,
     Grammar.only Turn.adding,
     Grammar.only Dealing.severally,
     Grammar.only Doubling.mutual,
