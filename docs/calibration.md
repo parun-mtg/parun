@@ -177,10 +177,22 @@ a game lasts about 7 or 8 of each.
 
 ## Measuring a bot change
 
-`parun ab` tests whether a change makes the search bot win more (#10578). A PR
-that changes how the bot plays reports the run's verdict and deals. Seat 1's
-flags are the change, seat 2's the bot it is measured against, a flag for
-neither both's:
+`parun ab` tests whether a change makes the search bot win more (#10578). When
+a PR needs a run:
+
+- A change to how the bot plays at large (the default weights, a budget, a
+  playout policy, the search method) reports a run of its own, its verdict and
+  deals.
+- A fix for a clear mistake on a board needs none: a test puts the bot on that
+  board, and `-p Search -p Parun.Play` passes. Such a fix touches few games, so
+  hours of them say little ("Staying home from a losing race" and "Counting
+  mana sources" below).
+- Mistake fixes are measured together: now and then, one run with a batch of
+  them against without, a throwaway patch turning them off for one seat where
+  no flag does. Split the batch only if it loses.
+
+Seat 1's flags are the change, seat 2's the bot it is measured against, a flag
+for neither both's:
 
 ```
 $PARUN ab --jobs 4 --decks precon --cutoff 40 --finals 1=2 --finals 2=0 finals-2-against-0
@@ -349,6 +361,28 @@ parun ab --jobs 4 --decks precon --batch 1 --max-batches 128 --limit 1200 \
 
 It rarely decides a game: 7 deals that count can't say whether it helps. It is
 kept for the mistake it stops, not for wins.
+
+### Counting mana sources, 2026-12-29
+
+The evaluation counts a player's nonland mana sources (`manaSources`), so that a
+mana rock is worth its card (see #16382). At weight 1 against weight 0, over core-set
+precons, on four cores in two sittings of 3 hours 20 minutes in all, from
+`b48633622`; `without.json` is `Weights.neutral` with `manaSources` 0:
+
+```
+parun ab --jobs 4 --decks precon --batch 1 --max-batches 64 --limit 1200 \
+  --cutoff 40 --finals 0 --weights 2=without.json mana-sources-against-none
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| undecided | 128 | 0 | 3 | 124 | 1 | 48.8% | 0.250 |
+
+The log likelihood ratio was -1.53. 42 of the 160 core-set decks hold a source,
+so few games turn on it, and 3 deals that count can't say whether it helps or
+hurts. It is kept for the mistake it stops, not for wins. Two games of Nature's
+Fury against Death's Minions (M10) took the same CPU time with the count and
+without.
 
 ## Fitting the evaluation weights
 
