@@ -57,7 +57,7 @@
           "name": "draw"
         }
       ],
-      "commanderDeckRules": [
+      "deckRules": [
         {
           "type": "NoMaximumDeckSize"
         }

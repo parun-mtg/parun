@@ -74,7 +74,6 @@ import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.CombatRestriction as CombatRestriction
-import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyDomain as CopyDomain
@@ -93,6 +92,7 @@ import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
@@ -882,11 +882,13 @@ counterRestrictionNames asking = Const.getConst . Children.counterRestrictionChi
 counterLimitNames :: (Monoid r) => Asking r -> CounterLimit.CounterLimit -> r
 counterLimitNames asking = Const.getConst . Children.counterLimitChildren (ruleVisitors asking)
 
-commanderDeckRuleNames :: (Monoid r) => Asking r -> CommanderDeckRule.CommanderDeckRule -> r
-commanderDeckRuleNames asking x = case x of
-  CommanderDeckRule.NoMaximumDeckSize -> mempty
-  CommanderDeckRule.AnyColorIdentity matching -> filterNames asking matching
-  CommanderDeckRule.ChosenExtraColor matching -> filterNames asking matching
+deckRuleNames :: (Monoid r) => Asking r -> DeckRule.DeckRule -> r
+deckRuleNames asking x = case x of
+  DeckRule.NoMaximumDeckSize -> mempty
+  DeckRule.AnyColorIdentity matching -> filterNames asking matching
+  DeckRule.ChosenExtraColor matching -> filterNames asking matching
+  DeckRule.MinimumReducedBy _ -> mempty
+  DeckRule.NoneMatching matching -> filterNames asking matching
 
 keywordCostRestrictionNames :: (Monoid r) => Asking r -> KeywordCostRestriction.KeywordCostRestriction -> r
 keywordCostRestrictionNames asking = Const.getConst . Children.keywordCostRestrictionChildren (ruleVisitors asking)
@@ -1053,7 +1055,7 @@ faceNames asking onCard =
       Children.MkFaceChildren
         { Children.facePower = Const.Const . powerNames asking,
           Children.faceToughness = Const.Const . toughnessNames asking,
-          Children.faceCommanderDeckRule = Const.Const . commanderDeckRuleNames asking,
+          Children.faceDeckRule = Const.Const . deckRuleNames asking,
           Children.facePregameExile = Const.Const . filterNames asking . PregameExile.filter,
           Children.faceKeyword = Const.Const . keywordNames asking,
           Children.faceColor = const (Const.Const mempty),

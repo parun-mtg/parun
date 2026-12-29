@@ -33,11 +33,13 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Rarity as Rarity
+import qualified Parun.Types.RuleFamily as RuleFamily
 
 -- | A section's cards by name.
 named :: Map.Map Printing.Printing Natural.Natural -> Map.Map String Natural.Natural
@@ -55,6 +57,20 @@ spec s dataRoot registry = Spec.describe s "Limited" $ do
         deck <- built counts
         Spec.assertEqWith s "main deck" (named (Deck.cards deck)) (Map.fromList main)
         Spec.assertEqWith s "sideboard" (named (Deck.sideboard deck)) (Map.fromList side)
+
+  Spec.it s "CR 315.2 starts with its conspiracies, but one that forbids its deck or its spells" $ do
+    deck <- built [("Grizzly Bears", 23), ("Sentinel Dispatch", 1), ("Sovereign's Realm", 1), ("Hymn of the Wilds", 1), ("Double Stroke", 1)]
+    Spec.assertEqWith s "in the command zone" (named (Deck.conspiracies deck)) (Map.fromList [("Double Stroke", 1), ("Sentinel Dispatch", 1)])
+    Spec.assertEqWith s "in the sideboard" (named (Deck.sideboard deck)) (Map.fromList [("Hymn of the Wilds", 1), ("Sovereign's Realm", 1)])
+
+  Spec.it s "gives a limited player the basic lands they need outside the game, and no other player any" $ do
+    forest <- S.printingOf s registry "Forest"
+    let deck = (Deck.fromCards (Map.singleton forest 40)) {Deck.sideboard = Map.singleton forest 1}
+        under family = Limited.stocked registry (Just (Format.MkFormat family Nothing Set.empty)) deck
+    limited <- under RuleFamily.Limited
+    Spec.assertEqWith s "limited" (named (Deck.sideboard limited)) (Map.fromList [("Forest", 41), ("Island", 40), ("Mountain", 40), ("Plains", 40), ("Swamp", 40)])
+    constructed <- under RuleFamily.Constructed
+    Spec.assertEqWith s "constructed" constructed deck
 
   Spec.it s "plays the two colours with the best cards, and the rest is the sideboard" $
     builds
@@ -151,9 +167,9 @@ spec s dataRoot registry = Spec.describe s "Limited" $ do
       Spec.assertEqWith s (about "'s missing cards") missing []
       Spec.assertEqWith s (about "'s size") (Foldable.sum (Deck.cards deck)) 40
       Spec.assertEqWith s (about "'s violations") (check GameSettings.plain (Just (Legality.poolOf (Deck.fromCards held))) deck) []
-      -- Every card of the pool is in the deck or its sideboard, basic lands
-      -- beside.
-      let used = Map.unionWith (+) (named (Deck.cards deck)) (named (Deck.sideboard deck))
+      -- Every card of the pool is in the deck, its sideboard or the command
+      -- zone, basic lands beside.
+      let used = Map.unionsWith (+) (fmap named [Deck.cards deck, Deck.sideboard deck, Deck.conspiracies deck])
       Spec.assertEqWith s (about "'s lost cards") (Map.differenceWith (\count most -> if count > most then Just count else Nothing) (named held) used) Map.empty
       listed <- sound (DeckList.parse registry (Limited.render registry deck))
       Spec.assertEqWith s (about "'s bad lines") (DeckList.problems listed) []

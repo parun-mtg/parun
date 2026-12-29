@@ -561,8 +561,6 @@ library
     Parun.Codec.CombatStepSpec
     Parun.Codec.CommanderColors
     Parun.Codec.CommanderColorsSpec
-    Parun.Codec.CommanderDeckRule
-    Parun.Codec.CommanderDeckRuleSpec
     Parun.Codec.CommittedCrime
     Parun.Codec.CommittedCrimeSpec
     Parun.Codec.CompanionCondition
@@ -808,6 +806,8 @@ library
     Parun.Codec.DealtDamageToSpec
     Parun.Codec.DeckLimit
     Parun.Codec.DeckLimitSpec
+    Parun.Codec.DeckRule
+    Parun.Codec.DeckRuleSpec
     Parun.Codec.DeclarationTrigger
     Parun.Codec.DeclarationTriggerSpec
     Parun.Codec.DeclaredRole
@@ -873,6 +873,8 @@ library
     Parun.Codec.DivisionBoundSpec
     Parun.Codec.DoesNotUntapNext
     Parun.Codec.DoesNotUntapNextSpec
+    Parun.Codec.DraftAbility
+    Parun.Codec.DraftAbilitySpec
     Parun.Codec.DraftBooster
     Parun.Codec.DraftBoosterSpec
     Parun.Codec.DraftNote
@@ -2384,6 +2386,7 @@ library
     Parun.Engine.Devotion
     Parun.Engine.Dice
     Parun.Engine.Discover
+    Parun.Engine.DraftNote
     Parun.Engine.Driver
     Parun.Engine.Dungeon
     Parun.Engine.Earthbend
@@ -3196,7 +3199,6 @@ library
     Parun.Types.CombatRestriction
     Parun.Types.CombatStep
     Parun.Types.CommanderColors
-    Parun.Types.CommanderDeckRule
     Parun.Types.CommandZoneDecision
     Parun.Types.CommittedCrime
     Parun.Types.CompanionCondition
@@ -3344,6 +3346,7 @@ library
     Parun.Types.Decider
     Parun.Types.Deck
     Parun.Types.DeckLimit
+    Parun.Types.DeckRule
     Parun.Types.DeclarationTrigger
     Parun.Types.DeclaredRole
     Parun.Types.DefendersAre
@@ -3388,6 +3391,7 @@ library
     Parun.Types.Dividing
     Parun.Types.DivisionBound
     Parun.Types.DoesNotUntapNext
+    Parun.Types.DraftAbility
     Parun.Types.DraftBooster
     Parun.Types.DraftNote
     Parun.Types.DraftNoteTally
@@ -4147,6 +4151,7 @@ library
     Parun.Types.StepOccurrence
     Parun.Types.StepOfControllerOf
     Parun.Types.StepOfSeats
+    Parun.Types.StepOrdinal
     Parun.Types.StickerContent
     Parun.Types.StickerKind
     Parun.Types.StickerPlacement

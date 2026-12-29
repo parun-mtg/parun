@@ -627,8 +627,8 @@ payableAmong among (MkPricedBoard board boardReads snapshot sources _) modes win
 -- alone cannot be paid. That climb stops when a component's demand grows with X
 -- (Cost.componentDemandGrowsWith) or at CR 101.1's ceiling.
 --
--- Where a cost change or restricted mana reads the spell's mana value, each X
--- that can bring one in (pricedXs): Stroke of Genius under The Scarlet Witch.
+-- Where a cost change, restricted mana or mana spent as another reads the
+-- spell's mana value, each X that can bring one in (pricedXs): Stroke of Genius under The Scarlet Witch.
 --
 -- CR 107.3c: a face whose text defines X is asked at that X alone, once per
 -- player its caster may choose before it (Face.chosenPlayer), so the cast is
@@ -783,7 +783,11 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
       subject = PaymentSubject.Casting oid narrowing
       -- Mana.costClausesFor's answer for `subject`, off the card's shared
       -- projection, once for every completion asked (#10847).
-      costClauses = Mana.withSpending spending (PlayerEffect.spendManaAsThoughCasting here pid oid gs)
+      -- With the X bound, on the board it is a spell on, for a clause reading
+      -- its mana value (CR 202.3e); the scenario
+      -- emissarys-ploy-spends-any-color-on-a-creature-whose-announced-x-makes-its-mana-value
+      -- proves it.
+      costClauses = Mana.withSpending spending (PlayerEffect.spendManaAsThoughCasting here pid oid (if unbound && x > 0 then Game.asSpell pid oid priced else gs))
       -- Priced with the X bound: CR 106.6 restricts the helper's mana too.
       assisted = Cost.assistable pricedSpell subject pid oid priced
       withX o = o {Object.bindings = Map.union (Binding.fromChoices Map.empty (Just x) Seq.empty) (Object.bindings o)}

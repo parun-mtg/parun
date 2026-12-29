@@ -99,12 +99,13 @@ modifiersOf pid gs = do
   face <- Game.faceOf oid gs
   Face.vanguard face
 
--- | The "you begin the game with" actions this player's vanguard prints
--- (Face.gameStartActions), each beside the card taking it. Off the printed face,
--- modifiersOf's reason: no copy effect reaches a vanguard card.
+-- | The game-start actions this player's vanguard ("you begin the game with")
+-- and face-up conspiracies (Emissary's Ploy, CR 315.5a) print
+-- (Face.gameStartActions), each beside the card taking it. Off the face it
+-- shows, modifiersOf's reason: no copy effect reaches either card.
 gameStartActionsOf :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, HandAction.HandAction Card.Card)]
 gameStartActionsOf pid gs = do
-  oid <- Maybe.maybeToList (vanguardOf pid gs)
+  oid <- Game.zoneMembers Zone.Command pid gs
   face <- Maybe.maybeToList (Game.faceOf oid gs)
   fmap ((,) oid) (Face.gameStartActions face)
 

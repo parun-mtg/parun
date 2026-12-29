@@ -1,0 +1,219 @@
+{
+  "description": "CR 707.10: Double Stroke copies an instant its owner casts with the chosen name",
+  "game": [
+    {
+      "deck": [
+        "1 Mountain",
+        "1 Shock",
+        "26 Wastes",
+        "Conspiracies",
+        "Double Stroke"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "28 Swamp"
+      ],
+      "name": "bob"
+    }
+  ],
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Shock"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Shock",
+            "Wastes",
+            "Wastes#2",
+            "Wastes#3",
+            "Wastes#4",
+            "Wastes#5",
+            "Wastes#6",
+            "Wastes#7",
+            "Wastes#8",
+            "Wastes#9",
+            "Wastes#10",
+            "Wastes#11",
+            "Wastes#12",
+            "Wastes#13",
+            "Wastes#14",
+            "Wastes#15",
+            "Wastes#16",
+            "Wastes#17",
+            "Wastes#18",
+            "Wastes#19",
+            "Wastes#20",
+            "Wastes#21",
+            "Wastes#22",
+            "Wastes#23",
+            "Wastes#24",
+            "Wastes#25",
+            "Wastes#26"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Swamp",
+            "Swamp#2",
+            "Swamp#3",
+            "Swamp#4",
+            "Swamp#5",
+            "Swamp#6",
+            "Swamp#7",
+            "Swamp#8",
+            "Swamp#9",
+            "Swamp#10",
+            "Swamp#11",
+            "Swamp#12",
+            "Swamp#13",
+            "Swamp#14",
+            "Swamp#15",
+            "Swamp#16",
+            "Swamp#17",
+            "Swamp#18",
+            "Swamp#19",
+            "Swamp#20",
+            "Swamp#21",
+            "Swamp#22",
+            "Swamp#23",
+            "Swamp#24",
+            "Swamp#25",
+            "Swamp#26",
+            "Swamp#27",
+            "Swamp#28"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "TurnConspiracyFaceUp Double Stroke"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Mountain"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "Mountain"
+          ],
+          "object": "Shock",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 16,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

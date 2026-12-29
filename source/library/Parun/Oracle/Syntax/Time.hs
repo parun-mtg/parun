@@ -28,6 +28,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepEdge as StepEdge
+import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.WhileLimit as WhileLimit
@@ -100,7 +101,7 @@ firsts =
       upkeep = Phase.Beginning BeginningStep.Upkeep
    in [ ("at the beginning of the first upkeep", begins upkeep Nothing PlayerRelation.AnyPlayer),
         ("at the beginning of your first upkeep", begins upkeep Nothing PlayerRelation.You),
-        ("at the beginning of your first main phase of the game", begins Phase.PrecombatMain (Just 1) PlayerRelation.You)
+        ("at the beginning of your first main phase of the game", begins Phase.PrecombatMain (Just (StepOrdinal.OfTurn 1)) PlayerRelation.You)
       ]
 
 -- | A moment, in the words for it before the first turn or after it began.

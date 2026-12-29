@@ -36,12 +36,14 @@ import qualified Parun.Engine.PregameExile as PregameExile.Engine
 import qualified Parun.Engine.RuleFamily as RuleFamily
 import qualified Parun.Engine.Scheme as Scheme
 import qualified Parun.Engine.Seating as Seating
+import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardIdentity as CardIdentity
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Emperors as Emperors
@@ -79,6 +81,7 @@ import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnResume as TurnResume
@@ -221,6 +224,8 @@ gameWith settings order =
               -- is set aside, and which cards a player brought is their deck's
               -- business -- createDeck below.
               Player.startingDeck = Map.empty,
+              -- CR 905.1d: settled as the game begins ('notePools').
+              Player.leftCardsOut = False,
               -- CR 103.2b: nobody has revealed a companion in a game whose decks
               -- have not been built yet -- createDeck's caller below is where
               -- that round runs.
@@ -638,7 +643,26 @@ takeGameStartActions perform seated =
 -- event closes that part of the log (Turn.duringTurn), and the tallies kept
 -- beside the log begin again.
 beginGame :: Game.Type.Game ()
-beginGame = State.modify' (Game.overTurn Turn.clearTallies . Event.recordEvent GameEvent.GameBegan)
+beginGame = State.modify' (Game.overTurn Turn.clearTallies . Event.recordEvent GameEvent.GameBegan . notePools)
+
+-- CR 905.1d: which players' card pools did not all start this game in their
+-- library or the command zone (Worldknit): a player with a card outside the
+-- game, or exiled before it (CR 607.2n). Cards named as the basic land types
+-- count for nothing outside the game, where a limited player has as many as
+-- they need without drafting one (Sovereign's Realm's ruling of 2016-08-23);
+-- docs/decisions/which-cards-outside-the-game-are-in-a-card-pool.md.
+--
+-- A card a restarted game's predecessor or a main game holds out of this one is
+-- outside it too (CR 730.4).
+notePools :: GameState.GameState -> GameState.GameState
+notePools gs =
+  let basics = Set.fromList (fmap (CardName.MkCardName . Subtype.subtypeWord) (filter (Maybe.isJust . Subtype.Engine.subtypeMana) [minBound .. maxBound]))
+      drafted printingId = maybe False (Set.disjoint basics . Game.namesFor Nothing) (Game.cardOfPrinting printingId gs)
+      sideboard = Foldable.any drafted . Map.keys . Map.filter (> 0) . Player.outsideTheGame
+      exiled pid = Foldable.any (\oid -> fmap Object.owner (Game.lookupObject oid gs) == Just pid) (Map.keys (GameState.exiledBeforeGame gs))
+      heldOut pid = Foldable.any (\entry -> OutsideObject.owner entry == pid && drafted (OutsideObject.printing entry)) (Map.elems (GameState.outsideObjects gs))
+      note pid player = player {Player.leftCardsOut = sideboard player || exiled pid || heldOut pid}
+   in gs {GameState.players = Map.mapWithKey note (GameState.players gs)}
 
 -- CR 713.8 / CR 108.2: a melded permanent is ONE object represented by TWO
 -- cards, so a funnel that carries cards over -- CR 728.2's restart and CR

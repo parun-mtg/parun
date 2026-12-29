@@ -159,6 +159,9 @@ data Quantity
     -- of GameState.seating, or anyone on their team under shared team turns (CR
     -- 103.1a) -- else 0.
     IsStartingPlayer PlayerRef.PlayerRef
+  | -- | CR 905.1d: 1 if every card in that player's card pool started the game
+    -- in their library or the command zone (Player.leftCardsOut), else 0.
+    PlayedWholePool PlayerRef.PlayerRef
   | -- | CR 102.1: 1 if that player is the active player, else 0.
     IsActivePlayer PlayerRef.PlayerRef
   | -- | CR 500.7: how many turns of that kind of the game that player has begun.

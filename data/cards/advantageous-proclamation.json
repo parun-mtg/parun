@@ -1,0 +1,19 @@
+{
+  "faces": [
+    {
+      "deckRules": [
+        {
+          "type": "MinimumReducedBy",
+          "value": 5
+        }
+      ],
+      "name": "Advantageous Proclamation",
+      "oracleText": "(Start the game with this conspiracy face up in the command zone.)\nYour minimum deck size is reduced by five.",
+      "typeLine": {
+        "types": [
+          "Conspiracy"
+        ]
+      }
+    }
+  ]
+}

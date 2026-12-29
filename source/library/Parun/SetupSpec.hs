@@ -336,6 +336,22 @@ setupSpec s registry = Spec.describe s "Setup" $ do
     Spec.assertEqWith s "bob noted nothing" (notesOf S.bob built) (Just Map.empty)
     Spec.assertEqWith s "a subgame keeps alice's notes" (notesOf S.alice (Setup.subgameStateFrom S.alice built)) (Just notes)
 
+  -- docs/decisions/which-cards-outside-the-game-are-in-a-card-pool.md.
+  Spec.it s "CR 905.1d a player's whole card pool is in play but for a sideboard card, basic lands aside, or one exiled before the game" $ do
+    forest <- S.printingOf s registry "Forest"
+    wastes <- S.printingOf s registry "Wastes"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    dispatch <- S.printingOf s registry "Sentinel Dispatch"
+    let leftOut change =
+          let built = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) (Setup.createDeck S.alice (change (Deck.fromCards (Map.singleton forest 40))) >> Setup.beginGame)
+           in fmap Player.leftCardsOut (Map.lookup S.alice (GameState.players built))
+    Spec.assertEqWith s "no sideboard" (leftOut id) (Just False)
+    Spec.assertEqWith s "a Forest" (leftOut (\deck -> deck {Deck.sideboard = Map.singleton forest 4})) (Just False)
+    Spec.assertEqWith s "a Wastes" (leftOut (\deck -> deck {Deck.sideboard = Map.singleton wastes 1})) (Just True)
+    Spec.assertEqWith s "a Grizzly Bears" (leftOut (\deck -> deck {Deck.sideboard = Map.singleton bears 1})) (Just True)
+    Spec.assertEqWith s "a conspiracy beside it" (leftOut (\deck -> deck {Deck.conspiracies = Map.singleton dispatch 1})) (Just False)
+    Spec.assertEqWith s "a card exiled first" (leftOut (\deck -> deck {Deck.exiledBeforeGame = Map.singleton (CardName.MkCardName (Text.pack "Arcane Savant")) (Map.singleton bears 1)})) (Just True)
+
   -- CR 607.2n: what a player exiles before shuffling arrives with their deck,
   -- and is in exile, theirs, and linked by the name it was exiled with before
   -- any library is built. A subgame's zones are new (CR 730.2), so it has none.

@@ -18,8 +18,10 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Card as EngineCard
+import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.RuleFamily as RuleFamily
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
@@ -31,8 +33,12 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Format as Format
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.PlayerEffect as PlayerEffect
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingEntry as PrintingEntry
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
@@ -69,6 +75,17 @@ basics registry =
       lands = Map.fromList (fmap (\color -> (color, named color)) [minBound .. maxBound])
    in fmap (Map.mapMaybe id) . sequenceA <$> traverse (\name -> printed registry name Nothing) lands
 
+-- | A deck with the basic lands a limited player has outside the game without
+-- drafting them, "as many as needed" (Sovereign's Realm's ruling of
+-- 2016-08-23): more of each than a game plays. As it was in any other format.
+stocked :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Deck.Deck -> m Deck.Deck
+stocked registry format deck
+  | maybe False (RuleFamily.drafted . Format.rules) format = do
+      found <- basics registry
+      let lands = either (const []) Map.elems found
+      pure deck {Deck.sideboard = Map.unionWith (+) (Deck.sideboard deck) (Map.fromList (fmap (\land -> (land, 40)) lands))}
+  | otherwise = pure deck
+
 -- | The printing a deck list's line would name: the card of a name, at a set
 -- code and collector number or else its first.
 printed :: (Monad m) => Registry.Registry m -> Text.Text -> Maybe PrintingIdentity.PrintingIdentity -> m (Either InvalidCorpus.InvalidCorpus (Maybe Printing.Printing))
@@ -88,10 +105,12 @@ rarityIn booster printing = Maybe.fromMaybe Rarity.MkSpecial $ do
 -- | A deck of 40 or more (CR 100.2b) from a pool, given each printing's
 -- rarity and a basic land of each colour: two colours ('strongest'), 23
 -- spells of them ('chosen'), a third colour's where those run short, and
--- lands ('split'). The rest of the pool is its sideboard.
+-- lands ('split'), beside its conspiracies ('conspires'). The rest of the pool
+-- is its sideboard.
 build :: (Printing.Printing -> Rarity.Rarity) -> Map.Map Color.Color Printing.Printing -> Map.Map Printing.Printing Natural.Type.Natural -> Deck.Deck
-build rarityOf plenty held =
-  let ordered = ranked rarityOf held
+build rarityOf plenty pooled =
+  let (conspiring, held) = Map.partitionWithKey (\printing _ -> conspires (Printing.card printing)) pooled
+      ordered = ranked rarityOf (Map.filterWithKey (\printing _ -> not (isConspiracy (Printing.card printing))) held)
       castable colors = filter (Foldable.any (const True) . CardColors.castableFaces colors . Printing.card . snd) ordered
       best n cards = (Foldable.sum (fmap fst (take n cards)), Foldable.length cards)
       main = strongest (best spells . castable) pairs
@@ -115,7 +134,26 @@ build rarityOf plenty held =
       fromPool = tally (fmap (circled . snd) deckSpells <> duals)
       added = Map.fromListWith (+) (Map.elems (Map.intersectionWith (,) plenty (Map.filter (> 0) lands)))
       left = Map.differenceWith (\n used -> let rest = Natural.minusSaturating n used in if rest == 0 then Nothing else Just rest) (Map.mapKeysWith (+) circled held) fromPool
-   in (Deck.fromCards (Map.unionWith (+) fromPool added)) {Deck.sideboard = left}
+   in (Deck.fromCards (Map.unionWith (+) fromPool added)) {Deck.sideboard = left, Deck.conspiracies = conspiring}
+
+-- | Whether a card is a conspiracy, no part of a deck (CR 315.3).
+isConspiracy :: Card.Card -> Bool
+isConspiracy = Conspiracy.isConspiracyFace . EngineCard.combined
+
+-- | Whether a bot starts the game with a card: a conspiracy that forbids its
+-- deck and its player nothing (CR 315.2 has it as they like).
+conspires :: Card.Card -> Bool
+conspires card =
+  let face = EngineCard.combined card
+      forbids effect = case effect of
+        PlayerEffect.CantCastMatching _ _ -> True
+        _ -> False
+      restricting rule = case rule of
+        DeckRule.NoneMatching _ -> True
+        _ -> False
+   in isConspiracy card
+        && not (Foldable.any restricting (Face.deckRules face))
+        && not (Foldable.any (forbids . PlayerStaticAbility.effect) (Face.playerAbilities face))
 
 -- | How many spells a deck has where its pool allows, beside 17 lands.
 spells :: Int

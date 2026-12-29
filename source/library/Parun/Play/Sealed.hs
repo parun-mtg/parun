@@ -7,6 +7,7 @@ module Parun.Play.Sealed where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
@@ -19,8 +20,10 @@ import qualified Parun.Play.Tournament as Tournament
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Booster as Booster.Type
 import qualified Parun.Types.BoosterSheet as BoosterSheet
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Key as Key
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingIdentity as PrintingIdentity
@@ -45,16 +48,20 @@ colouring registry booster =
    in fmap (fmap coloured) (Limited.pool registry balanced)
 
 -- | A deck not begun from this pool: every card of it in the sideboard
--- (CR 100.4b).
-unbegun :: Registry.Registry m -> Map.Map Printing.Printing Natural.Type.Natural -> Text.Text
-unbegun registry held = Limited.render registry (Deck.fromCards Map.empty) {Deck.sideboard = held}
+-- (CR 100.4b), with the notes of its draft, if any.
+unbegun :: Registry.Registry m -> Notes -> Map.Map Printing.Printing Natural.Type.Natural -> Text.Text
+unbegun registry noted held = Limited.render registry (Deck.fromCards Map.empty) {Deck.sideboard = held, Deck.draftNotes = Tournament.notesListed noted}
 
--- | The deck a bot builds from these packs of a set.
-built :: (Monad m) => Registry.Registry m -> Booster.Type.Booster -> [[PrintingIdentity.PrintingIdentity]] -> m (Either InvalidCorpus.InvalidCorpus Text.Text)
-built registry booster packs = do
+-- | CR 905.2b: what a drafter noted.
+type Notes = Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote)
+
+-- | The deck a bot builds from these packs of a set, or its picks, with the
+-- notes of its draft, if any.
+built :: (Monad m) => Registry.Registry m -> Booster.Type.Booster -> Notes -> [[PrintingIdentity.PrintingIdentity]] -> m (Either InvalidCorpus.InvalidCorpus Text.Text)
+built registry booster noted packs = do
   pool <- Limited.pool registry (Foldable.concat packs)
   plenty <- Limited.basics registry
-  pure ((\(held, _) lands -> Limited.render registry (Limited.build (Limited.rarityIn booster) lands held)) <$> pool <*> plenty)
+  pure ((\(held, _) lands -> Limited.render registry (Limited.build (Limited.rarityIn booster) lands held) {Deck.draftNotes = Tournament.notesListed noted}) <$> pool <*> plenty)
 
 -- | The cards the event keeps that the registry has none of.
 missing :: (Monad m) => Registry.Registry m -> Tournament.Tournament -> m (Either InvalidCorpus.InvalidCorpus [PrintingIdentity.PrintingIdentity])

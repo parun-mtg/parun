@@ -2,6 +2,7 @@
 
 module Parun.Codec.DraftNoteSpec where
 
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DraftNote as DraftNote
@@ -10,6 +11,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.DraftNote as DraftNote
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Subtype as Subtype
 
@@ -25,4 +27,6 @@ spec s = Spec.describe s "Parun.Codec.DraftNote" $ do
     CommonSpec.assertCodec s DraftNote.codec (DraftNote.CreatureType Subtype.Goblin) " {\"type\":\"CreatureType\",\"value\":\"Goblin\"} "
   Spec.it s "Player" $
     CommonSpec.assertCodec s DraftNote.codec (DraftNote.Player (PlayerId.MkPlayerId 1)) " {\"type\":\"Player\",\"value\":1} "
+  Spec.it s "Removed" $
+    CommonSpec.assertCodec s DraftNote.codec (DraftNote.Removed (CardName.MkCardName (Text.pack "Storm Crow")) (Set.singleton Keyword.Flying)) " {\"type\":\"Removed\",\"value\":{\"card\":\"Storm Crow\",\"keywords\":[{\"type\":\"Flying\"}]}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DraftNote.codec

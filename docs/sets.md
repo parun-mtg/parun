@@ -3,8 +3,8 @@
 A set is complete when `data/decks/sets/<set>/all.txt` lists it: the suite
 reads every list, so its cards stay in the pool. `data/decks/sets.json` holds
 each set's name and release date. What is still missing: #16376 (un-cards),
-#16377 (digital-only), #16378 (playtest), #16379 (challenge decks), #16380
-(draft matters) and #16381 (planes).
+#16377 (digital-only), #16378 (playtest), #16379 (challenge decks) and #16381
+(planes).
 
 ## Left out
 
@@ -15,10 +15,7 @@ otherwise. Every other card of these sets is in the pool.
 | --- | --- |
 | Unlimited (2ED) | Chaos Orb, a dexterity card (#250) |
 | Legends (LEG) | Falling Star, a dexterity card |
-| Conspiracy (CNS), no list | 9 conspiracies; 7 cards that matter only in the draft (#16380) |
-| Conspiracy: Take the Crown (CN2), no list | 11 conspiracies; 5 cards that matter only in the draft (#16380) |
 | Secret Lair Drop (SLD), no list | 6 un-cards: Applejack, Blacker Lotus, Fluttershy, Pinkie Pie, Rainbow Dash and the sticker sheet (#16376) |
-| The List (PLST), no list | The conspiracies Hymn of the Wilds and Iterative Analysis; Agent of Acquisitions and Cogwork Librarian, which matter only while drafting (#16380) |
 | Mystery Booster 2 (MB2), no list | Its playtest cards (#16378) |
 | Black Lotus Unknown Planechase (OUNK), Secret Lair Showcase Planes (PSSC) | Every plane printed only there (#16381) |
 

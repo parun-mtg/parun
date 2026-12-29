@@ -52,8 +52,8 @@ data Entry = MkEntry
     -- a list that reads one (Parun.DeckList.makes).
     choices :: Set.Set (DeckList.Section, DeckList.Choice),
     -- | Whether a deck the builder edits may hold it: not a vanguard or
-    -- scheme card (CR 313.1, 314.1), a dungeon (CR 309.2) or a conspiracy
-    -- (CR 315.3).
+    -- scheme card (CR 313.1, 314.1) or a dungeon (CR 309.2). A conspiracy goes
+    -- beside the deck (CR 315.2).
     buildable :: Bool
   }
   deriving (Eq, Show)
@@ -119,7 +119,7 @@ entryOf c =
   let front = NonEmpty.head (Card.faces c)
       printed = fmap printedOf (NonEmpty.toList (Card.faces c))
       kindsOf = foldMap (TypeLine.types . Face.typeLine) (Card.faces c)
-      outside = [CardType.Conspiracy, CardType.Dungeon, CardType.Scheme, CardType.Vanguard]
+      outside = [CardType.Dungeon, CardType.Scheme, CardType.Vanguard]
    in if Card.synthetic c
         then Nothing
         else

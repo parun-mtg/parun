@@ -1,0 +1,23 @@
+{-# LANGUAGE Safe #-}
+
+module Parun.Types.DeckRule where
+
+import qualified Numeric.Natural as Natural
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Keyword as Keyword
+
+-- | A deck-construction rule a card changes for one player's deck: the one it
+-- is the commander of (CR 903.5e), or the one its owner starts the game with
+-- it as a conspiracy beside (CR 315.5a).
+data DeckRule
+  = -- | "A deck with this commander has no maximum deck size." (CR 903.5a)
+    NoMaximumDeckSize
+  | -- | Matching cards are exempt from CR 903.5c and 903.5d (CR 903.5e).
+    AnyColorIdentity (Filter.Filter Keyword.Keyword)
+  | -- | Matching cards' identity may add one colour the deck chooses (CR 903.5e).
+    ChosenExtraColor (Filter.Filter Keyword.Keyword)
+  | -- | "Your minimum deck size is reduced by" this many, each copy again (CR 100.2b; Advantageous Proclamation).
+    MinimumReducedBy Natural.Natural
+  | -- | "Your starting deck can't have" matching cards (CR 101.1; Sovereign's Realm).
+    NoneMatching (Filter.Filter Keyword.Keyword)
+  deriving (Eq, Ord, Show)

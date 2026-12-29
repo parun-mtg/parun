@@ -194,7 +194,6 @@ import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatRestriction as CombatRestriction
-import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Types.CompanionCondition as CompanionCondition
 import qualified Parun.Types.ComparedTo as ComparedTo
 import qualified Parun.Types.Compares as Compares
@@ -265,6 +264,7 @@ import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.DealtDamage as DealtDamage
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Defense as Defense
 import qualified Parun.Types.DefinedX as DefinedX
@@ -696,11 +696,13 @@ vanillaFace name typeLine =
       Face.canBeYourCommander = False,
       Face.claimsStartingPlayer = False,
       Face.additionalHand = Nothing,
+      Face.startingHandSize = Nothing,
       Face.anteOnly = False,
       Face.circlesTwo = False,
       Face.deckLimit = Nothing,
-      Face.commanderDeckRules = Set.empty,
+      Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
+      Face.draftAbilities = [],
       Face.countsAsNamedFor = Set.empty,
       Face.keywords = Map.empty,
       Face.colorIndicator = Set.empty,
@@ -4244,6 +4246,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.HasPlayerDesignation {} -> []
   Quantity.Type.OnEventTeam {} -> []
   Quantity.Type.IsStartingPlayer _ -> []
+  Quantity.Type.PlayedWholePool _ -> []
   Quantity.Type.IsActivePlayer _ -> []
   Quantity.Type.TurnsBegun {} -> []
   Quantity.Type.HasDesignation _ -> []
@@ -6636,11 +6639,15 @@ cardFilters card =
         <> Foldable.concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
         <> ruleAbilitiesFilters (Face.ruleAbilities card)
         <> ( do
-               CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules card)
+               DeckRule.AnyColorIdentity matching <- Set.toList (Face.deckRules card)
                pure (Unframed, matching)
            )
         <> ( do
-               CommanderDeckRule.ChosenExtraColor matching <- Set.toList (Face.commanderDeckRules card)
+               DeckRule.ChosenExtraColor matching <- Set.toList (Face.deckRules card)
+               pure (Unframed, matching)
+           )
+        <> ( do
+               DeckRule.NoneMatching matching <- Set.toList (Face.deckRules card)
                pure (Unframed, matching)
            )
         <> fmap (\exile -> (Unframed, PregameExile.filter exile)) (Maybe.maybeToList (Face.pregameExile card))

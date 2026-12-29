@@ -308,6 +308,8 @@ import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.SpellCast as SpellCast
+import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
+import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
@@ -1252,11 +1254,11 @@ castBanFloors criterion = case criterion of
     | Foldable.elem comparison [Comparison.GreaterThan, Comparison.AtLeast] -> [criterion]
   _ -> []
 
--- A cast ban's conjuncts holding the mana value to exactly its source's chosen
--- number (Sanctum Prelate): one mana value is banned, and
--- PlayerEffect.reachableXs samples an announced X at three or more, so one
--- always escapes, as the rule has it, and the mana value lint exempts them.
--- Every other shape is the lint's, one under a Not or an Or included.
+-- A cast ban's, or a mana-spending clause's, conjuncts holding the mana value to
+-- exactly its source's chosen number (Sanctum Prelate, Emissary's Ploy). Of a
+-- ban: one mana value is banned, and PlayerEffect.reachableXs samples an
+-- announced X at three or more, so one always escapes, as the rule has it, and
+-- the mana value lint exempts them. Every other shape is the lint's, one under a Not or an Or included.
 castBanPoints :: Filter.Type.Filter keyword -> [Filter.Type.Filter keyword]
 castBanPoints criterion = case criterion of
   Filter.Type.And fs -> Foldable.concatMap castBanPoints fs
@@ -1628,8 +1630,8 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- the offence.
 --
 -- StandingHostFramed positions are REJECTED, though Parun.Engine.SourceContext
--- fills their contexts: no card asks a chosen name in a CR 604.2 or CR 603.4
--- clause yet. The self-test below plants the atom in a static condition and
+-- fills their contexts: no card asks a chosen name in a CR 604.2 clause
+-- yet. The self-test below plants the atom in a static condition and
 -- expects the offence.
 --
 -- An ALLOWLIST rather than "wherever Filter.Context.sourceChosenNames is
@@ -1640,7 +1642,7 @@ hasChosenNameCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenNameCounts card
   | CardSpec.surveyedAtoms hasChosenNameTag card == 0 = (0, 0)
   | otherwise =
-      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.ResolutionAmountFramed, CardSpec.HandSweepFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.ResolutionAmountFramed, CardSpec.HandSweepFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.InterveningFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
        in (total True, total False)
 
 -- CR 201.4's chosen name is answerable only where
@@ -3280,6 +3282,19 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Alpine Moon", 1), -- its static ability's affected set
         ("Vexing Arcanix", 3), -- its two moves' ObjectRefs and its damage clause's gate
         ("Booby Trap", 1), -- its trigger condition
+        ("Echoing Boon", 1), -- its intervening "if"
+        ("Adriana's Valor", 1), -- its trigger condition
+        ("Assemble the Rank and Vile", 1), -- its static ability's affected set
+        ("Brago's Favor", 1), -- its printed player ability
+        ("Double Stroke", 1), -- its trigger condition
+        ("Hired Heist", 1), -- its trigger condition
+        ("Incendiary Dissent", 1), -- its static ability's affected set
+        ("Iterative Analysis", 1), -- its trigger condition
+        ("Muzzio's Preparations", 1), -- its replacement effect
+        ("Natural Unity", 1), -- its static ability's affected set
+        ("Secret Summoning", 2), -- its trigger condition and its own search
+        ("Secrets of Paradise", 1), -- its static ability's affected set
+        ("Unexpected Potential", 1), -- its printed player ability
         ("Summoner's Bond", 2), -- its trigger condition and its own search
         ("Spoils of the Vault", 3), -- its reveal's filter and its two moves' ObjectRefs
         ("Kai Winn, Faithless Leader", 2), -- its trigger condition's two disjuncts
@@ -3904,6 +3919,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- - A cast ban on the one mana value its source's chosen number names
   --   (castBanPoints): some sampled X always escapes it, and
   --   prohibitsAtManaValue judges the announced one.
+  -- - A mana-spending clause's spells: nothing prohibits, and Cost.priceXs
+  --   samples X past its source's chosen number as past a literal.
   -- - A stored player effect's bound operand:
   --   Parun.Engine.Resolve.Arms.Objects.affectPlayers bakes it to a literal
   --   before any lookahead reads it.
@@ -3919,6 +3936,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                    Monad.guard (Maybe.isJust (CastFromZone.amount grant))
                    permissionCeilings (CastFromZone.matching grant)
                )
+            <> do
+              PlayerEffect.SpendManaAsThough clause <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
+              SpendScope.Casting criterion <- [SpendManaAsThough.scope clause]
+              castBanPoints criterion
             <> do
               PlayerEffect.CantCastMatching criterion (Just _) <- fmap PlayerStaticAbility.effect (Face.playerAbilities c)
               castBanFloors criterion
@@ -4382,7 +4403,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 115.1 no card asks TargetedBy outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any targetedByOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Dack Fayden", 1), ("Exterminator Magmarch", 2), ("Goblin Artisans", 1), ("Orvar, the All-Form", 2)]
+    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Dack Fayden", 1), ("Echoing Boon", 1), ("Exterminator Magmarch", 2), ("Goblin Artisans", 1), ("Orvar, the All-Form", 2)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"

@@ -24,6 +24,7 @@ import qualified Parun.Codec.DealDamageSpec
 import qualified Parun.Codec.DealtDamageSpec
 import qualified Parun.Codec.DealtDamageToSpec
 import qualified Parun.Codec.DeckLimitSpec
+import qualified Parun.Codec.DeckRuleSpec
 import qualified Parun.Codec.DeclarationTriggerSpec
 import qualified Parun.Codec.DeclaredRoleSpec
 import qualified Parun.Codec.DefendersAreSpec
@@ -55,6 +56,7 @@ import qualified Parun.Codec.DistinctOfSpec
 import qualified Parun.Codec.DivideSpec
 import qualified Parun.Codec.DivisionBoundSpec
 import qualified Parun.Codec.DoesNotUntapNextSpec
+import qualified Parun.Codec.DraftAbilitySpec
 import qualified Parun.Codec.DraftBoosterSpec
 import qualified Parun.Codec.DraftNoteSpec
 import qualified Parun.Codec.DraftNoteTallySpec
@@ -145,6 +147,7 @@ spec s = do
   Parun.Codec.EntriesTriggerSpec.spec s
   Parun.Codec.EntryTriggeringSpec.spec s
   Parun.Codec.EntryBearerSpec.spec s
+  Parun.Codec.DraftAbilitySpec.spec s
   Parun.Codec.DraftNoteSpec.spec s
   Parun.Codec.DraftNoteTallySpec.spec s
   Parun.Codec.ExploitTriggerSpec.spec s
@@ -167,6 +170,7 @@ spec s = do
   Parun.Codec.DealDamageSpec.spec s
   Parun.Codec.DeckLimitSpec.spec s
   Parun.Codec.DraftBoosterSpec.spec s
+  Parun.Codec.DeckRuleSpec.spec s
   Parun.Codec.DeclarationTriggerSpec.spec s
   Parun.Codec.DeclaredRoleSpec.spec s
   Parun.Codec.DefendersAreSpec.spec s

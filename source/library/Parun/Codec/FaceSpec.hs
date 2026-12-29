@@ -178,11 +178,13 @@ baseFace =
       Face.canBeYourCommander = False,
       Face.claimsStartingPlayer = False,
       Face.additionalHand = Nothing,
+      Face.startingHandSize = Nothing,
       Face.anteOnly = False,
       Face.circlesTwo = False,
       Face.deckLimit = Nothing,
-      Face.commanderDeckRules = Set.empty,
+      Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
+      Face.draftAbilities = [],
       Face.countsAsNamedFor = Set.empty,
       Face.keywords = Map.empty,
       Face.staticAbilities = [],
@@ -250,11 +252,13 @@ minimalFace =
       Face.canBeYourCommander = False,
       Face.claimsStartingPlayer = False,
       Face.additionalHand = Nothing,
+      Face.startingHandSize = Nothing,
       Face.anteOnly = False,
       Face.circlesTwo = False,
       Face.deckLimit = Nothing,
-      Face.commanderDeckRules = Set.empty,
+      Face.deckRules = Set.empty,
       Face.pregameExile = Nothing,
+      Face.draftAbilities = [],
       Face.countsAsNamedFor = Set.empty,
       Face.keywords = Map.empty,
       Face.colorIndicator = Set.empty,
@@ -865,6 +869,8 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
   Spec.it s "MkFace, CR 315.5a's additional opening hand" $ do
     v <- CommonSpec.assertJson s " {\"name\":\"Backup Plan\",\"typeLine\":{\"types\":[\"Conspiracy\"]},\"additionalHand\":7} "
     Spec.assertEq s (Face.additionalHand <$> decodeFace v) (Right (Just 7))
+    w <- CommonSpec.assertJson s " {\"name\":\"Sovereign's Realm\",\"typeLine\":{\"types\":[\"Conspiracy\"]},\"startingHandSize\":5} "
+    Spec.assertEq s (Face.startingHandSize <$> decodeFace w) (Right (Just 5))
   -- CR 407.3: the printed "Remove this card from your deck before playing if
   -- you're not playing for ante", carried as a flag.
   Spec.it s "an ante card decodes its flag" $ do

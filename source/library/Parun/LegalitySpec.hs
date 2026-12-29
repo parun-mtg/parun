@@ -58,6 +58,12 @@ violations s registry family = violationsIn s registry GameSettings.plain (Forma
 violationsIn :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> GameSettings.GameSettings -> Format.Format -> LegalityTable.LegalityTable -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
 violationsIn s registry settings format table main side = fmap (Legality.check table settings format Nothing) (deckOf s registry main side)
 
+-- The violations a deck raises under a rule family beside these conspiracies.
+beside :: (Stack.HasCallStack) => Spec.Spec IO n -> Registry.Registry IO -> RuleFamily.RuleFamily -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
+beside s registry family main conspiring = do
+  deck <- deckOf s registry main conspiring
+  pure (Legality.check noTable GameSettings.plain (Format.MkFormat family Nothing Set.empty) Nothing deck {Deck.sideboard = Map.empty, Deck.conspiracies = Deck.sideboard deck})
+
 -- The violations a deck raises in a shipped format, by name, in a game not
 -- for ante.
 violationsNamed :: (Stack.HasCallStack) => (Text.Text -> IO (Either Text.Text Legality.Checker)) -> Spec.Spec IO n -> Registry.Registry IO -> String -> [(String, Natural.Natural)] -> [(String, Natural.Natural)] -> IO [Violation.Violation]
@@ -512,6 +518,31 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
   Spec.it s "CR 315.1: Power Play in a limited sideboard is not" $ do
     found <- violations s registry RuleFamily.Limited [("Mountain", 40)] [("Power Play", 1)]
     Spec.assertEqWith s "violations" found []
+
+  Spec.it s "CR 315.1: a conspiracy brought to a constructed game's command zone is refused" $ do
+    found <- beside s registry RuleFamily.Constructed [("Mountain", 60)] [("Power Play", 1)]
+    Spec.assertEqWith s "violations" found [Violation.ConspiracyCard (nameOf "Power Play")]
+
+  Spec.it s "CR 315.3: a conspiracy in a limited deck itself is refused" $ do
+    found <- violations s registry RuleFamily.Limited [("Mountain", 40), ("Power Play", 1)] []
+    Spec.assertEqWith s "violations" found [Violation.ConspiracyInDeck (nameOf "Power Play")]
+
+  Spec.it s "CR 100.2b / 315.5a: each Advantageous Proclamation takes five off the minimum deck size" $ do
+    one <- beside s registry RuleFamily.Limited [("Mountain", 35)] [("Advantageous Proclamation", 1)]
+    Spec.assertEqWith s "35 with one" one []
+    short <- beside s registry RuleFamily.Limited [("Mountain", 34)] [("Advantageous Proclamation", 1)]
+    Spec.assertEqWith s "34 with one" short [Violation.TooFewCards Nothing 34 35]
+    two <- beside s registry RuleFamily.Limited [("Mountain", 30)] [("Advantageous Proclamation", 2)]
+    Spec.assertEqWith s "30 with two" two []
+    unused <- violations s registry RuleFamily.Limited [("Mountain", 35)] [("Advantageous Proclamation", 1)]
+    Spec.assertEqWith s "left in the sideboard" unused [Violation.TooFewCards Nothing 35 40]
+
+  Spec.it s "CR 101.1 / 315.5a: Sovereign's Realm forbids basic land cards in the deck, and no other land" $ do
+    let around lands = beside s registry RuleFamily.Limited (("Grizzly Bears", 39) : lands) [("Sovereign's Realm", 1)]
+    basic <- around [("Snow-Covered Forest", 1)]
+    Spec.assertEqWith s "a basic land" basic [Violation.ProhibitedCard (nameOf "Snow-Covered Forest") (nameOf "Sovereign's Realm")]
+    other <- around [("Rootbound Crag", 1)]
+    Spec.assertEqWith s "another land" other []
 
   Spec.it s "CR 207.5: a Cryptic Spires circling blue and black is legal, one circling none or three is not" $ do
     let constructed = Format.MkFormat RuleFamily.Constructed Nothing Set.empty

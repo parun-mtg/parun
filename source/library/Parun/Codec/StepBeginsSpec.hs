@@ -12,6 +12,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.StepOrdinal as StepOrdinal
 import qualified Parun.Types.TurnScope as TurnScope
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -49,10 +50,22 @@ spec s = Spec.describe s "Parun.Codec.StepBegins" $ do
       s
       StepBegins.codec
       ( StepBegins.MkStepBegins
-          { StepBegins.ordinal = Just 2,
+          { StepBegins.ordinal = Just (StepOrdinal.OfTurn 2),
             StepBegins.phase = Phase.PostcombatMain,
             StepBegins.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)
           }
       )
       " {\"ordinal\":2,\"phase\":{\"type\":\"PostcombatMain\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+  -- Hold the Perimeter's "your first upkeep".
+  Spec.it s "MkStepBegins, the controller's first upkeep of the game" $
+    CommonSpec.assertCodec
+      s
+      StepBegins.codec
+      ( StepBegins.MkStepBegins
+          { StepBegins.ordinal = Just StepOrdinal.FirstOfGame,
+            StepBegins.phase = Phase.Beginning BeginningStep.Upkeep,
+            StepBegins.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)
+          }
+      )
+      " {\"firstOfGame\":true,\"phase\":{\"type\":\"Beginning\",\"value\":\"Upkeep\"},\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s StepBegins.codec

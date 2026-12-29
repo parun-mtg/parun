@@ -33,14 +33,15 @@ import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatRestriction as CombatRestriction
-import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DeckLimit as DeckLimit
+import qualified Parun.Types.DeckRule as DeckRule
 import qualified Parun.Types.Defense as Defense
+import qualified Parun.Types.DraftAbility as DraftAbility
 import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRestriction as EntryRestriction
@@ -134,6 +135,11 @@ data Face card = MkFace
     -- for claimsStartingPlayer's reason; its reader is
     -- Parun.Engine.Mulligan.additionalHandSizes.
     additionalHand :: Maybe Natural.Natural,
+    -- | CR 103.5 / 315.5a: the starting hand size this card gives its owner,
+    -- where it prints "your starting hand size is", or Nothing. A printed field
+    -- for claimsStartingPlayer's reason; its reader is
+    -- Parun.Engine.Mulligan.startingHandSize.
+    startingHandSize :: Maybe Natural.Natural,
     -- | CR 407.3: whether this card prints "Remove this card from your deck
     -- before playing if you're not playing for ante". A printed flag for
     -- claimsStartingPlayer's reason: its reader (Parun.Engine.Ante.barred) runs
@@ -147,14 +153,19 @@ data Face card = MkFace
     -- prints "A deck can have ...", or Nothing. A printed field for anteOnly's
     -- reason: its reader (Parun.Legality) checks a deck before any game.
     deckLimit :: Maybe DeckLimit.DeckLimit,
-    -- | CR 903.5e: the deck-construction rules this card changes for the deck
-    -- it is the commander of. A printed field for anteOnly's reason: its reader
-    -- (Parun.Legality) checks a deck before any game.
-    commanderDeckRules :: Set.Set CommanderDeckRule.CommanderDeckRule,
+    -- | CR 903.5e / 315.5a: the deck-construction rules this card changes for
+    -- the deck it is the commander or a conspiracy of. A printed field for
+    -- anteOnly's reason: its reader (Parun.Legality) checks a deck before any
+    -- game.
+    deckRules :: Set.Set DeckRule.DeckRule,
     -- | CR 607.2n: the exile this card allows before its owner shuffles to
     -- start the game, where it prints one. A printed field for anteOnly's
     -- reason: its reader (Parun.Legality) checks a deck before any game.
     pregameExile :: Maybe PregameExile.PregameExile,
+    -- | CR 905.2: the abilities this card has as it is drafted, in printed
+    -- order. A printed field for anteOnly's reason: its reader
+    -- (Parun.Play.Draft) runs before any game.
+    draftAbilities :: [DraftAbility.DraftAbility],
     -- | CR 113.6b: each name N for which, while this card is in a
     -- graveyard, effects from spells named N count it as a card named N
     -- (Diligent Farmhand). Seeded into
@@ -491,17 +502,19 @@ data Face card = MkFace
     -- MulliganSpec's "CR 103.6: a card revealed first may still begin the game
     -- on the battlefield".
     openingHandActions :: [HandAction.HandAction card],
-    -- | A vanguard's "you begin the game with", taken from the command zone (CR
-    -- 902.7) beside the starting life totals (CR 103.4), by
+    -- | A vanguard's "you begin the game with" or a conspiracy's "before
+    -- drawing your opening hand", taken from the command zone (CR 902.7,
+    -- 315.5a) beside the starting life totals (CR 103.4), by
     -- Parun.Engine.Setup.takeGameStartActions: Elvish Champion Avatar's
     -- token. Taken without being offered, since the card says "you begin",
     -- not "you may".
     --
-    -- Not implemented: such an action on a card that is not a vanguard, which
-    -- takeGameStartActions does not look for (Buried Ogre, printed and not in
-    -- the pool, #9918), or one carrying a HandAction condition, which it does
-    -- not read. Parun.EffectLintSpec's "only a vanguard begins the game with
-    -- something, unconditionally" keeps both out of card data.
+    -- Not implemented: such an action on a card that is neither a vanguard nor
+    -- a conspiracy, which takeGameStartActions does not look for (Buried Ogre,
+    -- printed and not in the pool, #9918), or one carrying a HandAction
+    -- condition, which it does not read. Parun.EffectLintSpec's "only a
+    -- vanguard or a conspiracy acts as the game begins, unconditionally" keeps
+    -- both out of card data.
     gameStartActions :: [HandAction.HandAction card],
     -- | CR 116.2: the special actions this face's printed text grants, such as
     -- CR 116.2e's "you may discard this card any time you could cast an

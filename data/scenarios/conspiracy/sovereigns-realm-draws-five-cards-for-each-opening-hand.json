@@ -1,0 +1,215 @@
+{
+  "description": "CR 103.5 / 315.5a: with Sovereign's Realm a player's starting hand size is five, for a mulligan too, and every other player's stays seven",
+  "game": [
+    {
+      "deck": [
+        "1 Swamp Mosquito",
+        "27 Hill Giant",
+        "Conspiracies",
+        "Sovereign's Realm"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "28 Mountain"
+      ],
+      "name": "bob"
+    }
+  ],
+  "note": "Four cards kept: five drawn after the mulligan, less the one put on the bottom.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Swamp Mosquito",
+            "Hill Giant",
+            "Hill Giant#2",
+            "Hill Giant#3",
+            "Hill Giant#4",
+            "Hill Giant#5",
+            "Hill Giant#6",
+            "Hill Giant#7",
+            "Hill Giant#8",
+            "Hill Giant#9",
+            "Hill Giant#10",
+            "Hill Giant#11",
+            "Hill Giant#12",
+            "Hill Giant#13",
+            "Hill Giant#14",
+            "Hill Giant#15",
+            "Hill Giant#16",
+            "Hill Giant#17",
+            "Hill Giant#18",
+            "Hill Giant#19",
+            "Hill Giant#20",
+            "Hill Giant#21",
+            "Hill Giant#22",
+            "Hill Giant#23",
+            "Hill Giant#24",
+            "Hill Giant#25",
+            "Hill Giant#26",
+            "Hill Giant#27"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20",
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27",
+            "Mountain#28"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Mulligan"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Swamp Mosquito",
+            "Hill Giant",
+            "Hill Giant#2",
+            "Hill Giant#3",
+            "Hill Giant#4",
+            "Hill Giant#5",
+            "Hill Giant#6",
+            "Hill Giant#7",
+            "Hill Giant#8",
+            "Hill Giant#9",
+            "Hill Giant#10",
+            "Hill Giant#11",
+            "Hill Giant#12",
+            "Hill Giant#13",
+            "Hill Giant#14",
+            "Hill Giant#15",
+            "Hill Giant#16",
+            "Hill Giant#17",
+            "Hill Giant#18",
+            "Hill Giant#19",
+            "Hill Giant#20",
+            "Hill Giant#21",
+            "Hill Giant#22",
+            "Hill Giant#23",
+            "Hill Giant#24",
+            "Hill Giant#25",
+            "Hill Giant#26",
+            "Hill Giant#27"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Bottom",
+          "with": [
+            "Swamp Mosquito"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 4,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mountain",
+          "count": 7,
+          "player": "bob",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
+    }
+  ]
+}

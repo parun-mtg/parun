@@ -20,8 +20,10 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Ante as Ante
 import qualified Parun.Engine.Card as Card
+import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Outside as Event
@@ -55,6 +57,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RuleFamily as RuleFamily.Type
+import qualified Parun.Types.Zone as Zone
 
 -- CR 116.2g: what the special action costs -- "may pay {3} to put that card from
 -- outside the game into their hand".
@@ -99,7 +102,8 @@ conditionOf printingId gs = do
 -- matches, vacuously so where it matches none.
 --
 -- CardsOverMinimum: the deck's size against the minimum of the game's format
--- (CR 100.2), and constructed's sixty (CR 100.2a) in a game under no format,
+-- (CR 100.2), less what the player's conspiracies take off it (Advantageous
+-- Proclamation), and constructed's sixty (CR 100.2a) in a game under no format,
 -- which Yorion, Sky Nomad's ruling of 2020-04-17 calls casual freeform play.
 --
 -- Player.startingDeck and never the library (CR 702.139b): the deck once the
@@ -139,8 +143,9 @@ fulfilled condition pid gs =
             [] -> True
             first : rest -> not (Set.null (Foldable.foldl' Set.intersection first rest))
         CompanionCondition.CardsOverMinimum extra ->
-          let family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
-           in Foldable.sum (fmap snd deck) >= RuleFamily.minimumDeckSize family + extra
+          let conspiracies = fmap (\face -> (face, 1 :: Natural.Type.Natural)) (Maybe.mapMaybe (\oid -> Game.faceOf oid gs) (Game.zoneMembers Zone.Command pid gs))
+              family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
+           in Foldable.sum (fmap snd deck) >= Conspiracy.reducedMinimum conspiracies (RuleFamily.minimumDeckSize family) + extra
 
 -- CR 103.2b: the cards this player may reveal as a companion: the ones they own
 -- outside the game that have a companion ability whose condition their starting

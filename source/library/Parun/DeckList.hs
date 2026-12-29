@@ -23,6 +23,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Card as EngineCard
+import qualified Parun.Engine.DraftNote as DraftNote.Engine
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
 import qualified Parun.Engine.Modal as Modal
@@ -381,7 +382,8 @@ lineOf registry first (number, within, raw) =
 -- leave unsaid; or the card and the other notes made for it, each braced as
 -- its kind and value: "Regicide {color: R}", "Smuggler Captain {name: Shock}",
 -- "Paliano Vanguard {type: Soldier}", "Cogwork Tracker {player: 2}", the
--- player by the seat number `parun play` shows.
+-- player by the seat number `parun play` shows, "Animus of Predation
+-- {removed: Storm Crow}".
 noteOf :: (Monad m) => Registry.Registry m -> Natural.Natural -> Text.Text -> m (Either InvalidCorpus.InvalidCorpus (Either Problem Line))
 noteOf registry number text =
   let unreadable = Right (Left (Unreadable number text))
@@ -399,7 +401,8 @@ noteOf registry number text =
         _ -> pure unreadable
 
 -- One braced draft note, `noteOf`'s: a colour as its mana symbol's letter (CR
--- 107.4a), a card's name, one creature type, or a seat counted from one.
+-- 107.4a), a card's name, one creature type, a seat counted from one, or a card
+-- removed from the draft by its name.
 noteIn :: (Monad m) => Registry.Registry m -> Natural.Natural -> Text.Text -> m (Either InvalidCorpus.InvalidCorpus (Either Problem DraftNote.DraftNote))
 noteIn registry number note =
   let (kind, rest) = Text.Extra.breakOn (Text.singleton ':') note
@@ -424,6 +427,7 @@ noteIn registry number note =
                       )
                   )
               )
+          "removed" -> fmap (fmap (fmap DraftNote.Engine.removed)) (resolve registry number (CardName.MkCardName value))
           "player" -> pure (found (Read.readMaybe (Text.unpack value) >>= seatNote))
           _ -> pure bad
 
@@ -710,6 +714,7 @@ render registry header listed =
         DraftNote.Name named -> braced name "name" (CardName.unwrap named)
         DraftNote.CreatureType subtype -> braced name "type" (Subtype.subtypeWord subtype)
         DraftNote.Player pid -> braced name "player" (Text.pack (show (PlayerId.unwrap pid + 1)))
+        DraftNote.Removed named _ -> braced name "removed" (CardName.unwrap named)
       once = Map.fromSet (const (1 :: Natural.Natural))
       contents section = case section of
         Main -> entries (Deck.cards listed)
