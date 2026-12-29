@@ -1959,8 +1959,13 @@ carrierOffends tag card =
 -- an anchored atom's trait and anchor are what tell its readings apart, and a
 -- bound anchor's slot name varies, so no single needle finds them.
 decodedAtoms :: String -> (Filter.Type.Filter Keyword.Keyword -> Bool) -> Value.Value -> Int
-decodedAtoms tag wanted value =
-  let tagged = Foldable.elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) . Object.unwrap
+decodedAtoms tag = decodedAnyAtoms [tag]
+
+-- decodedAtoms over several tags in one walk.
+decodedAnyAtoms :: [String] -> (Filter.Type.Filter Keyword.Keyword -> Bool) -> Value.Value -> Int
+decodedAnyAtoms tags wanted value =
+  let typed = fmap (Pair.MkPair (String.MkString (Text.pack "type")) . Value.String . String.MkString . Text.pack) tags
+      tagged = Foldable.any (\pair -> Foldable.elem pair typed) . Object.unwrap
       here :: Value.Value -> Int
       here node = either (const 0) (\atom -> if wanted atom then 1 else 0) (Codec.decode (Filter.Codec.codec Keyword.Codec.codec) node)
       go node = case node of
@@ -2446,7 +2451,7 @@ relationAtoms =
 -- How many of relationAtoms' atoms in this encoding carry a relation `wanted`
 -- admits.
 relationAtomsIn :: (ControllerRelation.ControllerRelation -> Bool) -> Value.Value -> Int
-relationAtomsIn wanted value = Foldable.sum (fmap (\(tag, relationOf) -> decodedAtoms tag (maybe False wanted . relationOf) value) relationAtoms)
+relationAtomsIn wanted = decodedAnyAtoms (fmap fst relationAtoms) (\atom -> Foldable.any (\(_, relationOf) -> maybe False wanted (relationOf atom)) relationAtoms)
 
 -- Whether a face's encoding writes any of relationAtoms' tags.
 holdsRelationAtoms :: CardSpec.Surveyed -> Bool
