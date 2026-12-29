@@ -4,7 +4,6 @@
 -- the puzzles of data/puzzles.
 module Parun.Scenario.Load where
 
-import qualified Control.Monad as Monad
 import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -68,15 +67,15 @@ decodeWith codec bytes = do
 -- caller decodes each with 'loadFile'.
 listRoot :: FilePath -> IO [FilePath]
 listRoot dir = do
-  entries <- Directory.listDirectory dir
+  entries <- fmap (fmap Text.pack) (Directory.listDirectory dir)
   found <- Traversable.for entries $ \entry -> do
-    let path = dir <> "/" <> entry
-    nested <- Directory.doesDirectoryExist path
-    if nested
-      then fmap ((,) (entry <> "/")) (listRoot path)
-      else
-        pure
-          (entry, Monad.guard (List.isSuffixOf ".json" entry) *> [path])
+    let path = dir <> "/" <> Text.unpack entry
+    -- A name ending in .json is a file's, so only another is looked at.
+    if Text.isSuffixOf (Text.pack ".json") entry
+      then pure (entry, [path])
+      else do
+        nested <- Directory.doesDirectoryExist path
+        if nested then fmap ((,) (Text.snoc entry '/')) (listRoot path) else pure (entry, [])
   -- Each directory sorted alone, one within it by its name and slash, which is
   -- the order of the paths without comparing the prefixes they share.
   pure (Foldable.concatMap snd (List.sortOn fst found))
