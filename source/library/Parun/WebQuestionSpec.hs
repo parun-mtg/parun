@@ -3264,7 +3264,8 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         printedOf = foldMap Text.lines . Face.oracleText . NonEmpty.head . Card.Type.faces . Printing.card
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing Nothing []) (const Nothing) (const Nothing)
         table = Board.view Wording.unnamed marks texts board
-        lane = maybe Text.empty Html.toText (Html.search (Text.isPrefixOf (Text.pack "<div class=\"stack-lane\"") . Html.toText) table >>= (\x -> Html.at x table))
+        laneOf t = maybe Text.empty Html.toText (Html.search (Text.isPrefixOf (Text.pack "<div class=\"stack-lane\"") . Html.toText) t >>= (\x -> Html.at x t))
+        lane = laneOf table
         detail = fmap (\o -> (Wording.nameOf board o, Card.stackDetail Wording.unnamed texts board o)) (PlayerView.Type.stack board)
     Spec.assertEqWith s "the entries" (fmap fst detail) (fmap Text.pack ["Canopy Spider", "Commune with Nature", "Civic Wayfinder's ability"])
     case fmap snd detail of
@@ -3275,6 +3276,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
       other -> Spec.assertFailure s ("expected three entries: " <> show other)
     Spec.assertBool s (Foldable.all (\(_, says) -> Foldable.all ((\x -> Text.isInfixOf x lane) . Text.takeWhile (/= '(')) says) (take 2 detail)) ("the lane shows the spells' text: " <> Text.unpack lane)
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Keyword abilities:") lane)) "and no keyword line"
+    Spec.assertEqWith s "an empty stack says nothing" (laneOf (Board.view Wording.unnamed marks texts board {PlayerView.Type.stack = []})) (Text.pack "<div class=\"stack-lane\"></div>")
 
   Spec.it s "CR 701.20e Commune with Nature's choices show the five cards looked at" $ do
     let named = "commune-with-nature-takes-a-creature-from-the-top-five"
