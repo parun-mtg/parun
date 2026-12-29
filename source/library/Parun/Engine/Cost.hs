@@ -8614,7 +8614,9 @@ substitutesOfferedReading slots substituting pid oid cost gs = case Cost.mana co
 -- Its SHUFFLE and REVEAL clauses, which CR 605.1a does NOT exclude, are why
 -- `reverseIllegal` restores through `keepingLibraryActions` rather than a bare
 -- State.put: CostSpec's "Reversal" group proves the library stands at CR
--- 118.12's moment, and its "Synthetic Reversal Rig" group at an activation.
+-- 118.12's moment, and the scenario
+-- cost/cr-734-1-an-unpayable-activation-keeps-the-mana-ability-that-shuffled at
+-- an activation.
 --
 -- `began` is WHERE the failed action began, ahead of its own announcement.
 -- Everything between it and the window is what rule 734.1 reverses unasked

@@ -1492,9 +1492,9 @@ earthbendArm applyEffectWith runSubgame resolving source controller legal chosen
     -- CR 701.66b: the earthbend as a game event, written where the rule puts
     -- it -- AFTER the arming opcode above, so the moment recorded is the
     -- creation of rule 701.66a's delayed triggered ability and not that
-    -- ability's own later resolution. data/scenarios/event-trigger's "CR 701.66b the
-    -- Adept fires as rule 701.66a's delayed ability is created, not when it
-    -- returns the land" proves the two apart.
+    -- ability's own later resolution. The scenario "CR 701.66b Avatar Aang
+    -- triggers as rule 701.66a's delayed ability is created, not when it returns
+    -- the land" proves the two apart.
     --
     -- Inside the per-land loop: rule 701.66a arms one delayed ability per
     -- target, so a hypothetical instruction naming two lands earthbends twice,

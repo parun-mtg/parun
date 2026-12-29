@@ -1,9 +1,8 @@
 {
-  "description": "CR 612.1 the swap reaches the word the shield's RECIPIENT predicate names",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Pack Leader",
@@ -30,10 +29,10 @@
             "card": "Artificial Evolution",
             "label": "evo"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
@@ -45,40 +44,39 @@
             "label": "jedit",
             "ready": true
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
-    "active": "alice",
-    "turn": 1,
-    "step": "PrecombatMain"
+    "step": "PrecombatMain",
+    "turn": 1
   },
+  "description": "CR 612.1 the swap reaches the word the shield's RECIPIENT predicate names",
+  "note": "Alice's Artificial Evolution swaps Dog for Cat on Pack Leader before it attacks with her Dog (Ainok Tracker) and Cat (Pouncing Cheetah); the trigger's shield then covers Cats. bob's Hill Giant blocks the Cat, whose 3 is prevented (0 marked); his Jedit Ojanen blocks the Dog, whose 5 lands and kills it. The --control file casts no Evolution: the Dog takes none and the Cat dies.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$evo",
           "mana": [
             "$i1"
           ],
+          "object": "$evo",
           "targets": [
             "$leader"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "ChooseWordSwap": {
           "from": {
@@ -89,37 +87,37 @@
           }
         }
       },
-      "source": "Artificial Evolution"
+      "player": "alice",
+      "source": "Artificial Evolution",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "do": {
         "Attack": [
           "$leader",
           "$dog",
           "$cat"
         ]
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $leader"
-          ]
+          ],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareBlockers",
-      "player": "bob",
       "do": {
         "Block": {
           "$giant": [
@@ -129,32 +127,34 @@
             "$dog"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Damage": {
-          "object": "$cat",
-          "damage": 0
+          "damage": 0,
+          "object": "$cat"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndOfCombat",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Graveyard",
           "card": "Ainok Tracker",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
     }
-  ],
-  "note": "The Pack Leader test of this name (the Synthetic Warding Chant test of the same name is its own file). alice's Artificial Evolution swaps Dog for Cat on Pack Leader before it attacks with her Dog (Ainok Tracker) and Cat (Pouncing Cheetah); the trigger's shield then covers Cats. bob's Hill Giant blocks the Cat, whose 3 is prevented (0 marked); his Jedit Ojanen blocks the Dog, whose 5 lands and kills it. The --control file casts no Evolution: the Dog takes none and the Cat dies."
+  ]
 }

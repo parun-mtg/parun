@@ -3,7 +3,7 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers modal casting: Parun.Engine.Cast mode selection, Parun.Engine.Resolve chosen-mode
--- resolution.
+-- resolution. An activation's (CR 602.2b) is Umezawa's Jitte's scenarios.
 module Parun.ModalSpec where
 
 import qualified Data.Foldable as Foldable
@@ -12,7 +12,6 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
@@ -28,7 +27,6 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
@@ -41,7 +39,6 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -145,52 +142,6 @@ modalReaderSpec s = Spec.describe s "Modal reader" $ do
         chosen = Seq.singleton (ModeIndex.MkModeIndex 1)
     Spec.assertEqWith s "only mode 1's effect" (Modal.modesEffects chosen m) [Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing Nothing)]
     Spec.assertEqWith s "an exact instruction's two bounds are its count" (Modal.leastOf (ModalT.selection m), Modal.mostOf (ModalT.selection m)) (1, Just 1)
-
--- CR 602.2b: activation prompts ChooseModes as Cast.castSpell does. Synthetic
--- Modal Activator's lone {1} ability chooses one of two creature-target modes,
--- both with legal targets on this board, so it is a real prompt.
-activationModalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-activationModalSpec s registry = Spec.describe s "activation modal (CR 602.2b)" $ do
-  Spec.it s "activating a modal ability prompts the mode; only the chosen mode resolves" $ do
-    syntheticModalActivated <- S.printingOf s registry "Synthetic Modal Activator"
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case Face.activatedAbilities (S.combinedFace syntheticModalActivated) of
-      [ability] ->
-        let gs0 = S.landsInPlay mountain 1
-            (srcId, gs1) = S.addPermanent syntheticModalActivated S.alice gs0
-            (victimId, gs2) = S.addPermanent piker S.bob gs1
-            answer :: Prompt.Prompt r -> r
-            answer = chooseModeAt (ModeIndex.MkModeIndex 0) (Recipient.ToCreature victimId)
-            activated = snd (Engine.runGamePure answer gs2 (Activate.activateAbility S.alice srcId ability))
-            resolved = snd (Engine.runGamePure answer activated Stack.resolveTop)
-         in case Game.lookupObject victimId resolved of
-              Nothing -> Spec.assertFailure s "the victim vanished"
-              Just obj -> do
-                Spec.assertEqWith s "victim took 1 damage (mode 0 only)" (S.damageOf victimId resolved) (Just 1)
-                Spec.assertEqWith s "no +1/+1 counter (mode 1 never resolved)" (Map.lookup CounterKind.PlusOnePlusOne (Object.counters obj)) Nothing
-      _ -> Spec.assertFailure s "the fixture must have exactly one activated ability"
-
-  Spec.it s "CR 608.2b the chosen mode fizzles when its only target leaves before resolution" $ do
-    syntheticModalActivated <- S.printingOf s registry "Synthetic Modal Activator"
-    mountain <- S.printingOf s registry "Mountain"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case Face.activatedAbilities (S.combinedFace syntheticModalActivated) of
-      [ability] ->
-        let gs0 = S.landsInPlay mountain 1
-            (srcId, gs1) = S.addPermanent syntheticModalActivated S.alice gs0
-            (victimId, gs2) = S.addPermanent piker S.bob gs1
-            answer :: Prompt.Prompt r -> r
-            answer = chooseModeAt (ModeIndex.MkModeIndex 0) (Recipient.ToCreature victimId)
-            activated = snd (Engine.runGamePure answer gs2 (Activate.activateAbility S.alice srcId ability))
-            -- CR 400.7: leaving the battlefield mints a new incarnation, so
-            -- victimId's chosen recipient no longer names a legal target.
-            gone = S.runPure S.identityAnswer activated (Event.changeZone Settle.none victimId Zone.Graveyard)
-            resolved = snd (Engine.runGamePure answer gone Stack.resolveTop)
-         in do
-              Spec.assertEqWith s "no damage was dealt" (S.damageEventsOf resolved) []
-              Spec.assertEqWith s "stack empty" (Foldable.length (TurnRegisters.stack (GameState.turn resolved))) 0
-      _ -> Spec.assertFailure s "the fixture must have exactly one activated ability"
 
 -- CR 700.2d's exception, "some modal spells include the instruction 'You may
 -- choose the same mode more than once' ... If a particular mode is chosen
@@ -352,7 +303,6 @@ spec s registry = Spec.describe s "Parun.Engine.Modal" $ do
   fizzleSpec s registry
   nonlandPermanentTargetSpec s registry
   modalReaderSpec s
-  activationModalSpec s registry
   repeatedModeSpec s registry
   chooseOneOrBothSpec s
   combinationsSpec s

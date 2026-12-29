@@ -2357,9 +2357,8 @@ installDamageRow resolving targets slots controller source duration kind rewrite
               -- not something this row refers to. The redirection carries no
               -- rider and no clause, but not an empty row: its CR 609.7a
               -- chosen-source predicate is the card's own Filter and folds into
-              -- DamagePattern.whatSource, which Synthetic Turn the Blade writes,
-              -- and Harm's Way's recipient description rides it as Divine
-              -- Deflection's does.
+              -- DamagePattern.whatSource, and Harm's Way's recipient description
+              -- rides it as Divine Deflection's does.
               ActiveReplacement.slots = fmap (Set.map Recipient.ToObject) (Map.restrictKeys slots namedSlots),
               -- CR 608.2h: the colour Avacyn, Guardian Angel chose as THIS
               -- resolution ran, under the acquisition it froze (CR 607.5).
@@ -2504,12 +2503,11 @@ chooseDamageSource controller resolving context gs filter_ = case filter_ of
 -- Parun.Engine.Replacement.matchesDamageSource rechecks with under CR 609.7b, so
 -- the choice and the recheck cannot read one source two ways.
 --
--- The fallback is what data/scenarios/prevention's "CR 608.2h a departed source
--- is narrowed by its last known information, so a Human that has left is
--- choosable" proves: Synthetic Turn the Blade narrows to Humans and the Ghitu
--- Fire-Eater its controller names has already paid itself as a cost, so under
--- the bare viewOfObject it satisfies no subtype filter, is never offered, and
--- the redirection watches a source nobody chose.
+-- The fallback is what the scenario
+-- prevention/cr-608-2h-a-departed-source-is-narrowed-by-its-last-known-information-so-a-red-one
+-- proves: Circle of Protection: Red narrows to red sources and the Ghitu
+-- Fire-Eater has already paid itself as a cost, so under the bare viewOfObject
+-- it satisfies no color filter and the shield watches nothing.
 --
 -- DEDUPED, the classes overlapping wherever a spell's living target is also a
 -- permanent, and ASCENDING out of the same Set, so both the single-candidate

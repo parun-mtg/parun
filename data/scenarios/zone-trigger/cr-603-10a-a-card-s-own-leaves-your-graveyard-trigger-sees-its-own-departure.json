@@ -1,175 +1,166 @@
 {
-  "description": "CR 603.10a a card's own leaves-your-graveyard trigger sees its own departure",
   "board": {
+    "active": "alice",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
-            "card": "Swamp",
-            "label": "swamp",
-            "ready": true
-          },
-          {
-            "card": "Swamp",
-            "label": "swamp-2",
-            "ready": true
-          }
-        ],
-        "hand": [
-          {
-            "card": "Corpse Churn",
-            "label": "corpse-churn",
-            "ready": true
+            "card": "Oglor, Devoted Assistant",
+            "label": "oglor"
           }
         ],
         "graveyard": [
           {
-            "card": "Synthetic Restless Remains",
-            "label": "synthetic-restless-remains"
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Thought Scour",
+            "label": "scour"
           },
           {
-            "card": "Goblin Piker"
+            "card": "Disentomb",
+            "label": "disentomb"
           }
         ],
         "library": [
           {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "card": "Swamp"
+          },
+          {
             "card": "Swamp"
           }
-        ]
+        ],
+        "manaPool": "UB",
+        "name": "alice"
       },
       {
         "name": "bob"
       }
     ],
-    "active": "alice",
     "step": "PrecombatMain"
   },
+  "description": "CR 603.10a a card's own leaves-your-graveyard trigger sees its own departure",
+  "note": "Thought Scour mills Goblin Piker, and Oglor, Devoted Assistant gives it \"When this card leaves your graveyard, create a tapped 2/2 black Zombie creature token\" perpetually. Disentomb returns it. cr-603-10a-another-card-leaving-the-graveyard-does-not-fire-a-card-s-own-trigger.json returns Grizzly Bears, which never got the ability.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseOptional",
-          "with": "Exercises"
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseCardInGraveyard",
-          "with": "$synthetic-restless-remains"
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$corpse-churn",
-          "mana": [
-            "$swamp",
-            "$swamp-2"
+          "object": "$scour",
+          "targets": [
+            "$alice"
           ]
         }
-      }
-    }
-  ],
-  "final": [
-    {
-      "Count": {
-        "player": "alice",
-        "zone": "Battlefield",
-        "card": "Zombie Token",
-        "count": 1
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Count": {
-        "player": "alice",
-        "zone": "Hand",
-        "card": "Corpse Churn",
-        "count": 0
-      }
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Count": {
-        "player": "alice",
-        "zone": "Hand",
-        "card": "Synthetic Restless Remains",
-        "count": 1
-      }
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $oglor"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Count": {
-        "player": "alice",
-        "zone": "Graveyard",
-        "card": "Corpse Churn",
-        "count": 1
-      }
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Count": {
-        "player": "alice",
-        "zone": "Graveyard",
-        "card": "Swamp",
-        "count": 1
-      }
+      "do": {
+        "Cast": {
+          "object": "$disentomb",
+          "targets": [
+            "Goblin Piker"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Count": {
-        "player": "alice",
-        "zone": "Graveyard",
-        "card": "Synthetic Restless Remains",
-        "count": 0
-      }
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Count": {
-        "player": "alice",
-        "zone": "Library",
-        "card": "Swamp",
-        "count": 0
-      }
+      "check": {
+        "View": {
+          "is": [
+            "trigger of Goblin Piker"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Tapped": {
-        "object": "$swamp",
-        "tapped": true
-      }
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Tapped": {
-        "object": "$swamp-2",
-        "tapped": true
-      }
+      "check": {
+        "Count": {
+          "card": "Goblin Piker",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Damage": {
-        "object": "Zombie Token",
-        "damage": 0
-      }
+      "check": {
+        "Count": {
+          "card": "Zombie Token",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "Tapped": {
-        "object": "Zombie Token",
-        "tapped": true
-      }
-    },
-    {
-      "PowerToughness": {
-        "object": "Zombie Token",
-        "power": 2,
-        "toughness": 2
-      }
+      "check": {
+        "Tapped": {
+          "object": "Zombie Token",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

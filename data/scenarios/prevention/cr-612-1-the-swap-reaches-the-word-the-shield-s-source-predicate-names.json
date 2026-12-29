@@ -1,9 +1,8 @@
 {
-  "description": "CR 612.1 the swap reaches the word the shield's SOURCE predicate names",
   "board": {
+    "active": "bob",
     "seats": [
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Prodigal Sorcerer",
@@ -26,10 +25,10 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "bob"
       },
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Plains",
@@ -54,8 +53,8 @@
         ],
         "hand": [
           {
-            "card": "Synthetic Warding Chant",
-            "label": "chant"
+            "card": "Repel the Abominable",
+            "label": "repel"
           },
           {
             "card": "Artificial Evolution",
@@ -72,70 +71,69 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "name": "alice"
       }
     ],
-    "active": "bob",
-    "turn": 1,
-    "step": "Upkeep"
+    "step": "Upkeep",
+    "turn": 1
   },
+  "description": "CR 612.1 the swap reaches the word the shield's SOURCE predicate names",
+  "note": "In bob's upkeep alice casts Repel the Abominable (\"by non-Human sources\") and, while it is on the stack, Artificial Evolution at it swapping Human for Goblin. bob's Human (Prodigal Sorcerer) then pings alice and the 1 is prevented; his Goblin Piker's 2 in combat lands: 18. The --control file casts no Evolution: the ping lands and the Piker's 2 is prevented (19).",
   "timeline": [
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$chant",
           "mana": [
             "$p1",
             "$p2",
             null
-          ]
+          ],
+          "object": "$repel"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$evo",
           "mana": [
             "$i1",
             null
           ],
+          "object": "$evo",
           "targets": [
-            "Synthetic Warding Chant"
+            "Repel the Abominable"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "Artificial Evolution",
-            "Synthetic Warding Chant"
-          ]
+            "Repel the Abominable"
+          ],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "do": {
         "ChooseWordSwap": {
           "from": {
@@ -146,77 +144,79 @@
           }
         }
       },
-      "source": "Artificial Evolution"
+      "player": "alice",
+      "source": "Artificial Evolution",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "Upkeep",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "Upkeep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Activate": {
-          "object": "$human",
           "ability": 0,
+          "object": "$human",
           "targets": [
             "$alice"
           ]
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 19
+          "life": 20,
+          "player": "alice"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "DeclareAttackers",
-      "player": "bob",
       "do": {
         "Attack": [
           "$goblin"
         ]
-      }
+      },
+      "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PostcombatMain",
-      "player": "bob",
       "check": {
         "Life": {
-          "player": "alice",
-          "life": 19
+          "life": 18,
+          "player": "alice"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
     }
-  ],
-  "note": "In bob's upkeep alice casts the Chant and, while it is on the stack, Artificial Evolution at it swapping Human for Goblin. bob's Human (Prodigal Sorcerer) then pings alice and the 1 lands; his Goblin Piker's 2 in combat is prevented: 19. The --control file casts no Evolution: the ping is prevented and the Piker's 2 lands (18)."
+  ]
 }

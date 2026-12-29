@@ -177,26 +177,25 @@ boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
     -- 'attacks if able' to attack. It's illegal to attack with the other
     -- creature, attack with both, or attack with neither."
     --
-    -- Built as: a Kormus Bell animating alice's Swamp into a 1/1, a Synthetic
-    -- Wetland Frenzy requiring Swamps to attack, and a Goblin Piker that is not a
-    -- Swamp -- so exactly ONE requirement instance is minted, which is what the
-    -- Example needs and what a Curse of the Nightly Hunt could not give. The
-    -- Arbiter is bob's, so "an effect states" is the global sentence the Example
+    -- Built as: alice's Goblin Assault requiring Goblin creatures to attack, her
+    -- Goblin Piker, and Grizzly Bears, which are no Goblin -- so exactly ONE
+    -- requirement instance is minted, which is what the Example needs and what a
+    -- Curse of the Nightly Hunt could not give. The Arbiter is bob's, so "an effect states" is the global sentence the Example
     -- describes rather than something alice's own board says.
     --
-    -- The control on the same board WITHOUT the Arbiter is what proves the Frenzy
-    -- is live independently of the bound: there attacking with both is legal and
-    -- declining is not.
+    -- The control on the same board WITHOUT the Arbiter is what proves the
+    -- Assault is live independently of the bound: there attacking with both is
+    -- legal and declining is not.
     silentArbiter <- S.printingOf s registry "Silent Arbiter"
-    (gs, swampId, pikerId) <- exampleBoard s registry [silentArbiter]
-    (control, controlSwamp, controlPiker) <- exampleBoard s registry []
-    Spec.assertEqWith s "both of alice's creatures are offered" (Combat.legalAttackers S.alice gs) [swampId, pikerId]
-    Spec.assertBool s (Combat.legalAttackDeclaration S.alice [swampId] gs) "the required Swamp alone is the only legal attack"
-    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [pikerId] gs)) "attacking with the other creature is illegal"
-    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [swampId, pikerId] gs)) "with both is illegal"
+    (gs, pikerId, bearsId) <- exampleBoard s registry [silentArbiter]
+    (control, controlPiker, controlBears) <- exampleBoard s registry []
+    Spec.assertEqWith s "both of alice's creatures are offered" (Combat.legalAttackers S.alice gs) [pikerId, bearsId]
+    Spec.assertBool s (Combat.legalAttackDeclaration S.alice [pikerId] gs) "the required Goblin alone is the only legal attack"
+    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [bearsId] gs)) "attacking with the other creature is illegal"
+    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [pikerId, bearsId] gs)) "with both is illegal"
     Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] gs)) "with neither is illegal"
-    Spec.assertBool s (Combat.legalAttackDeclaration S.alice [controlSwamp, controlPiker] control) "without the Arbiter both may attack"
-    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] control)) "and the Frenzy still forbids declining, so it is live on its own"
+    Spec.assertBool s (Combat.legalAttackDeclaration S.alice [controlPiker, controlBears] control) "without the Arbiter both may attack"
+    Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] control)) "and the Assault still forbids declining, so it is live on its own"
   Spec.it s "CR 508.1c whole cards: an over-large attack is refused in a real declare attackers step" $ do
     -- The gameplay-level attacking case, through the priority loop and CR 703.4i's
     -- turn-based action, with the interpreter that attacks with everything it is
@@ -267,11 +266,10 @@ boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
         Spec.assertEqWith s "and all three block the Lured Piker" (Combat.blockersOf b (S.runPure S.aggressiveAnswer control (Combat.declareBlockers S.manaPerformer))) (Set.fromList [x, y, z])
       _ -> Spec.assertFailure s "fixture should have one attacker and bob's blockers"
 
--- CR 508.1d's Example board: alice controls a Kormus Bell animating her Swamp
--- into a 1/1, a Synthetic Wetland Frenzy requiring Swamps to attack, and a Goblin
--- Piker that is not a Swamp -- so the Swamp is the Example's creature that
--- "attacks if able" and the Piker is its creature with no abilities. `theirs` is
--- bob's side, which is where the Example's "an effect states" goes.
+-- CR 508.1d's Example board: alice controls Goblin Assault, which requires
+-- Goblin creatures to attack, a Goblin Piker, the Example's creature that
+-- "attacks if able", and Grizzly Bears, its creature with no abilities.
+-- `theirs` is bob's side, which is where the Example's "an effect states" goes.
 --
 -- Named rather than inlined because both the Example and its no-Arbiter control
 -- need it, and the two must differ in nothing else.
@@ -282,15 +280,14 @@ exampleBoard ::
   [Printing.Printing] ->
   m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
 exampleBoard s registry theirs = do
-  bell <- S.printingOf s registry "Kormus Bell"
-  swamp <- S.printingOf s registry "Swamp"
+  assault <- S.printingOf s registry "Goblin Assault"
   piker <- S.printingOf s registry "Goblin Piker"
-  frenzy <- S.printingOf s registry "Synthetic Wetland Frenzy"
-  let (gs0, ours, _) = S.combatBoardOf [bell, swamp, piker] theirs
-      gs1 = snd (S.addPermanent frenzy S.alice gs0)
+  bears <- S.printingOf s registry "Grizzly Bears"
+  let (gs0, ours, _) = S.combatBoardOf [piker, bears] theirs
+      gs1 = snd (S.addPermanent assault S.alice gs0)
   case ours of
-    [_, swampId, pikerId] -> pure (gs1, swampId, pikerId)
-    _ -> Spec.assertFailure s "fixture should have the Bell, the Swamp and the Piker"
+    [pikerId, bearsId] -> pure (gs1, pikerId, bearsId)
+    _ -> Spec.assertFailure s "fixture should have the Piker and the Bears"
 
 combatLegalitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 combatLegalitySpec s registry = Spec.describe s "CombatLegality" $ do
