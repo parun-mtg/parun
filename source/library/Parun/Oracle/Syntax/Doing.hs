@@ -117,7 +117,7 @@ subject r = case r of
 cards :: Zone.Zone -> Scope.Scope -> ObjectRef.ObjectRef -> Maybe Bool
 cards zone s r = case r of
   ObjectRef.InSlot slot
-    | Scope.interred s == Just slot -> Just True
+    | fmap fst (Scope.interred s) == Just slot -> Just True
     | fmap fst (Scope.exposed s) == Just slot -> Just True
     | Foldable.elem slot (Scope.targeted s) -> Just False
   ObjectRef.EachCardInGraveyard _ -> Just True

@@ -1,0 +1,58 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Tam, Mindful First-Year"
+          },
+          {
+            "card": "Muraganda Petroglyphs"
+          },
+          {
+            "card": "Bronze Sable",
+            "label": "sable"
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "lions"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.11d / 613.1f Tam, Mindful First-Year grants a colorless creature no hexproof, so it still has no abilities",
+  "note": "The vanilla colorless Bronze Sable keeps Muraganda Petroglyphs' +2/+2; the vanilla white Savannah Lions gains hexproof from white and loses it.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$sable",
+          "power": 4,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$lions",
+          "power": 2,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -1,11 +1,13 @@
 {-# LANGUAGE Safe #-}
 
--- | The turn bar's menu of a seat's stops (Parun.Web.Stops): the presets, a
--- switch for holding priority, and the rest under a disclosure.
+-- | The menu in a question's foot (Parun.Web.Question's table): the other ways
+-- to pass, where the seat may pass, and its stops (Parun.Web.Stops): the
+-- presets, a switch for holding priority, and the rest under a disclosure.
 module Parun.Web.StopsMenu where
 
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Parun.Web.Attribute as Attribute
@@ -13,27 +15,28 @@ import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Stops as Stops
 
--- | The menu, sending the settings each button leaves. It says Custom, no
--- preset pressed, for settings no preset has.
-view :: Stops.Stops -> Html.Html Stops.Stops
-view current =
+-- | The menu, sending by `leave` the settings each button leaves: beside a
+-- Pass, an arrow over these other ways to pass and then the stops, folded; by
+-- itself, the stops, named for their preset. They say Custom, no preset
+-- pressed, for settings no preset has.
+view :: (Stops.Stops -> msg) -> Maybe [Html.Html msg] -> Stops.Stops -> Html.Html msg
+view leave ways current =
   let named = maybe (Text.pack "Custom") Stops.label (Stops.presetOf current)
       preset p = pressed (Stops.stops p == current) (Stops.stops p) (Stops.label p)
-   in Element.el
-        "details"
-        ["auto-pass"]
-        []
-        [ Element.el "summary" [] [Element.attr "title" (Text.pack "Automatic passing"), Element.attr "aria-label" (Text.pack "Automatic passing: " <> named)] [Element.el "span" ["k"] [] [Element.string "Stops: "], Element.text named],
-          Element.el
-            "div"
-            ["stops"]
-            []
-            [ -- page.js closes the menu on a tap in here alone.
-              choosing ["presets"] "Automatic passing" (fmap preset Stops.presets),
-              switch (Stops.holds current) current {Stops.holds = not (Stops.holds current)} "Hold priority after I cast",
-              Element.el "details" ["customize"] [] (Element.el "summary" [] [] [Element.string "Customize"] : custom current)
-            ]
-        ]
+      settings =
+        fmap
+          (fmap leave)
+          [ -- page.js closes the menu on a tap in here, of the settings alone.
+            choosing ["presets"] "Automatic passing" (fmap preset Stops.presets),
+            switch (Stops.holds current) current {Stops.holds = not (Stops.holds current)} "Hold priority after I cast",
+            Element.el "details" ["customize"] [] (Element.el "summary" [] [] [Element.string "Customize"] : custom current)
+          ]
+      menu classes label = Element.el "details" ("auto-pass" : classes) [] . (label :) . List.singleton . Element.el "div" ["stops"] []
+   in case ways of
+        Nothing -> menu [] (Element.el "summary" [] [Element.attr "title" (Text.pack "Automatic passing"), Element.attr "aria-label" (Text.pack "Automatic passing: " <> named)] [Element.string "Stops: ", Element.text named]) settings
+        Just others ->
+          menu ["joined"] (Element.el "summary" [] [Element.attr "title" (Text.pack "More ways to pass"), Element.attr "aria-label" (Text.pack "More ways to pass")] []) $
+            others <> [Element.el "details" ["automatic"] [] (Element.el "summary" [] [] [Element.string "Automatic passing: ", Element.text named] : settings)]
 
 -- | What the disclosure holds: the grid, the note on what passing tells, and
 -- the settings beside it.

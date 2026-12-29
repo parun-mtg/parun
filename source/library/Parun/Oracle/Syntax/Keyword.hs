@@ -163,8 +163,7 @@ qualified =
         _ -> False
    in [ parsed "protection from " (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing)),
         Grammar.partial (Just . (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing))) (\k -> case k of Keyword.Type.Protection (Protection.MkProtection f Nothing) | laden f -> Just f; _ -> Nothing) (Grammar.before "protection from " (Grammar.admitting (const laden) quality)),
-        -- Not implemented: "hexproof from each of its colors" (gap #16401).
-        Grammar.admitting (const (/= Keyword.Type.Hexproof (Just (Filter.Shares Trait.Color Anchor.Evaluated)))) (parsed "hexproof from " (Keyword.Type.Hexproof . Just)),
+        parsed "hexproof from " (Keyword.Type.Hexproof . Just),
         parsed "affinity for " Keyword.Type.Affinity
       ]
 

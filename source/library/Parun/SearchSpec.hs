@@ -228,7 +228,7 @@ spec s registry =
           (gs, menu) <- decision s registry
           let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 400, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
               playout option n = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Search.acting viewer option] gs) (S.seeded n))
-          case Search.options menu of
+          case Search.options viewer gs menu of
             one : two : _ -> do
               first <- playout one 3
               _ <- playout two 3
@@ -239,7 +239,7 @@ spec s registry =
         Spec.it s "a playout is cut off once it begins the turn after its decision's, short of a result" $ do
           (gs, menu) <- decision s registry
           let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 0, SearchBudget.prompts = 100000, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
-          scores <- traverse (\(option, n) -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Search.acting viewer option] gs) (S.seeded n))) (zip (Search.options menu) [1 ..])
+          scores <- traverse (\(option, n) -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.rollout (S.fixtureRegistry []) budget Weights.neutral (pure ()) Engine.resumePriority viewer [Search.acting viewer option] gs) (S.seeded n))) (zip (Search.options viewer gs menu) [1 ..])
           Spec.assertBool s (Foldable.all (\score -> abs score < Search.won) scores) ("every playout scored short of a result: " <> show scores)
 
         Spec.it s "a cut-off playout scores its position by the weights, each side's features weighted" $ do
@@ -538,6 +538,21 @@ spec s registry =
           treed <- traverse (fmap (fmap recipientsOf) . linedIn s 1 (budget SearchMethod.InformationSet) gs) [1 .. 4]
           Spec.assertEqWith s "Shock at Bob in every seed, by the tree" treed (Just (Set.singleton (Recipient.ToPlayer S.bob)) <$ treed)
 
+        Spec.it s "CR 601.2c the search bot casting Boulderfall beside ten Grizzly Bears plays out each single target and none of the sets of three" $ do
+          -- Whether the choice of that many targets is played out: `breathe`
+          -- fails at the first prompt a playout answers.
+          gs <- castingAtLife s registry ["Boulderfall"] (replicate 8 "Mountain") (replicate 10 "Grizzly Bears") 20
+          let playedOut count = do
+                (action, steps, asked) <- maybe (Spec.assertFailure s "no choice of targets") pure (targetsAsked count gs)
+                let held = Search.MkAiming {Search.decisionGame = gs, Search.decisionAction = action, Search.stepsAnswered = steps, Search.stepsAhead = []}
+                    searcher = Search.search (S.fixtureRegistry []) PlayOptions.budget Weights.neutral Search.known (pure []) (pure Search.blank) (Search.MkAim (pure (Just held)) (const (pure ()))) (Trans.lift (Except.throwE (Text.pack "a playout"))) Search.unhurried
+                answered <- Except.runExceptT (State.evalStateT (Answerer.unwrap searcher asked) (S.seeded 1))
+                pure (fmap (fmap Set.size . Map.elems) answered)
+          three <- playedOut 3
+          Spec.assertEqWith s "three targets taken with no playout" three (Right [3])
+          one <- playedOut 1
+          Spec.assertEqWith s "one target played out" one (Left (Text.pack "a playout"))
+
         Spec.it s "CR 601.2g the search bot with a Plains, an Island and a Forest casts Volunteer Militia tapping the Plains alone, and taps nothing for mana at priority, flat or by an information-set tree" $ do
           gs <- militiaOnThreeLands s registry
           let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
@@ -552,6 +567,33 @@ spec s registry =
           Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
             Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
+
+        Spec.it s "CR 118.5 a playout activates Hopping Automaton's {0} ability, or Crypt Rats' {X} with no Swamp, at most once a turn"
+          . Foldable.for_ ["Hopping Automaton", "Crypt Rats"]
+          $ \name -> do
+            asked <- atEndWith s registry [name]
+            Foldable.for_ [Playout.Greedy, Playout.Tactical] $ \playout -> do
+              counts <- traverse (activationsIn s playout (Asked.game asked)) [1 .. 16]
+              Spec.assertEqWith s (name <> " activated once at most, and once in some seed, " <> show playout) (Foldable.maximum (0 : counts)) 1
+
+        Spec.it s "CR 107.3a the search bot with two Swamps, having activated Crypt Rats for X = 0, searches it again for X = 1 and 2 alone, and not at all with no Swamp" $ do
+          let valued asked action = Set.fromList $ do
+                (_, line) <- NonEmpty.toList (Search.aimed S.alice (Asked.game asked) action)
+                Search.Valued _ value <- foldMap NonEmpty.toList line
+                pure value
+              offered asked = case Asked.prompt asked of
+                Prompt.ChooseAction _ pid menu -> (filter isActivation menu, filter isActivation (Search.options pid (Asked.game asked) menu))
+                _ -> ([], [])
+          rich <- atEndWith s registry ["Swamp", "Swamp", "Crypt Rats"]
+          Spec.assertEqWith s "0, 1 and 2 at first" (fmap (valued rich) (snd (offered rich))) [Set.fromList [0, 1, 2]]
+          richAgain <- activatedForNothing s rich
+          Spec.assertEqWith s "1 and 2 the second time" (fmap (valued richAgain) (snd (offered richAgain))) [Set.fromList [1, 2]]
+          poor <- atEndWith s registry ["Crypt Rats"]
+          Spec.assertEqWith s "with no Swamp, searched at first" (Foldable.length (snd (offered poor))) 1
+          poorAgain <- activatedForNothing s poor
+          let (legal, sought) = offered poorAgain
+          Spec.assertEqWith s "then offered by the rules" (Foldable.length legal) 1
+          Spec.assertEqWith s "and not searched" sought []
 
         Spec.it s "CR 514.2 the search bot passes in its end step rather than tap its creatures to pump Llanowar Behemoth until end of turn, a playout cut off within the turn, flat or by an information-set tree" $ do
           asked <- atEndWith s registry ["Llanowar Behemoth", "Grizzly Bears"]
@@ -856,7 +898,7 @@ spec s registry =
 
         Spec.it s "a greedy playout plays a land at the decision it restarts" $ do
           (gs, pid) <- capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
-            Prompt.ChooseAction decider pid menu | Foldable.any isPlay menu && Search.searchable asked decider pid (Search.options menu) -> Just (Asked.game asked, pid)
+            Prompt.ChooseAction decider pid menu | Foldable.any isPlay menu && Search.searchable asked decider pid (Search.options pid (Asked.game asked) menu) -> Just (Asked.game asked, pid)
             _ -> Nothing
           let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 1, SearchBudget.turns = 1000, SearchBudget.prompts = 3, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Greedy, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
               lands = Weights.MkWeights {Weights.ours = zero {Features.lands = 1}, Weights.theirs = zero}
@@ -900,7 +942,7 @@ aiming s registry land spell related = do
 decision :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, [Action.Action])
 decision s registry = capturing s registry 5 "a decision" $ \asked -> case Asked.prompt asked of
   Prompt.ChooseAction decider pid menu
-    | pid == S.alice && Search.searchable asked decider pid (Search.options menu) -> Just (Asked.game asked, menu)
+    | pid == S.alice && Search.searchable asked decider pid (Search.options pid (Asked.game asked) menu) -> Just (Asked.game asked, menu)
   _ -> Nothing
 
 -- The first prompt from turn 3 on that `found` takes, in a game of the bears
@@ -980,7 +1022,7 @@ afterPlay s registry seed taken =
         case Asked.prompt asked of
           Prompt.ChooseAction decider pid menu
             | pid == S.alice,
-              Search.searchable asked decider pid (Search.options menu),
+              Search.searchable asked decider pid (Search.options pid (Asked.game asked) menu),
               TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) >= 3,
               Foldable.any (informative (Asked.game asked)) plays -> do
                 Game.underneath (State.put (plays, Just (Asked.game asked, filter (informative (Asked.game asked)) plays)))
@@ -1237,6 +1279,59 @@ resolveAtBears s registry = do
   bears <- maybe (Spec.assertFailure s "no Grizzly Bears") pure (Map.lookup (Label.MkLabel (Text.pack "bears")) (Staged.objects built))
   let gs = Staged.state built
   pure (gs {GameState.turn = (GameState.turn gs) {TurnRegisters.priority = Just S.alice}}, bears)
+
+-- Alice's first cast at her priority decision, her announcement of that many
+-- targets for each slot, and the choice of targets it leads to.
+targetsAsked :: Natural.Type.Natural -> GameState.GameState -> Maybe (Action.Action, [Search.Step], Asked.Asked GameState.GameState Search.Targets)
+targetsAsked count gs =
+  let go :: Maybe Action.Action -> [Search.Step] -> Program.Program (Asked.Asked GameState.GameState) a -> Maybe (Action.Action, [Search.Step], Asked.Asked GameState.GameState Search.Targets)
+      go taken steps program = case program of
+        Program.Then asked k -> case Asked.prompt asked of
+          Prompt.Concede _ -> go taken steps (k Concession.Continues)
+          Prompt.ChooseAction _ _ menu | action : _ <- filter isCast menu -> go (Just action) steps (k action)
+          Prompt.AnnounceTargets _ _ _ offers -> let counts = count <$ offers in go taken (steps <> [Search.Announced counts]) (k counts)
+          Prompt.ChooseTargets decider chooser oid offered -> fmap (\action -> (action, steps, Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseTargets decider chooser oid offered))) taken
+          _ -> Nothing
+        Program.Return _ -> Nothing
+   in go Nothing [] (State.runStateT Engine.resumePriority gs)
+
+-- Whether an action activates an ability (CR 602.2).
+isActivation :: Action.Action -> Bool
+isActivation action = case action of
+  Action.Activate {} -> True
+  _ -> False
+
+-- How many abilities are activated in the rest of the turn, every seat
+-- answering as that playout policy does.
+activationsIn :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Playout.Playout -> GameState.GameState -> Word.Word32 -> m Int
+activationsIn s playout gs seed =
+  let registry :: Registry.Registry m
+      registry = S.fixtureRegistry []
+      policy = Search.policyOf registry PlayOptions.budget {SearchBudget.playout = playout}
+      seats = Game.consulting registry (Map.fromList [(S.alice, policy), (S.bob, policy)])
+      turn = TurnRegisters.turnNumber . GameState.turn
+      go :: Int -> Int -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play m Int
+      go left most program = case program of
+        Program.Then asked k
+          | left > 0 && turn (Asked.game asked) == turn gs -> Answerer.unwrap seats asked >>= go (left - 1) (max most (Seq.length (TurnRegisters.activationsThisTurn (GameState.turn (Asked.game asked))))) . k
+        _ -> pure most
+   in either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (go 200 0 (State.runStateT Engine.resumePriority gs)) (S.seeded seed))
+
+-- Alice's next priority decision, once she takes the first activation offered
+-- with any X at 0.
+activatedForNothing :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Asked.Asked GameState.GameState Action.Action -> m (Asked.Asked GameState.GameState Action.Action)
+activatedForNothing s from =
+  let go :: (Stack.HasCallStack) => Bool -> Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
+      go acted program = case program of
+        Program.Then asked k -> case Asked.prompt asked of
+          Prompt.Concede _ -> go acted (k Concession.Continues)
+          Prompt.ChooseX {} -> go acted (k (XDecision.Announces 0))
+          Prompt.ChooseAction decider pid menu
+            | acted -> pure (Asked.MkAsked [] (Asked.game asked) (Prompt.ChooseAction decider pid menu))
+            | action : _ <- filter isActivation menu -> go True (k action)
+          _ -> Spec.assertFailure s "Alice activates an ability and is asked to act again"
+        Program.Return _ -> Spec.assertFailure s "the game goes on"
+   in go False (State.runStateT Engine.resumePriority (Asked.game from))
 
 -- Alice's priority decision with her own Boomerang on the stack, aimed at
 -- Bob's Grizzly Bears, Counterspell in hand and two Islands untapped: the
@@ -1508,7 +1603,7 @@ showing s registry shown =
   let found :: Asked.Asked GameState.GameState r -> Maybe (GameState.GameState, ())
       found asked = case Asked.prompt asked of
         Prompt.ChooseAction decider pid menu
-          | pid == S.alice && Search.searchable asked decider pid (Search.options menu) && shown (Search.seen Search.blank S.alice (Asked.game asked) S.bob) -> Just (Asked.game asked, ())
+          | pid == S.alice && Search.searchable asked decider pid (Search.options pid (Asked.game asked) menu) && shown (Search.seen Search.blank S.alice (Asked.game asked) S.bob) -> Just (Asked.game asked, ())
         _ -> Nothing
    in fmap fst (capturing s registry 5 "a decision" found)
 

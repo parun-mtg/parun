@@ -205,8 +205,9 @@ view texts faces state =
         pure (Card.sheet naming texts b o r [] (MkTable . Web.Question.MkSwitch) (MkTable Web.Question.MkClose))
       seats = List.sort (foldMap (fmap SeatView.player . PlayerView.seats) shown)
       status = maybe "The game is starting\x2026" (Web.Question.waitingOn naming . List.singleton) (deciding state)
+      logged = Web.Question.blank {Web.Question.logged = Ending.loggedFor Nothing (seen state)}
    in Element.el "main" (["game", "spectating"] <> (Monad.guard (hosting state) *> ["hosting"])) [] $
-        foldMap (\b -> [Board.turnBar naming [] (Web.Question.seriesChip naming Nothing (series state) <> Web.Question.subgameChip (depth state) <> Clock.view naming Nothing False faces <> fmap (fmap MkTable) (Web.Question.barControls (hosting state) Nothing)) b]) shown
+        foldMap (\b -> [Board.turnBar naming (fmap (fmap MkTable) (Web.Question.logPanel naming shown Nothing logged)) (Web.Question.seriesChip naming Nothing (series state) <> Web.Question.subgameChip (depth state) <> Clock.view naming Nothing False faces <> fmap (fmap MkTable) (Web.Question.barControls (hosting state) Nothing)) b]) shown
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming linked texts b]) shown)]
           <> foldMap (Board.hand naming linked) shown
           <> Web.Question.side
@@ -238,4 +239,4 @@ view texts faces state =
             )
             (reading state)
             sheet
-            (fmap (fmap MkTable) (Web.Question.logView naming shown Nothing Web.Question.blank {Web.Question.logged = Ending.loggedFor Nothing (seen state)}))
+            (fmap (fmap MkTable) (Web.Question.logNews naming Nothing logged))

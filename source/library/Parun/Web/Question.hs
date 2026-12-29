@@ -457,9 +457,9 @@ replaced old new screen =
 -- the card being read and the log.
 view :: Naming.Naming -> Request.Request -> Screen -> Html.Html Event
 view naming request screen =
-  table naming request screen (MkLevel <$> StopsMenu.view (level screen)) (barControls (hosts screen) (MkConcede <$ Monad.guard (decisive request || atPriority request || Maybe.isJust (passIndex request)))) (cues naming request (selected screen) (focus screen)) $
-    foldMap (pure . eyebrow naming) (Request.view request)
-      <> turnBegun naming (viewerOf request) screen
+  table naming request screen (waysToPass request) (barControls (hosts screen) (MkConcede <$ Monad.guard (decisive request || atPriority request || Maybe.isJust (passIndex request)))) (cues naming request (selected screen) (focus screen)) $
+    -- At its priority the board and the turn bar say it; a screen reader hears it.
+    (if Maybe.isJust (waysToPass request) then List.singleton . Element.el "div" ["sr-only"] [] else id) (foldMap (pure . eyebrow naming) (Request.view request) <> turnBegun naming (viewerOf request) screen)
       <> changed screen
       <> fmap (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] . Mana.rich) (Maybe.maybeToList (Request.problem request))
       -- CR 734.1: why the seat's last action was reversed, until it next decides.
@@ -540,7 +540,7 @@ watching naming facing deciding conceded request screen = do
           | Just (PlayerView.active b) /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
-  pure . table naming shown screen (MkLevel <$> StopsMenu.view (level screen)) (barControls (hosts screen) (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing) (const Nothing)) $
+  pure . table naming shown screen Nothing (barControls (hosts screen) (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing) (const Nothing)) $
     foldMap (pure . eyebrow naming) (Request.view request) <> changed screen <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
@@ -593,27 +593,33 @@ viewerOf :: Request.Request -> Maybe PlayerId.PlayerId
 viewerOf request = maybe (Just (Question.seat (Request.question request))) PlayerView.viewer (Request.view request)
 
 -- | The game screen around a prompt's contents: the turn bar carrying the
--- auto-pass control, the clocks and the controls given, the table, the
--- hand, and the side column (side); the objects linked to the card read
--- marked on the table (Board.linking).
-table :: Naming.Naming -> Request.Request -> Screen -> Html.Html Event -> [Html.Html Event] -> Board.Marks Event -> [Html.Html Event] -> Html.Html Event
-table naming request screen passing controls given prompt =
+-- clocks and the controls given, the table, the hand, and the side column
+-- (side); the objects linked to the card read marked on the table
+-- (Board.linking). The prompt's answers (.passes) and the menu of the other
+-- ways to pass and the stops (StopsMenu.view) are its foot, which stays put
+-- while the rest scrolls (style.css).
+table :: Naming.Naming -> Request.Request -> Screen -> Maybe [Html.Html Event] -> [Html.Html Event] -> Board.Marks Event -> [Html.Html Event] -> Html.Html Event
+table naming request screen ways controls given prompt =
   let board = Request.view request
       marks = case (board, reading screen) of
         (Just b, Just r) -> Board.linking b (Card.object r) given
         _ -> given
+      (answers, question) = List.partition isAnswers prompt
+      isAnswers html = case html of
+        Html.MkElement node -> Html.propertyOf (Text.pack "class") node == Just (Text.pack "passes")
+        Html.MkText _ -> False
    in Element.el "main" ["game"] [] $
-        foldMap (\b -> [Board.turnBar naming [passing] (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> seriesChip naming (if seatNamed screen then Nothing else viewerOf request) (series screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
+        foldMap (\b -> [Board.turnBar naming (logPanel naming board (viewerOf request) screen) (seatChip naming (seatNamed screen) b <> goalChip (goal screen) <> seriesChip naming (if seatNamed screen then Nothing else viewerOf request) (series screen) <> subgameChip (Request.depth request) <> Clock.view naming (viewerOf request) (seatNamed screen) (clocks screen) <> controls) b]) board
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming marks (written screen) b]) board)]
           <> foldMap (Board.hand naming marks) board
-          <> side (Text.pack "Your decision") prompt (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logView naming board (viewerOf request) screen)
+          <> side (Text.pack "Your decision") [Element.el "div" ["question"] [] question, Element.el "div" ["foot"] [] (answers <> [StopsMenu.view MkLevel ways (level screen)])] (reading screen) (\r -> board >>= \b -> sheetFor naming request (written screen) b marks r) (logNews naming (viewerOf request) screen)
 
--- | The side column, top to bottom: the prompt, labelled; the card tapped,
--- which on a phone opens over the table instead (style.css); and the log.
--- Then, beside the column, the card previewed, which floats by the pointer
+-- | The side column: the prompt, labelled, which a wide screen shows last
+-- (style.css); the card tapped, which on a phone opens over the table
+-- instead (style.css); and the log's news (logNews). Then, beside the column, the card previewed, which floats by the pointer
 -- (page.js's placePeek) and leaves the column as it was.
 side :: Text.Text -> [Html.Html msg] -> Maybe (Card.Reading object) -> (Card.Reading object -> Maybe (Html.Html msg)) -> [Html.Html msg] -> [Html.Html msg]
-side label prompt opened sheetOf entries =
+side label prompt opened sheetOf news =
   let shown tapped = do r <- opened; Monad.guard (Card.pinned r == tapped); sheetOf r
       card = shown True
    in [ Element.el "aside" ["side"] [] $
@@ -624,56 +630,38 @@ side label prompt opened sheetOf entries =
               [Element.attr "aria-label" (Text.pack "Card")]
               [Maybe.fromMaybe (Element.el "p" ["inspector-hint"] [] [Element.string "Select a card to read it here."]) card]
           ]
-            <> entries
+            <> news
       ]
         <> Maybe.maybeToList (shown False)
 
--- | The log: a heading saying how many entries are new and opening the
--- whole log, under its own heading, over the table below the turn bar (L),
--- then the newest few entries, hidden while the whole log is open
--- (style.css). Where only the heading shows, it says the latest entry too,
--- unread by a screen reader, which the newest few already tell. Each turn is
--- under its own heading, newest first, the entries since the seat last
--- decided lit; nothing while the log is empty.
-logView :: Naming.Naming -> Maybe PlayerView.PlayerView -> Maybe PlayerId.PlayerId -> Screen -> [Html.Html Event]
-logView naming board viewer screen =
-  let entries = Seq.mapWithIndex (,) (logged screen)
+-- | The log the turn bar opens (Board.turnBar): each turn under its own
+-- heading, newest first, the entries since the seat last decided lit, the
+-- newest linking their cards; nothing while the log is empty.
+logPanel :: Naming.Naming -> Maybe PlayerView.PlayerView -> Maybe PlayerId.PlayerId -> Screen -> [Html.Html Event]
+logPanel naming board viewer screen = do
+  Monad.guard (not (Seq.null (logged screen)))
+  [ Element.el
+      "div"
+      ["log-panel"]
+      [Element.attr "role" (Text.pack "region"), Element.attr "aria-labelledby" (Text.pack "log-panel-heading")]
+      [ Element.el "h2" ["log-panel-heading"] [Element.attr "id" (Text.pack "log-panel-heading")] [Element.string "Log"],
+        logEntries (linksOf board) 300 naming viewer screen
+      ]
+    ]
+
+-- | The log's newest few entries, read out as they come and never seen: no
+-- links, which the keyboard would stop at unseen.
+logNews :: Naming.Naming -> Maybe PlayerId.PlayerId -> Screen -> [Html.Html Event]
+logNews naming viewer screen =
+  [Element.el "div" ["log-news", "sr-only"] [Element.attr "aria-live" (Text.pack "polite")] [logEntries Nothing 12 naming viewer screen]]
+
+-- | The log's newest entries, this many at most, newest first and by turn
+-- (Log.grouped), the newest 60 linked as given.
+logEntries :: Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg) -> Int -> Naming.Naming -> Maybe PlayerId.PlayerId -> Screen -> Html.Html msg
+logEntries links shownMost naming viewer screen =
+  let total = Seq.length (logged screen)
       newest = Natural.toIntSaturating (fresh screen)
-      total = Seq.length (logged screen)
-      unread = Seq.length (Seq.filter (not . Log.isTurn) (Seq.drop (total - newest) (logged screen)))
-      -- The newest entries link their cards; older ones stay plain text.
-      listed shownMost = Log.grouped naming viewer (\j -> if j < 60 then linksOf board else Nothing) (>= total - newest) (Seq.take shownMost (Log.newestFirst entries))
-   in do
-        Monad.guard (total > 0)
-        List.singleton
-          ( Element.el
-              "section"
-              ["log-pane"]
-              [Element.attr "aria-label" (Text.pack "Log")]
-              [ Element.el
-                  "details"
-                  ["log"]
-                  []
-                  [ Element.el
-                      "summary"
-                      []
-                      [Element.attr "title" (Text.pack "The whole log (L)"), Element.attr "aria-keyshortcuts" (Text.pack "L")]
-                      ( [Element.el "span" ["eyebrow"] [] [Element.string "Log"]]
-                          <> ( do
-                                 Monad.guard (unread > 0)
-                                 [Element.el "span" ["unread"] [] [Element.string (show unread <> " new")]]
-                             )
-                          <> ( do
-                                 entry <- Maybe.maybeToList (Log.latest (logged screen))
-                                 [Element.el "span" ["latest"] [Element.attr "aria-hidden" (Text.pack "true")] (Mana.rich (Log.sentence naming viewer entry))]
-                             )
-                          <> [Element.el "span" ["expand"] [] [Element.el "span" ["closed"] [] [Element.string "Expand"], Element.el "span" ["opened"] [] [Element.string "Close"], Element.el "kbd" ["keys-only"] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "L"]]]
-                      ),
-                    Element.el "div" ["log-panel"] [Element.attr "role" (Text.pack "region"), Element.attr "aria-labelledby" (Text.pack "log-panel-heading")] [Element.el "h2" ["log-panel-heading"] [Element.attr "id" (Text.pack "log-panel-heading")] [Element.string "The whole log"], listed 300]
-                  ],
-                Element.el "div" ["log-recent"] [Element.attr "aria-live" (Text.pack "polite")] [listed 12]
-              ]
-          )
+   in Log.grouped naming viewer (\j -> if j < 60 then links else Nothing) (>= total - newest) (Seq.take shownMost (Log.newestFirst (Seq.mapWithIndex (,) (logged screen))))
 
 -- | The sheet for the card being read, with what the seat may do with it
 -- now: its actions, or picking it.
@@ -1575,7 +1563,7 @@ form naming request texts picked focused typed =
         "ChooseStarter" -> heading "Who takes the first turn?" : fmap (\option -> button (MkAnswer option) (if option == R.Text (Text.pack (show (PlayerId.unwrap (Question.seat question)))) then Text.pack "You" else Offer.playerName naming option)) (Foldable.fold (Protocol.arrayOf offer))
         "DeclareMulligan" ->
           heading ("Keep this hand, or mulligan?" <> foldMap (\n -> " A mulligan puts " <> Text.unpack (Wording.count n "card") <> " on the bottom.") (Protocol.field "bottom" offer >>= Protocol.naturalOf))
-            : [primary (MkAnswer . R.Text $ Text.pack "Keep") (Text.pack "Keep"), button (MkAnswer . R.Text $ Text.pack "Mulligan") (Text.pack "Mulligan")]
+            : [Element.el "div" ["passes"] [] [primary (MkAnswer . R.Text $ Text.pack "Keep") (Text.pack "Keep"), button (MkAnswer . R.Text $ Text.pack "Mulligan") (Text.pack "Mulligan")]]
         "ProposeShortcut"
           | Just shown <- Request.view request,
             Just passes <- repeatables naming shown request,
@@ -1609,28 +1597,20 @@ form naming request texts picked focused typed =
         "ChooseAction"
           | Just shown <- Request.view request,
             Just options' <- Protocol.arrayOf offer ->
-              let (passes, others) = List.partition (isPass . snd) (Offer.distinct shown options')
-                  -- A mana ability is in its permanent's sheet, not the list.
-                  -- Proposing a shortcut (CR 733.2a) belongs to no object, so it sits by Pass.
-                  (proposing, rest) = List.partition (Maybe.isJust . proposalLabel . snd) (filter (not . isManaAbility . snd) others)
-                  controlled = Question.for question
-                  yours = Stops.ownTurn request shown
+              let (passes, proposing, rest) = parted shown options'
                   settled = Foldable.null (PlayerView.stack shown)
-                  turn = PlayerView.turn shown
-                  -- Where in this turn the seat may ask to pass to; its own combat
-                  -- starts with its declaration, which ends a skip anyway.
-                  steps =
-                    (Monad.guard (not yours) *> [(Phase.Combat CombatStep.BeginningOfCombat, "Pass to their combat")])
-                      <> [(Phase.Ending EndingStep.EndStep, if yours then "Pass to end step" else "Pass to their end step")]
+                  yours = Stops.ownTurn request shown
+                  -- Hidden where the seat may pass: the board, its rings and Pass say it.
                   prompt
                     -- CR 733.2c.
-                    | Foldable.null passes = "You stopped the shortcut, so do something other than pass."
-                    | not settled = "Respond, or pass to let the top of the stack resolve."
+                    | Foldable.null passes = heading "You stopped the shortcut, so do something other than pass."
+                    | not settled = unsaid "Respond, or pass to let the top of the stack resolve."
                     -- CR 509: a stop here shows the blocks (Stops.blocksShown).
-                    | PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers, not (Map.null (PlayerView.blockers shown)) = "Blocks are declared. Respond, or pass to go on to combat damage."
-                    | Just p <- controlled, yours = Text.unpack (Wording.player naming p) <> "'s turn, which you control. Play something for them, or pass to move on."
-                    | yours = "Your turn. Play something, or pass to move on."
-                    | otherwise = "Their turn. Respond, or pass."
+                    | PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers, not (Map.null (PlayerView.blockers shown)) = unsaid "Blocks are declared. Respond, or pass to go on to combat damage."
+                    | Just p <- Question.for question, yours = unsaid (Text.unpack (Wording.player naming p) <> "'s turn, which you control. Play something for them, or pass to move on.")
+                    | yours = unsaid "Your turn. Play something, or pass to move on."
+                    | otherwise = unsaid "Their turn. Respond, or pass."
+                  unsaid = Element.el "h2" ["sr-only"] [] . List.singleton . Element.string
                   -- CR 106.4 / 500.5: the mana lost if the step ends now.
                   floating = do
                     seat <- PlayerView.seats shown
@@ -1640,32 +1620,21 @@ form naming request texts picked focused typed =
                   ending = if Foldable.elem (PlayerView.phase shown) [Phase.PrecombatMain, Phase.PostcombatMain] then "phase" else "step"
                   nudges =
                     Monad.guard (not (Foldable.null floating)) *> [nudging [Element.string "You have ", Mana.pool (Mana.Type.MkMana floating), Element.string (" unspent. It empties when this " <> ending <> " ends.")]]
-                  -- What passing gives up, the offer's `lapses`, under a heading of
-                  -- its own above the rest, so the buttons are the reminder; passing
-                  -- to the turn's end gives up at least as much.
-                  (lapsing, kept) = if yours && settled then List.partition (lapses . snd) rest else ([], rest)
-                  actionGroup title' group =
-                    (Monad.guard (not (Foldable.null lapsing) && not (Foldable.null group)) *> [Element.el "h3" ["subhead"] [] [Element.string title']])
-                      <> (Monad.guard (not (Foldable.null group)) *> [Element.el "div" ["actions"] [] (fmap (\(i, option) -> pendingAs (pendingFor option) (actionButton [] naming shown option (MkAnswer $ R.Number i) (actionLabel naming texts shown option))) group)])
-               in heading prompt
+                  -- What passing gives up, the offer's `lapses`, comes first.
+                  (lapsing, kept) = List.partition (lapses . snd) rest
+                  actions = fmap (\(i, option) -> pendingAs (pendingFor option) (actionButton [] naming shown option (MkAnswer $ R.Number i) (actionLabel naming texts shown option))) (lapsing <> kept)
+                  -- Pass last, by the menu holding the other ways to (waysToPass).
+                  answers
+                    | Foldable.null passes = proposalButtons proposing
+                    | otherwise =
+                        (Monad.guard settled *> [shortcut ["turn"] "E" (MkSkip (MkTurns (if yours then MkThisTurn (PlayerView.turn shown) else MkOwnTurn))) (Text.pack (if yours then "End turn" else "Pass to my turn"))])
+                          <> fmap (\(i, option) -> pendingAs (pendingFor option) (primary (MkAnswer $ R.Number i) (Text.pack (if settled then "Pass" else "Let it resolve")))) passes
+               in prompt
                     : bandLines shown
                       <> combatPairs naming shown
                       <> nudges
-                      <> actionGroup "Gone once you pass or end the turn" lapsing
-                      <> actionGroup "Still yours after you pass" kept
-                      <> [ Element.el "div" ["passes"] [] $
-                             fmap (\(i, option) -> pendingAs (pendingFor option) (primary (MkAnswer $ R.Number i) (Text.pack (if settled then "Pass" else "Pass and resolve")))) passes
-                               <> foldMap (\(i, option) -> fmap (button (MkAnswer $ R.Number i)) (Maybe.maybeToList (proposalLabel option))) proposing
-                               <> (Monad.guard (settled && not (Foldable.null passes)) *> [shortcut ["turn"] "E" (MkSkip (MkTurns (if yours then MkThisTurn turn else MkOwnTurn))) (Text.pack (if yours then "End turn" else "Pass to my turn"))])
-                         ]
-                      <> do
-                        Monad.guard settled
-                        Monad.guard (not (Foldable.null passes))
-                        List.singleton
-                          ( Element.el "div" ["until"] [] $
-                              fmap (\(target, label) -> control ["quiet"] [] (MkSkip (MkStep turn target)) [Element.string label]) (filter (\(target, _) -> PlayerView.phase shown < target) steps)
-                                <> [control ["quiet"] [] (MkSkip MkStacked) [Element.string "Pass until a spell or ability"]]
-                          )
+                      <> (Monad.guard (not (Foldable.null actions)) *> [Element.el "div" ["actions"] [] actions])
+                      <> (Monad.guard (not (Foldable.null answers)) *> [Element.el "div" ["passes"] [] answers])
         kind
           | Foldable.elem kind ["ChooseManaSource", "ChooseExtraManaSource"],
             Just shown <- Request.view request,
@@ -1684,17 +1653,16 @@ form naming request texts picked focused typed =
                   need = foldMap (\left -> Text.pack " (need " <> Wording.manaCost left <> Text.pack ")") (Monad.mfilter ((/= cost) . Just) owed)
                in Html.element (Text.pack "h2") [] (Mana.rich $ foldMap (\whole -> Text.pack "Paying " <> Wording.manaCost whole <> need <> Text.pack ". ") cost <> Text.pack (if kind == "ChooseManaSource" then "Choose a source." else "The cost is covered. Activate another source, or pay now."))
                     : do
-                      Monad.guard (Maybe.isJust (auto request))
-                      Monad.guard (not (oneTap shown offer sources))
-                      pure (primary MkAuto (Text.pack "Pay automatically"))
                       -- Sources the seat can't tell apart are one button, for the first.
-                      <> do
-                        (source : _, label, count) <- collapsed (const True) (fmap (\(source, yields) -> (source, Offer.listedName naming shown source <> makes yields)) sources)
-                        pure (button (MkAnswer source) (label <> many count))
-                      -- CR 734.1: where stopping takes the cast back, it is its Cancel.
-                      <> [ if kind /= "ChooseManaSource"
-                             then primary (MkAnswer R.Null) (Text.pack "Pay now")
-                             else maybe (button (MkAnswer R.Null) (Text.pack "Stop paying")) cancel (Question.withdraw question)
+                      (source : _, label, count) <- collapsed (const True) (fmap (\(source, yields) -> (source, Offer.listedName naming shown source <> makes yields)) sources)
+                      pure (button (MkAnswer source) (label <> many count))
+                      <> [ Element.el "div" ["passes"] [] $
+                             (Monad.guard (Maybe.isJust (auto request) && not (oneTap shown offer sources)) *> [primary MkAuto (Text.pack "Pay automatically")])
+                               -- CR 734.1: where stopping takes the cast back, it is its Cancel.
+                               <> [ if kind /= "ChooseManaSource"
+                                      then primary (MkAnswer R.Null) (Text.pack "Pay now")
+                                      else maybe (button (MkAnswer R.Null) (Text.pack "Stop paying")) cancel (Question.withdraw question)
+                                  ]
                          ]
         kind
           | Foldable.elem kind ["ChooseOptional", "ReverseManaAbilities"],
@@ -2211,6 +2179,41 @@ headingOf naming shown request =
         "KeepHand" -> Just (Text.pack "Choose the hand to keep.")
         "ChooseForage" -> Just (Text.pack "Forage for " <> self <> Text.pack ": exile three cards from your graveyard, or sacrifice a Food?")
         _ -> Nothing
+
+-- | A priority's options by index: the passes, those proposing a shortcut (CR
+-- 733.2a), which belong to no object, and the rest, less the mana abilities,
+-- which are in their permanents' sheets.
+parted :: PlayerView.PlayerView -> [R.Reply] -> ([(Integer, R.Reply)], [(Integer, R.Reply)], [(Integer, R.Reply)])
+parted shown options' =
+  let (passes, others) = List.partition (isPass . snd) (Offer.distinct shown options')
+      (proposing, rest) = List.partition (Maybe.isJust . proposalLabel . snd) (filter (not . isManaAbility . snd) others)
+   in (passes, proposing, rest)
+
+-- | The buttons proposing a shortcut.
+proposalButtons :: [(Integer, R.Reply)] -> [Html.Html Event]
+proposalButtons = foldMap (\(i, option) -> fmap (button (MkAnswer $ R.Number i)) (Maybe.maybeToList (proposalLabel option)))
+
+-- | Where the seat may pass, the ways to besides Pass and ending the turn, for
+-- the menu beside Pass (StopsMenu.view): how far to pass, with the stack empty,
+-- and the shortcuts it may propose.
+waysToPass :: Request.Request -> Maybe [Html.Html Event]
+waysToPass request = do
+  Monad.guard (Question.kind (Request.question request) == Text.pack "ChooseAction")
+  shown <- Request.view request
+  (passes, proposing, _) <- parted shown <$> Protocol.arrayOf (Question.offer (Request.question request))
+  Monad.guard (not (Foldable.null passes))
+  let -- Where in this turn the seat may ask to pass to; its own combat starts
+      -- with its declaration, which ends a skip anyway.
+      yours = Stops.ownTurn request shown
+      steps =
+        (Monad.guard (not yours) *> [(Phase.Combat CombatStep.BeginningOfCombat, "Pass to their combat")])
+          <> [(Phase.Ending EndingStep.EndStep, if yours then "Pass to end step" else "Pass to their end step")]
+      far =
+        fmap (Bifunctor.first (MkStep (PlayerView.turn shown))) (filter ((PlayerView.phase shown <) . fst) steps)
+          <> [(MkStacked, "Pass until a spell or ability")]
+  pure $
+    (Monad.guard (Foldable.null (PlayerView.stack shown)) *> fmap (\(target, label) -> button (MkSkip target) (Text.pack label)) far)
+      <> proposalButtons proposing
 
 -- | The button of an action proposing a shortcut (CR 733.2a).
 proposalLabel :: R.Reply -> Maybe Text.Text

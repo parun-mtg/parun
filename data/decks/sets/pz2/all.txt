@@ -1,0 +1,270 @@
+1 Adriana, Captain of the Guard
+1 Aggressive Instinct
+1 Akiri, Line-Slinger
+1 Alms Collector
+1 Aminatou's Augury
+1 Aminatou, the Fateshifter
+1 Ancestor Dragon
+1 Ancient Excavation
+1 Ancient Stone Idol
+1 Angelic Guardian
+1 Angler Turtle
+1 Arahbo, Roar of the World
+1 Arixmethes, Slumbering Isle
+1 Armored Whirl Turtle
+1 Armory Automaton
+1 Ash Barrens
+1 Aspect of Wolf
+1 Atraxa, Praetors' Voice
+1 Avatar of Growth
+1 Balan, Wandering Knight
+1 Benefactor's Draught
+1 Bloodforged Battle-Axe
+1 Bloodline Necromancer
+1 Bloodsworn Steward
+1 Bloodtracker
+1 Boneyard Scourge
+1 Boompile
+1 Borderland Explorer
+1 Boreas Charger
+1 Brainwash
+1 Breath of Fire
+1 Breya, Etherium Shaper
+1 Brilliant Plan
+1 Brudiclad, Telchor Engineer
+1 Bruse Tarl, Boorish Herder
+1 Burnt Offering
+1 Cao Ren, Wei Commander
+1 Cemetery Gate
+1 Charging Cinderhorn
+1 Cleansing Screech
+1 Cloak of Mists
+1 Colorful Feiyi Sparrow
+1 Confidence from Strength
+1 Conqueror's Flail
+1 Coveted Jewel
+1 Crash of Rhino Beetles
+1 Crimson Honor Guard
+1 Cruel Tutor
+1 Crystalline Crawler
+1 Curse of Bounty
+1 Curse of Disturbance
+1 Curse of Opulence
+1 Curse of Vengeance
+1 Curse of Verbosity
+1 Curse of Vitality
+1 Custodi Lich
+1 Custodi Soulbinders
+1 Custodi Squire
+1 Daretti, Ingenious Iconoclast
+1 Deepglow Skate
+1 Disrupt Decorum
+1 Domesticated Hydra
+1 Drafna's Restoration
+1 Dragon's Presence
+1 Drown in Shapelessness
+1 Duelist's Heritage
+1 Earth-Origin Yak
+1 Earthshaking Si
+1 Echo Storm
+1 Edgar Markov
+1 Emissary of Grudges
+1 Empyrial Storm
+1 Enchanter's Bane
+1 Endless Atlas
+1 Energy Tap
+1 Entourage of Trest
+1 Entrapment Maneuver
+1 Entreat the Dead
+1 Estrid's Invocation
+1 Estrid, the Masked
+1 Ever-Watching Threshold
+1 Evolutionary Escalation
+1 Expropriate
+1 Faerie Artisans
+1 Feiyi Snake
+1 Ferocious Zheng
+1 Field of Dreams
+1 Fire-Omen Crane
+1 Firesong and Sunspeaker
+1 Flood
+1 Forest
+1 Forge of Heroes
+1 Fortunate Few
+1 Fractured Identity
+1 Frenzied Fugue
+1 Fury Storm
+1 Galecaster Colossus
+1 Game of Chaos
+1 Garrulous Sycophant
+1 Genesis Storm
+1 Geode Golem
+1 Giant Spider
+1 Goblin Goliath
+1 Goblin Spymaster
+1 Grave Upheaval
+1 Grenzo, Havoc Raiser
+1 Grip of Phyresis
+1 Gyrus, Waker of Corpses
+1 Hammer of Nazahn
+1 Hardened-Scale Armor
+1 Heavenly Blademaster
+1 Heavenly Qilin
+1 Heirloom Blade
+1 Herald's Horn
+1 Huang Zhong, Shu General
+1 Hungry Lynx
+1 Ikra Shidiqi, the Usurper
+1 Immortal Phoenix
+1 Inalla, Archmage Ritualist
+1 Inspired Sphinx
+1 Ishai, Ojutai Dragonspeaker
+1 Island
+1 Isolated Watchtower
+1 Izzet Chemister
+1 Jiang Yanggu
+1 Journey for the Elixir
+1 Kaya, Ghost Assassin
+1 Keeper of Keys
+1 Kess, Dissident Mage
+1 Kestia, the Cultivator
+1 Kheru Mind-Eater
+1 Kindred Boon
+1 Kindred Charge
+1 Kindred Discovery
+1 Kindred Dominance
+1 Kindred Summons
+1 Kraum, Ludevic's Opus
+1 Kydele, Chosen of Kruphix
+1 Kynaios and Tiro of Meletis
+1 Lady Sun
+1 Lady Zhurong, Warrior Queen
+1 Leopard-Spotted Jiao
+1 Leovold, Emissary of Trest
+1 Licia, Sanguine Tribune
+1 Lord Windgrace
+1 Loyal Apprentice
+1 Loyal Drake
+1 Loyal Guardian
+1 Loyal Subordinate
+1 Loyal Unicorn
+1 Lu Su, Wu Advisor
+1 Ludevic, Necro-Alchemist
+1 Ma Chao, Western Warrior
+1 Magus of the Balance
+1 Magus of the Mind
+1 Magus of the Will
+1 Marchesa's Decree
+1 Master of Waves
+1 Mathas, Fiend Seeker
+1 Meandering River
+1 Metamorphosis
+1 Migratory Route
+1 Militant Angel
+1 Mirri, Weatherlight Duelist
+1 Mirror of the Forebears
+1 Moon-Eating Dog
+1 Mountain
+1 Mu Yanling
+1 Myth Unbound
+1 Nazahn, Revered Bladesmith
+1 Nesting Dragon
+1 Night Incarnate
+1 Nine-Tail White Fox
+1 Nylea's Colossus
+1 O-Kagachi, Vengeful Kami
+1 Octopus Umbra
+1 Orzhov Advokist
+1 Palace Jailer
+1 Palace Sentinels
+1 Pang Tong, "Young Phoenix"
+1 Parting Thoughts
+1 Path of Ancestry
+1 Patron of the Vein
+1 Pit Scorpion
+1 Plains
+1 Plant Elemental
+1 Primeval Protector
+1 Primordial Mist
+1 Prismatic Geoscope
+1 Protector of the Crown
+1 Purple-Crystal Crab
+1 Qasali Slingers
+1 Qilin's Blessing
+1 Queen Marchesa
+1 Ramos, Dragon Engine
+1 Rampaging Brontodon
+1 Ravenous Slime
+1 Ravos, Soultender
+1 Reality Scramble
+1 Reckless Pangolin
+1 Recruiter of the Guard
+1 Retrofitter Foundry
+1 Reyhan, Last of the Abzan
+1 Rhythmic Water Vortex
+1 Rot Hulk
+1 Runehorn Hellkite
+1 Sacred White Deer
+1 Saheeli's Directive
+1 Saheeli, the Gifted
+1 Salvage
+1 Sanctum Prelate
+1 Saskia the Unyielding
+1 Scalelord Reckoner
+1 Screeching Phoenix
+1 Selfless Squire
+1 Selvala's Stampede
+1 Selvala, Heart of the Wilds
+1 Shifting Shadow
+1 Sidar Kondo of Jamuraa
+1 Silas Renn, Seeker Adept
+1 Sima Yi, Wei Field Marshal
+1 Sinuous Vermin
+1 Skittering Crustacean
+1 Skull Storm
+1 Skyline Despot
+1 Sower of Discord
+1 Splitting Slime
+1 Stalking Leonin
+1 Stonehoof Chieftain
+1 Stormcloud Spirit
+1 Stream of Acid
+1 Stunt Double
+1 Subterranean Tremors
+1 Sylvan Reclamation
+1 Taigam, Ojutai Master
+1 Taigam, Sidisi's Hand
+1 Tana, the Bloodsower
+1 Tawnos, Urza's Apprentice
+1 Teferi's Protection
+1 Territorial Hellkite
+1 Thantis, the Warweaver
+1 The Ur-Dragon
+1 Thorn of the Black Rose
+1 Thrasios, Triton Hero
+1 Throne Warden
+1 Throne of the High City
+1 Timber Gorge
+1 Traverse the Outlands
+1 Treacherous Terrain
+1 Treasonous Ogre
+1 Treasure Nabber
+1 Turntimber Sower
+1 Tuvasa the Sunlit
+1 Tymna the Weaver
+1 Varchild, Betrayer of Kjeldor
+1 Varina, Lich Queen
+1 Vedalken Humiliator
+1 Vengeant Vampire
+1 Vial Smasher the Fierce
+1 Vivid Flying Fish
+1 Wasitora, Nekoru Queen
+1 Welkin Tern
+1 Whiptongue Hydra
+1 Windgrace's Judgment
+1 Xantcha, Sleeper Agent
+1 Xun Yu, Wei Advisor
+1 Yennett, Cryptic Sovereign
+1 Yidris, Maelstrom Wielder
+1 Yuriko, the Tiger's Shadow
+1 Zuo Ci, the Mocking Sage

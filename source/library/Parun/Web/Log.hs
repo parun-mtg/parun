@@ -177,14 +177,6 @@ isTurn entry = case entry of
   MkMana _ _ -> False
   MkChanged _ -> False
 
--- | The last entry logged that is neither a heading nor minor.
-latest :: Seq.Seq Entry -> Maybe Entry
-latest entries =
-  let isMinor entry = case entry of
-        MkEvent weight _ -> weight == MkMinor
-        _ -> False
-   in Foldable.find (\entry -> not (isTurn entry) && not (isMinor entry)) (Seq.reverse entries)
-
 -- | An entry as a list item; where `linked` names the objects the seat can
 -- read and what tapping one sends, each name in the entry becomes a link
 -- to that object's sheet.

@@ -55,6 +55,22 @@
     "name": "Masters 25",
     "releaseDate": "2018-03-16"
   },
+  "AA1": {
+    "name": "Arena Anthology 1",
+    "releaseDate": "2025-08-19"
+  },
+  "AA2": {
+    "name": "Arena Anthology 2",
+    "releaseDate": "2025-08-19"
+  },
+  "AA3": {
+    "name": "Arena Anthology 3",
+    "releaseDate": "2025-09-23"
+  },
+  "AA4": {
+    "name": "Arena Anthology 4",
+    "releaseDate": "2025-09-23"
+  },
   "ACR": {
     "name": "Assassin's Creed",
     "releaseDate": "2024-07-05"
@@ -90,6 +106,10 @@
   "ALL": {
     "name": "Alliances",
     "releaseDate": "1996-06-10"
+  },
+  "ANA": {
+    "name": "Arena New Player Experience",
+    "releaseDate": "2018-07-14"
   },
   "ANB": {
     "name": "Arena Beginner Set",
@@ -627,9 +647,21 @@
     "name": "Historic Anthology 3",
     "releaseDate": "2020-05-21"
   },
+  "HA4": {
+    "name": "Historic Anthology 4",
+    "releaseDate": "2021-03-11"
+  },
   "HA5": {
     "name": "Historic Anthology 5",
     "releaseDate": "2021-05-27"
+  },
+  "HA6": {
+    "name": "Historic Anthology 6",
+    "releaseDate": "2022-07-28"
+  },
+  "HA7": {
+    "name": "Historic Anthology 7",
+    "releaseDate": "2023-07-18"
   },
   "HML": {
     "name": "Homelands",
@@ -939,6 +971,10 @@
     "name": "New Phyrexia",
     "releaseDate": "2011-05-13"
   },
+  "OANA": {
+    "name": "Arena New Player Experience Cards",
+    "releaseDate": "2018-07-14"
+  },
   "OARC": {
     "name": "Archenemy Schemes",
     "releaseDate": "2010-06-18"
@@ -961,6 +997,10 @@
   },
   "OM1": {
     "name": "Through the Omenpaths",
+    "releaseDate": "2025-09-23"
+  },
+  "OMB": {
+    "name": "Through the Omenpaths Bonus Sheet",
     "releaseDate": "2025-09-23"
   },
   "ONC": {
@@ -1010,6 +1050,14 @@
   "PAST": {
     "name": "Astral Cards",
     "releaseDate": "1997-04-01"
+  },
+  "PC2": {
+    "name": "Planechase 2012",
+    "releaseDate": "2012-06-01"
+  },
+  "PCA": {
+    "name": "Planechase Anthology",
+    "releaseDate": "2016-11-25"
   },
   "PCY": {
     "name": "Prophecy",
@@ -1074,6 +1122,14 @@
   "PVAN": {
     "name": "Vanguard Series",
     "releaseDate": "1997-05-01"
+  },
+  "PZ1": {
+    "name": "Legendary Cube Prize Pack",
+    "releaseDate": "2015-11-18"
+  },
+  "PZ2": {
+    "name": "Treasure Chest",
+    "releaseDate": "2016-11-16"
   },
   "PZA": {
     "name": "Teenage Mutant Ninja Turtles Source Material",
@@ -1390,6 +1446,10 @@
   "VIS": {
     "name": "Visions",
     "releaseDate": "1997-02-03"
+  },
+  "VMA": {
+    "name": "Vintage Masters",
+    "releaseDate": "2014-06-16"
   },
   "VOC": {
     "name": "Crimson Vow Commander",

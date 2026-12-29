@@ -351,8 +351,9 @@ data Scope = MkScope
     melded :: Maybe Card.Card,
     -- | The permanent a condition asked for with the source, as a meld pair.
     paired :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | The slot of the card in a graveyard targeted last.
-    interred :: Maybe SlotName.SlotName,
+    -- | The slot of the card in a graveyard targeted last, and whether that is
+    -- yours.
+    interred :: Maybe (SlotName.SlotName, Bool),
     -- | The slot of what was exiled last where the instruction bound no name to
     -- it since, so that no words after may say what became of it.
     adrift :: Maybe SlotName.SlotName,

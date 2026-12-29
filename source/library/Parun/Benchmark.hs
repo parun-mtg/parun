@@ -492,7 +492,7 @@ decisionIn registry deck =
   let lifted = Registry.hoist Trans.lift registry
       capture = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
         Prompt.ChooseAction decider pid menu
-          | pid == PlayerId.MkPlayerId 0 && TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) >= 3 && Search.searchable asked decider pid (Search.options menu) -> do
+          | pid == PlayerId.MkPlayerId 0 && TurnRegisters.turnNumber (GameState.turn (Asked.game asked)) >= 3 && Search.searchable asked decider pid (Search.options pid (Asked.game asked) menu) -> do
               Play.Game.underneath (State.put (Just (Asked.game asked)))
               Play.Game.stop (Text.pack "found")
         _ -> Answerer.unwrap (Play.Game.bot lifted) asked

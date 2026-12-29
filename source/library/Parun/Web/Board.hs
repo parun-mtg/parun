@@ -66,13 +66,14 @@ linking board oid marks =
       cue o = let c = object marks o in if Set.member (ObjectView.object o) lit then c {Card.marks = Card.marks c <> ["linked"]} else c
    in marks {object = cue}
 
--- | The turn bar: the turn and its step; the phases as a track of icons,
--- each named for assistive technology and in a tooltip, beside what is
--- given for after them and the controls given; the current one marked (and
+-- | The turn bar: the turn and its step, which open the log given, if any
+-- (L); the phases as a track of icons, each named for assistive technology
+-- and in a tooltip, a tap on which opens the log too (page.js); then the
+-- controls given. The current phase is marked (and
 -- marked as an extra one, CR 500.8) and those with no step still scheduled
 -- passed, none marked before the first turn (CR 103.8).
 turnBar :: Naming.Naming -> [Html.Html msg] -> [Html.Html msg] -> PlayerView.PlayerView -> Html.Html msg
-turnBar naming after controls board =
+turnBar naming entries controls board =
   let current = phaseIndex (PlayerView.phase board)
       ahead = Set.fromList (fmap phaseIndex (Foldable.toList (PlayerView.remaining board)))
       extra = PlayerView.extra board
@@ -90,7 +91,8 @@ turnBar naming after controls board =
         ( if PlayerView.begun board
             then
               [ Element.el "strong" [] [] [Element.string ("Turn " <> show (PlayerView.turn board))],
-                Element.el "span" ["step"] [] [Element.text (Text.pack " \x00b7 " <> moment naming board)]
+                Element.el "span" ["dot"] [] [Element.string " \x00b7 "],
+                Element.el "span" ["step"] [] [Element.text (moment naming board)]
               ]
             else [Element.el "strong" [] [] [Element.text (moment naming board)]]
         )
@@ -99,28 +101,37 @@ turnBar naming after controls board =
                  [Element.el "span" ["extra"] [Element.attr "title" extraTip] [Element.string "Extra"]]
              )
           <> foldMap (pure . daytime) (PlayerView.daytime board)
+      -- The log's button, or the bare label while nothing is logged.
+      heading
+        | Foldable.null entries = Element.el "p" ["turn-label"] [] label
+        | otherwise =
+            Element.el
+              "details"
+              ["log"]
+              []
+              ( Element.el "summary" ["turn-label"] [Element.attr "title" (Text.pack "The log (L)"), Element.attr "aria-keyshortcuts" (Text.pack "L")] label
+                  : entries
+              )
+      track =
+        Element.el
+          "ol"
+          ["phases"]
+          [Element.attr "aria-label" (Text.pack "Phases")]
+          ( do
+              (i, (glyph, cls, full)) <- zip [0 :: Integer ..] phaseIcons
+              pure
+                ( Element.el
+                    "li"
+                    (shown i <> cls)
+                    ([Element.attr "title" (if i == current && extra then extraTip else Text.pack full)] <> (Monad.guard ((i == current) && PlayerView.begun board) *> [Element.attr "aria-current" (Text.pack "step")]))
+                    [Icon.icon [] glyph, Element.el "span" ["sr-only"] [] [Element.string full]]
+                )
+          )
    in Element.el
         "div"
         ["turn-bar", if yours board then "yours" else "theirs"]
         []
-        $ [ Element.el "p" ["turn-label"] [] label,
-            Element.el
-              "ol"
-              ["phases"]
-              [Element.attr "aria-label" (Text.pack "Phases")]
-              ( do
-                  (i, (glyph, cls, full)) <- zip [0 :: Integer ..] phaseIcons
-                  pure
-                    ( Element.el
-                        "li"
-                        (shown i <> cls)
-                        ([Element.attr "title" (if i == current && extra then extraTip else Text.pack full)] <> (Monad.guard ((i == current) && PlayerView.begun board) *> [Element.attr "aria-current" (Text.pack "step")]))
-                        [Icon.icon [] glyph, Element.el "span" ["sr-only"] [] [Element.string full]]
-                    )
-              )
-          ]
-          <> after
-          <> controls
+        $ Element.el "div" ["turn-now"] [] [heading, track] : controls
 
 extraTip :: Text.Text
 extraTip = Text.pack "An extra phase or step this turn (CR 500.8, 500.9, 514.3a)"

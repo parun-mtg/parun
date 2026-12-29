@@ -570,7 +570,7 @@ characteristic =
       whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Scope.rarely (Reference.pronoun "his"), Scope.rarely (Reference.pronoun "her"), Reference.possessed Reference.that, Reference.possessed revealed, Reference.possessed interred, Reference.possessed Reference.victim, Reference.possessed theSpell])
       -- A card targeted in a graveyard and exiled from it.
       interred =
-        let card s = foldMap (\slot -> Monad.guard (Scope.adrift s == Just slot) *> [slot]) (Scope.interred s)
+        let card s = foldMap (\(slot, _) -> Monad.guard (Scope.adrift s == Just slot) *> [slot]) (Scope.interred s)
          in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["that card"], Grammar.parse = \s t -> Grammar.parse (Grammar.choice (fmap (Grammar.exactly "that card") (card s))) s t, Grammar.render = \s slot -> Grammar.render (Grammar.choice (fmap (Grammar.exactly "that card") (card s))) s slot}
       -- A card just revealed (CR 701.20a).
       revealed =

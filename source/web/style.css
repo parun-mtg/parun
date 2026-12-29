@@ -2807,7 +2807,7 @@ main.decks-screen {
 /* ---------- The game screen ---------- */
 
 /* A phone stacks the turn bar, the table, the hand and the prompt as a
-   sheet at the foot; from 900px the side column (prompt, card, log) stands
+   sheet at the foot; from 900px the side column (card, prompt) stands
    beside the table and the hand. */
 body:has(main.game) {
   overflow: hidden;
@@ -2818,7 +2818,7 @@ main.game {
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(min(420px, 45dvh), 1fr) auto minmax(0, auto);
+  grid-template-rows: auto minmax(min(420px, 36dvh), 1fr) auto minmax(0, auto);
   grid-template-areas:
     "bar"
     "play"
@@ -2848,12 +2848,57 @@ main.game {
   box-shadow: inset 0 -3px 0 var(--turn);
 }
 
+/* The turn and its phases, one control opening the log (Board.turnBar and
+   page.js), its caret after them. */
+.turn-now {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0 auto 0 -8px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+}
+
+.turn-now:has(> .log) {
+  cursor: pointer;
+}
+
+.turn-now:has(> .log)::after {
+  content: "\25BE";
+  margin-left: -8px;
+  color: var(--muted);
+}
+
+.turn-now:has(> .log[open])::after {
+  content: "\25B4";
+}
+
+@media (hover: hover) {
+  .turn-now:has(> .log):hover {
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+}
+
+.turn-now > .log {
+  min-width: 0;
+}
+
 .turn-label {
-  flex: 1 1 0;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+summary.turn-label {
+  line-height: 44px;
+  list-style: none;
+}
+
+summary.turn-label::-webkit-details-marker {
+  display: none;
 }
 
 .turn-label strong {
@@ -2861,21 +2906,19 @@ main.game {
   font-weight: 700;
 }
 
-.turn-label .step {
+.turn-label :is(.dot, .step) {
   color: var(--muted);
 }
 
-/* The phases, as one track of icons at the bar's far end beside the
-   actions: the current one in the act's tint and ringed, those passed
-   faded. */
+/* The phases, as a track of icons: the current one on the soft grey, those
+   passed faded. */
 .phases {
   display: flex;
+  flex: none;
   gap: 2px;
-  margin: 0 0 0 auto;
-  padding: 3px;
+  margin: 0;
+  padding: 0;
   list-style: none;
-  border-radius: var(--radius);
-  background: var(--raised);
 }
 
 .phases li {
@@ -2910,12 +2953,11 @@ main.game {
 }
 
 .phases li.now {
-  background: var(--act-soft);
-  color: var(--act-text);
-  box-shadow: inset 0 0 0 1px var(--act-line);
+  background: var(--raised);
+  color: var(--text);
 }
 
-/* An extra phase or step (CR 500.8, 500.9): the lit phase's ring doubled,
+/* An extra phase or step (CR 500.8, 500.9): the lit phase ringed,
    and a chip beside the turn (Parun.Web.Board's turnBar). */
 .phases li.now.extra {
   box-shadow: inset 0 0 0 2px var(--act);
@@ -2930,10 +2972,10 @@ main.game {
   font-weight: 700;
 }
 
-/* The seat's stops, a menu at the bar's far end (Parun.Web.StopsMenu),
-   scrolling within the screen. */
+/* The other ways to pass and the seat's stops, a menu opening up from the end
+   of the question's foot (Parun.Web.StopsMenu), scrolling within the screen. */
 .auto-pass {
-  position: relative;
+  flex: none;
   display: flex;
 }
 
@@ -2941,7 +2983,10 @@ main.game {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
+  box-sizing: border-box;
   padding: 0 12px;
   border: 1px solid var(--control);
   border-radius: var(--radius);
@@ -2953,34 +2998,79 @@ main.game {
   font-weight: 600;
 }
 
+/* Beside answers, its arrow alone: its label still names it. */
+.passes + .auto-pass > summary {
+  gap: 0;
+  padding: 0;
+  font-size: 0;
+}
+
 .auto-pass > summary::-webkit-details-marker {
   display: none;
 }
 
 .auto-pass > summary::after {
-  content: "\25BE";
+  content: "\25B4";
   color: var(--muted);
+  font-size: 15px;
 }
 
-.auto-pass[open] > summary {
+/* Beside Pass, the end of the one button. */
+.passes + .auto-pass.joined > summary {
+  border-color: var(--act);
+  border-left-color: var(--on-act);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--act);
+}
+
+.auto-pass.joined > summary::after {
+  color: var(--on-act);
+}
+
+.foot:has(> .joined) {
+  gap: 0;
+}
+
+#app .foot:has(> .joined) .passes > .primary {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.foot:has(> .joined) .passes {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.4fr);
+}
+
+.auto-pass:not(.joined)[open] > summary {
   background: var(--raised);
 }
 
 .auto-pass > .stops {
   position: absolute;
   z-index: 55;
-  top: calc(100% + 6px);
-  right: 0;
+  bottom: calc(100% - 4px);
+  right: 12px;
   display: flex;
   flex-direction: column;
   width: max-content;
-  max-height: calc(100dvh - 66px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - 220px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   border: 1px solid var(--control);
   border-radius: var(--radius);
   overflow: hidden auto;
   overscroll-behavior: contain;
   background: var(--surface);
   box-shadow: var(--sheet-shadow);
+}
+
+/* A way to pass: a row of the menu. */
+#app .auto-pass > .stops > button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
 }
 
 .auto-pass .segmented {
@@ -3030,27 +3120,33 @@ main.game {
 }
 
 /* The settings under the presets: the grid of stops, then the rest. */
-.auto-pass .customize > :is(summary, .note, .label) {
+.auto-pass .customize > :is(summary, .note, .label),
+.auto-pass .automatic > summary {
   margin: 0;
   padding: 0 1.1rem;
 }
 
-.auto-pass .customize > summary {
+.auto-pass :is(.customize, .automatic) > summary {
   display: flex;
+  gap: 12px;
   align-items: center;
   min-height: 44px;
-  border-top: 1px solid var(--control);
   cursor: pointer;
   font-weight: 600;
 }
 
-.auto-pass .customize > summary::after {
+.auto-pass .customize > summary,
+.auto-pass .automatic[open] > summary + * {
+  border-top: 1px solid var(--control);
+}
+
+.auto-pass :is(.customize, .automatic) > summary::after {
   content: "\25BE";
   margin-left: auto;
   color: var(--muted);
 }
 
-.auto-pass .customize[open] > summary::after {
+.auto-pass :is(.customize, .automatic)[open] > summary::after {
   content: "\25B4";
 }
 
@@ -3139,51 +3235,52 @@ main.game {
   height: 22px;
 }
 
-/* On a phone the track stays beside the actions, and the turn's label
-   takes its own row under them, wrapping rather than cut short. */
+/* On a phone the step goes under the turn, so they, the track and the menu
+   share a row; what else the bar carries takes the next. */
 @media (max-width: 599px) {
   .turn-bar {
     gap: 6px 8px;
-    min-height: 0;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
   }
 
-  .turn-label {
-    order: 1;
-    flex-basis: 100%;
+  .turn-now {
+    flex: 1 1 calc(100% - 60px);
+    gap: 8px;
+  }
+
+  .turn-now > :first-child {
+    flex: 1;
+  }
+
+  .turn-now:has(> .log)::after {
+    margin-left: -4px;
+  }
+
+  .turn-now .turn-label {
     white-space: normal;
-    line-height: 1.25;
+    line-height: 1.2;
   }
 
-  /* Under the actions too: beside them it would push the menu off its row. */
-  .series-chip {
-    order: 1;
-  }
-
-  /* The stops menu says only its level; its label says what it is. */
-  .auto-pass > summary > .k {
+  .turn-label .dot {
     display: none;
   }
 
-  /* The menu spans the bar, under the button's row. */
-  .auto-pass {
-    position: static;
+  .turn-label .step {
+    display: block;
+    font-size: 13px;
   }
 
-  .auto-pass > .stops {
-    top: calc(58px + env(safe-area-inset-top));
-    left: 8px;
-    right: 8px;
-    width: auto;
+  .turn-bar > :not(.turn-now, .settings-button) {
+    order: 1;
   }
 
   .phases li {
-    width: 32px;
-    height: 32px;
+    width: 30px;
     border-radius: 6px;
   }
 }
 
-/* On the narrowest phones the track narrows so the menu keeps its row. */
+/* On the narrowest phones the track narrows so the turn keeps its room. */
 @media (max-width: 359px) {
   .phases {
     gap: 0;
@@ -3391,6 +3488,11 @@ details.commander-damage > summary::-webkit-details-marker {
   min-height: 0;
   background: var(--surface);
   border-top: 1px solid var(--line);
+}
+
+/* With no permanents to scroll, shrinking would push your life off it. */
+.seat.you:has(> .empty) {
+  flex-shrink: 0;
 }
 
 /* Your permanents scroll under your seat's head, never behind it; the box
@@ -4578,17 +4680,16 @@ details.pile.phased .card {
   outline-offset: 2px;
 }
 
-/* ---------- The side column: prompt, card, log ---------- */
+/* ---------- The side column: prompt, card ---------- */
 
-/* On a phone, a sheet at the foot of the screen: the prompt, then the
-   newest of the log. The card being read opens over the table. */
+/* On a phone, a sheet at the foot of the screen: the prompt. The
+   card being read opens over the table. */
 .side {
   grid-area: side;
   display: flex;
   flex-direction: column;
   min-height: 0;
   max-height: 44dvh;
-  overflow: hidden;
   background: var(--surface);
   border-top: 1px solid var(--control);
   border-radius: 18px 18px 0 0;
@@ -4608,13 +4709,78 @@ details.pile.phased .card {
 }
 
 /* The question: when it is, one heading, then its answers, each 52px. */
-.prompt {
+.prompt,
+.question {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 10px 12px 12px;
   overflow-y: auto;
   min-height: 0;
+}
+
+/* A game's scrolls over its foot, which holds its answers and the menu
+   (Question's table). */
+.prompt:has(> .foot) {
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.question {
+  padding-bottom: 0;
+}
+
+/* The menu opens over the foot's whole width. */
+.foot {
+  position: relative;
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.foot > .passes {
+  flex: 1;
+  min-width: 0;
+}
+
+/* With no answers beside it the menu takes no row of its own: it ends the
+   line above the question. */
+.prompt:has(> .foot > .auto-pass:first-child) {
+  position: relative;
+}
+
+.foot:has(> .auto-pass:first-child) {
+  position: static;
+  padding-top: 0;
+}
+
+.foot > .auto-pass:first-child {
+  position: absolute;
+  top: 0;
+  right: 12px;
+}
+
+.foot > .auto-pass:first-child > summary {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.foot > .auto-pass:first-child > .stops {
+  right: 0;
+  max-width: calc(100vw - 24px);
+  max-height: 42dvh;
+}
+
+.prompt:has(> .foot > .auto-pass:first-child) > .question > .eyebrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding-right: 11em;
 }
 
 .prompt h2 {
@@ -4640,9 +4806,9 @@ details.pile.phased .card {
 }
 
 .prompt > button,
+.question > button,
 .prompt .actions > button,
-.prompt .passes > button,
-.prompt .until > button {
+.prompt .passes > button {
   width: 100%;
 }
 
@@ -4680,27 +4846,19 @@ details.pile.phased .card {
   grid-column: 1 / -1;
 }
 
+/* A short screen's room goes to the answers: the turn bar says the step. */
+@media (max-height: 700px) {
+  .prompt:has(> .foot > .passes) > .question > .eyebrow {
+    display: none;
+  }
+}
+
 /* A pass a shortcut repeats, a line for each step (Question.stepList). */
 .pass-steps {
   margin: 0;
   padding-left: 1.6em;
   font-size: 14px;
   line-height: 1.5;
-}
-
-/* How far to pass (Question.Until): quiet, after the passes. */
-.until {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-#app .prompt .until > button {
-  width: auto;
-  min-height: 44px;
-  padding: 0 10px;
-  font-size: 14px;
-  font-weight: 500;
 }
 
 .amount-row {
@@ -4845,94 +5003,8 @@ details.pile.phased .card {
   font-size: 14px;
 }
 
-/* The log: a heading opening the whole of it, then the newest few. */
-.log-pane {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 0 12px;
-  border-top: 1px solid var(--line);
-}
-
-details.log > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  cursor: pointer;
-  list-style: none;
-}
-
-details.log > summary::-webkit-details-marker {
-  display: none;
-}
-
-details.log .expand {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-details.log > summary:hover .expand,
-details.log[open] .expand {
-  background: var(--raised);
-}
-
-details.log:not([open]) .opened,
-details.log[open] .closed {
-  display: none;
-}
-
-/* On a phone the sheet is the prompt: the log is its heading alone, a
-   button at the foot opening the whole of it and saying the latest entry
-   on what is left of its one line. The newest entries stay as a
-   screen reader's live region, unseen. */
-.log-recent {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  font-size: 14px;
-}
-
-details.log .unread {
-  margin-right: auto;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--act-soft);
-  color: var(--act-text);
-  box-shadow: inset 0 0 0 1px var(--act-line);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-details.log > summary > :not(.latest) {
-  flex: none;
-}
-
-details.log .latest {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-}
-
-details.log[open] .latest {
-  display: none;
-}
-
-/* The whole log, over the table but below the turn bar, whose foot
-   page.js measures into --log-top as the log opens. The newest few beside
-   it would only repeat it. */
+/* The log, over the table but below the turn bar, whose foot page.js
+   measures into --log-top as the log opens. */
 .log-panel {
   position: fixed;
   z-index: 39;
@@ -4944,12 +5016,22 @@ details.log[open] .latest {
   padding: 12px 16px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--control);
+  border-radius: 0 0 var(--radius) var(--radius);
   box-shadow: var(--sheet-shadow);
   font-size: 14px;
+  cursor: auto;
 }
 
-details.log[open] + .log-recent {
-  display: none;
+@media (min-width: 600px) {
+  .log-panel {
+    top: calc(var(--log-top, env(safe-area-inset-top)) + 8px);
+    left: calc(8px + env(safe-area-inset-left));
+    right: auto;
+    width: min(400px, 50vw);
+    max-height: calc(100dvh - var(--log-top, env(safe-area-inset-top)) - 16px);
+    border: 1px solid var(--control);
+    border-radius: var(--radius);
+  }
 }
 
 .log-panel-heading {
@@ -5014,9 +5096,8 @@ details.log[open] + .log-recent {
   color: var(--act);
 }
 
-/* From 900px: the side column beside the table and the hand, the prompt
-   first, then the card read (in place of a sheet over the table), then the
-   log taking the rest. */
+/* From 900px: the side column beside the table and the hand: the card read
+   (in place of a sheet over the table), then at the foot the prompt; a replay's or an onlooker's prompt comes first. */
 @media (min-width: 900px) {
   main.game {
     grid-template-columns: minmax(0, 1fr) var(--side-w);
@@ -5045,6 +5126,36 @@ details.log[open] + .log-recent {
     gap: 12px;
     padding: 20px;
     border-bottom: 1px solid var(--line);
+  }
+
+  /* A game's question keeps to the column's foot, beside the hand, its
+     answers in one place however long it is. */
+  .prompt:has(> .foot) {
+    order: 1;
+    max-height: 52dvh;
+    margin-top: auto;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .question {
+    gap: 12px;
+    padding: 20px 20px 0;
+  }
+
+  .foot {
+    padding: 12px 20px 20px;
+  }
+
+  .foot > .auto-pass:first-child {
+    top: 10px;
+    right: 20px;
+  }
+
+  .auto-pass:not(:first-child) > .stops {
+    right: 20px;
+    max-width: calc(100% - 40px);
   }
 
   .prompt h2 {
@@ -5100,37 +5211,6 @@ details.log[open] + .log-recent {
     padding: 0 0.8em;
   }
 
-  .log-pane {
-    flex: 1 1 140px;
-    padding: 8px 20px 12px;
-    border-top: 0;
-  }
-
-  /* The newest few show below it. */
-  details.log .latest {
-    display: none;
-  }
-
-  .log-recent {
-    position: static;
-    width: auto;
-    height: auto;
-    flex: 1 1 auto;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    clip-path: none;
-    white-space: normal;
-  }
-
-  /* The whole log over the table, beside the column. */
-  .log-panel {
-    bottom: 0;
-    right: var(--side-w);
-    max-height: none;
-    padding: 20px 24px;
-    border-bottom: 0;
-    border-right: 1px solid var(--control);
-  }
 }
 
 /* A phone held sideways: the prompt beside the table as from 900px, the
@@ -5162,6 +5242,16 @@ details.log[open] + .log-recent {
 
   .side::before {
     content: none;
+  }
+
+  /* Over the table, under the turn bar: the foot has the hand below it. */
+  .foot > :is(.auto-pass, .auto-pass:first-child) > .stops {
+    position: fixed;
+    top: calc(68px + env(safe-area-inset-top));
+    bottom: auto;
+    right: calc(var(--side-w) + 8px);
+    max-width: none;
+    max-height: calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 
   .hand {
@@ -6168,20 +6258,6 @@ body:has(main.game, #app [data-settings], #app .splash, #app main.loading) #sett
   min-width: 0;
   padding-inline: 6px;
   font-size: 14px;
-}
-
-/* Beside the table, the log yields to the controls and the recorded
-   question, down to its heading and several lines; the card's place,
-   while no card is read, goes to the log too. */
-@media (min-width: 900px) {
-  .replay .log-pane {
-    flex: 1 1 0;
-    min-height: 220px;
-  }
-
-  .replay .inspector.empty {
-    display: none;
-  }
 }
 
 /* The entry in a line. */
