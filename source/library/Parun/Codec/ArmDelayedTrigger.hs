@@ -14,17 +14,8 @@ import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Onset as Onset
 
 -- | A bare object keyed by the record's field names, with both halves of the
--- envelope defaulted, so a one-shot arming writes only its @name@.
---
--- The positional payload this replaces was THREE shapes told apart by LENGTH --
--- a bare name, a name-and-duration pair, and a name-onset-duration triple --
--- because an onset and a duration are both tagged objects and JSON type could
--- not separate them. Two independently elided keys say the same thing without
--- the arity puzzle: a stated duration alone and a stated onset alone are each
--- just the one key.
---
--- The carried `ability` and the `boon` are elided the same way, so an arm naming its card's
--- declaration writes nothing more than it did.
+-- envelope, the carried `ability` and the `boon` defaulted, so a one-shot
+-- arming writes only its @name@.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (ArmDelayedTrigger.ArmDelayedTrigger ability)
 codec abilityCodec =
   Fields.object $

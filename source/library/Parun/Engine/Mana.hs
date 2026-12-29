@@ -151,47 +151,33 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 
--- | Asked of a mana ability's OWN activation cost: HOW MANY TIMES may this
--- player activate it, for the ability on this object? CR 602.2b is why the
--- supply model has to ask -- activating a mana ability means paying its cost --
--- so a route answered 0 is neither an offer nor a supply.
+-- | How many times this player may activate a mana ability, by its own activation
+-- cost (CR 602.2b). A count, since a cost with nothing CR 107.5 or CR 701.21a
+-- spends only once can be paid again (#1128).
 --
--- A COUNT and not a yes-or-no, because a cost with nothing in it that CR 107.5
--- or CR 701.21a spends only once can be paid again: Ashnod's Altar beside two
--- creatures is two activations, and counting it once reads a cost only two could
--- pay as unpayable (#1128).
+-- Every restriction on the activation rides here, the printed "activate only
+-- ..." rider (CR 602.5) included: CR 605.3b keeps a mana ability off the stack,
+-- so there is no other window to apply one in.
 --
--- EVERY restriction on the activation rides here, not just CR 118.3's
--- payability: CR 605.3b keeps a mana ability off the stack, so there is no other
--- window to apply one in. That is why the ability's printed "activate only ..."
--- rider (CR 602.5) is an argument -- CR 605.1 keeps a timing rider from making an
--- ability any less a mana ability, so the rider has to be asked HERE or nowhere.
--- It takes the pre-projected board because CR 302.6's reads want it (#200).
+-- It also says what ONE activation spends, unscaled, so that sources sharing a
+-- claim, life or energy are not counted twice over (payableResolutionsGiven,
+-- #1126).
 --
--- And WHAT ONE ACTIVATION SPENDS besides, because the count is a fact about one
--- source asked alone and the supply model has to add several of them up: two
--- sources that each sacrifice a creature both answer 1 beside one creature, and
--- two that each pay 3 life both answer 2 at 6 life. The claims, the life and the
--- energy are what stop either pair being counted twice over (payableResolutionsGiven, #1126).
--- Unscaled -- one activation's, whatever the count.
---
--- A CALLBACK because those are Parun.Engine.Cost's questions, and that module
--- imports this one; Parun.Engine.Cost.manaActivations is the only answer the
--- engine passes. The Measure is WHICH of the two questions below is asked:
--- whether the route's own mana part is asked about (`supplyCapacity`).
+-- A callback because Parun.Engine.Cost, whose manaActivations is the answer,
+-- imports this module. The Measure says whether the route's own mana part is
+-- asked about (`supplyCapacity`). The board is pre-projected for CR 302.6's
+-- reads (#200).
 type Capacity = Measure -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Keyword -> [ActivationRestriction.ActivationRestriction] -> Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> GameState.GameState -> Activations.Activations
 
 -- CR 605.3c's set: which ABILITY of which object is mid-activation, so that a
--- payment window nested inside it cannot offer that ability again. Keyed by the
--- ability and not by the object alone, because the rule narrows the ability --
--- Skyshroud Elf's "{1}: Add {R} or {W}" may be paid by tapping the same Elf for
--- its own "{T}: Add {G}" (scenario mana/cr-605-3c-the-elf-s-other-mana-ability-pays-for-this-one-the-rule-excluding-only-the-ability). Nothing is CR
--- 305.6's intrinsic route, which is printed on no card and so is no ability's.
+-- payment window nested inside it cannot offer that ability again; the object's
+-- other mana abilities stay on offer (scenario
+-- mana/cr-605-3c-the-elf-s-other-mana-ability-pays-for-this-one-the-rule-excluding-only-the-ability).
+-- Nothing is CR 305.6's intrinsic route.
 --
--- The ability by VALUE, Parun.Types.ManaOption's reason: there is no one list to
--- index into, and two abilities equal as values are interchangeable. Two EQUAL
--- abilities printed on one permanent are therefore one key, which is stricter
--- than CR 605.3c and in the safe direction; no printing has them.
+-- The ability by value, for Parun.Types.ManaOption's reason. Two equal
+-- abilities on one permanent are one key, stricter than CR 605.3c; no printing
+-- has them.
 type InFlight = Set.Set (ObjectId.ObjectId, Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)))
 
 -- Whether CR 605.3c bars this route: the one reader both the offer
@@ -258,24 +244,16 @@ colorsAmong manaTypes =
         pure color
     )
 
--- What tapping this object for mana could actually put in a pool: every route
--- above with each ManaProduction resolved to a concrete type, so one entry per
--- (route, colour choice) pair. `traverse` over the list applicative is that
--- product -- Birds of Paradise's one route becomes CR 105.4's five one-mana
--- yields.
+-- What tapping this object for mana could put in a pool: one entry per (route,
+-- colour choice) pair.
 --
--- A Mana rather than a list of types because that is what a yield IS: some mana,
--- headed for a pool (CR 106.4). RECIPIENT-BLIND, deliberately: CR 106.7 asks
--- what a permanent could produce and not whose pool it would land in, so this
--- flattens every share (Production.yieldUnits). manaSuppliesGiven is the reader that
--- asks the other question.
+-- Recipient-blind: CR 106.7 asks what a permanent could produce and not whose
+-- pool it would land in, so this flattens every share (Production.yieldUnits).
+-- manaSuppliesGiven asks the other question.
 --
--- Deduplicated by the WHOLE yield, and by it ALONE -- which is what separates
--- this from Production.manaOptionsOf, where the cost rides along. The supply model
--- (sourceOptions) is the reader that wants the yields on their own: what a source
--- could put in a pool is a question about mana, not about what it charges.
--- Deliberately order-sensitive: {R} then {B} and {B} then {R} stay two options,
--- which can only ever ASK where a set-valued dedup would not.
+-- Deduplicated by the yield alone, unlike Production.manaOptionsOf, where the
+-- cost rides along. Order-sensitive: {R} then {B} and {B} then {R} stay two
+-- options, which can only over-ask.
 manaYieldsOf :: ObjectId.ObjectId -> GameState.GameState -> [Mana.Mana]
 manaYieldsOf = manaYieldsOfGiven Map.empty
 
@@ -285,13 +263,12 @@ manaYieldsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Ob
 manaYieldsOfGiven pcs oid gs = ListUtils.nubOrd (fmap (Mana.MkMana . Production.yieldUnits) (Production.manaOptionsOfGiven pcs oid gs))
 
 -- What one activation adds to the payer's pool, as the supply model counts it:
--- the mana it adds whatever the pool holds, and, for CR 701.10f's doubling, what
--- each unit of a type already in the pool becomes. The doubling is empty for
--- every other yield. `yieldX` is the X its activation announces (CR 601.2b by
--- way of CR 602.2b), for a route whose yield reads it, and Nothing elsewhere.
--- `yieldLender` is the card that lent the activated ability (CR 613.1f,
--- Binding.acquiredSource), which a CR 609.4b clause about lent abilities reads
--- (payableResolutionsGiven's `activatingAt`), and Nothing for any other.
+-- the mana, and, for CR 701.10f's doubling, what each unit of a type already in
+-- the pool becomes. `yieldX` is the X its activation announces (CR 601.2b by
+-- way of CR 602.2b) where the yield reads it. `yieldLender` is the card that
+-- lent the activated ability (CR 613.1f, Binding.acquiredSource), which a CR
+-- 609.4b clause about lent abilities reads (payableResolutionsGiven's
+-- `activatingAt`).
 data Yield = MkYield
   { yieldMana :: Mana.Mana,
     yieldDoubling :: Map.Map ManaType.ManaType [ManaUnit.ManaUnit],
@@ -412,35 +389,27 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
               (fmap snd (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven Production.Activating (Just pid) Map.empty (Just (setPool pid pool gs)) pcs oid gs)))
           )
       -- CR 601.2h / 608.2h on the supply side: a yield reading the permanent
-      -- its cost sacrifices, exiles or untaps -- Priest of Yawgmoth's "equal to the
-      -- sacrificed artifact's mana value", Food Chain's "1 plus the exiled
-      -- creature's mana value", Squandered Resources' "any type the sacrificed
-      -- land could produce", Benthic Explorers' "any type that land could
-      -- produce" off the land it untaps -- is one supply per yield some candidate gives,
-      -- each claiming only the candidates that give it, so the walk can count
-      -- the artifact a cast actually needs and cannot count it twice. Offered,
-      -- it reads none, which would supply nothing at all. Parun.ManaSpec's
-      -- Priest of Yawgmoth group casts off this supply.
-      --
-      -- A yield reading how many counters its cost removed is `removable`'s,
-      -- below, and one reading its own X `announcing`'s or
-      -- `announcedByComponent`'s.
+      -- its cost sacrifices, exiles or untaps (Priest of Yawgmoth) is one
+      -- supply per yield some candidate gives, each claiming only the
+      -- candidates that give it, so none is counted twice. Offered, it reads
+      -- none, which would supply nothing at all. Parun.ManaSpec's Priest of
+      -- Yawgmoth group casts off this supply.
       --
       -- CR 605.3b / 614.4: so is one the candidate changes by leaving, its own
       -- replacement (Nyxbloom Ancient) or triggered mana ability (Vorinclex,
-      -- Voice of Hunger) gone as the ability resolves, though the yield reads no
-      -- slot: each candidate is priced on the board without it. Asked only of a
-      -- route tapping its source, the one either reaches. The scenarios are
+      -- Voice of Hunger) gone as the ability resolves, though the yield reads
+      -- no slot: each candidate is priced on the board without it. Asked only
+      -- of a route tapping its source, the one either reaches. The scenarios
+      -- are
       -- cr-605-3b-a-tower-whose-only-creature-is-nyxbloom-ancient-offers-no-six-mana-cast
-      -- and cr-605-4a-a-tower-whose-only-creature-is-vorinclex-offers-no-three-mana-cast.
+      -- and
+      -- cr-605-4a-a-tower-whose-only-creature-is-vorinclex-offers-no-three-mana-cast.
       --
-      -- Unprinted: a yield reading any other slot its cost binds (pricedCostSlots
-      -- names the priced ones), which is supplied as the offer prices it.
-      -- Parun.AbilitySlotLintSpec's "no card writes a mana ability whose yield
-      -- reads an unpriced payment of its cost" keeps it out of card data.
-      --
-      -- A yield reading a slot the ability's own earlier effect binds is
-      -- `revealed`'s, below.
+      -- Unprinted: a yield reading any other slot its cost binds
+      -- (pricedCostSlots names the priced ones), which is supplied as the offer
+      -- prices it. Parun.AbilitySlotLintSpec's "no card writes a mana ability
+      -- whose yield reads an unpriced payment of its cost" keeps it out of card
+      -- data.
       perCandidate option =
         let (activations, share, manaCost) = measured option
             onAxis axis = filter ((==) axis . Claim.Type.axis) (Activations.claims activations)
@@ -520,16 +489,16 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
       -- Does a mana addition of the route read this slot?
       readsSlot option slot = Foldable.any (\(clause, _) -> Foldable.any (additionReads slot) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)))) (ManaOption.steps option)
       -- CR 605.3a / 608.2d on the supply side: a yield reading a slot an
-      -- earlier effect of the same ability binds by revealing cards the payer
-      -- chooses from their hand (pricedEffectSlot) is one supply per number of
-      -- those cards, each priced with that many bound. Offered, the slot reads
-      -- nothing, which would supply nothing at all. A reveal spends no card,
-      -- so each claims what the offer does. The proof is data/scenarios/mana's
+      -- earlier effect of the same ability binds by revealing cards from the
+      -- payer's hand (pricedEffectSlot) is one supply per number of those
+      -- cards, each priced with that many bound. Offered, the slot reads
+      -- nothing, which would supply nothing at all. A reveal spends no card, so
+      -- each claims what the offer does. The proof is data/scenarios/mana's
       -- cr-605-3a-sacellum-godspeaker-reveals-mid-payment-to-cast.
       --
-      -- Priced on the first cards of each size alone, which is every yield a
-      -- count of them gives; a yield reading what the cards are, rather than
-      -- how many, would be understated, which only refuses a payment.
+      -- Priced on the first cards of each size alone: a yield reading what the
+      -- cards are, rather than how many, would be understated, which only
+      -- refuses a payment.
       --
       -- Minus the card being cast (Game.beingCast), which CR 601.2a has on the
       -- stack by the time the ability resolves: data/scenarios/mana's
@@ -548,33 +517,28 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
            in Just (filter (not . Foldable.null . Production.unitsOf) (ListUtils.nubOrd (Foldable.concatMap (\n -> pricedWith (take n candidates)) [0 .. Foldable.length candidates])))
         Nothing -> Nothing
       -- CR 601.2b / 602.2b on the supply side: a yield reading the X its own
-      -- cost announces -- Wizard's Rockets' "{X}, {T}, Sacrifice this artifact:
-      -- Add X mana in any combination of colors" -- is one supply per X up to
-      -- `xCeiling`, each priced with that X bound. Offered, X reads 0. Each
-      -- keeps the route's activation at X = 0, so sourceOptions groups them as
-      -- one route's alternatives, and charges its own at its X.
-      -- X = 0 is kept, so the route stays a supply where the ceiling is 0. The
-      -- proof is data/scenarios/mana's
-      -- cr-601-2b-wizard-s-rockets-colour-fixing-offers-the-cast, and its
-      -- sibling cr-601-2b-wizard-s-rockets-x-is-charged-so-two-islands-offer-no-three-mana-cast.
+      -- cost announces (Wizard's Rockets) is one supply per X up to `xCeiling`,
+      -- each priced with that X bound. Offered, X reads 0. Each keeps the
+      -- route's activation at X = 0, so sourceOptions groups them as one
+      -- route's alternatives, and charges its own at its X. X = 0 is kept, so
+      -- the route stays a supply where the ceiling is 0. The proof is
+      -- data/scenarios/mana's
+      -- cr-601-2b-wizard-s-rockets-colour-fixing-offers-the-cast, and for the
+      -- charge
+      -- cr-601-2b-wizard-s-rockets-x-is-charged-so-two-islands-offer-no-three-mana-cast.
       announcing option = readsX option && Foldable.elem ManaSymbol.Variable (foldMap ManaCost.unwrap (Cost.mana (ManaOption.cost option)))
       readsX option = Foldable.any (Foldable.any (Set.member Binding.variableX . QuantitySlot.slots . ManaAddition.count) . Maybe.mapMaybe ManaAbility.manaProduced . Foldable.toList . Clause.effects . fst) (ManaOption.steps option)
-      -- CR 107.3a / 601.2b on the supply side: a yield reading an X only a
-      -- cost COMPONENT announces -- Springjack Pasture's "Sacrifice X Goats:
-      -- Add X mana of any one color" -- is one supply per X from 1 while the
-      -- component at that X is payable, each priced with X bound and claiming
-      -- what the activation at that X spends, so the walk takes X Goats for X
-      -- mana. Its mana part announces none, so nothing is charged per X; X =
-      -- 0 adds nothing and is no supply. Bounded by the battlefield's size,
-      -- past which no count of permanents is payable, or by the counters on
-      -- it where that is larger, past which no count of counters is --
-      -- Petalmane Baku's "Remove X ki counters"; a bound short of another kind
-      -- of count only understates supply. The proof is
-      -- data/scenarios/mana's
-      -- cr-107-3a-springjack-pasture-sacrifice-x-goats-offers-the-cast, with
+      -- CR 107.3a / 601.2b on the supply side: a yield reading an X only a cost
+      -- COMPONENT announces (Springjack Pasture's "Sacrifice X Goats") is one
+      -- supply per X from 1 while the component at that X is payable, each
+      -- priced with X bound and claiming what the activation at that X spends.
+      -- Bounded by the battlefield's size, or by the counters on it where that
+      -- is larger (Petalmane Baku); a bound short of another kind of count only
+      -- understates supply. The proofs are data/scenarios/mana's
+      -- cr-107-3a-springjack-pasture-sacrifice-x-goats-offers-the-cast,
       -- cr-107-3a-springjack-pasture-beside-one-goat-offers-no-two-mana-cast
-      -- for the bound, cr-107-3a-two-springjack-pastures-share-their-goats
-      -- for the claim, and
+      -- for the bound,
+      -- cr-107-3a-two-springjack-pastures-share-their-goats for the claim, and
       -- cr-107-3a-petalmane-baku-remove-x-ki-counters-offers-the-cast for the
       -- counters.
       --
@@ -606,20 +570,16 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
       measuredAt x option = measuredCost (CostAmount.Engine.substituteAnnounced Binding.variableX x (ManaOption.cost option)) option
       measuredCost cost option = supply ForOffer pcs pid oid cost (ManaOption.restrictions option) (ManaOption.ability option) gs
       -- CR 601.2h / 118.1 on the supply side: a yield reading how many counters
-      -- its cost removed -- Mana Battery's "an additional {R} for each charge
-      -- counter removed this way" -- is one supply per number the cost could
-      -- remove, each priced with that number bound, since the payer settles it
-      -- as they pay. One activation takes one of them, the walk's choice among
-      -- a group's alternatives, so none is counted twice.
-      --
-      -- How many: the floor alone where the cost removes exactly that many, and
-      -- every number from the floor to the counters the permanents it names
-      -- carry where the floor is all it fixes (CounterSpread.FromAmongAtLeast).
+      -- its cost removed (Mana Battery) is one supply per number the cost could
+      -- remove, each priced with that number bound: the floor alone where the
+      -- cost removes exactly that many, else every number from the floor to the
+      -- counters the permanents it names carry
+      -- (CounterSpread.FromAmongAtLeast).
       --
       -- Unprinted: a floor not yet announced (CR 601.2b's X), which is supplied
       -- as the offer prices it. Parun.AbilitySlotLintSpec's "no card writes a
-      -- mana ability whose yield reads an unpriced payment of its cost" keeps it
-      -- out of card data.
+      -- mana ability whose yield reads an unpriced payment of its cost" keeps
+      -- it out of card data.
       removable option = case ( do
                                   CostComponent.RemoveCounters removal <- Cost.components (ManaOption.cost option)
                                   pure removal
@@ -766,24 +726,22 @@ mayDrawMidPayment gs =
    in Foldable.any (Foldable.any (Foldable.any (draws . snd) . snd)) (watchedSources (Trigger.battlefieldCandidates gs) (Trigger.standingOf gs))
         || Foldable.any (draws . DelayedTrigger.ability) (StoredEffects.delayedTriggers (GameState.stored gs))
 
--- CR 605.4a: each way the triggered mana abilities one activation of this
--- route fires could add mana to the payer's pool, the empty run where none
--- fires. Floating first and paying after is the player's order (CR 601.2g), so
--- the offer counts it: one Forest under Mana Flare offers Grizzly Bears.
+-- CR 605.4a: each way the triggered mana abilities one activation of this route
+-- fires could add mana to the payer's pool, the empty run where none fires: one
+-- Forest under Mana Flare offers Grizzly Bears.
 --
--- The events are Parun.Engine.Cost.tapForManaWith's, recorded on a copy of the
--- board, and the triggers are gathered and classified as its applyManaTriggers
--- does, so the measure and the payment agree on what fires. `share` is the
--- payer's share on this branch of the walk, which can be repriced past the
--- option's own yield. One round is the whole of it: a trigger's mana is
--- resolution mana, which fires no triggered mana ability (CR 605.5a).
+-- The events and the gathering are those of Parun.Engine.Cost.tapForManaWith,
+-- so the measure and the payment agree on what fires. `share` is the payer's
+-- share on this branch of the walk, which can be repriced past the option's own
+-- yield. One round is the whole of it: a trigger's mana is resolution mana,
+-- which fires no triggered mana ability (CR 605.5a).
 --
 -- `watch` is `gs`'s watchOf: its sample is the CR 603.10 board every event is
--- filed with, and its standing sources are the scan's, both `gs`'s own, the
--- copy differing from it only in its log. The scan offers only the watch's
--- holders: what it leaves out triggers no mana ability. The CR 603.7 store,
--- which no object holds, is read whole. `gone` is the holders the activation's
--- own cost removes, which are not there to trigger.
+-- filed with, and its standing sources are `gs`'s own, the copy differing only
+-- in its log. The scan offers only the watch's holders: what it leaves out
+-- triggers no mana ability. The CR 603.7 store, which no object holds, is read
+-- whole. `gone` is the holders the activation's own cost removes, which are not
+-- there to trigger.
 triggeredYields :: Watch -> Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId) -> ObjectId.ObjectId -> ManaOption.ManaOption -> Mana.Mana -> GameState.GameState -> [Mana.Mana]
 triggeredYields watch gone pid chosen oid option share gs =
   let made = Production.yieldUnits option
@@ -979,31 +937,20 @@ addMana pid units gs =
   let Mana.MkMana existing = Game.poolOf pid gs
    in setPool pid (Mana.MkMana (existing <> units)) gs
 
--- CR 106.13: the losing players' pools empty and every unit they held is put into
--- each gaining player's pool -- Drain Power's "that player loses all unspent mana
--- and you add the mana lost this way", which rule 106.13 names as the only card
--- that does it.
+-- CR 106.13: the losing players' pools empty and every unit they held is put
+-- into each gaining player's pool (Drain Power).
 --
--- WHOLE ManaUnits, the rule's second sentence: the CR 106.3 production tags,
--- the CR 106.4 retention and both of CR 106.6's clauses arrive as they left.
--- Parun.ManaSpec's snow assertion proves it.
---
--- EMPTY FIRST, then add, which is how CR 106.13's parenthetical -- "note that
--- these may be the same player" -- comes out as a no-op rather than a doubling.
---
--- Every gainer receives the whole batch. No card writes more than one of either
--- side (rule 106.13 closes the category at one card), so nothing reaches the
--- reading where that would mint mana.
---
--- CR 614.1a: a unit whose loss is replaced (`replacedLoss`) is not lost, so it
--- stays where it is as what it became and is not among "the mana lost this
--- way".
---
--- CR 106.13: nothing is retyped as it arrives, False Dawn included
+-- Whole ManaUnits: production tags, retention and restrictions arrive as they
+-- left. Parun.ManaSpec's snow assertion proves it. Nothing is retyped as it
+-- arrives, False Dawn included
 -- (docs/decisions/whether-false-dawn-retypes-the-mana-drain-power-moves.md).
 --
--- Pure; moveMana below is the road that asks CR 616.1's choices and charges for
--- the loss.
+-- Empty first, then add, so that the same player on both sides is a no-op
+-- rather than a doubling. Every gainer receives the whole batch; no card writes
+-- more than one of either side.
+--
+-- CR 614.1a: a unit whose loss is replaced (`replacedLoss`) is not lost, so it
+-- stays where it is as what it became.
 movedMana :: LossChoices -> [PlayerId.PlayerId] -> [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
 movedMana answers losers gainers gs =
   let split pid = partitionLoss (replacedLoss answers pid gs) (Production.unitsOf (Game.poolOf pid gs))
@@ -1012,15 +959,12 @@ movedMana answers losers gainers gs =
    in Foldable.foldl' (\g pid -> addMana pid moved g) emptied gainers
 
 -- CR 106.13's move whole: the transfer above, and the life a player-axis static
--- charges for it. The rule and Drain Power's Oracle text both say the targeted
--- player LOSES that mana, which is the word Yurlok of Scorch Thrash reads, so
--- this is emptyManaPools' charge, of what the move took, read on the state the
--- move happens in. A self-targeted Drain Power still charges: the mana is lost
+-- charges for mana lost (Yurlok of Scorch Thrash), read on the state the move
+-- happens in. A self-targeted Drain Power still charges: the mana is lost
 -- before it is added back.
 --
 -- Answers how much mana the losers lost between them, a unit a CR 614.1a
--- replacement keeps in the pool not counting (Pygmy Hippo's "the amount of
--- mana that player lost this way").
+-- replacement keeps in the pool not counting.
 moveMana :: Settle.Settle -> [PlayerId.PlayerId] -> [PlayerId.PlayerId] -> Game.Type.Game Natural.Type.Natural
 moveMana settle losers gainers = do
   gs <- State.get
@@ -1052,13 +996,12 @@ partitionLoss replaced = Either.partitionEithers . fmap (\unit -> maybe (Right u
 
 -- CR 616.1: each player about to lose these units chooses which replacement
 -- effect applies wherever two would make the mana different types (Ozai, the
--- Phoenix King beside Horizon Stone), in APNAP order. ONE choice per set of
--- types on offer and not one per unit, the loss being one event
+-- Phoenix King beside Horizon Stone), in APNAP order. One choice per set of
+-- types on offer, not one per unit
 -- (docs/decisions/two-that-mana-becomes-replacements-are-chosen-between-once-for-the-pool.md).
 -- Elided at one type, the effects being indistinguishable.
--- Prompt.ChooseManaType carries it, the type being all that tells the effects
--- apart, with the object whose effect is offered first as its source. The APNAP
--- order is a FENCE: no assertion tells two players' choices apart.
+-- Prompt.ChooseManaType carries it, with the object whose effect is offered
+-- first as its source. The APNAP order is a regression fence.
 chooseLossReplacements :: [(PlayerId.PlayerId, [ManaUnit.ManaUnit])] -> Game.Type.Game LossChoices
 chooseLossReplacements atRisk = do
   gs <- State.get
@@ -1071,31 +1014,21 @@ chooseLossReplacements atRisk = do
       source : _ -> Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who source) pid (NonEmpty.toList types)
     pure ((pid, types), Maybe.fromMaybe (NonEmpty.head types) picked)
 
--- CR 500.5: as a step or phase ends, any unspent mana left in a player's mana
--- pool empties -- a turn-based action that does not use the stack (CR 703.4q).
--- CR 106.4 supplies the wording every card that stops it is templated on: the
--- player is said to LOSE this mana.
+-- CR 500.5: as a step or phase ends, unspent mana empties from each pool, a
+-- turn-based action that does not use the stack (CR 703.4q). Engine.runStep
+-- calls this at the step's END, not Engine.runTurnBasedActions.
 --
--- Engine.runStep calls this at the step's END, not Engine.runTurnBasedActions,
--- which handles a step's opening.
+-- A unit is kept by either of two carriers: the CR 613.11 player axis, asked
+-- per unit because a card may name only some of the mana
+-- (PlayerEffect.keepsUnspentMana), or the unit's own Parun.Types.ManaRetention.
 --
--- TWO CARRIERS, and a unit either of them keeps is kept. The CR 613.11 player
--- axis is asked per unit, because a card may name only some of the mana
--- (PlayerEffect.keepsUnspentMana; Omnath, Locus of Mana only green). The other
--- is the UNIT itself (Parun.Types.ManaRetention), for a clause naming the mana
--- one ability just added (Shizuko, Caller of Autumn).
---
--- A player left with nothing is DROPPED from the map rather than left holding an
--- empty pool: absent already means an empty pool (Game.poolOf), so keeping the
--- key would give the same state two spellings.
---
--- `gs` is the state as the step ends, so the effect is read at that moment -- an
--- Upwelling that left the battlefield during the step is simply not there.
+-- A player left with nothing is dropped from the map: an absent key already
+-- means an empty pool (Game.poolOf).
 --
 -- CR 614.1a: a unit neither carrier keeps is about to be LOST, and a
--- replacement of that loss (`replacedLoss`, Ozai, the Phoenix King) leaves it
--- in the pool as another type. Asked only of such a unit: kept mana is not
--- lost, so Upwelling's stays the colour it was beside an Ozai.
+-- replacement of that loss (`replacedLoss`) leaves it in the pool as another
+-- type. Kept mana is not lost, so Upwelling's stays the colour it was beside an
+-- Ozai.
 emptiedManaPools :: LossChoices -> GameState.GameState -> GameState.GameState
 emptiedManaPools answers gs =
   let retain pid pool = case Maybe.mapMaybe (\unit -> if keepsAtStepEnd gs pid unit then Just unit else replacedLoss answers pid gs unit) (Mana.unwrap pool) of
@@ -1121,29 +1054,20 @@ emptying pid gs =
 keepsAtStepEnd :: GameState.GameState -> PlayerId.PlayerId -> ManaUnit.ManaUnit -> Bool
 keepsAtStepEnd gs pid unit = PlayerEffect.keepsUnspentMana pid gs unit || ManaUnit.retention unit /= ManaRetention.Ordinary
 
--- CR 703.4q's turn-based action whole: the sweep above, and CR 119.3's life loss
--- a player-axis static may charge for it (Yurlok of Scorch Thrash, "a player
--- losing unspent mana causes that player to lose that much life"). THE road the
--- engine takes -- `emptiedManaPools` is only its mana half, so no boundary can
--- take the mana without charging for it.
+-- CR 703.4q's turn-based action whole: the sweep above, and the life loss (CR
+-- 119.3) a player-axis static may charge for it (Yurlok of Scorch Thrash).
+-- `emptiedManaPools` alone would take the mana without charging.
 --
--- HOW MUCH is counted off the sweep rather than off the pool, which is what puts
--- retained mana outside the charge: a unit Upwelling or a CR 500.5a retention
--- keeps was never lost, and rule 106.4's "the player is said to lose this mana"
--- is what the sentence reads.
+-- Counted off the sweep rather than the pool, since retained mana was never
+-- lost.
 --
--- ONE loss per player, of the whole amount, which is Yurlok's own ruling ("the
--- loss of life happens at the same time the mana is lost") and why
--- PlayerEffect.losesLifeForUnspentMana is a Bool: a second Yurlok charges
--- nothing more. Every player's is one event (CR 500.5), settled together
+-- One loss per player, of the whole amount, and a second Yurlok charges nothing
+-- more. Every player's is one event (CR 500.5), settled together
 -- (Event.loseTogether): the scenario
 -- cr-614-5-enduring-angel-replaces-both-teammates-losses-for-the-unspent-mana-one-step-takes
 -- proves it.
 --
--- The state the effect is read on is the one the step ENDS in, as the sweep
--- reads it, so a Yurlok that left during the step charges nobody.
--- Carrying CR 119.3's ByEffect: this is an effect's loss and not a payment's, so
--- a row scoped to a payment does not reach it.
+-- ByEffect (CR 119.3), so a row scoped to a payment does not reach it.
 emptyManaPools :: Settle.Settle -> Game.Type.Game ()
 emptyManaPools settle = do
   gs <- State.get
@@ -1163,21 +1087,13 @@ chargeForLostMana settle gs losses =
   let charged pid lost = lost /= 0 && PlayerEffect.losesLifeForUnspentMana pid gs
    in Monad.void . Event.simultaneously $ Event.loseTogether settle LifeLossCause.ByEffect (Seq.singleton <$> Map.filterWithKey charged losses)
 
--- CR 514.2: "all 'until end of turn' and 'this turn' effects end", during the
--- cleanup step. A unit's retention is such an effect, so it ends here -- and the
--- mana itself does NOT: this only clears the duration, and the CR 500.5 sweep at
--- the next step or phase END is what then takes the mana.
+-- CR 514.2: a unit's "until end of turn" retention ends in the cleanup step.
+-- Only the duration is cleared; the CR 500.5 sweep at the next step or phase
+-- end takes the mana.
 --
--- Engine.cleanupSecondAction pairs this with Expiry.dropAtCleanup and
--- Damage.removeAllDamage, CR 514.2's other halves.
---
--- BLANKET over the arms, not ManaRetention.UntilEndOfTurn-specific, and that is
--- a decision rather than an oversight: CR 514.2 is the backstop for any
--- retention still standing at cleanup, and it stays one even now that every road
--- out of a combat phase ends an UntilEndOfCombat retention as the phase goes
--- (Engine.endPhase) -- a turn can end while a combat phase is still under way
--- (CR 725.1d), and CR 500.8 lets a combat phase be added anywhere. -Werror
--- cannot see the arm list here, the record update naming no constructor.
+-- Blanket over the arms rather than UntilEndOfTurn alone: CR 514.2 is the
+-- backstop for any retention still standing, since a turn can end while a
+-- combat phase is under way (CR 725.1d). -Werror cannot see the arm list here.
 endManaRetention :: GameState.GameState -> GameState.GameState
 endManaRetention gs =
   let ordinary unit = unit {ManaUnit.retention = ManaRetention.Ordinary}
@@ -1185,18 +1101,11 @@ endManaRetention gs =
    in gs {GameState.manaPool = fmap ended (GameState.manaPool gs)}
 
 -- CR 500.5a, repeated by CR 511.2: an "until end of combat" retention ends as
--- the combat PHASE ends. endManaRetention's shape one rule over -- it ends the
--- retention and takes no mana, and the CR 500.5 sweep (emptyManaPools) that
--- every caller runs after this is what then empties the pool.
+-- the combat PHASE ends. It takes no mana; the CR 500.5 sweep (emptyManaPools)
+-- every caller runs after this does.
 --
--- Takes the window that is ending, as Expiry.dropAtEndOf beside it does.
---
--- EQUALITY on the selector, not Turn.inWindow's containment, for exactly
--- dropAtEndOf's reason: containment would end the retention as the first combat
--- STEP ended, which is the reading CR 500.5a exists to deny.
---
--- Only ManaRetention.UntilEndOfCombat, so a CR 514.2 retention outlives a combat
--- phase in the same turn.
+-- Equality on the selector, not Turn.inWindow's containment, which would end
+-- the retention as the first combat STEP ended.
 endRetentionAtEndOf :: PhaseSelector.PhaseSelector -> GameState.GameState -> GameState.GameState
 endRetentionAtEndOf ending gs =
   let ends retention = case retention of
@@ -1210,50 +1119,34 @@ endRetentionAtEndOf ending gs =
 -- Objects with a mana ability this player could activate right now: their own
 -- permanents and their own cards in a hand, a graveyard, the command zone or
 -- exile (CR 602.2, 113.6j), and another player's permanent whose ability says
--- any player may activate it (CR 602.1b). CR 109.4a and CR 113.8 make the
--- player activating it the ability's controller either way.
+-- any player may activate it (CR 602.1b).
 --
--- ONE control-grant walk and ONE whole-board projection for the whole sweep,
--- threaded into every question asked of every permanent -- the hoist
--- Sba.performStateBasedActions takes for the CR 704.3 sweep and
--- Projection.controls takes for the grant list. Unhoisted,
--- each candidate cost several fresh Projection.gathers plus a fresh grant walk,
--- which made a function the priority loop reaches at every boundary quadratic in
--- the battlefield (#200).
---
--- Projection.projectGiven carries the snapshot argument. It holds here because
--- this is a pure function of one GameState: nothing can move between the
--- projection and its uses, and Parun.Engine.Cost.payMana's loop -- the one
--- caller that DOES change the state, by tapping -- takes a fresh State.get on
--- every pass.
+-- One control-grant walk and one whole-board projection for the whole sweep: a
+-- fresh one per candidate is quadratic in the battlefield (#200). The snapshot
+-- holds because nothing moves within one GameState; Parun.Engine.Cost.payMana's
+-- loop, which taps, takes a fresh State.get on every pass.
 manaSources :: Capacity -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 manaSources capacity pid gs =
   let (pcs, off) = Projection.projectBoard gs
    in manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off (PlayerEffect.applying pid gs) pid gs
 
--- `inFlight` is CR 605.3c's narrowing, applied HERE beside CR 118.3's gate
--- rather than by the caller, because the two are one question: a permanent is a
--- source when some route of it is both payable and not already mid-activation.
--- Filtering the answer by object instead would take a permanent's OTHER mana
--- ability off a window its first one opened -- Skyshroud Elf is the printing,
--- and scenario mana/cr-605-3c-the-elf-s-other-mana-ability-pays-for-this-one-the-rule-excluding-only-the-ability is what proves it.
+-- `inFlight` is CR 605.3c's narrowing, applied per route beside CR 118.3's
+-- gate: filtering the answer by object would take a permanent's OTHER mana
+-- ability off a window its first one opened (scenario
+-- mana/cr-605-3c-the-elf-s-other-mana-ability-pays-for-this-one-the-rule-excluding-only-the-ability).
 --
--- `effects` is `pid`'s PlayerEffect.applying list on `gs`, like `grants`,
--- `pcs` and `off` (candidatesGiven's) a read of that same state.
+-- `effects` is `pid`'s PlayerEffect.applying list on `gs`, like `grants`, `pcs`
+-- and `off` (candidatesGiven's) a read of that same state.
 manaSourcesGiven :: InFlight -> Capacity -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
   let -- A route answered 0 is no route at all, so a permanent whose every
-      -- route is refused is not a source -- Phyrexian Tower's "{T}, Sacrifice a
-      -- creature" with no creature to give (CR 118.3), a tapped Forest's "{T}"
-      -- (CR 107.5), a sick Llanowar Elves' (CR 302.6). Asked of the ROUTES
-      -- rather than the options, since a colour choice cannot change what the
-      -- activation charges.
+      -- route is refused (CR 118.3, CR 107.5, CR 302.6) is not a source. Asked
+      -- of the routes rather than the options, since a colour choice cannot
+      -- change what the activation charges.
       --
-      -- PER ROUTE and not once for the permanent, which is CR 106.12's
-      -- narrowing: "tap for mana" is an activation whose cost includes {T}, and
-      -- the tap and sickness rules reach only such a cost. A Blood Pet is a
-      -- black source while tapped and on the turn it arrives, because
-      -- "Sacrifice this creature: Add {B}" is neither (#1116).
+      -- Per route and not once for the permanent: the tap and sickness rules
+      -- reach only a cost including {T} (CR 106.12), so a Blood Pet is a black
+      -- source while tapped and on the turn it arrives (#1116).
       isSource oid = Foldable.any (\(cost, restrictions, ability, _) -> Maybe.isJust (routeAccess (mayTakeRoute (Set.member oid mine || Set.member oid owned) pid oid gs) (borrowed oid) cost ability) && not (inFlightRoute inFlight oid ability) && Activations.times (capacity ForOffer pcs pid oid cost restrictions ability gs) > 0) (Production.manaRoutesOfGiven (Just pid) (Production.sourceProjection routesBoard oid gs) oid gs)
       -- CR 602.2's permission past control: the {T} routes an effect lets
       -- this player tap for mana (`borrowed`, Piracy).
@@ -1261,22 +1154,16 @@ manaSourcesGiven inFlight capacity grants pcs off effects pid gs =
       MkCandidates own others offBoard routesBoard = candidatesGiven grants pcs off pid gs
       mine = Set.fromList own
       owned = Set.fromList offBoard
-      -- CR 724.7, in the one form a card prints it: Word of Command's "the
-      -- player can activate mana abilities only if they're from lands that
-      -- player controls". Read off the control row rather than from the
-      -- resolving effect, so this stays a question about the PLAYER; every
-      -- uncontrolled player and every CR 724.1 control answers False and the
-      -- filter is the identity.
+      -- CR 724.7 as Word of Command prints it: only mana abilities of lands
+      -- this player controls. Read off the control row; the filter is the
+      -- identity for every other player.
       --
-      -- Rule 724.7's other half -- "and only if mana they produce is spent to
-      -- ... play that card" -- is the payment's (Cost.payManaWindowThen, and
-      -- Cost.reverseAmong for a cast taken back).
+      -- Rule 724.7's other half, where the mana must be spent, is the payment's
+      -- (Cost.payManaWindowThen, and Cost.reverseAmong for a cast taken back).
       --
-      -- The types are the PROJECTED ones (CR 613), so a Song of the Dryads'd
-      -- Sol Ring is a land here and a Dryad Arbor is one too.
-      -- Projected here where the caller handed in no board (Cost.tapForManaWith's
-      -- gate), or a land's mana ability costing mana could not be paid for; the
-      -- scenario
+      -- The types are the PROJECTED ones (CR 613). Projected here where the
+      -- caller handed in no board (Cost.tapForManaWith's gate), or a land's
+      -- mana ability costing mana could not be paid for; the scenario
       -- cr-724-7-word-of-command-keeps-a-land-tapped-for-another-lands-mana-ability
       -- proves it.
       landsOnly = Decide.landManaOnly pid gs
@@ -1317,15 +1204,13 @@ candidatesGiven grants pcs off pid gs =
         }
 
 -- CR 602.2's permission over one mana route: whoever its ability's activator
--- admits (`mayTake`, mayTakeRoute; CR 602.1b, Mana Cache) or, where an effect
--- lets them tap the permanent for mana (`borrowed`,
--- PlayerEffect.tapForManaGrants), anyone taking one whose cost includes {T} (CR
--- 106.12, Piracy). CR 305.6's intrinsic route has no ability and costs {T}.
--- Whoever takes it controls it (CR 109.4a, CR 113.8), so the mana is theirs.
+-- admits (`mayTake`, mayTakeRoute; CR 602.1b) or, where an effect lets them tap
+-- the permanent for mana (`borrowed`, PlayerEffect.tapForManaGrants), anyone
+-- taking one whose cost includes {T} (CR 106.12, Piracy). CR 305.6's intrinsic
+-- route has no ability and costs {T}.
 --
 -- Nothing where the route is refused; otherwise the CR 106.6 restriction the
--- permission adds to the mana, Nothing for none. Taken under a grant, the mana
--- carries the grant's restriction beside its producer's (`restrictUnit`).
+-- permission adds to the mana, kept beside its producer's (`restrictUnit`).
 --
 -- Unprinted: a choice between two grants whose restrictions differ; the first
 -- is taken. Parun.CardSpec's "CR 106.6 no card writes a second tap-for-mana
@@ -1343,14 +1228,10 @@ routeAccess mayTake borrowed cost ability
 restrictMana :: ManaRestriction.ManaRestriction -> Mana.Mana -> Mana.Mana
 restrictMana extra = Mana.MkMana . fmap (restrictUnit extra) . Production.unitsOf
 
--- CR 106.6: the grant's restriction, kept beside the producer's rather than
--- met into one record, which loses Cultivator Drone's "or pay a cost that
--- contains {C}" under Piracy.
--- data/scenarios' "CR 106.6 Cultivator Drone mana tapped under Piracy casts a
--- colored spell costing {C}" proves the conjunction, "CR 106.6 Cultivator Drone
--- mana tapped under Piracy cannot pay a {C} activation" that neither clause
--- reaches past the other, and "CR 106.6 mana alice taps from bob's Mishra's
--- Workshop under Piracy" the producer's half.
+-- CR 106.6: the grant's restriction, kept beside the producer's rather than met
+-- into one record, which loses Cultivator Drone's "or pay a cost that contains
+-- {C}" under Piracy. data/scenarios' "CR 106.6 Cultivator Drone mana tapped
+-- under Piracy casts a colored spell costing {C}" proves the conjunction.
 restrictUnit :: ManaRestriction.ManaRestriction -> ManaUnit.ManaUnit -> ManaUnit.ManaUnit
 restrictUnit extra unit = unit {ManaUnit.restrictions = Set.insert extra (ManaUnit.restrictions unit)}
 
@@ -1365,28 +1246,19 @@ mayTakeRoute controls pid oid gs activator
   | activator == Activator.Related PlayerRelation.You = controls
   | otherwise = maybe False (\usual -> Players.activatorPermits (\x -> Projection.controllerOf x gs) activator usual oid pid gs) (Projection.controllerOf oid gs)
 
--- What ONE mana must be to satisfy one typed symbol of a cost: one of these mana
--- types, carrying at least these production-time tags.
+-- What ONE mana must be to satisfy one typed symbol of a cost: one of these
+-- mana types (a set, for CR 107.4e's hybrid), carrying at least these
+-- production-time tags (CR 107.4h's {S}).
 --
--- A SET of types rather than a single one, because CR 107.4e's hybrid symbol can
--- be paid in one of two ways. A plain `{R}` is the singleton case, so every
--- payment path below reads one shape and none cases on hybrid-ness.
+-- GENERIC, set by anyTypeDemand and a confined X, is CR 107.4b's generic mana,
+-- which mana CR 106.6 bars from it cannot serve (Jegantha, the Wellspring).
 --
--- The TAGS are CR 107.4h's {S}, a second axis rather than more types: the symbol
--- constrains how the mana was PRODUCED and not what it is. Empty for every other
--- symbol, which is what keeps them all indifferent to how their mana was made.
---
--- GENERIC is a third axis, set by anyTypeDemand and a confined X: CR 107.4b's
--- generic mana, which mana CR 106.6 bars from it cannot serve (Jegantha, the
--- Wellspring).
---
--- ACTUAL is the fourth, set by a confined X alone (ManaSymbol.ConfinedX): the
--- types are what the mana must BE, not what it may be spent as, since CR
--- 609.4b's spend-as-though leaves what was actually spent unchanged.
+-- ACTUAL, set by a confined X alone (ManaSymbol.ConfinedX): the types are what
+-- the mana must BE, not what it may be spent as (CR 609.4b).
 -- docs/decisions/whether-spend-as-though-reaches-a-spend-only-on-x-restriction.md.
 --
--- ENDLESS is the fifth, set by ManaSymbol.Endless alone: any number of this
--- demand at once, which only `sourceEndless`'s mana serves (`owedPast`).
+-- ENDLESS, set by ManaSymbol.Endless alone: any number of this demand at once,
+-- which only `sourceEndless`'s mana serves (`owedPast`).
 data Demand = MkDemand
   { demandTypes :: Set.Set ManaType.ManaType,
     demandTags :: Set.Set ProductionTag.ProductionTag,
@@ -1401,22 +1273,15 @@ data Demand = MkDemand
 -- exclusive groups count their blocks against.
 type Need = (ManaType.ManaType, Bool)
 
--- ONE mana the player could put toward a cost, as what it could be: the types it
--- might have, the tags it would carry, and WHICH of the board's payments CR
--- 106.6 lets it be spent on. A pool unit is the settled case (its type is
--- already fixed); an untapped source is the open one, where the choice has not
--- been made yet.
+-- ONE mana the player could put toward a cost, as what it could be: a pool
+-- unit's type is fixed, an untapped source's is not yet chosen.
 --
--- The RESTRICTION is carried as the SET of payments that admit it, rather than
--- as the restriction itself or as a Bool, because a board holds more than one
--- payment: the cost being paid, and every nested mana ability's own activation
--- cost (CR 602.2b, CR 605.3a). A Bool can only answer about one of them, and
--- answering "restricted, so no" for the others refused Omen Hawker's {C} into
--- Chromatic Star's {1}; see #2239. The set is finite and small --
--- payableResolutionsGiven builds it from the outer subject plus one
--- PaymentSubject.Activating per source -- so `admits` asks a membership rather
--- than re-reading a filter per demand, and `admitsUnder` stays the one reader of
--- a unit's restrictions (ManaUnit.restrictions).
+-- The CR 106.6 restriction is carried as the SET of payments that admit it,
+-- because a board holds more than one: the cost being paid, and every nested
+-- mana ability's own activation cost (CR 602.2b, CR 605.3a). A Bool answers for
+-- only one of them; see #2239. payableResolutionsGiven builds the set, so
+-- `admits` is a membership test and `admitsUnder` stays the one reader of a
+-- unit's restrictions.
 data Supply = MkSupply
   { -- | The types the mana may be spent as, a set for each color somebody else
     -- could pick for it (`supplyUndecided`), every one of which has to serve;
@@ -1435,26 +1300,18 @@ data Supply = MkSupply
   }
   deriving (Eq, Ord, Show)
 
--- Could this one mana serve that one demand? The ONE relation both payment and
--- payability read, so the two can never disagree about it.
+-- Could this one mana serve that one demand? Both payment and payability read
+-- this, so the two cannot disagree.
 --
--- Types INTERSECT -- the supply need only be able to be one of the demanded
--- types, whichever color another player picks for it -- while tags are a
--- SUPERSET: CR 107.4h demands mana from a snow source, and a mana that is not
--- from one cannot become so. A supply carrying a tag nothing asked for is no
--- worse for it.
---
--- GENERIC is the one part of CR 106.6 read here, since it is a question about
--- the symbol rather than the payment: Jegantha, the Wellspring's mana serves no
--- generic demand.
+-- Types INTERSECT, whichever color another player picks for the supply, while
+-- tags are a SUPERSET (CR 107.4h).
 --
 -- A mana whose color another player picks is held to one demand whatever the
 -- pick; canPayCommittingGiven asks again with each pick seen (`sourceDecided`).
 --
--- The RESTRICTION is otherwise not read here: a demand carries no record of which payment
--- it belongs to, and that is what CR 106.6 asks about.
--- payableResolutionsGiven's `admits` is where the two meet, pairing a demand
--- with the payment it belongs to before asking `supplyAdmits`.
+-- Of CR 106.6 only the generic part is read here, a question about the symbol.
+-- The rest depends on which payment the demand belongs to, which
+-- payableResolutionsGiven's `admits` pairs up.
 serves :: Supply -> Demand -> Bool
 serves supply demand =
   Foldable.all (not . Set.disjoint (demandTypes demand)) (if demandActual demand then madeWays supply else supplyTypes supply)
@@ -1472,31 +1329,17 @@ paysGeneric :: ManaUnit.ManaUnit -> Bool
 paysGeneric = Foldable.all ManaRestriction.paysGeneric . ManaUnit.restrictions
 
 -- CR 106.6, split over one player's pool: the units this payment may draw on,
--- and the ones it may not. Built on `admitsUnder` below, which is THE one reader
--- of a unit's restrictions (ManaUnit.restrictions), so payment and payability cannot disagree
--- about which mana is available -- the reason `serves` just above gives for
--- being one relation.
+-- and the ones it may not. `subject` is what the payment is for
+-- (Parun.Types.PaymentSubject). A payment no rider names (a combat toll, CR
+-- 118.12's resolution-time payment) can spend no mana a permission restricts,
+-- and any mana a prohibition restricts (Parun.Types.ManaRestriction.prohibits).
 --
--- `subject` is WHAT the payment is for (Parun.Types.PaymentSubject), which is the
--- question CR 106.6's restrictions ask: Mishra's Workshop's mana admits CR
--- 601.2h's cast, Omen Hawker's admits CR 602.2b's activation and Overgrown
--- Zealot's admits CR 116.2b's turn-face-up, each under its own predicate. A
--- payment that is none of those -- a special action no rider names, a combat
--- toll, CR 118.12's resolution-time payment -- can spend no mana a permission
--- restricts, since no clause in the vocabulary names it, and any mana a
--- prohibition restricts (Parun.Types.ManaRestriction.prohibits).
+-- A split rather than a filter, because the withheld units are still in the
+-- pool (CR 106.4): Parun.Engine.Cost.payMana puts them back.
 --
--- A SPLIT rather than a filter, because the withheld units are still in the pool
--- (CR 106.4): Parun.Engine.Cost.payMana puts them back beside whatever the
--- payment left, so mana a cost could not use is mana the next cost still has.
---
--- The perspective is the PAYER (CR 109.5's "you"), which is who the spell's
--- controller is at CR 601.2h and the ability's at CR 602.2b. A restriction that
--- reads the SOURCE reads it through the values production baked onto the unit
--- (Parun.Types.ManaUnit.sourceChoices), never by looking the source up:
--- Pillar of Origins' "of the chosen type" is the printing that wants one, and
--- Ice Cauldron's "the last card exiled with this artifact" the second
--- (Parun.Types.ManaUnit.sourceLastExiled).
+-- The perspective is the PAYER (CR 109.5). A restriction that reads the SOURCE
+-- reads the values production baked onto the unit (Parun.Types.ManaUnit's
+-- sourceChoices and sourceLastExiled), never the source itself.
 spendableFor :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
 spendableFor subject cost pid gs = spendableAmong subject cost pid gs (Production.unitsOf (Game.poolOf pid gs))
 
@@ -1507,33 +1350,24 @@ spendableFor subject cost pid gs = spendableAmong subject cost pid gs (Productio
 spendableAmong :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> [ManaUnit.ManaUnit] -> ([ManaUnit.ManaUnit], [ManaUnit.ManaUnit])
 spendableAmong subject cost pid gs = List.partition (admitsUnder subject cost pid gs)
 
--- CR 106.6 asked of ONE payment: may this mana be spent on it? THE one reader of
--- a unit's restrictions (ManaUnit.restrictions), which is what keeps the payment road
--- (`spendableAmong` above) and the offer road (payableResolutionsGiven's
--- `supplyAdmits`) from ever disagreeing -- the reason `serves` gives for being
--- one relation.
+-- CR 106.6 asked of ONE payment: may this mana be spent on it? The one reader
+-- of a unit's restrictions, so that the payment road (`spendableAmong` above)
+-- and the offer road (payableResolutionsGiven's `supplyAdmits`) cannot
+-- disagree.
 --
--- The subject's view is built ONCE and shared across every unit asked, the
--- restriction being a question about the object being paid for rather than about
--- the mana. WHICH half of Parun.Types.ManaRestriction is read is settled by the
--- subject for the same reason. That is what the partial application buys, so
--- keep the unit as the last argument and apply it separately.
---
--- The things the shared context cannot carry are CR 607.2d's choices and CR
--- 607.2a's last exiled card, which are the UNIT's: two Pillars of Origins
--- naming two creature types put mana in one pool, so both are written per unit
+-- The subject's view is built once and shared across every unit asked, so keep
+-- the unit as the last argument and apply it separately. CR 607.2d's choices
+-- and CR 607.2a's last exiled card are the UNIT's, so both are written per unit
 -- below.
 --
--- The SUBJECT can narrow the units too, ahead of any of that: its
--- Parun.Types.ManaNarrowing (ActivationRestriction.SpendOnly,
--- CandidateCost.spendOnly), `subjectAllows` below.
+-- The subject can narrow the units too: its Parun.Types.ManaNarrowing
+-- (ActivationRestriction.SpendOnly, CandidateCost.spendOnly), `subjectAllows`
+-- below.
 --
--- The COST is read for one clause alone, Cultivator Drone's "or pay a cost that
--- contains {C}" and Rosheen Meanderer's "costs that contain {X}"
--- (Parun.Types.ManaRestriction.paysCostsContaining), the one question asked of
--- the payment's symbols rather than of what it is for. Cost.substituteX has
--- already turned an {X} into generic mana, so the symbols are also read off
--- the cost as announced (Parun.Types.ManaNarrowing.announcedCost).
+-- The cost is read only for a clause about its symbols
+-- (Parun.Types.ManaRestriction.paysCostsContaining). Cost.substituteX has
+-- already turned an {X} into generic mana, so the symbols are also read off the
+-- cost as announced (Parun.Types.ManaNarrowing.announcedCost).
 admitsUnder :: PaymentSubject.PaymentSubject -> ManaCost.ManaCost -> PlayerId.PlayerId -> GameState.GameState -> ManaUnit.ManaUnit -> Bool
 admitsUnder subject cost pid gs =
   let paidFor = case subject of
@@ -1696,19 +1530,14 @@ spendableAs clauses tags manaType =
             <> fmap SpendManaAsThough.asThough applicable
         )
 
--- The same, applied to a whole supply: every type it could be becomes every type
--- that one could be spent as.
+-- The same, applied to a whole supply: every type it could be becomes every
+-- type that one could be spent as, unioned, since a source that could make any
+-- colour is a real choice.
 --
--- Per TYPE and then unioned, which is exact for the open case `sourceOptions`
--- builds: a source that could make any colour is a real choice, so under
--- Celestial Dawn it can make white and spend it as any colour, or make red and
--- spend it as colorless, and the union is the set of demands it could serve.
---
--- The TAGS ride through untouched, CR 107.4h's reason and the same one `relax`
--- gives: a clause about which types a mana may be spent as says nothing about
--- where it came from, so a snow demand still wants a snow supply. So does
--- `supplyMade`, which is what the rewrite reads: what the mana is stays what it
--- is (CR 609.4b), and a CR 701.10f copy is of that type.
+-- The tags ride through untouched: what a mana may be spent as says nothing
+-- about where it came from (CR 107.4h). So does `supplyMade`, which the rewrite
+-- reads: what the mana is stays what it is (CR 609.4b), and a CR 701.10f copy
+-- is of that type.
 rewriteSupply :: [SpendManaAsThough.SpendManaAsThough] -> Supply -> Supply
 rewriteSupply clauses supply = case clauses of
   [] -> supply
@@ -1720,42 +1549,30 @@ rewriteSupply clauses supply = case clauses of
 ofTypes :: Set.Set ManaType.ManaType -> Demand
 ofTypes types = MkDemand {demandTypes = types, demandTags = Set.empty, demandGeneric = False, demandActual = False, demandEndless = False}
 
--- A GENERIC symbol of a SOURCE's own activation cost, said as a demand: CR
--- 106.1b's six types and no tag, so any supply's TYPE serves it, though not
--- mana barred from generic mana (`serves`).
+-- A GENERIC symbol, said as a demand: CR 106.1b's six types and no tag, so any
+-- supply's type serves it, though not mana barred from generic mana (`serves`).
 --
--- A demand rather than a count, because CR 605.3c and CR 106.6 both narrow which
--- supplies may serve it -- only what an earlier position supplies, and only mana
--- that payment admits (payableResolutionsGiven's `admits`) -- and a plain count
--- cannot say which supplies it may draw on. The generic part of the cost being
--- paid is said the same way, and for the second of those reasons. Chromatic
--- Star's "{1}, {T}, Sacrifice this artifact" and Coal Golem's "{3}, Sacrifice
--- this creature" are the printings that reach it.
+-- A demand rather than a count, because CR 605.3c and CR 106.6 both narrow
+-- which supplies may serve it (payableResolutionsGiven's `admits`).
 anyTypeDemand :: Demand
 anyTypeDemand = (ofTypes everyManaType) {demandGeneric = True}
 
 -- CR 118.14, applied to ONE demand: under a permission to spend mana of any
 -- type, a demand for red mana is served by any of CR 106.1b's six types.
 --
--- THE DEMAND SIDE and not the supply side, which is CR 609.4b's limit made
--- structural: the pool is untouched, so what was actually spent to pay the cost
--- is still whatever mana the units are, and `resolutions` still reads the
--- unmodified ManaCost, so the cost is unchanged too. A model that recoloured the
--- units instead would have answered CR 500.5's leftover pool and a "spend only
--- black mana" restriction wrongly.
+-- The demand side and not the supply side, since CR 609.4b leaves what was
+-- actually spent unchanged: recolouring the units would answer CR 500.5's
+-- leftover pool and a "spend only black mana" restriction wrongly.
 --
--- The TAGS ride through untouched, which is what keeps CR 107.4h's {S} honest:
--- rule 118.14 permits mana of any TYPE to be spent and says nothing about where
--- that mana came from, so a snow demand still wants a snow supply. It is also
--- why this widens rather than deleting the demand outright -- a demand nothing
--- constrains would spend a non-snow mana on {S}.
+-- The tags ride through untouched: rule 118.14 permits any TYPE and says
+-- nothing about where the mana came from, so {S} still wants a snow supply (CR
+-- 107.4h).
 --
 -- A rider beside Celestial Dawn's only-clause:
 -- docs/decisions/how-a-mana-of-any-type-rider-combines-with-an-only-clause.md.
 --
--- CR 609.4b's "as though it were mana of any color" is not relaxed here: it
--- speaks about the mana its filter names (Draugr Necromancer's "mana from snow
--- sources"), so it is the supply side's (`withSpending`).
+-- CR 609.4b's "as though it were mana of any color" speaks about the mana its
+-- filter names, so it is the supply side's (`withSpending`).
 relax :: ManaSpending.ManaSpending -> Demand -> Demand
 relax spending demand = case spending of
   ManaSpending.AsProduced -> demand
@@ -1917,11 +1734,10 @@ resolutions spending (ManaCost.MkManaCost symbols) =
 
 -- CR 118.14 / 609.4b: how `spending` widens the demand of each symbol of a
 -- total cost. ManaSpending.AnyTypeOn widens only the symbols its mana cost
--- accounts for, each claimed once by an identical symbol, so North Star's {G}
--- stays one symbol even where kicker adds a second {G}. The mana cost is
--- announced alongside the cost (`completionsUnder`, `announce`), so a symbol
--- CR 601.2b announced away, or paid with life, claims nothing a CR 601.2f
--- increase states.
+-- accounts for, each claimed once by an identical symbol. The mana cost is
+-- announced alongside the cost (`completionsUnder`, `announce`), so a symbol CR
+-- 601.2b announced away, or paid with life, claims nothing a CR 601.2f increase
+-- states.
 --
 -- Implementation-defined: where a CR 601.2f reduction took a symbol the mana
 -- cost and an additional cost both state, the one left is the mana cost's.
@@ -2002,19 +1818,13 @@ removals clauses wanted units =
 servesUnit :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit.ManaUnit -> Demand -> Bool
 servesUnit clauses unit = serves (rewriteSupply clauses (supplyOf (const Set.empty) unit))
 
--- Spend one unit per demand, or Nothing if no assignment covers them all.
+-- Spend one unit per demand: every assignment that covers them all, lazily, so
+-- `spend` can go on to the next where the units one leaves cannot pay the
+-- generic part (`paysGeneric`).
 --
--- EXACT, by search. A greedy left-to-right match is correct only while every
--- demand has exactly one option; CR 107.4e's hybrid breaks that -- with pool
--- {R}{G} and cost {R/G}{R}, greedy hands the {R} unit to the hybrid and the {R}
--- demand then fails with a {G} still in the pool. So this backtracks: try each
--- unit that could serve the first demand, recurse, and keep the first assignment
--- that covers the rest. A mana cost is a handful of symbols, so the search is
--- trivially small, and being exact means canPay's Hall condition and this never
--- disagree about whether a cost is payable.
---
--- EVERY assignment, lazily, so `spend` can go on to the next where the units
--- one leaves cannot pay the generic part (`paysGeneric`).
+-- Exact, by search: with pool {R}{G} and cost {R/G}{R} a greedy match hands the
+-- {R} unit to the hybrid and strands the {R} demand. Exactness is what keeps
+-- this in agreement with canPay's Hall condition.
 spendDemands :: [SpendManaAsThough.SpendManaAsThough] -> [ManaUnit.ManaUnit] -> [Demand] -> [[ManaUnit.ManaUnit]]
 spendDemands clauses units demands = case demands of
   [] -> [units]
@@ -2088,20 +1898,14 @@ plan clauses spending budget cost (Mana.MkMana units) =
         pure (steps, life)
     )
 
--- CR 601.2h: the PLAYER pays the cost, so which mana leaves their pool is theirs
--- to choose, CR 107.4b's generic symbol included. Answers the pool that is left.
+-- CR 601.2h: the PLAYER pays the cost, so which mana leaves their pool is
+-- theirs to choose, CR 107.4b's generic symbol included. Asked only where the
+-- payment could leave more than one pool. The answer is filtered, not trusted,
+-- as Parun.Engine.Cost.chooseSource's is.
 --
--- Asked only where the choice is observable: the payment must be able to leave
--- more than one pool, and the candidates are deduplicated, so two units that are
--- equal are one option and a payment that empties the pool however it is made
--- asks nothing.
---
--- FILTERED, NOT TRUSTED, the Parun.Engine.Cost.chooseSource posture.
---
--- BOTH HALVES come back: the pool that is left, and the units that went. CR
--- 107.4h's third sentence asks about the second one after the fact, and the
--- caller cannot recover it by subtraction -- two equal units are the same value,
--- so a pool that shrank by one says nothing about which.
+-- Answers the pool that is left and the units that went. CR 107.4h's third
+-- sentence asks about the second, which a caller cannot recover by subtraction,
+-- two equal units being the same value.
 spendChosen :: PlayerId.PlayerId -> [SpendManaAsThough.SpendManaAsThough] -> [Maybe Demand] -> Mana.Mana -> Game.Type.Game (Mana.Mana, Mana.Mana)
 spendChosen pid clauses steps0 (Mana.MkMana units0) =
   let go steps units = case steps of
@@ -2159,29 +1963,23 @@ spend clauses spending budget cost (Mana.MkMana units) =
         pure (Mana.MkMana left, life)
    in Maybe.listToMaybe (Maybe.mapMaybe attempt (resolutions spending cost))
 
--- Could some of, or all of, this mana pay this mana cost by itself? Illusionary
--- Mask's "whose mana cost could be paid by some amount of, or all of, the mana
--- you spent on {X}", whose rulings count the mana's types as well as its amount.
+-- Could some of, or all of, this mana pay this mana cost by itself (Illusionary
+-- Mask)?
 --
 -- Mana and nothing else, so a Phyrexian symbol's 2 life is no way to pay (a
--- zero budget), an X is 0 (the least it could be, so any amount that pays a
--- larger one pays this), and a card with no mana cost answers False: CR 118.6
--- makes that cost unpayable.
+-- zero budget), an X is 0, the least it could be, and a card with no mana cost
+-- answers False (CR 118.6).
 couldPayFrom :: Mana.Mana -> Maybe ManaCost.ManaCost -> Bool
 couldPayFrom mana cost = case cost of
   Nothing -> False
   Just printed -> Maybe.isJust (spend [] ManaSpending.AsProduced 0 (substituteX 0 printed) mana)
 
 -- The pools that could have been the mana spent on {X}, out of `spent`, the
--- mana paid against a total split into `rest` and `onX` (CR 601.2f, X as
--- announced, and CR 601.2h's confinement of it, Cost.splitX): whatever is
--- left once `rest` is paid out of `spent`, provided it pays `onX` exactly. Both
--- payments under the payer's CR 609.4b clauses and the cast's own `spending`,
--- so a Swamp's black is Soul Burn's X where Chromatic Orrery or Kotose, the
--- Silent Spider let a Forest pay its {B}. Several when the payment does not
--- say which unit went where, as a cost increase's generic mana does not
--- (Illusionary Mask's ruling: "you must keep track of the amount and types of
--- mana you spent on {X}").
+-- mana paid against a total split into `rest` and `onX` (CR 601.2f, CR 601.2h;
+-- Cost.splitX): whatever is left once `rest` is paid out of `spent`, provided
+-- it pays `onX` exactly. Both payments are under the payer's CR 609.4b clauses
+-- and the cast's own `spending`. Several when the payment does not say which
+-- unit went where, as a cost increase's generic mana does not.
 xShares :: [SpendManaAsThough.SpendManaAsThough] -> ManaSpending.ManaSpending -> ManaCost.ManaCost -> ManaCost.ManaCost -> Mana.Mana -> [Mana.Mana]
 xShares payerClauses spending rest onX (Mana.MkMana units) =
   let clauses = withSpending spending payerClauses
@@ -2257,10 +2055,10 @@ announce subject capacity spending pid oid total outside outsideEnergy outsideCo
       -- that each completion is an announcement-free cost by the time `total`
       -- sees it.
       --
-      -- `done` is the reversed prefix already announced, `ways` the symbols this
-      -- route would leave in place of the one being asked about, and `extra` the
-      -- life it would commit on top of what is committed already. `outside` rides
-      -- on every one of them, for the reason the haddock gives.
+      -- `done` is the reversed prefix already announced, `ways` the symbols
+      -- this route would leave in place of the one being asked about, and
+      -- `extra` the life it would commit on top of what is committed already.
+      -- `outside` rides on every one of them, for the reason the haddock gives.
       --
       -- `owing` is the mana cost a ManaSpending.AnyTypeOn accounts for
       -- (owedPrefix): the symbols announced of it so far, reversed, and how
@@ -2279,28 +2077,19 @@ announce subject capacity spending pid oid total outside outsideEnergy outsideCo
       spendingOwing owing owedTail = maybe spending (\(owedDone, _) -> announcedOwing spending (reverse owedDone <> owedTail)) owing
       -- One symbol's announcement, through Game.chooseAmong.
       --
-      -- With NO payable route the cost is unpayable and there is nothing to
-      -- announce: the payment fails (CR 118.3, CR 601.2h). `fallback` is returned
-      -- only because this must return SOMETHING; it is not a choice, because there
-      -- is no payable option for it to choose between.
+      -- With no payable route the cost is unpayable and the payment fails (CR
+      -- 118.3, CR 601.2h); `fallback` is returned only because this must return
+      -- something.
       --
-      -- UNREACHABLE from a caller that gated on payability first, and it is `total`
-      -- above that makes that true rather than merely plausible: the gate and this
-      -- offer measure payability through the same totalling, so no completion
-      -- payable here can be one the gate refused. Unreachable BY CONSTRUCTION and
-      -- not by conservatism, because the gate is now the same predicate over the
-      -- same completions -- Parun.Engine.Cost.canPaySomeCompletion is this
-      -- `stillPayable` with nothing yet announced, which is what closed the
-      -- monocolored hybrid's disagreement about CR 118.7a's reductions. CR
-      -- 702.51b's and CR 702.66b's substitutes ride inside `total` for that reason
-      -- (Parun.Engine.Cost.substitutedManas): they make the gate more
-      -- permissive, so an announcement measured without them could find no
-      -- payable half where the gate found one. {X} used to
-      -- be a wedge in that -- a gate at X=0 while this runs on the value the player
-      -- named -- and BOTH callers now close it the same way, by
-      -- re-asking their own payability predicate at the announced value before
-      -- calling Cost.announce at all: Cast.castSpell (#417) and
-      -- Activate.activateAbility (#544).
+      -- Unreachable from a caller that gated on payability first:
+      -- Parun.Engine.Cost.canPaySomeCompletion is this `stillPayable` with
+      -- nothing yet announced, over the same `total`. CR 702.51b's and CR
+      -- 702.66b's substitutes ride inside `total` for that reason
+      -- (Parun.Engine.Cost.substitutedManas): an announcement measured without
+      -- them could find no payable half where the gate found one. For {X},
+      -- Cast.castSpell (#417) and Activate.activateAbility (#544) re-ask their
+      -- payability predicate at the announced value before calling
+      -- Cost.announce.
       choose :: (Eq a) => a -> [a] -> (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty a -> Prompt.Prompt a) -> Game.Type.Game a
       choose fallback offers question = Maybe.fromMaybe fallback <$> Game.chooseAmong question pid offers
       -- `paidWithLife` counts the symbols the third accumulator's haddock
@@ -2320,17 +2109,12 @@ announce subject capacity spending pid oid total outside outsideEnergy outsideCo
           case announced of
             PhyrexianPayment.PaysMana -> go (asMana : done) (advance owing [asMana]) committed paidWithLife rest
             PhyrexianPayment.PaysLife -> go done (advance owing []) (committed + phyrexianLife) (paidWithLife + 1) rest
-        -- CR 107.4f's hybrid Phyrexian symbol, whose three ways are the arm above's
-        -- two with the mana one split in half. TWO PROMPTS, in that order: mana or
-        -- life, then which colour -- and the second is asked only of the mana
-        -- route, so the pair reaches exactly rule 107.4f's three announcements.
+        -- CR 107.4f's hybrid Phyrexian symbol: two prompts, mana or life, then
+        -- which colour, the second asked only of the mana route.
         --
-        -- Both prompts are FILTERED BY PAYABILITY on the same `stillPayable` the
-        -- arms around them use, which is what keeps the split from offering a
-        -- colour the board cannot produce, and what elides the second prompt
-        -- outright where one colour is payable. The mana route is offered at all
-        -- only where some colour is: a PaysMana with no payable half would strand
-        -- the payment: an unpayable cost (CR 601.2h), which CR 601.2 reverses.
+        -- Both are filtered by payability on `stillPayable`. The mana route is
+        -- offered only where some colour is payable: a PaysMana with no payable
+        -- half would be an unpayable cost (CR 601.2h).
         symbol@(ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r)) : rest -> do
           gs <- State.get
           let halves = hybridHalves (ManaType.Colored l) (ManaType.Colored r)
@@ -2383,16 +2167,11 @@ announce subject capacity spending pid oid total outside outsideEnergy outsideCo
    in go [] (fmap (\k -> ([], k)) (owedPrefix spending symbols)) 0 0 symbols
 
 -- Every way the announcements of a cost's UNANNOUNCED tail could go, as the
--- symbols that leaves and the life those choices commit -- CR 601.2b's own
--- "nonhybrid equivalent cost", one entry per combination. Exactly the product
--- `resolutions` takes over CR 107.4e's and CR 107.4f's ways, lifted to the SYMBOL
--- level so that a caller can hand each completion to CR 601.2f's totalling before
--- asking whether it is payable.
---
--- One entry for a tail with nothing to announce, so this is the identity case for
--- every cost `announce` leaves untouched, and 2^(number of Phyrexian and hybrid
--- symbols) otherwise. Every other symbol rides through in place, which is what
--- keeps a completion a cost and not merely a set of choices.
+-- symbols that leaves (CR 601.2b's "nonhybrid equivalent cost") and the life
+-- those choices commit. `resolutions`' product, lifted to the SYMBOL level so
+-- that a caller can hand each completion to CR 601.2f's totalling before asking
+-- whether it is payable. Every symbol with nothing to announce rides through in
+-- place.
 completions :: [ManaSymbol.ManaSymbol] -> [([ManaSymbol.ManaSymbol], Natural.Type.Natural)]
 completions symbols = case symbols of
   [] -> [([], 0)]
@@ -2400,20 +2179,13 @@ completions symbols = case symbols of
     let asMana = ManaSymbol.OfType (ManaType.Colored color)
      in fmap (Bifunctor.first (asMana :)) (completions rest)
           <> fmap (\(tail_, life) -> (tail_, life + phyrexianLife)) (completions rest)
-  -- CR 107.4f's hybrid Phyrexian symbol: three ways rather than two, the arm
-  -- above's life route beside one nonhybrid equivalent per component colour.
-  -- `hybridHalves` collapses the degenerate pair for the reason it does above.
+  -- CR 107.4f's hybrid Phyrexian symbol: the arm above's life route beside one
+  -- nonhybrid equivalent per component colour.
   --
-  -- A REGRESSION FENCE rather than proven behaviour, unlike every other arm
-  -- here: deleting it leaves the whole suite green. Both of this function's
-  -- callers reach `waysOf` for a symbol that rides through unexpanded, and
-  -- waysOf's rows say the same three things, so the two agree on every board --
-  -- and neither cost in `data/cards/` that prints this symbol prints two of
-  -- them, so `announce`'s tail is announcement-free by the time it asks. What the
-  -- arm buys is the CONTRACT in the haddock above: a completion that still holds
-  -- one is not a nonhybrid equivalent cost, which is what CR 601.2f is defined
-  -- over. The card that would make it observable is one printing two
-  -- announceable symbols with a hybrid Phyrexian symbol among them; none does.
+  -- A regression fence: `waysOf`'s rows say the same three things of a symbol
+  -- left unexpanded, and no card prints this symbol among two announceable
+  -- ones. It keeps the haddock's contract, that a completion is a nonhybrid
+  -- equivalent cost.
   ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r) : rest ->
     Foldable.concatMap
       (\half -> fmap (Bifunctor.first (ManaSymbol.OfType half :)) (completions rest))
@@ -2470,12 +2242,12 @@ spendingWithLife colors spending = case spending of
 -- CR 601.2h: which of a cost's symbols of these colors the payer pays 2 life
 -- for rather than mana, out of a pool with nothing left to add to it. Answers
 -- the cost left for mana, `spending` with those symbols off its mana cost, and
--- the life. One symbol at a time in printed order, `announce`'s posture, a
--- route offered only where the pool and `budget` life pay the rest.
+-- the life. One symbol at a time in printed order, a route offered only where
+-- the pool and `budget` life pay the rest.
 --
--- On the total cost and at its payment, not among CR 601.2b's announcements:
--- the 2019-08-23 rulings on K'rrik, Son of Yawgmoth change "only how you may
--- pay those costs", so CR 601.2f's reductions have already come off.
+-- On the total cost and at its payment, not among CR 601.2b's announcements
+-- (K'rrik, Son of Yawgmoth's 2019-08-23 rulings), so CR 601.2f's reductions
+-- have already come off.
 chooseLifeForSymbols :: Set.Set Color.Color -> [SpendManaAsThough.SpendManaAsThough] -> ManaSpending.ManaSpending -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Mana.Mana -> ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, ManaSpending.ManaSpending, Natural.Type.Natural)
 chooseLifeForSymbols colors clauses spending0 budget pid oid pool (ManaCost.MkManaCost symbols) =
   let -- `kept` is the symbols mana pays so far, in reverse. They claim their
@@ -2512,82 +2284,55 @@ chooseLifeForSymbols colors clauses spending0 budget pid oid pool (ManaCost.MkMa
    in go spending0 [] 0 symbols
 
 -- CR 118.3: can this MANA cost be paid at all, with nothing else claiming the
--- resources? Pure, because Action.legalActions reaches this family of predicates
--- (through Parun.Engine.Cost.canPaySomeCompletionGiven, which asks
--- canPayCommittingGiven below) while merely ENUMERATING actions, where prompting
--- would be absurd -- so it cannot simply walk tapForMana, which now asks a
--- question.
+-- resources? Pure, because Action.legalActions reaches this family of
+-- predicates while merely enumerating actions, so it cannot walk tapForMana,
+-- which prompts.
 --
--- A cost is payable exactly when SOME resolution of it is: `resolutions` has
--- already turned CR 107.4e's {2/B} and CR 107.4f's {G/P} into their nonhybrid
--- equivalents, so this asks nothing about hybrid-ness. payableResolutionsGiven is
--- where the per-resolution test lives.
+-- Payable exactly when some resolution of it is; payableResolutionsGiven is the
+-- per-resolution test.
 --
--- A mana cost that is part of a whole COST goes through canPayCommitting below
--- instead, because its components may want life too (CR 118.3 again). What is
--- left here is the mana cost asked about on its own -- with nothing committed,
--- nothing claimed and no CR 118.14 permission, which is the spending rule every
--- cost takes when no effect has spoken about it.
---
--- NO SUBJECT either (ForNeither), so mana a CR 106.6 permission restricts is no
--- supply for it (spendableFor). Every caller is a spec asking about a bare mana
--- cost, and a caller with a subject wants canPayCommitting below, which is what
--- Parun.Engine.Cost.canPay takes.
+-- No subject (ForNeither), so mana a CR 106.6 permission restricts is no supply
+-- for it (spendableFor). A caller with a subject, or a mana cost that is part
+-- of a whole cost, wants canPayCommitting below.
 canPay :: Capacity -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
 canPay capacity pid = canPayCommitting (PaymentSubject.ForNeither Nothing ManaNarrowing.none) capacity ManaSpending.AsProduced pid 0 0 [] []
 
 -- The same question with the payer's CR 118.14 permission and with resources
--- already spoken for: `spending`, which `relax` applies to the demands;
--- `committed` life, which CR 119.4's floor must still admit alongside whatever
--- the rest of this cost costs; `committedEnergy`, the same for CR 107.14's
--- energy counters; `committedCounters`, the counters it removes from objects
--- (Parun.Types.CounterClaim); and `claimed`, the objects the rest of this cost
--- will spend, whether by taking them out of a zone or by tapping them
--- (Parun.Types.ClaimAxis).
---
--- `subject` is spendableFor's, and it is what makes this the function a CAST or
--- an ACTIVATION asks: the wrapper above hard-codes ForNeither.
---
--- Two callers commit life, and energy the same way: `announce`, for CR 118.13a's choices -- both those
--- already made and those a `completions` entry is standing in for -- and
--- Parun.Engine.Cost's canPay and canPaySomeCompletion(Given), for the CR 119.4
--- payments the cost's COMPONENTS owe.
---
--- The same callers claim objects, and only from the components (Cost.claimOf):
--- Village Rites' "sacrifice a creature" and Phyrexian Tower's are one demand on
--- one creature under CR 118.10, exactly as two sources' are (#1134). Zero and
--- empty everywhere else, which is what `canPay` is.
+-- already spoken for by the rest of the cost: `spending`, which `relax` applies
+-- to the demands; `committed` life (CR 119.4), CR 118.13a's announced choices
+-- included; `committedEnergy` (CR 107.14); `committedCounters`, removed from
+-- objects (Parun.Types.CounterClaim); and `claimed`, the objects it will spend,
+-- whether by taking them out of a zone or by tapping them
+-- (Parun.Types.ClaimAxis, Cost.claimOf). One object cannot serve both this
+-- cost's claim and a source's (CR 118.10, #1134).
 canPayCommitting :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
 canPayCommitting subject capacity spending pid committed committedEnergy committedCounters claimed cost gs =
   let (pcs, off) = Projection.projectBoard gs
       sources = supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs
    in canPayCommittingGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pcs pid committed committedEnergy committedCounters claimed cost gs
 
--- The same question given a board already walked -- see payableResolutionsGiven
--- for what `sources` and `pcs` are and why handing them in changes no answer.
+-- The same question given a board already walked; see payableResolutionsGiven
+-- for what `sources` and `pcs` are.
 --
 -- A cost with a resolution demanding no mana and no life ({T}, {0}) is answered
 -- by the board activating nothing (CR 605.3a's "may"), without the walk: every
--- option only adds claims, life and energy to what that board spends, so no
--- board passes where it fails. Parun.ManaSpec's "a cost demanding no mana"
--- group pins it to the walk's answer.
---
--- A cost the pool and the plain sources pay is answered by plainPayable,
--- also without the walk, and one the board's mana ceiling cannot reach by
--- ceilingAdmits; the walk then answers only what those two leave.
+-- option only adds claims, life and energy. Parun.ManaSpec's "a cost demanding
+-- no mana" group pins it to the walk's answer. A cost the pool and the plain
+-- sources pay is answered by plainPayable, and one the board's mana ceiling
+-- cannot reach by ceilingAdmits; the walk answers only what those two leave.
 --
 -- CR 119.4b: where an effect says `pid` can't pay life toward this subject's
 -- cost (PlayerEffect.prohibitsPayingLife), only a cost committing none is
 -- payable. A Phyrexian symbol's life is committed too by the time a cast or an
--- activation asks (`completions`, `announce`), so CR 601.2b's offer refuses its
--- life route here; the mana abilities paying for the cost keep their own
--- subjects and their own life. data/scenarios/cant-pay-life proves it. The
--- board is read as the cast is proposed, not after the window
+-- activation asks (`completions`, `announce`); the mana abilities paying for
+-- the cost keep their own subjects and their own life.
+-- data/scenarios/cant-pay-life proves it. The board is read as the cast is
+-- proposed, not after the window
 -- (docs/decisions/whether-a-mana-ability-that-would-remove-karns-sylex-reopens-the-life-route.md).
 --
--- CR 119.3 / 601.2h: a cost paid with life is asked of the sources with the life
--- their own effects take counted (`sourceTold`), since it is paid after them;
--- any other of the sources without.
+-- CR 119.3 / 601.2h: a cost paid with life is asked of the sources with the
+-- life their own effects take counted (`sourceTold`), since it is paid after
+-- them; any other of the sources without.
 --
 -- CR 601.2g: where another player picks the color of some mana, the payer may
 -- make it first and see the pick, so a cost payable under every pick is payable
@@ -2624,18 +2369,17 @@ paysLife committed (_, _, life) = committed + life > 0
 demandsNothing :: ([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Bool
 demandsNothing (demands, generic, life) = Foldable.null demands && generic == 0 && life == 0
 
--- A source the walk would only ever add supplies for, and what it adds: one
--- route group (sourceOptions' `groupsOf`) eating no mana, paying no life or
--- energy, doubling nothing, announcing no X, claiming nothing but the source
--- itself and its counters, no yield claiming apart from its route, its mana
--- unrestricted (CR 106.6), and either every yield one mana or one yield in all.
--- A land, a mana creature, Sol Ring. Its option at its ceiling is `times` of what
--- one activation adds: the union supply of its one-mana yields, or its one yield's
--- units each on its own -- sourceOptions' collapse, at no subject's narrowing.
+-- A source the walk would only ever add supplies for (a land, a mana creature,
+-- Sol Ring), and what it adds: one route group (sourceOptions' `groupsOf`)
+-- eating no mana, paying no life or energy, doubling nothing, announcing no X,
+-- claiming nothing but the source itself and its counters, no yield claiming
+-- apart from its route, its mana unrestricted (CR 106.6), and either every
+-- yield one mana or one yield in all. Its option at its ceiling is `times` of
+-- what one activation adds, sourceOptions' collapse.
 --
 -- The supplies' admitting sets are empty: plainPayable asks admission of the
--- cost's own payment alone, which every unrestricted unit has at an
--- unnarrowed subject.
+-- cost's own payment alone, which every unrestricted unit has at an unnarrowed
+-- subject.
 plainSupplies :: [SpendManaAsThough.SpendManaAsThough] -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> Maybe [(Supply, Natural.Type.Natural)]
 plainSupplies clauses oid routes =
   let yields = fmap (\(_, yield, _, _) -> Production.unitsOf (yieldMana yield)) routes
@@ -2668,12 +2412,10 @@ plainSupplies clauses oid routes =
         _ -> Nothing
 
 -- A SUFFICIENT condition for payableResolutionsGiven, asked first because it
--- costs no walk: the board the pool and the plain sources make (plainSupplies)
--- with every other group taken no times. Every such board is one the walk
--- reaches or one a board it reaches adds only supplies to -- a free
--- uncontended group is taken at its ceiling there, and the clauses only grow
--- with supplies -- so where this holds the walk does too (#6532). Where it
--- does not, the walk answers.
+-- costs no walk (#6532): the board the pool and the plain sources make
+-- (plainSupplies) with every other group taken no times. The walk reaches that
+-- board, or one adding only supplies to it, and the clauses only grow with
+-- supplies.
 --
 -- A plain source some claim of the cost's own could take, or take counters
 -- from, is left off, so the claims stay disjoint and CR 118.3's joint
@@ -2765,10 +2507,9 @@ ceilingSupply clauses unit = rewriteSupply clauses (supplyOf (const Set.empty) u
 
 -- The board's Ceiling, from every group of every source and CR 116.2c's life
 -- for mana. `atTwo` is each source announcing an X measured up to X = 2
--- (manaSuppliesGiven 2). Nothing where a route there that can be activated
--- adds more mana than its {X} eats, against the yield of X mana ceilingAdmits
--- assumes: more than one at X = 1, or charged less than two at X = 2 (Wizard's
--- Rockets under Power Artifact).
+-- (manaSuppliesGiven 2). Nothing where a route there adds more mana than its
+-- {X} eats, against what ceilingAdmits assumes: more than one at X = 1, or
+-- charged less than two at X = 2 (Wizard's Rockets under Power Artifact).
 --
 -- Unprinted: a reduction whose own floor is past one mana, which X = 2 would
 -- miss.
@@ -2790,39 +2531,35 @@ ceilingOf clauses lifeForMana supplies atTwo = do
         ceilingConverters = ListUtils.nubOrd (fmap (ceilingSupply clauses) (Foldable.concat converting))
       }
 
--- A NECESSARY condition for payableResolutionsGiven, asked before it because
--- it costs no walk: Hall's condition over each resolution's own demands,
--- against the pool and every group taken at its ceiling, each activation
--- making whichever of its yields serves the demands at hand best. The life and
--- energy a group pays are dropped, and so is CR 106.6's restriction, all of
--- which only refuse more; so where this fails the walk does too. sourceCeiling
--- sums the groups by profile once per sweep, so this is a pass over distinct
--- profiles rather than sources.
+-- A NECESSARY condition for payableResolutionsGiven, asked before it because it
+-- costs no walk: Hall's condition over each resolution's own demands, against
+-- the pool and every group taken at its ceiling, each activation making
+-- whichever of its yields serves the demands at hand best. The life and energy
+-- a group pays and CR 106.6's restriction are dropped, all of which only refuse
+-- more. sourceCeiling sums the groups by profile once per sweep, so this is a
+-- pass over distinct profiles rather than sources.
 --
 -- An object two groups could take goes to one of them (CR 118.3): of the
 -- activations that could each have one of their own, the ones adding the most
 -- (Claim.heaviest). What each group eats is counted against the size of the
--- whole cost alone (`balanced`), the mana made having to pay for both.
+-- whole cost alone (`balanced`).
 --
 -- Mana that grows with the cost is held to its TYPES alone, unbounded in
 -- number: CR 116.2c's life for mana, and a CR 701.10f doubling of every type
--- the pool, a group or another doubling could hold. A demand set one of those
--- serves is met.
+-- the pool, a group or another doubling could hold.
 --
--- A group announcing an X (CR 601.2b by way of CR 602.2b) adds X mana for
--- the {X} it eats, so it converts mana and never adds any: a demand set its
--- yield serves is held to every unit the pool and the groups could make, and
--- met outright beside mana that grows. The yield of X mana is the one printed
--- shape, payableResolutionsGiven's `xCeiling` assumption too; ceilingOf
--- decides nothing past it. Parun.ManaSpec's "mana ceiling" group pins this to
--- the walk's answer.
+-- A group announcing an X (CR 601.2b by way of CR 602.2b) adds X mana for the
+-- {X} it eats, so it converts mana and never adds any: a demand set its yield
+-- serves is held to every unit the pool and the groups could make, and met
+-- outright beside mana that grows. ceilingOf decides nothing past that shape.
+-- Parun.ManaSpec's "mana ceiling" group pins this to the walk's answer.
 --
 -- Mana without an end (`sourceEndless`) is no part of the ceiling: what it pays
 -- is off each resolution first, its own restriction dropped too.
 --
--- Not `jointly`, neither is held against a cost: what each group could make by
--- itself, for a caller asking of more than the board as it stands
--- (Parun.Engine.Cost.couldReach).
+-- Not `jointly`, neither claims nor mana eaten is held against a cost: what
+-- each group could make by itself, for a caller asking of more than the board
+-- as it stands (Parun.Engine.Cost.couldReach).
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
 ceilingAdmits :: Bool -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
@@ -3047,28 +2784,25 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                   n = Map.findWithDefault 0 kind seen
                in if n >= demanded then (seen, kept) else (Map.insert kind (n + 1) seen, unit : kept)
          in if Foldable.all (<= demanded) kinds then units else reverse (snd (Foldable.foldl' keeping (Map.empty, []) units))
-      -- CR 106.6 joins the key the narrow yields are unioned by, so the collapse
-      -- never unions a mana one payment admits with one it does not into a supply
-      -- that is neither, nor one the payer picks the type of with one somebody
-      -- else does (ManaUnit.undecided). Such a group offers the two as separate
-      -- ALTERNATIVES, which is what they are: one activation makes one or the
-      -- other. A narrow yield holds at most one unit, so the fold is that unit's
-      -- own answer and the key is exact. A yield adding no mana is no alternative: an activation
-      -- taking it is dominated by one taking any other, or by one fewer.
+      -- CR 106.6 joins the key the narrow yields are unioned by, so the
+      -- collapse never unions a mana one payment admits with one it does not,
+      -- nor one the payer picks the type of with one somebody else does
+      -- (ManaUnit.undecided); such a group offers the two as separate
+      -- alternatives. A narrow yield holds at most one unit, so the key is
+      -- exact. A yield adding no mana is no alternative: taking it is dominated
+      -- by taking any other, or by one fewer.
       --
       -- CR 106.1a's "in any combination of colors" collapses the same way at
-      -- any size: wide yields alike but for their types, which between them
-      -- are every multiset of n units over the types T they use, are n
-      -- supplies each of any type in T. Exact, since a matching taking those
-      -- n supplies takes some multiset of T. Wizard's Rockets' X = 6 is one
-      -- alternative, not 210.
+      -- any size: wide yields which between them are every multiset of n units
+      -- over the types T are n supplies each of any type in T. Wizard's
+      -- Rockets' X = 6 is one alternative, not 210.
       --
       -- Yields alike in how many units of each kind they hold (`families`)
       -- collapse as far as they are every combination, kind by kind where the
       -- kinds are chosen apart: Grand Architect's {C}{C} and Pili-Pala's one
       -- mana of any color (`turnsOf`) are one alternative, not five, and
-      -- Weirding Wood's two mana of any one color beside Dawn's Reflection's two
-      -- in any combination are five, not 65 (`freed`).
+      -- Weirding Wood's two mana of any one color beside Dawn's Reflection's
+      -- two in any combination are five, not 65 (`freed`).
       alternativesOf yields =
         let (narrow, wide) = List.partition (\units -> Foldable.length units <= 1) yields
             unions =
@@ -3136,22 +2870,20 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                   [] -> [(([], claims, charged, chargedNext, Activations.takes activations, Set.empty), times)]
                   some -> some
             eats = Foldable.any (\(_, own) -> eatsMana own || not (Foldable.null (Activations.chargesNext own))) entries
-            -- A mana-EATING option is always worth taking fewer times, for the same
-            -- reason a claiming or a life-paying one is: what it does not activate
-            -- is mana the rest of the board no longer owes. The free-and-uncontended
-            -- shortcut below rests on a board's clauses only ever GROWING as
-            -- supplies are added, which stops being true the moment an option adds
-            -- a demand as well.
+            -- A mana-eating option is always worth taking fewer times: what it
+            -- does not activate is mana the rest of the board no longer owes.
+            -- The free-and-uncontended shortcut below rests on a board's
+            -- clauses only ever GROWING as supplies are added, so it cannot
+            -- take one.
             --
-            -- An exclusive group is taken at most `demanded` times: every one of
-            -- its alternatives adds mana, so a board taking more activations
-            -- than there are mana to demand leaves one unused, and dropping it
-            -- frees its claim. Nor more than its alternatives' own claims allow.
+            -- An exclusive group is taken at most `demanded` times: every one
+            -- of its alternatives adds mana, so a board taking more leaves one
+            -- unused, and dropping it frees its claim. Nor more than its
+            -- alternatives' own claims allow.
             --
-            -- The most activations FIRST: the walk below stops at the first board
-            -- that pays, and the boards taking the most mana are the likeliest,
-            -- so a Springleaf Drum beside twenty Llanowar Elves pays {20} on its
-            -- second board rather than near its 2^21st; see #6413.
+            -- The most activations FIRST: the walk below stops at the first
+            -- board that pays, and the boards taking the most mana are the
+            -- likeliest; see #6413.
             ceiling_ = if exclusive then Foldable.minimum [times, demanded, Foldable.sum (fmap snd alternatives)] else times
             counts =
               if not eats && not rivalled && (Foldable.null claims || not contended) && life == 0 && energy == 0
@@ -3219,22 +2951,21 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                         optionNeeds = foldMap (\(_, _, _, _, _, needed) -> needed) taken
                       }
       -- What a group sharing its source's counters (Petalmane Baku's "Remove X
-      -- ki counters") could add, as the counters each activation removes and the
-      -- units it makes, one list per way to share them out; at most `most`
+      -- ki counters") could add, as the counters each activation removes and
+      -- the units it makes, one list per way to share them out; at most `most`
       -- activations. Exact:
       --
-      --   * two activations making mana that serves alike (`normalOf`) are one
-      --     at both their counters, made where the first was, so each kind is
-      --     made at most once, and Dreadship Reef's "any combination" is one
-      --     activation;
-      --   * a kind another beats, as exclusiveAlternatives', is never made;
-      --   * no counter kept back buys anything, so the kinds made take every
-      --     one the source carries, up to the `demanded` mana one could spend.
-      --     Where another group or the cost could take one (`rivalled`), every
-      --     number of them is tried.
+      -- - two activations making mana that serves alike (`normalOf`) are one at
+      --   both their counters, made where the first was, so each kind is made
+      --   at most once;
+      -- - a kind another beats, as exclusiveAlternatives', is never made;
+      -- - no counter kept back buys anything, so the kinds made take every one
+      --   the source carries, up to the `demanded` mana one could spend. Where
+      --   another group or the cost could take one (`rivalled`), every number
+      --   of them is tried.
       --
-      -- data/scenarios/mana's cr-605-3a-petalmane-baku-twice-casts-scarwood-goblins
-      -- is the proof, and
+      -- data/scenarios/mana's
+      -- cr-605-3a-petalmane-baku-twice-casts-scarwood-goblins is the proof, and
       -- cr-118-3-one-petalmane-baku-does-not-make-three-colors-out-of-four-ki-counters
       -- the bound.
       drawing most entries =
@@ -3277,41 +3008,35 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               shares drawn made
       -- An exclusive group spending no mana, life or energy whose every yield
       -- is units of one type and claims one object out of a pool: Food Chain's
-      -- "X mana of any one color", which pairs every amount with every
-      -- colour. Its options are found by which candidates it takes and what
-      -- each colour has to COVER rather than by enumerating colours, and that
-      -- is exact:
+      -- "X mana of any one color". Its options are found by which candidates it
+      -- takes and what each colour has to COVER rather than by enumerating
+      -- colours, and that is exact:
       --
-      --   * which candidates: a set no candidate outside it DOMINATES one
-      --     inside -- adds as many units or more, in every colour, and is
-      --     wanted by no claim the inside one is not (`signature`). Swapping
-      --     the inside one for it only adds units: an unused one is free, and
-      --     a claim holding it can hold the inside one instead. Uncontested,
-      --     that is the `count` largest. Contested, fewer activations leave
-      --     candidates to the rival, so every count from `count` down.
-      --   * which colours: for each `Need`, the blocks whose units serve it,
-      --     each colour told by the needs it serves (`servesOf`) rather than by
-      --     its `supplyTypes`, which Chromatic Orrery makes alike for black and
-      --     green that are still two colours to a confined X (CR 609.4b). A
-      --     block serving none of them serves only generic demands, as every
-      --     colour does, so it takes any one. A block serving a need can be
-      --     re-matched so the need's units come from as few blocks as possible,
-      --     so the blocks a need takes leave it short once their smallest is
-      --     dropped (at most its count). And one block meeting the whole need
-      --     may as well be the smallest such of those making the same colours:
-      --     swapping it with whoever holds that one hands them a larger block.
-      --     The scenario
-      --     emblazoned-golem-under-chromatic-orrery-spends-food-chain-s-black-and-green-on-x
-      --     proves the key.
+      -- - which candidates: a set no candidate outside it DOMINATES one inside:
+      --   adds as many units or more, in every colour, and is wanted by no
+      --   claim the inside one is not (`signature`). Uncontested, that is the
+      --   `count` largest. Contested, fewer activations leave candidates to the
+      --   rival, so every count from `count` down.
+      -- - which colours: for each `Need`, the blocks whose units serve it, each
+      --   colour told by the needs it serves (`servesOf`) rather than by its
+      --   `supplyTypes`, which Chromatic Orrery makes alike for black and green
+      --   that are still two colours to a confined X (CR 609.4b). A block
+      --   serving none of them serves only generic demands, so it takes any
+      --   one. A need's units can be re-matched to come from as few blocks as
+      --   possible, so the blocks a need takes leave it short once their
+      --   smallest is dropped (at most its count). And one block meeting the
+      --   whole need may as well be the smallest such of those making the same
+      --   colours. The scenario
+      --   emblazoned-golem-under-chromatic-orrery-spends-food-chain-s-black-and-green-on-x
+      --   proves the key.
       --
       -- A TWIN's claims (`twin`), a second Food Chain's, discriminate nothing:
       -- its blocks are this group's, so a board taking both may hand them all
       -- to this group, its count bounded by `demanded` as before.
       --
       -- Parun.ManaSpec's Food Chain group casts Progenitus off forty-five
-      -- creatures, beside a rival for them or not, which every colour in every
-      -- amount made billions of boards. Nothing for any other group, which the
-      -- enumeration above takes.
+      -- creatures, which enumerating would make billions of boards. Nothing for
+      -- any other group, which the enumeration above takes.
       coverOptions contended rivals count entries =
         let raw = do
               (units, own) <- entries
@@ -3476,22 +3201,19 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       -- An exclusive group's alternatives, cut down to the ones a board could
       -- tell apart, which is exact rather than a prune:
       --
-      --   * a yield's units of one kind past `demanded` serve nothing, so they are
-      --     dropped (`sufficing`);
-      --   * two alternatives alike in what each unit could serve -- the needs
-      --     (`servesOf`), whether it could pay generic mana, the tags and the
-      --     payments admitting it -- and in how many objects they claim are
-      --     one, claiming either's candidates;
-      --   * one claiming more objects than another alike in the rest is never
-      --     the better choice: Springjack Pasture's X past `demanded`;
-      --   * and one whose every unit serves strictly less than another's, on
-      --     the same claims, is never the better choice: Food Chain's red where
-      --     only green is demanded.
+      -- - a yield's units of one kind past `demanded` serve nothing, so they
+      --   are dropped (`sufficing`);
+      -- - two alternatives alike in what each unit could serve (`servesOf`,
+      --   generic mana, the tags and the payments admitting it) and in how many
+      --   objects they claim are one, claiming either's candidates;
+      -- - one claiming more objects than another alike in the rest is never the
+      --   better choice;
+      -- - and one whose every unit serves strictly less than another's, on the
+      --   same claims, is never the better choice.
       --
-      -- What survives is Food Chain's few amounts in the colours a cast names,
-      -- rather than every amount in all five; Parun.ManaSpec's Food Chain group
-      -- is the wide board that proves it stays small. Each carries how many
-      -- times its own claims let it be taken (Claim.repeats).
+      -- Parun.ManaSpec's Food Chain group is the wide board that proves it
+      -- stays small. Each carries how many times its own claims let it be taken
+      -- (Claim.repeats).
       exclusiveAlternatives entries =
         let raw = do
               (units, own) <- entries
@@ -3611,15 +3333,15 @@ eatenWays = ListUtils.nubOrd . Foldable.concatMap (resolutions ManaSpending.AsPr
 demandSize :: ([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Natural.Type.Natural
 demandSize (demands, generic, _) = Natural.length demands + generic
 
--- Every source's supplies, with the count of each REPEATABLE route -- one
--- eating mana that can be activated more than once -- held to the most
--- activations a payment could use, which is what keeps the walk finite.
--- `pool` is the mana already in the pool, or Nothing where life makes mana
--- without a count; `wanted` is the most mana the cost being paid demands.
+-- Every source's supplies, with the count of each REPEATABLE route (one eating
+-- mana that can be activated more than once) held to the most activations a
+-- payment could use, which is what keeps the walk finite. `pool` is the mana
+-- already in the pool, or Nothing where life makes mana without a count;
+-- `wanted` is the most mana the cost being paid demands.
 --
 -- Exact where one activation adds one mana, as every printed repeatable route
--- does. Say each such mana hangs under the demand it pays, and cut the payment
--- at every other route. A piece with an ability above itself pays for less by
+-- does. Hang each such mana under the demand it pays, and cut the payment at
+-- every other route. A piece with an ability above itself pays for less by
 -- putting the lower activation where the upper was, so in the least payment
 -- every line through a piece holds an ability once. Its activations are then at
 -- most the demands no repeatable route makes, times what every other repeatable
@@ -3939,16 +3661,16 @@ data Sources = MkSources
 
 -- CR 107.6 / 605.3a: what a permanent makes by being tapped for mana and then
 -- untapping itself for more, as one supply leaving it as it was: Pili-Pala's
--- "{2}, {Q}: Add one mana of any color" after Cryptolith Rite's {T} is "{1}: Add
--- one mana of any color", as often as the payer likes. An untapped permanent's
--- activations are some number of those and at most one last tap, which its own
--- supply is, and which comes after them (payableSparing's `spoils`).
+-- "{2}, {Q}: Add one mana of any color" after Cryptolith Rite's {T} is "{1}:
+-- Add one mana of any color", as often as the payer likes. At most one last tap
+-- comes after them (payableSparing's `spoils`), its own supply.
 --
 -- `tapping` is every source's routes on the board as it stands, any of which
--- could tap `oid` (Grand Architect's), and `untapping` its own once tapped. What
--- a tap adds pays what it can of the generic mana the untap costs, `affords`
--- saying which mana may; less of it only where something else could be better
--- spent there: `restricted` mana, or a tap making a type the untap doesn't.
+-- could tap `oid` (Grand Architect's), and `untapping` its own once tapped.
+-- What a tap adds pays what it can of the generic mana the untap costs,
+-- `affords` saying which mana may; less of it only where something else could
+-- be better spent there: `restricted` mana, or a tap making a type the untap
+-- doesn't.
 --
 -- Each stands under the card its tap or untap is read from where one of
 -- `takeable_` could leave (`yieldLender`). Parun.Engine.Cost.madeFirst takes a
@@ -4209,13 +3931,11 @@ sweepGiven capacity effects grants pcs off pid gs =
 -- CR 106.12a / 106.12b: a source's supplies with what each mana-eating one
 -- counts on said (Activations.needs), beside what it makes once that has left:
 -- Kinnan, Bonder Prodigy sacrificed to pay for Izzet Signet is gone as the
--- Signet makes its mana. data/scenarios/mana's
--- cr-106-12a-kinnan-sacrificed-to-pay-for-izzet-signet-adds-no-mana and its
--- siblings are the proof. And CR 601.2f / 602.2b: beside what it costs once
--- something making it cost less has left, which cheapens what was begun before
--- then alone. There the proof is
--- cr-601-2f-agatha-sacrificed-to-pay-for-signpost-scarecrow-cheapens-it-once
--- and its sibling.
+-- Signet makes its mana (data/scenarios/mana's
+-- cr-106-12a-kinnan-sacrificed-to-pay-for-izzet-signet-adds-no-mana). And CR
+-- 601.2f / 602.2b: beside what it costs once something making it cost less has
+-- left, which cheapens only what was begun before then
+-- (cr-601-2f-agatha-sacrificed-to-pay-for-signpost-scarecrow-cheapens-it-once).
 --
 -- Asked only of the permanents some mana ability could take and whose trigger
 -- or replacement makes some such ability's mana more, or whose going makes one
@@ -4654,21 +4374,14 @@ payableSparing :: [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> Bo
 payableSparing costResolutions loosely subject costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs =
   let swept = unspared {sourceSupplies = fmap (sparingKept reserved) (sourceSupplies unspared)}
       sources = sourceIds swept
-      -- EVERY payment a board can hold, and not just the one this walk is for:
-      -- the outer cost's, plus each source's own activation cost, which CR
-      -- 605.3a lets the player pay inside the outer one's mana window and CR
-      -- 602.2b makes an activation like any other. Asking CR 106.6 of the outer
-      -- subject alone dropped Omen Hawker's {C} before it could buy Chromatic
-      -- Star's {1}; see #2239.
+      -- Every payment a board can hold: the outer cost's, plus each source's
+      -- own activation cost (CR 605.3a, CR 602.2b), so that a unit restricted
+      -- to one of them stays a supply; see #2239. Neither half of the board is
+      -- filtered by the subject: every unit carries the set of payments that
+      -- admit it, which `admits` reads per demand.
       --
-      -- Neither half of the board is FILTERED by the subject any more, then:
-      -- every unit stays a supply and carries the set of payments that admit
-      -- it, which `admits` reads per demand. Mishra's Workshop's three
-      -- colourless are still no supply for the instant it may not buy, because
-      -- the cost's own demands -- typed and generic alike -- ask that same set.
-      --
-      -- A nested source's subject carries no keyword stamp: Sorcerer Class's
-      -- CR 717.2c clause names a class level bar, whose ability sets a level and
+      -- A nested source's subject carries no keyword stamp: Sorcerer Class's CR
+      -- 717.2c clause names a class level bar, whose ability sets a level and
       -- so is no mana ability (CR 605.1a).
       subjects = Set.toList (Set.fromList (subject : fmap nestedSubject sources))
       -- A nested source's payment keeps the {X} its route prints, which its
@@ -4707,26 +4420,23 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- about what is payable, and the symptom is an action the engine offers and
       -- then cannot pay.
       clauses = sourceClauses swept
-      -- The clauses speaking about the cost being paid and no other (Vizier of the
-      -- Menagerie's creature spells, Tome of the Infinite's own): CR 602.2b's
-      -- activation of a mana ability in this payment's window is a payment of its
-      -- own (`Parun.Engine.Cost.pay`'s subject there), so they serve the cost's
-      -- position alone. data/scenarios'
-      -- vizier-of-the-menagerie-does-not-pay-a-mana-ability-s-own-cost is the proof.
-      -- `costClauses` is costClausesFor's answer for them, which the caller
-      -- takes once for every question about one payment (#10847).
+      -- The clauses speaking about the cost being paid and no other (Vizier of
+      -- the Menagerie's creature spells): a mana ability activated in this
+      -- payment's window is a payment of its own (CR 602.2b), so they serve the
+      -- cost's position alone. data/scenarios'
+      -- vizier-of-the-menagerie-does-not-pay-a-mana-ability-s-own-cost is the
+      -- proof. `costClauses` is taken once by the caller for every question
+      -- about one payment (#10847).
       servesCost
         | costClauses == clauses = serves
         | otherwise = serves . rewriteSupply costClauses
       -- CR 609.4b's clauses about activating an ability of one source (Agatha's
-      -- Soul Cauldron) serve that source's own activation cost, a payment of
-      -- its own as above, and no other position. data/scenarios'
+      -- Soul Cauldron) serve that source's own activation cost and no other
+      -- position. data/scenarios'
       -- agatha-s-soul-cauldron-pays-a-creature-s-mana-ability-s-own-cost-as-any-color
-      -- is the proof, and its -ahead-of-a-doubling sibling CR 701.10f's walk's.
-      -- Keyed by the source and the card that lent the ability (CR 613.1f), so
-      -- a clause about lent abilities serves only theirs: data/scenarios'
-      -- drana-and-linvala-pays-a-lent-mana-ability-s-own-cost-as-any-color is
-      -- the proof.
+      -- is the proof. Keyed by the source and the card that lent the ability
+      -- (CR 613.1f), so a clause about lent abilities serves only theirs:
+      -- drana-and-linvala-pays-a-lent-mana-ability-s-own-cost-as-any-color.
       activatingAt =
         Map.filter
           (not . Foldable.null)
@@ -4788,15 +4498,13 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       everySupply = pooled <> Foldable.concatMap (\(_, option) -> optionSupplies option <> Foldable.concatMap (Foldable.concat . Map.elems) (optionDoublings option)) (Foldable.concat options)
       pooled = fmap (rewriteSupply clauses . supplyOf admitting) (Production.unitsOf (Game.poolOf pid gs))
       suppliesAt limit oid = fmap withoutNext (sparingKept reserved (reckoned (sourceReckons swept) (sourceSuppliesAt swept limit oid)))
-      -- CR 601.2b / 602.2b: a route announcing its own X (Wizard's Rockets)
-      -- is priced at every X up to D * 2^(m - 1), where D is what the cost and
+      -- CR 601.2b / 602.2b: a route announcing its own X (Wizard's Rockets) is
+      -- priced at every X up to D * 2^(m - 1), where D is what the cost and
       -- every other mana-eating group demand at most and m how many such
       -- activations the board holds. Exact for a yield of X mana, the one
-      -- printed shape: an activation whose unit (or a CR 701.10f copy of it)
-      -- serves nothing is one paying X - 1 instead, so on a board taking the
-      -- least X every unit serves a demand placed after it, and the last
-      -- such activation has at most D to serve, the one before it D plus the
-      -- last's X, and so on.
+      -- printed shape: at the least X every unit serves a demand placed after
+      -- it, so the last such activation has at most D to serve, the one before
+      -- it D plus the last's X, and so on.
       fixedPer = bounding walkedPer
       -- The conversions are kept off the boards, which would otherwise try each
       -- at every position; `formsOf` reads them.
@@ -4804,10 +4512,9 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- CR 601.2f: a reduction of only the nth activation of a turn (Tezzeret,
       -- Betrayer of Flesh) reaches one activation on a board (`picked`), the
       -- first the player begins: what stands ahead of it here is activated
-      -- while it is being paid for (CR 605.3a). CR 605.3c keeps only its own
+      -- while it is being paid for (CR 605.3a). CR 605.3c bars only its own
       -- ability from that, and another activation of it standing ahead trades
-      -- places: the reduced cost is part of the full one, so each is still
-      -- paid. None where the activation being paid for was that one.
+      -- places. None where the activation being paid for was that one.
       --
       -- An ability its claims and counters leave alone may be activated again
       -- beside that one, so there it is a group of its own (`nextPer`), taken
@@ -4872,13 +4579,10 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       contested = Claim.contested (claimed : Foldable.concatMap groupClaimsOf suppliesPer)
       board = boardClaims claimed suppliesPer
       energyHeld = Game.energyOf pid gs
-      -- Each option paired with the SOURCE it came from, which is what says
-      -- whose activation cost its demands are: CR 602.2b's subject for the
-      -- position that option occupies below.
-      -- One ENTRY per group rather than per source: CR 605.3c bars the
-      -- ABILITY, so one payment may activate several of a permanent's. Skyshroud
-      -- Elf's {G} pays its own {1} (data/scenarios'
-      -- skyshroud-elf-green-buys-red is the proof).
+      -- Each option paired with the SOURCE it came from, CR 602.2b's subject
+      -- for its position. One entry per group rather than per source: CR 605.3c
+      -- bars the ABILITY, so one payment may activate several of a permanent's
+      -- (data/scenarios' skyshroud-elf-green-buys-red).
       -- What every payment on a board could demand at most: the cost's largest
       -- resolution, and each mana-eating group's largest taken as often as it
       -- can be. With the types its typed demands name, this is what bounds an
@@ -4935,14 +4639,13 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- The owners of a mana-eating ability, repeatable or needing its source,
       -- that another activation could take out of its zone. A repeatable one is
       -- activated any number of times before that; afterwards it resolves at
-      -- most once more, for the activation already open when its source left (CR
-      -- 601.2g, 605.3a), since CR 605.3c bars opening it twice. Ashnod's Altar
-      -- sacrificing a lone Skyshroud Elf pays for one {R} and not for {R}{W}.
-      -- One whose cost needs the source there (Activations.rooted) resolves no
-      -- more, that cost being paid after the window (CR 601.2h, 118.3). Nor does
-      -- one make what it counted on a permanent for (Activations.needs) once
-      -- that has left, but one is charged what it was begun at beside it: that
-      -- permanent is as an owner here.
+      -- most once more, for the activation already open when its source left
+      -- (CR 601.2g, 605.3a), since CR 605.3c bars opening it twice. One whose
+      -- cost needs the source there (Activations.rooted) resolves no more, that
+      -- cost being paid after the window (CR 601.2h, 118.3). Nor does one make
+      -- what it counted on a permanent for (Activations.needs) once that has
+      -- left, but one is charged what it was begun at beside it: that permanent
+      -- is as an owner here.
       --
       -- And the owners of one eating no mana that takes objects itself
       -- (`takers`), which opens no window and so resolves no more either.
@@ -5335,13 +5038,10 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
          in Set.difference (foldMap (resolvingBeside . snd) every) (Set.union converting (foldMap (ownersOf . fst) every))
       lateable = Set.unions (converting : Map.elems makers)
       -- Whether an order activates each ability only while CR 605.3c lets it:
-      -- at most once after its owner left, a conversion there only for that, and
-      -- two such activations NESTED, the later opened resolving first: an
-      -- object used after another left is opened after it too. Objects alike
-      -- trade places to nest.
-      --
-      -- Nesting is CR 605.3a's window read literally: no board of printed cards
-      -- was found that tells it from its absence.
+      -- at most once after its owner left, a conversion there only for that,
+      -- and two such activations NESTED (CR 605.3a), the later opened resolving
+      -- first. Objects alike trade places to nest. No board of printed cards
+      -- was found that tells nesting from its absence.
       --
       -- Asked of each order as it is built, latest first: one it refuses stays
       -- refused however it goes on.
@@ -5402,15 +5102,14 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
               Monad.guard (Foldable.any idle left)
               fmap (\entry -> (idle entry, entryGone entry, entryLate entry, heldBy entry, rootOf entry)) (take 1 latest)
          in if Set.null atRisk then (Map.empty, Map.empty, [], []) else (again, since, between, before)
-      -- WHOSE payment each position is, carried alongside: position k is the
-      -- k-th eating option's source activating (CR 602.2b), and `costPosition`
-      -- is the payment this walk was asked about. That map is CR 106.6's other
-      -- half -- `admits` pairs a demand with the payment it belongs to before
-      -- asking whether the mana admits it. Each payment carries the card that
-      -- lent its ability (CR 613.1f), which `servesAt` reads.
+      -- WHOSE payment each position is: position k is the k-th eating option's
+      -- source activating (CR 602.2b), and `costPosition` is the payment this
+      -- walk was asked about. `admits` reads it for CR 106.6. Each payment
+      -- carries the card that lent its ability (CR 613.1f), which `servesAt`
+      -- reads.
       --
-      -- Every group at one position first: the walk stops at the first board that
-      -- pays, and those are the fewer.
+      -- Every group at one position first: the walk stops at the first board
+      -- that pays, and those are the fewer.
       boardsWithin bound = boardsOver (picked atOnce taggedOnce bound) <> (if Foldable.any ((> 1) . blocks) options then boardsOver (picked blocks taggedSpread bound) else [])
       atOnce = const 1 :: [((ObjectId.ObjectId, Maybe ObjectId.ObjectId), SourceOption)] -> Natural.Type.Natural
       (taggedOnce, taggedSpread) = (tagged atOnce, tagged blocks)
@@ -5493,12 +5192,11 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
             before = List.scanl' (\spent option -> spent + optionLife option + optionHarm option) committed options_
          in sourceReckons swept /= Kept || Foldable.and (zipWith (\spent option -> optionLife option == 0 || affordable (spent + optionLife option)) before options_)
       -- CR 608.2h: the sources whose mana-eating ability would count less once
-      -- this option has taken an object it could take. Such an ability is measured
-      -- as the board stands, so it goes ahead of the option (`behind`); one
-      -- resolving after is Parun.Engine.Cost.madeFirst's. One tapping and
-      -- untapping its source (`turnsOf`) likewise goes ahead of what could tap
-      -- that for good.
-      -- data/scenarios/mana's
+      -- this option has taken an object it could take. Such an ability is
+      -- measured as the board stands, so it goes ahead of the option
+      -- (`behind`); one resolving after is Parun.Engine.Cost.madeFirst's. One
+      -- tapping and untapping its source (`turnsOf`) likewise goes ahead of
+      -- what could tap that for good. data/scenarios/mana's
       -- cr-608-2h-selvala-is-not-fed-by-sacrificing-the-dreadmaw-she-counts is
       -- the proof.
       spoils option
@@ -5703,27 +5401,20 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
                       else (Set.null atRisk || possible [] unordered) && Foldable.any ordered_ (departures catches free eating)
             matched precedes (supplies, eaten, costPosition, subjectAt, spent, goneBy) =
               let -- Both sides tagged with their position, so Hall's condition
+                  -- Both sides tagged with their position, so Hall's condition
                   -- reads ONE bipartite graph over the whole board: the cost's
-                  -- own demands sit past every option's, and an option's supplies
-                  -- and demands share a position.
-                  --
-                  -- The cost's GENERIC part joins the demands rather than staying
-                  -- a count, which is what makes CR 106.6 reach it: a generic
-                  -- symbol takes any mana (`anyTypeDemand`), but only mana this
-                  -- payment may spend, and a count cannot say which supplies it
-                  -- may draw on. Its copies are one entry of their count, however
-                  -- large the symbol.
+                  -- own demands sit past every option's, and an option's
+                  -- supplies and demands share a position. The cost's GENERIC
+                  -- part is a demand rather than a count so that CR 106.6
+                  -- reaches it; its copies are one entry of their count.
                   wantedAt_ = fmap ((,) costPosition) wanted_ <> eaten
-                  -- CR 106.6 asked of the demand rather than of the mana: WHICH
-                  -- payment a demand belongs to is what the restriction asks
-                  -- about, and `subjectAt` is the board's answer. So a mana
-                  -- restricted to casts pays the spell being cast and not the
-                  -- Star's {1} it would have to buy first, and Omen Hawker's mana
-                  -- pays that {1} -- CR 602.2b's activation -- whether the outer
-                  -- payment is an activation or a cast whose CR 601.2g window
-                  -- this is (CR 605.3a). data/scenarios/mana-source's "CR 106.6 the restricted
-                  -- seven cannot pay a mana ability's own {1}" and its two Omen
-                  -- Hawker siblings are the pair that proves both directions.
+                  -- CR 106.6 asked of the demand rather than of the mana, since
+                  -- the restriction asks which payment it belongs to
+                  -- (`subjectAt`): mana restricted to casts pays the spell
+                  -- being cast and not a nested mana ability's own cost.
+                  -- data/scenarios/mana-source's "CR 106.6 the restricted seven
+                  -- cannot pay a mana ability's own {1}" and its two Omen
+                  -- Hawker siblings prove both directions.
                   admits (from, forms) (wantedAt, demand) =
                     precedes from wantedAt
                       && Foldable.any (\supply -> (if wantedAt == costPosition then servesCost else servesAt subjectAt wantedAt) supply demand && maybe False ((\y -> Set.member y (supplyAdmits supply)) . fst) (Map.lookup wantedAt subjectAt)) forms
@@ -5746,24 +5437,21 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
             -- group takes whichever option serves the clause at hand best, with
             -- only CR 119.4's one life total and the contended objects' count
             -- (`within`) holding them together. `best` is that choice for one
-            -- clause -- a knapsack over the life the options pay and the objects
-            -- they claim -- and nothing when no choice at all clears both. A
-            -- Springleaf Drum beside n Llanowar Elves is n mana under it, the
-            -- Drum's tap taking one of the Elves.
+            -- clause, a knapsack over the life the options pay and the objects
+            -- they claim, and nothing when no choice clears both.
             --
-            -- A clause is a set of demands (`demandSets`): the cost and the mana
-            -- abilities taken ask for no more of it than there is mana serving it.
-            -- Two Blood Celebrants under K'rrik make a colored mana for 3 life, or
-            -- for 1 and a black one, which the set of every color counts too.
+            -- A clause is a set of demands (`demandSets`): the cost and the
+            -- mana abilities taken ask for no more of it than there is mana
+            -- serving it.
             --
             -- CR 701.10f: a doubling makes no more of what the pool holds than
-            -- `multiplying` times what its own cost leaves (`doublingFrom`), and
-            -- each activation adds the most by coming before every one, or, where
-            -- it costs more than it makes, after (`doubledly`).
+            -- `multiplying` times what its own cost leaves (`doublingFrom`),
+            -- and each activation adds the most by coming before every one, or,
+            -- where it costs more than it makes, after (`doubledly`).
             --
-            -- The answer is what `picked` holds each board to: how many doublings
-            -- it could take and still pay, none of them apart from some, and the
-            -- sets no choice for the ones before them met.
+            -- The answer is what `picked` holds each board to: how many
+            -- doublings it could take and still pay, none of them apart from
+            -- some, and the sets no choice for the ones before them met.
             bounded =
               let better one other = if fst one >= fst other then one else other
                   start :: Map.Map (Natural.Type.Natural, Map.Map (Maybe ClaimAxis.ClaimAxis) Natural.Type.Natural, Bool, Natural.Type.Natural) (Integer, [Weighed])
@@ -5859,31 +5547,30 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
               let cheapest = cheapestOf counted
                   double left = if left < cheapest then Nothing else Just (multiplying * (left - cheapest))
                in Foldable.foldlM (\left () -> double left) total (List.genericReplicate doubledBy ())
-            -- A board walked in its order rather than matched, because the yield
-            -- of CR 701.10f's doubling is the pool the positions before it
-            -- leave: each position's demands are served out of what the
+            -- A board walked in its order rather than matched, because the
+            -- yield of CR 701.10f's doubling is the pool the positions before
+            -- it leave: each position's demands are served out of what the
             -- earlier ones put in the pool, every way that leaves a pool no
-            -- other beats (`leastOf`), and then each doubling at that position adds what one unit
-            -- of each type in the pool becomes. The cost's own demands are then
-            -- a Hall check against what is left (`leaves`), every supply sitting
-            -- before them.
+            -- other beats (`leastOf`), and then each doubling at that position
+            -- adds its copies. The cost's own demands are then a Hall check
+            -- against what is left (`leaves`).
             --
             -- A supply that could still be made as one of several types is
             -- settled first, since its doubled copy is of the type it became:
             -- to each type that is, or whose mana may be spent as, a type some
-            -- demand on the board names, and to one other type of those a clause
-            -- about one payment alone (`narrower`) lets pay alike. Settled by
-            -- what it is made as rather than what it may be spent as (CR 609.4b),
-            -- since only the first is what CR 701.10f copies: under Celestial Dawn a
-            -- white mana's copy is white and spends as any colour, and never
-            -- as the colorless a red copy would.
+            -- demand on the board names, and to one other type of those a
+            -- clause about one payment alone (`narrower`) lets pay alike.
+            -- Settled by what it is made as rather than what it may be spent as
+            -- (CR 609.4b), since only the first is what CR 701.10f copies:
+            -- under Celestial Dawn a white mana's copy spends as any colour,
+            -- but not as the colorless a red copy would.
             --
-            -- A conversion waits until after a doubling, where both the mana and
-            -- its copy can still go into it, unless its source left before: then
-            -- a mana is doubled as itself or as what that source made of it
-            -- (`sooner`). Each mana in the pool carries what it could be turned
-            -- into as it arrived (`arrive`), which no board of printed cards was
-            -- found to tell from what it could be at the start.
+            -- A conversion waits until after a doubling, where both the mana
+            -- and its copy can still go into it, unless its source left before:
+            -- then a mana is doubled as itself or as what that source made of
+            -- it (`sooner`). Each mana in the pool carries what it could be
+            -- turned into as it arrived (`arrive`), which no board of printed
+            -- cards was found to tell from what it could be at the start.
             --
             -- This is one position of that walk: every pool the option leaves
             -- of the pools before it, `gone` having left once it resolves.
@@ -5966,22 +5653,17 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
 spendsLife :: ManaSpending.ManaSpending -> ManaCost.ManaCost -> Bool
 spendsLife spending cost = Foldable.any (\(_, _, life) -> life > 0) (resolutions spending cost)
 
--- The least life any payable resolution of this cost costs, or Nothing when none
--- is payable. `resolutions` is sorted by life ascending and payableResolutionsGiven
--- keeps that order, so the head is the minimum.
+-- The least life any payable resolution of this cost costs, or Nothing when
+-- none is payable. `resolutions` is sorted by life ascending and
+-- payableResolutionsGiven keeps that order, so the head is the minimum.
 --
--- This is the budget Parun.Engine.Cost.payMana pays under. A cast, an activation
--- (`announce`, CR 118.13a), a cost paid on resolution (CR 118.13b), a special
--- action (CR 118.13c), a combat toll (Parun.Engine.Cost.announceToll) and a mana
--- ability's own activation cost have all announced their Phyrexian symbols away
--- by now, so this answers 0 for every gameplay road; only a direct `payMana` from
--- Parun.ManaSpec makes it decide anything.
+-- The budget Parun.Engine.Cost.payMana pays under. Every gameplay road has
+-- announced its Phyrexian symbols away by now (CR 118.13), so this answers 0
+-- there; only a direct `payMana` from Parun.ManaSpec makes it decide anything.
 --
--- Nothing committed and nothing claimed, unlike the gates: this runs DURING the
--- payment, where the cost's components may already have been paid, so the whole
--- cost's claims would be partly spent ones. Refusing an unpayable cost is the
--- gates' job (Parun.Engine.Cost.canPay); all this picks is which resolution the
--- mana is spent under.
+-- Nothing committed and nothing claimed, unlike the gates
+-- (Parun.Engine.Cost.canPay): this runs DURING the payment, where the cost's
+-- components may already have been paid.
 lifeNeeded :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
 lifeNeeded subject capacity spending pid cost gs =
   let (pcs, off) = Projection.projectBoard gs

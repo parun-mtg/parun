@@ -20,16 +20,9 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PreventAllDamage as PreventAllDamage
 import qualified Parun.Types.RiderObligation as RiderObligation
 
--- | A bare object keyed by the record's field names, as
--- Parun.Codec.PreventNextDamage writes the countdown shield's.
---
--- Every key but `duration` is 'Fields.defaulted': a card naming no kind,
--- shielding a recipient and carrying no CR 615.5 clause writes only `duration`
--- and `ref`.
---
--- The effect codec is a PARAMETER rather than an import, for the reason
--- Parun.Types.PreventAllDamage gives: the record is parametric in the effect so
--- that neither module has to name the other.
+-- | A bare object keyed by the record's field names. Every key but `duration`
+-- is 'Fields.defaulted'. The effect codec is a PARAMETER because the record
+-- is parametric in the effect, so that neither module has to name the other.
 codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->

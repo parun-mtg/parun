@@ -9,14 +9,12 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 
--- | CR 614.1 / 109.5: whose object a replacement's pattern admits, relative to the
--- candidate's "you" (ReplacementCandidate.controller): a permanent's controller,
--- or a resolved ability's controller for a floating row. Hardened Scales says "a creature you control" (Related You);
--- Rest in Peace's redirect has no controller clause at all (Related AnyPlayer).
+-- | CR 614.1 / 109.5: whose object a replacement's pattern admits, relative to
+-- the candidate's "you" (ReplacementCandidate.controller): a permanent's
+-- controller, or a resolved ability's controller for a floating row.
 --
--- Judged in ONE place, Parun.Engine.Replacement.relationHolds, whatever the
--- pattern reads it for -- a player, an object's controller, or an object's
--- owner (CR 400.3, for a zone change). Each reader supplies only that player. The scenario
+-- Judged by Parun.Engine.Replacement.relationHolds, whatever player the pattern
+-- reads it for. The scenario
 -- data/scenarios/team/cr-102-3-a-teammate-s-card-is-not-put-into-an-opponent-s-graveyard.json
 -- proves Related Opponent is CR 102.3's.
 data ControllerRelation

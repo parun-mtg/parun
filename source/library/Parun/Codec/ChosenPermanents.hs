@@ -23,13 +23,8 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
 
--- | A bare object keyed by the record's field names, the shape every other
--- 'Parun.Types.ObjectRef' payload record takes.
---
--- @chooser@, @count@, @zone@, @ownZones@, @selection@ and @differentIn@ are
--- defaulted, so the
--- printed choice of one permanent addressed to the resolving controller writes
--- none of those keys.
+-- | A bare object keyed by the record's field names. @chooser@, @count@,
+-- @zone@, @ownZones@, @selection@ and @differentIn@ are defaulted.
 --
 -- The zone must be one CR 400.1 shares: a per-player zone's choice is
 -- Parun.Types.ChosenCardInGraveyard's or ChosenCardInHand's, which say whose,

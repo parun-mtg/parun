@@ -1,27 +1,16 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 727: the initiative -- the designation, its three inherent triggered
+-- | CR 727: the initiative: the designation, its three inherent triggered
 -- abilities (CR 727.2) and the hand-off when its holder leaves the game (CR
--- 727.4).
+-- 727.4). Parun.Engine.Monarch's sibling, differing in three places:
 --
--- Parun.Engine.Monarch's sibling one rule over, and built to the same plan: a
--- game-wide player designation on GameState (CR 727.1/727.3, as CR 726.1/726.3),
--- abilities minted here because the rulebook rather than a card prints them, and
--- a single writer through which every road to the designation runs.
+-- CR 727.5 makes taking the initiative you already have a real event, where
+-- Monarch.crown returns early.
 --
--- Three places where rule 727 differs from rule 726, each load-bearing:
+-- CR 727.2's third ability is controlled by the player who TOOK it; the other
+-- two by the current holder.
 --
---   * CR 727.5 makes taking the initiative you already have a real event -- it
---     re-triggers the last ability in CR 727.2 -- where Monarch.crown returns
---     early for the player already wearing the crown.
---   * CR 727.2's third ability is controlled by the player who TOOK it, which is
---     the player who has the initiative at that moment; the other two are
---     controlled by the current holder.
---   * CR 727.4 has no counterpart to CR 726.4's third sentence, no rule 727
---     eligibility gate existing for it to be about.
---
--- Nothing here asks which EFFECT anything came from: casing on rule 727 is
--- casing on the rulebook, as Parun.Engine.Dungeon's haddock puts it.
+-- CR 727.4 has no counterpart to CR 726.4's third sentence.
 module Parun.Engine.Initiative where
 
 import qualified Control.Monad as Monad
@@ -79,25 +68,21 @@ takeVenture = Mint.trigger TriggerCondition.PlayerTookInitiative (Seq.singleton 
 -- CR 727.2: the initiative's inherent abilities, each paired with its
 -- controller, for Event.Trigger.inherentTriggers.
 --
--- The first two exist only while a player has the initiative and are controlled
--- by that player. The THIRD is offered to every seat and matches the take whose
--- taker is its controller: CR 727.2's "the player who had the initiative at the
--- time the abilities triggered" is, for an ability that triggers ON the take,
--- the taker -- and reading GameState.initiative for it would name the wrong
--- player once two takes land in one batch.
+-- The THIRD is offered to every seat and matches the take whose taker is its
+-- controller: reading GameState.initiative for it would name the wrong player
+-- once two takes land in one batch.
 --
--- CR 727.2's second ability is a BATCH reading -- "whenever one or more
--- creatures a player controls deal combat damage" -- where CR 726.2's crown
--- steal is one trigger per creature; Event.Trigger.batchScoped and
+-- The second is a BATCH reading ("one or more creatures"), where CR 726.2's
+-- crown steal is one trigger per creature; Event.Trigger.batchScoped and
 -- batchPartition carry the difference. Parun.Engine.Damage.dealWave brackets
 -- each CR 510.2 damage step as one group, so a first-strike step and the
--- regular step rightly trigger twice.
+-- regular step trigger twice.
 --
--- The holder is the one in the game filed after the event, for
--- Monarch.abilities' reason: a hand-off gathered off lethal damage is the
--- departed holder's, whom CR 800.4d keeps off the stack. Proved by
--- Parun.InitiativeSpec's "CR 727.4/800.4d lethal combat damage to the holder
--- hands the initiative to the active player, not the damager's controller".
+-- The holder is the one in the game filed after the event: a hand-off gathered
+-- off lethal damage is the departed holder's, whom CR 800.4d keeps off the
+-- stack. Proved by Parun.InitiativeSpec's "CR 727.4/800.4d lethal combat damage
+-- to the holder hands the initiative to the active player, not the damager's
+-- controller".
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs =
   let held = case GameState.initiative gs of
@@ -106,28 +91,14 @@ abilities gs =
    in held <> fmap (\pid -> (pid, takeVenture)) (Map.keys (GameState.players gs))
 
 -- | CR 727.1 / 727.3 / 727.5: a player takes the initiative. The ONE writer of
--- GameState.initiative once a game is under way (Parun.Engine.Setup only ever
--- initialises it to Nothing), so everything that must happen AS a player takes it
--- happens here: the designation moves and CR 603.2 gets its event.
---
--- Recorded even when the taker ALREADY has the initiative, where Monarch.crown
--- records nothing for a re-crowning: CR 727.5 says in as many words that this
--- "causes the last triggered ability in 727.2 to trigger but does not create a
--- second initiative designation". The Just write is that second sentence -- one
--- designation, moved or left where it is -- and the event is the first.
+-- GameState.initiative once a game is under way. The event is recorded even
+-- when the taker ALREADY has the initiative (CR 727.5).
 takeInitiative :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 takeInitiative pid gs = Event.recordEvent (GameEvent.TookInitiative pid) gs {GameState.initiative = Just pid}
 
 -- | CR 727.4: hand the initiative on when its holder leaves the game. Who takes
--- it is Game.heirOnDeparture's question, shared with CR 726.4.
---
--- No eligibility gate beyond still playing, where CR 726.4 has one: rule 727
--- states no "can't take the initiative" effect for one to read, and
--- Parun.Types.PlayerEffect has no such arm to consult.
---
--- Nothing left to take it is CR 104.4a's draw, every seat leaving at once, and no
--- rule names a taker. Answered Nothing rather than left naming the departed holder, because a designation held
--- by a player who has left the game is a state no rule describes.
+-- it is Game.heirOnDeparture's question. No eligibility gate, where CR 726.4
+-- has one. Nothing when every seat leaves at once (CR 104.4a).
 reassignOnDeparture :: PlayerId.PlayerId -> Game.Type.Game ()
 reassignOnDeparture leaving = do
   held <- State.gets GameState.initiative

@@ -9,51 +9,28 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
 
--- | CR 614.1a: which zone changes a redirect intercepts. Rest in Peace is
--- (Just Graveyard, Related AnyPlayer, Or [IsCard, IsToken]) -- any card or token
--- that would be put into a graveyard from anywhere, so no copy of a spell (CR
--- 707.10). `whenDestination` is compared against the event's
--- CURRENT destination, so a redirect NAMING a destination cannot re-fire on its
--- own output even before CR 614.5 is consulted. A `Nothing` pattern has no such
--- self-limit and rests on CR 614.5 alone: Parun.Engine.Event.Core.loop drops a
--- candidate whose identity is already in the applied set, so flashback's exile
--- gets its one opportunity and the fold still terminates.
+-- | CR 614.1a: which zone changes a redirect intercepts. Rest in Peace is (Just
+-- Graveyard, Related AnyPlayer, Or [IsCard, IsToken]), so no copy of a spell
+-- (CR 707.10).
 --
--- `whatObject` says WHAT the moving object is, as a Filter over its
--- characteristics -- Anafenza, the Foremost's "a nontoken creature" or "a
--- creature card", which is `And [HasCardType Creature, IsCard]`. `whoseObject` narrows by the
--- object's OWNER. Orthogonal: the owner relation cannot ride the Filter, because
--- Filter.HeldBy Holder.Controller asks who CONTROLS a candidate, and CR 400.3 sends a stolen
--- creature (Act of Treason) to its OWNER's graveyard rather than its
--- controller's -- so the two answers differ on exactly the case a redirect
--- scoped to "an opponent's graveyard" is about.
+-- `whenDestination` is compared against the event's CURRENT destination, so a
+-- redirect naming one cannot re-fire on its own output. Nothing is CR 702.34a's
+-- "instead of putting it anywhere else" and has no such self-limit: it rests on
+-- CR 614.5 alone, Parun.Engine.Event.Core.loop dropping a candidate already
+-- applied.
 --
--- A bare Filter and no separate self-scoping field, which is EntryR's shape (see
--- Parun.Types.ReplacementEffect) for EntryR's reason: CR 702.34a's "exile THIS
--- card" is `Filter.IsSource`, an identity test the generic matcher already
--- answers off its Context, so a ZoneChangeSubject enum beside the Filter would be
--- a second spelling of one relation (#163). `And []` is the trivial predicate, so
--- a redirect that says nothing about the object needs no "any object" arm.
+-- `whoseObject` narrows by the object's OWNER. It cannot ride the Filter, whose
+-- HeldBy Holder.Controller asks who CONTROLS a candidate: CR 400.3 sends a
+-- stolen creature to its owner's graveyard.
 --
--- `whenDestination` is OPTIONAL, and Nothing is CR 702.34a's "instead of putting
--- it anywhere else": every destination, not the enumerable ones. Naming a zone
--- is the marked case, so a card that says where the object was headed (Rest in
--- Peace) writes it and rule 702.34a's exile does not. There is no FROM-zone
--- field, and no card in the pool needs one: Anafenza's two clauses -- "a
--- nontoken creature would die" and "a creature card not on the battlefield would
--- be put into a graveyard" -- union to exactly "a creature CARD would be put
--- into a graveyard from anywhere", since a token is never a card and a
--- battlefield token is outside both clauses.
+-- `whatObject` spells CR 702.34a's "exile THIS card" as `Filter.IsSource`, and
+-- `And []` admits any object.
 --
--- CR 122.1h's finality row DOES name a from-zone -- "put into a graveyard from
--- the battlefield" -- and still needs no field: it is minted per permanent by
--- Parun.Engine.Projection.finalityOf, reached only through that module's
--- replacementsOf, whose callers walk the battlefield and the command zone --
--- and CR 122.2 makes the counters cease to exist on the way out of either -- so
--- the row cannot be a candidate while its source is anywhere else. Nor can the
--- off-battlefield walks beside them reach it: CR 113.6b's stated set gathers
--- PRINTED rows alone, and rule 122.1h's is minted. A CARD stating a from-zone is
--- what would need the field.
+-- There is no FROM-zone field. CR 122.1h's finality row names one ("from the
+-- battlefield") but needs none: it is minted per permanent by
+-- Parun.Engine.Projection.finalityOf, and CR 122.2 ends the counters as the
+-- permanent leaves, so the row is no candidate anywhere else. A CARD stating a
+-- from-zone would need the field.
 data ZoneChangePattern = MkZoneChangePattern
   { whenDestination :: Maybe Zone.Zone,
     whoseObject :: ControllerRelation.ControllerRelation,

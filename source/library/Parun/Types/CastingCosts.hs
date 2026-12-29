@@ -15,14 +15,8 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 -- stamp's values where it carries one (Game.castingFaceOf), as the spell states
 -- it on the stack (Parun.Engine.Projection.View.faceAsCast).
 data CastingCosts = MkCastingCosts
-  { -- | CR 118.8: this face's printed additional costs, paid at the same time as
-    -- the spell's mana cost (Village Rites). CR 118.8d: this does not change the
-    -- card's mana cost, so Face.manaCost and every reader of mana value is
-    -- unaffected.
-    --
-    -- CR 118.8c reads these through Parun.Engine.Cost.statesHiddenQuality, which is
-    -- why a cost naming cards of a stated quality in a hidden zone (Magmatic
-    -- Insight's discarded land) excuses a cast an effect instructs "if able".
+  { -- | CR 118.8: this face's printed additional costs (Village Rites), which
+    -- leave its mana cost alone (CR 118.8d).
     --
     -- MANDATORY, every one of them: an additional cost whose payment offers the
     -- caster a choice, or one that pays mana, rides 'additionalCostChoices'
@@ -30,20 +24,15 @@ data CastingCosts = MkCastingCosts
     -- 'optionalCosts'.
     additionalCosts :: [CostComponent.CostComponent Keyword.Keyword],
     -- | CR 118.8 / 601.2b: this face's printed additional costs whose payment
-    -- offers the caster a CHOICE -- Caustic Exhale's "behold a Dragon or pay
-    -- {1}".
+    -- offers the caster a CHOICE (Caustic Exhale's "behold a Dragon or pay
+    -- {1}").
     --
-    -- A SECOND field rather than a shape on the one above, because an option can
-    -- be MANA: CR 601.2f splits a cost into a mana part and the non-mana
-    -- components, a CostComponent is the second half alone, and "or pay {1}" is
-    -- the first. Parun.Types.CostChoice carries the argument, and it is why a
-    -- MANDATORY additional cost paying mana is a choice of one option here --
-    -- Water Whip's "waterbend {5}" (CR 701.67b).
+    -- A mandatory additional cost paying MANA is a choice of one option here
+    -- (Water Whip's "waterbend {5}", CR 701.67b): a CostComponent is the
+    -- non-mana half of a cost alone.
     --
     -- Every option applies on top of whichever candidate cost the caster
-    -- announced, exactly as 'additionalCosts' does (CR 118.9d), which is why
-    -- Parun.Engine.Cost.candidateCostsGiven expands the whole candidate list
-    -- rather than the printed cost alone.
+    -- announced (CR 118.9d).
     additionalCostChoices :: [CostChoice.CostChoice],
     -- | CR 118.8b / 601.2b: this face's printed optional additional costs
     -- announced as a count -- Taste of Paradise's "you may pay {1}{G} any
@@ -73,19 +62,12 @@ data CastingCosts = MkCastingCosts
     -- 613.1f).
     alternativeCosts :: [AlternativeCost.AlternativeCost],
     -- | CR 601.2f / 113.6d: this face's printed reductions of ITS OWN cost to
-    -- cast -- Thrasta, Tempest's Roar's "This spell costs {3} less to cast for
-    -- each other spell cast this turn". Parun.Types.CostReduction argues why
-    -- Face.playerAbilities cannot hold one.
+    -- cast (Thrasta, Tempest's Roar), every one of which applies.
+    -- Parun.Types.CostReduction says why Face.playerAbilities cannot hold one.
     --
-    -- Dropped when a layer-6 wipe is in force on the object (CR 113.6d, 613.1f).
-    -- A GRANTED one is read off the projection
-    -- instead (ProjectedCharacteristics.grantedCostReductions).
-    -- Parun.Engine.Cost.selfReductions is the one reader, and it folds both in
-    -- alongside the CR 613.11 reductions other permanents generate, so CR
-    -- 601.2f's "minus all cost reductions" is applied once over all of them.
-    --
-    -- A LIST because nothing in CR 601.2f caps how many such lines a face may
-    -- print; every one of them applies (Edgewalker's ruling, one type over).
+    -- Dropped when a layer-6 wipe is in force on the object (CR 113.6d,
+    -- 613.1f). A GRANTED one is read off the projection instead
+    -- (ProjectedCharacteristics.grantedCostReductions).
     costReductions :: [CostReduction.CostReduction]
   }
   deriving (Eq, Ord, Show)

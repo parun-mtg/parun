@@ -1,15 +1,14 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 104.4b's measure of a loop of mandatory actions, for
--- Parun.Engine.Departure.checkMandatoryLoop to read: how far the game has run
--- by itself since a player was last asked something. Two tallies are kept, one
+-- Parun.Engine.Departure.checkMandatoryLoop: how far the game has run by
+-- itself since a player was last asked something. Two tallies are kept, one
 -- any question restarts (Bookkeeping.sinceQuestion) and one that a required
 -- ordering or a declined "unless" payment does not (Bookkeeping.sinceChoice);
 -- every writer here writes both.
 --
--- It measures repetition, never how much one event did: a chain is as long as
--- the resolutions that led one to the next, so abilities put on the stack
--- together share a link, and a thousand tokens add none.
+-- It measures repetition, never how much one event did: abilities put on the
+-- stack together share a link, and a thousand tokens add none.
 --
 -- docs/decisions/when-a-game-running-by-itself-is-a-mandatory-loop.md.
 module Parun.Engine.LoopTally where
@@ -27,11 +26,10 @@ import qualified Parun.Types.Phase as Phase
 -- | How far a measure may go with no player asked anything before the game is
 -- declared a loop of mandatory actions.
 --
--- A HEURISTIC: detecting such a loop in general is the halting problem, so the
--- question is "has this gone on longer than any real game would?". The longest
--- chain that ends by itself is about two links for each life a player has
--- (Sanguine Bond beside Exquisite Blood), and the longest run of turns nobody
--- can act in is one for each card in the players' libraries.
+-- A heuristic, detecting such a loop in general being the halting problem. The
+-- longest chain that ends by itself is about two links for each life a player
+-- has (Sanguine Bond beside Exquisite Blood), and the longest run of turns
+-- nobody can act in is one for each card in the players' libraries.
 mandatoryLoopLimit :: Natural.Natural
 mandatoryLoopLimit = 1000
 

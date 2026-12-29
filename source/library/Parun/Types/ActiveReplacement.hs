@@ -21,58 +21,29 @@ import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Uses as Uses
 
--- | CR 614.3 / 615.3: a floating, resolution-generated replacement effect, held in
--- StoredEffects.replacements. The event-pipeline analog of ContinuousEffect: the
--- projection re-derives a permanent's static replacement abilities live, while
--- these are stored because the object that made them may be long gone.
+-- | CR 614.3 / 615.3: a floating, resolution-generated replacement effect, held
+-- in StoredEffects.replacements because the object that made it may be long
+-- gone.
 --
--- `expiry` decides when a sweep drops it (Parun.Engine.Expiry; CR 514.2). Both
--- of the durations that need a producer here have one, run end to end by
--- Parun.ExpirySpec: CR 611.2a's turn-relative expiry by Dovin, Hand of Control's
--- -1, and CR 611.2b's conditional one by Old Fat Spider Can't See Me's chapter
--- II, whose shield lasts for as long as that Saga is on the battlefield.
--- `uses` is CR 614.3's used-up count, and the
--- prevention shields are the rows that do not use it: a CR 615.7 shield's
--- remaining amount rides DamageRewrite.PreventNext instead, because 615.7 counts
--- damage where this field counts applications, and an unbounded one (CR 615.3)
--- has nothing to count at all.
+-- `expiry` decides when a sweep drops it (Parun.Engine.Expiry; CR 514.2), and
+-- `uses` is CR 614.3's used-up count. Prevention shields do not use it: a CR
+-- 615.7 shield's remaining amount rides DamageRewrite.PreventNext instead,
+-- because CR 615.7 counts damage where this field counts applications, and an
+-- unbounded one (CR 615.3) has nothing to count.
 --
--- CR 615.7's multi-source choice is asked over
--- Parun.Engine.Event.Deal.resolveDamageBatch's batch: each DamageEvent still runs
--- its own CR 616.1 loop, and what the shielded player (or the shielded
--- permanent's controller) decides is how many of the shield's remaining POINTS
--- go to each of the events it contests, which CR 616.1's APNAP clause has
--- already grouped by chooser (Parun.Engine.Replacement.orderBatch).
+-- `timestamp` doubles as this instance's CR 614.5 identity,
+-- Bookkeeping.nextTimestamp being monotone. CR 615.13's preventions are grouped
+-- by it too (Parun.Engine.Replacement.groupPreventions).
 --
--- `timestamp` doubles as this instance's CR 614.5 identity:
--- Bookkeeping.nextTimestamp is monotone, so no two floating replacements share one.
--- That identity is also what CR 615.13's preventions are GROUPED by
--- (Parun.Engine.Replacement.groupPreventions), so a shield spent across two
--- simultaneous events fires a "when damage is prevented" ability once -- and it
--- rides the recorded event, which is how a trigger is keyed to the prevention
--- that fired it ("prevented this way"; see Parun.Types.DamagePrevented).
---
--- `origin` is CR 614.15's question, and this carrier is the only one that can be
--- asked it: a self-replacement is an effect of a resolving spell or ability,
--- which is exactly what a floating, resolution-generated row is. The projection's
--- side of `collect` needs no such field, because CR 614.15 scopes a
--- self-replacement effect to a resolving spell or ability, ruling static
--- replacement abilities out.
+-- `origin` is CR 614.15's question, which only this carrier can be asked: a
+-- self-replacement is an effect of a resolving spell or ability.
 data ActiveReplacement = MkActiveReplacement
   { effect :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     source :: ObjectId.ObjectId,
-    -- | CR 109.5's "you", BAKED as the row is installed rather than re-derived
-    -- from `source`, the same posture Parun.Types.ContinuousEffect and
-    -- Parun.Types.PlayerEffect take: the source of a floating replacement is a
-    -- resolving spell, and CR 608.2n has put it in its owner's graveyard as a NEW
-    -- object (CR 400.7) long before the row is consulted. Gather Specimens makes
-    -- it observable -- both halves of its text are relative to a player its own
-    -- source can no longer name.
-    --
-    -- The projection's side of Parun.Engine.Replacement.collect needs no such
-    -- field: a permanent's static replacement ability has its source on the
-    -- battlefield, so "you" is read live -- which is also the rules' answer, since
-    -- a stolen Furnace of Rath's "you" follows the theft.
+    -- | CR 109.5's "you", baked as the row is installed rather than re-derived
+    -- from `source`: CR 608.2n has put the resolving spell in its owner's
+    -- graveyard as a new object (CR 400.7) long before the row is consulted
+    -- (Gather Specimens).
     controller :: PlayerId.PlayerId,
     timestamp :: Timestamp.Timestamp,
     expiry :: Expiry.Expiry,
@@ -92,17 +63,15 @@ data ActiveReplacement = MkActiveReplacement
     -- "you" is the baked `controller` above. Nothing on every row the engine
     -- bakes.
     condition :: Maybe Condition.Condition,
-    -- | CR 615.5's additional effect for a FLOATING row: Nothing on every row
-    -- but a shield installed by one of the three prevention opcodes whose rider is
-    -- non-empty. Copied forward to Parun.Types.ReplacementCandidate and then to
-    -- Parun.Types.Prevention, since the row may be spent and dropped in the very
-    -- application that fires it.
+    -- | CR 615.5's additional effect for a floating row: Nothing on every row
+    -- but a shield whose rider is non-empty. Copied forward to
+    -- Parun.Types.ReplacementCandidate and then to Parun.Types.Prevention,
+    -- since the row may be spent and dropped in the very application that fires
+    -- it.
     --
-    -- A whole Parun.Types.PreventionRider rather than the bare program a card
-    -- writes (DamageR.riders), because this carrier is the one that must
-    -- snapshot: the spell that installed the row is gone, so its chosen targets
-    -- and its CR 109.5 "you" cannot be re-derived. A permanent's static ability
-    -- keeps both live and needs no such field.
+    -- A Parun.Types.PreventionRider rather than the bare program a card writes
+    -- (DamageR.riders): the spell that installed the row is gone, so its chosen
+    -- targets and its CR 109.5 "you" cannot be re-derived.
     rider :: Maybe PreventionRider.PreventionRider,
     -- | The objects and players the INSTALLING resolution's slots named,
     -- captured as the row is installed because the resolution's bindings end

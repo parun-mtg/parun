@@ -10,14 +10,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- | The payload of Parun.Types.Effect's ModifyTarget arm: apply this
 -- modification to the objects the ObjectRef names, for this duration.
 --
--- Parametric in `ability` for Parun.Types.Modification's reason, and it is the
--- same variable Parun.Types.Effect threads down to here: this module cannot NAME
--- an ability, because an ability carries Effects and an Effect carries one of
--- these, so a concrete Parun.Types.GrantedAbility here would close a module
--- cycle. Parun.Types.GrantedAbility ties the knot instead, exactly as
--- Parun.Types.Card ties the `card` one -- which is what lets a card worded
--- "target creature gains '[ability]' until end of turn" resolve into the same
--- Modification a printed static ability grants.
+-- Parametric in `ability`, because an ability carries Effects and an Effect
+-- carries one of these, so a concrete Parun.Types.GrantedAbility here would
+-- close a module cycle. Parun.Types.GrantedAbility ties the knot instead.
 data ModifyTarget ability = MkModifyTarget
   { duration :: Duration.Duration,
     modification :: Modification.Modification ability,

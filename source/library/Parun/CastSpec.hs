@@ -479,22 +479,16 @@ discardSpec s registry = Spec.describe s "Discard" $ do
 inHandNamed :: String -> GameState.GameState -> Int
 inHandNamed name gs = Foldable.length (filter (nameOnStack (CardName.MkCardName $ Text.pack name) gs) (Game.zoneMembers Zone.Hand S.alice gs))
 
--- Dream's Grip's two modes, in printed order (CR 700.2 /
--- data/cards/dreams-grip.json):
---   0. "Tap target permanent."   -- slot "tapped"
---   1. "Untap target permanent." -- slot "untapped"
+-- Dream's Grip's two modes, in printed order (CR 700.2):
+--     0. "Tap target permanent."   -- slot "tapped"
+--     1. "Untap target permanent." -- slot "untapped"
+--
 -- plus "Entwine {1}" (CR 702.42).
 --
--- The board: alice has `lands` untapped `land`s, bob has a Goblin Piker
--- (untapped) and a Wall of Stone (TAPPED), and `modal` is in alice's hand.
--- The two victims start in OPPOSITE tap states on purpose -- an entwined cast
--- that tapped the Piker and untapped the Wall leaves a board that neither mode
--- alone can produce, and that a cast which fused the two slots could not produce
--- either.
---
--- `land` and `modal` are parameters rather than Island and Dream's Grip because
--- Synthetic Twofold Braid prints Dream's Grip's two modes over Forests, so the
--- two-entwine-ability group below reads its board off this one.
+-- alice has `lands` untapped `land`s, bob has a Goblin Piker (untapped) and a
+-- Wall of Stone (TAPPED), and `modal` is in alice's hand. The victims start in
+-- OPPOSITE tap states so that neither mode alone, nor a cast that fused the two
+-- slots, produces the entwined board.
 entwineBoard ::
   Printing.Printing ->
   Printing.Printing ->
@@ -564,19 +558,13 @@ entwineSpec s registry = Spec.describe s "Entwine" $ do
       (Cast.entwineOffer S.alice richSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) richSpell rich)) (Cast.pricedBoard S.alice richSpell rich))
       (Just (Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]), Cost.Type.components = []}))
     Spec.assertEqWith s "one Island: unaffordable, so not offered" (Cast.entwineOffer S.alice poorSpell (candidatePairs (Cost.candidateCostsFor S.alice (S.printingName dreamsGrip) poorSpell poor)) (Cast.pricedBoard S.alice poorSpell poor)) Nothing
-  -- CR 702.42 states no limit on how many entwine abilities an object has --
-  -- contrast CR 702.41b for affinity and CR 702.43b for modular, which each say
-  -- what multiple instances do -- and CR 118.8a's "any number of additional
-  -- costs may be applied to a spell as it's being cast" makes two of them a SUM,
-  -- not a choice. No printing has two (Scryfall keyword:entwine, 2026-08-21:
-  -- every hit prints a single entwine ability), so Synthetic Twofold Braid
-  -- (data/cards/synthetic-twofold-braid.json) is Dream's Grip's two modes for
-  -- {G}, printing "Entwine {2}" AND "Entwine {1}{G}".
+  -- CR 702.42 states no limit on how many entwine abilities an object has, and
+  -- CR 118.8a makes two of them a SUM. No printing has two (Scryfall
+  -- keyword:entwine, 2026-08-21), so Synthetic Twofold Braid is Dream's Grip's
+  -- two modes for {G}, printing "Entwine {2}" AND "Entwine {1}{G}".
   --
-  -- Entwining therefore costs {G} plus {1}{G} plus {2}: five mana, two green.
-  -- Five Forests pay it exactly, so the tapped count is what tells the sum from
-  -- either cost alone -- {G} plus one of them is three mana, and a board of five
-  -- would leave two Forests standing.
+  -- Entwining costs five mana, which five Forests pay exactly, so the tapped
+  -- count tells the sum from either cost alone.
   Spec.it s "CR 118.8a two entwine abilities sum: entwining the Braid taps all five Forests" $ do
     forest <- S.printingOf s registry "Forest"
     braid <- S.printingOf s registry "Synthetic Twofold Braid"
@@ -907,17 +895,6 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
     Spec.assertEqWith s "and the {1}{G} trigger did not run, so bob's Bird Maiden lives" (S.countOnBattlefieldByName (birdMaidenName board) S.bob settled) 1
     Spec.assertEqWith s "both questions were put, and only the blue one kicked" (kickerAnnouncements asked) [KickerDecision.Pays 0, KickerDecision.Pays 1]
 
--- CR 702.27a: buyback, the one keyword whose cast-time announcement changes where
--- CR 608.2n sends the spell. Elvish Fury {G} Instant is the producer -- "Buyback
--- {4} / Target creature gets +2/+2 until end of turn" (Oracle text fetched from
--- Scryfall 2026-09-07, MH1) -- whose payoff is an Effect.ModifyTarget pair parun
--- already builds, so the buyback machinery is the only thing under test.
---
--- The board: alice has `forests` untapped Forests, bob has a Goblin Piker, and
--- Elvish Fury is in alice's hand. The ZONE the spell ends in is what the cases
--- assert, and not the board: a spell resolved twice and a correct buyback agree
--- on the Piker and differ only on where the card went.
-
 -- CR 303.4a/601.2c: an Aura spell's target is its enchant slot, defined by the
 -- card, not by a mode -- Unholy Strength (the Auras gate card) has one empty
 -- mode and a Face.enchant of "target creature".
@@ -979,17 +956,8 @@ inGraveyardWith = boardWith S.addGraveyardCard
 theRed :: ManaSymbol.ManaSymbol
 theRed = ManaSymbol.OfType (ManaType.Colored Color.Red)
 
--- Firebolt {R} Sorcery: "Firebolt deals 2 damage to any target." / "Flashback
--- {4}{R}" -- rule 702.34a's TWO static abilities on one card, and the proving
--- card for casting from a zone other than the hand.
---
--- Three of its rulings are what this group encodes. "You must still follow any
--- timing restrictions and permissions, including those based on the card's type.
--- For instance, you can cast a sorcery using flashback only when you could
--- normally cast a sorcery." "A spell cast using flashback will always be exiled
--- afterward, whether it resolves, is countered, or leaves the stack in some
--- other way." "The mana value of the spell is determined only by its mana cost,
--- no matter what the total cost to cast the spell was."
+-- Firebolt {R} Sorcery with flashback {4}{R}: CR 702.34a's two static abilities
+-- on one card.
 fireboltSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 fireboltSpec s registry = Spec.describe s "Firebolt" $ do
   -- The negative that keeps the permission a PERMISSION: an ordinary card in
@@ -1004,35 +972,20 @@ fireboltSpec s registry = Spec.describe s "Firebolt" $ do
     Spec.assertBool s (not (S.castable S.alice inGraveyard gs)) "not castable from the graveyard"
     Spec.assertBool s (not (Foldable.any (S.isCastOf inGraveyard) (Action.legalActions S.alice gs))) "and not offered"
 
--- CR 702.34a's flashback GRANTED rather than printed, which is the whole of what
--- separates this group from Firebolt's above: the permission and the cost are
--- both read through the CR 613 projection of the card as it lies in the
--- graveyard, so a keyword nothing printed reaches them (#1385).
+-- CR 702.34a's flashback GRANTED rather than printed: the permission and the
+-- cost are both read through the CR 613 projection of the card as it lies in
+-- the graveyard (#1385).
 --
--- The EXILE assertions below are CR 400.7g's, and this group is where that rule
--- is proved: "if an effect grants a nonland card an ability that allows it to be
--- cast, that ability will continue to apply to the new object that card became
--- after it moved to the stack". Neither grant survives CR 601.2a's move -- one
--- is derived from the card as it lies in the graveyard and the other is anchored
--- to that object's id, and the move mints a new one either way -- so only the
--- carry across it (Parun.Engine.Cast.keywordsBefore) can still arm rule 702.34a's
--- second static ability on the spell, and only Parun.Types.Object.castGrants can
--- leave the spell the KEYWORD (the Altar of the Lost case below).
+-- The EXILE assertions prove CR 400.7g. Neither grant survives CR 601.2a's
+-- move, so only the carry across it (Parun.Engine.Cast.keywordsBefore) can
+-- still arm rule 702.34a's second static ability on the spell, and only
+-- Parun.Types.Object.castGrants can leave the spell the KEYWORD.
 --
--- Viral Spawning is the producer: "Corrupted -- As long as an opponent has
--- three or more poison counters and this card is in your graveyard, it has
--- flashback {2}{G}." CR 113.6b's "only" is what keeps that static ability OFF
--- the stack while the card is a spell.
---
--- The pair of boards differs in ONE number, the opponent's poison count, so the
--- branch cannot flip on mana, timing, the stack or the card. Three poison
--- counters is the rule's own threshold and two is one short. The case after it
--- adds a third seat, which is what makes the clause's "an opponent" observable
--- as an existential rather than as a name for the one other player.
---
--- What Viral Spawning cannot prove is WHICH cost was paid -- its flashback cost
--- and its mana cost are both {2}{G} -- so the second half of the group grants a
--- flashback that differs from the printed cost and pays that instead.
+-- Viral Spawning's boards differ only in the opponent's poison count, three
+-- being the rule's threshold and two one short; a third seat makes "an
+-- opponent" observable as an existential. Its flashback cost equals its mana
+-- cost, so the second half of the group grants a flashback that differs from
+-- the printed cost and pays that.
 grantedFlashbackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 grantedFlashbackSpec s registry = Spec.describe s "GrantedFlashback" $ do
   -- CR 601.2b: the GRANTED cost is the one offered, and the printed mana cost is
@@ -1072,48 +1025,19 @@ grantedFlashbackSpec s registry = Spec.describe s "GrantedFlashback" $ do
     Spec.assertEqWith s "CR 400.7g: the flashed-back Bolt did not return to the graveyard" (Game.zoneMembers Zone.Graveyard S.alice resolved) []
     Spec.assertEqWith s "CR 400.7g: it was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice resolved)) 1
 
--- Tinybones, the Pickpocket {B} Legendary Creature -- Skeleton Rogue 1/1 (oracle
--- text checked against Scryfall, 2026-09-05): "Deathtouch. Whenever Tinybones
--- deals combat damage to a player, you may cast target nonland permanent card
--- from that player's graveyard, and mana of any type can be spent to cast that
--- spell."
---
--- THE FIRST CARD IN data/cards/ that casts a spell out of a graveyard its caster
--- does not own. CR 400.3 puts a card only in its OWNER's graveyard, so on every
--- other board parun can build the caster, the zone's owner and the card's owner
--- are one seat; here they are two. Parun.Engine.Quantity's WasCastFrom arm is
--- what reads them apart, and Parun.ConditionSpec's Breathless Knight case is
--- where the two references disagree.
---
--- CR 608.2g is the road, and it grants CR 601.3's permission itself: the effect
--- naming the object IS it, so Cast.castableWhenOffered asks no zone at all and
--- nothing has to grant alice a cast from bob's graveyard. That was only half
--- true until this card arrived -- Cost.candidateCostsFor priced a graveyard card
--- at nothing without a permission it could FIND on the board, so the offer was
--- made and then withdrawn for want of a cost; Cost.candidateCostsGiven is where
--- the offer now says so. Havengul Lich would take the CR 601.3 road instead,
--- which still has no one-object permission to write.
---
--- "and mana of any type can be spent to cast that spell" is CR 118.14, carried
--- by the OFFER (Parun.Types.CastOffer.spending) where Dire Fleet Daredevil's rides
--- the exile permission. PickpocketAnyType below is what proves it: alice pays a
--- {1}{R} Goblin Piker out of two Swamps.
+-- Tinybones, the Pickpocket casts a spell out of a graveyard its caster does
+-- not own, by CR 608.2g's offer, which grants CR 601.3's permission itself.
+-- "Mana of any type" is CR 118.14, carried by the OFFER
+-- (Parun.Types.CastOffer.spending) and proved by PickpocketAnyType below.
 
 -- alice attacks with a Tinybones and holds two Swamps; bob's graveyard holds an
--- Archfiend's Vessel, a Goblin Piker, a Swamp and a Dryad Arbor, and alice's own
--- graveyard holds a second Vessel.
+-- Archfiend's Vessel, a Goblin Piker, a Swamp and a Dryad Arbor, and alice's
+-- own graveyard holds a second Vessel.
 --
--- Four decoys, one per way the offer could be wrong. The Piker is the COUNT
--- decoy: a one-candidate slot is answered with no prompt at all, so a set
--- assertion over a single member could not tell "bob's graveyard" from "the one
--- card anywhere". The Swamp is the CARD TYPE decoy: a land alone is kept out by
--- the "nonland" and by the permanent-card Or's silence about lands alike, so it
--- cannot tell the two readings apart. The Dryad Arbor is what can, and it is the
--- decoy none of the others stands in for -- a Land Creature satisfies the
--- permanent-card half (CR 110.4a) and only CR 305.9's "nonland" subtracts it.
--- alice's Vessel is the ZONE decoy -- the same printing, the same card types, a
--- different pile -- so the only thing that keeps it out of the offer is whose
--- graveyard it is in, which is the axis this whole group is about.
+-- The Piker is the COUNT decoy, a one-candidate slot being answered with no
+-- prompt. The Swamp is the CARD TYPE decoy, and the Dryad Arbor the one only CR
+-- 305.9's "nonland" subtracts, a Land Creature satisfying the permanent-card
+-- half (CR 110.4a). alice's Vessel is the ZONE decoy.
 pickpocketBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId], Printing.Printing)
 pickpocketBoard s registry = do
   swamp <- S.printingOf s registry "Swamp"
@@ -1203,17 +1127,14 @@ pickpocketSpec s registry =
       Spec.assertEqWith s "the offer reached bob's graveyard, nonland permanent cards only" offered [Set.fromList (fmap Recipient.ToObject candidates)]
       Spec.assertEqWith s "and one cast was offered, of the targeted card" offers [S.printingName vessel]
 
--- Storm of Memories {2}{R}{R}{R} Sorcery (Scryfall, 2026-09-30): "Storm. Exile
--- an instant or sorcery card with mana value 3 or less from your graveyard at
--- random. You may cast it without paying its mana cost. If that spell would be
--- put into a graveyard, exile it instead." CR 608.2g's offer, whose later
--- sentence names the spell CR 400.7h lets it find -- OfferCast.slot.
+-- Storm of Memories {2}{R}{R}{R} Sorcery: CR 608.2g's offer, whose later
+-- sentence names the spell CR 400.7h lets it find (OfferCast.slot).
 --
--- alice holds the Storm and a Renewed Faith ({2}{W} Instant, "You gain 6
--- life") over five Mountains and three Plains: the worst payment for the
--- Storm still leaves {2}{W}. Her graveyard holds a second Faith, the only
--- eligible card, and Make a Wish, mana value 4. Returns the hand Faith's id and
--- the board with the Storm cast, the offered Faith cast, and both resolved.
+-- alice holds the Storm and a Renewed Faith ({2}{W} Instant) over five
+-- Mountains and three Plains: the worst payment for the Storm still leaves
+-- {2}{W}. Her graveyard holds a second Faith, the only eligible card, and Make
+-- a Wish, mana value 4. Returns the hand Faith's id and the board with the
+-- Storm cast, the offered Faith cast, and both resolved.
 stormOfMemoriesBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
 stormOfMemoriesBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
@@ -1258,20 +1179,11 @@ stormOfMemoriesSpec s registry =
       Spec.assertEqWith s "CR 608.2n: the hand Faith goes to alice's graveyard" (zoneNames Zone.Graveyard S.alice resolved) [named "Make a Wish", named "Renewed Faith", named "Storm of Memories"]
       Spec.assertEqWith s "and alice gained its life too" (S.lifeOf S.alice resolved) (Just 32)
 
--- CR 305.9's subtraction on its own board: Dryad Arbor (Land Creature -- Forest
--- Dryad) is the only card in bob's graveyard that a bare "permanent card" would
--- admit, so with the printed "nonland" read there is no legal choice for the
--- slot at all and CR 603.3d removes the trigger from the stack.
---
--- The case above cannot make this claim: there the Arbor sits beside two cards
--- that ARE legal, so the trigger goes on the stack either way and only the
--- offered SET moves. Here the trigger's existence is what moves.
---
--- Why the cast being refused is not the same fact: Dryad Arbor prints no mana
--- cost, so CR 118.6 makes every candidate unpayable and
--- Cast.castableWhenOffered would decline the cast even if the target had been
--- announced. The divergence is at CR 601.2c, one step earlier -- a player
--- offered an illegal target, and a trigger spent on it.
+-- CR 305.9's subtraction on its own board: Dryad Arbor is the only card in
+-- bob's graveyard that a bare "permanent card" would admit, so the slot has no
+-- legal choice and CR 603.3d removes the trigger from the stack. Its missing
+-- mana cost (CR 118.6) would decline the cast one step later, so the trigger's
+-- existence is what this asserts.
 arborTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 arborTargetSpec s registry =
   Spec.describe s "PickpocketNonland"
@@ -1290,21 +1202,15 @@ arborTargetSpec s registry =
       Spec.assertBool s (Foldable.elem arborId (Game.zoneMembers Zone.Graveyard S.bob after)) "with the Arbor still in bob's graveyard"
 
 -- pickpocketBoard's stolen card swapped for one alice CANNOT produce mana for:
--- bob's graveyard holds a Goblin Piker ({1}{R} Creature -- Goblin Warrior) and an
--- Archfiend's Vessel ({1}{B}), and alice's only lands are `swamps` Swamps. CR
--- 118.14's rider is the whole difference between paying {1}{R} out of them and
--- not.
+-- bob's graveyard holds a Goblin Piker ({1}{R}) and an Archfiend's Vessel
+-- ({1}{B}), and alice's only lands are `swamps` Swamps.
 --
--- The Vessel stays in the pile as the REPAIR decoy: {1}{B} is payable out of two
--- Swamps with or without the rider, so an answerer that searched for a legal
--- target rather than being pinned to the Piker would go on casting something
--- whatever CR 118.14 did.
+-- The Vessel is the REPAIR decoy: {1}{B} is payable with or without CR 118.14's
+-- rider, so an answerer not pinned to the Piker would cast something
+-- regardless.
 --
--- `swamps` is the only thing the two cases below differ in, and it is what tells
--- CR 118.14's widening apart from an "everything is payable": the rider is
--- applied to the demands a cost resolves into (Parun.Engine.Mana.relax) and CR
--- 609.4b keeps the cost itself alone, so one Swamp still cannot pay a two-mana
--- spell.
+-- `swamps` tells the rider's widening apart from "everything is payable": one
+-- Swamp still cannot pay a two-mana spell (CR 609.4b).
 anyTypeBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> m (GameState.GameState, ObjectId.ObjectId, Printing.Printing)
 anyTypeBoard s registry swamps = do
   swamp <- S.printingOf s registry "Swamp"
@@ -1381,12 +1287,9 @@ dashSpec s registry = Spec.describe s "Dash" $ do
     Spec.assertEqWith s "CR 702.109a and is back in alice's hand at the end step" (inHandNamed "Mardu Scout" dashed, Foldable.length (namedOnBattlefield "Mardu Scout" dashed)) (1, 0)
     Spec.assertEqWith s "cast for {R}{R}, it could not attack and stays" (S.lifeOf S.bob hardCast, Foldable.length (namedOnBattlefield "Mardu Scout" hardCast)) (Just 20, 1)
 
--- CR 601.3 / 702.152a on Tenacious Underdog {1}{B} 3/2 Creature -- Human
--- Warrior, "Blitz--{2}{B}{B}, Pay 2 life. / You may cast this card from your
--- graveyard using its blitz ability." and Sabin, Master Monk {4}{R} 4/3,
--- "Double strike / Blitz--{2}{R}{R}, Discard a card. / You may cast this card
--- from your graveyard using its blitz ability." (Oracle text checked on
--- Scryfall, 2026-10-12).
+-- CR 601.3 / 702.152a on Tenacious Underdog, "Blitz--{2}{B}{B}, Pay 2 life",
+-- and Sabin, Master Monk, "Blitz--{2}{R}{R}, Discard a card", each castable
+-- from the graveyard using its blitz ability.
 --
 -- ONE board per card, four lands of its colour that pay either cost, so a
 -- negative cannot be a shortage.
@@ -1421,16 +1324,13 @@ underdogBlitzCost = [ManaSymbol.Generic 2, theBlack, theBlack]
 inGraveyardNamed :: String -> GameState.GameState -> Int
 inGraveyardNamed name gs = Foldable.length (filter (nameOnStack (CardName.MkCardName $ Text.pack name) gs) (Game.zoneMembers Zone.Graveyard S.alice gs))
 
--- CR 601.2b / 702.152a on Henzie "Toolbox" Torre {B}{R}{G}, "Each creature spell
--- you cast with mana value 4 or greater has blitz. The blitz cost is equal to
--- its mana cost." (Oracle text checked on Scryfall, 2026-10-15). The blitz cost
--- of a Hill Giant {3}{R} IS its printed cost, so the two candidates differ only
--- in the ability that offered them, and choosing one is still an announcement
--- with consequences.
+-- CR 601.2b / 702.152a on Henzie "Toolbox" Torre, whose granted blitz cost
+-- equals the spell's mana cost, so a Hill Giant's two candidates differ only in
+-- the ability that offered them.
 --
 -- ONE board, four Mountains and three library cards; the cases differ only in
--- which offered candidate the answerer takes. Henzie, settled by S.addPermanent,
--- attacks for 3 in every case, so a hasty creature is bob's SECOND 3.
+-- which candidate the answerer takes. Henzie attacks for 3 in every case, so a
+-- hasty creature is bob's SECOND 3.
 henzieSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 henzieSpec s registry =
   let giantCost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 3, theRed])) []
@@ -1560,16 +1460,9 @@ payingFor wanted p = case p of
     Maybe.fromMaybe (Cost.firstOffered candidates) (Foldable.find ((== Just (ManaCost.MkManaCost wanted)) . Cost.Type.mana . CandidateCost.cost) candidates)
   _ -> S.identityAnswer p
 
--- CR 702.133a's two static abilities, on Direct Current {1}{R}{R} Sorcery,
--- "Direct Current deals 2 damage to any target." plus jump-start.
---
--- Firebolt's twin by design: the same 2 damage from a graveyard, differing only
--- in how the cast is paid for. That is what these cases are about -- rule
--- 702.133a's cost is ADDITIONAL where rule 702.34a's is alternative, so the
--- printed {1}{R}{R} is still owed and a card leaves the hand on top of it.
---
--- The cast-and-discard cases are scenarios under data/scenarios/cast (the
--- cr-702-133a files); this keeps the one case a board cannot express.
+-- CR 702.133a's two static abilities, on Direct Current. The cast-and-discard
+-- cases are scenarios under data/scenarios/cast (the cr-702-133a files); this
+-- keeps the one case a board cannot express.
 jumpStartSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 jumpStartSpec s _registry = Spec.describe s "JumpStart" $ do
   -- Rule 702.133a's "if the resulting spell is an instant or sorcery spell",
@@ -1668,21 +1561,9 @@ epicSpec s registry =
           let upkept = dominionUpkeep (dominating S.carol) (dominionCast gs dominionId)
           Spec.assertEqWith s "alice took carol's card at the upkeep" (dominionHaul upkept) (1, 1)
 
--- CR 205.4e: "A player can't cast a legendary instant or sorcery spell unless
--- that player controls a legendary creature or a legendary planeswalker." The
--- OTHER half of what the legendary supertype means -- CR 205.4d's legend rule
--- (CR 704.5j) is Parun.Engine.Sba's, and this one is Parun.Engine.Cast's.
---
--- The proving card is Urza's Ruinous Blast, {4}{W} Legendary Sorcery, "Exile all
--- nonland permanents that aren't legendary." (Its parenthetical is reminder text
--- for this very rule and is not transcribed.) Its sweep is an
--- ObjectRef.EachMatching over And [Not (HasCardType Land), Not (HasSupertype
--- Legendary)] moved to exile -- the shape Evacuation already carries with a
--- different destination and a simpler filter, so nothing new was built for it.
---
--- The cases over a board (the legendary creature, planeswalker, artifact and
--- opponent's creature, and none at all) are scenarios, the cr-205-4e files under
--- data/scenarios/cast; this keeps the one scope case below.
+-- CR 205.4e, on Urza's Ruinous Blast. The cases over a board are scenarios, the
+-- cr-205-4e files under data/scenarios/cast; this keeps the one scope case
+-- below.
 legendarySpellSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 legendarySpellSpec s registry = Spec.describe s "LegendarySpell" $ do
   -- The scope of the restriction, from the other side: rule 205.4e is about
@@ -1696,24 +1577,15 @@ legendarySpellSpec s registry = Spec.describe s "LegendarySpell" $ do
     Spec.assertBool s (S.castable S.alice oid gs) "castable"
     Spec.assertBool s (Foldable.elem (A.Cast oid (S.printingName thalia) Facing.FaceUp) (Action.legalActions S.alice gs)) "and offered as a legal action"
 
--- CR 601.3: "A player can begin to cast a spell only if a rule or effect allows
--- that player to cast it and no rule or effect prohibits that player from casting
--- it." The PROHIBITION half, printed on a card about itself -- the direction
--- opposite to every CastingPermission, which grants a cast the rules would refuse.
+-- CR 601.3's PROHIBITION half, printed on a card about itself. Rally the Troops
+-- ({W} instant): "Cast this spell only during the declare attackers step and
+-- only if you've been attacked this step."
 --
--- Rally the Troops ({W} instant, Portal Three Kingdoms) is the proving card:
--- "Cast this spell only during the declare attackers step and only if you've been
--- attacked this step. / Untap all creatures you control." Its payload is
--- Aggravated Assault's untap clause, so nothing but the restriction is new.
---
--- This fixture is the declare attackers step BEFORE the declaration: alice has
--- one Piker able to attack, bob defends (CR 506.2) with one TAPPED Piker and
--- holds Rally plus a Plains. Each test declares the attack itself, or does not,
--- which is what makes the "you've been attacked" clause separable from the step.
---
--- alice holds a Rally and a Plains of her own: she is in the same step, with the
--- same mana, and the only thing she lacks is having been attacked -- so a check
--- that read the step alone would offer her the cast.
+-- The declare attackers step BEFORE the declaration: alice has one Piker able
+-- to attack, bob defends (CR 506.2) with one TAPPED Piker and holds Rally plus
+-- a Plains. Each test declares the attack itself, or does not, which separates
+-- the "you've been attacked" clause from the step. alice holds a Rally and a
+-- Plains too, lacking only having been attacked.
 rallyBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 rallyBoard piker plains rally =
   let (gs0, _, theirs) = S.combatBoardOf [piker] [piker]

@@ -19,17 +19,14 @@ data AffectedUnless = MkAffectedUnless
     -- | Nothing is the unconditional restriction, which is most of them, so the
     -- key is elided rather than written null.
     unless :: Maybe Condition.Condition,
-    -- | CR 116.2d: the name this face gives the ability stating the restriction,
-    -- so that face's own SpecialAction.IgnoreThisUntilEndOfTurn can say WHICH
-    -- effect a payment ignores -- "the effect from that ability", singular.
-    -- Parun.Types.PlayerStaticAbility.name on the player axis, with the same
-    -- meaning and joined to the grant by the same dataflow lint in
-    -- Parun.AbilitySlotLintSpec.
+    -- | CR 116.2d: the name this face gives the ability stating the
+    -- restriction, so that its own SpecialAction.IgnoreThisUntilEndOfTurn can
+    -- say WHICH effect a payment ignores; joined to the grant by the dataflow
+    -- lint in Parun.AbilitySlotLintSpec. Nothing for a face granting no such
+    -- permission.
     --
-    -- Nothing for the overwhelming majority, which grant no such permission and
-    -- so have nothing to be referred to by. Volrath's Curse's one sentence
-    -- declares BOTH halves of "can't attack or block" under one name, which is
-    -- what makes one payment cover both. A CR 613.1f
+    -- Volrath's Curse declares both halves of "can't attack or block" under one
+    -- name, so one payment covers both. A CR 613.1f
     -- Modification.LoseNamedAbility reads it too (Synthetic Grounded Sentry).
     name :: Maybe AbilityName.AbilityName,
     -- | CR 508.1c with CR 109.5: the number the affected set's EnclosingAmount

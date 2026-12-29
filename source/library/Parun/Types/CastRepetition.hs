@@ -6,23 +6,11 @@ import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.UpToCasts as UpToCasts
 
--- | How many of the cards a CR 608.2g offer names may be cast under it: the one
--- Shell of the Last Kappa's "cast a spell from among cards exiled with Shell of
--- the Last Kappa" allows, or the "any number" Fevered Suspicion's "you may cast
--- any number of spells from among those nonland cards without paying their mana
--- costs" allows. An offer of "the exiled card" over a linked pile is
--- @AnyNumber@ too, the permission reaching each card of it (CR 607.3).
---
--- @Once@ is a CHOICE among the named cards and a single cast (CR 601.3);
--- @AnyNumber@ repeats that choice over the cards still on offer until the caster
--- declines, which is what Parun.Engine.Resolve.Effect.offerCast does with it.
---
--- NOT Parun.Types.CastObligation, which is the other axis: whether the one cast
--- this type admits is a "may" or an "if able". A card prints both -- "you MAY
--- cast ANY NUMBER" -- and neither answers the other's question.
---
--- Not a Bool, for Parun.Types.CastObligation's reason: @AnyNumber@ names the
--- printed words where @True@ would say nothing.
+-- | How many of the cards a CR 608.2g offer names may be cast under it. @Once@
+-- is a choice among the named cards and a single cast (CR 601.3); @AnyNumber@
+-- repeats that choice over the cards still on offer until the caster declines,
+-- and is an offer of "the exiled card" over a linked pile too (CR 607.3).
+-- Whether the cast is a "may" or an "if able" is Parun.Types.CastObligation's.
 data CastRepetition
   = Once
   | AnyNumber

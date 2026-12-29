@@ -9,14 +9,12 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
--- | CR 400.7: a card leaving a zone other than the battlefield -- which card,
--- from and to where, whose pile, on whose turns, and per card or per batch
--- (CR 603.2c). Kishla Skimmer's "whenever a card leaves your graveyard during
--- your turn", Spirit Mascot's "one or more cards", Oglor, Devoted Assistant's
--- grant's "when this card leaves your graveyard".
+-- | CR 400.7: a card leaving a zone other than the battlefield: which card,
+-- from and to where, whose pile, on whose turns, and per card or per batch (CR
+-- 603.2c). Kishla Skimmer's "whenever a card leaves your graveyard during your
+-- turn".
 --
--- A Matching card's Filter reads the card that LEFT (CR 608.2h); the turn is no
--- characteristic of any object and comes from the game state.
+-- A Matching card's Filter reads the card that LEFT (CR 608.2h).
 data LeavesZoneTrigger = MkLeavesZoneTrigger
   { card :: ActingPermanent.ActingPermanent,
     -- | The zone the card left (CR 400.7).

@@ -7,40 +7,23 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's Destroy arm.
+-- | The payload of Parun.Types.Effect's Destroy arm, with three independent
+-- back-references for a later effect of the same resolution, each absent where
+-- the destruction is not looked back at in that way.
 --
--- Three independent back-references, because "destroyed this way" and "put into
--- a graveyard this way" are read three ways and the three answers are different
--- kinds.
+-- `slot` holds the count of what CR 701.8 actually destroyed, read as
+-- Quantity.InSlot (Builder's Bane).
 --
--- `slot` is where the count of what CR 701.8 actually destroyed is written, for
--- a later effect of the same resolution to read as Quantity.InSlot -- Builder's
--- Bane's "the number of artifacts they controlled that were put into a graveyard
--- this way".
+-- `buried` holds the CR 400.7 incarnations the destruction minted in a
+-- graveyard, never the permanents destroyed (Come Back Wrong).
 --
--- `buried` is where what the destruction put into a graveyard is written, for a
--- later effect to NAME -- Come Back Wrong's "if a creature card is put into a
--- graveyard this way, return it to the battlefield". Those are the CR 400.7
--- incarnations minted in the graveyard, never the permanents destroyed:
--- the permanent is gone by the time the naming clause runs, and CR 400.7 gives
--- the card in the graveyard a fresh id.
---
--- `permanents` is where the PERMANENTS CR 701.8 destroyed are written, under the
--- ids they held while they were on the battlefield, for a later effect to walk
--- one at a time -- Rampage of the Clans' "for each permanent destroyed this way,
--- ITS CONTROLLER creates a 3/3 green Centaur creature token". Neither of the
--- other two answers that question: a count has no controller to read, and the CR
--- 400.7 incarnation `buried` names is a card in a graveyard, which CR 108.4
--- gives no controller and CR 108.4a then answers with its OWNER -- a different
--- player whenever the permanent was stolen. What a reader of this slot gets is
--- CR 608.2h's last known information, which is what the rule asks for: the
--- permanent is gone by the time the rider runs. Its Died reading keeps only the
--- permanents a graveyard received, each once (Reign of Terror's "each creature
--- that died this way", Volcanic Eruption's "the number of Mountains put into a
--- graveyard this way"; CR 713.8e).
---
--- Any of the three is absent for a destruction that is not looked back at in
--- that way.
+-- `permanents` holds the permanents destroyed, under the ids they held on the
+-- battlefield (Rampage of the Clans' "for each permanent destroyed this way,
+-- its controller ..."), read off CR 608.2h's last known information. `buried`
+-- cannot answer that: CR 108.4a gives a card in a graveyard its owner, a
+-- different player whenever the permanent was stolen. Its Died reading keeps
+-- only the permanents a graveyard received, each once (Reign of Terror; CR
+-- 713.8e).
 data Destroy = MkDestroy
   { ref :: ObjectRef.ObjectRef,
     regenerability :: Regenerability.Regenerability,

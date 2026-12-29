@@ -2,20 +2,13 @@
 
 module Parun.Types.TriggerFrequency where
 
--- | How often a trigger condition may match within one turn.
+-- | How often a trigger condition may match within one turn. Card text
+-- narrowing the trigger EVENT, with no comprehensive rule behind it: CR 603.2h
+-- qualifies an INSTRUCTION. Parun.Types.TriggerLimit is NOT a synonym: it
+-- limits how often the ABILITY triggers.
 --
--- There is NO comprehensive rule for "for the first time each turn". The nearest,
--- CR 603.2h, qualifies an INSTRUCTION rather than the trigger EVENT. Aurelia, the
--- Warleader's phrase is plain card text narrowing a CR 508.3a trigger event, and
--- this type says so rather than manufacturing a citation.
---
--- Parun.Types.TriggerLimit is the other half of that pair and NOT a synonym: it
--- rides the ABILITY and states "this ability triggers only once", each turn or
--- each game, where this narrows one condition's EVENT.
---
--- Load-bearing on Aurelia: she adds a combat phase when she attacks (CR 500.8),
--- so without the narrowing she attacks again in the phase she added, adds another,
--- and the turn never ends.
+-- Load-bearing on Aurelia, the Warleader: she adds a combat phase when she
+-- attacks (CR 500.8), so without the narrowing the turn never ends.
 data TriggerFrequency
   = -- | CR 603.2c: every occurrence of the trigger event counts.
     EveryTime

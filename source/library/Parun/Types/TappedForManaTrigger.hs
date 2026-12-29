@@ -7,15 +7,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TappedPermanent as TappedPermanent
 
 -- | CR 106.12a: which permanent being tapped for mana fires the ability, by
--- whose tap, and for which mana -- Wild Growth's "whenever enchanted land is
--- tapped for mana", Autumn Willow, Harmony's "whenever you tap a land creature
--- for mana".
---
--- A record for Parun.Types.PlayerActsOn's reason: the printed form pairs a
--- subject with its narrowings, and no field has a default -- Mirari's Wake's
--- "whenever you tap a land for mana" spells the subject out as a Land filter
--- rather than leaving it absent, and its silence about the mana out as
--- ManaSpecification.AnyMana.
+-- whose tap, and for which mana. No field has a default: Mirari's Wake's
+-- "whenever you tap a land for mana" spells its subject out as a Land filter,
+-- and its silence about the mana out as ManaSpecification.AnyMana.
 data TappedForManaTrigger = MkTappedForManaTrigger
   { permanent :: TappedPermanent.TappedPermanent,
     -- | The tapping player, the mana ability's controller (CR 113.8), read

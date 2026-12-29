@@ -41,28 +41,14 @@ import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
 
--- | The open-half continuous-effect vocabulary: continuous-effect
--- specifications, classified by layer, distinct from Effect. Within the RULES
--- CORE, Parun.Engine.Projection is the sole module that may case on a
--- constructor -- the same standing Parun.Engine.Resolve has over Effect.
--- Parun.CardSpec's lints also case on it, legitimately: a test-suite lint that
--- walks the card pool is not rules core. GainKeyword and LoseKeyword carry a
--- Keyword, LoseKeywordFamily a KeywordFamily, CantHaveKeyword a designator of
--- either and GainKeywordAtManaCost a CostKeyword, closed-half CITATIONS, so
--- casing on them is not an invariant violation; and GainAbility carries a whole open-half ability that nothing cases on beyond CR
--- 113.3's ability KIND -- the projection appends it to one of two lists, and
--- every reader downstream treats it as any other ability. The P/T arms carry
--- records of signed Quantity. The layer-4 arms below reach card types, subtypes
--- and supertypes, which CR 205.4b keeps independent of one another.
+-- | Continuous-effect specifications, classified by layer, distinct from
+-- Effect. Within the RULES CORE, Parun.Engine.Projection is the sole module
+-- that may case on a constructor. GainAbility carries a whole open-half
+-- ability, and nothing cases on that beyond CR 113.3's ability KIND.
 --
--- Parametric in `ability` for GainAbility's sake alone, and parametric rather
--- than concrete because this module cannot NAME an ability: an ActivatedAbility
--- carries Effects and Parun.Types.Effect carries a Parun.Types.ModifyTarget, which
--- carries one of these. Parun.Types.StaticAbility and Parun.Types.ContinuousEffect
--- instantiate the variable at `GrantedAbility card`, and so does the
--- Parun.Types.ModifyTarget an Effect carries, which is threaded the whole way
--- down: a modification a RESOLUTION creates reaches exactly the positions a
--- printed grant does. Parun.Types.GrantedAbility ties the knot.
+-- Parametric in `ability` for GainAbility's sake: naming an ability here would
+-- be a module cycle, an ActivatedAbility carrying Effects and
+-- Parun.Types.Effect carrying these. Parun.Types.GrantedAbility ties the knot.
 data Modification ability
   = GainKeyword Keyword.Keyword -- layer 6 (Serpent's Gift)
   | -- | layer 6, CR 613.1f / CR 202.1a: this object gains the keyword, priced at
@@ -167,17 +153,6 @@ data Modification ability
   | -- | layer 6, CR 613.1f / 702.14a: this object loses every keyword of one
     -- FAMILY, Hammerheim's "target creature loses all landwalk abilities".
     --
-    -- Beside LoseKeyword above rather than in place of it. CR 702.14a's "landwalk
-    -- is a generic term" is the clause this arm writes and the written removals
-    -- cannot: naming forestwalk leaves swampwalk standing, and a card that names
-    -- the family has no list of instances to enumerate.
-    -- Parun.Engine.Projection.applyModification deletes every projected keyword
-    -- whose Parun.Engine.Keyword.familyOf matches, which is why the payload is a
-    -- KeywordFamily and not a representative Keyword.
-    --
-    -- A closed-half CITATION exactly as LoseKeyword's Keyword is: KeywordFamily
-    -- names rule 702's abilities with their payloads dropped.
-    --
     -- Unprinted: a removal scoped to every keyword an object has at once, which
     -- names no family. Modular Monstrosity's "loses all keyword abilities" is
     -- the one printing, an Unstable card out of scope.
@@ -193,19 +168,13 @@ data Modification ability
     -- Urborg -> Swamp). CR 305.7's ability strip is the Replace mode's alone.
     LandSubtype ChangeMode.ChangeMode Subtype.Subtype
   | -- | layer 4, CR 613.1d / 205.1a / 205.1b: LandSubtype, CreatureSubtype or
-    -- (a planeswalker type) Subtype, as the family says, with the
-    -- subtype chosen for THIS effect's SOURCE (ObjectChoices.subtype), the
-    -- ordinal saying which of its choices, as it entered or by
-    -- Effect.ChooseQuality.
-    -- Convincing Mirage's "enchanted land is the chosen type"; Mystic Compass's,
-    -- which a resolution bakes; Adaptive Automaton's "is the chosen type in
-    -- addition to its other types".
+    -- (a planeswalker type) Subtype, as the family says, with the subtype
+    -- chosen for THIS effect's SOURCE (ObjectChoices.subtype), the ordinal
+    -- saying which of its choices (Convincing Mirage, Adaptive Automaton).
     --
-    -- A constructor rather than a value LandSubtype could carry, for ChosenColor's
-    -- reason: a static ability's modification is card data and cannot name a type
-    -- a player will choose. The family is written rather than read off the
-    -- choice so that Parun.Engine.Projection.setsLandSubtype, CR 305.7's strip,
-    -- classifies by constructor as it does LandSubtype's.
+    -- The family is written rather than read off the choice so that
+    -- Parun.Engine.Projection.setsLandSubtype, CR 305.7's strip, classifies by
+    -- constructor as it does LandSubtype's.
     ChosenSubtype ChoiceOrdinal.ChoiceOrdinal ChangeMode.ChangeMode SubtypeFamily.SubtypeFamily
   | -- | layer 4, CR 205.1a / 205.1b: this object's creature types become this
     -- one, or it gains it in addition to them, as the mode says (Turn to Frog ->
@@ -223,54 +192,39 @@ data Modification ability
     -- corresponds to the card type (CR 205.3d): "loses all creature types"
     -- (Nameless Inversion), "lose all land types" (Alpine Moon).
     --
-    -- A CARD TYPE and not a list, for AddEverySubtype's reason: the
-    -- family's list grows with the CR and no card enumerates it.
-    --
-    -- A REMOVAL rather than a CreatureSubtype Replace over an empty set, which is
-    -- LoseAllAbilities' shape: CR 205.1a's last sentence -- "removing an
-    -- object's subtype doesn't affect its card types at all" -- is a statement
-    -- about removal, and it is what keeps a stripped artifact creature an
-    -- artifact. data/scenarios/projection's "CR 205.1a Nameless Inversion strips the
-    -- Wall type, and the Wall blocks what no Wall may block" proves that.
+    -- A removal leaves the card types alone, which data/scenarios/projection's
+    -- "CR 205.1a Nameless Inversion strips the Wall type, and the Wall blocks
+    -- what no Wall may block" proves.
     LoseEverySubtype CardType.CardType
   | -- | layer 4, CR 613.1d / 205.1a set: this object's creature types become
     -- those of the card its source exiled LAST among those the filter matches
     -- (CR 607.2a, 613.7d) -- Duplicant. No such card leaves them alone.
     SetCreatureSubtypesOfLastCardExiledWith (Filter.Filter Keyword.Keyword)
   | -- | layer 4, CR 613.1d / 205.1a / 205.1b: LandSubtype and CreatureSubtype
-    -- over the subtype families those two cannot reach, the mode replacing the
-    -- subtypes of this one's own set or keeping them: CR 205.3g's artifact types
-    -- (Ygra, Eater of All's "other creatures are Food artifacts in addition to
-    -- their other types"), CR 205.3h's enchantment types (a permanent that
-    -- becomes an Aura) and CR 205.3j's planeswalker types (ChosenSubtype's).
-    -- CR 205.3d still refuses a type that corresponds to no card type the
-    -- object has, so a card granting one authors the card type first.
+    -- over the other subtype families, artifact (Ygra, Eater of All),
+    -- enchantment and planeswalker types (CR 205.3g, 205.3h, 205.3j). CR 205.3d
+    -- still refuses a type that corresponds to no card type the object has, so
+    -- a card granting one authors the card type first.
     --
-    -- Left unrewritten by Parun.Engine.Projection.Rewrite.rewriteModification: no
-    -- printed text changer reaches these families (Scryfall o:"replacing all
-    -- instances of one", 2026-08-22). Parun.EffectLintSpec holds that no Subtype
-    -- or RemoveSubtype carries a land or creature type, which have their own
-    -- arms.
+    -- Left unrewritten by Parun.Engine.Projection.Rewrite.rewriteModification:
+    -- no printed text changer reaches these families (Scryfall o:"replacing all
+    -- instances of one", 2026-08-22). Parun.EffectLintSpec holds that no
+    -- Subtype or RemoveSubtype carries a land or creature type.
     Subtype ChangeMode.ChangeMode Subtype.Subtype
   | -- | layer 4, CR 613.1d / 205.1a: this object loses this subtype, Subtype's
     -- families only (Haunted Plate Mail's "no longer an Equipment").
     RemoveSubtype Subtype.Subtype
   | -- | layer 4, CR 613.1d / 205.1a / 205.1b: this object's card types become
-    -- this one, or it gains it in addition to them, as the mode says (Song of the
-    -- Dryads -> Land, Opalescence -> Creature).
+    -- this one, or it gains it in addition to them, as the mode says (Song of
+    -- the Dryads -> Land, Opalescence -> Creature). A card that adds two
+    -- authors InAddition twice.
     --
     -- The Replace mode alone carries CR 205.1a's consequences: instant and
-    -- sorcery survive it, and a subtype whose family correlates only with a card
-    -- type just removed goes with it (Parun.Engine.Subtype's
+    -- sorcery survive it, and a subtype whose family correlates only with a
+    -- card type just removed goes with it (Parun.Engine.Subtype's
     -- correlatedCardTypes), which is why
-    -- Parun.Engine.Projection.modificationWrites gives that mode Subtypes as well
-    -- as Types.
-    --
-    -- Carries one CardType. A card that adds two ("becomes an artifact
-    -- creature") is CR 205.1b's retaining phrase, so InAddition twice over --
-    -- rule 702.122a's crew is written that way in Parun.Engine.Keyword. Gliding
-    -- Licid stops being a Creature by becoming an Enchantment, which is the
-    -- Replace mode and not the removal below.
+    -- Parun.Engine.Projection.modificationWrites gives that mode Subtypes as
+    -- well as Types.
     CardType ChangeMode.ChangeMode CardType.CardType
   | -- | layer 4, CR 613.1d / 205.1a removal: this card type is taken away and
     -- no other put in its place (CR 702.151b's reconfigure).
@@ -282,14 +236,8 @@ data Modification ability
     -- CardType's Replace mode alike.
     LoseCardType CardType.CardType
   | -- | layer 4, CR 613.1d / 205.4b: this object gains a supertype (Leyline of
-    -- Singularity's "All nonland permanents are legendary"). An ADD and never a
-    -- set, because CR 205.4b says so outright -- "when an object gains or loses a
-    -- supertype, it retains any other supertypes it had" -- so no supertype arm
-    -- has the ChangeMode the subtypes need.
-    --
-    -- Carries one Supertype rather than a set, the narrowing LandSubtype and
-    -- CreatureSubtype already take: no printing grants two at once, and a card
-    -- that did would author two modifications.
+    -- Singularity). No ChangeMode, CR 205.4b retaining any other supertypes it
+    -- had.
     AddSupertype Supertype.Supertype
   | -- | layer 4, CR 613.1d / 205.4b: this object loses a supertype (Arcum's
     -- Weathervane's "Target snow land is no longer snow"). The removal beside the
@@ -324,27 +272,18 @@ data Modification ability
     -- names. Engine-minted (Parun.Engine.Projection.stickerGathered); no card
     -- authors it.
     InsertNameWords NameInsertion.NameInsertion
-  | -- | layer 2, CR 613.1b: set this object's controller. The PlayerId is BAKED at
-    -- effect creation (CR 608.2h) by Resolve.applyEffect, never chosen: the
-    -- effect's source's controller for GainControl, the OTHER permanent's
-    -- controller for CR 701.12b's ExchangeControl. Applied only by
+  | -- | layer 2, CR 613.1b: set this object's controller. The PlayerId is BAKED
+    -- at effect creation (CR 608.2h) by Resolve.applyEffect. Applied only by
     -- Projection.controllerOf.
     --
-    -- Meant to be runtime-only, and nothing ENFORCES that in the type: the
-    -- codec round-trips the PlayerId, so card JSON could author one into an
-    -- Effect.ModifyTarget. Baking a PlayerId into static card text is
-    -- meaningless, so Parun.CardSpec lints the pool against it (#199).
+    -- Runtime-only, but the type does not enforce that: card JSON could author
+    -- one into an Effect.ModifyTarget, so Parun.CardSpec lints the pool against
+    -- it (#199).
     SetController PlayerId.PlayerId
   | -- | layer 2, CR 613.1b: this object's controller becomes the controller of
-    -- THIS effect's SOURCE (Control Magic). Payload-free because the player is
-    -- DERIVED at projection time, the contrast with SetController above, whose
-    -- PlayerId CR 608.2h fixes at resolution. A static ability's modification is
-    -- CARD DATA and cannot name a PlayerId, so this is the only shape in which a
-    -- printed card can grant control.
-    --
-    -- CR 303.4e: an Aura's controller and the enchanted object's controller are
-    -- separate. Deriving from the SOURCE's controller is what keeps them so --
-    -- gaining control of the creature does not gain control of the Aura, and
+    -- THIS effect's SOURCE (Control Magic), DERIVED at projection time where
+    -- SetController's PlayerId is baked in. Gaining control of the enchanted
+    -- creature therefore does not gain control of the Aura (CR 303.4e), and
     -- gaining control of the Aura DOES move the creature.
     --
     -- CR 726.5: naming a designation, the controller becomes whoever has it
@@ -356,13 +295,7 @@ data Modification ability
     Colors ColorScope.ColorScope ChangeMode.ChangeMode (Set.Set Color.Color)
   | -- | layer 5, CR 613.1e / 105.3: this object becomes the colour chosen for
     -- THIS effect's SOURCE (ObjectChoices.colors), replacing its colours or in
-    -- addition to them as the mode says. Shifting Sky's and Painter's Servant's
-    -- "the chosen color"; Distorting Lens's, which a resolution bakes.
-    --
-    -- The colour is DERIVED at projection time from the source rather than
-    -- baked into card data: a static ability's modification cannot name a
-    -- colour a player will choose, which is why this is a constructor beside
-    -- Colors rather than a value it could carry.
+    -- addition to them as the mode says (Shifting Sky, Painter's Servant).
     ChosenColor ChangeMode.ChangeMode
   | -- | layer 7d, CR 613.4d: switch this object's power and toughness. It acts
     -- on whatever 7a, 7b and 7c already produced, not on the printed box.

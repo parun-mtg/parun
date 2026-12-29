@@ -76,34 +76,23 @@ counter settle source controller oid = do
   Monad.void (counterOne settle gs (pure (Zone.Graveyard, LibraryPosition.defaultValue)) source source controller oid)
 
 -- counter over a whole batch, answering with the objects it ACTUALLY countered
--- (CR 701.6a) -- which is emphatically not the batch it was handed: an id naming
--- no object, any can't-be-countered gate, a replaced countering (Guile), and
--- a move the CR 616.1 loop cancelled each leave their victim out of the
--- answer.
+-- (CR 701.6a), not the batch it was handed: an id naming no object, any
+-- can't-be-countered gate, a replaced countering (Guile), and a move the CR
+-- 616.1 loop cancelled each leave their victim out.
 --
 -- Each VICTIM as the caller named it, beside the incarnations its move minted
--- (CR 400.7). Swift Silence's "draw a card for each spell countered this way"
--- and Glen Elendra's Answer's "for each spell and ability countered this way"
--- want how many, which Parun.Engine.Resolve binds as an amount, and Green
--- Slime's "if a permanent's ability is countered this way" wants WHICH, walked
--- to its CR 113.7 source under the id the caller named. Delay's "exile it with
--- three time counters on it" wants the incarnation. An ability leaves no new
--- object at all (CR 701.6a), so it has none.
+-- (CR 400.7). An ability leaves no new object (CR 701.6a), so it has none.
 --
 -- `destinationOf` is where each countered SPELL goes: CR 701.6a's graveyard, or
--- the zone a Parun.Types.CounterDestination names instead -- Delay's exile,
--- Remand's hand, Memory Lapse's library top, Desertion's battlefield, which the
--- card enters under `controller` (CR 110.2a's "under your control"). A Game
--- action, run only once the gates have passed, so a destination whose end a
--- player chooses (Hinder) asks only about a spell that is countered.
+-- a Parun.Types.CounterDestination's zone, the battlefield one entering under
+-- `controller` (CR 110.2a). A Game action, run only once the gates have passed,
+-- so a destination whose end a player chooses (Hinder) asks only about a spell
+-- that is countered.
 --
 -- The batch is ONE event (CR 608.2f): a "one or more cards" trigger fires once
 -- for it (CR 603.2c), and each owner arranges the cards it puts into their
 -- graveyard (CR 404.3). The swift-silence-* scenarios named for those rules
 -- prove both.
---
--- A second door rather than a return type on `counter`, the destroyReturning
--- posture: only the Counter opcode's bound slots use the answer.
 counterReturning :: Settle.Settle -> (ObjectId.ObjectId -> Game.Type.Game (Zone.Zone, LibraryPosition.LibraryPosition)) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
 counterReturning settle destinationOf counterer source controller victims = Record.simultaneously $ do
   before <- State.get
@@ -112,9 +101,8 @@ counterReturning settle destinationOf counterer source controller victims = Reco
 -- The shared body of both doors: counter ONE object, answering Nothing when it
 -- was not countered and the incarnations its move minted when it was.
 --
--- A spell whose entry CR 101.2 refuses is still countered: the funnel's CR
--- 608.3e-shaped arm puts it into its owner's graveyard and answers that
--- incarnation, which is CR 701.6a's own ending.
+-- A spell whose entry CR 101.2 refuses is still countered: the funnel puts it
+-- into its owner's graveyard and answers that incarnation.
 --
 -- `counterer` is the countering spell or ability OBJECT on the stack, where
 -- `source` is CR 113.7's source for an ability: Autumn's Veil's "by blue or
@@ -139,23 +127,18 @@ counterOne settle before destination counterer source controller oid = do
     -- CR 613.11's gate first, ahead of the branch split, because it is the one
     -- that reaches both of CR 701.6a's subjects.
     Just _ | Caused.protectedFromCountering counterer oid gs -> pure Nothing
-    -- CR 106.6 through CR 101.2, and ahead of the branch split for CR 613.11's
-    -- reason: rule 106.6 says an additional effect "affects the spell or
-    -- ability that mana is spent on", so both of CR 701.6a's subjects are in
-    -- reach. Both records exist: Parun.Engine.Cost.recordPayment writes a cast's
-    -- units onto the spell and an activation's onto the CR 602.2a ability object.
-    --
-    -- The typed question again, so this module never sees a ManaRiderEffect
-    -- constructor; Parun.Engine.ManaRider is where the casing lives.
+    -- CR 106.6 through CR 101.2, and ahead of the branch split because rule
+    -- 106.6's additional effect "affects the spell or ability that mana is
+    -- spent on", so both of CR 701.6a's subjects are in reach.
+    -- Parun.Engine.ManaRider does the casing, so this module never sees a
+    -- ManaRiderEffect constructor.
     Just _ | ManaRider.uncounterable oid gs -> pure Nothing
-    -- CR 701.6a, reached before the CR 113.6g gate because that gate asks about a
-    -- spell's own card and an ability has none -- the projection answers
-    -- Counterable for one, so asking first would fall through to the graveyard
-    -- move by accident.
+    -- CR 701.6a, ahead of the CR 113.6g gate because that gate asks about a
+    -- spell's own card: the projection answers Counterable for an ability,
+    -- which would fall through to the graveyard move.
     --
-    -- CR 608.2h's record is filed as it ceases, as the zone-change funnel files a
-    -- countered spell's: Ertai Resurrected's "its controller draws a card" asks
-    -- who controlled the ability once it has gone. The
+    -- CR 608.2h's record is filed as it ceases, for a clause that asks who
+    -- controlled the ability once it has gone. The
     -- ertai-resurrected-counters-an-activated-ability-and-its-controller-draws
     -- scenario proves it.
     Just _ | Game.isAbility oid gs -> do
@@ -166,15 +149,13 @@ counterOne settle before destination counterer source controller oid = do
       pure (Just Seq.empty)
     -- CR 113.6g, its condition judged with the spell's controller as "you" on
     -- `before`, the board as the batch began (CR 608.2f, 608.2h), not after
-    -- earlier victims moved (Exquisite Firecraft's ruling). The scenarios
-    -- exquisite-firecraft-* prove it; data/scenarios/banefire proves the
-    -- condition reads the spell's announced X (CR 107.3a). Read off the
-    -- projection, so a copy effect's values (CR 707.2) and a layer-6 wipe (CR
-    -- 613.1f) both reach it; data/scenarios/transcantation proves the first.
-    -- Framed by the spell's own bindings, so its costs' slots answer
-    -- Quantity.WasBound, and by the board it became cast on (CR 601.2i) through
-    -- sourceContext: Dragonlord's Prerogative's "if you revealed a Dragon card or
-    -- controlled a Dragon as you cast this spell", which its scenarios prove.
+    -- earlier victims moved (Exquisite Firecraft's ruling; the scenarios
+    -- exquisite-firecraft-* prove it). Read off the projection, so a copy
+    -- effect's values (CR 707.2, data/scenarios/transcantation) and a layer-6
+    -- wipe (CR 613.1f) both reach it. Framed by the spell's own bindings, so
+    -- its announced X (CR 107.3a, data/scenarios/banefire) and its costs' slots
+    -- answer, and by the board it became cast on (CR 601.2i) through
+    -- sourceContext, which Dragonlord's Prerogative's scenarios prove.
     Just spell -> case PC.counterability (Projection.project oid gs) of
       Counterability.CantBeCountered condition
         | Foldable.all (Condition.holds (Projection.fullView before) (Projection.framedByBindings before (Object.bindings spell) (Projection.sourceContext before (Projection.controllerOf oid before) oid)) before oid) condition -> pure Nothing

@@ -9,22 +9,15 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetSlot as TargetSlot
 
--- | CR 700.2: one mode of a modal spell or ability -- its own clauses and its own
--- target namespace. `clauses` is a Seq (ordered; CR 608.2c resolves in written
--- order; duplicates allowed), and CR 608.2e is what makes the clause the unit
--- inside a mode: "multiple steps or actions, denoted by separate sentences or
--- clauses". `targetSlots` is per-mode: CR 601.2c/700.2c fill only
--- the CHOSEN mode's slots. Parametric in `card` like Effect (a concrete Effect Card
--- would cycle with Card, which embeds the payload; Card ties the knot at Mode Card).
--- A non-modal payload is a single Mode.
+-- | CR 700.2: one mode of a modal spell or ability; a non-modal payload is a
+-- single Mode. `clauses` is a Seq: CR 608.2c resolves in written order, and
+-- duplicates are allowed. `targetSlots` is per-mode: CR 601.2c/700.2c fill
+-- only the CHOSEN mode's slots. Parametric in `card` like Effect (a concrete
+-- Effect Card would cycle with Card).
 --
--- The MODE is the unit fixed as the spell is CAST and the CLAUSE the unit
--- decided as the effect is APPLIED, which is the split this type and
--- Parun.Types.Clause exist to keep: CR 601.2b/700.2b choose the modes and CR
--- 601.2c the targets, never revisited, while CR 608.2d announces the rest "while
--- applying the effect". Both resolution-time riders -- CR 603.5's printed "may"
--- and CR 118.12a's "unless [a player] pays" -- therefore live on the clause.
--- They rode the mode until a card needed a "may" narrower than one (#335).
+-- The MODE is the unit fixed as the spell is CAST (CR 601.2b, 601.2c) and the
+-- CLAUSE the unit decided as the effect is APPLIED (CR 608.2d), so CR 603.5's
+-- printed "may" and CR 118.12a's "unless [a player] pays" live on the clause.
 data Mode card ability = MkMode
   { clauses :: Seq.Seq (Clause.Clause card ability),
     targetSlots :: Map.Map SlotName.SlotName TargetSlot.TargetSlot

@@ -124,18 +124,11 @@ recordAlwaysMulligan p = case p of
     pure MulliganDecision.Mulligan
   _ -> pure (S.identityAnswer p)
 
--- Alice's library in an explicit, non-uniform order of 20 pairwise-DISTINCT
--- printings, so an individual library card can be told apart by its printed
--- Card identity even after a CR 400.7 zone-change reincarnation:
--- Event.changeZone (Parun.Engine.Event.Core) mints every moved card a FRESH ObjectId --
--- mkObj there only resets zone/tapped/damage/sickness/bindings/counters/
--- timestamp -- so a card's pre-move id is never equal to its post-move id,
--- which is why an order test can't compare ObjectIds across the move. Source
--- (hence the printed Card, read back via Game.cardOf) is the one field mkObj
--- carries forward unchanged, so it survives the reincarnation and is what
--- this test tracks instead. Bob's library is uniform Mountains; only alice
--- mulligans in the accompanying test, so bob's composition never enters the
--- assertion.
+-- Alice's library in an explicit order of 20 pairwise-DISTINCT printings, so a
+-- card can be told apart by its printed Card (Game.cardOf) even after a zone
+-- change, which mints a FRESH ObjectId (CR 400.7): an order test can't compare
+-- ObjectIds across the move. Bob's library is uniform Mountains; only alice
+-- mulligans.
 distinctPrintings :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m [Printing.Printing]
 distinctPrintings s registry =
   traverse
@@ -392,12 +385,10 @@ trustedAnswerSpec s registry =
   Spec.describe s "TrustedAnswers" $ do
     -- CR 103.5: after mulliganing twice, alice bottoms exactly two cards and
     -- keeps five. An interpreter naming the same card twice must not bottom it
-    -- twice -- the second move is a no-op on an id that has already left, so the
-    -- hand would silently end up one card too big.
+    -- twice, which would silently leave the hand one card too big.
     --
     -- TWO mulligans, not one: with n = 1 the duplicate is truncated away by
-    -- `take n` before the dedupe is ever consulted, and the test would pass
-    -- against the bug it exists to catch.
+    -- `take n` before the dedupe is ever consulted.
     Spec.it s "#222 a bottoming answer that repeats a card still bottoms two" $ do
       mountain <- S.printingOf s registry "Mountain"
       let after = run bottomDuplicatingFirst (libraryGame mountain 20)
@@ -574,12 +565,11 @@ spec s registry =
     Spec.it s "CR 103.5: the chosen bottom ORDER is honored, not just the set" $ do
       -- alice's deck (top to bottom) is 20 distinct printings, index 0 drawn
       -- first. Opening hand takes indices 0..6; round 1 (taken 0->1) returns
-      -- them to the bottom, redraws indices 7..13, and bottoms (reversed)
-      -- index 7 alone -- a singleton, no order to prove yet. Round 2 (taken
-      -- 1->2) returns the surviving hand (8..13) to the bottom, redraws
-      -- indices 14..19,0, and bottoms count=2 reversed: [15,14] -- humility
-      -- then giantGrowth, a genuinely non-identity order. Round 3 (taken=2)
-      -- keeps, ending the process.
+      -- them to the bottom, redraws indices 7..13, and bottoms (reversed) index
+      -- 7 alone. Round 2 (taken 1->2) returns the surviving hand (8..13) to the
+      -- bottom, redraws indices 14..19,0, and bottoms count=2 reversed:
+      -- [15,14], humility then giantGrowth, a genuinely non-identity order.
+      -- Round 3 (taken=2) keeps, ending the process.
       mountain <- S.printingOf s registry "Mountain"
       printings <- distinctPrintings s registry
       humility <- S.printingOf s registry "Humility"

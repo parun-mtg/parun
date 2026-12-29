@@ -33,15 +33,10 @@ data BlockPermission = MkBlockPermission
     -- Parun.Engine.CombatRestriction.Bounds spells a Nothing `most`; it absorbs
     -- any other permission's.
     additional :: Maybe Quantity.Quantity,
-    -- | An "as long as" clause (CR 611.3a) -- Entourage of Trest's "as long as
-    -- you're the monarch". Nothing is the ungated permission (Foriysian
-    -- Brigade).
-    --
-    -- The OPPOSITE polarity to Parun.Types.CombatRestriction's gate, which is an
-    -- "unless": there a gate that HOLDS lifts the restriction, here one that
-    -- holds is what grants the permission. Same type, same CR 611.3a re-reading
-    -- on every look, and the "you" inside it is CR 109.5's -- the controller of
-    -- the permanent printing the sentence.
+    -- | An "as long as" clause (CR 611.3a), Nothing being the ungated
+    -- permission. One that holds grants the permission, the opposite polarity
+    -- to Parun.Types.CombatRestriction's "unless". Its "you" is CR 109.5's, the
+    -- controller of the permanent printing the sentence.
     while :: Maybe Condition.Condition
   }
   deriving (Eq, Ord, Show)

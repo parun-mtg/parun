@@ -90,14 +90,11 @@ rules table settings format cardPool =
       restricted card = Foldable.any (\standingOf -> standingOf card == Just (Just Legality.Restricted)) standing
       -- CR 903.5a / 903.12d: exactly so many cards, commanders included. CR
       -- 903.5b: one of each name but a basic land, unless a card's own
-      -- deckLimit says otherwise (CR 101.1). The format, and not the game's
-      -- settings, says which of CR 903.3 and CR 903.12c judges the commander,
-      -- and whether CR 903.13f(3) gives a card partner.
+      -- deckLimit says otherwise (CR 101.1).
       --
-      -- CR 903.13f: a Commander Draft deck is Commander's with no maximum and
-      -- no copy limit but a card's own or its card pool's (CR 903.13f(2)), and
-      -- is limited play (CR 903.13a), so CR 315.1's and CR 123.2a's
-      -- constructed rules stay out.
+      -- CR 903.13f: a Commander Draft deck has no maximum and no copy limit but
+      -- a card's own or its card pool's (CR 903.13f(2)), and is limited play
+      -- (CR 903.13a), so CR 315.1's and CR 123.2a's constructed rules stay out.
       commander family =
         let brawl = family == RuleFamily.Brawl
             draft = family == RuleFamily.CommanderDraft
@@ -332,27 +329,23 @@ commanders settings deck
   | Map.null (Commander.designations settings deck) = fmap (Violation.IllegalCommander . Face.name . Card.combined . Printing.card) (Map.keys (Deck.commander deck))
   | otherwise = []
 
--- CR 903.5c / 903.5d: each card of the deck inside the combined colour
--- identity of the cards it designates (CR 702.124c), legal commanders or not.
--- Nothing without one, which CR 903.4f leaves undefined. Deck.cards alone: CR
--- 903.5c asks it of a card in the deck, which a companion is not.
+-- CR 903.5c / 903.5d: each card of the deck inside the combined colour identity
+-- of the cards it designates (CR 702.124c), legal commanders or not. Nothing
+-- without one, which CR 903.4f leaves undefined. Deck.cards alone, since a
+-- companion is not in the deck.
 --
 -- CR 903.5e: a card the deck designates as its commander exempts the cards its
--- AnyColorIdentity filters match, read off its front face as commanderAtMost
--- reads it, each candidate judged by its printed characteristics with nothing
--- in play (Parun.Engine.Companion.fulfilled's posture).
+-- AnyColorIdentity filters match, read off its front face, each candidate
+-- judged by its printed characteristics with nothing in play.
 --
 -- CR 903.5e: a ChosenExtraColor filter admits the cards it matches whose
--- identity the commander's plus one colour covers, the same colour for every
--- such card. A deck list states no colour, so for each filter the colour
--- admitting the most of its cards stands in, the first in Color's order on a
--- tie: the deck is legal under some choice exactly when it is under that one.
+-- identity the commander's plus one colour covers, the same colour for all. A
+-- deck list states no colour, so the one admitting the most cards stands in:
+-- the deck is legal under some choice exactly when it is under that one.
 --
 -- CR 903.12e: under a Brawl commander with no colour, basic land cards of one
--- basic land type are exempt. A deck list states no type, so the type the most
--- basic land cards have stands in, the first in Subtype's order on a tie:
--- every basic land card has at most one basic land type, so the deck is legal
--- under some choice exactly when it is under that one.
+-- basic land type are exempt. The type the most basic land cards have stands in
+-- likewise, which is sound because each has at most one.
 inIdentity :: Bool -> Deck.Deck -> [Violation.Violation]
 inIdentity brawl deck
   | Map.null (Deck.commander deck) = []

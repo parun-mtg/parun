@@ -10,10 +10,9 @@ import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 -- characteristic-defining P/T (CR 707.9d;
 -- docs/decisions/whether-a-copy-exception-granting-a-power-and-toughness-ability-strips-the-copied-one.md).
 --
--- PARAMETRIC in the number, Parun.Types.EntryRiders's way: a Quantity where a
--- resolving effect writes it, measured as that effect applies (CR 608.2h), and
--- an Integer once settled, and in an entry replacement (CR 614.12a), which has
--- no resolution to measure one in.
+-- PARAMETRIC in the number: a Quantity where a resolving effect writes it (CR
+-- 608.2h), and an Integer once settled, and in an entry replacement (CR
+-- 614.12a), which has no resolution to measure one in.
 data CopyPowerToughness count
   = -- | CR 707.9b: these numbers ("except it's 7/7", Saw in Half's "half
     -- that creature's power").

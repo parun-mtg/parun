@@ -31,37 +31,24 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
 -- Iron Apprentice {1} Artifact Creature -- Construct 0/0 (Kamigawa: Neon
--- Dynasty; name, cost, type line, power, toughness and oracle text checked
--- against Scryfall 2026-08-30), data/cards/iron-apprentice.json:
+-- Dynasty; checked against Scryfall 2026-08-30),
+-- data/cards/iron-apprentice.json:
 --
 --   This creature enters with a +1/+1 counter on it.
 --   When this creature dies, if it had counters on it, put those counters on
 --   target creature you control.
 --
--- The second line is this module's subject, and the card is why the opcode
--- exists: "those counters" names neither a kind nor a count, so what crosses is
--- a whole per-kind tally, which Parun.Types.PutCounters' one kind and one
--- Quantity cannot spell.
+-- The second line is this module's subject: "those counters" names neither a
+-- kind nor a count, so what crosses is a whole per-kind tally.
 --
--- CR 122.8 is the rule, not CR 122.5: "the player doesn't move counters from one
--- object to the other. Rather, the player puts the same number of each kind of
--- counter the first object had onto the second object." CR 122.2 is why -- the
--- Apprentice's counters ceased to exist as it left the battlefield -- and rule
--- 122.5's fourth impossibility ("either object is no longer in the correct
--- zone") is what a move spelling would run into.
+-- CR 122.8 is the rule, not CR 122.5: the Apprentice's counters ceased to
+-- exist as it left the battlefield (CR 122.2), and a move spelling would run
+-- into CR 122.5's fourth impossibility. The tally is CR 608.2h last known
+-- information of the ability's own SOURCE; the second group below reads a
+-- departing BYSTANDER.
 --
--- The tally is CR 608.2h last known information, and the Apprentice is the
--- ability's own SOURCE, so Parun.Engine.Resolve's effectViewOf answers it through
--- Projection.viewWithLastKnown with no binding of its own. Scryfall oracle:"put
--- those counters", 2026-08-30, over every printing ever released returns six
--- cards -- Iron Apprentice, Scolding Administrator, Reluctant Role Model,
--- Donatello Mutant Mechanic, The Ozolith and Resourceful Defense -- of which the
--- first two are self-scoped and the rest read a departing BYSTANDER, which is
--- Binding.departedPermanent and the second group below.
---
--- The entry line is Parun.ReplacementSpec's business (CR 614.1c), and the boards
--- below stock the Apprentice's counters with S.addCounter instead: what this
--- module is about is what happens to a tally, not how one was built.
+-- The entry line is Parun.ReplacementSpec's business (CR 614.1c), and the
+-- boards below stock the Apprentice's counters with S.addCounter instead.
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   putCountersFromSpec s registry
@@ -95,13 +82,12 @@ bodyOf oid gs = (Projection.powerOf oid gs, Projection.toughnessOf oid gs, Proje
 putCountersFromSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 putCountersFromSpec s registry = Spec.describe s "CR 122.8 putting the counters a permanent had" $ do
   let -- alice: the Iron Apprentice, the Goblin Piker its trigger aims at, and a
-      -- SECOND Goblin Piker so the target prompt has two candidates. bob holds a
-      -- third, which "target creature you control" excludes -- so the offered set
-      -- is wider than the legal one and wider still than the answer.
+      -- SECOND Goblin Piker so the target prompt has two candidates. bob holds
+      -- a third, which "target creature you control" excludes.
       --
-      -- The trigger aims at the LATER of alice's two Pikers, so S.identityAnswer's
-      -- least Recipient is the other one: a test that never reached `aiming` would
-      -- grow the decoy instead, and the assertions below would say so.
+      -- The trigger aims at the LATER of alice's two Pikers, so
+      -- S.identityAnswer's least Recipient is the other one: a test that never
+      -- reached `aiming` would grow the decoy instead.
       --
       -- `counters` is what a case puts on the Apprentice and is the ONLY
       -- difference between the boards below.
@@ -154,26 +140,15 @@ putCountersFromSpec s registry = Spec.describe s "CR 122.8 putting the counters 
     Spec.assertEqWith s "and holds only the kind the Apprentice had" (pairOn takerId after) (Map.singleton CounterKind.PlusOnePlusOne 3)
 
 -- Resourceful Defense: "Whenever a permanent you control leaves the
--- battlefield, if it had counters on it, put those counters on target permanent
--- you control." Its second line is Parun.MoveCounterSpec's.
+-- battlefield, if it had counters on it, put those counters on target
+-- permanent you control." Its second line is Parun.MoveCounterSpec's.
 --
--- The SAME opcode the Apprentice proves above, aimed at a different object: the
--- permanent whose counters cross is a BYSTANDER here, so it is neither CR
--- 113.7a's source nor CR 400.7e's arrival but Binding.departedPermanent, read
--- off ZoneChange.departed. Rule 122.8's condition is met either way -- "that
--- ability's trigger condition ... checks that the object with those counters
--- left the battlefield".
+-- The permanent whose counters cross is a BYSTANDER here,
+-- Binding.departedPermanent, readable only by CR 603.10a and CR 608.2h.
 --
--- CR 603.10a and CR 608.2h are what make that id readable at all, CR 400.7
--- having deleted it as the permanent left: the intervening "if" reads it through
--- Event.interveningHolds and Stack's CR 608.2a re-check, and the tally through
--- Resolve.effectViewOf, which looks back for this slot exactly as it does for a
--- sacrificed cost permanent.
---
--- WIDER than the Apprentice's line in two ways this group drives separately: the
--- card says "a permanent" where the Apprentice says "this creature", and CR
--- 603.6c's condition admits every destination where CR 700.4's admits only a
--- graveyard.
+-- WIDER than the Apprentice's line in two ways this group drives separately:
+-- "a permanent" rather than "this creature", and CR 603.6c's condition admits
+-- every destination.
 resourcefulDefenseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 resourcefulDefenseSpec s registry = Spec.describe s "CR 122.8 putting the counters a departed bystander had" $ do
   let -- alice: Resourceful Defense, two permanents either of which a case can
@@ -243,30 +218,18 @@ resourcefulDefenseSpec s registry = Spec.describe s "CR 122.8 putting the counte
     Spec.assertEqWith s "and the Swamp is in alice's hand" (Set.member victimId (GameState.battlefield after)) False
 
 -- Selfless Police Captain {1}{W} Creature -- Human Detective 1/1 (Marvel Super
--- Heroes Commander; name, cost, type line, power, toughness and oracle text
--- checked against Scryfall 2026-08-31), data/cards/selfless-police-captain.json:
+-- Heroes Commander; checked against Scryfall 2026-08-31),
+-- data/cards/selfless-police-captain.json:
 --
 --   This creature enters with a +1/+1 counter on it.
 --   When this creature leaves the battlefield, put its +1/+1 counters on target
 --   creature you control.
 --
--- The second line is CR 122.8's SECOND sentence, this group's subject: "if the
--- ability specifies what kind(s) of counters to place, the player puts the same
--- number of each of those kinds of counter the first object had onto the second
--- object". "its +1/+1 counters" names the kind, so what crosses is one kind's
--- tally rather than the whole one the two groups above prove.
+-- The second line is CR 122.8's SECOND sentence, this group's subject: "its
+-- +1/+1 counters" names the kind, so what crosses is one kind's tally.
 --
--- Scryfall @oracle:/put (its|those) [^ ]+ counters/@ with
--- @unique=cards&include_extras=true@, 2026-08-31, is where the card came from:
--- two printings name a kind, this one and Joraga Peach, whose sacrifice cost
--- makes it CR 122.9's twin rather than rule 122.8's. The gap was filed on a
--- narrower query that asked only for "those counters" and so found neither; see
--- #2698.
---
--- The trigger is a Leaves naming no destination and not a death: CR
--- 603.6c's condition admits every destination. The board below reaches it
--- through a death all the same, which is the narrowest road -- one trigger, one
--- prompt, one resolution.
+-- The trigger is a Leaves naming no destination and not a death (CR 603.6c).
+-- The board below reaches it through a death all the same, the narrowest road.
 selflessPoliceCaptainSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selflessPoliceCaptainSpec s registry = Spec.describe s "CR 122.8 putting only the kind the ability names" $ do
   let -- alice: the Captain, the Goblin Piker its trigger aims at, and a SECOND

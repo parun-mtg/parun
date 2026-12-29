@@ -1,14 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- CR 509.1c / 613.11: the continuous effects that REQUIRE a block. One of the
--- modules on the axis CR 613.11 reaches past the layer system, alongside
--- Parun.Engine.PlayerEffect (which answers rules questions about a PLAYER).
--- Neither is a layer, and no layer of Parun.Engine.Projection rewrites either.
---
--- The only reader of Parun.Types.BlockRequirement and of
--- Parun.Types.ActiveBlockRequirement -- the printed carrier and the stored one,
--- as Parun.Engine.PlayerEffect reads its own pair. Parun.Engine.Combat asks for
--- requirement INSTANCES -- bare (blocker, attacker) pairs -- and never learns
+-- CR 509.1c / 613.11: the continuous effects that REQUIRE a block, applied
+-- after the layer system. The only reader of the printed carrier and the stored
+-- one. Parun.Engine.Combat asks for requirement INSTANCES and never learns
 -- which card produced one, nor which carrier.
 module Parun.Engine.BlockRequirement where
 
@@ -85,38 +79,25 @@ instances able candidates attackers gs =
         -- Every permanent in almost every game.
         [] -> mempty
         requirements ->
-          -- TWO ability losses, the same pair PlayerEffect.applying asks
-          -- about.
+          -- TWO ability losses, the pair PlayerEffect.applying asks about: a
+          -- land whose subtype has been SET to a basic type (CR 305.7), and a
+          -- CR 613.1f layer-6 removal (CR 604.2, Humility on Prized Unicorn).
+          -- CR 613.6's rescue cannot reach it: CR 613.11 applies a requirement
+          -- after every layer, and it is its OWN carrier, never part of a
+          -- StaticAbility.
           --
-          -- CR 305.7: a land whose subtype has been SET to a basic type loses
-          -- its rules-text abilities, this one included.
-          --
-          -- CR 604.2: a static ability's continuous effect is active only
-          -- while the permanent remains on the battlefield and HAS the
-          -- ability, so a CR 613.1f layer-6 removal takes this one with it
-          -- (Humility on Prized Unicorn). CR 613.6's rescue for an effect
-          -- that has started to apply cannot reach it: CR 613.11 applies a
-          -- requirement after every layer, so there is no layer for it to
-          -- have started in. Nor could another part of the same card's text
-          -- have started on its behalf -- a requirement is its OWN carrier,
-          -- never part of a StaticAbility, so CR 613.6 has nothing here to
-          -- hold together. The cut is unconditional.
-          --
-          -- CR 613.11's placement is also why the CR 305.7 gate is
-          -- liveAfterLayers: the projection is finished here, so its record of
-          -- the strip is read, as `named` below reads it for the subject set.
+          -- liveAfterLayers, because the projection is finished here, so its
+          -- record of the strip is read.
           if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then
               -- CR 612.1's word swap over the source's own text, computed HERE
-              -- rather than hoisted beside anySetter, the placement
-              -- CombatRestriction.restricted argues for: readerTextChanges
-              -- folds the whole continuous-effect list, and the empty case above
+              -- rather than hoisted beside anySetter: readerTextChanges folds
+              -- the whole continuous-effect list, and the empty case above
               -- already turned away every permanent that prints no requirement.
               --
-              -- The SOURCE's changes and not the attacker's: CR 612.1 changes the
-              -- words printed on THAT object, and the attacker clause below is
-              -- printed on the card stating the requirement.
+              -- The SOURCE's changes and not the attacker's: the attacker
+              -- clause below is printed on the card stating the requirement.
               mconcat (fmap (fromRequirement source (Projection.readerTextChanges source gs)) requirements)
             else mempty
       -- One whole-board projection and one grant walk for the whole walk, both
@@ -138,17 +119,16 @@ instances able candidates attackers gs =
           clause
           gs
       -- CR 612.1: a hacked "all creatures able to block Swamps do so" lures
-      -- blockers onto Islands. Both of CR 509.1c's axes are rewritten, because
-      -- they are two halves of one sentence printed on the source's card --
-      -- CombatRestriction.cantBeBlockedBy makes the same argument for its pair.
+      -- blockers onto Islands. Both of CR 509.1c's axes are rewritten, being
+      -- two halves of one sentence printed on the source's card.
       --
-      -- An absent clause is UNRESTRICTED on that axis, not empty: Nothing on the
-      -- subject is Lure's "all creatures able to", and Nothing on the attacker is
-      -- Razorgrass Screen's "each combat": ONE requirement on the Screen, a group
-      -- of a pair per attacker it may legally block, obeyed by blocking any of
-      -- them. Not a pair each: a Screen under High Ground can block two attackers,
-      -- and blocking both still obeys one requirement (CR 509.1c counts
-      -- requirements). Proved by the Razorgrass Screen and High Ground scenario.
+      -- An absent clause is UNRESTRICTED on that axis, not empty: Nothing on
+      -- the subject is Lure's "all creatures able to", and Nothing on the
+      -- attacker is Razorgrass Screen's "each combat": ONE requirement on the
+      -- Screen, a group of a pair per attacker it may legally block, obeyed by
+      -- blocking any of them. Not a pair each: a Screen under High Ground that
+      -- blocks two attackers still obeys one requirement. Proved by the
+      -- Razorgrass Screen and High Ground scenario.
       fromRequirement source changes requirement =
         let rewrite clause = if Foldable.null changes then clause else Projection.rewriteAffected changes clause
             narrow field these = case field requirement of
@@ -163,39 +143,32 @@ instances able candidates attackers gs =
                 RequirementArity.EachSubject -> case BlockRequirement.attacker requirement of
                   Nothing -> ([], fmap (anyAttacker wanted) subjects, [])
                   Just _ -> (Foldable.concatMap blockersOf wanted, [], [])
-                -- ONE group per ATTACKER the object axis names, which is what
-                -- Gaea's Protector's sentence is about; the subject set is the
-                -- creatures that could obey it. Two attackers under one such
-                -- requirement are two group requirements, not one obeyed by
-                -- blocking either.
+                -- ONE group per ATTACKER the object axis names, as Gaea's
+                -- Protector says; the subject set is the creatures that could
+                -- obey it. Two attackers under one such requirement are two
+                -- group requirements.
                 --
                 -- Nacatl War-Pride's "exactly one" is the same group obeyed by
                 -- one blocker only (its ruling: one requirement, not a
-                -- requirement plus a restriction). Every creature able to
-                -- block the attacker is a member, so the members declared are
-                -- exactly its blockers. Gorm the Great's "two or more" is
-                -- counted over the same members. Proved by the Nacatl War-Pride
-                -- and Gorm the Great scenarios.
+                -- requirement plus a restriction). Every creature able to block
+                -- the attacker is a member, so the members declared are exactly
+                -- its blockers. Gorm the Great's "two or more" is counted over
+                -- the same members. Proved by the Nacatl War-Pride and Gorm the
+                -- Great scenarios.
                 RequirementArity.AnySubject ->
                   let perAttacker = fmap (Set.fromList . blockersOf) wanted
                    in case BlockRequirement.blockers requirement of
                         RequiredBlockers.AtLeast n | n <= 1 -> ([], perAttacker, [])
                         asked -> ([], [], fmap ((,) asked) perAttacker)
-      -- CR 509.1c's second shape -- "or that it must block if some condition is
-      -- met" -- read as an "as long as" clause (CR 611.3a) and asked exactly as
-      -- AttackRequirement.instances and BlockPermission.instances ask their own
-      -- `while`: a gate that does not hold mints nothing. The opposite polarity
-      -- to CombatRestriction.inForce's "unless", where a gate that holds lifts
-      -- the restriction.
+      -- CR 509.1c's "or that it must block if some condition is met", read as
+      -- an "as long as" clause (CR 611.3a): a gate that does not hold mints
+      -- nothing. The opposite polarity to CombatRestriction.inForce's "unless".
       --
       -- Projection.fullView and not a bounded one, because CR 613.11 puts this
-      -- effect after every layer, so there is no layer to bound against.
-      --
-      -- Asked once per REQUIREMENT rather than per pair: CR 109.5 fixes the
-      -- "you" inside it as the source's controller, so neither the blocker nor
-      -- the attacker could change the answer. The CR 612.1 rewrite is the same
-      -- one both axes get, since all three clauses are printed on the source.
-      -- Proved by blockRequirementSpec's Seton's Desire cases.
+      -- effect after every layer. Asked once per REQUIREMENT rather than per
+      -- pair: CR 109.5's "you" is the source's controller, so neither creature
+      -- could change the answer. Proved by blockRequirementSpec's Seton's
+      -- Desire cases.
       inForce source changes requirement = case BlockRequirement.while requirement of
         Nothing -> True
         Just condition ->
@@ -205,27 +178,22 @@ instances able candidates attackers gs =
             gs
             source
             (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
-      -- CR 509.1c again, off the STORED carrier. No CR 305.7 or CR 604.2 gate and
-      -- no CR 612.1 rewrite, which is the posture PlayerEffect.applying takes for
-      -- its stored rows: those three ask what a permanent's TEXT still says, and a
-      -- resolution-created requirement has outlived its source's text (CR 611.2 --
-      -- the effect exists on its own once the ability has resolved).
+      -- CR 509.1c again, off the STORED carrier. No CR 305.7 or CR 604.2 gate
+      -- and no CR 612.1 rewrite: a resolution-created requirement has outlived
+      -- its source's text (CR 611.2).
       --
-      -- Pruned by `able` and by membership exactly as the printed pairs are: a
-      -- provoked creature that has since left the battlefield, or that the
-      -- defending player no longer controls, is not among `candidates`, and its
-      -- attacker may have left combat. A Matching class is read against the live
-      -- board, CR 611.2c, so a creature that entered after Alluring Scent
-      -- resolved is inside it, on either axis.
+      -- Pruned by `able` and by membership as the printed pairs are: a provoked
+      -- creature may have left the battlefield or the defending player's
+      -- control, and its attacker may have left combat. A Matching class is
+      -- read against the live board (CR 611.2c), so a creature that entered
+      -- after Alluring Scent resolved is inside it.
       --
       -- The arity is the printed carrier's, with one difference: an AnySubject
       -- requirement's group is keyed by the RESOLUTION as well as the attacker,
       -- since a Named side stores one row per creature and those rows state one
-      -- requirement between them. No file in data/cards/ writes a Named blocker
-      -- beside AnySubject (2026-10-21), so that key is a fence with no observer;
-      -- a "target creatures, one of them must block" card would observe it. The
-      -- arity itself is proved by the Irresistible Prey and Joraga Invocation
-      -- scenarios.
+      -- requirement between them. No card writes a Named blocker beside
+      -- AnySubject, so that key is a regression fence. The Irresistible Prey
+      -- and Joraga Invocation scenarios prove the arity.
       --
       -- A row naming no attacker under EachSubject is the printed carrier's
       -- Razorgrass Screen reading: one group per blocker (Predatory Rampage).

@@ -18,16 +18,7 @@ import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.Piling as Piling
 
--- | Six independently elided keys, each omitted when it is its default: the
--- riders (CR 110.5b), the bound slot, CR 113.6m's origin zone, CR 401.2's
--- library placement, CR 610.3's duration and CR 700.3's pile.
---
--- This is what retires @moveTail@. That function read a VARIABLE-LENGTH array
--- tail and recovered which element was which from each one's JSON type, in a
--- fixed order -- zone and placement first, because 'EntryRiders' would have
--- accepted either tagged object and silently returned the defaults. Named keys
--- need none of it: absence is absence, and two objects that are both objects no
--- longer have to be told apart.
+-- | Six independently elided keys, each omitted when it is its default.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (MoveToZone.MoveToZone ability)
 codec abilityCodec =
   Fields.object $

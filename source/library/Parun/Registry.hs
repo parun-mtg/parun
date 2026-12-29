@@ -1,30 +1,19 @@
 {-# LANGUAGE RankNTypes #-}
 {-# LANGUAGE Safe #-}
 
--- Answering four questions: given a card's name, what card is that? Which
--- cards are there? What does a set code and collector number print? And
--- given a sticker sheet's name, what sheet is that?
+-- Answering four questions: given a card's name, what card is that? Which cards
+-- are there? What does a set code and collector number print? And given a
+-- sticker sheet's name, what sheet is that? How a registry answers is not part
+-- of the type.
 --
--- The registry is those four and nothing else. It is parameterized over the
--- monad a LOOKUP works in, which is what lets a registry that does no IO to
--- answer -- a fixture map, a pool compiled in, a generated one, or the
--- file-backed one below, which reads every file's bytes before the registry
--- exists and parses them only as lookups reach them -- be used at whatever monad
--- the caller has, without pretending to do IO. The parameter earns its keep at
--- the other end: a registry fetching cards on demand from a remote source
--- genuinely needs effects at lookup time, mid-game where
--- Parun.Interpreter.lookingUpCards asks, and m is the difference. How a registry
--- answers is not part of the type.
+-- Parameterized over the monad a LOOKUP works in: a registry that does no IO to
+-- answer can be used at whatever monad the caller has, while one fetching cards
+-- from a remote source needs effects at lookup time, mid-game where
+-- Parun.Interpreter.lookingUpCards asks.
 --
--- Enumerating the pool is in the interface for the questions a game asks about
--- the whole reference: which cards an Alchemy conjure picks over, and which
--- names Spy Kit's CR 612.7 grant reaches (Parun.Interpreter.lookingUpCards). A
--- lint of the corpus parun ships is a claim about the data rather than a
--- question for a registry, and that lives in the test suite -- every file
--- parses (Parun.CardsSpec), no card repeats a face name and no two cards own
--- one (Parun.EffectLintSpec) -- which borrows cardPath, listRoot, loadRoot,
--- parseCard and filedAs: facts about the on-disk format rather than about
--- looking a card up.
+-- Lints of the corpus parun ships live in the test suite (Parun.CardsSpec,
+-- Parun.EffectLintSpec), which borrows the facts about the on-disk format
+-- below.
 module Parun.Registry where
 
 import qualified Control.Monad as Monad
@@ -168,8 +157,8 @@ loadDefault dataRoot = do
 -- browser.
 --
 -- A lookup falls back to the characteristics too, reading whole only the cards
--- with a face of exactly that name, so a misfiled card answers to its name
--- here but not to its slug.
+-- with a face of exactly that name, so a misfiled card answers to its name here
+-- but not to its slug.
 withCharacteristics :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> [(FilePath, Either Text.Text Card.Card)] -> Registry m -> Registry m
 withCharacteristics root loaded read' registry =
   let sound = usable root $ case unparsed read' of
@@ -206,22 +195,16 @@ fileRegistry root = do
 -- lookups reach. It knows no printing and no sticker sheet; 'defaultRegistry'
 -- adds the shipped ones.
 --
--- Each file's parse is a pure thunk, shared by every lookup, by `cards` and by
--- any other holder of the same list, so each file is parsed at most once (#265)
--- without a lock or unsafeInterleaveIO. A lookup parses the files whose names
--- hold its slug as a run of words, which under filedAs is every file the name
--- can belong to ('lookingUp'); failing that, it falls back to one index of the
--- whole root, built once, which is what still finds a card in a misfiled root
--- and what answers Nothing. `cards` forces that same index.
+-- Each file's parse is a pure thunk shared by every holder of the list, so each
+-- file is parsed at most once (#265) without a lock or unsafeInterleaveIO. A
+-- lookup parses the files whose names hold its slug as a run of words, which
+-- under filedAs is every file the name can belong to ('lookingUp'); failing
+-- that, it falls back to one index of the whole root, built once, which finds a
+-- card in a misfiled root and answers Nothing. `cards` forces that same index.
 --
 -- A lookup or enumeration that reaches a file that will not parse, or a name
 -- two cards own, answers InvalidCorpus naming every such problem among the
--- files it reached. The rest of the root is not validated here; the corpus
--- parun ships is, by the lints the module header names.
---
--- A lookup is pure work wrapped in pure, so it works in any Applicative;
--- Applicative rather than Monad because pure is the only thing the body needs
--- of m.
+-- files it reached. The rest of the root is not validated here.
 registryOver :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> Registry m
 registryOver root loaded =
   let whole = usable root (index loaded)
@@ -276,17 +259,14 @@ slugFor = Slug.fromText . CardName.unwrap
 -- pool cannot be indexed.
 --
 -- Two tiers. A card's OWN names are the ones it has off the stack
--- (Parun.Engine.Card.combinedNames): both halves of a split card (CR 709.4a),
--- the one name of anything else. Its other faces' names are ALTERNATIVE: an
--- Adventure's, an omen's or a prepare spell's (CR 716.4, 721.4, 723.4), a back
--- face's (CR 712.6a). A card does not have those, but a player may choose one
--- as a card name (CR 716.5, 721.5, 723.5, 201.4d), which a name-keyed lookup has
--- to answer all the same (Parun.Interpreter.chosenFace). So an own name wins: a
--- prepare spell reprinting a real card (Encouraging Aviator's Jump) leaves the
--- name to that card, and only a name no card owns answers by its alternative.
--- A name several cards hold only as an alternative (Seed Suture, CR 723.4) is
--- no card's, so it answers none here, and Parun.Interpreter.chosenCard finds
--- a card holding it for CR 723.5.
+-- (Parun.Engine.Card.combinedNames, CR 709.4a). Its other faces' names are
+-- ALTERNATIVE: an Adventure's, an omen's or a prepare spell's (CR 716.4, 721.4,
+-- 723.4), a back face's (CR 712.6a). A player may choose one as a card name (CR
+-- 716.5, 721.5, 723.5, 201.4d), so a lookup answers it too, but an own name
+-- wins: a prepare spell reprinting a real card (Encouraging Aviator's Jump)
+-- leaves the name to that card. A name several cards hold only as an
+-- alternative (Seed Suture, CR 723.4) answers none here, and
+-- Parun.Interpreter.chosenCard finds a card holding it.
 --
 -- An own name claimed by two cards is fatal, and so is a card repeating its own
 -- face name; see 'ambiguities'.
@@ -349,19 +329,12 @@ ambiguities parsed = do
 cardPath :: FilePath -> Slug.Slug -> FilePath
 cardPath root slug = root <> "/" <> Text.unpack (Slug.unwrap slug) <> ".json"
 
--- What a card file's bytes mean. Pure, and separate from reading them, because
--- that is exactly what a lookup and the corpus-wide lints agree about; they
--- disagree about how to obtain the bytes and about what a failure to obtain
--- them means. The caller pairs the reason with the path.
+-- What a card file's bytes mean. The caller pairs the reason with the path.
 --
 -- Decoded as UTF-8 explicitly rather than via Data.Text.IO.readFile, which
 -- decodes using the locale encoding -- ASCII under LC_ALL=C -- so a card with a
 -- non-ASCII character would fail with "invalid byte sequence" instead of naming
 -- the offending file.
---
--- Says NOTHING about where the file was found: that is `filedAs` below, and
--- keeping the two apart is what lets a root be read without a filename deciding
--- what any of it answers for.
 parseCard :: ByteString.ByteString -> Either Text.Text Card.Card
 parseCard = parseWith (Common.parse Monad.>=> Codec.decode Card.codec)
 
@@ -377,31 +350,21 @@ parseWith decode bytes = do
 
 -- The slug a card's file is named for: its face names joined, slugified.
 --
--- A FILING convention and not a name the card has -- CR 709.4a gives a split
--- card two names and no combined one (#649) -- so this decides where a file
--- LIVES and never what a lookup may ask for. Also not Parun.Engine.Card.combined's
--- name, which is a different question and only coincidentally the same string:
--- CR 716.4 gives an adventurer card its normal face's name alone, so the
--- combined view would name embereth-shieldbreaker while the file is
--- embereth-shieldbreaker-battle-display.
+-- A FILING convention and not a name the card has (CR 709.4a), so this decides
+-- where a card LIVES and never what a lookup may ask for. Not
+-- Parun.Engine.Card.combined's name, which only coincidentally matches: CR
+-- 716.4 gives an adventurer card its normal face's name alone.
 filedAs :: Card.Card -> Slug.Slug
 filedAs = Slug.fromText . CardName.unwrap . CardName.join . fmap Face.name . Card.faces
 
 -- Every card file in a root, ascending by path, each paired with what its bytes
--- mean. One IO pass over the whole directory: this is what a registry is built
--- from and what the corpus-wide lints sweep, so neither has to restate how a
--- pool is enumerated.
+-- mean. Sorted so that what a caller reports first doesn't depend on the order
+-- a directory enumerates in. Non-.json entries are ignored.
 --
--- Per-file Either rather than an exception, so one pass can name every bad file
--- instead of dying on the first -- but that covers only a file that will not
--- PARSE. ByteString.readFile below is unguarded: a file that cannot be READ (a
--- permission error, or one removed between listDirectory and the read) throws
--- a raw IOException and aborts construction rather than being reported as one
--- more problem. The deleted loadFile drew this same line; it survives here.
---
--- Sorted so that what a caller reports first is a fact about the pool rather
--- than about the order a directory happens to enumerate in. Non-.json entries
--- are ignored outright -- a README is not a broken card.
+-- Per-file Either, so one pass can name every bad file -- but only one that
+-- will not PARSE. A file that cannot be READ (a permission error, or one
+-- removed between listDirectory and the read) throws a raw IOException and
+-- aborts construction.
 loadRoot :: FilePath -> IO [(FilePath, Either Text.Text Card.Card)]
 loadRoot = fmap (fmap (fmap parseCard)) . readRoot
 

@@ -1939,15 +1939,9 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
           /= toJson (Effect.Transform (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))))
       )
       "Convert and Transform of the same slot encode differently"
-  -- CR 710.2. Transform's wire shape again, and the same assertion carries the
-  -- weight: Arm.tagged forces the TAG of a new constructor and not its arm, so a
-  -- missing arm has no round-trip test at all, and a tag collapsed onto
-  -- Transform's would make a flip card transform instead.
-  --
-  -- The SLOT arm only. CR 710.1a puts the ability that flips a permanent in that
-  -- permanent's own text box, and every flip card in the pool prints "flip it" or "flip this creature";
-  -- the filter arm is here because ObjectRef offers it, not because a printing
-  -- sweeps a set.
+  -- CR 710.2. Arm.tagged forces the TAG of a new constructor and not its arm,
+  -- so without this a missing arm has no round-trip test at all, and a tag
+  -- collapsed onto Transform's would make a flip card transform instead.
   Spec.it s "Flip round-trips both ObjectRef arms, and is not Transform" $ do
     CommonSpec.assertJsonCodec
       s

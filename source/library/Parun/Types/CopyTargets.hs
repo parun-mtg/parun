@@ -5,13 +5,7 @@ module Parun.Types.CopyTargets where
 import qualified Parun.Types.ObjectRef as ObjectRef
 
 -- | Where a copy put onto the stack by Parun.Types.Effect's CopyStackObject arm
--- gets its targets: four of CR 707.10's answers, which are different acts
--- rather than settings of one.
---
--- Not a Bool with a payload beside it, see #2209: CR 707.10c hands the choice to
--- a player, CR 707.10d makes the effect enumerate one copy per candidate, CR
--- 707.10e has it name one outright, and the unmarked case asks nobody anything.
--- At most one can hold at a time, so the type says so.
+-- gets its targets, by CR 707.10's answers. At most one can hold (see #2209).
 data CopyTargets
   = -- | CR 707.10 alone: the copy keeps the decisions the original made,
     -- targets included.

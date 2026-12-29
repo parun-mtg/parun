@@ -57,14 +57,12 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 foodTokenName :: CardName.CardName
 foodTokenName = CardName.MkCardName (Text.pack "Food Token")
 
--- CR 702.29a: cycling IS discarding, so a cycling discard fires "when you
--- discard this card" too, and CR 702.29d once. The gameplay cases are
--- data/scenarios/event-trigger (cr-701-9a-whole-card-discarding-the-cow-creates-a-food-token.json
--- and its neighbours). This one stays in Haskell: no printing carries both this
--- condition and cycling (a Scryfall sweep for "you discard this card" returns
--- Bartered Cow, Edgar's Awakening and Titanbones, none of them a cycler), so the
--- two causes are driven through Event.discard, the one funnel every discard in
--- the engine shares, a unit call no scenario move reaches.
+-- CR 702.29a / 702.29d: a cycling discard fires "when you discard this card"
+-- too, and once. The gameplay cases are data/scenarios/event-trigger
+-- (cr-701-9a-whole-card-discarding-the-cow-creates-a-food-token.json and its
+-- neighbours). This one stays in Haskell because no printing carries both this
+-- condition and cycling, so the two causes are driven through Event.discard,
+-- the one funnel every discard shares.
 selfDiscardTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfDiscardTriggerSpec s registry =
   let settle gs = S.runPure S.identityAnswer gs Engine.priorityLoop
@@ -79,24 +77,19 @@ selfDiscardTriggerSpec s registry =
           Spec.assertEqWith s "and the cycle placed ONE trigger, not two" (stackAfter (run DiscardCause.ToPayCyclingCost)) 1
 
 -- The printed rider "This ability triggers only once each turn"
--- (Parun.Types.TriggerLimit), on top of CR 601.2i's cast trigger event.
--- No comprehensive rule states the clause; CR 702.179d is where the rulebook
--- prints it verbatim, and Parun.Engine.Event.Limit.withinTriggerLimit is what spends it.
+-- (Parun.Types.TriggerLimit, spent by
+-- Parun.Engine.Event.Limit.withinTriggerLimit), on top of CR 601.2i's cast
+-- trigger event. CR 702.179d is where the rulebook prints it.
 --
--- Whispering Wizard, {3}{U} Creature -- Human Wizard 3/2: "Whenever you cast a
--- noncreature spell, create a 1/1 white Spirit creature token with flying. This
--- ability triggers only once each turn." Nothing of the card is omitted. It is
--- Young Pyromancer with the rider and a wider filter, which is the point:
--- the SAME three casts run past both creatures below, and the Pyromancer's three
--- Elementals are what prove the board really offers three trigger events rather
--- than one.
+-- Whispering Wizard is Young Pyromancer with the rider and a wider filter: the
+-- SAME three casts run past both creatures below, and the Pyromancer's three
+-- Elementals prove the board really offers three trigger events.
 --
 -- The three casts resolved one at a time are a scenario
 -- (data/scenarios/event-trigger/three-noncreature-casts-trigger-whispering-wizard-once-and-pyromancer-three-times.json).
--- The case below stays in Haskell: it needs all three SpellCast events unscanned
--- when the triggers are placed, which a game reaches only if a single resolution
--- casts several spells, and no scenario move casts two spells without
--- priority between them.
+-- The case below stays in Haskell: it needs all three SpellCast events
+-- unscanned when the triggers are placed, and no scenario move casts two spells
+-- without priority between them.
 --
 -- THREE seats, so Vision Skeins' "each player" is not two readings at once, and
 -- twelve library cards apiece so CR 104.3c decks nobody mid-case.
@@ -163,29 +156,19 @@ whisperingWizardSpec s registry =
           Spec.assertEqWith s "the unlimited twin saw three events in that batch" (fmap (\x -> firedBy x twinAfter) twins) [3]
           Spec.assertEqWith s "and made three Elementals" (S.countOnBattlefieldByName elemental S.alice twinAfter) 3
 
--- The same CR 601.2i cast, read for WHICH cast of the turn it was --
--- SpellCast.ordinal. The cast-side twin of Erudite Wizard's draw ordinal
--- (data/scenarios/event-trigger), and the two conditions answer the same question
--- about different events.
---
--- Clarion Spirit, {1}{W} Creature -- Spirit 2/2: "Whenever you cast your second
--- spell each turn, create a 1/1 white Spirit creature token with flying."
--- Nothing of this card is omitted, and nothing of it is anything but the
--- ordinal -- so these cases cannot be passing on some other clause. Chosen over
--- Lavinia, Foil to Conspiracy, who prints the same ordinal beside a mana ability
--- and an activation rider naming a turn with no phase (
--- data/scenarios/mana/cr-605-3a-the-payment-window-pays-a-wretch-s-cost-from-lavinia-*) -- two more clauses, neither bearing on the ordinal
--- either way.
+-- CR 601.2i: the same cast, read for WHICH cast of the turn it was --
+-- SpellCast.ordinal. Proved by Clarion Spirit ("Whenever you cast your second
+-- spell each turn, create a 1/1 white Spirit creature token with flying."),
+-- which prints nothing but the ordinal for these cases to pass on.
 --
 -- The per-turn count across the handoff is a scenario
 -- (data/scenarios/event-trigger/cr-601-2i-the-count-is-per-turn-the-handoff-clears-it-and-the-next-turn-fires-again.json);
 -- the case below calls Match.castOrdinal on a spell no log holds, which no
--- scenario move reaches and no real board produces.
+-- scenario move reaches.
 --
--- The spells cast are Boil, {3}{R} Instant "Destroy all Islands": it targets
--- nothing, so no answerer choice enters the fixture, and nobody here controls an
--- Island, so a resolution changes nothing an assertion reads. The Spirit token is
--- the only thing a cast can add to the battlefield.
+-- The spells cast are Boil ("Destroy all Islands"): it targets nothing and
+-- nobody here controls an Island, so the Spirit token is the only thing a cast
+-- can add to the battlefield.
 clarionSpiritSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 clarionSpiritSpec s registry =
   let -- Four Mountains per Boil.
@@ -233,14 +216,10 @@ clarionSpiritSpec s registry =
 
 -- CR 113.2c: two instances of one ability function independently, so each
 -- spends its own "This ability triggers only once each turn"
--- (Parun.Engine.Event.Limit.withinTriggerLimit). Well Rested, {1}{G} Enchantment --
--- Aura: "Enchant creature / Enchanted creature has 'Whenever this creature
--- becomes untapped, put two +1/+1 counters on it, then you gain 2 life and draw
--- a card. This ability triggers only once each turn.'" Nothing omitted.
---
--- Two on one Goblin Piker grant it two value-identical instances. The untap
--- step fires both; a second untap that turn, through Event.untap, fires
--- neither.
+-- (Parun.Engine.Event.Limit.withinTriggerLimit). Two Well Resteds on one Goblin
+-- Piker grant it two value-identical "Whenever this creature becomes untapped"
+-- abilities. The untap step fires both; a second untap that turn, through
+-- Event.untap, fires neither.
 wellRestedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wellRestedSpec s registry =
   Spec.describe s "Well Rested" $ do
@@ -284,25 +263,19 @@ wellRestedSpec s registry =
           Spec.assertEqWith s "the second of two instances still triggers" (Foldable.length (Event.withinTriggerLimit spent [pending 2])) 1
           Spec.assertEqWith s "while a lone instance is spent" (Foldable.length (Event.withinTriggerLimit spent [pending 1])) 0
 
--- CR 701.68d's blight as a TRIGGER EVENT, which nothing could watch: the whole
--- printed pool blights, and not one card triggers on a player doing it
--- (Scryfall oracle:blight, every "whenever" clause read, 2026-09-05). So the
--- watcher is made up -- Synthetic Blight Chronicler {1}{B} 1/3 Creature --
--- Human Cleric (data/cards/synthetic-blight-chronicler.json): "Whenever a
--- player blights, you draw a card and you lose 1 life." One trigger condition over one event,
--- and both effects are ones the engine already had, so the only new thing these
--- cases can be passing on is the condition and the event behind it.
+-- CR 701.68d's blight as a TRIGGER EVENT, which no printed card watches
+-- (Scryfall oracle:blight, every "whenever" clause read, 2026-09-05), so the
+-- watcher is Synthetic Blight Chronicler
+-- (data/cards/synthetic-blight-chronicler.json): "Whenever a player blights,
+-- you draw a card and you lose 1 life."
 --
--- The blighter is Sinister Gnarlbark, {2}{B} 0/4 Creature -- Treefolk Warlock
--- (data/cards/sinister-gnarlbark.json): "At the beginning of your end step,
--- draw a card and blight 1." (Name, cost, type line, P/T and oracle text
--- checked against Scryfall.) Its own draw is what tells rule 101.3's ignored
--- PART from an aborted instruction on the no-creature board below.
+-- The blighter is Sinister Gnarlbark: "At the beginning of your end step, draw
+-- a card and blight 1." Its own draw tells rule 101.3's ignored PART from an
+-- aborted instruction on the no-creature board below.
 --
--- WHY A COUNTER TRIGGER CANNOT STAND IN, which is the whole of rule 701.68d's
--- last clause: the Solemnity case blights with every counter kept off the
--- board, so no GameEvent.CountersPut is written and the Chronicler fires all
--- the same.
+-- A counter trigger cannot stand in: the Solemnity case blights with every
+-- counter kept off the board, so no GameEvent.CountersPut is written and the
+-- Chronicler fires all the same.
 blightChroniclerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightChroniclerSpec s registry =
   let placeTriggers gs = S.runPure S.identityAnswer gs Engine.settleForPriority
@@ -368,13 +341,11 @@ blightChroniclerSpec s registry =
 
 -- Sinister Gnarlbark on alice's battlefield and a Synthetic Blight Chronicler
 -- on bob's, with the libraries stocked past every draw these cases take (CR
--- 104.3c), alice's end step begun
--- and the Gnarlbark's trigger settled onto the stack (CR 603.3b). Returns the
--- Gnarlbark and that state.
+-- 104.3c), alice's end step begun and the Gnarlbark's trigger settled onto the
+-- stack (CR 603.3b). Returns the Gnarlbark and that state.
 --
--- Two flags, each adding ONE permanent, so every pair of boards below differs in
--- exactly one thing: Solemnity on bob's battlefield, and a second Chronicler on
--- alice's.
+-- Two flags, each adding ONE permanent: Solemnity on bob's battlefield, and a
+-- second Chronicler on alice's.
 blightChroniclerBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->

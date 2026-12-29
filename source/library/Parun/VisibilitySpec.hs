@@ -208,16 +208,12 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
 noSeat :: [Viewpoint.Viewpoint]
 noSeat = [Viewpoint.Public, Viewpoint.EverySeat, Viewpoint.Everything]
 
--- CR 701.20a: a card whose reveal causes an ability to trigger is revealed from
--- the reveal, not from that ability's placement. Vision Skeins {1}{U} Instant,
--- "Each player draws two cards."; Thunderous Wrath {4}{R}{R} Instant, "deals 5
--- damage to any target. Miracle {R}"; Teferi, Hero of Dominaria's emblem,
--- "Whenever you draw a card, exile target permanent an opponent controls."
--- (Oracle checked against Scryfall 2026-10-16.) In alice's turn her Skeins has
--- bob draw the Wrath as his first card of the turn, and he reveals it; alice's
--- two emblem triggers are put on the stack ahead of his miracle trigger (CR
--- 603.3b), so their targets are chosen while his is still waiting. The pair
--- differs in bob's answer to the miracle offer alone.
+-- CR 701.20a: a card whose reveal causes an ability to trigger is revealed
+-- from the reveal, not from that ability's placement. In alice's turn her
+-- Vision Skeins has bob draw and reveal Thunderous Wrath (miracle); her two
+-- triggers from Teferi, Hero of Dominaria's emblem go on the stack ahead of
+-- his (CR 603.3b), so their targets are chosen while his is still waiting.
+-- The pair differs in bob's answer to the miracle offer alone.
 miracleBeforePlacementSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 miracleBeforePlacementSpec s registry = do
   let board :: (Stack.HasCallStack) => Bool -> m (((), GameState.GameState), [Visibility.Type.Visibility])
@@ -273,20 +269,15 @@ miracleBeforePlacementSpec s registry = do
     Spec.assertEqWith s "CR 400.2 at both of alice's target prompts, bob's Wrath is hidden from her" seen [Visibility.Type.Obscured, Visibility.Type.Obscured]
     Spec.assertEqWith s "off the same board: only the two emblem triggers were put on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 2
 
--- CR 701.20d's shuffle, read inside the resolution that revealed the card --
--- the window CR 701.20a keeps open while the spell resolves. No printing reads
--- that window after its shuffle: a card that reveals a library card it leaves
--- there either shuffles last (Grim Reminder, Prophecy), moves the card first
--- (Gifts Ungiven), or leaves it out of the shuffle (CR 701.24b, Mystical
--- Tutor's "shuffle and put that card on top"). Scryfall o:/reveal(s)? (it|them|that card|those cards)[^\n]*shuffle[^\n]*\. [A-Z][^\n]+/,
--- 2026-10-16, no hit that leaves the card behind. So Synthetic Recounted
--- Reminder ({1}{B} Sorcery, "Search your library for a card and reveal it, then
--- shuffle. Target player discards a card.") prints a question after the
--- shuffle; nothing in the CR forbids such a card.
+-- CR 701.20d's shuffle, read inside the resolution that revealed the card,
+-- the window CR 701.20a keeps open while the spell resolves. No printing asks
+-- anything after such a shuffle while leaving the card in it (Scryfall,
+-- 2026-10-16), so Synthetic Recounted Reminder searches, reveals, shuffles,
+-- then has target player discard.
 --
--- The pair is the moment, off one run: what bob, the discarding player, sees of
--- the revealed Hill Giant at the shuffle prompt, before anything is reordered,
--- and at his discard prompt, after. The shuffle answer keeps the Giant on top:
+-- The pair is off one run: what bob, the discarding player, sees of the
+-- revealed Hill Giant at the shuffle prompt, before anything is reordered, and
+-- at his discard prompt, after. The shuffle answer keeps the Giant on top:
 -- shuffled is reordered wherever the card lands. Three seats, so the target and
 -- the bystander are different players.
 shuffledRevealSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -324,18 +315,18 @@ shuffledRevealSpec s registry =
     Spec.assertEqWith s "CR 701.20a at the shuffle prompt bob sees the revealed Giant" (at "shuffle") (Just ([found], [Visibility.Type.Visible]))
     Spec.assertEqWith s "bob discarded a card" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
 
--- CR 401.5's special-action half, off printed cards: alice plays with her top
--- card revealed (Future Sight) and turns Pine Walker face up (CR 116.2b). Paying
--- its {4}{G}, she sacrifices Darksteel Colossus to Ashnod's Altar (CR 605.3a),
--- and the Colossus's replacement shuffles it into her library; the shuffle
--- answer sends the old top card to the bottom, so the top changes mid-payment.
--- What bob sees of her live top card is noted at each of her mana-source
--- prompts, either side of the shuffle, and at her priority prompts after it.
--- Driven through Engine.priorityLoop, whose special-action arms open the window.
+-- CR 401.5's special-action half: alice plays with her top card revealed
+-- (Future Sight) and turns Pine Walker face up (CR 116.2b). Paying its
+-- {4}{G}, she sacrifices Darksteel Colossus to Ashnod's Altar (CR 605.3a),
+-- and its replacement shuffles it into her library; the shuffle answer sends
+-- the old top card to the bottom, so the top changes mid-payment. What bob
+-- sees of her live top card is noted at each prompt either side of the
+-- shuffle. Driven through Engine.priorityLoop, whose special-action arms open
+-- the window.
 --
--- The Altar's activation is CR 401.5's other window, opened and closed inside
--- this one (Event.announcing): the prompts after it are the ones only the
--- special action's window holds.
+-- The Altar's activation opens and closes CR 401.5's other window inside this
+-- one (Event.announcing): only the prompts after it show the special action's
+-- window.
 specialActionTopSpec :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 specialActionTopSpec s registry =
   Spec.it s "CR 401.5 a top card new since a special action began is held back until it is finished" $ do

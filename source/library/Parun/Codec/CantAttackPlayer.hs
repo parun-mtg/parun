@@ -12,19 +12,14 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
 
--- | Parun.Codec.CantBeBlockedBy's shape with the second key naming PLAYERS
--- instead of blockers: four named keys, the last of them CR 508.1c's "unless"
--- gate.
+-- | Parun.Codec.CantBeBlockedBy's shape with the second key naming players
+-- instead of blockers, plus CR 508.1c's "unless" gate.
 --
--- "kinds" is required rather than defaulted to OfPlayer alone: CR 506.3's list
--- has three entries and which of them a printing names is the sentence itself,
--- so a card file states it.
+-- "kinds" is required rather than defaulted to OfPlayer alone: which of CR
+-- 506.3's kinds a printing names is the sentence itself.
 --
--- "defenders" and not a second "affected", for that codec's reason: the two keys
--- name opposite sides of one sentence, and naming them is what stops a card file
--- barring the restricted creatures from themselves.
---
--- "name" defaults to Nothing, Parun.Codec.AffectedUnless's reason.
+-- "defenders" and not a second "affected", so a card file can't bar the
+-- restricted creatures from themselves.
 codec :: Codec.Codec CantAttackPlayer.CantAttackPlayer
 codec =
   Fields.object $

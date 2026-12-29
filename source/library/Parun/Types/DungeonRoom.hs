@@ -8,18 +8,14 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.RoomIndex as RoomIndex
 
--- | CR 309.4: one room of a dungeon card -- a name, an ability, and the arrows
+-- | CR 309.4: one room of a dungeon card: a name, an ability, and the arrows
 -- pointing away from it.
 --
--- Parametric in @card@ for 'Parun.Types.Face.Face'\'s reason: the ability's payload
--- names a whole card (a token it creates), and @Parun.Types.Card@ ties the knot.
+-- Parametric in @card@ because the ability's payload names a whole card (a
+-- token it creates), and @Parun.Types.Card@ ties the knot.
 --
--- The room ability is carried as a bare 'Modal.Modal' rather than a whole
--- 'Parun.Types.TriggeredAbility.TriggeredAbility' because CR 309.4c fixes
--- everything else about it: every room ability has the same unprinted trigger
--- condition ("When you move your venture marker into this room") and no
--- intervening \"if\". Storing a condition per room would let card data disagree
--- with the rule; Parun.Engine.Dungeon mints the triggered ability instead.
+-- A bare 'Modal.Modal' because CR 309.4c fixes the trigger condition of every
+-- room ability; Parun.Engine.Dungeon mints the triggered ability.
 data DungeonRoom card = MkDungeonRoom
   { -- | CR 309.4b: the room's printed name. Flavor text that does not affect game
     -- play, kept so a transcribed dungeon reads like the card -- and reused as the

@@ -13,16 +13,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 
 -- | Every key is DEFAULTED to CR 708.2a's value, so a card lists only what its
--- own text lists: "a 2\/2 Cyberman artifact creature" writes a type line and
--- leaves the power and toughness out, and an effect that lists nothing at all
--- writes no object.
+-- own text lists.
 --
--- The KEYWORDS key is on the wire for the record's sake rather than for a card's:
--- the only listing that names one is a RULE's -- CR 702.168b's and CR 701.58a's
--- ward {2}, which Parun.Types.FaceDownCharacteristics.disguisedValue mints -- and
--- no printing in the pool lists a keyword for the object it turns face down. A
--- lossy codec would be the alternative, which is worse: the field would decode
--- back empty on a card that did name one.
+-- No card in the pool writes the KEYWORDS key, which only a RULE's listing
+-- names (CR 702.168b, 701.58a); it is on the wire so the codec is not lossy.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (FaceDownCharacteristics.FaceDownCharacteristics ability)
 codec abilityCodec =
   Fields.object $

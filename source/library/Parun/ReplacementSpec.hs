@@ -87,16 +87,10 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Zone as Zone
 
--- CR 614.5's applied set is what makes the CR 616.1 loop TERMINATE, not merely
--- correct: a regression there (an effect invoking itself repeatedly, e.g. two
--- Hardened Scales re-triggering each other forever) manifests as this group
--- hanging, not failing. "CR 614.5 two Hardened Scales are two instances" below
--- is the case that asserts the CORRECTNESS half (each gets exactly one
--- opportunity); the suite's timeout is the safety net for the TERMINATION half
--- -- it asserts nothing on a green run, and guards a hang rather than a
--- slowdown. This group used to carry a five-second budget of its own, dropped
--- with every other per-group budget in #3284: a hang fails at any figure, and
--- the slowest case here runs 0.02s.
+-- CR 614.5's applied set is what makes the CR 616.1 loop TERMINATE: a
+-- regression there (two Hardened Scales re-triggering each other forever)
+-- manifests as this group hanging, not failing. "CR 614.5 two Hardened Scales
+-- are two instances" asserts the correctness half.
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
   -- P9: a pattern's permanent match runs through the lower Parun.Engine.Filter over
@@ -117,15 +111,10 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         Spec.assertBool s (Replacement.matchesPermanent (Projection.viewsOf g1) g1 Nothing Map.empty Nothing (Filter.Type.HasCardType CardType.Creature) piker) "the creature matches HasCardType Creature"
         Spec.assertBool s (not (Replacement.matchesPermanent (Projection.viewsOf g1) g1 Nothing Map.empty Nothing (Filter.Type.HasCardType CardType.Creature) landId)) "the land does not match HasCardType Creature"
         Spec.assertBool s (Replacement.matchesPermanent (Projection.viewsOf g1) g1 Nothing Map.empty Nothing (Filter.Type.And []) landId) "the trivial filter matches the land too"
-  -- NOT a CR 614.5 test: this does not exercise the applied set at all. After
-  -- the first Rest in Peace redirects the event to Exile, the SECOND Rest in
-  -- Peace's pattern (whenDestination = Graveyard) no longer matches the
-  -- rewritten event, so `applies` alone -- not CR 614.5's applied-set --
-  -- is what stops the second application. Deleting the applied-set logic
-  -- from `loop` entirely leaves this test passing. What it actually proves:
-  -- a redirect whose output no longer matches its own `whenDestination`
-  -- cannot re-fire. See "CR 614.5 the applied set ..." below for the real
-  -- 614.5 coverage.
+  -- NOT a CR 614.5 test: after the first Rest in Peace redirects the event to
+  -- Exile, the SECOND's pattern (whenDestination = Graveyard) no longer
+  -- matches, so `applies` alone stops the second application. Deleting the
+  -- applied-set logic from `loop` leaves this passing.
   Spec.it s "CR 614.1a a redirect that no longer matches its own pattern cannot re-fire" $ do
     restInPeace <- S.printingOf s registry "Rest in Peace"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
@@ -160,30 +149,20 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         asked = PreventionSpec.answersFor S.identityAnswer g2 (Event.changeZone Settle.none piker Zone.Graveyard)
     Spec.assertEqWith s "the Piker was exiled, not buried" (Set.size (GameState.exile after)) 1
     Spec.assertBool s (not (PreventionSpec.wasAskedToReplace asked)) "no ChooseReplacement was raised"
-  -- Sharing the pass's board is what CR 704.3 asks of the two halves'
-  -- REPLACEMENT collection (cr-704-3-a-rest-in-peace-the-pass-buries-still-
-  -- exiles-what-the-pass-destroys-cr-704-5g.json); it is not what it asks of
-  -- the destroy funnel's existence filter, which stays live. CR 614.7 is why:
-  -- "If a replacement effect would replace an event, but that
-  -- event never happens, the replacement effect simply doesn't do anything."
-  -- A permanent the pass's put-into-graveyard half has already moved is not
-  -- on the battlefield to be destroyed, so the destruction never happens and
-  -- a regeneration shield on it must be neither applied nor spent.
+  -- The destroy funnel's existence filter stays live rather than sharing the
+  -- pass's board (CR 704.3), because of CR 614.7: a permanent the pass's
+  -- put-into-graveyard half has already moved is not on the battlefield to be
+  -- destroyed, so a regeneration shield on it must be neither applied nor
+  -- spent.
   --
-  -- The one shape in the pool that reaches it: a permanent named by both
-  -- halves of one pass. CR 704.5f's victims can never also be CR 704.5g's
-  -- (Parun.Engine.Sba's classify gives 704.5f priority) and Parun.Engine.Sba already
-  -- excludes CR 704.5j's and CR 704.5k's by name, so an Aura -- named by CR
-  -- 704.5m in the first half and CR 704.5g in the second -- is all that is
-  -- left. Getting one takes Liquimetal Coating plus Skilled Animator, since
-  -- every printed enchantment animator excludes Auras: the Aura is made an
-  -- artifact first, then animated as one. See Parun.AuraSpec's CR 303.4d case
-  -- for the same fixture proving the detach-then-bury order this builds on.
+  -- An Aura is the one shape in the pool that both halves of one pass can name
+  -- (CR 704.5m, then CR 704.5g). Getting one takes Liquimetal Coating plus
+  -- Skilled Animator, since every printed enchantment animator excludes Auras.
+  -- See Parun.AuraSpec's CR 303.4d case for the same fixture proving the
+  -- detach-then-bury order this builds on.
   --
-  -- The shield is seeded rather than activated because CR 701.19a's shield
-  -- "protects the permanent" its effect names, and the only two producers in
-  -- the pool -- Drudge Skeletons and Uthden Troll -- name themselves. No Aura
-  -- prints one, so there is no gameplay route to a shield on this Aura.
+  -- The shield is seeded: the pool's only producers name themselves (CR
+  -- 701.19a), and no Aura prints one.
   Spec.it s "CR 614.7 an Aura the same pass buries is never offered to a regeneration shield" $ do
     island <- S.printingOf s registry "Island"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
@@ -240,17 +219,6 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
         after = S.runPure S.identityAnswer shielded (Event.destroy Settle.none Regenerability.Regenerable [myr])
     Spec.assertBool s (Set.member myr (GameState.battlefield after)) "the indestructible creature survives"
     Spec.assertEqWith s "the shield is intact" (Foldable.length (StoredEffects.replacements (GameState.stored after))) 1
-  -- CR 208.2b's own elision, at the ChoiceOf boundary: such an ability
-  -- "lists two or more specific power and toughness values", so a
-  -- single-option as-enters choice is not a 208.2b choice at all and
-  -- must apply with no ChooseEntryOption prompt. NOT the same shape as
-  -- the CR 616.1 "one Hardened Scales alone is not asked about" case
-  -- above -- that is one CANDIDATE in a race between several sources;
-  -- this is one OPTION inside a single candidate's own payload, which
-  -- 616.1 (choosing which replacement effect applies) never reaches.
-  -- Built as rules-level data (a floating EntryR ChoiceOf with one
-  -- option, seeded via S.addReplacement) rather than a synthetic card
-  -- file: no printed card in the pool has a single-option choice.
   Spec.it s "CR 400.3 an Opponents zone-change redirect exiles an opponent's card, not your own" $ do
     -- Leyline of the Void's shape without the Leyline: a floating redirect
     -- whose source alice controls. Bob's card is exiled on the way to his
@@ -280,6 +248,9 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     Spec.assertEqWith s "bob really did take control of it" (Projection.controllerOf oid stolen) (Just S.bob)
     Spec.assertEqWith s "it reaches its OWNER's graveyard, unexiled" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
     Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 0
+  -- One OPTION inside a candidate's own payload, not CR 616.1's one CANDIDATE.
+  -- Rules-level data, seeded via S.addReplacement: no printed card in the pool
+  -- has a single-option as-enters choice.
   Spec.it s "CR 208.2b a single-option ChoiceOf is not a choice and must not prompt" $ do
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
     let (piker, g1) = S.addPermanent pikerPrinting S.alice (Setup.emptyGame S.bothPlayers)
@@ -337,38 +308,24 @@ atBob p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer S.bob))) sets
   _ -> S.identityAnswer p
 
--- CR 614.15's self-replacement effects and CR 616.1a's bucket, through the one
--- card in the pool that prints one.
+-- CR 614.15's self-replacement effects and CR 616.1a's bucket, through Galvanic
+-- Blast's metalcraft clause (an ability word, CR 207.2c).
 --
--- Galvanic Blast is CR 614.15's own description almost word for word -- "the text
--- creating a self-replacement effect is usually part of the ability whose effect
--- is being replaced, but the text can be a separate ability, particularly when
--- preceded by an ability word." Metalcraft is the ability word -- CR 207.2c lists
--- it by name and says ability words "have no special rules meaning" -- the clause
--- replaces the damage the spell's own first line deals, and the whole thing is
--- one instant.
---
--- The card's two lines resolve as two effects in the ISA, and in the opposite
--- order from the printing: the Replace comes first so the replacement exists
--- before the DealDamage proposes the event it replaces (CR 614.4, "replacement
--- effects must exist before the appropriate event occurs"). Nothing observes the
--- gap: CR 117.3b gives the active player priority only AFTER a spell resolves,
--- and CR 608.2g's last sentence forbids casting or activating anything during one.
--- So the printed reading and this one agree on every board.
+-- The card's two lines resolve as two effects, in the opposite order from the
+-- printing: the Replace comes first so the replacement exists before the
+-- DealDamage proposes the event it replaces (CR 614.4). Nothing observes the
+-- gap (CR 117.3b, 608.2g).
 galvanicBlastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 galvanicBlastSpec s registry =
   Spec.describe s "Galvanic Blast (CR 614.15)" $ do
-    -- CR 614.15's "own effect(s)": the clause replaces the damage ITS OWN SOURCE is
-    -- dealing and nothing else.
+    -- CR 614.15's "own effect(s)": the clause replaces the damage ITS OWN
+    -- SOURCE is dealing and nothing else.
     --
-    -- The row is seeded rather than cast, and its use count is widened to
-    -- Unlimited, because Galvanic Blast cannot show this on any board: the
-    -- Blast's own damage event is the first one the row is ever offered, and
-    -- Uses.Once spends it there (CR 614.3), so a second event would be untouched
-    -- whatever the pattern said. Widening the count is what lets both events
-    -- reach the same row, which is what isolates the PATTERN. Everything else --
-    -- the funnel, the CR 616.1 loop, the rewrite -- is the real machinery, and
-    -- the shape seeded is the one data/cards/galvanic-blast.json carries.
+    -- The row is seeded, with its use count widened to Unlimited, because
+    -- Galvanic Blast cannot show this on any board: Uses.Once spends the row on
+    -- the Blast's own event (CR 614.3), so a second event would be untouched
+    -- whatever the pattern said. The shape seeded is the one
+    -- data/cards/galvanic-blast.json carries.
     Spec.it s "CR 614.15 a source-scoped rewrite takes its own source's damage and no one else's" $ do
       pikerPrinting <- S.printingOf s registry "Goblin Piker"
       let base = Setup.emptyGame S.bothPlayers
@@ -384,28 +341,21 @@ galvanicBlastSpec s registry =
 -- Synthetic Voltaic Surge {1}{R} Instant: "Until end of turn, if a source you
 -- control would deal damage to a permanent or player and you control three or
 -- more artifacts, it deals double that damage to that permanent or player
--- instead." A floating (CR 614.3) row with a stated duration whose printed "if"
--- is separated from the resolution that installed it, which is what makes CR
--- 614.1's "they aren't locked in ahead of time" observable: the clause is asked
--- as the damage would happen, not when the row was created.
+-- instead." A floating (CR 614.3) row with a stated duration, whose printed
+-- "if" is asked as the damage would happen, not when the row was created (CR
+-- 614.1).
 --
--- SYNTHETIC because no printing has that pair with a DURATION. Scryfall,
--- 2026-08-21: `(t:instant or t:sorcery) o:"this turn" o:"instead" o:"if you"`,
--- `o:"this turn" o:"would" o:"instead" o:"as long as"`, `o:"this turn"
--- o:"would" o:"instead" (o:"only while" or o:"only as long as" or o:"only if
--- you")` and `o:"the next time" o:"would" o:"instead" o:"if"` return only
--- one-shot spells whose "if" is settled inside their own resolution (Galvanic
--- Blast) and permanents whose "as long as" rides a static ability (Anthem of
--- Rakdos). A printing of either family with a stated duration would replace the
--- synthetic.
+-- SYNTHETIC because no printing has that pair with a DURATION (Scryfall,
+-- 2026-08-21): only one-shot spells whose "if" is settled inside their own
+-- resolution (Galvanic Blast) and permanents whose "as long as" rides a static
+-- ability (Anthem of Rakdos). A printing of either family with a stated
+-- duration would replace it.
 --
--- Bonesplitter is the artifact, NOT Darksteel Myr: the case below destroys one to
--- turn the clause off, and rule 702.12b would refuse. Unattached it modifies
--- nothing, so the board reads only its count.
+-- Bonesplitter is the artifact, NOT Darksteel Myr: the case below destroys one,
+-- and rule 702.12b would refuse. Unattached it modifies nothing.
 --
--- Firebolt deals 2, so bob's life tells the two readings apart at every step: 20,
--- then 18 (printed) or 16 (doubled), then 14 either way is the coincidence this
--- avoids by asserting the intermediate.
+-- Firebolt deals 2, so bob's life is asserted at every step: 20, then 18
+-- (printed) or 16 (doubled); 14 at the end is reached either way.
 surgeBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Int -> (GameState.GameState, ObjectId.ObjectId, [ObjectId.ObjectId], [ObjectId.ObjectId])
 surgeBoard mountain splitter surge firebolt artifacts =
   let base = S.landsFor mountain S.alice 5 (Setup.emptyGame S.bothPlayers)
@@ -522,16 +472,13 @@ fixedEntryCostSpec s registry =
       Spec.assertEqWith s "Heart of Yavimaya entered" (onBattlefieldNamed "Heart of Yavimaya" after) 1
       Spec.assertEqWith s "Wood Elemental is a 1/1 off the one Forest its second answer named" (woodElementalSize after) (Just (1, 1))
 
--- Storm the Festival {3}{G}{G}{G} Sorcery, "Look at the top five cards of your
--- library. You may put up to two permanent cards with mana value 5 or less from
--- among them onto the battlefield. Put the rest on the bottom of your library in
--- a random order." (Oracle text checked against api.scryfall.com.) alice
--- casts it off three Llanowar Elves and three Islands; only then are two
--- untapped Forests put onto the battlefield, so no payment can tap one. Her
--- library, top first, is `top` followed by four Islands. Resolves the spell and
--- settles the board, putting `top` onto the battlefield. Wood Elemental's first
--- answer is every Forest offered and each later one only the first Forest,
--- pinned by id.
+-- Storm the Festival {3}{G}{G}{G} Sorcery puts up to two permanent cards with
+-- mana value 5 or less from the top five onto the battlefield. alice casts it
+-- off three Llanowar Elves and three Islands; only then are two untapped
+-- Forests put onto the battlefield, so no payment can tap one. Her library, top
+-- first, is `top` followed by four Islands. Resolves the spell and settles the
+-- board, putting `top` onto the battlefield. Wood Elemental's first answer is
+-- every Forest offered and each later one only the first Forest, pinned by id.
 festivalAfter :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> m GameState.GameState
 festivalAfter s registry top = do
   storm <- S.printingOf s registry "Storm the Festival"
@@ -601,23 +548,15 @@ riotAsks responses =
         _ -> False
    in Foldable.length (filter isRiot responses)
 
--- CR 702.52a / 614.11: Darkblast ({B} Instant, "Target creature gets -1/-1 until
--- end of turn. / Dredge 3" -- name, cost, type line and Oracle text checked
--- against api.scryfall.com 2026-09-18).
+-- CR 702.52a / 614.11: Darkblast ({B} Instant, "Target creature gets -1/-1
+-- until end of turn. / Dredge 3"), whose row is minted into a GRAVEYARD, so
+-- nothing has to be cast for it to stand.
 --
--- The pool's dredge producer and the only row rule 702 mints into a GRAVEYARD:
--- Parun.Engine.Keyword.graveyardReplacementsOf builds it off the card's keywords and
--- Parun.Engine.Projection.replacementsAffecting's graveyard walk gathers it, so
--- nothing has to be cast for the row to stand.
---
--- THE BOARD in every case: the Darkblast in alice's graveyard, her library
--- stocked with basics of four distinct names, and one call to Event.drawCard --
--- the narrowest path that raises CR 121.1's WouldDraw. The three cases differ in
--- exactly one thing each: the answer to the dredge prompt, and the size of the
--- library.
---
--- Every number is distinct -- four library cards, a dredge of three, one card
--- returned -- so no two readings land on the same count.
+-- In every case: the Darkblast in alice's graveyard, her library stocked with
+-- basics of distinct names, and one call to Event.drawCard, the narrowest path
+-- that raises CR 121.1's WouldDraw. Every number is distinct (four library
+-- cards, a dredge of three, one card returned), so no two readings land on the
+-- same count.
 darkblastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 darkblastSpec s registry = Spec.describe s "Darkblast (CR 702.52)" $ do
   Spec.it s "CR 702.52a dredging returns the card and mills three instead of drawing" $ do

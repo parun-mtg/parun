@@ -45,9 +45,9 @@ substituteAnnounced slot n cost =
 
 -- CR 107.3a / 601.2b: every comparison a component's criteria make against the
 -- value announced under this slot (Sidisi, Regent of the Mire's "a creature you
--- control with mana value X"), as a traversal of the operand. Its own walk
--- rather than one of `traverseAmount`'s amounts: the variable stands in a
--- Filter there, as Operand.AmountInSlot, not as a CostAmount.
+-- control with mana value X"), as a traversal of the operand. Not one of
+-- `traverseAmount`'s amounts: the variable stands in a Filter there, as
+-- Operand.AmountInSlot, not as a CostAmount.
 --
 -- Unprinted: a cost criterion comparing a count of counters against the
 -- announced value (a Filter.HasCounters AmountInSlot operand) would need an arm

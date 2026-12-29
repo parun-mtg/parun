@@ -12,17 +12,9 @@ import qualified Parun.Types.MoveCounters as MoveCounters
 import qualified Parun.Types.MovedKinds as MovedKinds.Type
 import qualified Parun.Types.Quantity as Quantity
 
--- | A bare object keyed by the record's field names. The tag that picks it is
--- written by Parun.Codec.Effect's MoveCounters arm.
---
--- `kinds` defaults to one kind the player picks and a count of one, so the
--- two-key form Agent's Toolkit writes stays the wire spelling of "move a
--- counter" with no kind named. `slot` defaults to Nothing for the same reason:
--- that is what "move a counter" with nothing looking back at it means, so a card
--- that says only that writes neither key.
---
--- Both sides are ObjectRefs, which the type's haddock explains, so the two are
--- spelled the same way on the wire and either may name a group.
+-- | A bare object keyed by the record's field names. `kinds` defaults to one
+-- kind the player picks and a count of one, "move a counter", and `slot` to
+-- Nothing.
 codec :: Codec.Codec MoveCounters.MoveCounters
 codec =
   Fields.object $

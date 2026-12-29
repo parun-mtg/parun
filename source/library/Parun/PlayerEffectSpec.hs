@@ -98,15 +98,10 @@ import qualified Parun.Types.While as While
 import qualified Parun.Types.WhileLimit as WhileLimit
 import qualified Parun.Types.Zone as Zone
 
--- The object every assertion below about a QUALITY-FREE prohibition passes to
--- prohibitsCasting, and a made-up one: CR 601.3's "can't cast spells" (Silence)
--- and "can't cast more than one spell" (Rule of Law) do not depend on WHICH
--- spell, and handing them a real card would suggest a dependence the rule does
--- not have. Nothing dereferences it -- only PlayerEffect.CantCastMatching reads
--- the object, and no board below carries one -- so an id no fixture mints is
--- the honest argument. That arm is asked about a real proposal instead, through
--- Cast.castable, in
--- Parun.CastProhibitionSpec's Null Chamber ones.
+-- The object the QUALITY-FREE prohibition cases pass to prohibitsCasting. Only
+-- PlayerEffect.CantCastMatching reads it, and no board below carries one, so an
+-- id no fixture mints will do. That arm is asked about a real proposal in
+-- Parun.CastProhibitionSpec's Null Chamber cases.
 anySpellId :: ObjectId.ObjectId
 anySpellId = ObjectId.MkObjectId 999999
 
@@ -451,14 +446,11 @@ adjustmentSpec s =
         (CostAdjustments.Engine.applyAdjustments (adjustments [] [ManaCost.MkManaCost [ManaSymbol.Snow]]) (ManaCost.MkManaCost [ManaSymbol.Generic 2, blue]))
         (ManaCost.MkManaCost [ManaSymbol.Generic 1, blue])
 
-    -- CR 107.4h's half of the same split: "Effects that reduce the amount of
-    -- generic mana you pay don't affect {S} costs." So an {S} in a COST is no
-    -- part of the generic component a reduction comes off -- were it counted
-    -- there, the {1} below would survive the reduction and re-emit as generic.
-    -- {1}{S} is Adarkar Windform's activation cost, not a printed mana cost:
-    -- Magic's three {S} mana costs are Arcum's Astrolabe's {S}, Icehide Golem's
-    -- {S} and Wowzer, the Aspirational's {C}{W}{U}{B}{R}{G}{S}, and none of them
-    -- carries the generic component that makes the two readings differ.
+    -- CR 107.4h: an {S} in a COST is no part of the generic component a
+    -- reduction comes off. Were it counted there, the {1} below would survive
+    -- the reduction and re-emit as generic. {1}{S} is Adarkar Windform's
+    -- activation cost; no printed mana cost has both {S} and a generic
+    -- component.
     Spec.it s "CR 107.4h a generic reduction does not affect an {S} in the cost" $
       Spec.assertEqWith
         s
@@ -585,19 +577,12 @@ phyrexianDiscountBoard forest discount cub growth copies n =
       )
 
 -- Synthetic Phyrexian Discount {2} Artifact: "Green spells you cast cost {G/P}
--- less to cast."
+-- less to cast." CR 118.7f says what such a reduction does, but no printed card
+-- has one (Scryfall, 2026-08-05).
 --
--- SYNTHETIC, and the only synthetic in this file. CR 118.7f exists to say what
--- a reduction written with a Phyrexian mana symbol does, so nothing in the
--- rules forbids the printing -- the pool merely lacks one. All 41 cards whose
--- oracle text carries a Phyrexian symbol (Scryfall, 2026-08-05) spend it in a
--- COST, never as the amount of a reduction, and none of the 539 cards saying
--- "less to cast" names one.
---
--- Green because Mutagenic Growth's whole cost is {G/P}, and the third case below
--- aims this reduction straight at it: the two sides of the
--- cancellation read the same symbol differently, and matching the colours is
--- what makes that visible rather than merely stipulated.
+-- Green because Mutagenic Growth's whole cost is {G/P}: the third case below
+-- aims the reduction at it, where the two sides of the cancellation read the
+-- same symbol differently.
 phyrexianDiscountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianDiscountSpec s registry =
   Spec.describe s "SyntheticPhyrexianDiscount" $ do
@@ -618,17 +603,11 @@ phyrexianDiscountSpec s registry =
         (totalManaCost S.alice cubId (ManaCost.MkManaCost [ManaSymbol.Generic 1, green]) gs)
         (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1]))
 
-    -- THE OTHER SIDE of the same symbol, and the reason CR 118.7f is a rule
-    -- about REDUCTIONS only. Mutagenic Growth's printed {G/P} is a symbol its
-    -- controller has not yet announced a route for (CR 601.2b precedes CR
-    -- 601.2f), so there is no green mana in the cost for a green reduction to
-    -- cancel -- Edgewalker's ruling read this way round, "if you choose to pay
-    -- such a cost with {W} or {B}, Edgewalker can reduce that part of the
-    -- cost". The reduction here is spent by nothing.
-    --
-    -- CR 118.7b turns the unspent green into one GENERIC mana, and this cost has
-    -- no generic component for CR 118.7a to take it off, so {G/P} is the answer
-    -- whether the stranded symbol spills or not.
+    -- The OTHER SIDE: a {G/P} in the COST whose route has not been announced
+    -- (CR 601.2b precedes CR 601.2f) holds no green mana for a green reduction
+    -- to cancel (Edgewalker's ruling). CR 118.7b turns the unspent green into
+    -- one GENERIC mana, and this cost has no generic component, so {G/P} is the
+    -- answer whether the stranded symbol spills or not.
     Spec.it s "an unannounced Phyrexian symbol in the COST offers nothing to cancel" $ do
       forest <- S.printingOf s registry "Forest"
       discount <- S.printingOf s registry "Synthetic Phyrexian Discount"
@@ -686,22 +665,12 @@ snowDiscountBoard forest discount cub piker copies n =
       )
 
 -- Synthetic Snow Discount {2} Artifact: "Green spells you cast cost {S} less to
--- cast."
+-- cast." CR 118.7g says what such a reduction does, but no printed card has one
+-- (Scryfall, 2026-08-05).
 --
--- SYNTHETIC, and the file's second. CR 118.7g exists to say what a reduction
--- written with snow mana symbols does, so nothing in the rules forbids the
--- printing -- the pool merely lacks one. All 46 cards whose oracle text carries
--- an {S} (Scryfall, 2026-08-05, digital-only printings included) spend it in a
--- cost or measure how much of it was spent, never as the amount of a reduction,
--- and no card's text contains "{S} less".
---
--- The criterion is green, and which criterion it is does not matter to CR
--- 118.7g: what the rule turns the {S} into is GENERIC mana, which is no more
--- particular about the spell than about the cost. What DOES matter is the spell
--- the reduction is aimed at, and green puts Longtusk Cub's {1}{G} in hand -- a
--- cost with a generic component, where 0-vs-1 is directly visible. Aim the same
--- reduction at a cost without one and both readings agree, which is the trap
--- this group's cases are shaped to avoid.
+-- Green puts Longtusk Cub's {1}{G} in hand, a cost with a generic component,
+-- where 0-vs-1 is directly visible. Aimed at a cost without one, both readings
+-- agree.
 snowDiscountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 snowDiscountSpec s registry =
   Spec.describe s "SyntheticSnowDiscount" $ do
@@ -780,28 +749,13 @@ hybridDiscountBoard land discount spell solRing copies n =
       )
 
 -- Synthetic Monocolored Hybrid Discount {2} Artifact: "Black spells you cast
--- cost {2/B} less to cast."
+-- cost {2/B} less to cast." CR 118.7e says what such a reduction does, but no
+-- printed card has one (Scryfall Oracle Cards bulk, 2026-08-06).
 --
--- SYNTHETIC, and the file's third. CR 118.7e exists to say what a reduction
--- written with a hybrid mana symbol does, so nothing in the rules forbids the
--- printing -- the pool merely lacks one. Of the 38,542 cards in Scryfall's
--- Oracle Cards bulk (2026-08-06, which carries un-set, playtest and digital-only
--- printings), not one states a reduction whose amount contains a hybrid symbol;
--- the three whose text puts a hybrid symbol in the same sentence as "less"
--- (Fiend Artisan, Eagle's Rescue, Reaping Willow) all spend it in an activation
--- cost beside a "mana value N or less".
---
--- {2/B} is CR 118.7e's own worked example, and the shape whose two halves differ
--- in the NUMBER of mana they take: "one black mana" against "two generic mana".
--- Khabál Ghoul's {2}{B} is the cost both halves bite -- it has a black symbol
--- for the one and a generic component of two for the other -- which is what
--- makes the pair below disagree by a whole land. THREE SWAMPS is the board that
--- tells the three readings apart: full price taps three, the {B} half taps two,
--- the {2} half taps one.
---
--- CR 118.7b-c cannot reach this group: the {2} half is generic mana and the {B}
--- half finds a black symbol waiting for it, so neither half is ever the excess
--- that rule spills onto the generic component.
+-- Both halves bite on Khabál Ghoul's {2}{B}, and differ by a whole land. THREE
+-- SWAMPS tells the three readings apart: full price taps three, the {B} half
+-- taps two, the {2} half taps one. Neither half is ever in excess, so CR
+-- 118.7b-c cannot reach this group.
 monocoloredHybridDiscountSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 monocoloredHybridDiscountSpec s registry =
   Spec.describe s "SyntheticMonocoloredHybridDiscount" $ do
@@ -887,21 +841,18 @@ reliquaryTowerSpec s registry =
       Spec.assertEqWith s "hand" (S.handSize S.alice after) 7
       Spec.assertEqWith s "two discarded" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 2
 
--- alice's board with BOTH maximum-hand-size effects live, built in one of the two
--- orders: `ringsFirst` decides whether The Ten Rings' printed CR 613.7a effect is
--- older or newer than Sea Gate Restoration's stored CR 613.7b one.
+-- alice's board with BOTH maximum-hand-size effects live, built in one of the
+-- two orders: `ringsFirst` decides whether The Ten Rings' printed CR 613.7a
+-- effect is older or newer than Sea Gate Restoration's stored CR 613.7b one.
 --
--- The two CARRIERS are the point, and no board of two permanents can replace them.
--- A permanent takes a fresh ObjectId every time it arrives (Event.placeObject), so
--- GameState.battlefield's Set walks two printed carriers in the very order their
--- timestamps give, and a board of two printed effects cannot tell the readings
--- apart. Printed against STORED can: the gather concatenates the two lists, so
--- without the sort every stored effect is read last whatever its stamp.
+-- Printed against STORED is the point. Two permanents would be walked in
+-- timestamp order by their ObjectIds anyway, but the gather concatenates
+-- printed and stored effects, so without the sort every stored one is read last
+-- whatever its stamp.
 --
 -- Five Plains in hand, ten in the library: the sorcery draws hand-plus-one, so
--- alice ends on eleven cards -- one over The Ten Rings' maximum, which is what
--- makes the cleanup discard tell the two readings apart. The library is stocked
--- past the draw so CR 104.3c decks nobody.
+-- alice ends on eleven cards, one over The Ten Rings' maximum, and CR 104.3c
+-- decks nobody.
 ringsAndRestoration :: Bool -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId)
 ringsAndRestoration ringsFirst plains island tenRings restoration =
   let gs0 = Setup.emptyGame S.bothPlayers
@@ -931,18 +882,15 @@ ringsAndRestoration ringsFirst plains island tenRings restoration =
         then let (ringsId, withRings) = rings ready in (resolve (cast withRings), ringsId)
         else let (ringsId, withRings) = rings (resolve (cast ready)) in (withRings, ringsId)
 
--- The Ten Rings, a Legendary Artifact: "Your maximum hand size is ten." Its
--- other line, the end-step draw to ten, is Parun.TriggerSpec's.
+-- The Ten Rings, a Legendary Artifact: "Your maximum hand size is ten."
 --
--- Sea Gate Restoration, the front face of a modal double-faced card: "Draw cards
--- equal to the number of cards in your hand plus one. You have no maximum hand
--- size for the rest of the game." Only the front face is cast here; the back
--- face's "you may pay 3 life" is exercised in Parun.ReplacementSpec.
+-- Sea Gate Restoration, a front face: "Draw cards equal to the number of cards
+-- in your hand plus one. You have no maximum hand size for the rest of the
+-- game."
 --
--- Together they are the pair CR 613.11's timestamp order decides, one on each
--- carrier: a SET maximum and a REMOVED one disagree, and Reliquary Tower's own
--- ruling says the later of the two wins. Both orders are built, so neither answer
--- can be reached by a fold that ignores the order.
+-- CR 613.11's timestamp order decides between them, the later winning
+-- (Reliquary Tower's ruling). Both orders are built, so a fold that ignores the
+-- order fails one.
 theTenRingsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 theTenRingsSpec s registry =
   Spec.describe s "TheTenRings" $ do

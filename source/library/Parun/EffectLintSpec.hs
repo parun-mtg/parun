@@ -607,22 +607,15 @@ printedBoxQuantity quantity = case quantity of
 
 -- Does this face print a power or toughness box CR 208.1/208.2 could not print?
 --
--- Projection.baseCharacteristics is why it matters: it evaluates the printed box
--- at the projection's SEED, before any layer has run. A Count there reads a board
--- nobody has described yet -- over Scope.InZone every candidate's view is
--- Nothing, so nothing is kept and Aggregation.Members aggregates the empty list
--- to 0; over Scope.InHistory and Scope.OverPlayers the seed view is bypassed
--- altogether (Parun.Engine.Count.evaluate reads snapshots and players directly),
--- so the box reads LIVE state and changes under the object. Either answer is a
--- number the card never printed; see #156.
+-- Projection.baseCharacteristics evaluates the printed box at the projection's
+-- SEED, before any layer has run, so a Count there would read either an empty
+-- board or, over Scope.InHistory and Scope.OverPlayers, LIVE state that changes
+-- under the object; see #156.
 --
--- Scoped to a card's own faces through `anyFace`, and that scope is load-bearing:
--- CR 111.3 lets the creating effect define a token's power and toughness by a
--- computed value -- Rootha, Mastering the Moment's "create an X/X ... token,
--- where X is the greatest mana value among instant and sorcery spells you've cast
--- this turn" -- which Resolve.bakeTokenCharacteristics settles into a Literal as
--- the token is created. So the wire format has to keep permitting the shape, and
--- this is a claim about what a CARD prints rather than one the codec could make.
+-- A lint and not a codec rule, scoped to a card's own faces through `anyFace`,
+-- because CR 111.3 lets a creating effect define a token's power and toughness
+-- by a computed value (Rootha, Mastering the Moment), which
+-- Resolve.bakeTokenCharacteristics settles as the token is created.
 printedBoxOffends :: Face.Face Card.Type.Card -> Bool
 printedBoxOffends card =
   not
@@ -719,19 +712,18 @@ phasePatternOffends replacement = case replacement of
   ReplacementEffect.PlaneswalkR {} -> False
 
 -- CR 614.1a: an InstructionR or a PerformerR pairing an instruction with a
--- rewrite its funnel cannot carry out. Both types admit every pair, and these go
--- silently wrong:
+-- rewrite its funnel cannot carry out. Both types admit every pair, and these
+-- go silently wrong:
 --
--- - DrawInstead on anything but a scry. A flip has no road for "it does not
---   happen" (CR 614.6) -- Event.proposeFlips flips one coin anyway -- and a draw
---   instruction replaced by a draw instruction re-proposes itself through a fresh
---   CR 616.1 loop, where CR 614.5 no longer keeps the row off it.
+-- - DrawInstead on anything but a scry. Event.proposeFlips flips one coin
+--   anyway (CR 614.6), and a draw instruction replaced by a draw instruction
+--   re-proposes itself through a fresh CR 616.1 loop, where CR 614.5 no longer
+--   keeps the row off it.
 -- - A scaling that can settle at zero (Subtract, Halve, Multiply 0). A scry 0
---   still asks and records CR 701.22d's event, where CR 701.22b says no scry
---   happens, and a flip of no coins asks for one.
--- - RollD20Instead on anything but a flip. Only Event.proposeFlips reads a roll
---   back as what it replaced; any other funnel would perform its instruction
---   anyway.
+--   still records CR 701.22d's event, where CR 701.22b says no scry happens,
+--   and a flip of no coins asks for one.
+-- - RollD20Instead on anything but a flip: only Event.proposeFlips reads a roll
+--   back as what it replaced.
 -- - ReturnSourceInstead on anything but a learn. Only Retriever Phoenix prints
 --   it, and a flip, a WouldThrow, has no road for it.
 -- - PerformFirst on a flip, which is a WouldThrow and not the WouldPerform its
@@ -739,9 +731,8 @@ phasePatternOffends replacement = case replacement of
 --   instructions Event.performOnce carries out.
 -- - SetTo on a flip, for PerformFirst's reason, and SetTo 0, a scaling settling
 --   at zero.
--- - A PerformerR naming an instruction no permanent carries out, which no
---   event ever reaches: only an assembly, a connive and an explore name their
---   performer.
+-- - A PerformerR naming an instruction no permanent carries out: only an
+--   assembly, a connive and an explore name their performer.
 -- - Unprinted: an InstructionR naming an explore, which a permanent and not a
 --   player carries out (CR 701.44a).
 --
@@ -803,21 +794,16 @@ isInstructionR replacement = case replacement of
   ReplacementEffect.PerformerR _ -> True
   _ -> False
 
--- Every replacement shape the codec accepts and no card may author, for
--- phasePatternOffends' reason and one more. A card cannot name an ObjectId or a
--- PlayerId, so the recipient a shield covers -- CR 615.7's, and CR 615.3's
--- unbounded one -- is for Resolve's prevention arms to write, CR 609.7a's chosen
--- SOURCE beside it likewise, and CR 615.7's remaining amount rides the same
--- carrier. A card says "a source of your choice" through the chosenSource of
--- Effect.PreventNextDamage, Effect.PreventAllDamage,
--- Effect.NextDamageInstance or Effect.RedirectDamage, which is a Filter
--- and names nothing. CR 122.1c's pair is engine-only for a
--- different reason: a RULE creates it off a permanent's counters, so a card
--- printing either half would be claiming an ability no rule gives it.
+-- Every replacement shape the codec accepts and no card may author. A card
+-- cannot name an ObjectId or a PlayerId, so the recipient a shield covers (CR
+-- 615.3, 615.7), CR 609.7a's chosen SOURCE and CR 615.7's remaining amount are
+-- for Resolve to write; a card says "a source of your choice" through an
+-- effect's chosenSource Filter. CR 122.1c's pair is engine-only because a RULE
+-- creates it off a permanent's counters.
 --
--- ControllerRelation.Among is the same prohibition on every arm's pattern at once:
--- the players a resolution named, which only an install bakes. So is Neighbor,
--- which no printed pattern watches (Replacement.relationHolds).
+-- ControllerRelation.Among, the players a resolution named, is likewise only an
+-- install's to bake. So is Neighbor, which no printed pattern watches
+-- (Replacement.relationHolds).
 --
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 engineOnlyOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
@@ -890,20 +876,15 @@ engineOnlyArmOffends replacement = case replacement of
   ReplacementEffect.TransformR {} -> False
   ReplacementEffect.SetInMotionR {} -> False
 
--- Is this damage rewrite one the ENGINE mints and no card may print? Three of
--- them, for three rules:
+-- Is this damage rewrite one the ENGINE mints and no card may print?
 --
---   * CR 615.7 versus CR 615.10 -- a counted shield is generated "by the resolution
---     of a spell or ability", never by the static ability a card prints.
---   * CR 122.1c -- the prevention shield counters create is created by the RULE, off
---     a permanent's counters (Parun.Engine.Projection.shieldOf), so a card printing
---     it would be claiming a static ability the rule does not give it.
---   * CR 614.9 -- a redirection whose Fixed destination names an ObjectId or a
---     PlayerId, which is card data's own prohibition; Resolve's RedirectDamage
---     arm is the one producer (#2378). A ControllerOf destination names
---     neither.
---
--- A printed one either way would be a rule that does not exist.
+-- - CR 615.7 versus CR 615.10: a counted shield is generated by a resolution,
+--   never by the static ability a card prints.
+-- - CR 122.1c: the prevention shield counters create is created by the RULE
+--   (Parun.Engine.Projection.shieldOf).
+-- - CR 614.9: a redirection whose Fixed destination names an ObjectId or a
+--   PlayerId, which only Resolve's RedirectDamage arm produces (#2378). A
+--   ControllerOf destination names neither.
 engineMintedDamage :: DamageRewrite.DamageRewrite (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 engineMintedDamage rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> True
@@ -1068,14 +1049,13 @@ turnSkip effect = case effect of
   Effect.SkipPhase e | SkipPhase.selector e == SkipWindow.WholeTurn TurnKind.AnyTurn -> Just e
   _ -> Nothing
 
--- phasePatternOffends one replacement class over, for the other fields the codec
--- accepts and only the engine writes: TurnUpR.requiring and TurnUpR.paying, CR
--- 702.37b's "if its megamorph cost was paid to turn it face up". That is a RULE's condition, minted
--- by Parun.Engine.Keyword.mintedReplacementsFor; a card's own CR 614.1e clause
+-- TurnUpR.requiring and TurnUpR.paying, CR 702.37b's "if its megamorph cost was
+-- paid to turn it face up", are a RULE's condition, minted by
+-- Parun.Engine.Keyword.mintedReplacementsFor. A card's own CR 614.1e clause
 -- states no procedure and applies down every road (Bubble Smuggler); see #987.
 --
--- Exhaustive rather than a wildcard, phasePatternOffends' discipline: a second
--- engine-baked field on this class must break this build rather than pass.
+-- Exhaustive rather than a wildcard, so a second engine-baked field on this
+-- class breaks this build.
 turnUpRequiringOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 turnUpRequiringOffends replacement = case replacement of
   ReplacementEffect.TurnUpR turnUpR -> Maybe.isJust (TurnUpR.requiring turnUpR) || Maybe.isJust (TurnUpR.paying turnUpR)
@@ -1124,11 +1104,9 @@ isTurnUpR replacement = case replacement of
   ReplacementEffect.TurnUpR _ -> True
   _ -> False
 
--- CR 615.5: "SOME PREVENTION EFFECTS also include an additional effect." So a
--- rider beside a rewrite that prevents nothing is a shape the type admits and
--- the rule does not -- Furnace of Rath's doubling with counters hung off it is
--- not a card. Stormwild Capridor is the pool's one card printing such a rider;
--- other cards print a PreventAll without one (Phyrexian Vindicator).
+-- CR 615.5: only a PREVENTION effect includes an additional effect, so a rider
+-- beside a rewrite that prevents nothing is a shape the type admits and the
+-- rule does not.
 --
 -- Exhaustive rather than a wildcard, this file's discipline for a sum: an arm
 -- that gains a riders field of its own must be classified here.
@@ -1166,9 +1144,8 @@ riderWithoutPreventionOffends replacement = case replacement of
 -- "may", but CR 615.12's inert application (Step.applyInertly) and
 -- Damage.alsoDealt reach a row without going through it, so a rider, a
 -- non-preventing rewrite or a counter removal would apply unasked; and
--- Replacement.askAllocation divides a countdown, and Replacement.allocations a
--- counter supply or a ceiling spanning recipients, as a shield nobody may
--- decline. Battletide Alchemist is the
+-- Replacement.askAllocation and Replacement.allocations divide a countdown or a
+-- counter supply as a shield nobody may decline. Battletide Alchemist is the
 -- pool's optional row.
 optionalDamageOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 optionalDamageOffends replacement = case replacement of
@@ -1315,14 +1292,11 @@ isByDirectionShield effect = case effect of
   Effect.RedirectDamage redirect -> RedirectDamage.direction redirect == DamageDirection.DealtBy
   _ -> False
 
--- Every PlayerRef a CLAUSE of this face holds: CR 118.12a's payer and CR 603.5's
--- asker. Both sit on Parun.Types.Clause rather than inside any effect, so neither
--- effect traversal reaches them; Parun.Engine.Resolve.Slots.modeSlots reads exactly this
--- pair, through the same playerRefSlots classification.
---
--- Over the GRANTED carriers as well as the printed ones, cardResolutionEffects'
--- scope: CR 613.1f's quoted ability is text this face printed, so a clause of one
--- is this face's clause.
+-- Every PlayerRef a CLAUSE of this face holds: CR 118.12a's payer and CR
+-- 603.5's asker. Both sit on Parun.Types.Clause rather than inside any effect,
+-- so neither effect traversal reaches them;
+-- Parun.Engine.Resolve.Slots.modeSlots reads the same pair. Granted carriers
+-- count too, as in cardResolutionEffects (CR 613.1f).
 faceClausePlayerRefs :: Face.Face Card.Type.Card -> [PlayerRef.PlayerRef]
 faceClausePlayerRefs card =
   Foldable.concatMap clausePlayerRefs
@@ -1641,19 +1615,13 @@ storedPlayerScope effect = case effect of
 
 -- The resolution-time QUESTIONS an ObjectRef can put: the arms
 -- Parun.Engine.Resolve.Common.askingObjects asks, and exactly the ones
--- Parun.Engine.Resolve.Slots.objectRefObjects answers [] for. ChosenPermanents
--- splits on its count, since Effect.Pair takes one partner (CR 702.95a), and an
--- exact count other than one is allowed only in a move, where Split the Party's
--- test reaches it.
--- A choice out of another zone is its own question, whatever its count, and so
--- is one reaching into the chooser's own zones, which only a move's test (Lich's
--- Mastery) reaches.
--- ChosenCardFromAmong splits off its uncapped "any number", which only a
--- reveal's test (Lead the Stampede) and a move's (Ransack) reach, and its pile
--- split (CR 700.3), which only a move's test (Sphinx of Uthuun) reaches.
--- ChosenCardInHand splits off its "up to", which only a move's test (The Great
--- Aurora) and a reveal's (Invasion of Tarkir) reach, and ChosenCardInGraveyard its "up to", which only a move's
--- test (Liliana, the Necromancer; Ill-Gotten Gains) reaches.
+-- Parun.Engine.Resolve.Slots.objectRefObjects answers [] for.
+--
+-- An arm splits where only some opcodes' tests reach one of its shapes: a count
+-- other than one or an "up to", a choice out of another zone or the chooser's
+-- own zones, an uncapped "any number", a pile split (CR 700.3).
+-- ChosenPermanents splits on its count because Effect.Pair takes one partner
+-- (CR 702.95a).
 data Question
   = CardInGraveyard
   | AnyCardsInGraveyards
@@ -1737,20 +1705,14 @@ questionOf ref = case ref of
 chooserRef :: ObjectRef.ObjectRef -> Bool
 chooserRef = Maybe.isJust . questionOf
 
--- The questions a card may write at a position that reaches askingObjects: those
--- a gameplay test exercises there. askingObjects asks every one wherever it is
--- reached, so this is the fence that keeps a card from loading a combination no
--- test reaches. A position read through the pure objectRefObjects allows none.
+-- The questions a card may write at a position that reaches askingObjects:
+-- those a gameplay test exercises there. askingObjects asks every one wherever
+-- it is reached, so this fence keeps a card from loading a combination no test
+-- reaches. A position read through the pure objectRefObjects allows none.
 --
--- A move's: every question but ChosenAmong, which only MoveToZone adds. The scenario
--- ransack-sends-the-chosen-to-the-bottom-and-orders-the-rest reaches
--- AnyCardsFromAmong,
--- split-the-party-returns-half-a-target-player-s-creatures-rounded-up
--- SeveralPermanents, and
--- cr-601-2f-gorex-exiles-any-number-of-creature-cards-and-returns-them-at-random
--- RandomAmong, and the Lich's Mastery scenarios AcrossOwnZones.
--- OffBattlefield's ask is Parun.Engine.Resolve.Effect's chosenPermanents,
--- which Mirror of Fate's scenario reaches through Effect.ChoosePermanents; no
+-- A move's: every question but ChosenAmong, which only MoveToZone adds.
+-- OffBattlefield's ask is Parun.Engine.Resolve.Effect's chosenPermanents, which
+-- Mirror of Fate's scenario reaches through Effect.ChoosePermanents; no
 -- permanent opcode's test reaches it.
 movedQuestions :: [Question]
 movedQuestions = filter (/= ChosenAmong) [minBound .. maxBound]
@@ -1784,20 +1746,17 @@ payGatesOf :: Printing.Printing -> [PayGate.PayGate]
 payGatesOf = Maybe.mapMaybe Repeat.payGate . repeatsOf
 
 -- Every ObjectRef position one effect holds, each tagged with the questions a
--- card may write there. effectFilters' sibling one field shallower: that traversal takes
--- each ref's Filters, this one takes the ref.
+-- card may write there. effectFilters takes each ref's Filters, this one takes
+-- the ref.
 --
 -- NOT recursive into a nested effect list, unlike effectFilters: every caller
--- comes through cardAuthoredEffects, which has already closed over the four
--- nesting arms with effectWithNested, and recursing here would double-count.
+-- comes through cardAuthoredEffects, which has already closed over the nesting
+-- arms with effectWithNested, and recursing here would double-count.
 --
--- Exhaustive and hand-maintained with effectFilters' caveat, and the missing `_`
--- is the whole point: a NEW opcode taking an ObjectRef allows no question only
--- by being written so here, and the build breaks until somebody decides. The one
--- thing -Werror cannot catch is an arm written `[]` that does hold a ref, which
--- is what the cross-check against effectFilters below is for.
--- The same positions Resolve.effectObjectRefs names, tagged: a position added
--- to one belongs in the other, and the two lists are read side by side.
+-- Exhaustive with no `_`, so a NEW opcode breaks the build until somebody
+-- decides. -Werror cannot catch an arm written `[]` that does hold a ref, which
+-- is what the cross-check against effectFilters below is for. A position added
+-- here belongs in Resolve.effectObjectRefs too.
 effectObjectRefs :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [([Question], ObjectRef.ObjectRef)]
 effectObjectRefs effect =
   let read_ :: [ObjectRef.ObjectRef] -> [([Question], ObjectRef.ObjectRef)]
@@ -2011,15 +1970,8 @@ effectObjectRefs effect =
         Effect.ChooseNumber {} -> []
         Effect.BindAmount {} -> []
         Effect.BindPlayers {} -> []
-        -- Truth or Tale's "an opponent chooses one of those piles" asks here,
-        -- Spellweaver Volute's "another instant card in a graveyard" (the scenario
-        -- spellweaver-volute-casts-a-copy-exiles-the-card-and-moves-to-another-instant),
-        -- Animal Magnetism's "an opponent chooses a creature card from among them"
-        -- (animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top),
-        -- River Song's Diary's "choose one of them at random"
-        -- (river-songs-diary-casts-one-of-four-exiled-spells-drawn-at-random),
-        -- and Hew the Entwood's "choose any number of artifact and/or land cards"
-        -- (hew-the-entwood-chooses-its-lands-before-sorcerous-spyglass-shows-a-hand).
+        -- Each question here has a gameplay scenario; Truth or Tale's pile
+        -- choice and Hew the Entwood's "any number" are two.
         Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         Effect.Tap tap -> read_ [Tap.ref tap]
@@ -2139,56 +2091,16 @@ inertChoosers effect =
     Monad.guard (Foldable.notElem question allowed)
     pure ref
 
--- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
--- loop's, a damage instruction's, a destruction's, a shuffle-in's, a
--- modification's, a reveal's, a discard's, a counter placement's, a copy's candidates' or a change of targets'
--- spells'. MoveToZone gathers it
--- member by member (Parun.Engine.Resolve.Arms.Zones's gather), and
--- GrantPlayFromExile reads its ref
--- through
--- Resolve.Slots.objectRefObjects, whose AllOf arm is the union -- the scenario
--- cr-601-3-flameskull-played-land-closes-flameskull-s-own-cast proves it.
--- ForEach sweeps an AllOf's members through Resolve.Common.loopMembers'
--- objectRefRecipients read, whose AllOf arm is the union too -- Juxtapose's "you and target player", proved by
--- the board-effect scenario cr-608-2d-juxtapose-exchanges-each-player-s-greatest-mana-value-creature-then-artifact.
--- DealDamage reads each part's recipients through objectRefRecipients too --
--- Inferno Elemental's "that creature", whichever of its two block slots is
--- bound, proved by the scenarios inferno-elemental-burns-the-creature-it-blocks
--- and inferno-elemental-burns-the-creature-blocking-it.
--- Destroy reads its ref through askingObjects, whose AllOf arm is the union
--- too -- Loyal Sentry's "that creature and this creature" in one batch, proved
--- by the scenario loyal-sentry-destroys-both-creatures-at-once.
--- ModifyTarget reads its ref through askingObjects too -- Kang, Suspicious
--- Captain's "Kang and that creature", proved by the goad scenario
--- kang-suspicious-captain-goads-for-as-long-as-bob-controls-kang.
--- ShuffleIntoLibrary reads its ref through objectRefObjects too -- Timetwister's
--- "their hand and graveyard" as one move and one shuffle, proved by
--- Parun.MassEffectSpec's Timetwister group.
--- OfferCast reads its ref through askingObjects too -- Invoke Calamity's "from
--- your graveyard and/or hand", proved by the scenario
--- invoke-calamity-casts-two-spells-from-graveyard-and-hand-and-stops-at-two.
--- CopyStackObject's CopyTargets.ForEach reads its candidates through
--- objectRefRecipients too (Resolve.Common.copyForEachTargets) -- Radiate's
--- "each other permanent or player", proved by the scenario
--- cr-707-10d-radiate-copies-the-bolt-for-each-other-permanent-or-player-it-could --
--- so it alone is exempt, not the opcode: the copy's own ref stays refused.
--- Tap reads its ref through objectRefObjects and Untap through askingObjects
--- -- Teferi, Who Slows the Sunset's "the chosen permanents you control", proved
--- by the scenarios teferi-who-slows-the-sunset-untaps-the-chosen-permanents-*.
--- Reveal reads its ref through askingObjects too -- Psychotic Episode's "their
--- hand and the top card of their library", proved by the scenarios
--- psychotic-episode-puts-the-chosen-*.
--- Discard's These reads its ref through askingObjects too -- Distended
--- Mindbender's "those cards" as one event, proved by the scenario
--- distended-mindbender-s-two-discards-trigger-inti-once.
--- PutCounters reads each part's ref through askingObjects too -- Omo, Queen of
--- Vesuva's "each of up to one target land and up to one target creature", proved
--- by the scenarios omo-queen-of-vesuva-*.
--- ChangeTargets reads the spells it changes through objectRefObjects too --
--- Chef's Kiss's "the spell and the copy", proved by data/scenarios/chefs-kiss
--- -- so they alone are exempt: a ref bounding the new targets stays refused.
--- The other opcodes' one-ref reads (a sticker's candidates, a copy's archived
--- source) would read the union as a single arm.
+-- An ObjectRef.AllOf under an opcode that would read the union as a single arm.
+-- An opcode is exempt when it reads the ref through something whose AllOf arm
+-- is the union: Parun.Engine.Resolve.Arms.Zones's gather,
+-- Resolve.Slots.objectRefObjects, or Resolve.Common's askingObjects and
+-- objectRefRecipients. A scenario proves each exempt read, for instance
+-- loyal-sentry-destroys-both-creatures-at-once.
+--
+-- CopyStackObject's exemption is its CopyTargets.ForEach candidates alone, and
+-- ChangeTargets' the spells it changes alone: the copy's own ref and a ref
+-- bounding the new targets stay refused.
 strayAllOf :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 strayAllOf effect =
   let holdsAllOf ref = case ref of
@@ -2284,19 +2196,14 @@ unpairedMelds cards =
    in fmap fst (filter (\(name, c) -> not (paired name c)) (Map.toList counterparts))
 
 -- A MINTED face's own SourceHostFramed filters, for the effect that mints it.
--- They come through effectFilters -- Effect.Create's arm ends
--- `overFaces cardFilters card` -- and inside a CARD that tag means the TOKEN's
--- host, which is not the comparison below's vocabulary: Ashiok, Wicked
--- Manipulator's Nightmare carries a CR 603.4 intervening "if" and no ObjectRef at
--- all, and effectObjectRefs rightly answers [] for a Create. A minted face's own
--- positions are cardFilters' business, and the mintedFaces lints are where they
--- are read.
+-- They come through effectFilters -- Effect.Create's arm ends `overFaces
+-- cardFilters card` -- and inside a CARD that tag means the TOKEN's host, so
+-- effectObjectRefs rightly answers [] for a Create. The mintedFaces lints read
+-- a minted face's own positions.
 --
 -- Over effectWithNested rather than the effect alone, because effectFilters
 -- recurses into a nested effect list of its own: a Create inside a rider
--- contributes its token's filters to the enclosing effect's tally too. That
--- closure is a superset of effectFilters' own recursion, which can only subtract
--- within the effect whose tally it is being subtracted from.
+-- contributes its token's filters to the enclosing effect's tally too.
 mintedOwn :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set (Filter.Type.Filter Keyword.Keyword)
 mintedOwn effect = Set.fromList $ do
   e <- CardSpec.effectWithNested effect
@@ -2386,28 +2293,22 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Card.isAura card)) "not an Aura"
     Spec.assertEqWith s "no enchant slot" (Card.enchantSlotMap card) Map.empty
   -- CR 303.4 / 702.5a: the biconditional. An Aura without enchant has no legal
-  -- target and could never be cast; a non-Aura with enchant declares a restriction
-  -- nothing reads. The D4 lint cannot see either, because it walks
-  -- Mode.targetSlots and the enchant slot is not there -- the same shape the two
-  -- pregame windows had until the hand-action sweep above.
-  --
-  -- "AT LEAST one", since CR 702.5c lets an Aura have several -- the count is not
-  -- what makes a card an Aura, only the presence.
+  -- target and could never be cast; a non-Aura with enchant declares a
+  -- restriction nothing reads. A mode-slot lint cannot see either, because the
+  -- enchant slot is not in Mode.targetSlots. An Aura may have several enchant
+  -- abilities (CR 702.5c).
   Spec.it s "a card is an Aura iff it declares an enchant ability" $ do
     ps <- S.allPrintings s corpus
     let offends c = Card.isAura c /= not (Foldable.null (Face.enchant c))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "Aura iff enchant" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 702.5c conjoins the instances' POOLS as well as their Filters, and
-  -- Parun.Engine.Card.poolMeet writes that intersection only where one pool sits
-  -- inside all the rest; otherwise the fold admits nothing, which is exact for a
-  -- disjoint pair (CR 702.5d) and stricter than the rule for an overlapping one
-  -- (AnyTarget against Permanents). This lint keeps a card off the latter by
-  -- refusing every non-nesting set -- read over BOTH roads to the fold
-  -- (CardSpec.enchantSlots), since Parun.Engine.Projection appends a
-  -- Modification.GainEnchant to the printed list before the fold sees it, less
-  -- any the card's own Modification.LoseEnchant takes away: Animate Dead's
-  -- graveyard instance is gone by the time its Creatures one is gained.
+  -- Parun.Engine.Card.poolMeet writes that intersection only where one pool
+  -- sits inside all the rest; otherwise the fold admits nothing, which is
+  -- stricter than the rule for an overlapping pair (AnyTarget against
+  -- Permanents). So every non-nesting set is refused, over both roads to the
+  -- fold (CardSpec.enchantSlots), less any instance the card's own
+  -- Modification.LoseEnchant takes away (Animate Dead).
   Spec.it s "every card's enchant pools nest" $ do
     ps <- S.allPrintings s corpus
     let lost c = do
@@ -2417,40 +2318,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offends c = not (Foldable.null (live c)) && Maybe.isNothing (Card.poolMeet (fmap TargetSlot.pool (live c)))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card's enchant pools fail to nest, since the fold then admits nothing" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Parun.Engine.Card.allTargetSlots binds the enchant slot under this name, so a
-  -- mode declaring it would be silently shadowed.
   -- #199: no card authors a layer-2 control modification into an effect that
-  -- RESOLVES. SetControllerToSource is the payload-free constructor and is
-  -- INERT when stored: Projection.layerTwo reads only
-  -- Modification.SetController off stored effects, Projection.controlGrants reads control-granting
-  -- static abilities off Face.staticAbilities and never off stored effects, and
-  -- Projection.applyModification's SetControllerToSource arm is the identity.
-  -- A card authoring one would resolve, store the effect, and grant control to
-  -- no one -- there is nothing for CR 800.4a to end (see Parun.Engine.Departure's
-  -- proofs).
+  -- RESOLVES. A stored SetControllerToSource is INERT, so such a card would
+  -- grant control to no one, and Modification.SetController bakes a PlayerId a
+  -- card cannot know. Control on a card belongs on a STATIC ability (Control
+  -- Magic), which the projection re-derives and never stores.
   --
-  -- BOTH control constructors, not just the payload-free one: baking a
-  -- PlayerId into static card text is equally unreal, since a card cannot
-  -- know who is playing. Control on a card belongs on a STATIC ability
-  -- (Control Magic), which the projection re-derives and never stores.
-  --
-  -- Asked as an EQUALITY on Layer through Projection.layer -- the sanctioned
-  -- classification -- rather than by casing on Modification, which only
-  -- Parun.Engine.Projection may do. Layer.Control is exactly the two control
-  -- constructors, so this covers a third one automatically.
-  --
-  -- A codec-level rejection would be the wrong shape: (Codec.decode Modification.codec) is
-  -- shared with staticAbilities, which Control Magic legitimately uses.
+  -- Asked as an EQUALITY on Layer through Projection.layer rather than by
+  -- casing on Modification, which only Parun.Engine.Projection may do. Not a
+  -- codec-level rejection, since staticAbilities shares the codec.
   Spec.it s "no card authors a control modification into a resolving effect (#199)" $ do
     let offends effect = case effect of
           Effect.ModifyTarget (ModifyTarget.MkModifyTarget _ modification _ _) -> Projection.layer modification == Layer.Control
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "control belongs on a static ability, never in a stored effect" (fmap (S.nameOf . Printing.card) offenders) []
-  -- CR 608.2h: Modification.Goaded's seat is baked by a resolution
-  -- (Projection.freezeQuantities), and a card cannot know who is playing, so
-  -- card data writes the bare tag; the codec round-trips a seat, #199's reason
-  -- for a lint. Counted off the encoding, so every carrier is reached.
   -- Unprinted: an effect making a permanent a copy of a random reference card
   -- (CopyOriginal.AtRandom under Effect.BecomeCopy); CreateCopy's tokens (Momir
   -- Vig, Simic Visionary Avatar) and a card played under PlayAsCopy (Dakkon
@@ -2520,22 +2402,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "no card writes a baked goader (CR 608.2h)" $ do
     let offenders = fmap fst (filter (Foldable.any (bakesGoader . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "a goader is the resolving controller, never card data" (fmap (S.nameOf . Printing.card) offenders) []
-    -- Not vacuous: Kang, Suspicious Captain's bare tag is seen and passes, and
-    -- a planted seat offends.
+    -- A resolution bakes the seat (Projection.freezeQuantities) and the codec
+    -- round-trips it, so this lint is counted off the encoding. Not vacuous:
+    -- Kang, Suspicious Captain's bare tag is seen and passes, and a planted
+    -- seat offends.
     kang <- S.printingOf s registry "Kang, Suspicious Captain"
     let kangJson = CardSpec.encodeFace (S.combinedFace kang)
     Spec.assertBool s (FilterPositionLintSpec.jsonAtoms (Text.pack "Goaded") kangJson /= 0 && not (bakesGoader kangJson)) "Kang's bare goad passes"
     Spec.assertBool s (bakesGoader (Value.object [Value.pair "type" (Value.string "Goaded"), Value.pair "value" (Value.integer 0)])) "a baked goader offends"
   -- CR 106.6 restricts how mana "can be spent"; it never forbids spending it
   -- outright. A Parun.Types.ManaRestriction with no half set is mana no payment
-  -- may ever use (or, under prohibits, mana restricted in nothing), which is
-  -- mana the card might as well not have added (or not restricted) -- so it
-  -- is card data that means nothing rather than a rule parun implements. The
-  -- one exception is a prohibition barring generic mana alone (Jegantha, the
-  -- Wellspring), which restricts the symbols rather than the payments. Nothing
-  -- in the codec can refuse it: every field defaults to Nothing, which is what
-  -- lets Mishra's Workshop write one key, Omen Hawker another and Overgrown
-  -- Zealot a third.
+  -- may ever use (or, under prohibits, mana restricted in nothing). The one
+  -- exception is a prohibition barring generic mana alone (Jegantha, the
+  -- Wellspring), which restricts the symbols rather than the payments. The
+  -- codec cannot refuse it: every field defaults to Nothing.
   Spec.it s "no card adds mana no payment could spend (CR 106.6)" $ do
     let offends effect = case effect of
           Effect.AddMana addition -> case ManaAddition.restriction addition of
@@ -2551,14 +2431,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a restriction admitting no kind of payment is unspendable mana" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 612.2's family gate lives on a modification's CONSTRUCTOR:
   -- Parun.Engine.Projection.Rewrite.rewriteModification swaps a land-type word
-  -- only inside the two land arms and a creature-type word only inside the two creature
-  -- arms. Subtype and RemoveSubtype carry no family -- they exist for CR
-  -- 205.3g's artifact types, CR 205.3h's enchantment types and CR 205.3j's
-  -- planeswalker types, which no printed text changer reaches -- and are
-  -- deliberately left unrewritten there. That is
-  -- sound only while neither holds, anywhere in the pool, a word a text changer
-  -- could swap. This is the fence, and the reason the two family arms were not
-  -- generalised into Subtype.
+  -- only inside the land arms and a creature-type word only inside the creature
+  -- arms. Subtype and RemoveSubtype carry no family (CR 205.3g, 205.3h, 205.3j)
+  -- and are left unrewritten, which is sound only while neither holds a word a
+  -- text changer could swap.
   Spec.it s "CR 612.2 no Subtype or RemoveSubtype carries a land type or a creature type" $ do
     ps <- S.allPrintings s corpus
     -- Each subtype is paired with whether its arm adds (True) or removes it.
@@ -2599,57 +2475,38 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- that prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any moves . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card returning itself transformed"
     Spec.assertEqWith s "a token is not a card, so no token is created transformed" (fmap (S.nameOf . Printing.card) offenders) []
-  -- MoveToZone's Maybe SlotName binds what CR 400.7 minted at the destination, in
-  -- one of two shapes: ONE incarnation for a move of one card (Befriending the
-  -- Moths' "it"), and a GROUP for a move of several (Act on Impulse's "those
-  -- cards"). Parun.Engine.Resolve picks by how many actually arrived, and only the
-  -- singular shape is visible to a SINGULAR READER -- Resolve.slotOne reads
-  -- Binding.targets, which a group never fills. Filter.IsBound is NOT one: it
-  -- goes to Filter.Context's slotObjects, where a group is every one of its
-  -- members.
+  -- MoveToZone's Maybe SlotName binds what CR 400.7 minted at the destination:
+  -- ONE incarnation for a move of one card, and a GROUP for a move of several.
+  -- Parun.Engine.Resolve picks by how many actually arrived, and a SINGULAR
+  -- READER sees only the first shape -- Resolve.slotOne reads Binding.targets,
+  -- which a group never fills -- so reading a slot a plural move bound would
+  -- silently name nothing. Filter.IsBound is NOT singular: a group is every one
+  -- of its members.
   --
-  -- So the shape a card must not author is a singular read of a slot a move that
-  -- may take SEVERAL cards bound: it would silently name nothing rather than
-  -- fail. WHICH reads are singular is `readSingly` below and not this paragraph
-  -- -- an opcode is one when Resolve hands its slot to legalOne or slotOne with
-  -- no slotGroup fallback beside it, which many of them do. A MoveToZone whose
-  -- own ref is an InSlot is NOT one, despite reading the slot by hand rather
-  -- than through Resolve.objectRefObjects: its branch asks slotGroup FIRST and
-  -- moves every member, which is Feral Lightning's "exile them" and Ignorant
-  -- Bliss' "return those cards to your hand".
+  -- WHICH reads are singular is `readSingly`: an opcode is one when Resolve
+  -- hands its slot to legalOne or slotOne with no slotGroup fallback beside it.
+  -- A MoveToZone whose own ref is an InSlot is not, asking slotGroup FIRST.
   Spec.it s "no card reads a slot a plural move bound with a singular reader" $ do
     ps <- S.allPrintings s corpus
     let -- Every slot Parun.Engine.Resolve hands to a SINGULAR read with no group
-        -- fallback beside it: `legalOne` over the legal-target map, or `slotOne`
-        -- over the resolving object's own target bindings. Both are
+        -- Every slot Parun.Engine.Resolve hands to a SINGULAR read with no
+        -- group fallback beside it: `legalOne` over the legal-target map, or
+        -- `slotOne` over the resolving object's own target bindings. Both are
         -- Binding.onlyOne, so a slot naming several objects answers Nothing and
         -- the instruction is skipped in silence. In Resolve's own arm order, so
         -- the enumeration is checkable by reading down that file.
         --
-        -- One shape of singular reader is deliberately absent:
-        -- Effect.ControlPlayerNext, Effect.ControlPlayerThisResolution,
-        -- MonarchTarget's InSlot and ExchangeSides' WithController match
-        -- Recipient.ToPlayer, and no binder in boundPlurally mints a player slot.
+        -- Deliberately absent: Effect.ControlPlayerNext,
+        -- Effect.ControlPlayerThisResolution, MonarchTarget's InSlot and
+        -- ExchangeSides' WithController match Recipient.ToPlayer, and no binder
+        -- in boundPlurally mints a player slot.
         --
-        -- A PlayerRef an effect carries is NOT one of these arms: it sits inside
-        -- a payload rather than being one, so readSinglyInPlayerRefs below is its
-        -- leg.
-        --
-        -- A slot read from inside a NUMBER is not one of these arms either:
-        -- Quantity.AgainstSlot reaches Filter.soleInSlot, which declines a
-        -- group of several as Binding.onlyOne does, and readSinglyInQuantities
-        -- below is its leg. Filter.IsControllerOfBound, the third reader through
-        -- that funnel, is filterSlotsReadSingly's; Filter.IsBound reads the whole
-        -- set, so it is no risk and no fence for the others either.
-        --
-        -- A PlayerRef NESTED IN a quantity -- Quantity's own HolderOfBound
-        -- arm -- is covered by the same leg: QuantitySlot.slots answers empty
-        -- for it, but quantitySlots folds nestedRefs, so it arrives at
-        -- Resolve.playerRefSlots' own arity like any other reference.
-        --
-        -- The condition of a DELAYED ability is a singular reader too, and it is
-        -- fenced on both axes: triggerConditionSlots and filterSlotsReadSingly
-        -- both join this list inside clashesIn below, which is why the sweep is
+        -- The other singular reads have legs of their own: a PlayerRef an
+        -- effect carries (readSinglyInPlayerRefs), a slot read from inside a
+        -- NUMBER (readSinglyInQuantities, which reaches a PlayerRef nested in
+        -- one too), a Filter (filterSlotsReadSingly) and a DELAYED ability's
+        -- condition (triggerConditionSlots and filterSlotsReadSingly). The
+        -- conditions join this list inside clashesIn, which is why the sweep is
         -- over the FACE rather than over an effect list.
         readSingly effect = case effect of
           -- CR 701.14b's pair, which is why both slots count; a paired fight
@@ -2685,42 +2542,29 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           -- an object it reads.
           _ -> []
         -- The slots a Filter these effects carry reads singly, MINUS the ones a
-        -- card they MINT carries. effectFilters is the traversal rather than a
-        -- new one, and it recurses into a nested effect list of its own, so a
-        -- rider's Filter is reached whether or not cardResolutionEffects
-        -- flattened it -- harmless either way, this being a Set.
-        --
-        -- But it also splices a token's, a conjured card's, an emblem's and a
-        -- meld result's WHOLE card text into its Create, Conjure, CreateEmblem
-        -- and Meld arms, and those Filters are read in a resolution of the
-        -- minted object's own. That is the boundary effectNestedEffects draws in
-        -- so many words, and the one the other two reading sides honour by
-        -- running over cardResolutionEffects; without the subtraction this leg
-        -- would attribute a token's read to the card that created it (#2735).
-        -- effectMintedFaces is this file's traversal for that axis and reaches
-        -- exactly the faces overFaces does at all four of those arms, so the
-        -- subtraction removes the spliced text and nothing else. A MULTISET
+        -- card they MINT carries. effectFilters splices the WHOLE card text of
+        -- a token, a conjured card, an emblem or a meld result into its Create,
+        -- Conjure, CreateEmblem and Meld arms, and those Filters are read in
+        -- the minted object's own resolution; without the subtraction a token's
+        -- read would be attributed to its creator (#2735). effectMintedFaces
+        -- reaches exactly the faces overFaces does at those arms. A MULTISET
         -- difference, so a slot the CREATING card reads in its own right
         -- survives the token reading the same one.
         readSinglyInFilters effects =
           Foldable.concatMap CardSpec.framedSlotsReadSingly (Foldable.concatMap CardSpec.effectFilters effects)
             \\ Foldable.concatMap CardSpec.framedSlotsReadSingly (Foldable.concatMap (CardSpec.cardFilters . snd) (Foldable.concatMap CardSpec.effectMintedFaces effects))
-        -- The reading side's fourth carrier: a PlayerRef, whose slot reads are
-        -- Resolve.playerRefSlots' own classification rather than a second one
-        -- kept here -- SlotArity.One is exactly the arm that hands its slot to
-        -- legalOne, and CR 608.2h's HolderOfBound is the one such arm naming
-        -- an OBJECT slot, which is the only kind boundPlurally mints. The
-        -- traversals are Resolve's too, so an opcode gaining a PlayerRef field
-        -- is fenced without an arm here.
+        -- A PlayerRef's slot reads, by Resolve.playerRefSlots' own
+        -- classification: SlotArity.One is exactly the arm that hands its slot
+        -- to legalOne. The traversals are Resolve's too, so an opcode gaining a
+        -- PlayerRef field is fenced without an arm here.
         --
         -- No subtraction of a minted object's text, which readSinglyInFilters
         -- needs: neither traversal descends into the card a Create or a Conjure
-        -- carries, so nothing a token prints is attributed to its creator.
+        -- carries.
         --
-        -- CR 118.12a's payer and CR 603.5's asker are the same arm one carrier
-        -- over -- a CLAUSE rather than an effect -- so faceClausePlayerRefs is
-        -- what collects them and they arrive here through the same
-        -- slotsReadSinglyIn.
+        -- CR 118.12a's payer and CR 603.5's asker sit on a CLAUSE rather than
+        -- an effect, so faceClausePlayerRefs collects them, and they go through
+        -- the same slotsReadSinglyIn.
         readSinglyInPlayerRefs effects =
           slotsReadSinglyIn
             (Foldable.concatMap (\effect -> Resolve.effectPlayerRefs effect <> Foldable.concatMap Resolve.objectRefPlayerRefs (Resolve.effectObjectRefs effect)) effects)
@@ -2732,21 +2576,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               (k, SlotArity.One) <- Map.toList (Resolve.playerRefSlots ref)
               pure k
             )
-        -- The reading side's fifth carrier: a NUMBER. Resolve.quantitySlots'
-        -- SlotArity.One entries are exactly the Quantity.AgainstSlot arms, which
-        -- aim an inner number at the object a slot names and so reach
+        -- A NUMBER's slot reads. Resolve.quantitySlots' SlotArity.One entries
+        -- are exactly the Quantity.AgainstSlot arms, which reach
         -- Parun.Engine.Filter.soleInSlot. A Quantity.InSlot reads the slot's
-        -- AMOUNT instead and is reported at SlotArity.Amount, a different
-        -- namespace rather than a singular read of this one; see #2772.
+        -- AMOUNT instead, a different namespace (SlotArity.Amount); see #2772.
         --
         -- No subtraction of a minted object's text, which readSinglyInFilters
         -- needs: effectQuantities does not descend into the card a Create or a
         -- Conjure carries.
         --
-        -- A damage amount aimed at its instruction's own DEALER slot is not one:
-        -- Parun.Engine.Resolve.Arms.Damage reads it once per dealer, the slot
-        -- narrowed to that one, so a group there is read whole (Master of the
-        -- Wild Hunt's Wolves).
+        -- A damage amount aimed at its instruction's own DEALER slot is not
+        -- one: Parun.Engine.Resolve.Arms.Damage reads it once per dealer, the
+        -- slot narrowed to that one (Master of the Wild Hunt's Wolves).
         readSinglyInQuantities effects = do
           effect <- effects
           quantity <- effectQuantities effect
@@ -2761,16 +2602,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.DealDamage damage -> DealDamage.dealer damage
           _ -> Nothing
         -- The three READING sides at once: this resolution's own effects, the
-        -- conditions of the delayed abilities it arms, and the PlayerRefs its
-        -- CLAUSES hold. CR 603.7c is what puts the second there -- the entry
-        -- captures the arming resolution's environment, so a slot an
-        -- earlier clause bound is exactly what the condition names -- and
-        -- DELAYED abilities alone, since a printed trigger has no captured
-        -- environment for a card-authored slot to be in. The effects side is
-        -- folded over four walks -- the slots named outright, the slots a Filter
-        -- reads singly, the slots a PlayerRef does and the slots a Quantity does
-        -- -- the conditions side over the two it has, and the clause side over
-        -- the one arity classification the PlayerRef walks share.
+        -- conditions of the DELAYED abilities it arms, and the PlayerRefs its
+        -- CLAUSES hold. A delayed entry captures the arming resolution's
+        -- environment (CR 603.7c), so its condition can name a slot an earlier
+        -- clause bound; a printed trigger has none.
         clashesIn effects conditions refs =
           not
             . Set.null
@@ -3346,17 +3181,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Scoundrel and Synthetic Tidal Recall print one under a move.
     Spec.assertBool s moved "the pool has an AllOf under a move"
     Spec.assertEqWith s "an AllOf under an opcode that reads one ref" (fmap (S.nameOf . Printing.card) offenders) []
-  -- The sweep above still passes VACUOUSLY on the half that matters: every
-  -- committed card writes its chooser under an asking pair, so the
-  -- sweep proves nothing about the lint. Both directions are proven here instead,
-  -- against hand-built effects (never a card file -- a misauthored card must not
-  -- be loadable).
+  -- The sweep above passes VACUOUSLY: every committed card writes its chooser
+  -- under an asking pair. Both directions are proven here instead, against
+  -- hand-built effects (never a card file -- a misauthored card must not be
+  -- loadable).
   --
   -- Every question gets an accept case AND a reject case, so no degenerate
-  -- classification passes: "every pair is allowed" is ruled out by Transform's
-  -- four rejects, "the card questions are allowed everywhere" by Reveal's and
-  -- Discard's, "the battlefield questions are allowed everywhere" by Reveal's and
-  -- Tap's. A move allows every question, so its row rules nothing out alone.
+  -- classification passes. A move allows every question, so its row rules
+  -- nothing out alone.
   Spec.it s "the lint itself catches a chosen card under an opcode that cannot ask" $ do
     exhume <- S.printingOf s registry "Exhume"
     let anyCard = Filter.Type.HasCardType CardType.Creature
@@ -3518,27 +3350,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       (Foldable.all (Foldable.null . inertChoosers) (CardSpec.cardAuthoredEffects (S.combinedFace exhume)))
       "the real card's chosen graveyard card is accepted"
-  -- effectObjectRefs and effectFilters are twins -- one takes each ObjectRef
-  -- position, the other takes that ref's Filters -- and nothing but this compares
-  -- them, so an opcode added to effectFilters and forgotten here would leave the
-  -- lint above silently blind to it.
+  -- effectObjectRefs and effectFilters are twins, and nothing but this compares
+  -- them, so an opcode added to effectFilters and forgotten in the other would
+  -- leave the lint above silently blind to it.
   --
-  -- SETS, not lists: effectFilters recurses into a nested effect list of its own
-  -- while effectObjectRefs leaves that to cardResolutionEffects' closure, so the
-  -- two differ in how often they reach a nested ref and never in WHICH. Sound
-  -- because effectNestedEffects reaches a superset of effectFilters' own
-  -- recursion (replacementPrintedEffects contains replacementEffectRiders).
+  -- SETS, not lists: effectFilters recurses into a nested effect list of its
+  -- own while effectObjectRefs leaves that to cardResolutionEffects' closure,
+  -- so the two differ in how often they reach a nested ref and never in WHICH.
   --
-  -- SourceHostFramed and not `hostFramed`: inside an Effect that tag means "an
-  -- ObjectRef's filter" to this comparison, which is why a stored Effect.Replace's
-  -- own row carries ReplacementRowFramed instead.
-  --
-  -- `frame SourceHostFramed` on the asking side, exactly as effectFilters applies
-  -- it, so the two sides classify a ref's Filters by the same rule. That excludes
-  -- the CR 122.1b counter kind a library depth may name from BOTH sides rather
-  -- than from one: keywordFilters tags it KeywordFramed and `frame` fills in only
-  -- the Unframed, so it is no more an ObjectRef position here than a keyword
-  -- written anywhere else is (#2740).
+  -- `frame SourceHostFramed` on the asking side, exactly as effectFilters
+  -- applies it: inside an Effect that tag means "an ObjectRef's filter". That
+  -- excludes the CR 122.1b counter kind a library depth may name from BOTH
+  -- sides, since `frame` fills in only the Unframed and keywordFilters tags it
+  -- KeywordFramed (#2740).
   Spec.it s "every ObjectRef position the Filter traversal reaches is one the asking traversal reaches" $ do
     ps <- S.allPrintings s corpus
     let viaRefs card = Set.fromList $ do
@@ -3549,18 +3373,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             )
         offenders = filter (CardSpec.anyFace (\card -> viaFilters card /= viaRefs card) . Printing.card) ps
     Spec.assertEqWith s "the two ObjectRef traversals agree" (fmap (S.nameOf . Printing.card) offenders) []
-    -- The subtraction is PER EFFECT, and this is what says so. Both sides are
-    -- sets of filter VALUES, so a card-wide subtraction cancels a filter wherever
-    -- ANY minted face carries an equal one -- and `And []` is the corpus's
-    -- commonest filter, which is how the Nightmare's own filter hid the +1's
-    -- ChosenCardFromAmong before #3279 tagged it. Here the creating effect's token
-    -- and a SECOND effect's ObjectRef carry the same predicate: the token's copy
-    -- is cancelled and the ObjectRef's survives, where a card-wide subtraction
-    -- takes both and leaves the lint unable to see a miss on the second effect.
-    --
-    -- Proven here rather than by the sweep above, which is green under either
-    -- subtraction: no printing in the pool pairs a minted face with a second
-    -- effect reading an equal filter, so the sweep cannot tell them apart.
+    -- The subtraction is PER EFFECT, and only this proves it: the sweep above
+    -- is green either way. Both sides are sets of filter VALUES, so a card-wide
+    -- subtraction cancels a filter wherever ANY minted face carries an equal
+    -- one (#3279). Here the creating effect's token and a SECOND effect's
+    -- ObjectRef carry the same predicate: the token's copy is cancelled and the
+    -- ObjectRef's survives.
     let victim = Filter.Type.HasCardType CardType.Creature
         reading = Effect.Transform (ObjectRef.EachMatching victim)
         oneEffectSpell effects =
@@ -3596,15 +3414,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "only exile keeps a card face down (CR 406.3)" (fmap (S.nameOf . Printing.card) offenders) []
   -- Parun.Types.ChosenCardFromAmong's total is proved only beside an "up to"
   -- count a player picks: a random pick never reads it, an exact count's early
-  -- picks could strand it, and under a pile split no card proves it.
-  -- Michelangelo's Technique keeps the sweep from being vacuous. Its onePer
-  -- is read there too, and Sanar, Innovative First-Year and Portent of
-  -- Calamity keep that half honest;
-  -- so is its differentIn, and Rip, Spawn Hunter keeps that half honest.
-  -- Parun.Types.ChosenCardInGraveyard's total is read the same way, and Lively
-  -- Dirge keeps that half honest; so is its differentIn, and Eerie Ultimatum
-  -- keeps that half honest. Parun.Types.ChosenCardInHand's onePer is
-  -- too, and Only I Know What Awaits keeps that half honest.
+  -- picks could strand it, and under a pile split no card proves it. Its onePer
+  -- and differentIn are read the same way, as are
+  -- Parun.Types.ChosenCardInGraveyard's total and differentIn and
+  -- Parun.Types.ChosenCardInHand's onePer. Printed cards keep each half from
+  -- being vacuous.
   Spec.it s "no chosen card states a total its pick cannot read" $ do
     let capped ref = case ref of
           ObjectRef.ChosenCardFromAmong chosen -> Maybe.isJust (ChosenCardFromAmong.total chosen)
@@ -3650,9 +3464,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         --
         -- Unprinted: beside an exact count, Game.pickCounted's picks reach the
         -- count only under a bound no early pick can strand -- one axis giving
-        -- each permanent one value. A total, a second axis, or an axis giving a
-        -- permanent several values or none would need a search for picks that
-        -- can be completed. Celestial Judgment is the exact count, and
+        -- each permanent one value. Anything else would need a search for picks
+        -- that can be completed. Celestial Judgment is the exact count, and
         -- doctored below is the rejecting side.
         misreads chosen =
           (Maybe.isJust (ChosenPermanents.total chosen) || not (Set.null (ChosenPermanents.differentIn chosen)))
@@ -3833,11 +3646,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Unprinted: a pay-gated ForEach whose gate reads what an earlier loop or
   -- vote bound for its member (Parun.Engine.Resolve.Effect.loopOffers puts no
   -- such amount in scope). Cleansing keeps the sweep from being vacuous and,
-  -- doctored behind a loop paying an amount per player or behind Elrond of the
-  -- White Council's vote, is the rejecting side. An enclosing loop's bindings are
-  -- refused too, though Parun.Engine.Resolve.Arms.Zones.forEach puts them in
-  -- scope: no card needs one, Protection Racket pricing its gate from the gated
-  -- loop's own member.
+  -- doctored, is the rejecting side. An enclosing loop's bindings are refused
+  -- too, though Parun.Engine.Resolve.Arms.Zones.forEach puts them in scope: no
+  -- card needs one.
   Spec.it s "no pay-gated ForEach's gate reads an earlier loop's or vote's per-member amount" $ do
     let loopsOf = Maybe.mapMaybe (\effect -> case effect of Effect.ForEach loop -> Just loop; _ -> Nothing)
         -- The vote arms keeping a tally per member (Binding.perMember):
@@ -3951,16 +3762,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = trick {Face.spell = (Face.spell trick) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap overClause (Mode.clauses mode)}) (Modal.modes (Face.spell trick))}}
     Spec.assertEqWith s "Faebloom Trick is refused exactly when its arm leaves the loop" (fmap offends [trick, doctored]) [False, True]
   -- CR 509.4's rider is a rule about entering the BATTLEFIELD, so on any other
-  -- destination it is inert card data. Both opcodes read it and both apply it --
-  -- Parun.Engine.Resolve's Create arm hands its tokens to
-  -- Combat.putOntoBattlefieldBlocking and its MoveToZone arm hands the card it
-  -- moved to the same function -- so this lints an authoring mistake rather than
-  -- guarding the engine.
-  --
-  -- Only the MoveToZone can BE mis-zoned, which is why the Create is not an
-  -- offender here where it is one in the exile lint above: a Create names no
-  -- destination, minting onto the battlefield, and CR 111.7 would make a token
-  -- anywhere else cease to exist anyway.
+  -- destination it is inert card data. A Create names no destination, so only a
+  -- MoveToZone can offend.
   Spec.it s "no effect enters blocking anywhere but the battlefield" $ do
     let offends effect = case effect of
           Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone riders _ _ _ _ _) -> Maybe.isJust (EntryRiders.blocking riders) && zone /= Zone.Battlefield
@@ -3979,19 +3782,15 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any creates . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card creating a token that's blocking"
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any moves . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card moving a card onto the battlefield blocking"
     Spec.assertEqWith s "only the battlefield can be entered blocking (CR 509.4)" (fmap (S.nameOf . Printing.card) offenders) []
-  -- CR 303.4i's rider names what the entering permanent arrives attached to, and
-  -- Parun.Engine.Resolve reads each arm on ONE opcode: the Create arm hands the
-  -- host EntryHost.Specified names to Event.createTokens, and the MoveToZone arm
-  -- narrows CR 303.4f's choice by EntryHost.Chosen's filter or to the hosts
-  -- EntryHost.Specified names (moveOne), and the CreateCopy arm reads
-  -- EntryHost.Specified as Create's does and draws a reference original's host
-  -- at random by EntryHost.Chosen's filter. So a Chosen on a Create, either on a
-  -- move anywhere but the battlefield, or on a CreateCopy a host a player
-  -- chooses or one drawn for an object in the game would say something nothing
-  -- performs.
+  -- CR 303.4i's rider names what the entering permanent arrives attached to,
+  -- and each opcode reads its own arms: Create reads EntryHost.Specified;
+  -- MoveToZone narrows CR 303.4f's choice by EntryHost.Chosen's filter or to
+  -- the hosts EntryHost.Specified names; CreateCopy reads EntryHost.Specified,
+  -- and EntryHost.Chosen only to draw a reference original's host at random.
+  -- Anything else would say something nothing performs.
   --
-  -- The CreateCopy's other fields are the "no CreateCopy carries an entry rider
-  -- but ..." lint below.
+  -- CreateCopy's other fields are the "no CreateCopy carries an entry rider but
+  -- ..." lint below.
   Spec.it s "each attachment rider is on the opcode that reads it" $ do
     ps <- S.allPrintings s corpus
     let specified riders = case EntryRiders.attachedTo riders of
@@ -4294,21 +4093,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (defines (Modification.SwitchPowerToughness :: Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)))) "the lint sees a modification no token definition writes"
     Spec.assertEqWith s "a Create's rider defines only a chosen colour and creature type" (fmap (S.nameOf . Printing.card) offenders) []
   -- Effect.CreateCopy carries the SAME EntryRiders record Create and MoveToZone
-  -- do, but Parun.Engine.Resolve's arm reads only CR 122.6's `counters`, CR
-  -- 110.5b's `tapped`, CR 508.4's `attacking`, CR 509.4's `blocking` and CR
-  -- 303.4f's `attachedTo` -- Littjara Mirrorlake's counter, Flamerush Rider's
-  -- "tapped and attacking", Mirror Match's "blocking that creature" and
-  -- Peacekeeper Avatar's random host, whose shapes the lint above fences. This
-  -- is the fence for
-  -- every other field, and ONE lint rather than a CreateCopy arm added to each
-  -- above, so a card setting any of them would say something nothing performs.
+  -- do, but Parun.Engine.Resolve's arm reads only `counters`, `tapped`,
+  -- `attacking`, `blocking` and `attachedTo` (CR 122.6, 110.5b, 508.4, 509.4,
+  -- 303.4f). This is the fence for every other field.
   --
-  -- Why each is unread rather than merely unwired. `under` is inert by CR
-  -- 111.2, which makes the creating player a token's owner anyway. `transformed`
-  -- and `faceDown` are inert for the reason the two lints above give: a token is
-  -- not a card (CR 111.1), and CR 707.8a decides a copy token's face by copy rules.
-  -- `exiledFaceDown` is inert because a token is created onto the battlefield and
-  -- CR 111.7 would end one anywhere else.
+  -- Each of the rest is inert rather than merely unwired: `under` by CR 111.2,
+  -- `transformed` and `faceDown` because a token is not a card (CR 111.1) and
+  -- copy rules decide a copy token's face (CR 707.8a), and `exiledFaceDown`
+  -- because a token is created onto the battlefield.
   Spec.it s "no CreateCopy carries an entry rider but counters, tapped, attacking, blocking and attachedTo" $ do
     let bare riders = riders == EntryRiders.defaultValue {EntryRiders.counters = EntryRiders.counters riders, EntryRiders.tapped = EntryRiders.tapped riders, EntryRiders.attacking = EntryRiders.attacking riders, EntryRiders.blocking = EntryRiders.blocking riders, EntryRiders.attachedTo = EntryRiders.attachedTo riders}
         offends effect = case effect of
@@ -4444,17 +4236,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "a token's controller is its creator" (fmap (S.nameOf . Printing.card) offenders) []
   -- Parun.Engine.Replacement.applies gates each ROW on TurnUpR.requiring (CR
-  -- 702.37b), so what must stay unauthored is that CONDITION, not the rewrite.
+  -- 702.37b), so what must stay unauthored is that CONDITION, not the rewrite:
+  -- a card's own CR 614.1e clause states no procedure and applies down every
+  -- road.
   --
-  -- A card's own CR 614.1e clause states no procedure -- it applies down every
-  -- road the rule reaches -- so a printing writing one would be claiming a rule it
-  -- has not got. Parun.Types.PhasePattern's Among is the same shape of field
-  -- and the lint below it the same shape of sweep.
-  --
-  -- Guarded against a vacuous sweep by the rows themselves: Gift of Doom and
-  -- Bubble Smuggler print the two TurnUpRewrites between them, so an empty
-  -- offender list is a fact about what those rows say rather than about the pool
-  -- reaching TurnUpR at all.
+  -- Not vacuous: Gift of Doom and Bubble Smuggler print the two TurnUpRewrites
+  -- between them.
   Spec.it s "no printing authors a turn-up procedure condition (CR 702.37b)" $ do
     let writing p = fmap fst (filter (Foldable.any (Foldable.any p . CardSpec.surveyedReplacementEffects) . snd) pool)
         offenders = writing turnUpRequiringOffends
@@ -4479,11 +4266,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- move. Parun.Engine.Sba's wouldMove settles what one in a check moves, for
   -- Lich's Mirror's reset to contest, on a trial run that takes a default
   -- answer, which a "may" or a choice of what to move would decide. The
-  -- printed ones sacrifice their own Aura and modify the spared permanent
-  -- (Crackling Emergence, Harmonious Emergence); the doctored Emergence, with
-  -- Opt's scry ahead of its sacrifice, proves the lint is not vacuous. Debt of
-  -- Loyalty's regeneration rider takes control of its target; doctored to take
-  -- the row's source, it is rejected.
+  -- doctored Emergence, with Opt's scry ahead of its sacrifice, proves the lint
+  -- is not vacuous, as does Debt of Loyalty's rider doctored to take the row's
+  -- source.
   Spec.it s "CR 614.1a no destruction replacement asks before it moves" $ do
     emergence <- S.printingOf s registry "Crackling Emergence"
     opt <- S.printingOf s registry "Opt"
@@ -5101,19 +4886,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Frenzied Baloth's axis, which is authorable and must stay so: narrowing by
     -- KIND is not what this lint bans.
     Spec.assertBool s (not (offends (over kind))) "narrowing the same clause to combat damage is accepted"
-  -- The authored half's own limit, and the one the lint above does not state: a
-  -- PRINTED static ability has no slots at all (see printedPlayerScope), so a
+  -- A PRINTED static ability has no slots at all (see printedPlayerScope), so a
   -- DamagePattern.boundRecipient on one would name something nothing ever fills
-  -- and the clause would quietly cover every recipient. Only the STORED carrier
-  -- can carry it, which is Whippoorwill's.
+  -- and the clause would quietly cover every recipient. Only a STORED clause
+  -- can carry it (Whippoorwill). That such a slot is DECLARED by its own
+  -- ability is the dataflow sweep's to check.
   --
-  -- Read through Parun.Engine.PlayerEffect.boundRecipientSlots rather than by
-  -- casing here, so a future arm carrying a DamagePattern is swept by this lint
-  -- the moment that traversal grows an arm for it.
-  --
-  -- That the slot a stored clause names is DECLARED by its own ability is a
-  -- different lint and not restated here: Resolve.slotsOf reports the read, and
-  -- the dataflow sweep over that report is what rejects a dangling name.
+  -- Read through Parun.Engine.PlayerEffect.boundRecipientSlots, so a future arm
+  -- carrying a DamagePattern is swept once that traversal grows an arm for it.
   Spec.it s "no printed static ability names a recipient slot on CR 615.12's damage pattern" $ do
     ps <- S.allPrintings s corpus
     let printedSlots = Foldable.concatMap (CardSpec.overFaces (Foldable.concatMap (PlayerEffect.Engine.boundRecipientSlots . PlayerStaticAbility.effect) . Face.playerAbilities) . Printing.card) ps
@@ -5122,18 +4902,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- that can read it.
     Spec.assertBool s (Foldable.elem (SlotName.MkSlotName (Text.pack "target")) storedSlots) "Whippoorwill's stored clause names its target slot"
     Spec.assertEqWith s "a static ability has no slot to name" printedSlots []
-  -- CR 205.1 and CR 114.3, which is one biconditional read across the two kinds
-  -- of face a corpus file holds. A card's type line "contains the card's card
-  -- type(s)", which Parun.Codec.TypeLine reads as at least one; CR 205.2c says
-  -- "tokens have card types even though they aren't cards", so a minted token's
-  -- face is held to the same bar. An EMBLEM is the one face with none: CR 114.3
-  -- gives it "no characteristics other than the abilities defined by the effect
-  -- that created it" and CR 114.5 adds that "Emblem isn't a card type".
+  -- CR 205.1 gives a card at least one card type and CR 205.2c a token; an
+  -- EMBLEM is the one face with none (CR 114.3, 114.5).
   --
   -- A lint rather than a codec rule, because the wire cannot tell the three
-  -- apart: Parun.Codec.Face decodes an absent `typeLine` as the empty one for the
-  -- emblem's sake, and this is what stops a card or a token quietly doing the
-  -- same. Parun.Codec.TypeLine still rejects a type line that is PRESENT and empty.
+  -- apart: Parun.Codec.Face decodes an absent `typeLine` as the empty one for
+  -- the emblem's sake. Parun.Codec.TypeLine still rejects a type line that is
+  -- PRESENT and empty.
   Spec.it s "CR 205.1 / 114.3 only an emblem's face has no card type" $ do
     ps <- S.allPrintings s corpus
     let typeless c = Set.null (TypeLine.types (Face.typeLine c))
@@ -5144,14 +4919,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 || Foldable.any (\(kind, face) -> typeless face /= (kind == CardSpec.MintedEmblem)) minted
         offenders = filter (offends . Printing.card) ps
     Spec.assertEqWith s "only an emblem is typeless" (fmap (S.nameOf . Printing.card) offenders) []
-  -- CR 306.5 / 306.5a: the other card-type biconditional, the Aura/enchant
-  -- lint's shape. "Loyalty is a characteristic only planeswalkers have", so a
-  -- planeswalker without one has nothing for CR 306.5b's intrinsic replacement
-  -- to place and would be buried by CR 704.5i the instant it entered; a
-  -- non-planeswalker with a printed loyalty carries a number no rule reads.
-  --
-  -- Projection.intrinsicReplacementsOf's own comment leans on this in both
-  -- directions, which is why it is a lint and not a per-card assertion.
+  -- CR 306.5 / 306.5a: a planeswalker without a printed loyalty has nothing for
+  -- CR 306.5b's intrinsic replacement to place and would be buried by CR 704.5i
+  -- as it entered; a non-planeswalker with one carries a number no rule reads.
+  -- Projection.intrinsicReplacementsOf leans on both directions.
   --
   -- Two back faces alone print no loyalty (MTGJSON, 2026-12-23): each keeps its
   -- counters as it transforms, and a copy of one enters with none.
@@ -5215,14 +4986,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     bears <- S.combinedFace <$> S.printingOf s registry "Grizzly Bears"
     Spec.assertBool s (grants gates && not (offends gates)) "the real Talon Gates is accepted"
     Spec.assertBool s (offends bears {Face.specialActions = Face.specialActions gates}) "Grizzly Bears granting it is rejected"
-  -- CR 310.4 / 210.1: the same biconditional one rule number over. "Defense is a
-  -- characteristic that battles have", so a battle without one has nothing for CR
-  -- 310.4b's intrinsic replacement to place and would enter with no defense
-  -- counters at all; a non-battle with a printed defense carries a number no rule
-  -- reads.
-  --
-  -- Projection.intrinsicReplacementsOf's own comment leans on this in both
-  -- directions too, which is why it is a lint and not a per-card assertion.
+  -- CR 310.4 / 210.1: a battle without a printed defense has nothing for CR
+  -- 310.4b's intrinsic replacement to place; a non-battle with one carries a
+  -- number no rule reads. Projection.intrinsicReplacementsOf leans on both
+  -- directions.
   Spec.it s "a card is a battle iff it has a printed defense" $ do
     ps <- S.allPrintings s corpus
     let isBattle c = Set.member CardType.Battle (TypeLine.types (Face.typeLine c))
@@ -5264,18 +5031,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               || Foldable.any (Set.null . DungeonRoom.exits) earlier
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "one dead end, and it is last" (fmap (S.nameOf . Printing.card) offenders) []
-  -- There is deliberately NO fourth biconditional here pairing the creature card
-  -- type with a printed power, and the omission is a decision rather than a gap.
-  -- CR 208.3 names the counterexample outright -- "even if it's a card with a
-  -- power and toughness printed on it (such as a Vehicle)" -- and CR 301.7a says
-  -- the same from the subtype's side, so Consulate Dreadnought is a noncreature
-  -- card with a printed 7/11 and is not an offender. What holds instead is CR
-  -- 208.1's weaker pairing below: the box in the lower right corner holds two
-  -- numbers or none.
-  --
-  -- The three lints above are safe from that exception because loyalty and
-  -- defense have no analogue of rule 208.3 -- no rule prints either number on a
-  -- card of another type.
+  -- Deliberately no biconditional pairing the creature card type with a printed
+  -- power: a Vehicle prints one and is not a creature card (CR 208.3, 301.7a).
+  -- What holds is CR 208.1's weaker pairing: the box holds two numbers or none.
   Spec.it s "CR 208.1 a card has a printed power iff it has a printed toughness" $ do
     ps <- S.allPrintings s corpus
     let offends c = Maybe.isJust (Face.power c) /= Maybe.isJust (Face.toughness c)
@@ -5370,16 +5128,10 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let wax = CardSpec.vanillaFace "Wax" CardSpec.instantLine
         offender = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Split, Card.Type.faces = wax :| [wax]}
     Spec.assertBool s (distinctFaceNamesOffends offender) "two faces sharing one name are rejected"
-  -- CR 709.5h names "a PARTICULAR half", and CR 709.5j says which halves there
-  -- are: "Some cards refer to a 'door' of a Room permanent. A door is a half of
-  -- that permanent." So the door a "when you unlock this door" trigger names has
-  -- to be one of its own card's faces -- Parun.Engine.Event.Delayed.matchesTrigger
-  -- compares the two names, and a condition naming anything else can never fire.
-  --
-  -- Held over the pool rather than by construction, for the reason the
-  -- pairwise-distinct lint above gives: a card file is data. Non-vacuity is
-  -- asserted the same way, since a pool with no such condition would pass this
-  -- sweep without comparing anything.
+  -- CR 709.5h / 709.5j: the door a "when you unlock this door" trigger names
+  -- has to be one of its own card's faces.
+  -- Parun.Engine.Event.Delayed.matchesTrigger compares the two names, so a
+  -- condition naming anything else can never fire.
   Spec.it s "an unlock trigger names one of its own card's faces" $ do
     ps <- S.allPrintings s corpus
     let doors c = Maybe.mapMaybe (\cond -> case TriggeredAbility.condition cond of TriggerCondition.SelfHalfUnlocked n -> Just n; _ -> Nothing) (Face.triggeredAbilities c)
@@ -6108,13 +5860,12 @@ damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> c
 -- Unprinted: a redirection to the damaged permanent's controller
 -- (RedirectDestination.ControllerOf DealtTo) covering a player, who has none,
 -- so Parun.Engine.Replacement's redirectDestination answers no destination and
--- the effect does nothing. Scryfall `o:"dealt to its controller instead"`,
--- 2026-12-18: Treacherous Link, which enchants a creature, and Mirror Strike,
--- whose "its" is the source. A static row covers a player through
--- whoRecipient or by describing no recipient (DamagePattern's disjunction). A
--- one-shot RedirectDamage covers objects only beside DealtTo with whatRecipient
--- and no whoRecipient; a named `from` is rejected, the lint being unable to
--- tell its slot from a player target.
+-- the effect does nothing (Scryfall `o:"dealt to its controller instead"`,
+-- 2026-12-18). A static row covers a player through whoRecipient or by
+-- describing no recipient (DamagePattern's disjunction). A one-shot
+-- RedirectDamage covers objects only beside DealtTo with whatRecipient and no
+-- whoRecipient; a named `from` is rejected, the lint being unable to tell its
+-- slot from a player target.
 controllerOfDealtToOffends :: CardSpec.Surveyed -> Bool
 controllerOfDealtToOffends card =
   let toDamaged :: RedirectDestination.RedirectDestination recipient -> Bool
@@ -6135,16 +5886,13 @@ controllerOfDealtToOffends card =
    in Foldable.any replacementOffends (CardSpec.surveyedReplacementEffects card) || Foldable.any effectOffends (CardSpec.surveyedAuthoredEffects card)
 
 -- Unprinted: a tally window Game.drawsDuring and Game.turnLog answer but no
--- printing words (Scryfall, 2026-11-29): a draw or life tally since your last
--- turn; any tally but a discard, mutation or command-zone-cast tally this
--- game; a discard tally last turn or since your last turn, or counting
--- madness's exiles; an arrival tally since
--- your last turn or this game (Scryfall `o:"entered" o:"since your last turn"`
--- and `o:"entered" o:"this game"`, 2026-12-06, no arrival tally); a life,
--- draw, damage, discard or times-happened tally during their last turn
--- (Scryfall `o:"their last turn"`, 2026-12-20: Arboria's spells and arrivals
--- beside combat-declaration windows; Simic, Value Engine's draws, not in
--- data/cards/, are the printing that would refute the draw clause).
+-- printing words (Scryfall, 2026-11-29 to 2026-12-20): a draw or life tally
+-- since your last turn; any tally but a discard, mutation or command-zone-cast
+-- tally this game; a discard tally last turn or since your last turn, or
+-- counting madness's exiles; an arrival tally since your last turn or this
+-- game; a life, draw, damage, discard or times-happened tally during their last
+-- turn (Simic, Value Engine's draws, not in data/cards/, are the printing that
+-- would refute the draw clause).
 tallyWindowOffends :: CardSpec.Surveyed -> Bool
 tallyWindowOffends card =
   let arrivalOffends scope = case scope of
@@ -6207,16 +5955,13 @@ putterOffends card =
         Value.Number _ -> False
    in sweep (CardSpec.surveyedEncoding card)
 
--- Unprinted: a combat-declaration window no printing words (Scryfall `o:"since
--- your last upkeep"`, `o:"been blocked"`, `o:"blocked since"`, `o:"blocked
--- during"` and `o:"during your last turn" (o:attacked or o:blocked)`,
--- 2026-12-20, Giant Turtle, Goblin Rock Sled, Shape of the Wiitigo and
--- Wiitigo alone): PlayerScope.AttackedYou since an upkeep or during a last combat; and any
--- Quantity.DeclaredDuring but "attacked during your last turn", "attacked or
--- blocked since your last upkeep" and "has blocked or been blocked since your
--- last upkeep" -- among them this turn, which Filter.DeclaredThisTurn words
--- (Inferno Hellion's "attacked or blocked this turn"), no parts, and "was
--- blocked during your last turn".
+-- Unprinted: a combat-declaration window no printing words (Scryfall,
+-- 2026-12-20): PlayerScope.AttackedYou since an upkeep or during a last combat;
+-- and any Quantity.DeclaredDuring but "attacked during your last turn",
+-- "attacked or blocked since your last upkeep" and "has blocked or been blocked
+-- since your last upkeep" -- among them this turn, which
+-- Filter.DeclaredThisTurn words, no parts, and "was blocked during your last
+-- turn".
 combatWindowOffends :: CardSpec.Surveyed -> Bool
 combatWindowOffends card =
   let scopeOffends = writesTagged PlayerScope.Codec.codec ["AttackedYou"] $ \scope -> case scope of
@@ -6488,14 +6233,11 @@ ownPowerToughnessOffends card =
    in Foldable.any offends (CardSpec.cardAuthoredEffects card)
 
 -- CR 611.2a: Duration.UntilUsed arms Expiry.WhenUsed, which only
--- Parun.Engine.PlayerEffect.spentByCast, manaCostGrants' caller,
--- spentByLandPlay and adaptIgnoringCounters end early, and only on a stored
--- player effect PlayerEffect.castUse, manaCostUse or adaptUse answers for, and
--- a delayed
--- trigger's firing (CR 603.7b, Parun.Engine.Expiry.firesOnce). Anywhere else it
--- would last until cleanup, so it offends. Counted against the ENCODED face for
--- jsonAtoms' reason: a carrier cardAuthoredEffects misses is an offence rather
--- than a blind spot.
+-- Parun.Engine.PlayerEffect's spending functions end early, on a stored player
+-- effect castUse, manaCostUse or adaptUse answers for, and a delayed trigger's
+-- firing (CR 603.7b, Parun.Engine.Expiry.firesOnce). Anywhere else it would
+-- last until cleanup, so it offends. Counted against the ENCODED face, so a
+-- carrier cardAuthoredEffects misses is an offence rather than a blind spot.
 untilUsedOffends :: CardSpec.Surveyed -> Bool
 untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds (CardSpec.surveyedFace card)
 
@@ -6561,10 +6303,9 @@ spendableUntilUseds card =
 -- only in a public zone or where it was revealed (Parun.Engine.Count's
 -- findableAfterMove), so counting one that a MoveToZone put unrevealed into a
 -- hand or library by a characteristic always reads nothing; "returned this way"
--- is BoundReading.BeforeMove's last known information (Nurturing Pixie). A move
--- whose ref is a revealed slot's is exempt: Dark Confidant. So is a count of
--- the CARDS moved, which excludes tokens and asks no characteristic (CR 713.8e):
--- Paradoxical Outcome.
+-- is BoundReading.BeforeMove (Nurturing Pixie). Exempt: a move whose ref is a
+-- revealed slot's (Dark Confidant), and a count of the CARDS moved, which asks
+-- no characteristic (CR 713.8e, Paradoxical Outcome).
 hiddenMoveCountOffends :: CardSpec.Surveyed -> Bool
 hiddenMoveCountOffends card = hiddenMoveCountOffendsIn (CardSpec.surveyedAuthoredEffects card) (CardSpec.cardCounts (CardSpec.surveyedFace card)) (CardSpec.surveyedEncoding card)
 
@@ -6752,14 +6493,10 @@ asBound :: SlotName.SlotName -> Value.Value
 asBound slot = Codec.encode (Scope.Codec.codec Keyword.Codec.codec) (Scope.OverBound BoundReading.AsBound slot :: Scope.Scope Keyword.Keyword)
 
 -- The refs that move at most ONE object, and so bind the singular shape
--- whatever the board holds. A TopOfLibrary is `depth` cards PER LIBRARY,
--- so it qualifies only at a LITERAL depth of one over a PlayerRef naming a
--- single library -- "each player's" and, in a game of three, "each
--- opponent's" both move several, and so does any depth above one. A
--- COMPUTED depth (Commune with Lava's X) is not statically one, so it is
--- plural here whatever the board would make it: this lint asks what a card
--- may be written as, and a card whose depth is a number it computes may
--- always compute more than one.
+-- whatever the board holds. A TopOfLibrary is `depth` cards PER LIBRARY, so it
+-- qualifies only at a LITERAL depth of one over a PlayerRef naming a single
+-- library. A COMPUTED depth (Commune with Lava's X) may always be more than
+-- one.
 movesAtMostOne :: ObjectRef.ObjectRef -> Bool
 movesAtMostOne ref = case ref of
   ObjectRef.InSlot _ -> True
@@ -7000,19 +6737,13 @@ namesOneSeat player = case player of
   -- Several parts, so several seats.
   PlayerRef.Together _ -> False
 
--- WHICH opcodes bind a batch is this enumeration and not this paragraph
--- -- readSingly's posture, in the plural-move lint's spec. An opcode belongs here when
--- Parun.Engine.Resolve hands its slot to `bindObjectsSlot`, and the guard
--- on the arm is the CONDITION under which that call is reached: none at
--- all where the arm binds a group however few objects it found, and the
--- opcode's own plurality test where the arm dispatches on how many
--- arrived and takes the single binding for one. Grepping that one
--- function in that one file is what makes the list checkable.
+-- An opcode belongs here when Parun.Engine.Resolve hands its slot to
+-- `bindObjectsSlot`, and the guard on the arm is the CONDITION under which that
+-- call is reached.
 --
 -- Nothing reports a `bindObjectsSlot` call added later: this case and
--- readSingly both end in `_ -> []`, so a new binder compiles,
--- round-trips and sweeps the corpus with no arm on either side. Adding
--- one to Resolve means coming back here by hand.
+-- readSingly both end in `_ -> []`, so adding one to Resolve means coming back
+-- here by hand.
 boundPlurally :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [SlotName.SlotName]
 boundPlurally effect = case effect of
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _ _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot

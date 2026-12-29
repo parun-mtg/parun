@@ -22,15 +22,11 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 
--- | CR 305.6: the mana an object with the land card type and this basic land
--- type has an intrinsic "{T}: Add [mana symbol]" ability for, or Nothing for
--- every other subtype.
---
--- Here rather than in Parun.Engine.Mana, whose CR 305.6 reader it used to live in,
--- because Parun.Engine.Projection.View needs it too -- Filter.HasActivatedAbility
--- must see this ability on a card off the battlefield, and Mana imports
--- Projection, so the list had to sit below both. `isLandType` above is the wider
--- CR 205.3i family, not these five.
+-- | CR 305.6: the mana an object with the land card type and this basic land type
+-- has an intrinsic "{T}: Add [mana symbol]" ability for, or Nothing for every
+-- other subtype. Here rather than in Parun.Engine.Mana because
+-- Parun.Engine.Projection.View needs it too, and Mana imports Projection.
+-- `isLandType` above is the wider CR 205.3i family.
 subtypeMana :: Subtype.Subtype -> Maybe ManaType.ManaType
 subtypeMana subtype = case subtype of
   Subtype.Mountain -> Just (ManaType.Colored Color.Red)
@@ -40,40 +36,27 @@ subtypeMana subtype = case subtype of
   Subtype.Plains -> Just (ManaType.Colored Color.White)
   _ -> Nothing
 
--- | CR 305.6 \/ 602.1: which intrinsic "{T}: Add [mana symbol]" activated
--- abilities does an object with these card types and these subtypes have -- the
--- ones rule 305.6 gives it "even if the text box doesn't actually contain that text"?
+-- | CR 305.6 / 602.1: the mana each intrinsic "{T}: Add [mana symbol]" ability of
+-- an object with these card types and these subtypes adds, one entry per
+-- ability in ascending order. Both halves are needed: a Dryad Arbor that
+-- stopped being a land would lose it.
 --
--- Both halves are needed: rule 305.6 gives it to "an object with the land card
--- type AND a basic land type", so a Dryad Arbor that stopped being a land would
--- lose it and a creature named for a basic land type never had it.
---
--- THE PRINTED question, asked by Parun.Engine.Projection.View's viewOfCard, which
--- describes a card with no object to project and so no layer 6 to consult.
--- Every projected reader goes through intrinsicManaOf below instead;
--- Parun.ProjectionSpec's "CR 305.6 / 602.1 a Mountain has an activated ability in
--- every view builder" is what holds the three builders to one answer.
---
--- The mana each such ability adds, one entry per ability in ascending order:
--- CR 305.6 gives one per basic land type, so a Dryad Arbor has one and a dual
--- with two types has two (Parun.Types.Measure's ActivatedAbilityCount counts
--- them), and none at all is empty.
+-- The PRINTED question, asked by Parun.Engine.Projection.View's viewOfCard,
+-- which has no layer 6 to consult. Every projected reader goes through
+-- intrinsicManaOf below; Parun.ProjectionSpec's "CR 305.6 / 602.1 a Mountain
+-- has an activated ability in every view builder" holds the builders to one
+-- answer.
 intrinsicMana :: Set.Set CardType.CardType -> Set.Set Subtype.Subtype -> [ManaType.ManaType]
 intrinsicMana cardTypes subtypes =
   if Set.member CardType.Land cardTypes
     then Maybe.mapMaybe subtypeMana (Set.toAscList subtypes)
     else []
 
--- | The same CR 305.6 question asked of a PROJECTED object: rule 305.6's ability
--- is an ability of the land, so CR 613.1f's layer-6 "loses all abilities" takes
--- it with the printed ones and a Dryad Arbor under Humility taps for nothing.
---
--- THE ONE READER of that for every projected view there is --
--- Parun.Engine.Projection.View's viewOfCharacteristics, Parun.Engine.Count's
--- viewOfSnapshot and Parun.Engine.Production.manaRoutesOfGiven -- so that
--- Filter.HasActivatedAbility and the mana route cannot disagree about one
--- object. CR 305.7's layer-4 strip needs no clause here: it rewrites `subtypes`,
--- which this reads.
+-- | The same CR 305.6 question asked of a PROJECTED object: CR 613.1f's layer-6
+-- "loses all abilities" takes this ability with the printed ones, so a Dryad
+-- Arbor under Humility taps for nothing. Every projected view reads it here, so
+-- that Filter.HasActivatedAbility and the mana route cannot disagree about one
+-- object. CR 305.7's layer-4 strip needs no clause: it rewrites `subtypes`.
 intrinsicManaOf :: PC.ProjectedCharacteristics -> [ManaType.ManaType]
 intrinsicManaOf pc =
   if Set.member AbilityKind.ManaAbility (PC.lostAbilities pc)
@@ -169,28 +152,18 @@ everyByFamily = Map.fromList (fmap (\family -> (family, Set.fromList (filter (in
 everyCreatureType :: Set.Set Subtype.Subtype
 everyCreatureType = everyInFamily SubtypeFamily.CreatureType
 
--- | CR 205.3: the card types whose subtype list this subtype belongs to. CR
--- 205.1a's removal clause is one caller -- a subtype stays with an object only
--- while the object still has one of the card types its family correlates with
--- -- and CR 205.3d's rejection clause is the other direction of the same
--- question; Parun.Engine.Projection.correspondsTo asks both through this.
+-- | CR 205.3: the card types whose subtype list this subtype belongs to, for CR
+-- 205.1a's removal clause and CR 205.3d's rejection clause
+-- (Parun.Engine.Projection.correspondsTo).
 --
--- A SET rather than one card type, because two families are shared: CR 205.3m
--- gives the creature types to creatures and kindreds alike, and CR 205.3k the
--- spell types to instants and sorceries. A single answer would have to pick one
--- and would strip a Kindred permanent's creature types. Spacecraft is the one
--- word two unshared families both list (CR 205.3g, 205.3n).
+-- A SET, because two families are shared: creatures and kindreds (CR 205.3m),
+-- instants and sorceries (CR 205.3k). A single answer would strip a Kindred
+-- permanent's creature types. Spacecraft is the one word two unshared families
+-- both list (CR 205.3g, 205.3n).
 --
--- The two big families delegate rather than restate. isCreatureType and
--- isLandType already hold CR 205.3m's and CR 205.3i's lists, and everyCreatureType
--- makes the point in the other direction: a second hand-kept copy is free to
--- drift.
---
--- The fallthrough answers with the EMPTY set, which the caller reads as "no
--- family known, so no card type can strip it" -- the conservative direction, and
--- isLandType's own posture toward a subtype it does not name. Unreachable today:
--- the arms below plus the two guards cover every constructor, and
--- Parun.SubtypeSpec holds each family to its CR 205.3 list.
+-- The fallthrough answers the EMPTY set, which the caller reads as "no family
+-- known, so no card type can strip it". Unreachable: Parun.SubtypeSpec holds
+-- each family to its CR 205.3 list.
 correlatedCardTypes :: Subtype.Subtype -> Set.Set CardType.CardType
 correlatedCardTypes subtype
   | isCreatureType subtype = Set.fromList [CardType.Creature, CardType.Kindred]

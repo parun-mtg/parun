@@ -46,13 +46,9 @@ import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
--- | Tagged rather than bare-nullary from the start: this family grows
--- payload-carrying constructors (PayLife, Sacrifice), so it is built from
--- 'Arm.tagged' rather than delegated to a nullary-table helper -- which derives
--- the encoder, the decoder and the schema from the list below, so a new arm is
--- one entry and nothing else. 'tagOf' below names every constructor, so a
--- new one is a @-Wincomplete-patterns@ error here; what it does not force is the
--- matching ARM, and a constructor whose tag has none encodes as @{}@.
+-- | 'tagOf' below names every constructor, so a new one is a
+-- @-Wincomplete-patterns@ error here; what it does not force is the matching
+-- ARM, and a constructor whose tag has none encodes as @{}@.
 --
 -- The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (CostComponent.CostComponent keyword)
@@ -73,15 +69,12 @@ codec keywordCodec =
       Arm.payload "ExilePermanents" (ExilePermanents.codec keywordCodec) CostComponent.ExilePermanents (\x -> case x of CostComponent.ExilePermanents y -> Just y; _ -> Nothing),
       Arm.payload "Unattach" (Filter.codec keywordCodec) CostComponent.Unattach (\x -> case x of CostComponent.Unattach y -> Just y; _ -> Nothing),
       Arm.payload "DiscardCards" (DiscardCards.codec keywordCodec) CostComponent.DiscardCards (\x -> case x of CostComponent.DiscardCards y -> Just y; _ -> Nothing),
-      -- The component carries a DiscardCause, but the WIRE does not: a card
-      -- prints "Discard this card" and never says the discard is a cycle, which
-      -- CR 702.29c makes true only of a cycling ability's cost -- and a cycling
-      -- ability is minted from the keyword by Parun.Engine.Keyword rather than
-      -- authored. So this stays nullary over the Ordinary cause, which leaves
-      -- ToPayCyclingCost unspellable by card data. Faerie Macabre is the card
-      -- that writes this arm, and data/scenarios/activate's "CR 702.29c an authored
-      -- discard-this cost is not a cycle" is what proves the cause it decodes to
-      -- -- a round trip cannot, the wire having one spelling for both causes.
+      -- The component carries a DiscardCause, but the WIRE does not: only a
+      -- cycling ability's cost is a cycle (CR 702.29c), and that is minted from
+      -- the keyword by Parun.Engine.Keyword. So this stays nullary over the
+      -- Ordinary cause, which leaves ToPayCyclingCost unspellable by card data.
+      -- data/scenarios/activate's "CR 702.29c an authored discard-this cost is
+      -- not a cycle" proves the cause it decodes to; a round trip cannot.
       Arm.nullary "DiscardThis" (CostComponent.DiscardThis DiscardCause.Ordinary),
       Arm.nullary "RevealThis" CostComponent.RevealThis,
       Arm.payload "PutCardFromHandOntoBattlefield" (Filter.codec keywordCodec) CostComponent.PutCardFromHandOntoBattlefield (\x -> case x of CostComponent.PutCardFromHandOntoBattlefield y -> Just y; _ -> Nothing),

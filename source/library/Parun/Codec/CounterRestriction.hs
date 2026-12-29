@@ -12,17 +12,11 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 
--- | An object with three named keys, Parun.Codec.EntryRestriction's shape with a
--- counter kind where that one has origin zones. Untagged for that codec's
--- reason: Parun.Types.CounterRestriction is a product with no sum for a tag to
--- discriminate.
+-- | An untagged object, like Parun.Codec.EntryRestriction's.
 --
--- "affected" is REQUIRED and "kind" DEFAULTS to Nothing, and the asymmetry is the
--- two keys' meanings. A missing affected set has no defensible default -- the
--- empty one disarms the prohibition and the full one widens it to the whole
--- board -- while a missing kind is exactly what Solemnity prints, a prohibition
--- naming no kind at all. "act" defaults to Put, which every printing but Fear of
--- Sleep Paralysis forbids.
+-- "affected" is REQUIRED, since a missing affected set has no defensible
+-- default. A missing "kind" is Nothing, a prohibition naming no kind
+-- (Solemnity), and a missing "act" is Put.
 codec :: Codec.Codec CounterRestriction.CounterRestriction
 codec =
   Fields.object $

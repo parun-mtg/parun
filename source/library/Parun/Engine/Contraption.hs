@@ -3,13 +3,9 @@
 -- | Unstable's Contraptions: assembling one from the Contraption deck onto a
 -- sprocket, reassembling one onto another, and the crank at the beginning of
 -- its controller's upkeep. CR 701.45a leaves Unstable's mechanics out of the
--- rules, so the ground truth is the Unstable FAQ (2017-12-06) and the Gatherer
--- rulings of 2018-01-19 on its Contraptions (Arms Depot's, for one), the later
--- of the two where they part.
---
--- Casing on sprockets is the closed half reading those rules, as
--- Parun.Engine.SpaceSculptor reads CR 702.158's sectors: what a reader learns
--- here is which sprocket a permanent is on, never which card put it there.
+-- rules, so the ground truth is the Unstable FAQ (2017-12-06) and the
+-- Gatherer rulings of 2018-01-19 on its Contraptions, the later of the two
+-- where they part.
 module Parun.Engine.Contraption where
 
 import qualified Control.Monad as Monad
@@ -49,13 +45,13 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Subtype as Subtype
 
--- | The FAQ's assemble: this player -- or the permanent assembling for them,
--- which Steamflogger Boss's row reads -- reveals the top card of their
--- Contraption deck and puts it face up onto one of their sprockets, chosen for
--- each Contraption apart ("you choose individually for each one"). Proposed
--- first as WouldPerform, so a row can change how many. An empty deck
--- assembles nothing and loses nobody the game. Each is an event of its own, so
--- an intervening "if" reads the board before the next (CR 603.4):
+-- | The FAQ's assemble: this player, or the permanent assembling for them,
+-- which Steamflogger Boss's row reads, reveals the top card of their
+-- Contraption deck and puts it face up onto one of their sprockets, chosen
+-- for each Contraption apart. Proposed first as WouldPerform, so a row can
+-- change how many. An empty deck assembles nothing and loses nobody the game.
+-- Each is an event of its own, so an intervening "if" reads the board before
+-- the next (CR 603.4):
 -- cr-603-4-guardian-project-reads-the-first-of-two-assembled-arms-depots-before-the-second.
 assemble :: Settle.Settle -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 assemble settle assembler pid = do
@@ -119,15 +115,12 @@ crankCounterOf pid gs = maybe (NonEmpty.last Sector.sprockets) Player.crankCount
 -- sprocket, and they may crank any number of the Contraptions on it, each
 -- cranking triggering that Contraption's "whenever you crank this
 -- Contraption". The upkeep's crank runs this only if they control a
--- Contraption (Parun.Engine.Engine); Clock of DOOOOOOOOOOOOM!'s (Effect.Crank)
--- runs it regardless, its text having no such condition. The FAQ's "at the
--- start of your turn, if you have any assembled Contraptions" is the earlier
--- wording of the upkeep's.
+-- Contraption (Parun.Engine.Engine); Clock of DOOOOOOOOOOOOM!'s
+-- (Effect.Crank) runs it regardless.
 --
--- Cranking is always optional, so the Contraptions are offered as any number,
--- none included, and asked even of one; the answer is filtered against what was
--- offered. Their abilities are then ordered as any triggers are (CR 603.3b),
--- which is the FAQ's "in any order".
+-- Cranking is always optional, so it is asked even of one Contraption; the
+-- answer is filtered against what was offered. Their abilities are then ordered
+-- as any triggers are (CR 603.3b).
 crank :: PlayerId.PlayerId -> Game.Type.Game ()
 crank pid = do
   gs <- State.get

@@ -64,13 +64,12 @@ data GameState = MkGameState
     -- | CR 400.1 / 407: the ante zone, shared rather than per-player.
     ante :: Set.Set ObjectId.ObjectId,
     -- | CR 718.2 / 901.3 / 904.3 and the Unstable FAQ: each player's
-    -- supplementary decks, keyed by which deck (Parun.Types.SideDeck), head on
-    -- top. Their cards are in the command zone (Object.zone, CR 718.2 / 901.4 /
-    -- 904.4) but not in `command`, which holds what is face up there. A player
-    -- keyed with an empty deck is one who brought that deck
-    -- (Parun.Engine.Archenemy.isArchenemy). Parun.Engine.Game.overSideDecks drops
-    -- a kind nobody holds, so a board that never had one compares equal to one
-    -- that has emptied it.
+    -- supplementary decks, keyed by which deck, head on top. Their cards are
+    -- in the command zone (Object.zone) but not in `command`, which holds
+    -- what is face up there. A player keyed with an empty deck is one who
+    -- brought that deck (Parun.Engine.Archenemy.isArchenemy).
+    -- Parun.Engine.Game.overSideDecks drops a kind nobody holds, so a board
+    -- that never had one compares equal to one that has emptied it.
     sideDecks :: Map.Map SideDeck.SideDeck (Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId)),
     -- | CR 500: the turn being worked; in Grand Melee the others running are
     -- on `parkedTurns` (CR 807.4b).
@@ -187,15 +186,12 @@ data GameState = MkGameState
     -- earlier one works again once the later ones are gone (CR 724.1a).
     pendingControl :: Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl),
     -- | CR 724: who is being controlled right now, keyed by the controlled
-    -- player. Keyed rather than a single slot for the active player because CR
-    -- 724.2's control is not the active player's and does not last a turn
-    -- (see #881); each row carries its own lifetime, and CR 724.3 is why a row
-    -- says nothing about who the active player is.
+    -- player, who need not be the active one (CR 724.2; see #881). Each row
+    -- carries its own lifetime.
     --
-    -- A STACK per player, oldest first, because CR 724.1a's "overwrite" is the
-    -- continuous-effect sense: both effects exist and the last one CREATED is
-    -- the one that works, so a rule 724.2 control laid over a live rule 724.1
-    -- one must give that one back when it lapses; see #3351. Never empty -- a
+    -- A STACK per player, oldest first: CR 724.1a's "overwrite" leaves both
+    -- effects existing and the last one CREATED working, so a control laid over
+    -- a live one must give it back when it lapses; see #3351. Never empty: a
     -- player with no control has no key.
     control :: Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl),
     -- | CR 726.1 / 726.3: who holds each crown, each a single game-wide
@@ -227,30 +223,21 @@ data GameState = MkGameState
     -- the exiled incarnation; CR 702.99c's persistence is read, not swept.
     encoded :: Map.Map ObjectId.ObjectId ObjectId.ObjectId,
     -- | CR 607.2's linked set as a relation: the object each exiled card is
-    -- linked to, and the name of the ability that exiled it (CR 607.2a), keyed
-    -- by the exiled incarnation and written by
-    -- Parun.Engine.Resolve.Effect.applyEffectWith (rule 607.2a) and Parun.Engine.Event's
-    -- zone change funnel (rule 607.2b) as a difference over GameState.exile,
-    -- never a case over the opcode. Rule 614.14's link has a third writer,
-    -- Parun.Engine.Event's EntryRewrite.ExileFromGraveyard arm, which names the
-    -- entering permanent outright: no diff can find it, an entry replacement
-    -- being neither an opcode's window nor a redirected move. Cleaned up by key
-    -- only, and a card that left exile keeps its row where its source reads it
+    -- linked to, and the name of the ability that exiled it (CR 607.2a),
+    -- keyed by the exiled incarnation and written as a difference over
+    -- GameState.exile, never a case over the opcode.
+    -- EntryRewrite.ExileFromGraveyard alone (rule 614.14) names the entering
+    -- permanent outright, since no diff can find it. Cleaned up by key only,
+    -- and a card that left exile keeps its row where its source reads it
     -- (Parun.Engine.LinkReaders.countsOwnExiles).
     exiledWith :: Map.Map ObjectId.ObjectId ExileLink.ExileLink,
     -- | CR 400.7 / 607.5: the objects whose effects put each permanent onto the
     -- battlefield or assimilated it (CR 701.72c), the acquisition each
     -- ability came with and the resolution that did it, keyed by the
     -- incarnation and written through Parun.Engine.LinkReaders.recordEntry,
-    -- only where the source can read it: through
-    -- Parun.Engine.Resolve.Common.linkEntrant by Parun.Engine.Resolve.Arms.Zones's
-    -- Effect.MoveToZone arm, by Parun.Engine.Resolve.Arms.Objects's for a
-    -- Create.linked or CreateCopy.linked token, and by
-    -- Parun.Engine.Resolve.Arms.Counters's Effect.Assimilate arm; and by
-    -- Parun.Engine.MoveDuration.returnDue for CR 610.3's return, which has no
-    -- resolving object and writes the ReturnWatch.link the move recorded. A SET, since
-    -- a permanent that entered with one source can be assimilated with another.
-    -- Read by Filter.EnteredWithSource. Cleaned up by key only.
+    -- only where the source can read it. A SET, since a permanent that
+    -- entered with one source can be assimilated with another. Read by
+    -- Filter.EnteredWithSource. Cleaned up by key only.
     enteredWith :: Map.Map ObjectId.ObjectId (Set.Set EntryLink.EntryLink),
     -- | CR 400.7 / 607.1: the sources whose effects put counters on or removed
     -- counters from each object, as that object, keyed by the incarnation and

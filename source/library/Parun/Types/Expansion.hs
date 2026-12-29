@@ -10,13 +10,8 @@ import qualified Parun.Types.CardName as CardName
 -- | The short code naming one Magic expansion -- "ARN", "ATQ", "HML" -- as the
 -- CR 206.3 errata names a set.
 --
--- A wrapper over a code rather than an enum, for Parun.Types.CardName's reason:
--- the codes are open, and only the three CR 206.3 spells out resolve today.
---
--- 'UnsafeMkExpansion' rather than @MkExpansion@, Parun.Types.CounterName's
--- shape: the bare constructor sidesteps the invariant that the code names an
--- expansion 'catalog' knows. The door that maintains it is
--- Parun.Codec.Expansion.make, and card data reaches this type only through it.
+-- 'UnsafeMkExpansion' sidesteps the invariant that the code names an expansion
+-- 'catalog' knows; Parun.Codec.Expansion.make maintains it.
 newtype Expansion = UnsafeMkExpansion
   { unwrap :: Text.Text
   }
@@ -29,21 +24,13 @@ newtype Expansion = UnsafeMkExpansion
 names :: Expansion -> Maybe (Set.Set CardName.CardName)
 names expansion = Map.lookup expansion catalog
 
--- | CR 206.3a-c, and the only copy: Parun.Codec.Expansion reads it to refuse an
--- unresolved code, and Parun.Engine.Filter reads it to answer
--- 'Parun.Types.Filter.HasNameOriginallyPrintedIn'. It sits beside the type
--- because those two layers share only this one.
+-- | CR 206.3a-c's sets, and the only copy. It sits beside the type because the
+-- codec and the engine, which both read it, share only this layer.
 --
--- The rule DEFINES these sets, so they belong to the rulebook rather than to a
--- card, and no card enumerates them -- CR 205.3m's every-creature-type list is
--- the same kind of payload.
---
--- Two spellings differ from the printed rule, both because these are compared
--- against PROJECTED names, which are Oracle's: the rule's curly apostrophes are
--- the ASCII apostrophe every card file writes, and the rule's "Ifh-Biff Efreet"
--- is Oracle's accented spelling (api.scryfall.com, 2026-09-06). The accents are
--- the style guide's ASCII preference deviated from, and unavoidable: these are
--- the names.
+-- Spelled as Oracle spells the names, because these are compared against
+-- PROJECTED names: ASCII apostrophes, and accents where Oracle has them
+-- ("Ifh-Biff Efreet"), an unavoidable exception to the style guide's ASCII
+-- preference.
 catalog :: Map.Map Expansion (Set.Set CardName.CardName)
 catalog =
   Map.fromList

@@ -19,10 +19,9 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 -- format is one affected set and an ARRAY of modifications -- never one entry
 -- per layer.
 --
--- Every gate and clause is optional, absent meaning the card prints none.
---
 -- Takes the granted-ability codec rather than building it, for the reason
--- Parun.Types.StaticAbility is parametric: Parun.Codec.GrantedAbility calls this.
+-- Parun.Types.StaticAbility is parametric: Parun.Codec.GrantedAbility calls
+-- this.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (StaticAbility.StaticAbility ability)
 codec abilityCodec =
   Fields.object $

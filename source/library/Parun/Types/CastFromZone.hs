@@ -23,26 +23,16 @@ import qualified Parun.Types.WithCounters as WithCounters
 -- zone the permission opens, which cards in it it covers, and how often it may
 -- be used.
 --
--- SPUN OUT rather than left as two fields on the arm, Parun.Types.GrantPlayFromExile
--- being the precedent one type over -- that grant is the other CR 601.3 permission
--- crossing owners, and it carries its scope beside its criterion the same way.
---
--- The zone reference is the whole of what lets a permission name a hand or a
--- graveyard somebody else owns (Sen Triplets). Parun.Engine.Cast.zoneCandidates
--- offers every player's copy of a per-player zone, so the OWNER conjunct is this
--- record's rather than that list's: Yawgmoth's Will writes PlayerRef.Relative You
--- and reaches no other graveyard for it, except one `asThoughYours` makes count as
--- the holder's (CR 609.4a).
+-- Parun.Engine.Cast.zoneCandidates offers every player's copy of a per-player
+-- zone, so the OWNER conjunct is this record's: Yawgmoth's Will writes
+-- PlayerRef.Relative You and reaches no other graveyard, except one
+-- `asThoughYours` makes count as the holder's (CR 609.4a).
 --
 -- The Filter reads the card's CR 613.1 view in the zone, so a continuous effect
--- changing it there widens or narrows the permission: the cast-permission
--- scenarios Liliana's minus 3 casts a Hill Giant Maskwood Nexus makes a Zombie
--- and Mystic Forge stops offering Ugin once Painter's Servant names green.
--- The LIMIT is the permission's own, which is what makes the whole record the
--- key Parun.Types.TurnRegisters.castPermissionsUsedThisTurn spends: two Assemble the
--- Players grant two budgets, and the source object beside this value is what
--- tells them apart. The VERB rides in the same key, so a Play permission's one
--- budget is spent by a land play or a cast alike (Serra Paragon).
+-- changing it there widens or narrows the permission. The whole record is the
+-- key Parun.Types.TurnRegisters.castPermissionsUsedThisTurn spends, beside the
+-- source object, so two Assemble the Players grant two budgets, and a Play
+-- permission's one budget is spent by a land play or a cast alike.
 data CastFromZone = MkCastFromZone
   { -- | CR 400.1: the zone it opens, and whose copy. Nothing where it opens
     -- only the cards outside the game (Wish), `outsideTheGame` then being

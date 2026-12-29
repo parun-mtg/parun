@@ -3,30 +3,23 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 602.2 / CR 101.2's ACTIVATION PROHIBITION --
--- Parun.Types.ActivationProhibition, the answer Parun.Engine.ActivationProhibition
--- gives, and the two windows that read it (Parun.Engine.Activatable.activatableGiven
--- for CR 602.2, Parun.Engine.Cost's manaActivations for CR 605.3a). CR 605.1a's
--- division is the second axis, since one of the two producers writes it into the
--- printed sentence.
+-- Parun.Types.ActivationProhibition, the answer
+-- Parun.Engine.ActivationProhibition gives, and the two windows that read it
+-- (Parun.Engine.Activatable.activatableGiven for CR 602.2, Parun.Engine.Cost's
+-- manaActivations for CR 605.3a).
 --
--- TWO AURAS, and the pair is the whole point. Arrest's "its activated abilities
--- can't be activated" names no kind; Realmbreaker's Grasp's "unless they're mana
--- abilities" names one by exclusion. Every case below is asked on both, so a
--- gate that ignored the kind would answer one of them wrongly -- and the mana
--- half is where it would: an implementation reading Arrest's row for
--- Realmbreaker's would take the mana ability too.
+-- TWO AURAS: Arrest's "its activated abilities can't be activated" names no
+-- kind; Realmbreaker's Grasp's "unless they're mana abilities" (CR 605.1a)
+-- excludes one. Every case is asked on both, so a gate that ignored the kind
+-- fails one.
 --
--- THE BOARD SHAPE that makes every case discriminating: bob controls TWO of one
--- printing, identical in every respect, and alice's Aura is attached to one of
--- them. So the victim failing while the twin beside it succeeds is the printed
--- sentence and nothing else -- not the phase, not the controller, and not a
--- board on which nobody could have activated anything.
+-- THE BOARD: bob controls TWO of one printing, and alice's Aura is attached to
+-- one of them, so only the Aura can explain the victim failing while its twin
+-- succeeds.
 --
--- TWO PRINTINGS for the two windows, DetainSpec's pair and for its reason:
--- Llanowar Elves' "{T}: Add {G}" is a mana ability, which CR 605.3b keeps off
--- the stack and Parun.Engine.Activate refuses on every board, so it can only be
--- observed through the mana window; Prodigal Sorcerer's "{T}: deals 1 damage" is
--- the ordinary one.
+-- TWO PRINTINGS for the two windows: Llanowar Elves' mana ability never reaches
+-- the stack (CR 605.3b), so it is observed through the mana window; Prodigal
+-- Sorcerer's is the ordinary one.
 module Parun.ActivationProhibitionSpec where
 
 import qualified Data.Foldable as Foldable

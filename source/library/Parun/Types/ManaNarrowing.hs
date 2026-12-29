@@ -9,18 +9,14 @@ import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.XConfinement as XConfinement
 
 -- | CR 601.2h / 602.2b: the mana a payment's own spend rule admits, resolved
--- from its Parun.Types.ManaSpecification -- the types (Nothing for any), and
--- the production tags every mana must carry (CR 106.3). Throne of Eldraine's
--- chosen colour narrows the first, Security Rhox's Treasures the second.
---
--- Asked of the mana before CR 106.6's restrictions on the mana itself
--- (Parun.Engine.Mana.subjectAllows).
+-- from its Parun.Types.ManaSpecification -- the types (Nothing for any;
+-- Throne of Eldraine), and the production tags every mana must carry (CR
+-- 106.3; Security Rhox).
 --
 -- The announced cost narrows nothing: it is the one fact about the payment's
--- cost that Parun.Engine.Cost.substituteX erases, carried beside the narrowing
--- because every road asking CR 106.6's question already carries this record.
---
--- Nor does the X confinement: it narrows the mana X takes and no other, so
+-- cost that Parun.Engine.Cost.substituteX erases, carried here because every
+-- road asking CR 106.6's question already carries this record. Nor does the X
+-- confinement: it narrows the mana X takes and no other, so
 -- Parun.Engine.Cost.confineX lays it on the total cost.
 data ManaNarrowing = MkManaNarrowing
   { types :: Maybe (Set.Set ManaType.ManaType),

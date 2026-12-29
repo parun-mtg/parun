@@ -8,19 +8,15 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Zone as Zone
 
--- | Where a countered spell goes instead of CR 701.6a's graveyard: Delay's
--- exile, Remand's hand, Memory Lapse's library top, Hinder's library end of
--- its controller's choice, Desertion's battlefield.
+-- | Where a countered spell goes instead of CR 701.6a's graveyard.
 --
--- `only` narrows which countered spells it applies to -- Desertion's "if an
--- artifact or creature spell is countered this way" -- and is read off the
--- spell on the stack; absent, it applies to every countered spell, a copy
--- included (CR 707.10). Desertion's and Hinder's "that card" is
--- Parun.Types.Filter.IsCard here (CR 108.2).
+-- `only` narrows which countered spells it applies to, read off the spell on
+-- the stack; absent, it applies to every countered spell, a copy included (CR
+-- 707.10). Desertion's and Hinder's "that card" is Parun.Types.Filter.IsCard
+-- here (CR 108.2).
 --
 -- `slot` binds the cards the countering put into `zone`, as a group, for a
--- later effect of the same resolution to name -- Delay's "exile it with three
--- time counters on it".
+-- later effect of the same resolution to name (Delay).
 data CounterDestination = MkCounterDestination
   { zone :: Zone.Zone,
     position :: CounteredEnd.CounteredEnd,

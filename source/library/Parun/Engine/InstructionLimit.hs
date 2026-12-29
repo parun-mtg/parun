@@ -26,31 +26,27 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
--- What ONE INSTANCE of a triggered ability is, for the rider's purposes: what it
--- hangs on and which ability it is -- the discriminator Parun.Types.TriggerEntry
--- carries, and its haddock argues for the ability VALUE over an ordinal -- plus
--- the controller for a SOURCELESS ability or CR 603.2h's rider. Rule 726.2 and rule
--- 702.179d give each player their own instance of one inherent ability with no
--- object to tell them apart, where an object-borne ability is CR 113.7's one
--- instance whoever controls it.
+-- What one instance of a triggered ability is, for the rider's purposes: what
+-- it hangs on and which ability it is, plus the controller for a sourceless
+-- ability or CR 603.2h's rider. CR 726.2 and CR 702.179d give each player their
+-- own instance of one inherent ability with no object to tell them apart, where
+-- an object-borne ability is one instance whoever controls it (CR 113.7).
 --
--- The controller component is proved by data/scenarios/team's "CR 702.179d
--- each active teammate's speed rises once": under the shared team turns option two
--- active players each spend their own instance of rule 702.179d's ability.
--- CR 603.2h's by data/scenarios/baron-strucker-hydra-overlord-spends-a-taken-instruction-only-for-the-controller-who-took-it.json.
+-- The controller component is proved by data/scenarios/team's "CR 702.179d each
+-- active teammate's speed rises once", and CR 603.2h's by
+-- data/scenarios/baron-strucker-hydra-overlord-spends-a-taken-instruction-only-for-the-controller-who-took-it.json.
 --
 -- A grant is told apart by its name, drawn from its granter
 -- (Binding.acquiredFrom), so a new granter's grant is unspent; the Well Rested
 -- and Tyvar the Bellicose files in data/scenarios prove it. The ability is the
 -- one printed, before any text change (CR 612.1), as
--- Projection.activatedAbilityKey keys an activation's rider; data/scenarios'
--- elvish-warmaster-* text-change pair proves it, spent before the change and
--- under one, and baron-strucker-s-instruction-taken-under-one-text-change-stays-spent-under-another
--- CR 603.2h's. An ability copied again is a new one, told apart by its
--- acquisition
+-- Projection.activatedAbilityKey keys an activation's rider; proved by
+-- data/scenarios' elvish-warmaster-* text-change pair, and CR 603.2h's by
+-- baron-strucker-s-instruction-taken-under-one-text-change-stays-spent-under-another.
+-- An ability copied again is a new one, told apart by its acquisition
 -- (docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md),
--- which data/scenarios/copy/mirage-mirror-copying-whispering-wizard-again-has-a-new-once-each-turn-trigger.json
--- proves.
+-- proved by
+-- data/scenarios/copy/mirage-mirror-copying-whispering-wizard-again-has-a-new-once-each-turn-trigger.json.
 type LimitKey = (TriggerSource.TriggerSource, Acquisition.Acquisition, Maybe PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card))
 
 limitKey :: TriggerSource.TriggerSource -> Acquisition.Acquisition -> PlayerId.PlayerId -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> LimitKey

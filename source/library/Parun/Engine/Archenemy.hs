@@ -2,13 +2,11 @@
 
 -- | CR 904, the Archenemy variant: the scheme deck, CR 701.32's set in motion
 -- (CR 703.4e's turn-based action), CR 701.33's abandon, and CR 704.6e's
--- state-based action for schemes, which CR 205.4h's ongoing schemes are exempt
--- from.
+-- state-based action for schemes, which CR 205.4h's ongoing schemes are
+-- exempt from.
 --
--- No GameSettings field, Parun.Engine.Vanguard's posture: every rule here is
--- stated of the archenemy's scheme deck or a scheme card, so a player who
--- brought a scheme deck is an archenemy (isArchenemy). CR 904.12b's Supervillain
--- Rumble, where every player is one, is that same reading. CR 904.3's and
+-- No GameSettings field: a player who brought a scheme deck is an archenemy
+-- (isArchenemy), CR 904.12b's Supervillain Rumble included. CR 904.3's and
 -- 904.13d's scheme deck construction is Parun.Legality's.
 module Parun.Engine.Archenemy where
 
@@ -99,19 +97,18 @@ lifeBonus = 20
 faceUp :: GameState.GameState -> [ObjectId.ObjectId]
 faceUp gs = filter (\x -> Scheme.isScheme x gs) (Set.toAscList (GameState.command gs))
 
--- | CR 701.32 / 904.9: this archenemy sets a scheme in motion -- the one named
--- (My Laughter Echoes' "that scheme"), or the top card of their scheme deck.
--- Proposed first as WouldPerform, so a row can change how many (Plots That Span
--- Centuries), and CR 701.32c sets several one at a time, each proposed in its
--- turn. A rewritten instruction names no scheme, so each of its schemes comes
--- off the top of the deck
+-- | CR 701.32 / 904.9: this archenemy sets a scheme in motion, the one named
+-- (My Laughter Echoes), or the top card of their scheme deck. Proposed first
+-- as WouldPerform, so a row can change how many (Plots That Span Centuries),
+-- and CR 701.32c sets several one at a time, each proposed in its turn. A
+-- rewritten instruction names no scheme, so each of its schemes comes off the
+-- top of the deck
 -- (docs/decisions/plots-that-span-centuries-replaces-a-named-schemes-set-in-motion-with-three-off-the-deck.md
 -- and
 -- docs/decisions/two-plots-that-span-centuries-set-five-schemes-in-motion.md).
 --
 -- CR 101.2 / 614.17c: nothing happens, and nothing is replaced, while an effect
--- says schemes can't be set in motion (All in Good Time,
--- PlayerEffect.schemesCantBeSetInMotion).
+-- says schemes can't be set in motion (All in Good Time).
 setInMotion :: Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 setInMotion named pid = do
   gs <- State.get
@@ -122,16 +119,14 @@ setInMotion named pid = do
         then State.gets (\g -> Foldable.asum [named, Maybe.listToMaybe (deckOf setter g)]) >>= Foldable.traverse_ (setOne setter)
         else Monad.replicateM_ (Natural.toIntSaturating times) (setInMotion Nothing setter)
 
--- CR 701.32b: move this scheme off the top of its deck if it is there and turn
--- it face up, which is joining GameState.command, with a fresh timestamp
--- (Parun.Engine.Planechase.turnUpTop's reason). The event is recorded whether
--- or not either action was performed, rule 701.32b's last sentence, so a
--- scheme already face up is set in motion all the same (My Laughter Echoes);
--- it is what CR 904.9's "When you set this scheme in motion" triggers on, and
--- the game is filed after it so a trigger reads the schemes face up then (CR
--- 701.32c). Before it, with the scheme face up, its "as you set this scheme in
--- motion" row is applied (ReplacementEffect.SetInMotionR), so a trigger reads
--- that choice made.
+-- CR 701.32b: move this scheme off the top of its deck if it is there and
+-- turn it face up, which is joining GameState.command, with a fresh
+-- timestamp. The event is recorded whether or not either action was
+-- performed, so a scheme already face up is set in motion all the same (My
+-- Laughter Echoes), and the game is filed after it so a trigger reads the
+-- schemes face up then (CR 701.32c). Before it, with the scheme face up, its
+-- "as you set this scheme in motion" row is applied
+-- (ReplacementEffect.SetInMotionR), so a trigger reads that choice made.
 setOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 setOne pid oid = do
   gs <- State.get
@@ -164,14 +159,13 @@ abandon oid = do
 toBottom :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 toBottom oid gs = maybe gs (\obj -> Event.turnFaceDownToBottom SideDeck.Scheme (Object.owner obj) oid gs) (Game.lookupObject oid gs)
 
--- | CR 704.6e / 314.6: the face-up non-ongoing schemes to put on the bottom of
--- their decks, when no triggered ability of any scheme is on the stack or
--- waiting to be put on it. CR 205.4h exempts an ongoing scheme.
+-- | CR 704.6e / 314.6: the face-up non-ongoing schemes (CR 205.4h) to put on
+-- the bottom of their decks, when no triggered ability of any scheme is on
+-- the stack or waiting to be put on it.
 --
 -- "Waiting" is asked of the trigger gather itself, over the events this settle
--- has not scanned, Parun.Engine.Dungeon.finished's reason: this pass runs before
--- Engine.placePendingTriggers, so an ability triggered on such an event is in
--- no stack and no batch yet.
+-- has not scanned: this pass runs before Engine.placePendingTriggers, so an
+-- ability triggered on such an event is in no stack and no batch yet.
 abandonedBySba :: GameState.GameState -> [ObjectId.ObjectId]
 abandonedBySba gs =
   let spent = filter (\oid -> not (Scheme.isOngoing oid gs)) (faceUp gs)

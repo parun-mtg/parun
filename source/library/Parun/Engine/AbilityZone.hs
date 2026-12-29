@@ -1,15 +1,11 @@
 {-# LANGUAGE Safe #-}
 
--- CR 113.6: which zones an ACTIVATED ability functions from -- CR 113.6b's
--- stated zones, CR 113.6m's cost and effect halves, and the battlefield default
--- -- and CR 702.178b's question of where a grant of one functions.
+-- CR 113.6: which zones an ACTIVATED ability functions from, and CR 702.178b's
+-- question of where a grant of one functions.
 --
--- Below Parun.Engine.Projection.View rather than in Parun.Engine.Activatable or
--- Parun.Engine.Cost, both of which sit above the projection: the view builder
--- asks it of an "as long as" grant (ActivatedAbility.condition) to decide
--- whether the object has the ability where it is. The cost half cases on
--- CostComponent here for the reason Parun.Engine.ManaAbility.costMovesLibraryCard
--- does: Parun.Engine.Cost is unreachable from below the projection.
+-- Below Parun.Engine.Projection.View, whose builder asks it of an "as long as"
+-- grant (ActivatedAbility.condition), so nothing here can import
+-- Parun.Engine.Activatable or Parun.Engine.Cost.
 module Parun.Engine.AbilityZone where
 
 import qualified Data.Map.Strict as Map
@@ -40,55 +36,37 @@ import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 
--- CR 113.6m in full: "an ability whose cost OR EFFECT specifies that it moves
--- the object it's on out of a particular zone functions only in that zone".
--- Nothing for an ability that specifies neither, which leaves CR 113.6's own
--- default in place -- an instant or sorcery spell's abilities function on the
--- stack, everything else's on the battlefield.
+-- CR 113.6m: the zones an ability whose cost or effect moves the object it's on
+-- out of a particular zone functions in. Nothing for one that specifies
+-- neither, which leaves CR 113.6's own default.
 --
 -- costZones below reads the cost's half and Parun.Engine.EffectZone the
--- effect's, and every answer is conjoined (EffectZone.conjoin).
+-- effect's, over every mode (CR 700.2), and every answer is conjoined: an
+-- ability whose cost and effect name different zones functions in neither,
+-- which the scenario "CR 113.6m an ability whose cost and effect name different
+-- zones functions in neither" proves on Synthetic Errant Courier.
 --
--- CR 113.6m applies once per zone named, so an ability whose cost and effect
--- name different zones functions in neither. The scenario "CR 113.6m an ability
--- whose cost and effect name different zones functions in neither" proves it on
--- Synthetic Errant Courier.
+-- This is the ACTIVATED reading; Parun.Engine.Event.Trigger.zonesFunctionedIn
+-- is the triggered one.
 --
--- ALL MODES, and every effect of each (CR 700.2). No modal ability in the pool
--- states a zone.
+-- CR 113.6m's "a previous part of its cost or effect specifies that the object
+-- is put into that zone" clause can cancel no answer this fold gives: CR 400.7
+-- mints a fresh id on every zone change, so a later part has to name the
+-- ARRIVAL, and this caller gives Parun.Engine.EffectZone the reserved source
+-- slot alone. A card whose later part moved that slot out of a zone an earlier
+-- part put it into would refute this; see #2501.
 --
--- This is the ACTIVATED reading of a rule that says "an ability";
--- Parun.Engine.Event.Trigger.zonesFunctionedIn is the triggered one, and has only the
--- effect half to fold, CR 603.1 giving a triggered ability no cost.
+-- CR 113.6m's final sentence is read by Parun.Engine.EffectZone's
+-- ArmDelayedTrigger arm off the `delayed` map. A regression fence here; it is
+-- proved through the TRIGGERED reading, on Prized Amalgam in
+-- Parun.ZoneTriggerSpec.
 --
--- CR 113.6m's "a previous part of its cost or effect specifies that the
--- object is put into that zone" clause needs no order-sensitivity here, and
--- gets none: it can cancel no answer this fold gives. CR 400.7 mints a fresh
--- id on every zone change, so a part that puts the object into a zone leaves
--- CR 113.7a's source nothing to move -- a later part has to name the ARRIVAL
--- instead (Parun.Engine.Binding.became, or a slot the move itself minted, as
--- Meandering Towershell's "exiled" is), and this caller gives
--- Parun.Engine.EffectZone the reserved source slot alone. So the conjunction
--- and the rule's order-sensitive reading agree on every ability that can be
--- written, and a card whose later part moved the reserved source slot out of a
--- zone an earlier part put it into is what would refute that; see #2501.
---
--- CR 113.6m's final sentence is read by the fold too, Parun.Engine.EffectZone's
--- ArmDelayedTrigger arm answering off the `delayed` map this carries. A
--- regression fence here, no activated ability in data/cards/ arming a trigger
--- that moves its source; the sentence is proved through the TRIGGERED reading,
--- on Prized Amalgam in Parun.ZoneTriggerSpec.
---
--- Ahead of both halves, CR 113.6b: a keyword whose rule names the zones its
--- ability functions from answers first (Keyword.statedZones) -- CR 702.57a's
--- forecast, and CR 702.49d's commander ninjutsu, which names two. A stated
--- restriction (restrictionZones below) is one more clause of the conjunction,
--- and may name two as well: Skyblade's Boon.
+-- CR 113.6b answers first: a keyword whose rule names its zones
+-- (Keyword.statedZones), such as CR 702.57a's forecast. A stated restriction
+-- (restrictionZones below) is one more clause of the conjunction.
 --
 -- CR 613.1f: an ability acquired from a lending card arms that card's delayed
--- ability of a name (Binding.delayedAsRead). A regression fence here: no
--- activated ability in data/cards/ arms by name a delayed ability that moves
--- its source out of a zone its cost does not already name.
+-- ability of a name (Binding.delayedAsRead). A regression fence here.
 zonesFunctionedIn :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe (Set.Set Zone.Zone)
 zonesFunctionedIn declared ability =
   case foldMap Keyword.statedZones (ActivatedAbility.keyword ability) of
@@ -146,15 +124,9 @@ conditionZones condition = case condition of
   Condition.Any conditions -> fmap Set.unions (traverse conditionZones conditions)
   _ -> Nothing
 
--- CR 113.6m's COST half: an ability whose cost moves the object it's on out of a
--- particular zone functions only in that zone. The "or effect" half is
--- Parun.Engine.EffectZone, and zonesFunctionedIn above conjoins them.
---
--- Every component's zone: empty when the cost names none, leaving the effect
--- half to answer and CR 113.6's battlefield default otherwise -- SacrificeThis'
--- answer too, CR 701.21a moving the object off the battlefield where CR 113.6
--- already had it. Two components naming different zones leave the ability
--- functioning nowhere, by the same conjunction.
+-- CR 113.6m's COST half: every component's zone, and empty when the cost names
+-- none. SacrificeThis names none, CR 113.6 already having the object on the
+-- battlefield.
 costZones :: Cost.Cost Keyword.Type.Keyword -> Set.Set Zone.Zone
 costZones cost = foldMap (foldMap Set.singleton . zoneOfComponent) (Cost.components cost)
 
@@ -267,23 +239,17 @@ zoneOfComponent component = case component of
   CostComponent.PayManaCostOf _ -> Nothing
 
 -- CR 113.6 / 604.2 / 702.178b: does the "as long as" grant that gives an object
--- this ability function where the object is? A grant is a static ability, so
--- in `home` (functionsIn's: CR 113.6's battlefield default, or CR 113.6p's
--- command zone), and also in any zone the granted ability states (CR 113.6b /
--- 113.6m), which CR 702.178b makes the grant's too.
--- Loxodon Surveyor's ruling says "too": its max speed ability functions on the
--- battlefield as well as in the graveyard. True for an ability no grant gives
--- (no condition): the object simply has it, in every zone. Parun.ActivateSpec's
--- Villainous Ogre craft cases prove the off-battlefield half.
+-- this ability function where the object is? A grant is a static ability, so in
+-- `home` (CR 113.6's battlefield default, or CR 113.6p's command zone), and
+-- also in any zone the granted ability states (Loxodon Surveyor's ruling). True
+-- for an ability no grant gives. Parun.ActivateSpec's Villainous Ogre craft
+-- cases prove the off-battlefield half, and data/scenarios/vanguard's Synthetic
+-- Steward Avatar pair the command-zone one.
 --
 -- CR 702.178b is max speed's rule and parun reads every grant by it: a printed
 -- "as long as" grant of an ability that states a zone would test the
 -- difference. Scryfall `o:/as long as .*, (this|~) has "/ o:graveyard -o:"max
--- speed"`, 2026-10-15: every hit is a threshold grant of a triggered ability or
--- of a battlefield one.
---
--- The command-zone half is proved by data/scenarios/vanguard's
--- Synthetic Steward Avatar pair.
+-- speed"`, 2026-10-15, finds none.
 grantFunctionsIn :: Zone.Zone -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Zone.Zone -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
 grantFunctionsIn home delayed zone ability = case ActivatedAbility.condition ability of
   Nothing -> True

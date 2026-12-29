@@ -1,35 +1,13 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 902, the Vanguard variant, and CR 313, the card type it is played with:
--- CR 902.3's card face up in the command zone, CR 902.4's starting life total,
--- CR 902.5's starting hand size, CR 902.5b's maximum hand size, and CR 313.2's
--- refusal to let the card leave that zone.
+-- | CR 902, the Vanguard variant, and CR 313, the card type it is played with.
 --
--- A FORMAT and not a card, which is Parun.Engine.Commander's argument one variant
--- over: no card's printed text says "your starting hand size is three", and rule
--- 902.5 says it of whichever card the player brought. So none of this is a
--- Parun.Types.PlayerEffect or a printed static ability.
+-- There is no GameSettings field for "this is a Vanguard game": every rule in
+-- CR 902 is stated of a player's vanguard card, so having one is the whole of
+-- being in the variant.
 --
--- CR 902.7's abilities functioning from the command zone is functionsFromCommandZone
--- below, the ONE reading of CR 113.6p in the engine: every walk that gathers a
--- printed ability off a command-zone object asks it, rather than growing its own
--- reading of rule 313. Those walks are Parun.Engine.Event's triggered gather,
--- Parun.Engine.Projection's static and replacement gathers, and
--- Parun.Engine.CombatRestriction.inForce, and, through homeZoneOf,
--- Parun.Engine.Activatable.zoneAbilitiesOf and
--- Parun.Engine.Projection.View.abilitiesFromCharacteristics for the activated
--- ones.
---
--- There is no GameSettings field for "this is a Vanguard game", and CR 902 asks
--- for none: every rule in it is stated of a player's vanguard CARD, so having one
--- is the whole of being in the variant. That reading is exact today rather than
--- an approximation, and it rests on a capability parun lacks rather than on a
--- claim about Magic -- Deck.vanguard is set by nothing but a Vanguard deck, and
--- no rule parun implements asks whether a game is a Vanguard game without also
--- naming the card.
---
--- All three of rule 902.7's limbs are done; the activated one is
--- Parun.Engine.Activate's command-zone arm, proved on Barrin by
+-- CR 902.7's activated limb is Parun.Engine.Activate's command-zone arm, proved
+-- on Barrin by
 -- data/scenarios/vanguard/cr-902-7-a-vanguard-s-activated-ability-may-be-activated-from-the-command-zone.json.
 --
 -- CR 902.3's vanguard card for every player is deck validation, before the
@@ -64,51 +42,32 @@ import qualified Parun.Types.Zone as Zone
 isVanguardFace :: Face.Face Card.Card -> Bool
 isVanguardFace face = Set.member CardType.Vanguard (TypeLine.types (Face.typeLine face))
 
--- | CR 313.1: is this object a vanguard card? Read off the PRINTED face rather
--- than through the projection, for Parun.Types.Face.vanguard's reason: rule 313.2
--- keeps the card in the command zone, where nothing in the pool can copy it or
--- change its type.
---
--- No designation on the player, which is where this parts from
--- Parun.Engine.Commander.isCommander: a commander is an ordinary card that must be
--- singled out by rule 903.3, where a vanguard announces itself by its card type,
--- and rule 313.2 means the object never changes zones and so never trades its id
--- under CR 400.7.
+-- | CR 313.1: is this object a vanguard card? Read off the printed face rather
+-- than through the projection: CR 313.2 keeps the card in the command zone,
+-- where nothing in the pool can copy it or change its type.
 isVanguard :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isVanguard oid gs = maybe False isVanguardFace (Game.faceOf oid gs)
 
--- | CR 113.6p: does an ability that STATES NO ZONE function here because of what
--- this command-zone object is? An emblem's does (CR 114.4), a face-up vanguard
--- card's does (CR 902.7 \/ 313.4) and a face-up conspiracy card's does (CR
--- 315.5); everything else falls back on CR 113.6's own default, which leaves a card's abilities functioning on the battlefield -- so a
--- commander's unstated row does nothing here, and data/scenarios/commander's pair of Walls
--- of Ba Sing Se scenarios prove it.
+-- | CR 113.6p: does an ability that states no zone function here because of
+-- what this command-zone object is? An emblem's does (CR 114.4), a face-up
+-- vanguard card's does (CR 902.7 \/ 313.4) and a face-up conspiracy card's does
+-- (CR 315.5); everything else falls back on CR 113.6's own default, so a
+-- commander's unstated row does nothing here: data/scenarios/commander's pair
+-- of Walls of Ba Sing Se scenarios prove it.
 --
--- ONLY the unstated ones. CR 113.6b is a limb of rule 113.6's list beside 113.6p
--- rather than under it, so a row that names the command zone functions there
--- whatever the object is -- Grist, the Hunger Tide as a commander.
--- Parun.Engine.Projection's static and replacement walks ask this after the
--- ability's own stated set, never before it. Parun.Engine.Event.Trigger's
--- stated-zone scan uses it as an exclusion instead, leaving these objects to
--- `inCommand`, whose `commandCandidate` ignores a stated set: that differs only
--- for a command-zone object stating some other zone, which no card does.
--- Parun.Engine.CombatRestriction.inForce and
--- Parun.Engine.BlockPermission.additionalBlocks read constructs carrying no
--- stated set to ask (neither type has a functionsFrom field).
+-- Only the unstated ones: a row that names the command zone functions there
+-- whatever the object is (CR 113.6b; Grist, the Hunger Tide as a commander), so
+-- a reader asks this after the ability's own stated set, never before it.
 --
--- A CLASSIFICATION and never an identity: the emblem arm reads
--- Parun.Types.Source's own tag and the card arm reads the printed card type.
---
--- Rule 902.7's "face-up" is not asked, and cannot come apart from the card
--- type: CR 902.3 places the card face up and CR 313.2 keeps it in this zone, so
--- no rule parun implements can turn one over. CR 315.5's is asked, since CR
--- 702.106a puts a conspiracy here face down. A regression fence: CR 315.5b
--- already leaves a face-down one no ability to function (Card.faceDownFace).
--- `data/scenarios/conspiracy/`'s Sentinel Dispatch scenario proves the conspiracy arm.
+-- CR 902.7's "face-up" is not asked: no rule parun implements can turn one over
+-- (CR 902.3, 313.2). CR 315.5's is asked, since CR 702.106a puts a conspiracy
+-- here face down. A regression fence: CR 315.5b already leaves a face-down one
+-- no ability to function (Card.faceDownFace). `data/scenarios/conspiracy/`'s
+-- Sentinel Dispatch scenario proves the conspiracy arm.
 --
 -- A plane, phenomenon or scheme card's do only while it is face up (CR 901.7,
--- CR 904.8), which is membership in GameState.command rather than in a planar
--- or scheme deck.
+-- 904.8), which is membership in GameState.command rather than in a planar or
+-- scheme deck.
 functionsFromCommandZone :: ObjectId.ObjectId -> GameState.GameState -> Bool
 functionsFromCommandZone oid gs = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfEmblem _) -> True
@@ -149,19 +108,12 @@ gameStartActionsOf pid gs = do
   face <- Maybe.maybeToList (Game.faceOf oid gs)
   fmap ((,) oid) (Face.gameStartActions face)
 
--- | CR 902.5 \/ 902.5b: apply CR 313.6's hand modifier to a base of seven -- both
--- the starting hand size and the maximum hand size, which the two rules state in
--- the same words over the same modifier.
+-- | CR 902.5 \/ 902.5b: apply CR 313.6's hand modifier to a base of seven, for
+-- both the starting hand size and the maximum hand size. Unchanged for a player
+-- with no vanguard.
 --
--- CR 107.1b is the floor, which is what the saturating conversion performs, and
--- none of the exceptions that rule carves out is a hand size --
--- Parun.Engine.PlayerEffect.maximumHandSize's reduction arm reads it the same way.
--- No vanguard in the pool can reach it: the largest negative modifier ever
--- printed is Gerrard's -4, so the floor is a regression fence rather than a
--- proved behaviour.
---
--- A player with no vanguard gets the base back unchanged, which is every game
--- outside the variant.
+-- CR 107.1b is the floor, which the saturating conversion performs, a
+-- regression fence: the largest negative modifier ever printed is Gerrard's -4.
 handSize :: Natural.Natural -> PlayerId.PlayerId -> GameState.GameState -> Natural.Natural
 handSize base pid gs =
   Integer.toNaturalSaturating (toInteger base + maybe 0 Vanguard.handModifier (modifiersOf pid gs))
@@ -169,11 +121,7 @@ handSize base pid gs =
 -- | CR 902.4: CR 313.7's life modifier, applied to a starting life total by
 -- Parun.Engine.Setup.startingLife. Zero for a player with no vanguard.
 --
--- An Integer and not a floor, unlike the hand size above: CR 902.4 says "20 plus
--- or minus the life modifier" and states no minimum, and CR 104.3b speaks of a
--- life total of "0 or less", so parun's is an Integer. A vanguard whose modifier
--- took a player below zero would have them lose to that rule at once, which is
--- what it says happens; none has ever been printed, the largest negative in the
--- set being Ashnod's -8.
+-- An Integer and not a floor, unlike the hand size above: CR 902.4 states no
+-- minimum, and CR 104.3b speaks of a life total of "0 or less".
 lifeModifierOf :: PlayerId.PlayerId -> GameState.GameState -> Integer
 lifeModifierOf pid gs = maybe 0 Vanguard.lifeModifier (modifiersOf pid gs)

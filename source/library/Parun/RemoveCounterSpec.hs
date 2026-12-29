@@ -81,11 +81,9 @@ plusOne = CounterKind.PlusOnePlusOne
 -- remove any number of +1/+1 counters from among creatures you control. If you
 -- do, put twice that many +1/+1 counters on this creature."
 --
--- RemovalCount.AnyNumber, and the tally the second sentence reads.
---
 -- THE BOARD: alice controls a Goblin Piker with two +1/+1 counters and a Hill
--- Giant with one; bob's Hill Giant carries three, and is no creature alice
--- controls. The Lizrog enters with its trigger pending.
+-- Giant with one; bob's Hill Giant carries three. The Lizrog enters with its
+-- trigger pending.
 lizrogSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 lizrogSpec s registry =
   let run may answer board = State.runState (fmap snd (Engine.runGame (recording answer (plan may Nothing)) board (Engine.placePendingTriggers >> Stack.resolveTop))) []
@@ -127,15 +125,15 @@ lizrogBoard s registry = do
   pure (lizrogId, pikerId, giantId, bobsId, entered)
 
 -- Overseer of Vault 76 {2}{W} Legendary Creature -- Human Advisor 3/3 (Oracle
--- text checked against Scryfall 2026-09-27): "First Contact -- Whenever Overseer
--- of Vault 76 or another creature you control with power 3 or less enters, put a
--- quest counter on Overseer of Vault 76. At the beginning of combat on your turn,
--- you may remove three quest counters from among permanents you control. When
--- you do, put a +1/+1 counter on each creature you control and they gain
--- vigilance until end of turn."
+-- text checked against Scryfall 2026-09-27): "First Contact -- Whenever
+-- Overseer of Vault 76 or another creature you control with power 3 or less
+-- enters, put a quest counter on Overseer of Vault 76. At the beginning of
+-- combat on your turn, you may remove three quest counters from among
+-- permanents you control. When you do, put a +1/+1 counter on each creature
+-- you control and they gain vigilance until end of turn."
 --
 -- RemovalCount.Exactly, and CR 608.2d's impossibility: "remove three" is no
--- option where fewer are there (its 2024-03-08 ruling: "exactly three").
+-- option where fewer are there (its 2024-03-08 ruling).
 --
 -- THE BOARD: alice controls the Overseer and a Forest, each carrying the quest
 -- counters given, and a Hill Giant; bob's Hill Giant carries four. It is the

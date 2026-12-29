@@ -516,17 +516,16 @@ eyebrow naming board =
     [Element.text (Board.moment naming board)]
 
 -- | The page while the game goes on without the seat: a request it was not
--- asked (Hotseat answers it), or the last it was while another browser's
--- seat decides; its board shown as it stands, less whose priority it is,
--- since the board is not redrawn as priority passes, and less what it
--- offered, so a card's sheet carries no action; in place of a question
--- what the game is waiting on, the seats of `deciding` if any; and
--- the auto-pass level, which Hotseat keeps for the seat's next request.
--- Whoever decides, the engine included, the menu leaves for the home
--- screen, and, unless the seat has conceded (`conceded`) or left the game,
--- concedes (CR 104.3a): at once where that decides the game (decisive),
--- else at its next priority. Nothing unless the screen faces (the first)
--- the seat asked, since the board shows that seat's hidden cards.
+-- asked (Hotseat answers it), or the last it was while another browser's seat
+-- decides. Its board is shown less whose priority it is, since the board is
+-- not redrawn as priority passes, and less what it offered, so a card's sheet
+-- carries no action; in place of a question is what the game is waiting on,
+-- the seats of `deciding` if any, and the auto-pass level, which Hotseat
+-- keeps for the seat's next request. The menu leaves for the home screen and,
+-- unless the seat has conceded (`conceded`) or left the game, concedes (CR
+-- 104.3a): at once where that decides the game (decisive), else at its next
+-- priority. Nothing unless the screen faces (the first) the seat asked, since
+-- the board shows that seat's hidden cards.
 watching :: Naming.Naming -> Maybe PlayerId.PlayerId -> [PlayerId.PlayerId] -> Bool -> Request.Request -> Screen -> Maybe (Html.Html Event)
 watching naming facing deciding conceded request screen = do
   Monad.guard $ facing == Just (Question.seat (Request.question request))
@@ -1142,15 +1141,11 @@ bounds group
   | least group == most group = show (least group)
   | otherwise = "from " <> show (least group) <> " to " <> show (most group)
 
--- | The groups a question is answered by picking among, for the questions
--- that are: cards to put on the bottom or discard (CR 103.5, 701.9),
--- attackers (CR 508.1a), blocks (CR 509.1a), targets (CR 601.2c), cards
--- found by a search (CR 701.23b), a division among targets (CR 601.2d), life
--- totals redistributed, words a text change swaps (CR 612.2), creatures into
--- piles (CR 700.3), attackers into bands (CR 702.22c), a counter put on or
--- removed from each object (CR 701.56a), a set from an offer's "among" that
--- picks no option twice, an amount per item of an offer's "amounts", mana to
--- spend, and combat damage divided (CR 510.1c).
+-- | The groups a question is answered by picking among, for the questions that
+-- are: cards to put on the bottom or discard, attackers, blocks, targets, a
+-- division, piles, bands, counters, a set from an offer's "among" that picks
+-- no option twice, an amount per item of an offer's "amounts", mana to spend,
+-- combat damage divided, and the like.
 picker :: Naming.Naming -> Request.Request -> Maybe Picker
 picker naming request =
   let question = Request.question request

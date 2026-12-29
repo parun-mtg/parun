@@ -6,16 +6,16 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.WithCounters as WithCounters
 
--- | CR 707.9: one part of a copy effect's "except ..." clause -- the
+-- | CR 707.9: one part of a copy effect's "except ..." clause: the
 -- characteristics it modifies and the counters it adds, applied whenever the
--- copy is made, or only if a condition holds: Spark Double's "it enters with an
--- additional +1\/+1 counter on it if it's a creature" (CR 707.9f), Vizier of Many
--- Faces' "if this creature was embalmed, ..." (CR 707.9).
+-- copy is made, or only if a condition holds (Spark Double's "if it's a
+-- creature", CR 707.9f).
 --
 -- A condition is judged against the permanent as the copy effect would make it
--- with only the UNCONDITIONAL parts applied (Parun.Engine.Event.Copy.becomeCopyAs), its
--- source being that permanent and Parun.Engine.Binding.copiedObject naming the
--- object copied (Undercover Operative's "if you control that creature").
+-- with only the UNCONDITIONAL parts applied
+-- (Parun.Engine.Event.Copy.becomeCopyAs); Parun.Engine.Binding.copiedObject
+-- names the object copied (Undercover Operative's "if you control that
+-- creature").
 data CopyClause ability = MkCopyClause
   { -- | CR 707.9f: Nothing for a part that always applies.
     condition :: Maybe Condition.Condition,

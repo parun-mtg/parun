@@ -4,35 +4,21 @@ module Parun.Types.AffectedPlayers where
 
 import qualified Parun.Types.PlayerScope as PlayerScope
 
--- | WHICH players a Parun.Types.PlayerEffect installed by a resolution applies to
--- (CR 611.1 / 613.11) -- the payload of Effect.AffectPlayers and of the
--- Parun.Types.ActivePlayerEffect it stores.
+-- | WHICH players a Parun.Types.PlayerEffect installed by a resolution applies
+-- to (CR 611.1 / 613.11): a CLASS relative to the effect's controller ("your
+-- opponents"), the seat a player reference answers ("target player"), or every
+-- seat but that one and the controller's (AllBut). The printed carrier
+-- (Parun.Types.PlayerStaticAbility) keeps the bare PlayerScope, a static
+-- ability having no slots.
 --
--- Two kinds of reading, which is exactly Parun.Types.ZoneScope's split one axis over:
--- a card either names a CLASS of players relative to the effect's controller
--- ("your opponents"), or names the seat a player reference answers ("target
--- player", "that creature's owner"), or every seat but that one and the
--- controller's (AllBut). The
--- printed carrier (Parun.Types.PlayerStaticAbility) keeps the bare PlayerScope,
--- because a static ability has no slots for the second reading to be resolved
--- against; the stored carrier has them, since a resolution binds slots.
+-- PARAMETRIC: a CARD writes @AffectedPlayers PlayerRef@, and the store holds
+-- @AffectedPlayers PlayerId@, with Parun.Engine.Resolve baking the one into the
+-- other as the effect begins. Parun.FilterPositionLintSpec's "no card writes a
+-- Specific PlayerRef" keeps a seat out of the card's reference.
 --
--- PARAMETRIC over what the second arm names, and instantiated twice rather than
--- carrying both readings as separate arms: a CARD writes
--- @AffectedPlayers PlayerRef@, and the store holds @AffectedPlayers PlayerId@,
--- with Parun.Engine.Resolve baking the one into the other as the effect begins.
--- Parun.FilterPositionLintSpec's "no card writes a Specific PlayerRef" keeps a
--- seat out of the card's reference.
---
--- BAKED rather than dynamic, and CR 611.2c is not the reason: that rule's freeze
--- is about the set of OBJECTS a continuous effect modifies, and its carve-out
--- keeps a rules-modifying effect's objects dynamic (which is why the Scoped arm
--- is still resolved on every read -- see Parun.Types.PlayerScope). The seat is
--- fixed by CR 601.2c instead, which chose it as the spell was cast, and CR 608.2b
--- says what happens when that choice has gone bad: "if the spell or ability
--- creates any continuous effects that affect game rules (see rule 613.11), those
--- effects don't apply to illegal targets", so an illegal or unfilled slot stores
--- nothing at all.
+-- BAKED rather than dynamic, by CR 601.2c, which chose the seat as the spell
+-- was cast, and not by CR 611.2c, whose freeze is about OBJECTS. An illegal or
+-- unfilled slot stores nothing at all (CR 608.2b).
 data AffectedPlayers player
   = -- | CR 109.5, resolved against the effect's controller on every read --
     -- Silence's "your opponents".

@@ -594,17 +594,13 @@ seatCount :: Lobby -> Natural.Type.Natural
 seatCount lobby = Int.toNaturalSaturating (placeAt (watching lobby) (Foldable.length (theirs lobby)))
 
 -- | The options the game is started with (CR 800.2), its format aside, which
--- the lists' headers name: the lobby's, CR 806.2's at three seats or more
--- only, a range of influence being every seat's (CR 806.2a); and the
--- variant's over each seat's team. Or why the table can't play the variant:
--- a seating Parun.Engine.Seating.misseated refuses (CR 808.2, 810.3), fewer
--- than two teams (CR 808.1), Two-Headed Giant's two teams of two (CR 810.1),
--- what Parun.Engine.AlternatingTeams.setUp refuses (CR 811.1, 811.3), or
--- what Parun.Engine.Emperor.setUp refuses (CR 809.2, 809.6, 809.6a). Grand
--- Melee's options are Parun.Engine.GrandMelee.setUp's (CR 807.2). An
--- Archenemy game's teams and options are Parun.Engine.Archenemy.setUp's,
--- which the archenemy's scheme deck turns on; it needs a seat against the
--- archenemy (CR 904.2).
+-- the lists' headers name: the lobby's, CR 806.2's at three seats or more only,
+-- a range of influence being every seat's (CR 806.2a); and the variant's over
+-- each seat's team. Or why the table can't play the variant: what
+-- Parun.Engine.Seating.misseated, Parun.Engine.AlternatingTeams.setUp or
+-- Parun.Engine.Emperor.setUp refuses, fewer than two teams (CR 808.1), or teams
+-- that are not Two-Headed Giant's two of two (CR 810.1). An Archenemy game
+-- needs a seat against the archenemy (CR 904.2).
 settings :: Lobby -> Either String GameSettings.GameSettings
 settings lobby =
   let chosen' = options lobby
@@ -1164,13 +1160,11 @@ schemeDeckSize :: Int
 schemeDeckSize = 20
 
 -- | The seats' lists, each a deck's name and its list, as Start deals them.
--- With Archenemy off, refused where one brings a scheme deck. With it on,
--- refused where a seat but the archenemy's brings one, since the engine
--- makes an archenemy of the one player bringing a scheme deck
--- (Parun.Engine.Archenemy.sole); and the archenemy's list, bringing none,
--- given the first 'schemeDeckSize' of two of each name in `pool`, in the
--- order `shuffle` puts them (CR 904.3). Refused, saying why, where the pool
--- runs short.
+-- Refused where a seat but the archenemy's brings a scheme deck, since the
+-- engine makes an archenemy of the one player bringing one
+-- (Parun.Engine.Archenemy.sole). An archenemy's list bringing none is given the
+-- first 'schemeDeckSize' of two of each name in `pool`, in the order `shuffle`
+-- puts them (CR 904.3), or refused where the pool runs short.
 schemeDealt :: (Monad m) => ([CardName.CardName] -> m [CardName.CardName]) -> Options -> [CardName.CardName] -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> m (Either Text.Text (NonEmpty.NonEmpty (Text.Text, Text.Text)))
 schemeDealt shuffle chosen' pool seats =
   let names = ListUtils.nubOrd pool
@@ -1569,14 +1563,13 @@ settled before after =
 unready :: Lobby -> Lobby
 unready lobby = lobby {ready = False, invites = fmap (\invite -> invite {guestReady = False}) (invites lobby)}
 
--- | The lobby a Rematch of a game with players invited returns to: the
--- decks played, your own first but where the host watches at `level`, each
--- bot's slot in `invited` held by its
--- player, still connected over the link the game used (its number there),
--- each in `here` played on this screen as it was, `onlookers` its
--- spectators, `next` the first link number the game used for none, and nobody ready; each of them in `handed`, whose seat a bot
--- took over, a bot's with a random deck, since this browser holds no deck of
--- its player's.
+-- | The lobby a Rematch of a game with players invited returns to: the decks
+-- played, your own first but where the host watches at `level`, each bot's slot
+-- in `invited` held by its player over the link the game used (its number
+-- there), each in `here` played on this screen as it was, `onlookers` its
+-- spectators, `next` the first link number the game used for none, and nobody
+-- ready; each of them in `handed`, whose seat a bot took over, a bot's with a
+-- random deck, since this browser holds no deck of its player's.
 rematch :: Maybe Viewpoint.Viewpoint -> NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Set.Set Int -> Set.Set Int -> Map.Map Int Link.Sitting -> (Int, Map.Map Int Invite) -> Lobby
 rematch level seats invited handed came here (next, onlookers) =
   let (yours, rest) = case (level, seats) of
@@ -1882,14 +1875,11 @@ newGameView lobby =
       (Text.pack "detail", detailView lobby)
     ]
 
--- | The lobby of a game played on: each seat the replay has, by its
--- label ('placeLabel'), with its deck; yours marked, a name to give yours
--- and each played here, and each other's filling, a bot's
--- difficulty and persona, an invited player's link (inviteSteps) and
--- whether they are ready, and the way to take it, but an invited player's or
--- while the host watches; the choice to play or watch;
+-- | The lobby of a game played on: each seat the replay has, by its label
+-- ('placeLabel'), with its deck and what fills it; the choice to play or watch;
 -- the clock, its only option, the others being the replay's; and Start, or
--- Ready with players invited, at the foot.
+-- Ready with players invited, at the foot. A seat can't be taken from an
+-- invited player, or while the host watches.
 playOnView :: Lobby -> PlayOn -> Html.Html Event
 playOnView lobby table =
   let game = begun table
@@ -2166,14 +2156,11 @@ spectatorsView noted invited =
           Element.el "div" ["seat-choices"] [] [Element.button ["add-spectator"] MkAddSpectator [Element.string "Invite a spectator"]]
         ]
 
--- | The game's options: at three seats or more the variant, but in an
--- Archenemy game, and in Emperor each team's emperor; ante, Planechase
--- and, while it is on, the single planar deck, Archenemy and, while it is
--- on, the archenemy's seat, each seat's clock, where it may choose it
--- ('deployOffered') CR 804's deploy creatures option and
--- ('sharedTurnsOffered') CR 805's shared team turns option, and where the
--- game chooses them ('chosesAttacks') CR 806.2's attack option, but under
--- shared team turns (CR 805.10a), and range of influence.
+-- | The game's options, each shown only where it can be chosen: the variant at
+-- three seats or more but in an Archenemy game; CR 804's deploy creatures
+-- ('deployOffered') and CR 805's shared team turns ('sharedTurnsOffered'); and
+-- CR 806.2's attack option where the game chooses one ('chosesAttacks'), but
+-- under shared team turns (CR 805.10a).
 optionsView :: Lobby -> Html.Html Event
 optionsView lobby =
   let chosen' = options lobby

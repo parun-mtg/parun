@@ -371,14 +371,12 @@ permanentCard ts
   | ts == Set.fromList [CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Land, CardType.Planeswalker] = Just (noun (Text.pack "permanent") (Just (Text.pack "permanents")))
   | otherwise = Nothing
 
--- | Disjoined phrases: adjectives alone join into one ("attacking or
--- blocking"), colours "and/or" in the plural, since one object may have both
--- ("white and/or blue creatures", Ignite Disorder), and 'Inclusive' in the
--- singular too ("each white and/or blue creature", Evaporate), and whole phrases join
--- into one noun ("artifact or enchantment"), whose plural Oracle text writes
--- with "and" ("all creatures and lands", Devastation) where the nouns are
--- bare, and not at all otherwise; 'Inclusive' joins both numbers with
--- "and/or", 'Conjoined' with "and".
+-- | Disjoined phrases. Adjectives alone join into one ("attacking or
+-- blocking"), colours with "and/or" in the plural, since one object may have
+-- both (Ignite Disorder). Whole phrases join into one noun ("artifact or
+-- enchantment"), whose plural is written with "and" ("all creatures and lands",
+-- Devastation) where the nouns are bare, and not at all otherwise. 'Inclusive'
+-- joins both numbers with "and/or", 'Conjoined' with "and".
 disjunction :: Joining -> [Phrase] -> [Phrase]
 disjunction joining ps
   | Foldable.length ps < 2 = []

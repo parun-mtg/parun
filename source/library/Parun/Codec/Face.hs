@@ -1,14 +1,14 @@
 {-# LANGUAGE Safe #-}
 
--- | @Face@ is the entry point to the rest of @Parun.Codec@: the transitive
--- closure of @Face@'s fields is one module per type, each exposing a 'Codec.Codec'
--- bundle, and this module is where they are instantiated at @Face@.
+-- | @Face@ is the entry point to the rest of @Parun.Codec@: each type its
+-- fields reach has a module exposing a 'Codec.Codec' bundle, instantiated here.
 --
 -- Parametric in the card codec the way 'Parun.Types.Face.Face' is parametric in
--- @card@: @Parun.Codec.Card@ passes its own in, which is where the knot is tied.
+-- @card@: @Parun.Codec.Card@ passes its own in, which is where the knot is
+-- tied.
 --
--- Every @Parun.Types.*@ module stays JSON-free. Casing on an effect's identity
--- anywhere under @Parun.Codec@ is open-half machinery, not the rules core.
+-- Casing on an effect's identity anywhere under @Parun.Codec@ is open-half
+-- machinery, not the rules core.
 module Parun.Codec.Face where
 
 import Control.Monad ((>=>))

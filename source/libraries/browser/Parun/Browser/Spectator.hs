@@ -30,16 +30,14 @@ import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Spectator as Spectator
 
--- | The game watched over `channel` to the host, each seat called as
--- `called` names the match-up's, shown at this level, a card tapped showing its text through `lookUp`, the
--- home screen through `leave`, the log starting from what the host says has
--- been `seen`, each change of who plays a seat logged and kept in
--- `placesRef`, the match-up, the match the game is one of in `matchRef`, as
--- the host counts it, and shown another level once the host says so;
--- how it came out, or the seat the host offered, taken, and what it has seen,
--- to play from there over the same channel (Parun.Browser.Guest). Once the
--- channel closes the game is over for this page: only a new link from the host
--- watches again.
+-- | The game watched over `channel` to the host: seats named by `called`, a
+-- card tapped showing its text through `lookUp`, the home screen through
+-- `leave`, the log starting from what the host says has been `seen`. Changes
+-- of who plays a seat are kept in `placesRef`, and the match the game is one
+-- of in `matchRef`. Answers how it came out, or the seat the host offered,
+-- taken, and what it has seen, to play from there over the same channel
+-- (Parun.Browser.Guest). Once the channel closes the game is over for this
+-- page: only a new link from the host watches again.
 play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Link.Channel IO -> ([Link.Place] -> Naming.Naming) -> Viewpoint.Viewpoint -> Ending.Seen -> IORef.IORef [Link.Place] -> IORef.IORef (Maybe Series.Series) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO (Either (PlayerId.PlayerId, Ending.Seen) Ending.Played)
 play page lookUp channel called level seen placesRef matchRef leave = Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
   naming <- called <$> IORef.readIORef placesRef

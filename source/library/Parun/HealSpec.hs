@@ -3,21 +3,16 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 701.69 HEAL -- Effect.Heal's arm in Parun.Engine.Resolve.Effect,
--- and Parun.Types.DestructionRewrite's Heal arm in Parun.Engine.Event.Core.
+-- Covers: CR 701.69 HEAL: Effect.Heal's arm in Parun.Engine.Resolve.Effect, and
+-- Parun.Types.DestructionRewrite's Heal arm in Parun.Engine.Event.Core.
 --
 -- Synthetic Mending Light ({W} Instant, "Damage already dealt to target
--- creature is healed.") is the fixture: the keyword action is its whole text,
--- so every assertion below is about rule 701.69a. It is synthetic because
--- Wolverine, Fierce Fighter heals inside a damage replacement
--- (DamageRewrite.HealSourceFirst) rather than as an effect. Pyramids, the
+-- creature is healed.") is synthetic because Wolverine, Fierce Fighter heals
+-- inside a damage replacement rather than as an effect. Pyramids, the
 -- destruction-replacement printing, is data/scenarios/heal/.
 --
--- THE BOARD SHAPE that makes the pair discriminating. Barkhide Mauler is a 4/4
--- carrying 2 marked damage, and the same Lightning Bolt deals it 3 on both
--- boards: 2 + 3 is CR 704.5g lethal and 0 + 3 is not, so the ONE thing the two
--- boards differ in -- whether the heal resolved first -- is the difference
--- between a creature on the battlefield and one in the graveyard.
+-- Barkhide Mauler is a 4/4 carrying 2 marked damage, and the same Lightning
+-- Bolt deals it 3 on both boards: 2 + 3 is CR 704.5g lethal and 0 + 3 is not.
 module Parun.HealSpec where
 
 import qualified Data.Set as Set

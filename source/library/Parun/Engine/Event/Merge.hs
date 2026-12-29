@@ -197,12 +197,10 @@ merge sid target side = do
             -- CR 708.2 / 731.2e: the reading in force. A face-down target the
             -- spell goes OVER stays face down, so it gives the pile its
             -- face-down characteristics, read through layer 1b, and with them
-            -- only the abilities the rule that turned it face down lists. A
-            -- face-up target that is itself such a pile gives its own reading
-            -- in force the same way.
+            -- only the abilities the rule that turned it face down lists.
             -- docs/decisions/what-a-face-down-component-gives-its-face-up-merged-permanent.md;
-            -- data/scenarios/ mutate's "CR 708.2 a face-down component gives
-            -- its face-up pile none of its card's abilities" proves it.
+            -- data/scenarios/mutate's "CR 708.2 a face-down component gives its
+            -- face-up pile none of its card's abilities" proves it.
             readings = readingsWith (\ask -> if hostStaysDown then Projection.copiableCharacteristics else ask)
             -- CR 731.2f: the reading once every component is face up, which
             -- Binding.setMergeCopy keeps where it differs from the one in
@@ -229,23 +227,21 @@ merge sid target side = do
             -- CR 613.7 / 611.2a: a stored copy row covering the permanent is
             -- earlier than the merge, so while it lasts the merge applies OVER
             -- it, and once it ends over the stamp above. Each row keeps its own
-            -- expiry and timestamp and carries the merge read over it.
-            -- The mutate scenario "CR 731.2a/613.7 a merge outranks Mirrorweave's
+            -- expiry and timestamp and carries the merge read over it. The
+            -- mutate scenario "CR 731.2a/613.7 a merge outranks Mirrorweave's
             -- copy at once and is recomputed when it ends" proves both.
             --
-            -- The row carries CR 731.2h's flipped reading of the merge as its
-            -- PC.flipped, as the binding does.
-            -- data/scenarios/mutate/cr-731-2h-a-merge-over-mirrorweave-s-copy-of-a-flip-card-flips-with-the-abilitie.json
-            -- proves it. CR 731.2i's turned reading rides
-            -- as ActiveCopy.turned, flipped reading and all: Parun.MutateSpec's
-            -- "CR 731.2i/613.7 a merged permanent transforms while
-            -- Mirrorweave's copy stands" proves it.
+            -- The row carries CR 731.2h's flipped reading too, proved by
+            -- data/scenarios/mutate/cr-731-2h-a-merge-over-mirrorweave-s-copy-of-a-flip-card-flips-with-the-abilitie.json,
+            -- and CR 731.2i's turned one, proved by Parun.MutateSpec's "CR
+            -- 731.2i/613.7 a merged permanent transforms while Mirrorweave's
+            -- copy stands".
             --
             -- A row following its source's host is carved as that one
             -- attachment, its timestamp the source's (CR 613.7e), so it ends as
             -- the source leaves or becomes attached again (CR 611.3a).
-            -- data/scenarios/mutate's "Metamorphic Alteration moved off a merged
-            -- permanent takes its copy along" proves it.
+            -- data/scenarios/mutate's "Metamorphic Alteration moved off a
+            -- merged permanent takes its copy along" proves it.
             alone row =
               row
                 { ActiveCopy.covers = case ActiveCopy.covers row of
@@ -300,17 +296,13 @@ merge sid target side = do
     _ -> pure False
 
 -- CR 731.2's "any other components that were representing it", in top-to-bottom
--- order: one card for an ordinary card (CR 108.2, Game.componentCardOf), and the
--- existing stack for a permanent already merged.
+-- order: one card for an ordinary card (CR 108.2, Game.componentCardOf), a
+-- token as itself (CR 731.2d), and the existing stack for a permanent already
+-- merged.
 --
--- The TOKEN arm is CR 731.2d's own subject: a token is a component like any
--- other, and what its being on top decides is only whether the merged permanent
--- is a token, which Parun.Engine.Game.sourceIsToken reads off the head.
---
--- The MELD arm is one component and not two, which is the reading CR 731.2a can
--- answer -- Parun.Types.MergeComponent's OfMeld arm derives it -- so a melded
--- permanent that is mutated under keeps CR 713.5c's combined back face and one
--- that is mutated over contributes that face's abilities (CR 702.140e).
+-- A MELDED permanent is one component and not two, so one that is mutated under
+-- keeps CR 713.5c's combined back face and one that is mutated over contributes
+-- that face's abilities (CR 702.140e).
 mergeComponents :: Object.Object -> Maybe [ShownComponent.ShownComponent]
 mergeComponents permanent =
   let -- The one component an unmerged permanent is, showing its own face with
@@ -333,14 +325,12 @@ mergeComponents permanent =
         Source.OfCardCopy _ -> Nothing
         Source.OfInherentTrigger _ -> Nothing
 
--- CR 731.2's OTHER side: "the card or copy that represented that object", which
--- is what the merging spell contributes to the component list. Only a card or a
--- copy of one can be a spell on the stack -- a token is never one (CR 111.1) and
--- a melded permanent is put onto the battlefield (CR 701.42a).
+-- CR 731.2's OTHER side: what the merging spell contributes to the component
+-- list. Only a card or a copy of one can be a spell on the stack.
 --
 -- Both COPY arms are tokens: a copy of a permanent spell becomes one as it
--- resolves (CR 111.13, 608.3f), merging included, so CR 731.2d makes the
--- merged permanent a token while the copy is topmost.
+-- resolves (CR 111.13, 608.3f), so CR 731.2d makes the merged permanent a token
+-- while the copy is topmost.
 -- data/scenarios/mutate/cr-731-2d-111-13-a-merged-permanent-whose-topmost-component-is-a-spell-copy-is-a.json
 -- proves it of a spell copied on the stack (CR 707.10), and
 -- data/scenarios/kaervek-s-cast-copy-of-dirge-bat-mutates-over-a-bear-and-is-a-token.json

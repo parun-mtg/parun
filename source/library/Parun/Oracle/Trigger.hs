@@ -698,15 +698,8 @@ lifeChanged tally =
    in Text.pack (" " <> verb <> " life " <> which)
 
 -- | The ability word (CR 207.2c) Oracle text may print before an ability
--- whose condition this is. Free for hellbent: printed (Slaughterhouse
--- Bouncer) or not (Academy at Tolaria West). Free for raid: printed (Mardu
--- Skullhunter) or not (Trynn, Champion of Freedom). Free for threshold:
--- printed (Anurid Barkripper) or not (Illuminate History). Free for spell
--- mastery: printed (Calculated Dismissal). Free for infusion: printed
--- (Foolish Fate). Free for survival: printed (Cautious Survivor). Free for
--- descend 4 and descend 8: printed (Join the Dead, Frilled Cave-Wurm). Free
--- for metalcraft: printed (Dispatch). Free for fateful hour: printed (Break of
--- Day). Free for adamant: printed (Clockwork Servant).
+-- whose condition this is. Free: hellbent, for one, is printed (Slaughterhouse
+-- Bouncer) or not (Academy at Tolaria West).
 abilityWord :: Text.Text -> [Text.Text]
 abilityWord words' =
   [Text.empty]

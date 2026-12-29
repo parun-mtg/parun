@@ -23,15 +23,10 @@ codec =
       <*> Fields.required "players" PlayerRef.codec PlayersActCost.players
       <*> Fields.required "quantifier" GroupQuantifier.codec PlayersActCost.quantifier
 
--- Unprinted: a cost having anyone but "an opponent" or "each other player"
--- gain life, anyone but "an opponent" create a token, or anyone but "target
--- opponent" or the resolving controller draw (MTGJSON AtomicCards, "unless" and
--- "has|have ... draw", 2026-12-25, finds Tresserhorn's Lord, Returned, Decoy
--- Gambit and Research // Development, whose "any opponent" is a clause's "may";
--- for the others the same, 2026-12-19, "gain(s) N life" or "create(s)" in a cost
--- or after "rather than pay": Wall of Shards, Roar of Jukai and Invigorate print
--- the first, Reverent Silence and Skyshroud Cutter the second, Varchild's
--- War-Riders the third).
+-- Unprinted: a cost having anyone but "an opponent" or "each other player" gain
+-- life, anyone but "an opponent" create a token, or anyone but "target
+-- opponent" or the resolving controller draw (MTGJSON AtomicCards, 2026-12-25
+-- and, for the others, 2026-12-19).
 printed :: PlayersActCost.PlayersActCost -> Either Text.Text PlayersActCost.PlayersActCost
 printed cost = case (PlayersActCost.action cost, PlayersActCost.players cost, PlayersActCost.quantifier cost) of
   (PlayerCostAction.Type.GainLife _, PlayerRef.Type.Relative PlayerRelation.Type.Opponent, GroupQuantifier.Type.AnyMember) -> Right cost

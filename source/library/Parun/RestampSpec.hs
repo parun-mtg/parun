@@ -4,22 +4,15 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Restamp: CR 613.7m's order over the timestamps two or more
--- objects receive at one moment -- APNAP (CR 101.4) across the seats, and each
--- seat's own choice among the objects it holds, asked as Prompt.OrderTimestamps.
+-- Covers Parun.Engine.Restamp: CR 613.7m's order over the timestamps two or
+-- more objects receive at one moment -- APNAP (CR 101.4) across the seats, and
+-- each seat's own choice among its objects, asked as Prompt.OrderTimestamps.
 --
--- Two of the three roads are driven, one per key. Parun.Engine.Resolve's
--- turnPermanentsOver hands its swept victims to Restamp.order before the fold
--- that mints CR 613.7g's per-permanent stamps, and that is where the seat's own
--- choice is proved; Parun.Engine.Daytime's turnDue is where APNAP across two seats
--- is. The third, Parun.Engine.Resolve's Effect.TurnFaceDown arm (CR 613.7f),
--- reaches the same function and no board can observe it -- see the note on
--- restampOrderSpec. Objects ENTERING together are Restamp.settle's, driven on
--- Replenish's MoveToZone road by the data/scenarios/restamp/ files and on the token road by
--- its Rite of Replication files, on Mirror Match's CR 608.2f loop by
--- cr-613-7m-608-2f-the-controller-orders-every-token-one-loop.json,
--- and on Ornate Imitations' conjure loop by
--- cr-613-7m-608-2f-the-controller-orders-every-card-one-conjure-loop-made.json.
+-- Parun.Engine.Resolve's turnPermanentsOver proves the seat's own choice,
+-- Parun.Engine.Daytime's turnDue APNAP across two seats. A third road, the
+-- Effect.TurnFaceDown arm (CR 613.7f), no board can observe; see
+-- restampOrderSpec. Objects ENTERING together are Restamp.settle's, driven by
+-- the data/scenarios/restamp/ files.
 module Parun.RestampSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -49,28 +42,23 @@ spec s registry = Spec.describe s "Parun.Engine.Restamp" $ do
   restampOrderSpec s registry
   apnapOrderSpec s registry
 
--- | The producer is a synthetic pair, and no printing reaches the rule; see
--- #2571 for the search behind that. Observing which of two simultaneous CR
--- 613.7g stamps is later needs two double-faced permanents whose BACK faces both
--- write the same third object in one layer, transformed by one instruction.
--- Synthetic Rampart Warden // Synthetic Rampart Sculptor and Synthetic Rampart
--- Keeper // Synthetic Rampart Shaper are that pair: Human Clerics and Wizards in
--- front, so Moonmist's "transform all Humans" takes both at once, and behind
--- them two layer-7b abilities that set every Wall's base power and toughness --
--- 5/5 and 3/3, read off a Wall of Stone that prints 0/8, so the three values
--- tell each other apart.
+-- | A synthetic pair, since no printing reaches the rule (#2571). Observing
+-- which of two simultaneous CR 613.7g stamps is later needs two double-faced
+-- permanents whose BACK faces both write the same third object in one layer,
+-- transformed by one instruction. Synthetic Rampart Warden // Synthetic Rampart
+-- Sculptor and Synthetic Rampart Keeper // Synthetic Rampart Shaper are Humans
+-- in front, so Moonmist takes both at once; behind, they set every Wall's base
+-- power and toughness to 5/5 and 3/3, read off a Wall of Stone that prints 0/8.
 --
--- The Warden is placed FIRST, so the engine's own canonical order within alice's
--- group (ascending object id) stamps the Keeper's 3/3 later. That is what makes
--- the answer observable: the two cases below differ in exactly one thing, the
+-- The Warden is placed FIRST, so the engine's canonical order (ascending object
+-- id) stamps the Keeper's 3/3 later. The two cases below differ only in the
 -- permutation alice answers with.
 --
 -- The face-down road reaches Restamp.order too and nothing drives it: CR 708.2a
--- leaves a face-down permanent no abilities of its own, so nothing a permanent
--- turned face down by Effect.TurnFaceDown writes can be read back, and mutating
--- that call site leaves the suite green. CR 702.145c's nightfall sweep is the
--- third road and has its own board below, which cannot be this one -- a daybound
--- permanent refuses an instruction's transform (CR 702.145b).
+-- leaves a face-down permanent no abilities, so nothing it writes can be read
+-- back, and mutating that call site leaves the suite green. CR 702.145c's
+-- nightfall sweep has its own board below, because a daybound permanent refuses
+-- an instruction's transform (CR 702.145b).
 restampOrderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 restampOrderSpec s registry =
   Spec.describe s "OrderTimestamps" $ do
@@ -84,21 +72,15 @@ restampOrderSpec s registry =
       Spec.assertEqWith s "the Keeper transformed anyway and its 3/3 defines the Wall" (S.powerToughnessOf wallId after) (Just (3, 3))
       Spec.assertEqWith s "off its own back face" (faceNames [keeperId] after) [Just "Synthetic Rampart Shaper"]
 
--- | CR 613.7m's PRIMARY key, which is nobody's choice: the seats are ordered
--- APNAP (CR 101.4), so the active player's permanents take the earlier stamps
--- whatever order the board enumerates them in. One permanent per seat, so no
--- ordering question is raised and the sort alone decides.
+-- | CR 613.7m's PRIMARY key: the seats are ordered APNAP (CR 101.4). One
+-- permanent per seat, so no ordering question is raised and the sort alone
+-- decides.
 --
--- The road is Parun.Engine.Daytime's turnDue, which enumerates
--- GameState.battlefield ascending and reaches Parun.Engine.Game.turnFaceOver
--- without an instruction: CR 702.145c turns every front-face-up daybound
--- permanent over the moment it becomes night, so one nightfall restamps both
--- seats' permanents at once. bob's is placed FIRST, so ascending object id and
--- APNAP order disagree about which of the two is stamped later.
---
--- The producers are a second synthetic pair, daybound where the Rampart pair is
--- not: CR 702.145b forbids an instruction from transforming a daybound
--- permanent, so no board can drive both roads with one pair.
+-- The road is Parun.Engine.Daytime's turnDue: CR 702.145c turns every
+-- front-face-up daybound permanent over as it becomes night, so one nightfall
+-- restamps both seats' permanents. bob's is placed FIRST, so ascending object
+-- id and APNAP order disagree about which is stamped later. CR 702.145b keeps
+-- the Rampart pair from driving this road too.
 apnapOrderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 apnapOrderSpec s registry =
   Spec.describe s "Apnap" $ do

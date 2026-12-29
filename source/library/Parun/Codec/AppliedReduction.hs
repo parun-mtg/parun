@@ -11,10 +11,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.ManaFilter as ManaFilter.Type
 
--- | A bare object keyed by the record's field names. @atLeast@ and
--- @reducesOnly@ are DEFAULTED to the rules' own answers -- no floor past CR
--- 601.2f's {0}, and CR 118.7b-d's spill -- so only a card printing Heartstone's
--- or Edgewalker's sentence writes either.
+-- | @atLeast@ and @reducesOnly@ default to the rules' own answers: no floor
+-- past CR 601.2f's {0}, and CR 118.7b-d's spill.
 --
 -- Unprinted: a confinement naming where mana came from. A reducing symbol is a
 -- type and carries no tag, so a Produced confinement is refused, and

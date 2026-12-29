@@ -34,24 +34,18 @@ import qualified Parun.Types.TapState as TapState.Type
 import qualified Parun.Types.Zone as Zone
 
 -- | A bare object keyed by the record's field names. The zone reference is
--- Parun.Codec.InZone's, so CR 400.1's shared/per-player invariant is enforced here
--- too: a permission naming "the battlefield's owner" never decodes.
+-- Parun.Codec.InZone's, so a permission naming "the battlefield's owner" never
+-- decodes (CR 400.1).
 --
--- The limit DEFAULTS to Unlimited, which is the permission every card that
--- prints no budget grants (Future Sight, Garruk's Horde, Sen Triplets), and the
--- verb to Cast, which is what a permission naming no land play grants. The pool
--- defaults to the whole zone, the additional costs to none, the spending to
--- mana as produced, and the alternative cost, the entry counters and the added creature types to
--- none, the entry to untapped (CR 110.5b), the exile rider to absent, and outside the game to unopened.
---
--- The zone defaults to none, which only a permission opening outside the game
--- may write (Wish): one opening neither opens nothing, and is refused.
+-- Each default is what a card printing nothing about that key grants. The zone
+-- defaults to none, which only a permission opening outside the game may write
+-- (Wish): one opening neither opens nothing, and is refused.
 --
 -- Unprinted: a permission to cast cards as an Adventure, and an exile rider
 -- watching any graveyard but "your" or "a" one (an opponent's, say). Each is
--- refused, and Parun.Codec.CastFromZoneSpec's "rejects casting as an
--- Adventure" and "rejects an exile rider watching an opponent's graveyard"
--- prove the refusals.
+-- refused, and Parun.Codec.CastFromZoneSpec's "rejects casting as an Adventure"
+-- and "rejects an exile rider watching an opponent's graveyard" prove the
+-- refusals.
 --
 -- A top-card pool outside a graveyard is refused too: pileCandidates in
 -- Parun.Engine.Cast narrows a library to its top card for every permission.

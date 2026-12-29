@@ -22,37 +22,26 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Selection as Selection
 import qualified Parun.Types.Threshold as Threshold
 
--- CR 118.3's "fully", asked of several claims TOGETHER: is there some
--- assignment of distinct objects under which every one of them is met? Not
--- whether each, asked alone against the untouched board, could find enough.
+-- CR 118.3's "fully", asked of several claims together: is there some
+-- assignment of distinct objects under which every one of them is met?
 --
--- PER AXIS (Parun.Types.ClaimAxis), because the resources are disjoint and a claim
--- on one can never be paid out of another -- a claim on the untapped permanents
--- cannot be met out of a graveyard, and a graveyard's cards are not made scarcer
--- by tapping. A subset spanning two axes is satisfied whenever each axis's part
--- is, so grouping first loses no case and saves the enumeration.
+-- Per axis (Parun.Types.ClaimAxis), because the resources are disjoint: a claim
+-- on the untapped permanents cannot be met out of a graveyard.
 --
--- HALL'S CONDITION over the subsets of one axis's claims, asked as a matching
--- (`countable`), which is exactly necessary and sufficient where no claim
--- carries a selection. Every object such a claim will take is interchangeable
--- with every other object that claim will take, so all its slots share a
--- neighbourhood. A greedy pass would not do: a claim with the wider pool can eat
--- the only object a narrower one could have used, which an augmenting path
--- gives back.
+-- Hall's condition over the subsets of one axis's claims, asked as a matching
+-- (`countable`), is exact where no claim carries a selection. A greedy pass
+-- would not do: a claim with the wider pool can eat the only object a narrower
+-- one could have used.
 --
--- A claim with a SELECTION breaks that premise: only the groups it admits serve
+-- A claim with a selection breaks that premise: only the groups it admits serve
 -- it, so another claim can take exactly the objects it needed and leave a count
 -- that still fits. Hall's condition over its fewest (`objectsOf`) stays
--- NECESSARY, and is asked first; `assignable` then settles it exactly. Heritage
--- Druid tapping the only Elf whose power reaches 3 is the scenario
--- mana/cr-118-3-the-dynamo-cannot-reach-3-with-the-creature-the-druid-leaves,
--- Headless Skaab exiling the only card whose mana value reaches 3 is
--- mana/cr-118-3-cryptex-cannot-collect-the-creature-card-headless-skaab-exiles,
--- and Transmutation Font beside the only third name is
--- the Black Lotus scenario
--- transmutation-font-cannot-sacrifice-the-token-that-pays-its-mana.
+-- necessary, and is asked first; `assignable` then settles it exactly. The
+-- scenario
+-- mana/cr-118-3-the-dynamo-cannot-reach-3-with-the-creature-the-druid-leaves
+-- proves it.
 --
--- What a claim needs only STAYING is spent by none, so any number share it.
+-- What a claim needs only staying is spent by none, so any number share it.
 satisfiable :: [Claim.Claim] -> Bool
 satisfiable claims =
   let (staying, spent) = List.partition ((== ClaimAxis.Staying) . Claim.axis) claims
@@ -187,15 +176,14 @@ sparing later pool =
 -- of its selections, a group of objects it admits, and ask Hall's condition of
 -- the counted claims over what the selections leave.
 --
--- Over CLASSES of objects rather than the objects: two objects alike to every
--- selection here (`Feature`) and in the same counted pools are interchangeable
--- to every claim here, so a selection is a number per class. Only MINIMAL
--- selections are tried -- dropping any member no longer serves -- since a
--- selection holding more leaves the other claims less. One claim's selections
+-- Over classes of objects rather than the objects: two objects alike to every
+-- selection here (`Feature`) and in the same counted pools are interchangeable,
+-- so a selection is a number per class. Only minimal selections are tried,
+-- since one holding more leaves the other claims less. One claim's selections
 -- are taken in non-increasing order, its repeats being interchangeable too.
 --
 -- A counted claim meeting no other pool is left to `countable`, which has
--- already asked it, for that function's reason.
+-- already asked it.
 assignable :: [Claim.Claim] -> Bool
 assignable claims =
   let shared = wantedTwice (fmap Claim.pool claims)
@@ -395,16 +383,14 @@ wantedTwice pools =
           pure (each, 1)
       )
 
--- The same question asked of whole CLAIMS rather than of one axis's merged
--- pools, and asked GROUPWISE: the groups are one per mana source plus the claims
--- of the cost being paid, and the answer is the objects two or more DIFFERENT
--- groups could each take, keyed by the axis they take them on. A group's own two
--- claims naming one object is not contention, since nothing chooses between
--- them.
+-- The objects two or more different groups could each take, keyed by the axis
+-- they take them on: the groups are one per mana source plus the claims of the
+-- cost being paid. A group's own two claims naming one object is not
+-- contention.
 --
--- Parun.Engine.Mana.payableResolutionsGiven is the reader: a source whose claims
--- meet no other group's is worth taking as many times as it can be, so it offers
--- one option instead of one per repeat.
+-- For Parun.Engine.Mana.payableResolutionsGiven: a source whose claims meet no
+-- other group's is worth taking as many times as it can be, so it offers one
+-- option instead of one per repeat.
 contested :: [[Claim.Claim]] -> Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId)
 contested groups =
   Map.keysSet
@@ -540,15 +526,12 @@ without oid claim =
 byAxis :: [Claim.Claim] -> [[Claim.Claim]]
 byAxis claims = Map.elems (Map.fromListWith (flip (<>)) (fmap (\claim -> (Claim.axis claim, [claim])) claims))
 
--- One axis's claims merged into the pools they draw on: one entry per DISTINCT
+-- One axis's claims merged into the pools they draw on: one entry per distinct
 -- pool with everything claimed from it added up, at `objectsOf`.
 --
--- Merging equal pools before the enumeration is exact and not a prune. A subset
--- violating Hall's condition stays violating when the claims sharing a pool with
--- one of its members join it -- same union, no smaller a demand -- so the merged
--- subsets already cover every violation, and each of them is a real subset of
--- the claims. What it buys is the size of the enumeration: it is exponential in
--- the number of distinct pools rather than in the number of activations, so a
--- source repeatable ten times still asks about one pool.
+-- Merging equal pools before the enumeration is exact: a subset violating
+-- Hall's condition stays violating when the claims sharing a pool with one of
+-- its members join it. The enumeration is exponential in the number of distinct
+-- pools, so a source repeatable ten times still asks about one pool.
 merged :: [Claim.Claim] -> [(Set.Set ObjectId.ObjectId, Natural.Type.Natural)]
 merged claims = Map.toList (Map.fromListWith (+) (fmap (\claim -> (Claim.pool claim, objectsOf claim)) claims))

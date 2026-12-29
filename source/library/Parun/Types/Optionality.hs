@@ -5,31 +5,21 @@ module Parun.Types.Optionality where
 import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | CR 603.5: whether a clause's instructions are OPTIONAL -- the printed "may".
+-- | CR 603.5: whether a clause's instructions are OPTIONAL, the printed "may".
 -- The ability goes on the stack regardless, and the choice is made as it
--- resolves.
+-- resolves (CR 608.2d).
 --
--- That timing is why this rides Parun.Types.Clause and is not a
--- ModeSelection.ChooseBetween 0 1 over a one-mode payload. Modes and targets are
--- chosen as the spell is cast (CR 601.2b/601.2c, CR 700.2b, CR 603.3d); a "may" is
--- decided strictly later, while the effect is applied (CR 608.2d). As a mode
--- selection, an ability the player declines would leave the stack with no legal
--- mode instead of resolving and doing nothing.
+-- That timing is why this is not a ModeSelection.ChooseBetween 0 1, modes being
+-- chosen as the spell is cast (CR 601.2b): a declined ability would leave the
+-- stack with no legal mode instead of resolving and doing nothing.
 --
--- Not a Bool, for the reason Regenerability and TapState are not: `Optional` says
--- which rule is in play where `True` would say nothing.
+-- Scoped to a CLAUSE (CR 608.2e), the span one printed "may" governs: a "may"
+-- over two instructions is one question, and two adjacent printed "may"s are
+-- two (Shed Weakness).
 --
--- Scoped to a CLAUSE (CR 608.2e) where Parun.Types.Clause carries it, which is
--- the span one printed "may" governs. A "may" over two instructions is one
--- clause and so one question, as the printed English says; two adjacent printed
--- "may"s are two clauses and two questions. Shed Weakness is the card that
--- separates the two readings.
---
--- CR 608.2g's own may/must axis ("instructs or allows") is a DIFFERENT question,
--- asked after this one over the span of one cast: Parun.Types.CastObligation
--- carries it, and Wild Evocation's mandatory cast sits in a clause whose own
--- instructions are mandatory. Two independent readings rather than nested ones,
--- which is why they are two types.
+-- CR 608.2g's own may/must axis ("instructs or allows") is a DIFFERENT
+-- question, asked after this one over the span of one cast:
+-- Parun.Types.CastObligation.
 data Optionality
   = Mandatory
   | -- | CR 603.5: WHO is asked -- Jungle Wayfinder's "EACH PLAYER may search

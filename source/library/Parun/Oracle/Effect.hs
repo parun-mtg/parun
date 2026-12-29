@@ -109,12 +109,10 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
--- | A modal payload's text: its one mode, or the modes as a bulleted list
--- after the instruction to choose (CR 700.2), each mode one line. Modes that
--- each add mana read as one choice of mana: "Add {R} or {W}." (Skyshroud
--- Elf), and modes that each add mana and then do the same thing read as that
--- choice and then the rest: "Add {W} or {U}. This land deals 1 damage to
--- you." (Adarkar Wastes). Free: modes that each pump the same creature read
+-- | A modal payload's text: its one mode, or the modes as a bulleted list after
+-- the instruction to choose (CR 700.2). Modes that each add mana read as one
+-- choice of mana: "Add {R} or {W}." (Skyshroud Elf), then whatever they all do
+-- besides (Adarkar Wastes). Free: modes that each pump the same creature read
 -- as one choice of pump (eitherPump). Not rendered: shared clauses
 -- (Modal.shared).
 modal :: Target.Context -> Modal.Modal Card.Card Continuous.Ability -> [Text.Text]
@@ -197,17 +195,13 @@ differentPlayers modes =
         _ -> Just (Filter.Type.And fs)
    in if Foldable.length modes > 1 then go [] modes else Nothing
 
--- | The instruction to choose modes (CR 700.2), given how many there are:
--- "Choose one \8212", "Choose one or both \8212", "Choose three. You may
--- choose the same mode more than once." (CR 700.2d), "Choose up to four. You
--- may choose the same mode more than once.", "Choose up to five {P} worth of
--- modes. You may choose the same mode more than once." (CR 700.2i), "Choose
--- one that hasn't been chosen \8212", "Choose one that hasn't been chosen this
--- turn \8212", and CR 700.2's instruction replaced while a condition holds:
--- "Choose one. If you have exactly 13 life, you may choose both instead."
--- (Disciple of Perdition), "choose any number instead" (Inscription of
--- Insight; CR 107.1c admits zero), a spell's board condition read with or
--- without "as you cast this spell" (Flame of Anor; See Double prints neither).
+-- | The instruction to choose modes (CR 700.2, 700.2d, 700.2i), given how many
+-- there are: "Choose one \8212", "Choose one or both \8212". A condition may
+-- replace it: "Choose one. If you have exactly 13 life, you may choose both
+-- instead." (Disciple of Perdition), or "choose any number instead"
+-- (Inscription of Insight; CR 107.1c admits zero). A spell's board condition is
+-- read with or without "as you cast this spell" (Flame of Anor; See Double
+-- prints neither).
 choose :: Target.Context -> ModeMemory.ModeMemory -> ModeSelection.ModeSelection -> Int -> [Text.Text]
 choose context memory selection count =
   let many k = if count == 2 && k == 2 then Text.pack "both" else Prose.cardinal (toInteger k)
@@ -302,12 +296,10 @@ mode context printed =
           first : rest -> Foldable.foldlM (followedBy context) first rest
       -- A mode's one player or creature target that its first instruction,
       -- unconditioned, does not read is announced first, and "the chosen
-      -- player" or "that creature" after (Haunt the Network's "Choose target
-      -- opponent. Create two ... Then the chosen player loses X life", Grave
-      -- Strength's "Choose target creature. Mill three cards, then put a +1/+1
-      -- counter on that creature ..."). Free: so announced, or named where an
-      -- instruction reads it. Several placements at once may follow the
-      -- announcement even as the first instruction (Scavenged Brawler).
+      -- player" or "that creature" after (Haunt the Network, Grave Strength).
+      -- Free: so announced, or named where an instruction reads it. Several
+      -- placements at once may follow the announcement even as the first
+      -- instruction (Scavenged Brawler).
       chosen = do
         Monad.guard (Map.size (Mode.targetSlots m) == 1)
         (s, slot) <- Map.toList (Mode.targetSlots m)
@@ -361,14 +353,13 @@ complementary a b = case (a, b) of
   (Just (Condition.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Literal above))), Just (Condition.Compares (Compares.MkCompares measured' Comparison.AtMost (Quantity.Literal below)))) -> measured == measured' && above == below + 1
   _ -> False
 
--- | A mode's clauses as the steps its text takes, each with the slots it
--- names. A clause hanging off the one before it reads with it (CR 608.2c):
--- "You may discard a card. If you do, draw a card." (Tweeze), "sacrifice it
--- unless you discard a card at random" (Pillaging Horde), and a pair of which
--- you choose one (CR 608.2d) as "You may tap or untap target permanent."
--- (Twiddle). A pair gated on a count at most N and at least N + 1 reads as
--- the first, then "If ..., ... instead." (Leafkin Druid), "... instead if
--- ...." (Take the Fall) or "If ..., instead ...." (Toxic Stench).
+-- | A mode's clauses as the steps its text takes, each with the slots it names.
+-- A clause hanging off the one before it reads with it (CR 608.2c; Tweeze,
+-- Pillaging Horde), and a pair of which you choose one (CR 608.2d) as "You may
+-- tap or untap target permanent." (Twiddle). A pair gated on a count at most N
+-- and at least N + 1 reads as the first, then "If ..., ... instead." (Leafkin
+-- Druid), "... instead if ...." (Take the Fall) or "If ..., instead ...."
+-- (Toxic Stench).
 steps :: Target.Context -> [(ClauseIndex.ClauseIndex, Clause.Clause Card.Card Continuous.Ability)] -> [[(Text.Text, [SlotName.SlotName])]]
 steps context cs = case cs of
   [] -> [[]]
@@ -1194,10 +1185,8 @@ addedTogether p rest = case (Predicate.mana p, rest) of
 -- that adds mana, or that must be followed by a sentence of its own, ends its
 -- sentence (Ancient Tomb). An imperative of "you" beside another instruction
 -- keeps its "you" when joined to it by "and" (Bad Deal). When two share a
--- subject the second drops it ("draws two cards and loses 2 life"). Three or
--- more read one or two at a time: "Draw two cards, then discard two cards.
--- Untap up to three lands." (Frantic Search), or, sharing one subject, as one
--- series.
+-- subject the second drops it. Three or more read one or two at a time (Frantic
+-- Search), or, sharing one subject, as one series.
 joined :: Target.Context -> [Predicate.Predicate] -> [(Text.Text, [SlotName.SlotName])]
 joined context predicates = case predicates of
   -- Free for an amount of damage or life: "equal to" or an X defined after

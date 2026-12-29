@@ -6,17 +6,9 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PrintingId as PrintingId
 
 -- | CR 400.11c \/ 730.4: one card a wish may reach, from either of the two
--- places outside the game it can now come from.
---
--- Why a new type rather than reusing PrintingId: the two are NOT
--- indistinguishable. Which zone the card leaves decides which main-game
--- abilities trigger (CR 730.4a), so a player holding a Grizzly Bears in the
--- pool and another on the main-game battlefield is making a real choice, and
--- the engine may not make it for them.
---
--- 'Ord' is derived because the prompt's NonEmpty is built in interning order,
--- and both fields are already ordered ids -- the wire's shape, not a claim
--- about a stable "which is greater" ranking between the two constructors.
+-- places outside the game it can come from. The two are not
+-- indistinguishable: which zone the card leaves decides which main-game
+-- abilities trigger (CR 730.4a), so the player chooses between them.
 data OutsideCard
   = -- | CR 103.2a's sideboard pool, named by its printing the way
     -- Parun.Engine.Event.Outside.bringInto's existing prompt already does.

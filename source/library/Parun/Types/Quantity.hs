@@ -63,15 +63,13 @@ import qualified Parun.Types.VotesReceived as VotesReceived
 
 -- | A number that may not be a literal number.
 --
--- Deliberately no Num instance: it would be lawless and partial once Star and
--- Infinite exist, and fromInteger would erase the distinction this type draws.
--- Combining is explicit named functions; Arithmetic composes the printed values.
+-- Deliberately no Num instance: it would be lawless and partial, and
+-- fromInteger would erase the distinction this type draws.
 --
 -- Arms that name no object (Measure, ObjectCounters, HasDesignation, ...) read
 -- the object the evaluation is aimed at, most of them through the injected
 -- view, which is what lets CR 608.2h last known information answer for an
--- object that is gone; AgainstSlot and AgainstExiledPile are how a card
--- aims them elsewhere.
+-- object that is gone; AgainstSlot and AgainstExiledPile aim them elsewhere.
 data Quantity
   = Literal Integer
   | -- | CR 202.3 / 208.1: that projected characteristic of the object this
@@ -93,17 +91,10 @@ data Quantity
     -- Effect.Divide's, or the counters an Effect.PutCounters' `slot` settled
     -- on it); Nothing for a recipient it gave nothing.
     Share SlotName.SlotName
-  | -- | CR 701.4b: 1 if that slot of the surrounding announcement names at least
-    -- one object or holds an amount, else 0 -- Osseous Exhale's "if a Dragon
-    -- was beheld", CR 701.59c's "if evidence was collected" (Vitu-Ghazi
-    -- Inspector), and a waterbend cost's "if this spell's additional cost was
-    -- paid" (Spirit Water Revival).
-    --
-    -- Reads the BINDING and never the board, which is rule 701.4b's whole point:
-    -- a Count over Scope.OverBound asks the same question through CR 400.7j and
-    -- so answers no for a beheld permanent bounced in response, and for one
-    -- beheld out of a hand at all (CR 400.2). The QUALITY is not re-checked
-    -- either, the cost's own Filter having settled it at payment time.
+  | -- | CR 701.4b: 1 if that slot of the surrounding announcement names at
+    -- least one object or holds an amount, else 0 (Osseous Exhale's "if a
+    -- Dragon was beheld"). Reads the BINDING and never the board, so a beheld
+    -- permanent bounced in response still counts.
     WasBound SlotName.SlotName
   | -- | CR 608.2i: how many objects and players that slot of the surrounding
     -- announcement names, off the binding as WasBound reads it -- Screaming
@@ -239,14 +230,9 @@ data Quantity
     --
     -- Not the spent mana's COLOUR; TagWasSpentOfOwnColor below is that question.
     TagWasSpent ProductionTag.ProductionTag
-  | -- | CR 107.4h \/ 202.2: 1 if mana carrying that production tag AND of one of
-    -- the colors of the object this quantity is evaluated against was spent to
-    -- pay for it, else 0 -- Boreal Outrider's "if {S} of any of that spell's
-    -- colors was spent to cast it".
-    --
-    -- The arm above's conjunction over ONE unit rather than two of its tests: a
-    -- colorless snow mana and a green non-snow mana satisfy TagWasSpent Snow and
-    -- HasColor Green between them, and this clause not at all.
+  | -- | CR 107.4h \/ 202.2: 1 if ONE unit of mana carrying that production tag
+    -- AND of one of the colors of the object this quantity is evaluated
+    -- against was spent to pay for it, else 0 (Boreal Outrider).
     TagWasSpentOfOwnColor ProductionTag.ProductionTag
   | -- | CR 105.2 / 607.2d: how many of the source's chosen colours the object
     -- this quantity is evaluated against is (Tablet of the Guilds). Read off
@@ -259,14 +245,9 @@ data Quantity
     ChosenSubtypes
   | -- | CR 607.2e: a number noted for the source; see Parun.Types.NoteReading.
     NotedNumber NoteReading.NoteReading
-  | -- | CR 601.2h \/ 702.191a: how many mana were spent to pay for the object this
-    -- quantity is evaluated against -- rule 702.191a's "the amount of mana spent
-    -- to cast that spell".
-    --
-    -- The COUNT of units where TagWasSpent above asks after one unit's
-    -- classification; both read Parun.Types.Object.manaSpent through
-    -- Parun.Engine.Filter's view. The payload narrows it to the mana spent on
-    -- X (Parun.Types.ManaSpent).
+  | -- | CR 601.2h \/ 702.191a: how many mana were spent to pay for the object
+    -- this quantity is evaluated against, narrowed by the payload to the mana
+    -- spent on X (Parun.Types.ManaSpent).
     ManaSpent ManaSpent.ManaSpent
   | -- | CR 111.6 / 608.2h: 1 if the object this quantity is evaluated against
     -- was a token, else 0.
@@ -303,20 +284,10 @@ data Quantity
     -- on the active team is an attacking player (CR 805.10a).
     OpponentsAttacked AttackWindow.AttackWindow PlayerRef.PlayerRef
   | -- | CR 508.1a / 608.2i: how many distinct creatures that player declared as
-    -- attackers this turn, folded from the turn-scoped GameEvent.AttackerDeclared
-    -- log. Proved by search-party-captain-counts-a-creature-that-attacked-in-two-combats-once.
-    --
-    -- Rule 207.2c's raid is this compared against 1, and it is neither of the two
-    -- arms it sits between. OpponentsAttacked counts the OPPONENTS a declaration
-    -- reached, so an attack aimed only at a planeswalker (CR 506.3) answers 0;
-    -- Filter.DeclaredThisTurn Attacked asks a candidate whether it attacked, so a count
-    -- over the battlefield loses an attacker that has since died. Raid asks
-    -- neither: it asks whether the DECLARATION happened, which only the log
-    -- records.
-    --
-    -- Only that player's declarations, read off the event: under the shared team
-    -- turns option each player on the active team is an attacking player (CR
-    -- 805.10a).
+    -- attackers this turn, folded from the turn-scoped
+    -- GameEvent.AttackerDeclared log, so an attacker that has since died or
+    -- that attacked a planeswalker counts. Proved by
+    -- search-party-captain-counts-a-creature-that-attacked-in-two-combats-once.
     AttackersDeclaredThisTurn PlayerRef.PlayerRef
   | -- | CR 508.1a: how many creatures, of any player, were declared as attackers
     -- this combat, departed ones included (Kytheon, Hero of Akros).

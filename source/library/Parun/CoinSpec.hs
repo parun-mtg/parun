@@ -4,33 +4,13 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 705 FLIPPING A COIN -- Parun.Types.FlipCoin (both of its tallies),
--- Parun.Types.CoinReading, Parun.Engine.Coin, Parun.Engine.Event.Core.proposeFlips and
--- the CR 614.1a replacement over it (Parun.Types.InstructionR, Krark's Thumb),
--- Parun.Types.StatedFlip, Effect.FlipCoin's arm in Parun.Engine.Resolve, and the
--- Parun.Types.Prompt / Parun.Types.Response pairs the call and the flip are
--- externalised through. The transcript legs live in
--- Parun.ReplaySpec with the other randomness prompts.
+-- Covers CR 705, flipping a coin: the effect, the call, the readings of the
+-- result and the CR 614.1a replacement over it (Krark's Thumb).
 --
--- NOT the flip's GameEvent, which Parun.CardTriggerSpec's FlipsCoin group
--- proves with Karplusan Minotaur: what a trigger sees is a rule 603 question
--- rather than a rule 705 one, and Winter Sky watches nothing.
---
--- NOT rule 705.2's first sentence as an ENTRY REPLACEMENT (Molten Sentry), which
--- is proved in Parun.ReplacementSpec beside the rest of the CR 614.1c family. It
--- appears here twice: in the CR 705.3 group, because rule 705.3 is the one rule
--- both roads have to obey and Parun.Engine.Event.Core.proposeFlips is the one road they
--- share, and
--- as an EFFECT in the face-reading group below (Odds), which is the same
--- sentence on the other road.
---
--- Its own module rather than a group in Parun.DiceSpec: CR 705 and CR 706 are
--- different rules sharing no type, no prompt and no effect. A coin has no size,
--- no results table and no modifier; a die has no call and no winner.
---
--- Winter Sky's CR 705.2 legs -- the whole (face, call) truth table, and who
--- calls and when -- are data/scenarios/coin/'s; the fixtures below are
--- documented where they are built.
+-- Elsewhere: the transcript legs (Parun.ReplaySpec), the flip's GameEvent
+-- (Parun.CardTriggerSpec's Karplusan Minotaur group), rule 705.2's first
+-- sentence as an ENTRY REPLACEMENT (Molten Sentry, Parun.ReplacementSpec), and
+-- Winter Sky's CR 705.2 legs (data/scenarios/coin/).
 module Parun.CoinSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -88,19 +68,12 @@ flipAnswer face called p = case p of
 atIndex :: [CoinFace.CoinFace] -> CoinFace.CoinFace -> Int -> CoinFace.CoinFace
 atIndex xs fallback i = Maybe.fromMaybe fallback (Maybe.listToMaybe (drop i xs))
 
--- CR 705.2's FIRST sentence as an effect rather than an entry replacement: Odds
--- (the left half of Odds // Ends, {U}{R} Instant, "Flip a coin. If it comes up
--- heads, counter target instant or sorcery spell. If it comes up tails, copy
--- that spell and you may choose new targets for the copy"; name, cost, type
--- line and Oracle text read off the card_faces array at api.scryfall.com
--- 2026-09-01). Its two branches read the FACE, and no player wins or loses.
+-- CR 705.2's FIRST sentence as an effect: Odds' two branches read the FACE, and
+-- no player wins or loses.
 --
--- Lightning Bolt is the spell it answers, so the two branches are three damage
--- apart in each direction: countered leaves bob at 20, copied takes him to 14.
--- Two seats are enough -- the copy keeps the Bolt's target, so no third seat has
--- a role.
---
--- Three lands, exactly both costs: two Mountains and an Island.
+-- Lightning Bolt is the spell it answers: countered leaves bob at 20, copied
+-- takes him to 14. The copy keeps the Bolt's target, so two seats are enough.
+-- Two Mountains and an Island are exactly both costs.
 oddsBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 oddsBoard s registry = do
   mountain <- S.printingOf s registry "Mountain"
@@ -170,26 +143,16 @@ faceReadingSpec s registry = Spec.describe s "FlipCoin read for its face (CR 705
       (S.lifeOf S.bob (afterOdds CoinFace.Heads board))
       (Just 20)
 
--- CR 705.2's OTHER tally: Mutalith Vortex Beast ({4}{U}{R} Creature -- Mutant
--- Beast 6/6, Trample, "Warp Vortex -- When this creature enters, flip a coin for
--- each opponent you have. For each flip you win, draw a card. For each flip you
--- lose, this creature deals 3 damage to that player."; Oracle text via
--- api.scryfall.com 2026-09-02). Its ruling ties each flip to one opponent
--- ("deals 3 damage to the appropriate player for each lost flip"), so the card
--- is one instruction flipping a coin per opponent (Parun.Types.FlipCoin's
--- `each`), then the draws for the opponents whose flip was won and the damage to
--- those whose flip was lost (CR 608.2e).
+-- CR 705.2's OTHER tally: Mutalith Vortex Beast, one instruction flipping a
+-- coin per opponent (Parun.Types.FlipCoin's `each`), then the draws for the
+-- opponents whose flip was won and the damage to those whose flip was lost (CR
+-- 608.2e).
 --
--- THREE SEATS, because the card ranges over opponents and two flips are what
--- separates the lost tally from the won one: with bob's flip lost and carol's
--- won, the losses reaching bob and NOT carol is a reading neither the wins
--- tally nor the coin count produces. Distinct life totals (20 and 16) so no
--- numeric coincidence can make the wrong seat read right. Two cards in alice's
--- library, since the won flip draws.
---
--- The Beast enters via S.entersWithTrigger rather than a cast: its six mana buy
--- nothing here, and the trigger placed off the hand-built enters event is the
--- same ability a cast would place.
+-- THREE SEATS: with bob's flip lost and carol's won, the losses reaching bob
+-- and NOT carol is a reading neither the wins tally nor the coin count
+-- produces. Distinct life totals (20 and 16) so no coincidence can make the
+-- wrong seat read right. Two cards in alice's library, since the won flip
+-- draws.
 mutalithBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
 mutalithBoard s registry = do
   beast <- S.printingOf s registry "Mutalith Vortex Beast"

@@ -18,12 +18,11 @@ import qualified Text.Read as Read
 -- | One string: @"$bear"@ for a label, @"Grizzly Bears"@ for the first object
 -- with that name, @"Grizzly Bears#2"@ for the second, @"trigger of $bear"@ and
 -- @"ability of $bear"@ for the bear's newest ability on the stack,
--- @"spell of $bolt"@ for the spell the bolt became when it was cast, and
+-- @"spell of $bolt"@ for the spell the bolt became when it was cast,
 -- @"stack 2"@ for the object second from the top of the stack, and
 -- @"departed Grizzly Bears#2"@ for the second object with that name whose id
--- no longer names one (CR 400.7). A string rather
--- than a tagged object because a scenario is mostly references, and because a
--- reference is also a map key ('Parun.Codec.Move'\'s blocks and assignments).
+-- no longer names one (CR 400.7). A string because a reference is also a map
+-- key ('Parun.Codec.Move'\'s blocks and assignments).
 codec :: Codec.Codec Reference.Reference
 codec =
   Common.text

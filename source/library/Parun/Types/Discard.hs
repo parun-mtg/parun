@@ -6,19 +6,14 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 
--- | The payload of Parun.Types.Effect's Discard arm: WHICH cards CR 701.9a moves
--- from their owner's hand to their graveyard.
+-- | The payload of Parun.Types.Effect's Discard arm: WHICH cards CR 701.9a
+-- moves from their owner's hand to their graveyard.
 --
--- Counted and These are two arms because CR 701.9b's default choice -- "effects that cause a player to
--- discard a card allow the affected player to choose which card to discard" --
--- only arises where the effect states a NUMBER and leaves the cards unsaid. A
--- card that names the SET instead, Amnesia's "discards all nonland cards", has
--- nothing left to choose, so the engine must not prompt there.
---
--- One Parun.Types.Effect arm over both, not two, for the reason #1743 declined a
--- RevealAtRandom: one rule, one arm. Every consumer that CLASSIFIES an effect --
--- Parun.Engine.EffectZone, Parun.Engine.ManaAbility, Parun.Engine.Projection's
--- rewrite -- would otherwise have to learn rule 701.9 twice.
+-- Two arms because CR 701.9b's choice only arises where the effect states a
+-- NUMBER. A card that names the SET instead, Amnesia's "discards all nonland
+-- cards", has nothing left to choose, so the engine must not prompt there. One
+-- Parun.Types.Effect arm over both, so a consumer that CLASSIFIES an effect
+-- learns CR 701.9 once.
 data Discard
   = -- | CR 701.9b: each player the reference names picks. CR 609.3 caps the
     -- count at the hand's size, and a full hand is forced rather than asked.

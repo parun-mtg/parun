@@ -7,25 +7,18 @@ import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
--- | CR 116.2d: one player has taken the special action that lets them ignore the
--- effect of a permanent's static ability, and for how long.
+-- | CR 116.2d: one player has taken the special action that lets them ignore
+-- the effect of a permanent's static ability, and for how long. A player-aimed
+-- effect stops applying to them (Parun.Engine.PlayerEffect.applying), and an
+-- object-aimed one stops restricting the permanents THEY control
+-- (Parun.Engine.IgnoredAbility).
 --
--- The PLAYER is always the one who took the action, and what the row suppresses
--- for them depends on the axis the ability is on: a player-aimed effect stops
--- applying to them (Parun.Engine.PlayerEffect.applying), and an object-aimed one
--- stops restricting the permanents THEY control (Parun.Engine.IgnoredAbility).
+-- On Parun.Types.GameState rather than on the object: CR 604.2 ends the ability
+-- with the permanent, so nothing has to travel with it.
 --
--- The record Parun.Types.ExilePlayPermission is, one axis over: a
--- (player, source, expiry) triple that grants nothing and instead SUPPRESSES.
--- It lives on Parun.Types.GameState rather than on the object, unlike that one,
--- because CR 604.2 ends the ability with the permanent -- an ignore whose source
--- has left the battlefield suppresses nothing that still exists, so nothing has
--- to travel with the object.
---
--- The source AND the ability's name, which is the grain CR 116.2d states: "the
--- effect from that ability". The source alone would not do it -- one permanent
--- may grant the permission on one of two unrelated abilities -- and the name
--- alone would not either, since two permanents may print the same name.
+-- Keyed by the source AND the ability's name (CR 116.2d's "the effect from that
+-- ability"): one permanent may grant the permission on one of two abilities,
+-- and two permanents may print the same name.
 data IgnoredAbility = MkIgnoredAbility
   { -- | Who ignores it. The printed sentence's "that player" (CR 116.2d's "a
     -- player") -- always the player who took the action, since the action is the

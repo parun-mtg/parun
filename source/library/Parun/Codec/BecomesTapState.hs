@@ -20,14 +20,11 @@ import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.TapCause as TapCause.Type
 import qualified Parun.Types.TapState as TapState.Type
 
--- | A bare object keyed by the record's field names. The status and the actor
--- are required; EachOccurrence, no paying keyword, any tapper, any cause and no
--- "while" write no key.
+-- | Only the status and the actor are required keys.
 --
--- Unprinted: a tapper beside an untap or a paying keyword, which the events
--- carrying those never name, and a cause beside any of the three or naming the
--- declaration itself. Each is refused, and Parun.Codec.BecomesTapStateSpec's
--- "rejects" cases prove the refusals.
+-- Unprinted: a tapper beside an untap or a paying keyword, and a cause beside
+-- any of the three or naming the declaration itself. Each is refused;
+-- Parun.Codec.BecomesTapStateSpec's "rejects" cases prove it.
 codec :: Codec.Codec BecomesTapState.BecomesTapState
 codec =
   Fields.objectWith (tapperOnPlainTap >=> causeOnPlainTap) $

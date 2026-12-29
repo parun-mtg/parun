@@ -21,34 +21,23 @@ data CreateCopy card ability = MkCreateCopy
     -- the effect defines. BecomeCopy's type, so both opcodes read an original
     -- one way.
     original :: CopyOriginal.CopyOriginal card,
-    -- | CR 110.5b's default is no riders at all, which is every copy token in
-    -- data/cards but Littjara Mirrorlake's, so the key is elided rather than
-    -- written.
-    --
-    -- The SAME record Create and MoveToZone carry, rather than a bare counter
-    -- map of this opcode's own: CR 122.6 does not care which door an object
-    -- arrives by, and Littjara Mirrorlake's "except it enters with an additional
-    -- +1/+1 counter on it" is the same sentence Eyes of Gitaxias writes over a
-    -- Create. `counters`, `tapped`, `attacking`, `blocking` and `attachedTo`
-    -- are read here; Parun.EffectLintSpec lints that no CreateCopy in the pool
-    -- sets any of the others.
+    -- | The entry riders Create and MoveToZone also carry (CR 122.6; Littjara
+    -- Mirrorlake's additional +1/+1 counter); no riders is CR 110.5b's
+    -- default. `counters`, `tapped`, `attacking`, `blocking` and `attachedTo`
+    -- are read here; Parun.EffectLintSpec lints that no CreateCopy in the
+    -- pool sets any of the others.
     riders :: EntryRiders.EntryRiders Quantity.Quantity ability,
     -- | CR 603.7c: the slot the minted token is bound under, Create.slot's
     -- shape -- Flamerush Rider's "Exile the token at end of combat".
     slot :: Maybe SlotName.SlotName,
-    -- | CR 707.9's "except ..." clause, empty for a copy effect that states none.
-    -- The SAME list EntryRewrite.AsCopy and Parun.Types.BecomeCopy carry, applied
-    -- by the same fold (Parun.Engine.Replacement.applyCopyExceptions) into the
-    -- snapshot the token is minted from, which is CR 707.9b's requirement that
-    -- the excepted value join the copiable values -- Multiversal Recruitment's
-    -- "except it isn't legendary".
+    -- | CR 707.9's "except ..." clause, empty for a copy effect that states
+    -- none. Applied by Parun.Engine.Replacement.applyCopyExceptions into the
+    -- snapshot the token is minted from, so the excepted values join the
+    -- copiable values (CR 707.9b).
     --
-    -- NOT the same clause as `riders` above, though both reach the token: an
-    -- exception modifies the copiable values (CR 707.2), while an entry rider is
-    -- CR 122.6's counters written onto the object. Littjara Mirrorlake's "except
-    -- it enters with an additional +1/+1 counter on it" prints as an exception
-    -- and is a rider, which is CR 707.9e's distinction rather than a spelling
-    -- choice.
+    -- NOT the same clause as `riders` above: Littjara Mirrorlake's "except it
+    -- enters with an additional +1/+1 counter on it" prints as an exception and
+    -- is a rider (CR 707.9e).
     exceptions :: [CopyException.CopyException Quantity.Quantity ability],
     -- | CR 111.2: who creates the copies, so who owns and controls them;
     -- Parun.Types.Create's `creator`, defaulted and elided the same way.

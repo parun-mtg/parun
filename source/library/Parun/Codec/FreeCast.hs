@@ -20,16 +20,15 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionLimit as PermissionLimit
 
--- | A bare object keyed by the record's field names. "price" defaults to an empty mana cost, {0};
--- "instead" to [], a grant paying nothing beside it. "amount" defaults to Nothing,
--- Parun.Codec.AffectedUnless's posture: almost no grant compares against a
--- computed number. "from" defaults to Nothing, no zone named;
--- "onlyNth" to Nothing, no "first"; "limit" to Unlimited, no budget;
--- "asThoughFlash" to False, the window untouched.
+-- | "price" defaults to an empty mana cost, {0}; "instead" to [], a grant
+-- paying nothing beside it; "amount" to Nothing, no computed number compared
+-- against; "from" to Nothing, no zone named; "onlyNth" to Nothing, no
+-- "first"; "limit" to Unlimited, no budget; "asThoughFlash" to False, the
+-- window untouched.
 --
 -- Refused ('Fields.objectWith''s check): `onlyNth` beside `amount`, since the
--- earlier casts it counts are matched with no amount framed -- Scryfall
--- o:"first" o:"without paying" o:"each turn", 2026-11-14, finds no such grant.
+-- earlier casts it counts are matched with no amount framed. Scryfall o:"first"
+-- o:"without paying" o:"each turn", 2026-11-14, finds no such grant.
 codec :: Codec.Codec FreeCast.FreeCast
 codec =
   let check grant

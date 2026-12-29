@@ -115,23 +115,17 @@ beginResolutionControl oid gs =
         | otherwise = row
    in gs {GameState.control = fmap (fmap wake) (GameState.control gs)}
 
--- CR 724.2's lapse -- "until Word of Command finishes resolving". Applied after
+-- CR 724.2's lapse: "until Word of Command finishes resolving". Applied after
 -- resolveOneWith rather than inside its spell branch, since either kind of
--- object could carry the opcode, and this is the one place that knows a
--- resolution is over.
+-- object could carry the opcode. Every UntilResolutionEnds row and not just the
+-- resolving object's, because a resolution is not re-entrant.
 --
--- Every UntilResolutionEnds row and not just the resolving object's, because a
--- resolution is not re-entrant: nothing runs between the effect that wrote a row
--- and this call except the rest of that same resolution.
---
--- The CR 724.1 row UNDER it survives, which is the point of the stack: rule
--- 724.1a's "overwrite" is the continuous-effect sense, so once the later effect
--- has ended the earlier one is again the last created and works for the rest of
--- the turn -- a Word of Command cast at a Mindslavered player hands that player
--- back to the Mindslaver's controller, not to themselves; see #3351. Rule
--- 724.1's own expiry stays Parun.Engine.Engine.beginTurnOf's, and
--- data/scenarios/game's "CR 724.1a gameplay: Word of Command over a Mindslaver hands
--- bob back to alice, not to himself" is what proves the hand-back.
+-- The CR 724.1 row UNDER it survives: CR 724.1a's "overwrite" is the
+-- continuous-effect sense, so a Word of Command cast at a Mindslavered player
+-- hands that player back to the Mindslaver's controller. CR 724.1's own expiry
+-- stays Parun.Engine.Engine.beginTurnOf's. data/scenarios/game's "CR 724.1a
+-- gameplay: Word of Command over a Mindslaver hands bob back to alice, not to
+-- himself" proves the hand-back.
 --
 -- A WhileResolving row outlives the resolution only while its spell is still on
 -- the stack: one countered or otherwise gone (CR 400.7) will never resolve.
@@ -152,19 +146,12 @@ outlivesResolution stack =
         ControlDuration.WhileSearching -> False
    in NonEmpty.nonEmpty . NonEmpty.filter survives
 
--- One object resolves. CR 730.1a's "the spell or ability that created the
--- subgame" names both kinds of object, so the injected runner goes to the spell
--- branch and to all three ability branches alike; see #137. Engine.priorityLoop
--- supplies playSubgame.
---
--- CR 608.3: a resolving permanent spell becomes a permanent on the battlefield;
--- anything else resolves its effects and then goes to its owner's graveyard
--- (Resolve.resolveSpellWith -- the CR 608.2 executor).
+-- One object resolves (CR 608.2, 608.3). A spell or an ability may create a
+-- subgame (CR 730.1a), so the injected runner goes to every branch;
+-- Engine.priorityLoop supplies playSubgame.
 --
 -- THE INVARIANT: this dispatches on a CLASSIFICATION -- is-it-a-permanent, read
--- off the type line -- and never on the card's identity. There must never be a
--- `case card of ...` here; that is the fusion of the closed and open halves
--- that sinks the project.
+-- off the type line -- and never on the card's identity.
 resolveOneWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
 resolveOneWith runSubgame = do
   State.modify' rereadCastX
@@ -221,32 +208,21 @@ resolveOneWith runSubgame = do
         Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = srcId, TriggeredAbilitySource.ability = ability} ->
           -- CR 608.2a: an intervening "if" is checked AGAIN as the ability
           -- resolves. Object.owner is the ability's controller, which is "you".
+          -- This must read alike with Event.interveningHolds, the gather-time
+          -- half.
           --
-          -- CR 608.2h supplies the view, for the reason
-          -- Event.interveningHolds gives at the gather-time half of this rule:
-          -- a leaves-the-battlefield ability's source is gone by construction
-          -- (CR 603.10a, CR 400.7), and Projection.fullView would describe it
-          -- as an object with no characteristics. The two checks must read
-          -- alike, or a trigger that passed the gather would be removed here
-          -- for no reason.
+          -- The view is CR 608.2h's UNSCOPED one: a leaves-the-battlefield
+          -- ability's source is gone by construction (CR 603.10a), and so may
+          -- be the entrant at Binding.became (CR 702.100a's "that creature"),
+          -- compared at the power and toughness it last had.
           --
-          -- The ability's own bindings supply the context's slot objects, as
-          -- Event.interveningHolds supplies the pending trigger's: rule 702.100a's
-          -- "that creature" is the entrant at Binding.became, not the source. So
-          -- CR 608.2h is owed to that entrant too and the view is the UNSCOPED
-          -- one -- an entrant killed while the trigger waited is compared at the
-          -- power and toughness it last had, and read for the owner CR 400.3 asks
-          -- of Breathless Knight's clause, which are the reads this arm alone
-          -- observes: at gather time the entrant is still there by construction.
+          -- CR 303.4b's host rides in beside the slots, for Ray of Frost's "if
+          -- enchanted creature is red".
           --
-          -- CR 303.4b's host rides in beside the slots, and Event.interveningHolds
-          -- supplies it at the gather-time half for the reason the view above must
-          -- match: Ray of Frost's "if enchanted creature is red" would otherwise
-          -- pass one check and fail the other.
-          --
-          -- A condition checked on trigger only (InterveningCheck.OnTriggerOnly,
-          -- CR 603.2) is not re-checked:
-          -- data/scenarios/quakebringer-deals-2-after-its-giant-leaves.json proves it.
+          -- A condition checked on trigger only
+          -- (InterveningCheck.OnTriggerOnly, CR 603.2) is not re-checked:
+          -- data/scenarios/quakebringer-deals-2-after-its-giant-leaves.json
+          -- proves it.
           case TriggeredAbility.intervening ability of
             Just cond
               | TriggeredAbility.checked ability == InterveningCheck.OnTriggerAndResolution,
@@ -277,35 +253,19 @@ resolveOneWith runSubgame = do
         Source.OfCardCopy printingId -> resolveCardBacked runSubgame oid rest printingId
         Source.OfInherentTrigger InherentTriggerSource.MkInherentTriggerSource {InherentTriggerSource.ability = ability} ->
           -- An inherent ability has no source object, so the ability object
-          -- itself stands in for one and Object.owner is its controller -- the
-          -- monarch for CR 726.2's two abilities, the player whose engines are
-          -- running for CR 702.179d's.
+          -- itself stands in for one and Object.owner is its controller (CR
+          -- 726.2, 702.179d).
           --
-          -- CR 608.2a: the intervening "if" is checked AGAIN as the ability
-          -- resolves, exactly as the OfTrigger arm above does it. Rule 726.2's
-          -- abilities have none, so this was once elided; rule 702.179d's "if
-          -- your speed is less than 4" is one, and eliding it would let a
-          -- trigger that waited on the stack raise a speed already at max.
-          --
-          -- Rule 702.179d admits one trigger a turn, so the answer changes between
-          -- the CR 603.4 check in Event.interveningHolds and this one only if an
-          -- effect raises speed while the trigger waits (Synthetic Speed Boost
-          -- under a flash grant, Leyline of Anticipation) or Gomif, Fast Racer
+          -- CR 608.2a: the intervening "if" is checked AGAIN, as the OfTrigger
+          -- arm above does. CR 702.179d's answer changes in between only if an
+          -- effect raises speed while the trigger waits or Gomif, Fast Racer
           -- leaves at speed 4, which
           -- speed/cr-608-2a-gomif-gone-before-the-trigger-resolves-speed-stops-at-4.json
-          -- proves of this check alone; speed/cr-702-179d-speed-stops-at-4.json
-          -- fails when both are removed.
+          -- proves of this check alone.
           --
-          -- The view is the same unscoped one the arm above passes, so the rule
-          -- cannot mean one thing for a borne trigger and another for an inherent
-          -- one. It describes `oid` as an object with no characteristics either
-          -- way -- sound because an inherent ability's condition reads a PLAYER
-          -- (CR 702.179d's "your speed"), never the object it hangs on, there
-          -- being none to read.
-          --
-          -- CR 303.4b's host is left unsupplied here for that same reason: `oid` is
-          -- the ability object, which CR 303.4 never attaches to anything, so the
-          -- field would be Nothing however it was filled.
+          -- The view describes `oid` as an object with no characteristics,
+          -- sound because an inherent ability's condition reads a PLAYER, never
+          -- the object it hangs on.
           case TriggeredAbility.intervening ability of
             Just cond
               | TriggeredAbility.checked ability == InterveningCheck.OnTriggerAndResolution,
@@ -317,13 +277,12 @@ resolveOneWith runSubgame = do
                in Resolve.resolveModesWith runSubgame oid oid (Modal.chosenModes chosen modal)
 
 -- CR 107.3e / 107.3i / 608.2h: a cast trigger about to resolve reads the X its
--- spell has now, or last had on the stack, not the one it was cast with: Unbound
--- Flourishing may have doubled it since (Geometer's Arthropod's and Brass
--- Infiniscope's rulings, 2026-03-20; Unbound Flourishing's, 2019-06-14). Both
--- numbers its placement stored are read again: a "when you cast this spell"
--- ability's own X, off its source (Engine.placeBorne's enteredX), and "that
--- spell's X" (Binding.castSpellX), off the spell under Binding.castSpell. The
--- scenarios unbound-flourishing-doubles-the-x-* prove each.
+-- spell has now, or last had on the stack, not the one it was cast with
+-- (Geometer's Arthropod's ruling, 2026-03-20). Both numbers its placement
+-- stored are read again: a "when you cast this spell" ability's own X, off its
+-- source, and "that spell's X" (Binding.castSpellX), off the spell under
+-- Binding.castSpell. The scenarios unbound-flourishing-doubles-the-x-* prove
+-- each.
 rereadCastX :: GameState.GameState -> GameState.GameState
 rereadCastX gs = Maybe.fromMaybe gs $ do
   oid <- Maybe.listToMaybe (TurnRegisters.stack (GameState.turn gs))
@@ -355,33 +314,20 @@ afterMadness condition exiled before = case condition of
           State.modify' (Event.findDeclinedMadness exiled arrival)
   _ -> pure ()
 
--- CR 608.2a's re-check of an intervening "if", asked of a triggered ability that
--- is ALREADY ON THE STACK: does its condition still hold? False is the removal
--- the two arms above perform.
---
--- ONE function for both of them, which is what keeps rule 608.2a from meaning
--- one thing for a borne trigger and another for an inherent one. The two arms
--- differ only in which id stands in for the source -- the bearer for a borne
--- ability, the ability object itself for an inherent one -- and passing
--- Game.hostOf that id is right either way: CR 303.4 attaches nothing to an
--- ability object, so the field is Nothing for the inherent arm however it is
--- filled.
---
--- The TRIGGER CONDITION rides in beside them for CR 107.3m: it is what
--- Parun.Engine.Condition.interveningAmounts cases on to seed the announced X the clause may
--- read, and Event.interveningHolds seeds it from the same function so the two
--- checks cannot disagree.
+-- CR 608.2a's re-check of an intervening "if", asked of a triggered ability
+-- that is ALREADY ON THE STACK. False is the removal the two arms above
+-- perform.
 --
 -- `obj` is the ABILITY on the stack, whose Object.owner is CR 109.5's "you" and
--- whose bindings supply the context's slots; `srcId` is what the condition's own
--- Filter.IsSource means. The view is Projection.viewWithLastKnownAnywhere for the
--- reason the arms above give: CR 608.2h is owed to every object the clause reads.
+-- whose bindings supply the context's slots. `srcId` is what the condition's
+-- own Filter.IsSource means: the bearer for a borne ability, the ability object
+-- itself for an inherent one, which nothing is ever attached to (CR 303.4). The
+-- TRIGGER CONDITION seeds the announced X the clause may read (CR 107.3m),
+-- through the same Parun.Engine.Condition.interveningAmounts
+-- Event.interveningHolds uses, so the two checks cannot disagree.
 --
--- Named rather than inlined so a test can ask the resolution's own question
--- without driving a board that cannot tell the two answers apart --
--- Parun.Engine.Keyword.stillExiled is the caller that needs it, CR
--- 702.62a's "if it's exiled" being a clause whose two readings agree on today's
--- board (see Parun.Engine.Keyword.stillExiled).
+-- Named so a test can ask the resolution's own question where no board tells
+-- the two answers apart (Parun.Engine.Keyword.stillExiled).
 interveningStillHolds :: GameState.GameState -> Object.Object -> ObjectId.ObjectId -> TriggerCondition.TriggerCondition -> Condition.Type.Condition -> Bool
 interveningStillHolds gs obj srcId trigger =
   Condition.holds
@@ -399,16 +345,14 @@ resolveTop :: Game.Type.Game ()
 resolveTop = resolveTopWith Resolve.noSubgame
 
 -- The object or player an Aura spell's enchant slot names (CR 303.4 / 303.4a).
--- Nothing when the slot is unbound, which CR 303.4a makes unreachable for a cast
--- Aura -- the slot is a required target, and rule 702.5a prints no "up to", so
--- it names exactly one recipient.
+-- Nothing when the slot is unbound, unreachable for a cast Aura, whose slot is
+-- a required target.
 --
 -- The recipient is handed on UNCHANGED, tag and all, so CR 303.4c's re-check
 -- (Sba.stillLegalEnchant) can compare the stored value against the same pool's
--- candidates without re-deriving how it is referenced. Event's CR 303.4f arm gets
--- the same tag a different way, off Attach.attachmentFor, because there is no cast
--- target for it to hand on; routing this one through attachmentFor too would let a
--- legally targeted Aura whose admission answer differs cancel its own resolution.
+-- candidates. Not routed through Attach.attachmentFor, which would let a
+-- legally targeted Aura whose admission answer differs cancel its own
+-- resolution.
 enchantedBy :: ObjectId.ObjectId -> GameState.GameState -> Maybe Recipient.Recipient
 enchantedBy oid gs = case Game.lookupObject oid gs of
   Nothing -> Nothing
@@ -423,137 +367,88 @@ mutatingTarget oid gs = do
   obj <- Game.lookupObject oid gs
   Map.lookup Card.mutateSlot (Binding.objectSlots (Object.bindings obj))
 
--- CR 608.3 for a resolving spell that has a printing behind it -- CR 108's card
--- (Source.OfCard) and CR 112.1a's copy of one (Source.OfSpellCopy), which CR 608.2
--- resolves as it does any spell: effects then CR 608.2n's
--- graveyard for a nonpermanent, where CR 704.5e removes a copy; the battlefield
--- for a permanent, where CR 608.3f makes a copy a token AS IT ARRIVES --
--- Parun.Engine.Event's zone-change funnel rewrites the arriving incarnation's
--- Source, so the two arms share every line here and neither asks which it holds.
--- ONE classification for both: is-it-a-permanent, read off the type line.
+-- CR 608.3 for a resolving spell that has a printing behind it, a card or a
+-- copy of one (CR 112.1a). A nonpermanent goes to the graveyard (CR 608.2n),
+-- where CR 704.5e removes a copy; a permanent to the battlefield, where CR
+-- 608.3f makes a copy a token AS IT ARRIVES in Parun.Engine.Event's zone-change
+-- funnel, so neither arm asks which it holds.
 --
--- Unreachable `_`: a PrintingId is minted only by Game.intern, which inserts, and
--- the caller looked the object up. Drops the id rather than wedging the loop,
--- which is what resolveTopWith's arms do for a source with no card behind it.
+-- Unreachable `_`: a PrintingId is minted only by Game.intern, which inserts,
+-- and the caller looked the object up. Drops the id rather than wedging the
+-- loop.
 resolveCardBacked :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> PrintingId.PrintingId -> Game.Type.Game ()
 resolveCardBacked runSubgame oid rest printingId = do
   gs <- State.get
   case (Game.lookupObject oid gs, Game.cardOfPrinting printingId gs) of
     (Just obj, Just card) -> do
-      -- CR 702.103e: "As a bestowed Aura spell begins resolving, if its
-      -- target is illegal, it ceases to be bestowed and the effect making
-      -- it an Aura spell ends. It continues resolving as a creature
-      -- spell." CR 608.3b is the same sentence from the resolution side,
-      -- and routes such a spell to CR 608.3a.
+      -- CR 702.103e / 608.3b: a bestowed Aura spell whose target is illegal as
+      -- it begins resolving ceases to be bestowed and resolves as a creature
+      -- spell.
       --
-      -- BEFORE the Aura test below rather than inside the CR 608.2b
-      -- fizzle arm it replaces, and that ordering is the whole of the
-      -- fix: is-it-an-Aura is a projection read, and CR 702.103b's effect
-      -- is minted from this very field
-      -- (Parun.Engine.Projection.bestowGathered). Clearing it after the
-      -- branch was taken would leave the spell in the Aura arm it no
-      -- longer belongs in.
+      -- BEFORE the Aura test below: is-it-an-Aura is a projection read, and CR
+      -- 702.103b's effect is minted from this very field
+      -- (Parun.Engine.Projection.bestowGathered).
       --
-      -- The CR 608.2b question (Resolve.targetsAllIllegal) stands in for
-      -- rule 702.103e's "its target": bestow grants exactly one target,
-      -- the enchant slot CR 702.103b adds, and Nyxborn Rollicker --
-      -- data/cards/'s one bestow card -- prints no other. A bestowed spell
-      -- that ALSO printed a still-legal target would keep resolving as an
-      -- Aura here, where rule 702.103e reads the enchant slot alone.
-      --
-      -- One-way, like Event.detachIn's CR 702.103f clear: nothing sets
-      -- the field back.
+      -- Resolve.targetsAllIllegal stands in for CR 702.103e's "its target",
+      -- since bestow grants exactly one. A bestowed spell that ALSO printed a
+      -- still-legal target would keep resolving as an Aura here, where the rule
+      -- reads the enchant slot alone.
       Monad.when (Object.bestowed obj && Resolve.targetsAllIllegal oid gs) $
         State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.bestowed = False}) oid (GameState.objects g)})
-      -- Re-read, so every classification below sees the projection the
-      -- clear above produced. `obj` is NOT re-read: the clear touches one
-      -- Bool, and the fields taken off `obj` further down (its face, its
-      -- facing, its default controller) are none of them that Bool.
+      -- Re-read, so every classification below sees the projection the clear
+      -- above produced. `obj` is NOT re-read: no field taken off it further
+      -- down is the one the clear touches. A REGRESSION FENCE at the Aura test
+      -- alone: an unbestowed spell has no enchant slot, so the Aura arm would
+      -- hand the same board back.
       --
-      -- A REGRESSION FENCE at the Aura test alone, said plainly rather
-      -- than left to look tested: pointing that one read back at `gs`
-      -- leaves the suite green, because an unbestowed spell has no
-      -- enchant slot and Resolve.targetsAllIllegal answers False for a
-      -- spell with none, so the Aura arm hands the same board back. It is
-      -- CR 702.103e's "the effect making it an Aura spell ends" written
-      -- out, not a passing test.
-      --
-      -- CR 702.140b: "as a mutating creature spell begins resolving, if its
-      -- target is illegal, it ceases to be a mutating creature spell and
-      -- continues resolving as a creature spell and will be put onto the
-      -- battlefield under the control of the spell's controller". The bestow
-      -- clear above, line for line: the record is what the merge branch below
-      -- reads, so it has to be taken back BEFORE that branch is chosen, and
-      -- Resolve.targetsAllIllegal stands in for rule 702.140b's "its target"
-      -- because rule 702.140a's ability adds exactly one target slot and no
-      -- mutate card in data/cards/ prints another.
-      --
-      -- One-way, the bestow clear's posture: nothing sets the field back.
+      -- CR 702.140b: a mutating creature spell whose target is illegal as it
+      -- begins resolving continues as a creature spell. Taken back BEFORE the
+      -- merge branch below is chosen, which reads this record.
+      -- Resolve.targetsAllIllegal stands in for "its target" as above, mutate
+      -- adding exactly one (CR 702.140a).
       Monad.when (Object.mutating obj && Resolve.targetsAllIllegal oid gs) $
         State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.mutating = False}) oid (GameState.objects g)})
       gs1 <- State.get
-      -- CR 709.3b: if this spell has a face singled out, its classification
-      -- is read off THAT half, not the two combined -- routed through
-      -- Game.faceOf rather than Card.combined directly, so this
-      -- is-it-a-permanent/is-it-an-Aura check narrows the same way every
-      -- OTHER characteristic read of a stack object already does
-      -- (Cost.costsFor resolves the same way, through Game.resolveFace).
-      -- Action.playableLands asks the same question of a land play through
-      -- Card.landFaces, which CR 712.9 gives the same shape: a chosen face
-      -- where the layout has one, and the combined view where it does not.
+      -- CR 709.3b: if this spell has a face singled out, its classification is
+      -- read off THAT half, not the two combined, so through Game.faceOf rather
+      -- than Card.combined.
       --
-      -- Falls back to the combined view for parity with faceOf's own
-      -- fallback; unreachable here since `obj` already resolved via this
-      -- same `oid`. A stored copy row covering the spell decides instead (CR
-      -- 707.2, Game.storedCopyFace): a creature card cast as a Missile resolves
-      -- as a sorcery.
+      -- A stored copy row covering the spell decides instead (CR 707.2,
+      -- Game.storedCopyFace): a creature card cast as a Missile resolves as a
+      -- sorcery.
       let face = Game.storedCopyFace oid gs1 (Maybe.fromMaybe (Card.combined card) (Game.faceOf oid gs1))
           -- CR 712.10 / 709.5d: the half this spell showed on the stack,
           -- carried onto the permanent for the layouts whose rules say so and
           -- dropped for the rest (Card.enteringFace). What the permanent then
-          -- does with it is the MOVE's question and not this one -- CR 712.10
-          -- leaves a double-faced permanent showing the face, CR 709.5d turns
-          -- a Room's into an unlocked designation. Read off `obj` rather than
-          -- off `face`, because what the rules carry is the object's own
-          -- record of which half is up and not the face a fallback resolved
-          -- to. Asked of the halves the spell's copiable values give it (CR
-          -- 709.5b), so a card carrying a Room's opens the door it was cast as.
+          -- does with it is the MOVE's question. Read off `obj` rather than off
+          -- `face`: the rules carry the object's own record of which half is
+          -- up, not the face a fallback resolved to. Asked of the halves the
+          -- spell's copiable values give it (CR 709.5b), so a card carrying a
+          -- Room's opens the door it was cast as.
           entering = Card.enteringFace (Maybe.fromMaybe card (Game.halvesCardOf obj card)) (Object.face obj)
-          -- CR 110.2b: "the permanent's controller by default is the player
-          -- who put that spell onto the stack" -- CR 405.4's caster, which is
-          -- what Object.enteredUnder holds for a spell and what
-          -- defaultControllerOf reads off it. It is Object.owner for every
-          -- spell whose caster owns the card, which is why this argument was
-          -- Nothing until one did not (#83).
+          -- CR 110.2b: the permanent's DEFAULT controller is the player who put
+          -- that spell onto the stack, which is what Object.enteredUnder holds
+          -- for a spell. It is not always Object.owner:
+          -- data/scenarios/cast-restriction's Hostage Taker proves it, alice
+          -- casting bob's Goblin Piker.
           --
-          -- The DEFAULT and not Resolve.spellController's projected answer,
-          -- which is the same rule's other half: an effect that gave someone
-          -- control of the permanent SPELL leaves them controlling the
-          -- permanent, and CR 110.2b flags that as a different thing from the
-          -- default precisely because CR 800.4c tells them apart. Writing a
-          -- layer-2 answer into this field would put a control-changing
-          -- effect on the wrong side of that line (see Parun.Types.Object).
-          -- A stolen spell's thief controls the permanent through the layer-2
-          -- effect CarryOver.Carried re-keys onto it (below), not through
-          -- this field; data/scenarios/special-action/cr-702-62a-the-baloth-*.json observe it.
-          --
-          -- PROVED by data/scenarios/cast-restriction's Hostage Taker: alice
-          -- casts bob's Goblin Piker out of the Taker's exile and the permanent
-          -- answers to alice, so Object.owner here goes red.
+          -- Not Resolve.spellController's projected answer: writing a layer-2
+          -- answer into this field would put a control-changing effect on the
+          -- wrong side of CR 800.4c's line. A stolen spell's thief controls the
+          -- permanent through the layer-2 effect CarryOver.Carried re-keys onto
+          -- it (below);
+          -- data/scenarios/special-action/cr-702-62a-the-baloth-*.json observe
+          -- it.
           controller = Projection.defaultControllerOf obj
           -- CR 702.140c: is this still a mutating creature spell with a legal
           -- target? Read off `gs1` and not `obj`, since the CR 702.140b clear
           -- above may have taken the record back.
           mutating = maybe False Object.mutating (Game.lookupObject oid gs1)
-          -- CR 702.190b: the riders a spell cast for its sneak cost carries onto
-          -- the permanent it becomes -- tapped, and attacking whatever the
-          -- creature the cost returned was attacking. Nothing for every other
-          -- cast, which enters untapped and out of combat.
-          --
-          -- Read off Object.castUsing, the record CR 601.2b's announcement wrote
-          -- (Parun.Engine.Cast), which is rule 702.190b's own "whose sneak cost
-          -- was paid" -- a classification of the cost that was paid, never the
-          -- identity of the spell's effect.
+          -- CR 702.190b: the riders a spell cast for its sneak cost carries
+          -- onto the permanent it becomes: tapped, and attacking whatever the
+          -- creature the cost returned was attacking. Read off
+          -- Object.castUsing, a classification of the cost that was paid, never
+          -- the identity of the spell's effect.
           sneak = Keyword.castUsingEntry (Object.castUsing obj)
           -- Resolved against `gs1`, BEFORE the move: the slot the cost bound
           -- lives on the spell, and CR 400.7 deletes that object as it enters.
@@ -589,27 +484,18 @@ resolveCardBacked runSubgame oid rest printingId = do
             else
               if mutating
                 then -- CR 702.140c: "as a mutating creature spell resolves, if
-                -- its target is legal, it doesn't enter the battlefield. Rather,
-                -- it merges with the target creature and becomes one object
-                -- represented by more than one card or token". So this branch
-                -- takes NO zone change at all: `Event.merge` rewrites the
-                -- target's component list and forgets the spell, which is CR
-                -- 731.2b's "isn't considered to have just entered the
-                -- battlefield" written as the absence of an entry rather than as
-                -- a flag on one.
+                -- its target is legal, it doesn't enter the battlefield." So
+                -- this branch takes NO zone change: `Event.merge` rewrites the
+                -- target's component list and forgets the spell (CR 731.2b).
                 --
-                -- The side is asked HERE, as the spell resolves, which is where
-                -- rule 702.140c puts the choice -- not at CR 601.2c's
-                -- announcement, where the target itself is chosen. Never elided:
-                -- CR 731.2a makes the two answers differ in the merged
-                -- permanent's every characteristic.
+                -- The side is asked HERE, as the spell resolves (CR 702.140c),
+                -- and never elided: CR 731.2a makes the two answers differ in
+                -- the merged permanent's every characteristic.
                 --
-                -- A merge that REFUSES (Event.mergeable's own note: a spell rule
-                -- 731.2's "card or copy" cannot name) falls through to the
+                -- A merge that REFUSES (Event.mergeable) falls through to the
                 -- ordinary entry below, so the spell resolves as the creature
-                -- spell it also is rather than being lost. Asked BEFORE the side
-                -- is, so a player is never put a question whose answer the
-                -- refusal would then discard.
+                -- spell it also is. Asked BEFORE the side is, so a player is
+                -- never put a question whose answer the refusal would discard.
                   case mutatingTarget oid gs1 of
                     Just victim | Event.mergeable oid victim gs1 -> do
                       side <- Game.choose (Prompt.ChooseMutateSide (Decide.deciderFor controller gs1) controller oid victim)
@@ -623,53 +509,34 @@ resolveCardBacked runSubgame oid rest printingId = do
                 else
                   -- `entering` is carried on BOTH branches below: CR 712.10 is
                   -- about the resolving spell rather than about which kind of
-                  -- permanent it becomes, and an Aura back face would carry its
-                  -- face for the same reason a creature one does.
+                  -- permanent it becomes.
                   --
-                  -- CarryOver.Carried is on both for CR 400.7a and CR 400.7c,
-                  -- and these two branches are the only places in the engine
-                  -- that pass it: an effect that changed the permanent SPELL,
-                  -- and a prevention shield that watched it as a source of
-                  -- damage, keep applying to the permanent it becomes. The move
-                  -- itself performs the re-key, before the CR 614.1c entry loop
-                  -- reads the entering permanent's own rows (Event.carryOver,
-                  -- CR 614.12).
+                  -- CarryOver.Carried is on both for CR 400.7a and CR 400.7c:
+                  -- an effect that changed the permanent SPELL, and a
+                  -- prevention shield that watched it as a source of damage,
+                  -- keep applying to the permanent it becomes. The move itself
+                  -- performs the re-key, before the CR 614.1c entry loop reads
+                  -- the entering permanent's own rows (CR 614.12).
                   if not (Set.member Subtype.Aura (Projection.subtypesOf oid gs1))
                     then -- CR 708.4's last sentence: "the permanent the spell becomes
-                    -- will be a face-down permanent". A STATUS carried across a
-                    -- zone change, which CR 400.7 otherwise forgets -- so it is
-                    -- read off the resolving spell and handed to the move,
-                    -- exactly as `entering` is. A closed-half read: rule 110.5's
-                    -- status, never the card's identity.
+                    -- will be a face-down permanent". A STATUS CR 400.7
+                    -- otherwise forgets, so it is read off the resolving spell
+                    -- and handed to the move, as `entering` is.
                     --
-                    -- The Aura branch below carries FaceUp instead, and cannot
-                    -- need this: it is reached only for a spell the projection
-                    -- calls an Aura, and a face-down spell's face is
-                    -- Card.faceDownFace -- whose subtypes are the ones the
-                    -- listing names, and no listing in the pool names Aura.
-                    --
-                    -- `entersOrdinarily` is that move, named above because CR
-                    -- 702.140c's branch reaches it too when a merge refuses.
+                    -- The Aura branch below carries FaceUp: a face-down spell's
+                    -- subtypes are the ones the listing names, and no listing
+                    -- in the pool names Aura.
                       entersOrdinarily
                     else -- CR 303.4a made this spell target, so CR 608.2b applies
-                    -- to it. THE INVARIANT: is-it-an-Aura is a SUBTYPE read
-                    -- (CR 205.3h), the same closed-half classification as
+                    -- to it. THE INVARIANT: is-it-an-Aura is a SUBTYPE read (CR
+                    -- 205.3h), the same closed-half classification as
                     -- is-it-a-permanent above it.
                     --
                     -- Off the PROJECTION rather than off the printed type line,
                     -- because CR 702.103b's bestow makes a spell an Aura on the
-                    -- stack that prints no such subtype -- the same read
-                    -- Parun.Engine.Sba.cannotBeAttached and
-                    -- Parun.Engine.Attach.attachmentFor already take one zone
-                    -- over. Resolve.targetSlotsOf, which the fizzle test below
-                    -- goes through, reads the enchant ability off that same
-                    -- projection, so the branch and its target check cannot
-                    -- disagree about what an Aura is.
-                    --
-                    -- A spell that was bestowed and lost its target is not
-                    -- here: CR 702.103e unbestowed it above, so the projection
-                    -- no longer calls it an Aura and it took the branch
-                    -- above.
+                    -- stack that prints no such subtype. Resolve.targetSlotsOf
+                    -- reads the enchant ability off that same projection, so
+                    -- the branch and its target check cannot disagree.
                       if Resolve.targetsAllIllegal oid gs1
                         then Event.changeZone (Resolve.settleWith runSubgame) oid Zone.Graveyard
                         else
@@ -677,10 +544,10 @@ resolveCardBacked runSubgame oid rest printingId = do
                           -- seeded into the new incarnation rather than written
                           -- after the move (see Event.changeZoneAttaching).
                           --
-                          -- CR 303.4i / 608.3e: a target that can't be enchanted
-                          -- is still legal (CR 608.2b), so the spell resolves,
-                          -- but the Aura goes to the graveyard instead of
-                          -- entering, a bestowed one too.
+                          -- CR 303.4i / 608.3e: a target that can't be
+                          -- enchanted is still legal (CR 608.2b), so the spell
+                          -- resolves, but the Aura goes to the graveyard
+                          -- instead of entering, a bestowed one too.
                           -- docs/decisions/whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md.
                           let host = enchantedBy oid gs1
                               refused = maybe False (\h -> AttachRestriction.refuses oid h gs1) (host >>= Recipient.objectOf)
@@ -698,18 +565,14 @@ resolveCardBacked runSubgame oid rest printingId = do
                 }
           }
 
--- CR 400.7b: "effects from static abilities that grant an ability to a permanent
--- spell that functions on the battlefield continue to apply to the permanent
--- that spell becomes". Each such grant another object's static ability is making
--- to the resolving spell (Event.staticGrantsTo) is STORED against it, for
--- Event.carryOver to re-key across the move -- the road a permission's rider
--- already takes (Event.permissionRiders). A grant Event.castForGrant stored as
--- the spell was cast is not stored again.
+-- CR 400.7b: each ability-granting effect another object's static ability is
+-- making to the resolving spell (Event.staticGrantsTo) is STORED against it,
+-- for Event.carryOver to re-key across the move. A grant Event.castForGrant
+-- stored as the spell was cast is not stored again.
 --
--- Only a grant `functionsOnBattlefield` passes is stored, which is the rule's
--- "that functions on the battlefield": a prowl or a split second a spell was
--- given stays behind. Parun.PlanechaseSpec's "CR 400.7b" group proves both
--- halves.
+-- Only a grant `functionsOnBattlefield` passes is stored: a prowl or a split
+-- second a spell was given stays behind. Parun.PlanechaseSpec's "CR 400.7b"
+-- group proves both halves.
 carryGrants :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 carryGrants oid gs =
   let subtypes = Projection.subtypesOf oid gs
@@ -719,21 +582,20 @@ carryGrants oid gs =
    in if Foldable.null rows then gs else gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = stored <> rows}}
 
 -- CR 400.7d / 702.174a: the gift payments and promises a permanent carried from
--- the spell it was, kept for the instances it has as it enters: its own, and the
--- grants carried onto it (carryGrants). Each payment stays keyed by its instance,
--- so the card's own payoff reads only its own gift's (CR 607.2i,
--- KeywordDesignator.Printed). Only promised instances keep an entry, and the
--- promise of the ith becomes Own i, the ordinal Keyword.gift's ith enters
--- trigger reads beside the ith entry of Object.paidCosts.
+-- the spell it was, kept for the instances it has as it enters: its own, and
+-- the grants carried onto it (carryGrants). Each payment stays keyed by its
+-- instance, so the card's own payoff reads only its own gift's (CR 607.2i).
+-- Only promised instances keep an entry, and the promise of the ith becomes Own
+-- i, the ordinal Keyword.gift's ith enters trigger reads beside the ith entry
+-- of Object.paidCosts.
 --
 -- A lost instance's payment is dropped with its promise: no ability the
 -- permanent has is linked to it (CR 607.2i, 607.5), and an own instance a copy
--- effect overwrote is already gone (Event.unlinkLostPayments). So a
--- Scrapshooter entering as Essence of the Wild gives the Host's gift to the
--- opponent promised it, which the scenarios
+-- effect overwrote is already gone (Event.unlinkLostPayments). The scenarios
 -- cr-607-5-scrapshooter-entering-as-essence-of-the-wild-gives-the-host-s-gift-to-bob-and-not-its
--- and cr-607-5-a-clone-of-scrapshooter-whose-paid-host-gift-was-lost-gives-no-gift
--- prove.
+-- and
+-- cr-607-5-a-clone-of-scrapshooter-whose-paid-host-gift-was-lost-gives-no-gift
+-- prove it.
 settlePromises :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 settlePromises oid gs = case Game.lookupObject oid gs of
   Nothing -> gs
@@ -786,14 +648,11 @@ settleEvoke oid gs =
         else gs
 
 -- CR 400.7b's "an ability ... that functions on the battlefield", asked of one
--- part of a grant. A keyword by Keyword.functionsOnBattlefield; a whole quoted
--- ability by the CR 113.6 zone each of its kinds already answers -- a triggered
--- ability's trigger conditions and effect (Trigger.zonesFunctionedIn), an
--- activated ability's cost and effect (AbilityZone.functionsIn), a static
--- ability's or replacement's stated zones -- with the default battlefield for a
--- rules or player ability, and the stack for the three CR 113.6d puts there.
--- Anything that is not an ability (a colour, a power) stops at the move: CR
--- 400.7a carries only what spells and activated or triggered abilities did.
+-- part of a grant. A keyword answers by Keyword.functionsOnBattlefield; a whole
+-- quoted ability by the CR 113.6 zone each of its kinds already answers, with
+-- the default battlefield for a rules or player ability, and the stack for the
+-- three CR 113.6d puts there. Anything that is not an ability (a colour, a
+-- power) stops at the move (CR 400.7a).
 functionsOnBattlefield :: Set.Set Subtype.Subtype -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 functionsOnBattlefield subtypes modification = case modification of
   Modification.GainKeyword keyword -> Keyword.functionsOnBattlefield keyword
@@ -814,33 +673,30 @@ functionsOnBattlefield subtypes modification = case modification of
 -- 702.109a's, CR 702.152a's and CR 702.185a's delayed ability, and CR 702.62a's
 -- haste.
 --
--- CR 702.109a's, CR 702.152a's and CR 702.185a's second static ability: a spell
--- cast for its dash, blitz or warp cost creates, as it resolves (CR 603.7a), a
--- delayed triggered ability naming "the permanent this spell becomes" -- the
--- arrival, bound under Keyword.becameSlot, so a later zone change leaves it
--- naming nothing (CR 603.7c). Not a trigger of the permanent's: nothing goes on
--- the stack as it enters.
+-- A spell cast for its dash, blitz or warp cost creates, as it resolves (CR
+-- 603.7a), a delayed triggered ability naming the arrival, bound under
+-- Keyword.becameSlot, so a later zone change leaves it naming nothing (CR
+-- 603.7c). Not a trigger of the permanent's: nothing goes on the stack as it
+-- enters.
 --
 -- CR 603.7d: the spell is the source and its controller as it resolved the
 -- controller. A copy of the spell carries the record too (CR 707.10,
 -- Keyword.copiedCastUsing), and so arms its own; Parun.CastSpec's "Dash" group
--- proves both. An arrival a replacement put anywhere but the battlefield is no
--- permanent and arms nothing, and the Aura branch arms like the other: both are
--- rule 702.109a written out and unobserved, no dash, blitz or warp card in
--- data/cards/ being an Aura or entering elsewhere.
+-- proves both. An arrival a replacement put anywhere but the battlefield arms
+-- nothing.
 --
 -- ONLY WHILE THE SPELL STILL HAS THE KEYWORD IT WAS CAST FOR, read off its
--- projection on the pre-move board: CR 608.3g creates the delayed ability from
--- a static ability the RESOLVING object has. So a copy of a spell whose blitz an
--- effect granted the original (CR 707.2) arms nothing, and neither does a spell
--- whose granter has left (CR 611.3a-b): CR 611.3d keeps only an ability that
--- "functions only on the battlefield", which is blitz's haste and draw and not
--- its sacrifice (CR 702.152a), so the row it stores is read past
+-- projection on the pre-move board (CR 608.3g): a copy of a spell whose blitz
+-- an effect granted the original (CR 707.2) arms nothing, and neither does a
+-- spell whose granter has left. The row CR 611.3d stores keeps blitz's haste
+-- and draw and not its sacrifice, so it is read past
 -- (Event.withoutCastForGrant). Of two equal instances, only the one paid for
 -- (Object.castInstance, CR 702.152b) counts. The scenarios
 -- cr-707-10-a-double-major-copy-of-a-caldaia-blitzed-giant-gets-neither-haste-nor-sacrifice
--- and cr-611-3d-a-hill-giant-blitzed-under-henzie-has-haste-and-draws-after-henzie-dies
--- prove them, and cr-702-152b-a-hill-giant-blitzed-for-henzie-s-instance-stays-once-henzie-dies
+-- and
+-- cr-611-3d-a-hill-giant-blitzed-under-henzie-has-haste-and-draws-after-henzie-dies
+-- prove them, and
+-- cr-702-152b-a-hill-giant-blitzed-for-henzie-s-instance-stays-once-henzie-dies
 -- the instance.
 armBecame :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 armBecame oid obj gs1 arrivals = do
@@ -860,25 +716,20 @@ armBecame oid obj gs1 arrivals = do
         | otherwise = entry
   Foldable.for_ permanents (\permanent -> State.modify' (\g -> g {GameState.stored = (GameState.stored g) {StoredEffects.delayedTriggers = fmap (follow permanent) (StoredEffects.delayedTriggers (GameState.stored g))}}))
   Foldable.for_ ability (\delayed -> State.modify' (\g -> Foldable.foldl' (flip (arm delayed)) g permanents))
-  -- CR 702.62a's last sentence, off the same record and at the same moment the
-  -- delayed abilities above are armed: a spell cast for the cost suspend's third
-  -- ability offered gains haste, which the permanent it becomes is what carries.
+  -- CR 702.62a's last sentence: a spell cast through suspend gains haste, which
+  -- the permanent it becomes is what carries.
   --
   -- "IF YOU CAST A CREATURE SPELL THIS WAY" is asked of the SPELL, off the
-  -- projection rather than the printed card and on the pre-move board where it
-  -- still exists -- the reading the Aura branch above takes of its own subtype
-  -- question. So a spell whose type line an effect changed answers for what it
-  -- was, not for whatever the permanent turns out to be.
+  -- projection on the pre-move board, not of whatever the permanent turns out
+  -- to be.
   --
   -- "YOU" IS THE CASTER (CR 405.4, defaultControllerOf), not the controller the
   -- spell resolved under, and "until you lose control of the spell" ended for
-  -- good (CR 611.2b) if any layer-2 effect ever gave the spell to someone else:
-  -- a spell's control changes only by a resolved effect over a fixed id set
-  -- (installControl, CR 611.2c), and one taken back is still in the list. A
-  -- caster who kept the spell but not the permanent is grantHaste's never-started
-  -- duration. data/scenarios/special-action/cr-702-62a-the-baloth-*.json prove the scan; the
-  -- caster argument is a REGRESSION FENCE behind it, since a board where it
-  -- differs from the resolving controller fails the scan too.
+  -- good (CR 611.2b) if any layer-2 effect ever gave the spell to someone else,
+  -- one taken back still being in the list. A caster who kept the spell but not
+  -- the permanent is grantHaste's never-started duration.
+  -- data/scenarios/special-action/cr-702-62a-the-baloth-*.json prove the scan;
+  -- the caster argument is a REGRESSION FENCE behind it.
   let caster = Projection.defaultControllerOf obj
       gaveAway eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
         (Modification.SetController pid, Affected.TheseObjects oids) -> pid /= caster && Set.member oid oids
@@ -889,17 +740,12 @@ armBecame oid obj gs1 arrivals = do
     Foldable.for_ permanents (grantHaste duration caster)
 
 -- CR 611.2: one stored continuous effect granting haste, for a duration that
--- ends when its own source stops being controlled by `controller`.
+-- ends when its own source stops being controlled by `controller`. Stored, so
+-- it lands in layer 6 with a timestamp for an ability-remover to be ordered
+-- against (CR 613.1f).
 --
--- A STORED effect and not a stamp, Parun.Engine.Event's riot arm's reasons: it
--- lands in CR 613.1f's layer 6 with a timestamp for an ability-remover to be
--- ordered against, and CR 611.2c fixes the affected set to the one permanent
--- here rather than re-deriving it.
---
--- The SOURCE is the permanent itself, riot's reading of CR 113.7 one keyword
--- over: it is the object the grant is about, and the duration's clause counts it
--- through Filter.IsSource. No bindings: this is a resolution's aftermath rather
--- than a clause of one, so the duration can name no slot.
+-- The SOURCE is the permanent itself, which the duration's clause counts
+-- through Filter.IsSource. No bindings: the duration can name no slot.
 grantHaste :: Duration.Duration -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 grantHaste duration controller permanent =
   State.modify' $ \g ->

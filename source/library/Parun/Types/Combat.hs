@@ -17,27 +17,20 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- reset it as a unit.
 data Combat = MkCombat
   { attackers :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget,
-    -- | A Set per attacker, and never a single blocker: multi-blocking is legal
-    -- from day one, and fixed arity is the recurring root cause (design doc
-    -- §2.11).
-    --
-    -- UNORDERED, deliberately. Damage assignment order was REMOVED from the
-    -- game -- the rules glossary lists it as Obsolete, and CR 510.1c divides
-    -- damage among blockers as its controller chooses, with no ordering.
-    -- Storing an order would model a rule that does not exist. Lethal-in-order
-    -- survives only inside trample (CR 702.19b), where it belongs to that
-    -- keyword.
+    -- | A Set per attacker: multi-blocking is legal (design doc §2.11).
+    -- UNORDERED, deliberately: damage assignment order was REMOVED from the
+    -- game (CR 510.1c), and lethal-in-order survives only inside trample (CR
+    -- 702.19b).
     blockers :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId),
-    -- | CR 510.4: which attackers and blockers had first strike or double strike
-    -- as the FIRST combat damage step began. Nothing while that step has not
-    -- happened; Just once it has, so the second combat damage step knows who is
-    -- excluded and the step router knows a second step already ran. Reset at
-    -- CR 511 (end of combat).
+    -- | CR 510.4: which attackers and blockers had first strike or double
+    -- strike as the FIRST combat damage step began. Nothing while that step
+    -- has not happened; Just once it has, so the second combat damage step
+    -- knows who is excluded and the step router knows a second step already
+    -- ran. Reset at CR 511 (end of combat).
     --
-    -- Stored, not re-derived: layer 6 means "had it then" and "has it now" come
-    -- apart, and the CR 510.3 window between the two steps can change a keyword.
-    -- Damage.dealCombatDamage reads this snapshot for the exclusion and reads
-    -- DOUBLE strike live, which is what CR 510.4 says verbatim.
+    -- Stored, not re-derived: the CR 510.3 window between the two steps can
+    -- change a keyword. Damage.dealCombatDamage reads this snapshot for the
+    -- exclusion and DOUBLE strike live.
     struckFirst :: Maybe (Set.Set ObjectId.ObjectId),
     -- | CR 506.4: who controlled each combatant AS IT JOINED combat -- the
     -- comparand for "if its controller changes". Keyed by the creature,
@@ -77,22 +70,17 @@ data Combat = MkCombat
     -- Keyed by the ATTACKER, and written, pruned and read as attackedUnder is;
     -- noteAttackingNothing also writes the late planeswalker entry.
     attackedControlledBy :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
-    -- | CR 506.4 for a battle attacked AS A PLANESWALKER: who protected it
-    -- when it was first seen attacked as a battle -- the comparand for "if its
-    -- ... protector changes".
+    -- | CR 506.4 for a battle attacked AS A PLANESWALKER: who protected it when
+    -- it was first seen attacked as a battle, the comparand for "if its ...
+    -- protector changes". Keyed by the ATTACKER for attackedControlledBy's
+    -- reason.
     --
-    -- SEPARATE from attackedUnder for attackedControlledBy's reason, mirrored:
-    -- a battle announcement's seat already IS the protector (CR 310.9d), while
-    -- a planeswalker announcement's is the controller (CR 508.5), which a
-    -- protector change leaves where it was (CR 310.9f). Holds an entry only for
-    -- a planeswalker announcement whose permanent is a battle with a protector,
-    -- from the first CR 117.5 moment it is one
+    -- SEPARATE from attackedUnder: a battle announcement's seat already IS the
+    -- protector (CR 310.9d), while a planeswalker announcement's is the
+    -- controller (CR 508.5). Holds an entry only for a planeswalker
+    -- announcement whose permanent is a battle with a protector, from the first
+    -- CR 117.5 moment it is one
     -- (docs/synthetic-readings/whether-an-attacked-battles-first-protector-is-a-changed-one.md).
-    --
-    -- Keyed by the ATTACKER for attackedControlledBy's reason. Written and
-    -- read by Parun.Engine.Combat.noteAttackingNothing, pruned by
-    -- Parun.Engine.Game.removeFromCombat, and read live by
-    -- Parun.Engine.Projection.View.attackedProtectorHeld.
     attackedProtectedBy :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
     -- | CR 508.8: WHAT has been attacked this combat phase -- the CR 508.1b
     -- target of each creature declared as an attacker or put onto the
@@ -120,29 +108,18 @@ data Combat = MkCombat
     -- one STEP wants the field below.
     declaredAttacked :: Set.Set AttackTarget.AttackTarget,
     -- | CR 508.1b / 805.10a: `declaredAttacked` split by the attacking player
-    -- whose creatures were declared at each target -- "you attacked", which
-    -- Parun.Engine.Quantity's OpponentsAttacked arm (AttackWindow.ThisCombat) and a slotted
-    -- Filter.DeclaredAttackedThisCombat ask. Under the shared team
-    -- turns option each player on the active team is an attacking player, so the
-    -- whole record cannot answer for one of them (CR 805.10c).
-    --
-    -- Written beside `declaredAttacked`, with its lifetime; the union of its
-    -- values is that field.
+    -- whose creatures were declared at each target, for "you attacked": under
+    -- the shared team turns option the whole record cannot answer for one
+    -- player (CR 805.10c). Written beside `declaredAttacked`, with its
+    -- lifetime; the union of its values is that field.
     declaredAttackedBy :: Map.Map PlayerId.PlayerId (Set.Set AttackTarget.AttackTarget),
-    -- | CR 508.6: the targets a creature was declared attacking THIS STEP --
-    -- "you've been attacked this step" (Rally the Troops on the casting side,
-    -- Kongming's Contraptions on the activation side), read by
-    -- Parun.Engine.Turn.attackedThisStep.
+    -- | CR 508.6: the targets a creature was declared attacking THIS STEP
+    -- (Rally the Troops). `declaredAttacked` with a shorter lifetime.
     --
-    -- Written by declareAttackers in the same update as `declaredAttacked`, so
-    -- CR 508.4's exclusion of a creature put onto the battlefield attacking
-    -- carries over verbatim; what differs is only the lifetime.
-    --
-    -- CLEARED AS EVERY STEP ENDS, in Parun.Engine.Engine.endStep, and
-    -- not by clearCombat: CR 500.1's step is the span the clause names, and CR
-    -- 511.3's is a phase. Every step and not just combat's, because CR 500.11
-    -- lets any step be skipped, and a reset sitting on one step's path outlives
-    -- the turn in which that step never happens.
+    -- CLEARED AS EVERY STEP ENDS, in Parun.Engine.Engine.endStep, and not by
+    -- clearCombat. Every step and not just combat's, because CR 500.11 lets any
+    -- step be skipped, and a reset sitting on one step's path would then never
+    -- run.
     declaredAttackedThisStep :: Set.Set AttackTarget.AttackTarget,
     -- | CR 508.1a: the creatures DECLARED as attackers this combat phase
     -- (Hollow Warrior), keyed by the CREATURE. Monotone, unlike `attackers`: CR
@@ -170,13 +147,11 @@ data Combat = MkCombat
     declaredBlockers :: Set.Set ObjectId.ObjectId,
     -- | CR 506.7: the creatures able to attack that some effect required to
     -- attack (CR 508.1d) as this combat's attackers were declared, whether or
-    -- not they then attacked.
-    -- Per creature, so a requirement on a player (Trove of Temptation, a
-    -- RequirementArity.AnySubject group) adds nothing, per Firkraag, Cunning
-    -- Instigator's ruling. Written by Parun.Engine.Combat.attemptAttackDeclaration
-    -- beside `declaredAttackers`, so a goad applied later and a creature put
-    -- onto the battlefield attacking (CR 508.4c) never enter it. Read through
-    -- Filter.HadToAttackThisCombat.
+    -- not they then attacked. Per creature, so a requirement on a player
+    -- (Trove of Temptation, a RequirementArity.AnySubject group) adds
+    -- nothing, per Firkraag, Cunning Instigator's ruling. A goad applied
+    -- later and a creature put onto the battlefield attacking (CR 508.4c)
+    -- never enter it.
     hadToAttack :: Set.Set ObjectId.ObjectId,
     -- | CR 506.8b: has this combat phase's declare blockers step declared
     -- blockers? Written at the TOP of Parun.Engine.Combat.declareBlockers, ahead
@@ -202,13 +177,10 @@ data Combat = MkCombat
     -- within one.
     attackingNothing :: Set.Set ObjectId.ObjectId,
     -- | CR 509.1g: the blocking creatures no longer blocking any attacker still
-    -- in combat, because every attacker they blocked was removed from combat --
-    -- still blocking creatures, since only their own removal ends that. Keyed by
-    -- the BLOCKER, for `blockers` is keyed by the attacker whose removal drops
-    -- the key. Written and pruned by Parun.Engine.Game.removeFromCombat, pruned
-    -- by Parun.Engine.Game.ceaseCombat, read by
-    -- Parun.Engine.Game.isBlocking and Parun.Engine.Combat.combatants. Nothing
-    -- here deals combat damage (CR 510.1d).
+    -- in combat, because every attacker they blocked was removed from combat;
+    -- still blocking creatures, and dealing no combat damage (CR 510.1d).
+    -- Keyed by the BLOCKER, for `blockers` is keyed by the attacker whose
+    -- removal drops the key.
     blockingNothing :: Set.Set ObjectId.ObjectId,
     -- | CR 508.5's second sentence: for each creature removed from combat this
     -- combat, the defending player it was attacking before it was removed.

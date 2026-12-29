@@ -5,34 +5,21 @@ module Parun.Types.Onset where
 import qualified Parun.Types.PhaseAnchor as PhaseAnchor
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | CR 603.7: when a delayed triggered ability BECOMES ARMED, as the card says it
--- -- the half of a printed clause like "at the beginning of the declare
--- attackers step on your next turn" that a TriggerCondition cannot carry, since
--- that condition says WHICH event and this says which occurrence of it counts.
+-- | CR 603.7: when a delayed triggered ability BECOMES ARMED, as the card says
+-- it: the condition says WHICH event, and this which occurrence of it counts.
+-- Parun.Engine.Event.Delayed.armOnset turns it into the stored
+-- Parun.Types.TurnWindow (DelayedTrigger.window).
 --
--- Duration's mirror image, and printed data for the same reason: a card can say
--- "on your next turn", but it cannot name the turn that turns out to be, so
--- Parun.Engine.Event.Delayed.armOnset turns this into the stored Parun.Types.TurnWindow
--- (DelayedTrigger.window) that the game fills in as the turns arrive.
+-- Immediately is the default, CR 603.7a's floor.
 --
--- Immediately is the default and by far the common case: Tidal Wave and Full
--- Throttle both watch for their event from the moment they are created, which is
--- CR 603.7a's floor and the only gate those two need.
---
--- FromNextTurnOf is Meandering Towershell's "on your next turn". The gate is
--- NOT vacuous and not expressible by the trigger condition alone:
--- TriggerCondition.StepBegins carries a TurnScope, and @Relative You@ admits
--- the very turn the ability was armed on -- so an extra combat phase in that
--- same turn (Relentless Assault) would fire it early. "Next" is a fact about
--- WHEN THE ABILITY WAS CREATED, which nothing the ability watches for says.
+-- FromNextTurnOf is Meandering Towershell's "on your next turn". Not
+-- expressible by the trigger condition alone: a TurnScope of @Relative You@
+-- admits the very turn the ability was armed on, so an extra combat phase in
+-- that turn (Relentless Assault) would fire it early.
 --
 -- On the OPCODE (Effect.ArmDelayedTrigger) rather than on the ability's
--- condition, for the reason the Duration beside it is there: the temporal
--- envelope a delayed ability is armed inside is what the ARMING says, while the
--- ability's own condition says which event it watches for. A TurnScope arm
--- meaning "next" would also be representable -- and meaningless -- on an
--- ordinary printed triggered ability, which has no creation moment to be next
--- to.
+-- condition: an ordinary printed triggered ability has no creation moment to be
+-- "next" to.
 data Onset
   = Immediately
   | -- | "On your next turn" (Meandering Towershell) is @Relative

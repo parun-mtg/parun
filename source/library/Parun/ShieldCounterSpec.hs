@@ -42,17 +42,13 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 122.1c: the replacement and the prevention effect one or more shield counters
--- create. Gameplay-level throughout: Swooping Protector is cast and enters with its
--- counter accumulated into the entry's own CR 616.1 pool, and every spell aimed at
--- it afterwards is a real card cast and resolved.
---
--- The two effects are proven SEPARATELY, and that separation is the point rather
--- than tidiness: a board where a shielded creature merely survives cannot tell "the
--- destruction was replaced" from "the damage was prevented". So the destruction
--- cases destroy without dealing damage (Doom Blade) and the damage cases deal damage
--- without destroying -- Lightning Bolt's 3 kills a 2/1 only through CR 704.5g, which
--- is a rule's destruction and reaches the shield through neither sentence.
+-- CR 122.1c: the replacement and the prevention effect one or more shield
+-- counters create, proven SEPARATELY: a shielded creature merely surviving
+-- cannot tell "the destruction was replaced" from "the damage was prevented".
+-- So the destruction cases destroy without dealing damage (Doom Blade) and the
+-- damage cases deal damage without an effect's destruction -- Lightning Bolt's
+-- 3 kills a 2/1 only through CR 704.5g, which reaches the shield through
+-- neither sentence.
 shieldCounterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ do
   let protectorName = CardName.MkCardName (Text.pack "Swooping Protector")
@@ -111,13 +107,11 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         Spec.assertEqWith s "bob's praetor halves alice's placement, rounded down" (shields half halved) 0
       _ -> Spec.assertFailure s "the bird did not reach the battlefield"
   -- CR 122.1c's "as the result of an EFFECT", as a pair of boards differing in
-  -- nothing but the destruction's cause. Through the two doors rather than through
-  -- gameplay because that is the only way to hold everything else equal: reaching CR
-  -- 704.5g against a SHIELDED permanent needs marked damage equal to its toughness,
-  -- and the prevention half stops damage being marked for as long as a counter is
-  -- there, so the gameplay route has to break the prevention half first.
+  -- nothing but the destruction's cause. Not through gameplay, because
+  -- reaching CR 704.5g against a SHIELDED permanent has to break the
+  -- prevention half first:
   -- data/scenarios/shield-counter/cr-122-1c-a-rule-s-destruction-is-not-replaced-though-a-counter-is-still.json
-  -- is that route, proving the same gate a second time at gameplay level.
+  -- is that route.
   Spec.it s "CR 122.1c the counter does not save the bird from a rule's destruction" $ do
     (bird, entered) <- board [] Nothing
     case bird of
@@ -171,15 +165,10 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
     Spec.assertEqWith s "one counter: it is spent" (shields giant (after 1)) 0
     Spec.assertEqWith s "two counters: one is left" (shields giant (after 2)) 1
     Spec.assertEqWith s "nothing was asked" (asked 1 <> asked 2) []
-  -- CR 615.12's MIDDLE clause -- "those effects won't prevent any damage, but any
-  -- additional effects they have will take place" -- over CR 122.1c's "prevent
-  -- that damage and remove a shield counter from it". The removal is
-  -- amount-INDEPENDENT, which is what tells this reading from "an inert prevention
-  -- does nothing at all": the Bolt lands in full AND the counter comes off.
-  --
-  -- THE CONTROL is the same board minus Spider-Punk, one difference and nothing
-  -- else, so no assertion here can pass on a board whose shield was inapplicable:
-  -- the control's shield prevents the whole 3.
+  -- CR 615.12's MIDDLE clause over CR 122.1c: the Bolt lands in full AND the
+  -- counter comes off, which tells this reading from "an inert prevention does
+  -- nothing at all". THE CONTROL is the same board minus Spider-Punk, whose
+  -- shield prevents the whole 3.
   Spec.it s "CR 615.12 an unpreventable Bolt is prevented not at all and takes the counter anyway" $ do
     bolt <- S.printingOf s registry "Lightning Bolt"
     (guard_, punked) <- guardBoard True 1
@@ -202,15 +191,10 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
         destroyed = S.runPure S.identityAnswer once (Event.destroy Settle.none Regenerability.Regenerable [guard_])
     Spec.assertBool s (Set.member guard_ (GameState.battlefield once)) "setup: the 1/4 survived the Bolt"
     Spec.assertBool s (not (Set.member guard_ (GameState.battlefield destroyed))) "and an effect's destruction then goes unreplaced"
-  -- CR 615.12a: "a prevention effect is applied to any particular unpreventable
-  -- damage event just once". The inert application does not re-invoke itself, so
-  -- one of the two counters comes off and not both -- the same "only one shield
-  -- counter is removed" the preventing path obeys, which is what makes the CR
-  -- 616.1 applied-set load-bearing here: the event survives the application, so
-  -- the loop goes round again and re-collects this very row.
-  --
-  -- One difference from the pair of cases above -- the number of counters -- and
-  -- the same seats, spell, lands and body.
+  -- CR 615.12a: the inert application does not re-invoke itself, so one of the
+  -- two counters comes off and not both. The CR 616.1 applied-set is
+  -- load-bearing here: the event survives the application, so the loop goes
+  -- round again and re-collects this very row.
   Spec.it s "CR 615.12a the unpreventable Bolt's one application takes one counter, not both" $ do
     bolt <- S.printingOf s registry "Lightning Bolt"
     (guard_, punked) <- guardBoard True 2
@@ -224,23 +208,18 @@ shieldCounterSpec s registry = Spec.describe s "Shield counters (CR 122.1c)" $ d
 -- Hurr Jackal {R} Creature -- Jackal 1/1, whole text: "{T}: Target creature
 -- can't be regenerated this turn." (oracle checked on Scryfall)
 --
--- CR 701.19c's LASTING prohibition, a different carrier from Terror's: Terror
--- sets the Regenerability of the destruction it performs, where the Jackal knows
--- nothing about the destruction that eventually comes and so has to be read at
--- Event.resolveDestruction instead.
+-- CR 701.19c's LASTING prohibition, which knows nothing about the destruction
+-- that eventually comes, so it has to be read at Event.resolveDestruction. The
+-- destruction below is the CR 704.5g state-based action, deliberately: an
+-- Effect.Destroy carries its own Regenerability.
 --
--- The destruction below is the CR 704.5g state-based action, deliberately. A
--- destruction any Effect.Destroy performed would carry its own Regenerability
--- and would kill the creature on today's tree too, proving nothing.
+-- THE BOARD. alice's Jackal, and bob's TWO creatures -- a 2/1 Goblin Piker and
+-- a 3/3 War Mammoth, each with a regeneration shield. Only the Piker is
+-- targeted, which separates "prohibits the creature named" from "prohibits
+-- every creature".
 --
--- THE BOARD. alice's Jackal, and bob's TWO creatures -- a 2/1 Goblin Piker and a
--- 3/3 War Mammoth, each with a regeneration shield. bob owns both, so "it
--- reached a graveyard" is CR 400.3's owner's graveyard and cannot be confused
--- with a control-side move. TWO victims is what separates "prohibits the
--- creature named" from "prohibits every creature": only the Piker is targeted.
---
--- Returned twice: once with the Jackal's ability never activated, and once with
--- it resolved on the Piker. The pair differs in exactly that resolution.
+-- Returned twice: once with the Jackal's ability never activated, and once
+-- with it resolved on the Piker.
 jackalBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 jackalBoard jackal piker mammoth =
   let base = Setup.emptyGame S.bothPlayers

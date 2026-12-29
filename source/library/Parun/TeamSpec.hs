@@ -174,14 +174,13 @@ sharedTurnsSpec s registry = Spec.describe s "SharedTeamTurns" $ do
     Spec.assertEqWith s "carol's team, then alice's, then carol's" (takers 3 (stockedWith island sharedTurns)) [S.carol, S.alice, S.carol]
     Spec.assertEqWith s "without the option every seat takes one" (takers 3 (stockedWith island id)) [S.bob, S.carol, S.dave]
   -- CR 805.7 / 805.2: the active team's triggers are one set, ordered by its
-  -- primary player, interleaved; the nonactive team's go on after. Dave and alice
-  -- are a team whose seats wrap the turn order [alice, bob, carol, dave], so dave
-  -- is its rightmost seat and primary while alice is the active player, and a
-  -- plain turn-order rotation from alice would put bob between them.
+  -- primary player, interleaved; the nonactive team's go on after. Dave and
+  -- alice are a team whose seats wrap the turn order [alice, bob, carol, dave],
+  -- so dave is primary while alice is the active player, and a plain turn-order
+  -- rotation from alice would put bob between them.
   --
-  -- Soul Warden, {W} Creature: "Whenever another creature enters, you gain 1
-  -- life." Two are alice's and one each is dave's and bob's; a Goblin Piker
-  -- entering triggers all four.
+  -- Two Soul Wardens are alice's and one each is dave's and bob's; a Goblin
+  -- Piker entering triggers all four.
   Spec.it s "CR 805.7 the primary player orders the whole team's triggers" $ do
     warden <- S.printingOf s registry "Soul Warden"
     piker <- S.printingOf s registry "Goblin Piker"

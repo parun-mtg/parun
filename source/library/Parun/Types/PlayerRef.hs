@@ -17,44 +17,24 @@ import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
 
--- | CR 400.1: whose zone a scope folds over, per-player zones being a player's
--- own. And whose MANA POOL, since CR 106.4 attaches a pool to a player exactly as
--- CR 400.1 attaches a library, so Parun.Types.ManaCount uses this type too and
--- Parun.Engine.Count.playersFor resolves both.
+-- | CR 400.1: whose zone a scope folds over, or whose MANA POOL a ManaCount
+-- reads (CR 106.4).
 --
--- Deliberately NOT Parun.Types.PlayerScope, which looks like the same type.
--- PlayerScope is resolved against a perspective and nothing else; this can also
--- name a binding slot, which PlayerEffect's evaluator has no way to resolve. A
--- target pool needs BOTH readings and neither type whole, which is what
--- Parun.Types.ZoneScope is: this type's Relative arm cannot say
--- "each opponent" (CR 102.3) as one value, and PlayerScope has no slot.
+-- Not Parun.Types.PlayerScope, which is resolved against a perspective alone:
+-- this can also name a binding slot, but its Relative arm cannot say "each
+-- opponent" (CR 102.3) as one value. Parun.Types.ZoneScope has both.
 data PlayerRef
-  = -- | Every player minus the players a slot names -- Shahrazad's "each player who
-    -- doesn't win the subgame", where the slot holds the subgame's winner, or
-    -- CR 104.2c's winning team.
+  = -- | Every player minus the players a slot names -- Shahrazad's "each player
+    -- who doesn't win the subgame", or CR 104.2c's winning team. The
+    -- perspective stays in the set unless the slot names it.
     --
-    -- NOT Relative Opponent: the excluded seat is the one a slot names, which
-    -- need not be the perspective, and the set keeps the perspective in it when
-    -- the slot names somebody else. NOT InSlot's complement either -- that arm
-    -- names ONE player, and this is the rest of the table.
-    --
-    -- A SLOT NAMING NOBODY EXCLUDES NOBODY, so the set is every player. That is
-    -- the reading the producer needs rather than a fallback: a drawn subgame has
-    -- no winner, and "each player who doesn't win" is then the whole table. It is
-    -- also why this is a slot-EXCLUSION rather than a slot-read -- an unfilled
-    -- slot makes InSlot's readers no-op, and here it must widen instead.
+    -- A SLOT NAMING NOBODY EXCLUDES NOBODY: a drawn subgame has no winner, and
+    -- "each player who doesn't win" is then the whole table. An unfilled slot
+    -- makes InSlot's readers no-op; here it must widen instead.
     EachPlayerExcept SlotName.SlotName
-  | -- | EachPlayerExcept narrowed to CR 102.2 / 102.3's opponents -- CR 702.116a's "each
-    -- opponent other than defending player", where the slot holds the player the
-    -- myriad creature attacked.
-    --
-    -- A THIRD arm rather than a flag on the one above, for that arm's own reason:
-    -- the two are different printed phrases, and the seat they differ over is the
-    -- perspective's own, which myriad must drop (the attacking player is nobody's
-    -- opponent) and Shahrazad must keep.
-    --
-    -- A SLOT NAMING NOBODY EXCLUDES NOBODY here too, so the set is every
-    -- opponent.
+  | -- | EachPlayerExcept narrowed to CR 102.2 / 102.3's opponents, so the
+    -- perspective is dropped -- CR 702.116a's "each opponent other than
+    -- defending player". A SLOT NAMING NOBODY EXCLUDES NOBODY here too.
     EachOpponentExcept SlotName.SlotName
   | -- | CR 102.3: every player standing in this relation to the one player a slot
     -- names -- Standstill's "each of that player's opponents".
@@ -79,17 +59,12 @@ data PlayerRef
     -- Non-player recipients are dropped rather than refused.
     EachInSlot SlotName.SlotName
   | -- | InSlot's BAKED half, and runtime-only: one particular player, named
-    -- outright. Parun.Engine.Condition.bakeBound substitutes it for an InSlot as a
-    -- CR 611.2b duration begins, so a "for as long as" condition naming the
-    -- player a trigger's event bound (Garland, Royal Kidnapper's "for as long as
-    -- they're the monarch") still answers once the resolution that stored it is
-    -- over and its bindings are unreachable. Filter.HeldByPlayer is the same
-    -- move one type over, and Modification.SetController's baked controller is the
-    -- older precedent.
+    -- outright. Parun.Engine.Condition.bakeBound substitutes it for an InSlot
+    -- as a CR 611.2b duration begins, so the condition still answers once the
+    -- resolution's bindings are gone (Garland, Royal Kidnapper).
     --
-    -- NO CARD MAY WRITE IT -- only a resolution knows a PlayerId -- which the
-    -- codec cannot enforce (it is total both ways, since an Expiry serialises
-    -- through Parun.Codec.Condition) and Parun.CardSpec's pool sweep does.
+    -- NO CARD MAY WRITE IT. The codec cannot enforce that (an Expiry serialises
+    -- through Parun.Codec.Condition); Parun.CardSpec's pool sweep does.
     Specific PlayerId.PlayerId
   | -- | The player a fold or a per-player instruction is currently looking at:
     -- a Parun.Types.Scope.OverPlayers candidate (Malignus' "the highest life
@@ -148,32 +123,15 @@ data PlayerRef
     -- the grant applies (Takklemaggot's "that player").
     AtGrant PlayerRef
   | -- | CR 614.1c / CR 702.174b: the player the object a slot names CHOSE, by
-    -- which choice -- "the chosen player" of the gift ability Parun.Engine.Keyword
-    -- mints per instance, read off the object CR 113.7a's source slot holds.
-    --
-    -- HolderOfBound's shape one field over, and a separate arm for the reason
-    -- that one is separate from InSlot: the slot holds an OBJECT, and what is
-    -- asked of it is a record rather than a characteristic. Stuffy Doll's damage
-    -- reads it through Parun.Types.ObjectRef's Players. A permanent that has left
-    -- answers through CR 608.2h's last known information. PlayerChoice.Targeted
-    -- asks instead whom its ability targeted (CR 607.1), several players at once.
+    -- which choice -- a gift ability's "the chosen player", read off the object
+    -- CR 113.7a's source slot holds. A permanent that has left answers through
+    -- CR 608.2h's last known information. PlayerChoice.Targeted asks instead
+    -- whom its ability targeted (CR 607.1), several players at once.
     ChosenPlayerOfBound SlotName.SlotName PlayerChoice.PlayerChoice
   | -- | CR 508.6: the players attacking the player a slot names, narrowed by
-    -- relation -- Curse of Vitality's "each opponent attacking that player".
-    --
-    -- A SET, like Relative AnyPlayer and Relative Opponent and unlike the two slot-reading
-    -- arms above, which name one seat each. The card text is a plural and the rule
-    -- it quotes is a predicate over the table, so the arm folds the roster rather
-    -- than indirecting through one player.
-    --
-    -- Not derivable from Relative plus a filter: parun has no predicate over
-    -- players outside this type, and the fact being asked -- who controls a
-    -- creature attacking a given player -- is about the combat record rather than
-    -- about a characteristic.
-    --
-    -- Folded off the live combat record by Parun.Engine.Players.named, for an
-    -- effect's recipient and a Scope or ManaCount alike. Parun.CountSpec's
-    -- Synthetic Toll of the Siege proves the count.
+    -- relation -- Curse of Vitality's "each opponent attacking that player". A
+    -- SET, folded off the live combat record by Parun.Engine.Players.named.
+    -- Parun.CountSpec's Synthetic Toll of the Siege proves the count.
     Attacking AttackingPlayers.AttackingPlayers
   | -- | CR 110.1 / 119.1 / 122.1: the players leading or trailing the table on a measure.
     Superlative Superlative.Superlative

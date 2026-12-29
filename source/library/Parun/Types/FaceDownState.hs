@@ -7,17 +7,11 @@ import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 
--- | CR 708.2: the whole of what the game knows about a face-down object -- the
+-- | CR 708.2: the whole of what the game knows about a face-down object: the
 -- ability or rules that ALLOWED it to be face down (CR 708.6), and the
 -- characteristics that allower LISTED for it, beside the one replacement an
--- allower has scoped to the status (`turnsUpBefore`). Morph, manifest and Backslide
--- list nothing and carry 'FaceDownCharacteristics.defaultValue'; disguise, cloak
--- and an entry rider that lists its own carry something else.
---
--- The reason is first because CR 708.2's own sentence puts it first: the listed
--- characteristics are "those listed by the ability or rules that allowed the
--- spell or permanent to be face down", so the list is the allower's and not the
--- other way round.
+-- allower has scoped to the status (`turnsUpBefore`). Morph, manifest and
+-- Backslide list nothing and carry 'FaceDownCharacteristics.defaultValue'.
 data FaceDownState ability = MkFaceDownState
   { reason :: FaceDownReason.FaceDownReason,
     listed :: FaceDownCharacteristics.FaceDownCharacteristics ability,

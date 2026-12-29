@@ -11,11 +11,11 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 
--- | A stored continuous effect (CR 611.2), held in StoredEffects.continuousEffects.
--- `timestamp` orders it within its layer (CR 613.7); `expiry` decides when a
--- sweep drops it (Parun.Engine.Expiry; CR 514.2, 611.2a, 611.2b); `affected` is
--- its fixed set (CR 611.2c). Static-ability effects are NOT stored here -- they
--- are re-derived each projection, from the object's copiable static abilities
+-- | A stored continuous effect (CR 611.2), held in
+-- StoredEffects.continuousEffects. `timestamp` orders it within its layer (CR
+-- 613.7); `expiry` decides when a sweep drops it (Parun.Engine.Expiry; CR
+-- 514.2, 611.2a, 611.2b); `affected` is its fixed set (CR 611.2c).
+-- Static-ability effects are NOT stored here but re-derived each projection
 -- (Parun.Engine.Projection.View.staticAbilitiesOf).
 --
 -- Made by a resolution, with two exceptions: CR 106.6a's rider, created as the
@@ -23,10 +23,10 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- handed over as the permanent goes and keeping its CR 613.7a timestamp
 -- (Parun.Engine.Event.Leave.lingeringHandover).
 --
--- Parametric in `card` for Parun.Types.StaticAbility's reason, and instantiated at
--- the SAME width: the lingers clause hands a static ability's own modification
--- over here, so this position has to hold a granted ability. What a RESOLUTION
--- stores arrives narrower (Parun.Types.ModifyTarget) and is widened on the way in.
+-- Parametric in `card` at Parun.Types.StaticAbility's width, since the lingers
+-- clause hands a static ability's own modification over here. What a RESOLUTION
+-- stores arrives narrower (Parun.Types.ModifyTarget) and is widened on the way
+-- in.
 data ContinuousEffect card = MkContinuousEffect
   { source :: ObjectId.ObjectId,
     timestamp :: Timestamp.Timestamp,

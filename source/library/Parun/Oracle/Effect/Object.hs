@@ -729,14 +729,11 @@ acted context word r = do
 -- | "Search your library for a card, put that card into your hand, then
 -- shuffle" (CR 701.23a): your search of your own library for one card of a
 -- description, and where the card goes, after which the search shuffles
--- unless the card stays (Parun.Types.SearchDestination). Free: "that card"
--- or "it" for the card put into your hand (Diabolic Tutor, Rune-Scarred
--- Demon) or onto the battlefield (Nature's Lore, Three Visits), "it" or "that card" for the card revealed (Summoner's Pact,
--- Goblin Matron), and "that card", "the card" or "it" for the card put on
--- top (Sylvan Tutor, Worldly Tutor, Silver Deputy). Several descriptions
--- searched for at once (CR 701.23h) are listed, one card each, and "them" put into your hand or
--- onto the battlefield tapped: Gem of Becoming, Krosan Verge. Any other search
--- is not spelled out here.
+-- unless the card stays (Parun.Types.SearchDestination). Free: which of "that
+-- card", "the card" and "it" names the card found. Several descriptions
+-- searched for at once (CR 701.23h) are listed, one card each, and "them" put
+-- into your hand or onto the battlefield tapped (Krosan Verge). Any other
+-- search is not spelled out here.
 searched :: Target.Context -> Search.Search -> [Predicate.Predicate]
 searched context s =
   let you = PlayerRef.Relative PlayerRelation.You

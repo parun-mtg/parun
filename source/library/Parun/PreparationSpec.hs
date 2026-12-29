@@ -138,19 +138,13 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Regi
 spec s registry =
   let seedSuture = CardName.MkCardName (Text.pack "Seed Suture")
    in Spec.describe s "Preparation" $ do
-        -- THE proving case, and the whole mechanic in one board. CR 723.3a: the printed
-        -- trigger makes the attacking Aviator prepared. CR 723.3c: "its controller
-        -- creates a copy of that object in exile, except that copy has only the
-        -- characteristics of that permanent's prepare spell ... for as long as the copy
-        -- remains in exile, the prepared permanent's controller may cast the copy."
-        -- CR 601.2i: "that permanent loses the prepared designation at the time the
-        -- spell becomes cast."
+        -- The whole mechanic in one board: the attack trigger prepares the
+        -- Aviator (CR 723.3a), the copy is minted castable in exile (CR
+        -- 723.3c), and casting it unprepares the Aviator (CR 601.2i).
         --
-        -- The BEFORE assertions are what keep the after ones honest: a mint that fired
-        -- unconditionally, or a permission that answered True for anything in exile,
-        -- passes every post-attack assertion on its own. So the same board is asked for
-        -- Jump's offer before the attack, when the Aviator is not prepared and exile is
-        -- empty.
+        -- The same board is asked for Jump's offer BEFORE the attack: a mint
+        -- that fired unconditionally, or a permission that answered True for
+        -- anything in exile, passes every post-attack assertion on its own.
         Spec.it s "CR 723.3c attacking mints a castable Jump copy, and casting it unprepares the Aviator" $ do
           built <- S.buildBoardOrFail s registry aviatorDuel
           aviatorId <- aliasOrFail s built "aviator"

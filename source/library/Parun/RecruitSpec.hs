@@ -3,24 +3,17 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 701.70 RECRUIT -- Parun.Engine.Recruit and Effect.Recruit's arm in
--- Parun.Engine.Resolve.Effect.
+-- Covers: CR 701.70 RECRUIT -- Parun.Engine.Recruit and Effect.Recruit's arm
+-- in Parun.Engine.Resolve.Effect. Long Lake Nuisance, whose entry trigger
+-- recruits, is the fixture.
 --
--- Long Lake Nuisance ({3}{U} Creature -- Bird 3/1, "Flying / When this creature
--- enters, recruit.") is the fixture. (Oracle text checked against
--- api.scryfall.com, 2026-09-18.)
+-- ONE board, TWO answers: alice holds a Hill Giant and a Mountain, draws the
+-- Forest on top of her library, and discards whichever card the answer pins by
+-- id, so the token is the nonland question alone.
 --
--- ONE board, TWO answers, Parun.CardTriggerSpec's Raffine's Informant shape --
--- rule 701.70a is rule 701.50d's three sentences with a token where connive has
--- a counter, so the discriminating board is the same one. alice holds a Hill
--- Giant and a Mountain, draws the Forest on top of her library, and discards
--- whichever card the answer pins by id. Nothing else differs between the two
--- cases, so the token is the nonland question alone.
---
--- THREE cards in hand when the discard is asked, against a count of one, so the
--- prompt is a real choice rather than CR 609.3's forced discard -- and the card
--- pinned is not the hand's first, so a reading that ignored the answer would bin
--- a different card.
+-- THREE cards in hand against a count of one, so the prompt is a real choice,
+-- and the card pinned is not the hand's first, so a reading that ignored the
+-- answer would bin a different card.
 module Parun.RecruitSpec where
 
 import qualified Data.Foldable as Foldable

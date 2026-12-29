@@ -1,27 +1,15 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 101.2 / 400.4a / 613.11: the continuous effects that FORBID an object from
--- entering the battlefield. One of the modules on the axis CR 613.11 reaches past
--- the layer system (alongside Parun.Engine.PlayerEffect,
--- Parun.Engine.BlockRequirement, Parun.Engine.AttackRequirement,
--- Parun.Engine.CombatRestriction, Parun.Engine.AttackCost,
--- Parun.Engine.ObjectRestriction and Parun.Engine.UntapRestriction). None is a
--- layer, and no layer of Parun.Engine.Projection rewrites them.
+-- entering the battlefield. None is a layer (CR 613.11). Each caller asks a
+-- Bool about one entry and never learns which card produced it.
 --
--- The only reader of Parun.Types.EntryRestriction, and of a stored
--- Prohibition.EnterFrom row. Each caller asks a Bool about one entry and never
--- learns which card produced it.
---
--- FOUR places ask. Parun.Engine.Event.Core.runEntry asks of the permanent as it
--- would exist on the battlefield (CR 614.17d), before and after CR 616.1's entry
--- loop.
--- Parun.Engine.Event.Core.changeZoneAttaching is the funnel every battlefield MOVE
--- reaches -- a resolving permanent spell, a resolving Effect.MoveToZone, a land
--- play, a search that puts a card onto the battlefield, CR 701.40a's manifest --
--- so gating it there gates all of them at once, reading the card in the zone it
--- is leaving (Grafdigger's Cage's ruling). CR 111.5's token takes no move at
--- all, so Event.createTokens asks separately, passing Zone.Battlefield as the
--- origin because that is where the token it has just minted sits.
+-- Parun.Engine.Event.Core.runEntry asks of the permanent as it would exist on
+-- the battlefield (CR 614.17d), before and after CR 616.1's entry loop.
+-- Parun.Engine.Event.Core.changeZoneAttaching, the funnel every battlefield
+-- MOVE reaches, asks of the card in the zone it is leaving (Grafdigger's Cage's
+-- ruling). CR 111.5's token takes no move, so Event.createTokens asks
+-- separately, passing Zone.Battlefield as the origin.
 module Parun.Engine.EntryRestriction where
 
 import qualified Data.Foldable as Foldable
@@ -42,27 +30,15 @@ import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Zone as Zone
 
 -- CR 101.2 with CR 400.4a: does an effect in force right now say that `oid`,
--- currently in `origin`, CAN'T ENTER THE BATTLEFIELD? Grafdigger's Cage's first
--- sentence.
+-- entering from `origin`, CAN'T ENTER THE BATTLEFIELD (Grafdigger's Cage)?
+-- Parun.Engine.ObjectRestriction.restricted's body, gate for gate; CR 613.11 is
+-- why the affected set is read against the FULL projection.
 --
--- Parun.Engine.ObjectRestriction.restricted's body, gate for gate, and
--- every step of its argument holds here unchanged: the same CR 305.7 and CR
--- 613.1f ability losses are asked of the SOURCE, the same CR 612.1 word swap is
--- applied to its affected set, and CR 613.11 is why the set is read against the
--- FULL projection rather than a layer-bounded one.
---
--- A Bool about ONE object rather than that function's set over a candidate list,
--- which is the shape of the question rather than a narrowing: `origin` is a
--- property of the individual entry, so a candidate list would need one zone per
--- candidate, and each caller holds exactly one entry.
---
--- `origin` is passed in rather than read off the object, because the caller knows
--- which entry is being judged: Parun.Engine.Event.Core.changeZoneAttaching asks after CR
--- 616.1's replacement loop has settled the event (CR 614.6), where the object is
--- still in the zone it is leaving, Event.runEntry about an object materialized on
--- the battlefield but still entering from `origin`, and
--- Event.createTokens about a token that is already on the battlefield -- see there for why that reading also decides
--- which printings can reach a token at all.
+-- `origin` is passed in rather than read off the object:
+-- Parun.Engine.Event.Core.changeZoneAttaching asks after CR 616.1's replacement
+-- loop has settled the event (CR 614.6), where the object is still in the zone
+-- it is leaving, Event.runEntry about an object materialized on the battlefield
+-- but still entering, and Event.createTokens about a token already there.
 prohibited :: ObjectId.ObjectId -> Zone.Zone -> GameState.GameState -> Bool
 prohibited oid origin gs =
   let anySetter = Projection.anySetsLandSubtype gs
@@ -94,15 +70,10 @@ prohibited oid origin gs =
           Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
-      -- Two of the three gates above are REGRESSION FENCES rather than proven
-      -- behaviour, and both were mutated: CR 305.7's anySetter gate cannot fire for
-      -- any printing in the pool, none of which is a land, and no card in
-      -- data/cards text-changes one of them, so dropping the CR
-      -- 612.1 rewrite below leaves the suite green. They are copied from
-      -- Parun.Engine.ObjectRestriction because the CR states them and an
-      -- inconsistency between five carriers is the worse answer. The CR 604.2
-      -- ability-loss gate IS proven -- data/scenarios/entry-restriction's Titania's
-      -- Song scenario.
+      -- Two of the three gates above are REGRESSION FENCES, copied from
+      -- Parun.Engine.ObjectRestriction: CR 305.7's anySetter gate and the CR
+      -- 612.1 rewrite below. The CR 604.2 ability-loss gate IS proven, by
+      -- data/scenarios/entry-restriction's Titania's Song scenario.
       fromRestriction source changes restriction =
         let affected = EntryRestriction.affected restriction
          in Set.member origin (EntryRestriction.origins restriction)
@@ -119,14 +90,15 @@ prohibited oid origin gs =
       -- entry-restriction/cr-614-17d-open-the-vaults-returns-urza-s-saga-beside-worms-of-the-earth.
       stored || Foldable.any (\source -> fromPermanent source || fromGrant source) (Projection.abilitySources gs)
 
--- CR 608.2d with CR 614.17d: would `oid`, put onto the battlefield under `under`
--- as it now is, be refused there before any replacement applied (CR 614.17c)? The
--- first ask of Event.runEntry's `barred`, made ahead of the move for a pick of
--- what moves; `prohibited` on the card where it is stays the caller's own ask.
--- Its own "can't" counts as it would there. Proved by the scenarios
--- out-of-the-tombs/cr-608-2d-out-of-the-tombs-offers-no-creature-card-that-can-t-enter
--- and entry-restriction/cr-608-2d-aurora-awakener-under-worms-offers-no-land-card
--- and entry-restriction/cr-608-2d-show-and-tell-offers-worms-of-the-earth-entering-as-a-land.
+-- CR 608.2d with CR 614.17d: would `oid`, put onto the battlefield under
+-- `under` as it now is, be refused there before any replacement applied (CR
+-- 614.17c)? The first ask of Event.runEntry's `barred`, made ahead of the move
+-- for a pick of what moves; `prohibited` on the card where it is stays the
+-- caller's own ask. Its own "can't" counts as it would there
+-- (entry-restriction/cr-608-2d-show-and-tell-offers-worms-of-the-earth-entering-as-a-land).
+-- Proved for the rest by the scenarios
+-- entry-restriction/cr-608-2d-aurora-awakener-under-worms-offers-no-land-card and
+-- out-of-the-tombs/cr-608-2d-out-of-the-tombs-offers-no-creature-card-that-can-t-enter.
 prohibitedArrival :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 prohibitedArrival under oid gs = case Game.lookupObject oid gs of
   Nothing -> False

@@ -124,10 +124,8 @@ data Reference = MkReference
 -- dealt to "each creature" and destruction is of "all creatures". A
 -- continuous effect's objects may read "all" unless a qualifier describes
 -- them, and may drop it: "All creatures get -1/-1" (Night of Souls'
--- Betrayal), "Soldier creatures have vigilance" (Mobilization), "All other
--- creatures" (Shefet Archfiend), "All nonartifact creatures" (Battle of Wolf
--- 359), "Black creatures get +1/+1" (Bad Moon); but only "Creatures you
--- control get +1/+1" (Glorious Anthem).
+-- Betrayal), "Soldier creatures have vigilance" (Mobilization); but only
+-- "Creatures you control get +1/+1" (Glorious Anthem).
 data Determiner
   = Each
   | All

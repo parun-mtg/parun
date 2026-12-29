@@ -10,14 +10,10 @@ import qualified Parun.Types.Keyword as Keyword
 
 -- | CR 508.1c through CR 802.3a: what a resolution-generated attack restriction
 -- says the attack may not be AIMED at -- whose side of the board, and which of
--- CR 506.3's attackable things on that side. Chronomantic Escape's "creatures
--- can't attack you".
+-- CR 506.3's attackable things on that side.
 --
--- Parun.Types.CantAttackPlayer's defenders and kinds, split out so the stored
--- carrier (Parun.Types.ActiveAttackProhibition) and the effect
--- (Parun.Types.ForbidAttack) hold the same fields. Parun.Types.AimedPlayers
--- rather than that type's PlayerScope, since a resolution can also name the
--- players a slot holds (Chaos Dragon).
+-- Parun.Types.AimedPlayers rather than CantAttackPlayer's PlayerScope, since a
+-- resolution can also name the players a slot holds (Chaos Dragon).
 data AimedAt = MkAimedAt
   { defenders :: AimedPlayers.AimedPlayers,
     -- | CR 506.3: which announcements aimed at a player in 'defenders' are

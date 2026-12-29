@@ -12,17 +12,11 @@ import qualified Parun.Types.ReplacementProvenance as ReplacementProvenance
 
 -- | CR 614.5's identity for a permanent's STATIC replacement ability: the
 -- source, where the row came from, the effect VALUE, and the ordinal among
--- equals. Parun.Types.CandidateId carries the rule and the reasoning; this is the
--- payload that arm names.
+-- equals. See Parun.Types.CandidateId.
 --
--- A record rather than four positional fields, so which of the two ids is the
--- source cannot be got wrong at a construction site, and so the arm has the one
--- payload a codec needs.
---
--- The provenance is part of the IDENTITY and not a note beside it, which is the
--- rule rather than a convenience: a card printing exactly the row rule 702.16e
--- mints for the protection it also has would otherwise collapse the two into one
--- instance, where CR 614.5 gives each its own opportunity.
+-- The provenance is part of the IDENTITY: a card printing exactly the row rule
+-- 702.16e mints for the protection it also has would otherwise collapse the two
+-- into one instance, where CR 614.5 gives each its own opportunity.
 data PermanentCandidate = MkPermanentCandidate
   { source :: ObjectId.ObjectId,
     provenance :: ReplacementProvenance.ReplacementProvenance,

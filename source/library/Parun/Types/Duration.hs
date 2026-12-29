@@ -12,14 +12,11 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.WhileLimit as WhileLimit
 
--- | How long a stored continuous effect lasts, as the CARD says it (CR 611.2).
--- PRINTED data: this is what appears in card JSON. The game stores
--- Parun.Types.Expiry instead, and Parun.Engine.Expiry.arm is the one-way door between
--- them. A static ability's effect normally carries no Duration -- it lasts
--- while its source and ability do, which is "while re-derived from the
--- battlefield" -- and the one exception is StaticAbility.lingers, the clause
--- that gives such an effect a duration to keep running out AFTER its permanent
--- has gone.
+-- | CR 611.2: how long a stored continuous effect lasts, as the card says it.
+-- The game stores Parun.Types.Expiry instead, and Parun.Engine.Expiry.arm is
+-- the one-way door between them. A static ability's effect carries no Duration
+-- but StaticAbility.lingers, which keeps such an effect running after its
+-- permanent has gone.
 data Duration
   = UntilEndOfTurn -- CR 514.2
   | Indefinite -- CR 611.2a: "lasts until the end of the game" (Magical Hack)
@@ -43,30 +40,21 @@ data Duration
   | -- | CR 611.2a: "this turn and next turn" (Peace Talks): the arm above's end
     -- with no seat, so the next turn ends it whoever takes it.
     UntilEndOfNextTurn
-  | -- | CR 611.2a: "until the end of their next turn" (Suspend Aggression), where
-    -- the seat is named by a reference rather than being CR 109.5's "you".
-    --
-    -- The arm above's window with the seat spelled out, and never derivable from
-    -- it: CR 109.5 fixes that one to the effect's controller, and the exiled
-    -- card Suspend Aggression hands back belongs to whoever owned it.
-    -- Parun.Engine.Expiry.arm samples the reference ONCE, as the duration begins,
-    -- so the stored Parun.Types.AfterTurn holds a seat and not a reference.
+  | -- | CR 611.2a: "until the end of their next turn" (Suspend Aggression), the
+    -- seat named by a reference that Parun.Engine.Expiry.arm samples once, as
+    -- the duration begins.
     --
     -- A reference naming several seats, or Candidate outside the fold
     -- Parun.Engine.Expiry.perSeat serves, names no one turn and arms nothing
     -- (Parun.Engine.Expiry.seatOf).
     UntilEndOfNextTurnOf PlayerRef.PlayerRef
   | -- | CR 611.2a: "during that player's next turn" (Wall of Dust), "next untap
-    -- step" (Exhaustion) or "next combat phase" (Sizzling Soloist) -- a WINDOW,
-    -- where every arm above states only an end. The effect applies during that
-    -- one window and not before it, so the seat's intervening exposure is
-    -- exactly what tells the turn's from UntilEndOfNextTurnOf above.
+    -- step" (Exhaustion) or "next combat phase" (Sizzling Soloist): the effect
+    -- applies during that one window and not before it.
     --
-    -- The seat is a reference, as that arm's is, and is sampled the same way and
-    -- at the same moment (Parun.Engine.Expiry.arm, Parun.Engine.Expiry.seatOf).
-    -- Candidate is "that player" of a fold -- Sphinx's Decree's "each opponent
-    -- can't cast instant or sorcery spells during that player's next turn" --
-    -- and arms one window per member (Parun.Engine.Expiry.perSeat).
+    -- The seat is sampled as the arm above's is. Candidate is "that player" of
+    -- a fold (Sphinx's Decree), arming one window per member
+    -- (Parun.Engine.Expiry.perSeat).
     DuringNextOf NextWindowOf.NextWindowOf
   | -- | CR 611.2a: "during your next turn" (Galvanic Relay) -- the arm above's
     -- window with the seat taken from CR 109.5's "you" instead of sampled from a
@@ -86,18 +74,13 @@ data Duration
     -- nothing" -- which is why Parun.Engine.Expiry.arm returns a Maybe. The
     -- limit is any other end it states (Temporal Aperture's "until end of turn").
     ForAsLongAs Condition.Condition WhileLimit.WhileLimit
-  | -- | CR 500.5a / 511.2: expires at the end of the combat PHASE, not at the
-    -- beginning of the end of combat step. Jade Statue's animation.
+  | -- | CR 500.5a / 511.2: expires at the end of the combat phase, not at the
+    -- beginning of the end of combat step (Jade Statue).
     --
-    -- Nullary, and the only CR 500.5 WINDOW a card can print: the stored
-    -- Parun.Types.Expiry it arms to can name any window that rule can end, but no
-    -- card in the pool prints the others (#353).
-    --
-    -- WHICH combat phase is not carried. CR 500.8 permits more than one in a
-    -- turn, and the sweep ends this effect at the first whose end it sees; every
-    -- producer arms it during combat, so that is the phase the effect was
-    -- created in. The one printed duration armed outside combat names its turn,
-    -- and is the arm below.
+    -- Nullary, and the only CR 500.5 window a card in the pool prints (#353).
+    -- Which combat phase is not carried: every producer arms it during combat,
+    -- so the first whose end the sweep sees is the phase the effect was created
+    -- in.
     UntilEndOfCombat
   | -- | CR 500.5a / 611.2a: "until end of combat on your next turn" (Brazen
     -- Cannonade), stored as Expiry.AtEndOfCombatOn.

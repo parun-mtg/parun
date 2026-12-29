@@ -102,19 +102,15 @@ import qualified Parun.Types.Zone as Zone
 -- (ten or more poison counters), and CR 704.6c / CR 903.10a (twenty-one combat
 -- damage from one commander).
 --
--- CR 704.6a / 810.8c: a team at 0 or less life is every member at 0 or less,
--- Game.adjustLife keeping a shared total on each member, so CR 704.5a takes the
--- whole team at once. Poison is shared only in Two-Headed Giant (CR 810.10,
--- 904.13c), where Game.counterSharers keeps the team's count on each member,
--- so CR 704.6b's team at fifteen is every member at fifteen (poisonThreshold).
+-- CR 704.6a / 810.8c: Game.adjustLife keeps a team's shared total on each
+-- member, so CR 704.5a takes the whole team at once. Poison is shared only in
+-- Two-Headed Giant (CR 810.10, 904.13c), where Game.counterSharers keeps the
+-- team's count on each member, so CR 704.6b's team at fifteen is every member
+-- at fifteen (poisonThreshold).
 --
--- Rule 704.6c's disjunct is delegated to Parun.Engine.Commander, the way CR
--- 704.5aa's is to Parun.Engine.Speed: this module owns WHEN a state-based action
--- is checked, not what each one means.
---
--- CR 704.5a's disjunct alone is waived for a player an effect says doesn't lose
--- for having 0 or less life (Lich); CR 810.8a's example asks it of the team,
--- which PlayerEffect.precludes does.
+-- CR 704.5a's disjunct alone is waived for a player an effect says doesn't
+-- lose for having 0 or less life (Lich); CR 810.8a's example asks it of the
+-- team, which PlayerEffect.precludes does.
 lossCauses :: GameState.GameState -> PlayerId.PlayerId -> [LossCause.LossCause]
 lossCauses gs pid = case Map.lookup pid (GameState.players gs) of
   Nothing -> []
@@ -151,15 +147,14 @@ poisonThreshold gs pid =
                in 15 + 5 * Int.toNaturalSaturating (members - 2)
         _ -> 10
 
--- CR 704.5h: a creature with toughness > 0 dealt damage by a deathtouch source
--- since the last SBA check is destroyed. "Deathtouch source" is read from the
--- event's deal-time bit (CR 702.2e last-known information), NOT re-derived now --
--- so a source that lost deathtouch (Humility) or left after dealing damage is
--- still judged by what it was.
+-- CR 704.5h. "Deathtouch source" is read from the event's deal-time bit (CR
+-- 702.2e last-known information), NOT re-derived now, so a source that has
+-- since lost deathtouch or left is judged by what it was.
 --
--- By object, not by the tag it was dealt damage under: an attacked planeswalker
--- that is a creature is dealt damage as both (CR 120.3). The scenario
--- cr-704-5h-deathtouch-destroys-a-creature-planeswalker-it-attacked proves it.
+-- By object, not by the tag it was dealt damage under: an attacked
+-- planeswalker that is a creature is dealt damage as both (CR 120.3). The
+-- scenario cr-704-5h-deathtouch-destroys-a-creature-planeswalker-it-attacked
+-- proves it.
 woundedByDeathtouch :: GameState.GameState -> ObjectId.ObjectId -> Bool
 woundedByDeathtouch gs oid =
   let hits ev =
@@ -168,21 +163,11 @@ woundedByDeathtouch gs oid =
           && DamageEvent.dealtByDeathtouch ev
    in Foldable.any hits (Event.unscannedDamage gs)
 
--- CR 704.5f: toughness 0 or less -- a put-into-graveyard, NOT a destruction, so
--- ungated by indestructible and NOT saved by regeneration (CR 701.19a).
+-- CR 704.5f: toughness 0 or less -- a put-into-graveyard, NOT a destruction,
+-- so ungated by indestructible and NOT saved by regeneration (CR 701.19a).
 --
--- The isCreature guard states CR 301.7a's distinction rather than relying on it.
--- An uncrewed Consulate Dreadnought is a permanent with printed numbers and no
--- toughness CHARACTERISTIC, and 704.5f/g must not touch it -- which
--- Projection.noncreaturePT already guarantees by answering Nothing for it.
---
--- CR 208.5 does not change that. Its substitution (Projection.noValuePT) is
--- itself creature-guarded, so a noncreature still arrives here with Nothing and
--- this conjunct is still the same by construction -- what 208.5 changed is that
--- a CREATURE now always arrives with a Just, making the toughness case below
--- exhaustive in practice rather than the place a no-value creature escaped.
--- Kept because the two remain different questions, and this one states CR
--- 704.5f's own premise: "if a CREATURE has toughness 0 or less".
+-- The isCreature guard states the rule's own premise; Projection.noncreaturePT
+-- already answers Nothing for an uncrewed Vehicle (CR 301.7a).
 --
 -- Takes the object's already-projected characteristics (checkStateBasedActions
 -- projects the whole board once, per CR 704.3 simultaneity).
@@ -193,29 +178,21 @@ zeroToughness pc =
       Nothing -> False
       Just t -> t <= 0
 
--- CR 704.5i: a planeswalker with loyalty 0 is put into its owner's graveyard. CR
--- 306.9 states the same rule from the card type's side.
+-- CR 704.5i / 306.9: a planeswalker with loyalty 0. A put-into-graveyard and
+-- NOT a destruction, so ungated by indestructible and not saved by
+-- regeneration (CR 701.19a).
 --
--- A put-into-graveyard and NOT a destruction, the CR 704.5f shape rather than the
--- CR 704.5g one: ungated by indestructible and offering regeneration no
--- opportunity (CR 701.19a), which is why the classification below maps it to the
--- bury batch.
+-- Takes the GameState as well as the projection because CR 306.5c puts a
+-- permanent's loyalty in its COUNTERS and no layer projects it
+-- (Projection.loyaltyOf). A planeswalker that never received counters reads 0
+-- here and is buried.
 --
--- Takes the GameState as well as the projection, unlike zeroToughness above,
--- because CR 306.5c puts a permanent's loyalty in its COUNTERS and no layer
--- projects it (Projection.loyaltyOf). A planeswalker that never received
--- counters reads 0 here and is buried, which is the rule and not an accident:
--- CR 306.5b gives a planeswalker its counters as it enters, so it has them
--- unless something removed them.
+-- The card-type guard is load-bearing: absent it every creature on the
+-- battlefield would read as having loyalty 0 and be buried (CR 122.1e).
 --
--- The card-type guard is load-bearing rather than defensive, and in the opposite
--- direction to zeroToughness's: Object.counters is keyed by kind for EVERY
--- permanent, so absent this guard every creature on the battlefield would read as
--- having loyalty 0 and be buried. CR 122.1e confines the reading to
--- planeswalkers.
---
--- A planeswalker its controller's Parun.Types.PlayerEffect.StateBasedActionDoesntApply
--- ZeroLoyalty matches is kept (Sanctum Lurker).
+-- A planeswalker its controller's
+-- Parun.Types.PlayerEffect.StateBasedActionDoesntApply ZeroLoyalty matches is
+-- kept (Sanctum Lurker).
 zeroLoyalty :: GameState.GameState -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
 zeroLoyalty gs pc oid =
   Set.member CardType.Planeswalker (PC.cardTypes pc)
@@ -227,16 +204,15 @@ zeroLoyalty gs pc oid =
       Just controller -> not (PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.ZeroLoyalty gs controller oid)
 
 -- CR 704.5g/h: a creature destroyed by lethal marked damage or by a deathtouch
--- source. A DESTRUCTION -- indestructible-gated (CR 702.12b) and regeneration-
--- interceptable (CR 701.19a via the Parun.Engine.Event.Core destroy funnel). Excludes 704.5f
--- (that is zeroToughness), so toughness here is > 0.
+-- source. A DESTRUCTION -- indestructible-gated (CR 702.12b) and
+-- regeneration-interceptable (CR 701.19a). Excludes CR 704.5f (zeroToughness),
+-- so toughness here is > 0.
 --
 -- The marked damage is measured by Projection.lethalDamageMeasure, so under
 -- Zilortha, Strength Incarnate a creature of power 0 or less dies once any
 -- damage is marked on it, and not before (its rulings). Under
--- LethalDamage.DealtByOneSource only one source's share counts (Ogre Enforcer,
--- whose rulings forbid sources teaming up); a deathtouch source's damage is CR
--- 704.5h's and not lethal damage, so it still destroys. Scenarios
+-- LethalDamage.DealtByOneSource only one source's share counts, while a
+-- deathtouch source's damage still destroys (CR 704.5h). Scenarios
 -- data/scenarios/ogre-enforcer prove it.
 destroyedBySba :: GameState.GameState -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
 destroyedBySba gs pc oid =
@@ -321,41 +297,22 @@ outOfReach grants gs oid host
       Nothing -> False
       Just you -> not (Target.inRangeGiven grants you host gs)
 
--- CR 704.5p: a battle or creature attached to an object or player becomes
--- unattached and remains on the battlefield, and so does any nonbattle,
--- noncreature permanent that is neither an Aura, an Equipment, nor a
--- Fortification.
+-- CR 704.5p: may the attached permanent be attached to ANYTHING at all? CR
+-- 704.5n's becomesUnattached asks whether the HOST is still legal. An
+-- Equipment animated while equipping a perfectly legal creature is the case
+-- only this one catches (CR 301.5c). A reconfigure Equipment stops being a
+-- creature while attached (CR 702.151b), so it never reaches this branch:
+-- data/scenarios/aura's "CR 702.151b an attached Rabbit Battery is not a
+-- creature and stays attached" proves it.
 --
--- The complement of becomesUnattached, and the reason the two are separate
--- classifications rather than clauses of one: CR 704.5n asks whether the HOST is
--- still legal, and this asks whether the attached permanent may be attached to
--- anything at all. An Equipment animated while equipping a perfectly legal
--- creature is the case only this one catches (CR 301.5c). That rule's reconfigure
--- exception costs nothing here: CR 702.151b makes a reconfigure Equipment stop
--- being a creature until it becomes unattached, so it never reaches this branch
--- -- which data/scenarios/aura's "CR 702.151b an attached Rabbit Battery is not a
--- creature and stays attached" proves rather than asserts. The two share an
--- ACTION -- detach,
--- stay on the battlefield -- so performStateBasedActions ORs them into one list.
+-- Read off the PROJECTED characteristics, since CR 613's layer 4 changes the
+-- types this cases on.
 --
--- Read off the PROJECTED characteristics, which is the whole point: the card
--- types this cases on are exactly what CR 613's layer 4 changes. "Aura" and
--- "Equipment" are subtypes (CR 205.3h, CR 301.5), so they come from PC.subtypes,
--- as CR 704.5m's fallsOff below reads PC.enchant for the same reason.
+-- The BATTLE clause is written out, though nothing reaches it: CR 310.10
+-- forbids attaching one and no effect in the pool tries.
 --
--- The BATTLE clause is written out, though nothing reaches it: the pool has a
--- battle, but CR 310.10 forbids attaching one and no effect in the pool tries.
--- That is becomesUnattached's posture toward CR 704.5n's "or to a player" --
--- express the clause, and let the pool decide when it fires. "Or to a player"
--- needs no clause at all here: this rule asks only whether the attached permanent
--- may be attached to ANYTHING, so the `Just _` below covers an object and a
--- player alike.
---
--- This is also where CR 303.4d's second clause is enforced without being named:
--- an Aura that is also a creature is attached, so it detaches HERE and CR 704.5m's
--- fallsOff buries it on the next pass. The rule's "then" IS that pass boundary.
--- Only the state-based half lives here; the RESTRICTION half ("can't enchant
--- anything") is Parun.Engine.Attach.attachmentFor's first Aura conjunct.
+-- CR 303.4d's second clause is enforced here: an Aura that is also a creature
+-- detaches HERE and CR 704.5m's fallsOff buries it on the next pass.
 cannotBeAttached :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ObjectId.ObjectId -> Bool
 cannotBeAttached pcs gs oid = case Game.lookupObject oid gs of
   Nothing -> False
@@ -386,43 +343,33 @@ cannotBeAttached pcs gs oid = case Game.lookupObject oid gs of
 isBestowed :: GameState.GameState -> ObjectId.ObjectId -> Bool
 isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 
--- CR 704.5m: an Aura attached to an illegal object or player, or attached to
--- nothing, is put into its owner's graveyard. Four clauses: unattached, attached
--- to an id that is no longer a permanent, attached to one its own enchant
--- ability no longer admits, and attached to one that refuses it -- CR 303.4c's
--- "as defined by its enchant ability AND OTHER APPLICABLE EFFECTS", whose second
--- half is Parun.Engine.AttachRestriction.
+-- CR 704.5m: an Aura that is unattached, attached to an id that is no longer a
+-- permanent, attached to one its own enchant ability no longer admits, or
+-- attached to one that refuses it by another effect (CR 303.4c,
+-- Parun.Engine.AttachRestriction).
 --
--- Card.foldEnchant is the conjunction of every enchant instance (CR 702.5c), read
--- off the shared `pcs` pre-pass: CR 704.3's simultaneity, and the only list that
--- holds a GRANTED enchant (CR 613.1f). data/scenarios/aura's "CR 704.5m:
--- Cloudform is buried with the creature its granted enchant ability let it hold"
--- discriminates the two reads. A player who has left is out of the pool's
--- candidates, so CR 702.5d's Auras need no branch.
+-- Card.foldEnchant is the conjunction of every enchant instance (CR 702.5c),
+-- read off the shared `pcs` pre-pass, the only list that holds a GRANTED
+-- enchant (CR 613.1f). data/scenarios/aura's "CR 704.5m: Cloudform is buried
+-- with the creature its granted enchant ability let it hold" proves it.
 --
--- The third clause goes through stillLegalEnchant below, never `gather` PER Aura,
--- which is O(permanents^3).
+-- The third clause goes through stillLegalEnchant below, never `gather` PER
+-- Aura, which is O(permanents^3).
 --
--- CR 303.4d's first clause -- an Aura can't enchant itself -- is the `oid == self`
--- arm. Unreachable in this pool, written anyway because it costs one comparison.
--- Its SECOND clause is the "unattached" arm here plus cannotBeAttached above:
--- that rule detaches the animated Aura on one pass, and this buries it on the
--- next, which is the order CR 303.4d states.
+-- CR 303.4d's first clause -- an Aura can't enchant itself -- is the `oid ==
+-- self` arm, unreachable in this pool. Its SECOND clause is the "unattached"
+-- arm here plus cannotBeAttached above, on successive passes.
 --
--- A put-into-graveyard, NOT a destruction, so this goes through Event.changeZone
--- and consults neither indestructible (CR 702.12b) nor a regeneration shield (CR
--- 701.19a).
+-- A put-into-graveyard, NOT a destruction, so neither indestructible (CR
+-- 702.12b) nor a regeneration shield (CR 701.19a) is consulted.
 --
 -- An AURA only, read off the projected subtypes: a permanent that keeps an
 -- enchant ability after a text change took its Aura subtype (CR 612.1) is CR
--- 704.5p's, detached by cannotBeAttached and left on the battlefield.
--- Parun.AuraSpec's "CR 612.2 an Aura swap on Wings changed to Background still
--- offers the Auras" is the proof.
+-- 704.5p's. Parun.AuraSpec's "CR 612.2 an Aura swap on Wings changed to
+-- Background still offers the Auras" is the proof.
 --
--- CR 702.103f is the one EXCEPTION the rule itself names, and
--- performStateBasedActions subtracts it rather than this predicate: a bestowed
--- Aura matching here becomes unattached and ceases to be bestowed instead of
--- being buried.
+-- CR 702.103f's EXCEPTION is subtracted by performStateBasedActions, not here:
+-- a bestowed Aura matching here ceases to be bestowed instead of being buried.
 fallsOff :: Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> Bool
 fallsOff pools gs oid =
   let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants} = Target.board pools
@@ -484,33 +431,26 @@ stillLegalEnchant pools gs source slot recipient = case (slot, recipient) of
   -- live -- the CR 608.2b case this perspective exists for cannot arise here.
   _ -> Target.stillAdmitted pools (Projection.controllerOfGiven (Snapshot.grants (Target.board pools)) source gs) source recipient slot gs
 
--- CR 704.5j: the same-named legendary groups one player controls, as a list of
--- groups, each with two or more members. Both halves are read from the
--- PROJECTION, not the printed card, which is the whole reason a Clone is caught:
--- CR 707.2 copies name and supertype alike.
+-- CR 704.5j: the same-named legendary groups one player controls, each with
+-- two or more members. Read from the PROJECTION, so a Clone is caught (CR
+-- 707.2).
 --
--- Grouped by name per controller, since the rule says "controlled by the same
--- player": two players each with a Thalia is not its business.
+-- ONE ENTRY PER NAME the permanent has, since a permanent with two names is
+-- same-named as anything sharing either (CR 709.4a): a Room with both doors
+-- unlocked under Leyline of Singularity.
 --
--- ONE ENTRY PER NAME the permanent has, not one per permanent, which is CR
--- 709.4a's "an object has the chosen name if ONE OF ITS NAMES is the chosen
--- name" read through "the same name": a permanent with two names is same-named
--- as anything sharing either. A Room with both doors unlocked has two names (CR
--- 709.5), and Leyline of Singularity grants the supertype, so two of them under
--- one controller really do land in two keys.
+-- Deduplicated ON THE MEMBER SET: two fully unlocked Rooms are keyed under
+-- both names, and asking twice about the SAME pair would let two independent
+-- answers bury both.
 --
--- Deduplicated ON THE MEMBER SET, which is where CR 704.5j's "chooses one of
--- them, and the rest" would otherwise be broken: two fully unlocked Rooms are
--- keyed under both names, and asking twice about the SAME pair lets two
--- independent answers bury both and leave the controller with none.
+-- Deduplicated, NOT merged where groups overlap: Rooms unlocked {left},
+-- {both}, {right} are two same-named sets, and keeping the first and third
+-- buries only the second. CR 704.3's repeat re-groups the survivors.
 --
--- Deduplicated, NOT merged where groups overlap: Rooms unlocked {left}, {both},
--- {right} are two same-named sets, and keeping the first and third buries only
--- the second. CR 704.3's repeat re-groups the survivors.
---
--- A permanent its controller's Parun.Types.PlayerEffect.StateBasedActionDoesntApply
--- LegendRule matches keys nothing: Spider-Verse's rulings (2025-09-19) keep a
--- Spider out of its name's group, neither counted nor offered.
+-- A permanent its controller's
+-- Parun.Types.PlayerEffect.StateBasedActionDoesntApply LegendRule matches keys
+-- nothing: Spider-Verse's rulings (2025-09-19) keep a Spider out of its name's
+-- group, neither counted nor offered.
 legendGroups :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [(PlayerId.PlayerId, NonEmpty.NonEmpty ObjectId.ObjectId)]
 legendGroups pcs gs =
   let exempt = PlayerEffect.stateBasedActionDoesntApplyTo StateBasedAction.LegendRule gs
@@ -551,14 +491,13 @@ chooseLegend controller candidates earlier = do
   kept <- Game.chooseAmong (\decider who offered -> Prompt.ChooseLegend decider who offered earlier) controller (NonEmpty.toList candidates)
   pure (fmap (\oid -> CheckAnswer.KeptLegend oid (Set.fromList (NonEmpty.filter (/= oid) candidates))) kept)
 
--- CR 101.4 / 805.6: one state-based action check's questions, each beside the
--- player it is asked of, put player by player: the active player answers every
--- one of theirs before the next player answers any, and each is told what the
--- questions before it were answered (CR 101.4b). A player's own stay in the
--- order given, which CR 101.4c leaves to them but nothing can tell apart: all
--- are judged on the board the check began on, and nothing between them reveals
--- anything. The active team names its players' order: the scenario
--- cr-805-6-the-active-team-orders-its-state-based-choices proves it.
+-- CR 101.4 / 805.6: one state-based action check's questions, put player by
+-- player: the active player answers every one of theirs first, and each is
+-- told what the questions before it were answered (CR 101.4b). A player's own
+-- stay in the order given, which CR 101.4c leaves to them but nothing can tell
+-- apart: all are judged on the board the check began on. The scenario
+-- cr-805-6-the-active-team-orders-its-state-based-choices proves the active
+-- team's order.
 askInTurn :: [(PlayerId.PlayerId, Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Game.Type.Game (Maybe CheckAnswer.CheckAnswer))] -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Game.Type.Game (Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer))
 askInTurn questions answered = do
   gs <- State.get
@@ -570,17 +509,13 @@ askInTurn questions answered = do
     (\pid earlier -> Foldable.foldlM (put pid) earlier (theirs pid))
     answered
 
--- CR 704.5k asks how long each permanent has "had the world supertype", and
--- world-ness is DERIVED (layer 4, CR 613.1d) while the clock must be STORED -- so
--- this samples it into Object.worldSince, as Summoning.checkControlContinuity samples
--- control, at every settle and after every action of a resolution
--- (Resolve.Common.observeAction). Unlike that one it both WRITES and CLEARS, the
--- sample being taken BEFORE the rule reads it; a stamp-only version would latch,
--- leaving a permanent that lost the supertype and regained it claiming the older
--- clock. ONE fresh timestamp for the whole pass, CR 704.5k's tie clause making
--- permanents that became world simultaneously compare equal, and no special case
--- for a PRINTED world supertype -- seeding from Object.timestamp would make one
--- clock an ENTRY instant and the other a sample. `pcs` is the current state's
+-- CR 704.5k's clock: world-ness is DERIVED (CR 613.1d) while the clock must be
+-- STORED, so this samples it into Object.worldSince at every settle and after
+-- every action of a resolution (Resolve.Common.observeAction). It both WRITES
+-- and CLEARS: a stamp-only version would leave a permanent that lost the
+-- supertype and regained it claiming the older clock. ONE fresh timestamp for
+-- the whole pass, so permanents that became world simultaneously compare
+-- equal, a PRINTED world supertype included. `pcs` is the current state's
 -- whole-board projection.
 sampleWorldSince :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game ()
 sampleWorldSince pcs = do
@@ -598,41 +533,28 @@ sampleWorldSince pcs = do
       let (ts, gs1) = Game.freshTimestamp gs
       State.put gs1 {GameState.objects = write (Just ts) cleared toStamp}
 
--- CR 704.5k: with two or more world permanents, all but the one that has been
--- world for the shortest time are put into their owners' graveyards, and on a tie
--- for shortest all of them are. So: every world permanent but the last one to
--- have become world.
+-- CR 704.5k: every world permanent but the last one to have become world, or
+-- all of them on a tie, REACHABLE because sampleWorldSince stamps everything
+-- that became world since the last sample with ONE timestamp.
 --
--- Unlike the legend rule it ASKS nothing, is scoped to neither controller nor
--- name, and has a tie clause, REACHABLE because sampleWorldSince stamps
--- everything that became world since the last sample with ONE timestamp.
+-- The CLOCK is Object.worldSince and NOT Object.timestamp: a permanent that
+-- entered EARLIER but became world LATER (CR 613.1d) is the survivor.
+-- data/scenarios/damage's "CR 704.5k the clock is when it became world, not
+-- when it entered" proves it.
 --
--- The CLOCK is Object.worldSince -- when the permanent became world -- and NOT
--- Object.timestamp, which is when it entered the battlefield (CR 613.7d). The two
--- part company whenever layer 4 grants the supertype to a permanent already on
--- the battlefield (CR 613.1d, Modification.AddSupertype), and a permanent that
--- entered EARLIER but became world LATER is the survivor. data/scenarios/damage's
--- "CR 704.5k the clock is when it became world, not when it entered" is that
--- board.
+-- An unstamped world permanent is not a candidate. sampleWorldSince runs ahead
+-- of every pass, so anything world has a stamp. Deliberately NOT defaulted to
+-- Object.timestamp.
 --
--- An unstamped world permanent is not a candidate. sampleWorldSince runs after
--- every action of a resolution and ahead of every pass Engine.performSettle
--- makes, so anything world has a stamp. Deliberately NOT defaulted to
--- Object.timestamp, which would restore the proxy on exactly the boards the clock
--- exists for.
+-- Read off the PROJECTION: CR 707.2 makes a copy of a world permanent world
+-- too.
 --
--- Read off the PROJECTION rather than the printed type line, for the reason
--- legendGroups is: CR 707.2 makes a copy of a world permanent world too.
+-- CR 801.12: each world permanent is compared only against those within its
+-- controller's range of influence. data/scenarios/range-of-influence's "CR
+-- 801.12 the world rule compares only world permanents within range" proves
+-- it.
 --
--- CR 801.12: each world permanent is compared only against the world permanents
--- within its controller's range of influence, itself among them (CR 801.2b), so
--- one with no rival in range survives and two out of each other's range both do.
--- Under an unlimited range every world permanent is every one's rival, which is
--- CR 704.5k's table-wide comparison. data/scenarios/range-of-influence's "CR 801.12 the
--- world rule compares only world permanents within range" proves it.
---
--- A put-into-graveyard, NOT a destruction, so the caller consults neither
--- indestructible (CR 702.12b) nor a regeneration shield.
+-- A put-into-graveyard, NOT a destruction.
 worldVictims :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 worldVictims pcs gs =
   let stamped oid = case Map.lookup oid pcs of
@@ -657,13 +579,10 @@ worldVictims pcs gs =
    in fmap snd (filter buried worlds)
 
 -- CR 704.5z / 303.7a: of the Roles one player controls attached to one
--- permanent, all but the one with the most recent timestamp go to their owners'
--- graveyards. Object.timestamp is that clock: CR 613.7d stamps entry and CR
--- 613.7e restamps every attachment (Event.attach). CR 613.7m makes timestamps
--- distinct (Parun.Engine.Restamp); the object id only makes the order total.
---
--- Read off the projection, so the Role subtype and the controller are the
--- current ones. A put-into-graveyard, not a destruction.
+-- permanent, all but the one with the most recent timestamp. CR 613.7e
+-- restamps every attachment (Event.attach). CR 613.7m makes timestamps
+-- distinct (Parun.Engine.Restamp); the object id only makes the order total. A
+-- put-into-graveyard, not a destruction.
 roleVictims :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> [ObjectId.ObjectId]
 roleVictims pcs grants gs =
   let keyed oid = do
@@ -686,34 +605,24 @@ roleVictims pcs grants gs =
 checkStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game ()
 checkStateBasedActions instead = Monad.void (performStateBasedActions instead)
 
--- One SBA pass, also reporting whether any state-based action was PERFORMED (a
--- creature buried or a player departed). CR 704.3: the caller repeats the check
--- while that flag is True. The flag lets the CR 117.5 settle loop (Engine) decide
--- whether to repeat WITHOUT a deep GameState comparison.
+-- One SBA pass, also reporting whether any state-based action was PERFORMED.
+-- CR 704.3: the caller repeats the check while that flag is True, which spares
+-- the settle loop a deep GameState comparison.
 --
--- Monadic because CR 704.5f's put-into-graveyard and CR 704.5g's destruction both
--- go through funnels that can raise a CR 616 replacement prompt: a creature dying
--- with two applicable death-replacements must ask its controller which to apply.
+-- Monadic because its zone changes and destructions can raise a CR 616
+-- replacement prompt.
 --
--- The whole pass is ONE event, which Event.simultaneously stamps on everything it
--- records: CR 704.3 performs all applicable state-based actions "simultaneously
--- as a single event". That is the rule every classification below already rests
--- on -- each is computed from the SAME pre-pass board -- so the bracket only
--- carries into the event log a fact this function has always asserted. What it
--- buys is CR 603.10a's look-back: a permanent this pass buries is on the board a
+-- The whole pass is ONE event (CR 704.3), stamped by Event.simultaneously, and
+-- each classification below is computed from the SAME pre-pass board. So for
+-- CR 603.10a's look-back, a permanent this pass buries is on the board a
 -- permanent it buries alongside is read against.
---
--- The bracket spans the whole pass and not each victim, which is the rule's own
--- scope: the put-into-graveyard batch, the destruction batch and the departures
--- are one check, and splitting them would make CR 704.3's "simultaneously" a
--- sequence again.
 --
 -- `instead` runs the effects a replacement put in place of a loss this pass
 -- meets (Lich's Mirror's reset),
 -- Parun.Engine.Resolve.Effect.runDamageRewriteEffect, which this module cannot
--- import: they run INSIDE the pass, CR 614.1a's "instead", before the pass
--- moves anything (checkOnce says why). Also answers the Snapshot the pass
--- judged by, with the state it was taken of (Engine.settlePasses).
+-- import: they run INSIDE the pass (CR 614.1a), before the pass moves anything
+-- (checkOnce says why). Also answers the Snapshot the pass judged by, with the
+-- state it was taken of (Engine.settlePasses).
 performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
 performStateBasedActions = performStateBasedActionsGiven Nothing
 
@@ -725,16 +634,14 @@ performStateBasedActions = performStateBasedActionsGiven Nothing
 performStateBasedActionsGiven :: Maybe (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
 performStateBasedActionsGiven given instead = Event.causedBy Nothing $ do
   -- CR 704.1 / 704.2: a state-based action is a game rule's, never the effect
-  -- (CR 609.1) of a spell resolving around a mid-resolution check (CR 725.1c),
-  -- so Tamiyo, Collector of Tales stops no CR 704.5s sacrifice.
+  -- (CR 609.1) of a spell resolving around a mid-resolution check (CR 725.1c).
   -- data/scenarios/tamiyo-collector-of-tales-lets-an-opponents-time-stop-*
   -- proves it.
   --
-  -- CR 603.4: the board the events before this check left, which the check can
-  -- change before their triggers are placed (CR 704.3). data/scenarios/trigger's
-  -- Lone Revenant scenario proves it. CR 603.8: and the board a state trigger
-  -- armed on it has triggered on, which data/scenarios/trigger's City in a Bottle
-  -- scenario proves.
+  -- CR 603.4 and CR 603.8: the board the events before this check left, which
+  -- the check can change before their triggers are placed (CR 704.3), and
+  -- which a state trigger may be armed on. data/scenarios/trigger's Lone
+  -- Revenant and City in a Bottle scenarios prove them.
   State.modify' Trigger.fileBoards
   -- CR 800.4a's fourth clause comes "Then", after the departures this pass
   -- performs, so it runs once the pass's event has closed
@@ -743,16 +650,15 @@ performStateBasedActionsGiven given instead = Event.causedBy Nothing $ do
   thenExile
   pure (acted, judged)
 
--- The objects `act` moves out of their zones, run on `gs` and discarded:
--- what a destruction's replacement in a check would move, which a loss's
--- replacement in it contests (checkOnce). A question the run raises (CR
--- 616.1's order between two replacements of the move) takes
--- Replay.defaultAnswer: the real run asks it.
+-- The objects `act` moves out of their zones, run on `gs` and discarded: what
+-- a destruction's replacement in a check would move, which a loss's
+-- replacement in it contests (checkOnce). A question the run raises (CR 616.1)
+-- takes Replay.defaultAnswer: the real run asks it.
 --
--- Unprinted: a destruction replacement whose own effects ask before they
--- move (a "may"), where the answer decides what moves;
--- Parun.EffectLintSpec's "CR 614.1a no destruction replacement asks before it
--- moves" keeps it out of card data.
+-- Unprinted: a destruction replacement whose own effects ask before they move
+-- (a "may"), where the answer decides what moves; Parun.EffectLintSpec's "CR
+-- 614.1a no destruction replacement asks before it moves" keeps it out of card
+-- data.
 wouldMove :: Game.Type.Game () -> GameState.GameState -> Set.Set ObjectId.ObjectId
 wouldMove act gs =
   let after = Program.foldProgram (Replay.defaultAnswer . Asked.prompt) (State.execStateT act gs)
@@ -812,17 +718,12 @@ checkOnce given instead = do
       -- every other classification above -- see fallsOff's Haddock for why an
       -- Aura whose creature dies THIS pass survives it and falls off the next.
       unattachedAuras = filter (\oid -> fallsOff pools gs oid && not (isBestowed gs oid)) onBattlefield
-      -- CR 702.103f: a bestowed Aura that becomes unattached, or is attached to
-      -- an illegal object or player, "ceases to be bestowed" instead -- "an
-      -- exception to rule 704.5m", which is why this is subtracted from
-      -- unattachedAuras above rather than added beside it. The CONDITION is the
-      -- same one, so the rule and its exception cannot come apart: whatever would
-      -- have buried the Aura unbestows it.
-      --
-      -- Judged against the same pre-pass pcs/gs as everything else (CR 704.3).
-      -- What reaches it is a host still there that the Aura can no longer
-      -- enchant, or an Aura with no enchant ability left; a host that leaves
-      -- unbestows it as it goes (Event.Caused.unbestowFrom).
+      -- CR 702.103f: a bestowed Aura that becomes unattached, or is attached
+      -- to an illegal object or player, "ceases to be bestowed" instead, the
+      -- exception to CR 704.5m, so the CONDITION is unattachedAuras's. What
+      -- reaches it is a host still there that the Aura can no longer enchant,
+      -- or an Aura with no enchant ability left; a host that leaves unbestows
+      -- it as it goes (Event.Caused.unbestowFrom).
       unbestowing = filter (\oid -> fallsOff pools gs oid && isBestowed gs oid) onBattlefield
       -- CR 704.5n and CR 704.5p: computed from the same pre-pass state, for the
       -- same reason. One list because they share an action -- detach, stay on
@@ -868,58 +769,35 @@ checkOnce given instead = do
       -- CR 704.6f / 312.7: face-up phenomena whose triggered abilities have all
       -- left the stack, reading the unscanned events for CR 704.5t's reason.
       spentPhenomena = Planechase.spentPhenomena (Trigger.eventTriggers (Event.unscannedGrouped gs) gs) gs
-      -- CR 704.5s / 715.4, from the SAME pre-pass state as everything above.
-      -- Lives in Parun.Engine.Saga with the rest of rule 715, the way CR 704.5aa
-      -- lives in Parun.Engine.Speed.
+      -- CR 704.5s / 715.4. The unscanned event log is an input because CR
+      -- 704.5s exempts a Saga whose chapter ability "has triggered but not yet
+      -- left the stack", and Engine.performSettle runs this pass before
+      -- placePendingTriggers. See Saga.awaitingChapter.
       --
-      -- The unscanned event log is an input because CR 704.5s exempts a Saga whose
-      -- chapter ability "has triggered but not yet left the stack", and the window
-      -- where such an ability has triggered but is not yet ON the stack is real:
-      -- Engine.performSettle runs this pass before placePendingTriggers. See
-      -- Saga.awaitingChapter.
+      -- CR 101.2's prohibition is subtracted HERE and not left to the funnel's
+      -- own gate, for TERMINATION: a finished Saga that can't be sacrificed
+      -- would keep `acted` True forever while moving nothing.
+      -- data/scenarios/saga's "CR 101.2 a finished Saga that cannot be
+      -- sacrificed is left where it stands" reaches this line, but proves only
+      -- the outcome, the funnel refusing the move either way.
       --
-      -- CR 101.2's prohibition is subtracted HERE and not left to the funnel's own
-      -- gate, and that is a TERMINATION argument rather than a tidiness one: a
-      -- finished Saga that can't be sacrificed would keep `acted` below True
-      -- forever while moving nothing, and CR 704.3's "repeat until no
-      -- state-based action is performed" would never come to rest. Nothing is
-      -- PERFORMED for such a Saga, so nothing is reported -- which is also what
-      -- the rule says, since CR 101.2 stops the sacrifice from happening at all.
-      --
-      -- The pool DOES reach this line now: a prohibition (Garland, Royal
-      -- Kidnapper) can name CREATURES, and Summon: Choco/Mog is both a Saga and a
-      -- creature, so alice controlling bob's copy of it is a board that gets here
-      -- -- data/scenarios/saga's "CR 101.2 a finished Saga that cannot be sacrificed is
-      -- left where it stands". That case proves the OBSERVABLE and not this line:
-      -- neutering the subtraction left the suite green (2026-09-15), the sacrifice
-      -- funnel's own CR 101.2 gate refusing the move either way. The line stands
-      -- as the termination guard, whose failure is a hang rather than a wrong
-      -- answer.
-      --
-      -- Event.causedActProhibited's refusal needs no subtraction: this pass runs
-      -- with no cause (performStateBasedActions), so it never refuses here.
+      -- Event.causedActProhibited's refusal needs no subtraction: this pass
+      -- runs with no cause (performStateBasedActions).
       told =
         filter
           (\(_, oid) -> not (ObjectRestriction.cantBeSacrificed oid gs))
           (Saga.sacrificing (\oid -> Projection.controllerOf oid gs) pcs (Event.unscannedEvents gs) gs)
-      -- CR 704.5v / 310.7 and CR 704.5w / 310.8, from the SAME pre-pass state as
-      -- everything above, and living in Parun.Engine.Battle with the rest of rule
-      -- 310 the way CR 704.5s lives in Parun.Engine.Saga.
-      --
-      -- What has triggered off the unscanned log is an input for the reason CR
-      -- 704.5s's log is: rule 704.5v exempts a SIEGE that is the source of ANY
-      -- ability that "has triggered but not yet left the stack", and this pass
-      -- runs before placePendingTriggers. Rule 704.5w exempts nothing. See
-      -- Battle.awaitingAbility.
+      -- CR 704.5v / 310.7 and CR 704.5w / 310.8. What has triggered off the
+      -- unscanned log is an input because CR 704.5v exempts a SIEGE that is
+      -- the source of ANY ability that "has triggered but not yet left the
+      -- stack", and this pass runs before placePendingTriggers. CR 704.5w
+      -- exempts nothing. See Battle.awaitingAbility.
       routed = Battle.defeated pcs (Event.triggeredSources gs) gs
       -- CR 704.5x / 704.5y: the battles whose protector designation has become
-      -- illegal, paired with the projection and controller the re-choice needs.
-      -- What "illegal" means is CR 310.11, and it lives in Parun.Engine.Battle with
-      -- the rest of rule 310, the way CR 704.5s lives in Parun.Engine.Saga.
-      --
-      -- Computed from the SAME pre-pass pcs/gs as every classification above, so
-      -- a battle whose protector is a player this pass is about to remove is
-      -- judged against the board the pass began in (CR 704.3).
+      -- illegal (CR 310.11), paired with the projection and controller the
+      -- re-choice needs. A battle whose protector is a player this pass is
+      -- about to remove is judged against the board the pass began in (CR
+      -- 704.3).
       undefendedOne oid = do
         pc <- Map.lookup oid pcs
         Monad.guard (Battle.isBattle pc)
@@ -928,21 +806,17 @@ checkOnce given instead = do
         pure (oid, pc, controller)
       undefended = Maybe.mapMaybe undefendedOne onBattlefield
   -- The state-based actions that ASK: CR 704.5j's legend rule, CR 704.5x and
-  -- 704.5y's protectors, CR 704.5u's sectors and CR 903.9a's offer of the command
-  -- zone. All ask BEFORE anything below moves, so every choice is made against the
-  -- state this pass began in (CR 704.3's simultaneity), and all in ONE turn order
-  -- (askInTurn), since CR 101.4 has a player make every choice required of them
-  -- before the next makes any.
+  -- 704.5y's protectors, CR 704.5u's sectors and CR 903.9a's offer of the
+  -- command zone. All ask BEFORE anything below moves (CR 704.3), and all in
+  -- ONE turn order (askInTurn, CR 101.4).
   --
-  -- CR 702.158c sets one order of its own: a space sculptor's controller assigns
-  -- sectors after everybody without one, so theirs wait for a second round:
+  -- CR 702.158c: a space sculptor's controller assigns sectors after everybody
+  -- without one, so theirs wait for a second round:
   -- docs/decisions/when-a-space-sculptors-controller-makes-its-other-state-based-choices.md.
   --
-  -- A permanent this pass is ALSO about to move is still asked about: the actions
-  -- are simultaneous, so neither is conditioned on the other having been skipped.
-  -- A protector's stamp is then erased by Object.newIncarnation when the move
-  -- lands. A commander offered the command zone is in a graveyard or in exile
-  -- already, and every batch below moves things OFF the battlefield.
+  -- A permanent this pass is ALSO about to move is still asked about: the
+  -- actions are simultaneous. A protector's stamp is then erased by
+  -- Object.newIncarnation when the move lands.
   --
   -- data/scenarios/sba-order/ proves the order.
   let (sectorsFirst, sectorsLast) = SpaceSculptor.owed pcs gs
@@ -971,15 +845,10 @@ checkOnce given instead = do
   -- and not an event: CR 310.9a's designation is a mark on the object, and neither
   -- rule 704.5x nor 704.5y makes it trigger anything.
   State.modify' (\g -> g {GameState.objects = Foldable.foldl' (\m (oid, picked) -> Map.adjust (\o -> o {Object.protector = picked}) oid m) (GameState.objects g) redesignated})
-  -- CR 310.11's second sentence: "if no player can be chosen this way, the battle
-  -- is put into its owner's graveyard". NOT EXERCISED by any test, and no board
-  -- can exercise it: CR 310.9a's two branches are the whole candidate rule, and
-  -- neither empties in a running game. A Siege's candidates are its controller's
-  -- opponents still in the game, so an empty list means a controller with no
-  -- opponent left, which CR 104.2a has already ended; a battle with no battle
-  -- types takes its own controller, who is in the game by virtue of controlling a
-  -- permanent (CR 800.4a). Kept because the alternative is a battle that sits at
-  -- no protector forever, re-asked and unanswerable every pass.
+  -- CR 310.11's second sentence: a battle no player can protect. NOT EXERCISED
+  -- by any test, and no board can exercise it: neither of CR 310.9a's
+  -- candidate lists empties in a running game (CR 104.2a, CR 800.4a). Kept
+  -- because the alternative is a battle re-asked and unanswerable every pass.
   let undefendable = Maybe.mapMaybe (\(oid, picked) -> if Maybe.isNothing picked then Just oid else Nothing) redesignated
       -- CR 616.1: where the batches below ask what replaces a member's move,
       -- destruction or sacrifice, they ask in APNAP order. The cr-616-1 scenarios
@@ -991,22 +860,18 @@ checkOnce given instead = do
       -- board for CR 704.3's reason, so a Platinum Angel this same pass buries
       -- still protects its controller until the next check.
       leaving = filter (\pid -> losesNow gs pid && not (PlayerEffect.precludes GameOutcome.Lose pid gs)) (Game.stillPlaying gs)
-  -- CR 704.5g/h: destruction through the funnel, Regenerable -- the point rather
-  -- than a default, since CR 701.19a's shield exists to replace exactly this
-  -- destruction. ByRule for the mirror-image reason: no effect is destroying
-  -- anything here, so CR 122.1c's shield counter does not save a permanent whose
-  -- marked damage is lethal.
+  -- CR 704.5g/h: destruction through the funnel. Regenerable, since CR
+  -- 701.19a's shield exists to replace exactly this. ByRule, since no effect
+  -- is destroying anything, so CR 122.1c's shield counter does not save the
+  -- permanent.
   --
-  -- A permanent this pass puts into a graveyard is excluded: CR 704.5j, 704.5k,
-  -- 704.5m, 704.5z and the rest are put-into-graveyards, not destructions, so
-  -- none offers the shield an opportunity nor may consume one here.
+  -- A permanent this pass puts into a graveyard is excluded: those are not
+  -- destructions, so none may consume a shield here.
   --
-  -- Settled HERE, on the SAME pre-pass board as the put-into-graveyard batch,
-  -- because CR 704.3 makes the whole check one event, and BEFORE a reset in
-  -- place of a loss runs: a destruction a shield replaces leaves its permanent
-  -- where it is, so the permanent does not contest the reset's move (Lich's
-  -- Mirror's ruling is about a permanent "put into your graveyard"). The
-  -- funnel's CR 702.12b gate is judged against that board too. The scenario
+  -- Settled HERE, on the SAME pre-pass board as the put-into-graveyard batch
+  -- (CR 704.3), and BEFORE a reset in place of a loss runs: a destruction a
+  -- shield replaces leaves its permanent where it is, so the permanent does
+  -- not contest the reset's move (Lich's Mirror's ruling). The scenario
   -- cr-616-1-lich-s-mirror-s-reset-takes-a-regenerating-blocker-unasked proves
   -- it. What a destruction's replacement queued -- Crackling Emergence's
   -- sacrifice, umbra armor's destruction of its Aura -- runs with the losses'
@@ -1063,27 +928,19 @@ checkOnce given instead = do
     State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.contested = contesting pending contested, Scratch.bracketsAroundReplacement = brackets g}})
     within (instead pending)
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.contested = Map.empty, Scratch.bracketsAroundReplacement = 0}})
-  -- Every put-into-graveyard this pass performs, as ONE deduplicated batch:
-  -- CR 704.5f (toughness <= 0), CR 704.5i (loyalty 0), CR 704.5j (the legend
-  -- rule's losers), CR 704.5k (the world rule's), CR 704.5m (an Aura attached to
-  -- nothing), CR 704.5z (a superseded Role), CR 704.5v/704.5w (a battle at
-  -- defense 0), CR 704.5x/704.5y (a battle no player can protect) and the
-  -- Unstable FAQ's unassembled Contraption. None of
-  -- them is a destruction, so none consults indestructible or a regeneration
-  -- shield.
+  -- Every put-into-graveyard this pass performs, as ONE deduplicated batch.
+  -- None of them is a destruction, so none consults indestructible or a
+  -- regeneration shield.
   --
   -- Deduplicated because the sets overlap: a legend at 0 toughness whose
-  -- controller kept a DIFFERENT copy is named by 704.5f and 704.5j alike, and
-  -- moving it twice would emit a second zone-change event and fire its
-  -- dies-triggers again. 704.5f and 704.5k overlap reachably too, via Opalescence
-  -- plus Night of Souls' Betrayal on a world enchantment.
+  -- controller kept a DIFFERENT copy is named by CR 704.5f and 704.5j alike,
+  -- and moving it twice would emit a second zone-change event and fire its
+  -- dies-triggers again.
   --
-  -- Moved as a BATCH on the pre-pass state, not one move at a time on the live
-  -- board, for the same CR 704.3 reason every classification above was computed
-  -- from `gs`: each member's CR 616.1 loop collects its replacement candidates
-  -- from the board the pass began in, so an animated Rest in Peace this pass is
-  -- itself burying still exiles the cards the rest of the batch would put into
-  -- graveyards. See Parun.Engine.Replacement's applyReplacementsIn.
+  -- Moved as a BATCH on the pre-pass state (CR 704.3): each member's CR 616.1
+  -- loop collects its replacement candidates from the board the pass began in,
+  -- so an animated Rest in Peace this pass is itself burying still exiles the
+  -- rest of the batch. See Parun.Engine.Replacement's applyReplacementsIn.
   Foldable.traverse_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Graveyard) buried
   -- CR 903.9a's ACTION half: "its owner may put it into the command zone". A real
   -- zone change (CR 400.7 mints a fresh incarnation), so it goes through the same
@@ -1091,35 +948,28 @@ checkOnce given instead = do
   -- commander leaving a graveyard is a zone change like any other, and anything
   -- watching for one must see it.
   Foldable.traverse_ (\oid -> Event.changeZoneInBatch Settle.none gs oid Zone.Command) returningCommanders
-  -- CR 704.5n / 704.5p: the Equipment does NOT follow its creature -- it detaches
-  -- and stays. Not a zone change, so unlike the Aura above it does not funnel
-  -- through Parun.Engine.Event's zone-change road: no Moved event and no
-  -- replacement. It does record CR 701.3d's own event, below.
+  -- CR 704.5n / 704.5p: the Equipment detaches and stays. Not a zone change,
+  -- but it does record CR 701.3d's own event, below.
   --
   -- CR 702.103f shares the action, Event.detachIn ending the bestowed state of
-  -- whatever it detaches. `gs` is the board the event looks back to, since this
-  -- pass may already have buried the host.
+  -- whatever it detaches. `gs` is the board the event looks back to, since
+  -- this pass may already have buried the host.
   Foldable.traverse_ (Event.detachIn gs) (ListUtils.nubOrd (detaching <> unbestowing))
   -- CR 704.5g/h: the destructions settled above go to their graveyards, with
   -- the put-into-graveyard batch's board for CR 704.3's reason. A member Lich's
   -- Mirror's reset took is gone, and the move finds nothing (CR 614.7).
   Foldable.traverse_ (\oid -> Event.removing Removal.Destruction oid (Event.changeZoneInBatch Settle.none gs oid Zone.Graveyard)) standing
-  -- CR 704.5s / 715.4: the Saga's controller SACRIFICES it. Neither a
-  -- put-into-graveyard nor a destruction, so it joins neither batch above -- CR
-  -- 701.21a is its own game action, ungated by indestructible and offering
-  -- regeneration nothing, and it goes through Parun.Engine.Event.Action.sacrificeInBatch,
-  -- the one funnel for it.
+  -- CR 704.5s / 715.4: the Saga's controller SACRIFICES it (CR 701.21a),
+  -- neither a put-into-graveyard nor a destruction.
   --
-  -- ONE batch on the SAME pre-pass board as the two above, for CR 704.3's reason:
-  -- the whole check is one event, so a replacement effect belonging to a Saga this
-  -- pass is itself sacrificing is still in force for the rest of the batch. Two
-  -- Sagas finishing together is the board that shows it, and
-  -- Parun.SagaSpec's "CR 704.3 / 715.4 two Sagas finishing together are sacrificed
-  -- as one event" is the proof.
+  -- ONE batch on the SAME pre-pass board as the two above (CR 704.3), so a
+  -- replacement effect belonging to a Saga this pass is itself sacrificing is
+  -- still in force for the rest of the batch. Parun.SagaSpec's "CR 704.3 /
+  -- 715.4 two Sagas finishing together are sacrificed as one event" is the
+  -- proof.
   --
-  -- The funnel's own existence check stays live, which is what drops a Saga some
-  -- other action this pass already moved (CR 614.7's shape, destroyInBatch's third
-  -- reader).
+  -- The funnel's own existence check drops a Saga some other action this pass
+  -- already moved.
   Event.sacrificeInBatch Settle.none gs (Replacement.bySeat gs (Just . fst) told)
   -- CR 104.2a/800.4a: the losers whose loss stood leave together (CR 704.3).
   -- Departure.leaveAll is monadic for CR 800.4a's fourth clause, which is why
@@ -1130,13 +980,12 @@ checkOnce given instead = do
       -- a zone of their own -- a token anywhere but the battlefield, a copy of a
       -- spell anywhere but the stack, a copy of a card anywhere but the stack, the
       -- battlefield and CR 723.3c's exile. ONE pass, because CR 704.3 makes the
-      -- whole check one event and the arms differ only in which zones they keep.
+      -- whole check one event.
       --
-      -- Computed from the post-bury state so a token that just died (now in the
-      -- graveyard) or was redirected (Rest in Peace -> exile) is removed here; its
-      -- move already emitted a zone-change event, so a future dies-trigger still
-      -- sees it (CR 111.7's parenthetical). Keyed to "not on the battlefield",
-      -- never to a specific zone, so exile is caught too.
+      -- Computed from the post-bury state, so a token that just died or was
+      -- redirected (Rest in Peace -> exile) is removed here; its move already
+      -- emitted a zone-change event, so a dies-trigger still sees it (CR
+      -- 111.7).
       isVanishing oid = case Game.lookupObject oid departed of
         Nothing -> False
         -- CR 704.5d's own arm, asked through Game.tokenHasLeftTheBattlefield -- the
@@ -1147,30 +996,15 @@ checkOnce given instead = do
         Just obj | Game.tokenHasLeftTheBattlefield obj -> True
         Just obj -> case Object.source obj of
           -- CR 704.5e / 707.10a: a copy of a spell in a zone other than the
-          -- stack ceases to exist. The SAME pass and the same shape as the
-          -- token rule above -- one kind of object, one zone it may be in --
-          -- which is why it reads the object's own zone rather than a zone set,
-          -- for the reason that arm gives.
-          --
-          -- What reaches it is the copy's own resolution: CR 608.2n puts the
-          -- resolved copy into its owner's graveyard like any other spell, and
-          -- this removes it there. CR 725.1b's exile and CR 701.6a's countering
-          -- arrive the same way.
+          -- stack. What reaches it is the copy's own resolution (CR 608.2n),
+          -- CR 725.1b's exile and CR 701.6a's countering.
           Source.OfSpellCopy _ -> Object.zone obj /= Zone.Stack
-          -- The rule's SECOND sentence, and the one exception the rules state to
-          -- it. CR 704.5e: "if a copy of a card is in any zone other than the
-          -- stack or the battlefield, it ceases to exist" -- so the same shape
-          -- again with two zones instead of one. CR 723.3c adds exile for as long
-          -- as its own condition holds ("this copy remains in exile for as long as
-          -- the prepared permanent remains on the battlefield and has the prepared
-          -- designation. This is an exception to rule 704.5e"), which
-          -- Parun.Engine.Prepare.copyStands is.
-          --
-          -- So this pass is what ENDS the copy as well as what keeps it:
-          -- nothing else has to watch the permanent leave or unprepare, because
-          -- the condition is read live here on the next check.
+          -- CR 704.5e's SECOND sentence: a copy of a card may be on the stack
+          -- or the battlefield, and CR 723.3c adds exile for as long as its
+          -- condition holds (Parun.Engine.Prepare.copyStands). The condition
+          -- is read live here, so this pass is also what ENDS the copy:
           -- Parun.PreparationSpec's "CR 723.3c the copy leaves exile when the
-          -- Aviator leaves the battlefield" is what proves that half.
+          -- Aviator leaves the battlefield" proves it.
           Source.OfCardCopy _
             | Object.zone obj == Zone.Exile -> not (Prepare.copyStands obj departed)
             | otherwise -> Foldable.notElem (Object.zone obj) [Zone.Stack, Zone.Battlefield]
@@ -1188,19 +1022,13 @@ checkOnce given instead = do
                 { TurnRegisters.damageScannedThrough = watermark
                 }
           }
-      -- CR 704.5q's removal is a REMOVAL (rule 122.3 uses the word), so it goes
-      -- through Event.removeCountersPure, CR 122's funnel, and records the same
-      -- GameEvent.CountersRemoved every other removal does -- Protean Hydra's
-      -- "whenever a +1/+1 counter is removed from this creature" is the pool's
-      -- reader. Run over `drained`, so a permanent this pass already buried
-      -- records nothing.
+      -- CR 704.5q's removal goes through Event.removeCountersPure, CR 122.3's
+      -- funnel, and records GameEvent.CountersRemoved for Protean Hydra's
+      -- trigger to read. Run over `drained`, so a permanent this pass already
+      -- buried records nothing.
       --
-      -- ONE RECORD PER PERMANENT PER KIND, whatever N is -- CR 704.3 makes the
-      -- whole check one event, so a permanent with three +1/+1 and two -1/-1
-      -- counters had two +1/+1 counters removed ONCE, and Protean Hydra's trigger
-      -- fires once. Two records rather than one because the constructor carries a
-      -- single kind and rule 704.5q removes both, which is Damage's posture for a
-      -- permanent that is a battle and a planeswalker at once.
+      -- ONE RECORD PER PERMANENT PER KIND, whatever N is: CR 704.3 makes the
+      -- whole check one event, so Protean Hydra's trigger fires once.
       annihilate g (oid, n) = Foldable.foldl' (\h kind -> Event.removeCountersPure Nothing oid kind n h) g [CounterKind.PlusOnePlusOne, CounterKind.MinusOneMinusOne]
       annihilated = Foldable.foldl' annihilate drained annihilations
       -- CR 704.5r's removal through the same funnel, one record per permanent

@@ -2,14 +2,11 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Target's per-player slots: CR 601.2c's "for each opponent,
--- ... up to one target ... that player controls", announced once per opponent
--- (Target.announcedSlots) and re-judged per copy at CR 608.2b
--- (Target.boundCopies). Riptide Gearhulk and Enigma Thief take the triggered
--- road, Dismantling Wave and Blatant Thievery the spell's, The Theorist, Jace
--- Beleren the activation's. Sepulchral Primordial and Afterlife from the Loam
--- reach "that player's graveyard" instead. Every board has three seats, so "each
--- opponent" and "that player" are never the same seat by accident.
+-- Covers Parun.Engine.Target's per-player slots: CR 601.2c's "for each
+-- opponent, ... up to one target ... that player controls", announced once per
+-- opponent (Target.announcedSlots) and re-judged per copy at CR 608.2b
+-- (Target.boundCopies). Every board has three seats, so "each opponent" and
+-- "that player" are never the same seat by accident.
 module Parun.TargetPerPlayerSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State

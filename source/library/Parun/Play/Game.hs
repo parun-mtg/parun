@@ -99,14 +99,14 @@ remembered stored kept live = Answerer.MkAnswerer $ \asked -> case Protocol.requ
         underneath (kept (Protocol.encodeAnswer (Asked.prompt asked) answer))
         pure answer
 
--- | A game over the card reference `registry` ('consulting'), under
--- `settings`' options and format (CR 800.2, 100.2), from setup to its result,
--- its prompts answered through `fold`; the head of the matchup plays first,
--- and each seat starts at its graveyard order in `orders`, under the host's
--- `limits`, its log opening on the seat `picked` to choose who plays first,
--- if one was (Driver.match). Left is why play stopped before the end.
--- RecordSpec's Yorion, Sky Nomad case proves the format reaches the game,
--- and its ante case the options.
+-- | A game over the card reference `registry` ('consulting'), under `settings`'
+-- options and format (CR 800.2, 100.2), from setup to its result, its prompts
+-- answered through `fold`; the head of the matchup plays first, and each seat
+-- starts at its graveyard order in `orders`, under the host's `limits`, its log
+-- opening on the seat `picked` to choose who plays first, if one was
+-- (Driver.match). Left is why play stopped before the end. RecordSpec's Yorion,
+-- Sky Nomad case proves the format reaches the game, and its ante case the
+-- options.
 run :: (Monad m) => Driver.Fold (Play m) -> Registry.Registry m -> GameSettings.GameSettings -> Limits.Limits -> [Observer.Observer (Play m)] -> Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Play m)) -> Generator.Generator -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> m (Either Text.Text (Result.Result, GameState.GameState))
 run fold registry settings limits observers seats generator orders picked matchup =
   playing generator (Driver.match fold observers (consulting registry seats) settings limits orders picked matchup)

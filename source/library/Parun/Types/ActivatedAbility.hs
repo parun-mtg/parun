@@ -30,17 +30,13 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- card". CastingCosts.additionalCostChoices' shape, offered the same way
     -- (Parun.Engine.Cost.withChoices). Empty is every other ability.
     costChoices :: [CostChoice.CostChoice],
-    -- | CR 101.1: the ceilings this ABILITY's own words put on the value of X its
-    -- activator announces at CR 602.2b via rule 601.2b -- Blighted Nightmare's "X
-    -- can't be greater than the greatest toughness among creatures you control".
-    -- Empty for every ability that states none, which is nearly all of them.
+    -- | CR 101.1: the ceilings this ABILITY's own words put on the value of X
+    -- its activator announces at CR 602.2b via CR 601.2b (Blighted Nightmare's
+    -- "X can't be greater than the greatest toughness among creatures you
+    -- control").
     --
-    -- ON THE ABILITY and not on Parun.Types.Face.maximumX, which is the same
-    -- sentence printed about a SPELL's X: one card can print both, and one face
-    -- field cannot hold two ceilings bounding two different announcements. Every
-    -- other reason that field's haddock gives -- the list for CR 101.2, Quantities
-    -- rather than Naturals, read once at the announcement -- holds here unchanged,
-    -- and Parun.Engine.Cost.ceilingOf is the evaluator both share.
+    -- ON THE ABILITY and not on Parun.Types.Face.maximumX, which bounds a
+    -- SPELL's X: one card can print both.
     maximumX :: [Quantity.Quantity],
     -- | CR 107.3c: the value of X this ability's own text defines -- Soul
     -- Foundry's "X is the mana value of that card" -- so its activator announces
@@ -59,11 +55,8 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- unless the ability says otherwise -- Glittering Lion's "Any player may
     -- activate this ability".
     --
-    -- A SEPARATE field from `restrictions` above rather than another arm of that
-    -- list, because the two clauses compose and point opposite ways: a rider
-    -- narrows the window, this widens the permission, and Endbringer's Revel
-    -- prints both at once. A list arm would also make "no clause at all" and
-    -- "only the controller" two different values for one fact.
+    -- Not another arm of `restrictions`: a rider narrows the window, this
+    -- widens the permission, and Endbringer's Revel prints both at once.
     activator :: Activator.Activator,
     -- | CR 611.3a: the "as long as" clause of a static ability that GRANTS this
     -- one, or Nothing for an ability the object simply has. Producers are CR
@@ -81,11 +74,8 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- a GRAVEYARD (CR 113.6m, 702.178b).
     condition :: Maybe Condition.Condition,
     -- | The name another clause of the SAME card uses to refer to this ability,
-    -- or Nothing for an ability nothing refers to, which is nearly all of them.
-    --
-    -- The one producer is CR 613.1f's named removal: a Licid's "this creature
-    -- loses this ability" is a layer-6 removal of the very ability that created
-    -- it, and Modification.LoseNamedAbility carries the name back.
+    -- or Nothing for one nothing refers to: a Licid's "this creature loses this
+    -- ability" (CR 613.1f, Modification.LoseNamedAbility).
     --
     -- A reference and not an identity: two abilities may share a name, and a
     -- removal naming it removes both.

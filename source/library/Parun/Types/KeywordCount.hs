@@ -8,15 +8,13 @@ import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | The N of CR 702.181a's "mobilize N", CR 702.189a's "firebending N", CR
--- 702.45a's "bushido N", CR 702.46a's "soulshift N" and CR 702.86a's
--- "annihilator N", CR 702.21b's ward X (Parun.Types.Ward.perEach) and an echo
--- cost's X (Parun.Types.Echo.definedX): a printed number, or one the card
--- restates as a value its ability reads (CR 608.2h; soulshift's as it triggers).
+-- | The N of a keyword such as CR 702.181a's "mobilize N", CR 702.21b's ward X
+-- (Parun.Types.Ward.perEach) and an echo cost's X (Parun.Types.Echo.definedX):
+-- a printed number, or one the card restates as a value its ability reads (CR
+-- 608.2h; soulshift's as it triggers).
 --
--- PARAMETRIC in the keyword for Parun.Types.Devour's reason: the Filter can name
--- a Keyword and Keyword names this. Only @KeywordCount Keyword.Keyword@ is ever
--- written.
+-- PARAMETRIC in the keyword because the Filter can name a Keyword and Keyword
+-- names this.
 data KeywordCount keyword
   = -- | A printed number (Dalkovan Packbeasts' mobilize 3).
     Fixed Natural.Natural

@@ -2281,14 +2281,9 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "is not implied by having attacked" $ do
       Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.declaredThisTurn = Set.singleton (AttackWindow.ThisTurn, DeclaredRole.Attacked Nothing Nothing Nothing)}) (Filter.Type.DealtDamageThisTurn Nothing Nothing False 1 Lookback.ThisTurn))) "attacked does not imply damaged"
 
-    -- CR 120.1 lets a player be dealt damage, so this atom is not vacuous for a
-    -- player the way the two above are: the fold reads the same field for either
-    -- shape of candidate, and Filter.playerView's False is a default a caller
-    -- with a board overwrites (Parun.Engine.Count.playerView). Parun.DamageSpec's
-    -- Needle Drop case is where a real board fills it.
     -- Aegar, the Freezing Flame's "a Giant, Wizard, or spell you controlled":
-    -- each source as it dealt the damage, off the event's riders, and "you"
-    -- the perspective's.
+    -- each source as it dealt the damage, off the event's riders, and "you" the
+    -- perspective's.
     Spec.it s "a source filter reads the source as it dealt the damage" $ do
       let byYourSpell = Filter.Type.DealtDamageThisTurn Nothing (Just (Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])) False 1 Lookback.ThisTurn
           byWizard = Filter.Type.DealtDamageThisTurn Nothing (Just (Filter.Type.HasSubtype Subtype.Wizard)) False 1 Lookback.ThisTurn
@@ -3123,14 +3118,12 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "a player candidate is vacuously false" $ do
       Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.HasCountersOfAnyKind)) "player"
 
-  -- CR 602.1 / 605.1a, read off the one field the builders fill. Whether an
-  -- ability is a mana ability is decided there, not here, so these cases are the
-  -- atom's plumbing; Parun.UntapRestrictionSpec is where the classification itself
-  -- is proved against two real lands.
+  -- CR 602.1 / 605.1a, read off the one field the builders fill, so these cases
+  -- are the atom's plumbing; Parun.UntapRestrictionSpec proves the
+  -- classification against two real lands.
   --
-  -- Nothing is CR 602.1 without rule 605.1a's classification. A candidate whose
-  -- ONLY activated ability is a mana ability -- Birds of Paradise, and the reason
-  -- Zirda, the Dawnwaker's condition asks Nothing -- matches Nothing and
+  -- Nothing is CR 602.1 without CR 605.1a's classification, so a candidate
+  -- whose only activated ability is a mana ability matches Nothing and
   -- ManaAbility and not NonManaAbility.
   Spec.describe s "HasActivatedAbility" $ do
     let has kinds = blackCreature {Filter.activatedAbilityCosts = fmap (\k -> (k, Cost.MkCost Nothing [])) kinds}

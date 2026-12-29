@@ -6,49 +6,31 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 
 -- | CR 118.14: how one player may spend mana toward ONE cost -- ordinarily as
--- the mana is, and under an effect that says so, as though it were mana of any
--- type.
+-- the mana is, and under an effect that says so, as though it were mana of
+-- any type.
 --
--- WHAT IT IS NOT is the whole of CR 609.4b: "this affects only how the player
--- may pay a cost. It doesn't change that cost, and it doesn't change what mana
--- was actually spent to pay that cost." So this never reaches a ManaCost, and it
--- never reaches a Parun.Types.ManaUnit either -- Parun.Engine.Mana applies AnyType
--- to the DEMANDS a cost resolves into and AnyColor to the SUPPLY each unit
--- offers, leaving the cost and the pool alone. A model
--- that rewrote either would answer CR 202.3's mana value, CR 500.5's leftover
--- pool or a "spend only black mana" restriction wrongly.
+-- CR 609.4b: it changes neither the cost nor what mana was actually spent, so
+-- this never reaches a ManaCost or a Parun.Types.ManaUnit: Parun.Engine.Mana
+-- applies AnyType to the DEMANDS a cost resolves into and AnyColor to the
+-- SUPPLY each unit offers.
 --
--- A TYPE and not a Bool, because the axis has a second point the rules already
--- write: "spend mana as though it were mana of any color" (CR 609.4b's own
--- wording), AnyColor below. Celestial Dawn's per-player sentence of that
--- wording is NOT a constructor here -- see below.
---
--- Not a per-PLAYER setting: rule 118.14's last sentence scopes the permission to
--- the spells cast under the effect that granted it ("this applies only to mana
--- that player spends to cast spells that way"), which is why it rides the
--- granting effect -- Parun.Types.ExilePlayPermission for a standing permission,
--- Parun.Types.CastFromZone for a static one and Parun.Types.CastOffer for a
--- one-cast-now offer -- rather than sitting on the player.
---
--- The per-player half of CR 609.4b is Parun.Types.SpendManaAsThough, and the two
--- cannot be one type. This one rides ONE cast's permission; that one is a
--- player's, and Celestial Dawn's sentence says different things about two manas
--- of one pool. A static "mana of any type" with no cast permission of its own
--- (Vizier of the Menagerie) is that type's `scope`, re-read live (CR 611.3a).
--- AnyColor speaks about the units its filter names, so
--- Parun.Engine.Mana.withSpending turns it into that type's clause for the cast.
+-- Not a per-PLAYER setting: rule 118.14's last sentence scopes the permission
+-- to the spells cast under the effect that granted it, so it rides that effect.
+-- The per-player half of CR 609.4b is Parun.Types.SpendManaAsThough (Celestial
+-- Dawn, which says different things about two manas of one pool; Vizier of the
+-- Menagerie, re-read live, CR 611.3a). AnyColor speaks about the units its
+-- filter names, so Parun.Engine.Mana.withSpending turns it into that type's
+-- clause for the cast.
 data ManaSpending
   = -- | The default, and every cost in the game that no effect has spoken about:
     -- a demand for red mana is served by red mana.
     AsProduced
-  | -- | CR 118.14's "mana of any type can be spent to pay that cost" -- the
-    -- player "may spend mana as though it were colorless mana or mana of any
-    -- color", which is CR 106.1b's six types.
+  | -- | CR 118.14's "mana of any type can be spent to pay that cost" (CR
+    -- 106.1b).
     --
-    -- TYPES only. CR 107.4h's {S} demands mana produced by a snow source, which
-    -- is a fact about where the mana came from rather than about what it is, and
-    -- rule 118.14 says nothing about provenance -- so a snow demand still wants a
-    -- snow supply under this permission (Parun.Engine.Mana.relax).
+    -- TYPES only: CR 107.4h's {S} asks where the mana came from, so a snow
+    -- demand still wants a snow supply under this permission
+    -- (Parun.Engine.Mana.relax).
     AnyType
   | -- | CR 609.4b's "as though it were mana of any color" (The Ruinous Powers),
     -- said of the mana the filter names: Any for every mana, Draugr

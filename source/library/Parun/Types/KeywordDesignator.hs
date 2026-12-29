@@ -5,14 +5,9 @@ module Parun.Types.KeywordDesignator where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
--- | CR 702: WHICH RULE-702 ABILITY a card's sentence names, when the sentence is
--- about the ability rather than about the object that has it -- Fluctuator's
--- "cycling abilities you activate", Boom Scholar's "exhaust abilities of other
--- permanents you control", Sunscape Battlemage's "if it was kicked with its
--- {1}{G} kicker", Scrapshooter's "if the gift was promised".
--- Parun.Engine.Keyword.designates is the one reader, asked of
--- Parun.Types.ActivatedAbility.keyword by ActivationCriteria's @grantedBy@ and of
--- Parun.Types.Object.paidCosts' keys by Quantity.TimesPaid and Filter.Paid.
+-- | CR 702: WHICH RULE-702 ABILITY a card's sentence names, when the sentence
+-- is about the ability rather than about the object that has it (Fluctuator's
+-- "cycling abilities you activate").
 --
 -- A family where the sentence drops the payload, the whole keyword where it
 -- keeps one or the keyword has none, which KeywordFamily cannot name: an
@@ -20,9 +15,8 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 -- Filter.HasKeyword, and a representative keyword read as its family would make
 -- @Equip {2}@ and @Equip {3}@ two spellings of one sentence (#522).
 --
--- PARAMETRIC in the keyword for Parun.Types.Filter's reason: Filter.Paid carries
--- one, and Keyword names Filter. Only @KeywordDesignator Keyword.Keyword@ is
--- ever written.
+-- PARAMETRIC in the keyword to break a cycle: Filter.Paid carries one, and
+-- Keyword names Filter.
 data KeywordDesignator keyword
   = -- | CR 702.6a: a keyword rule 702 writes with a payload, named with the
     -- payload dropped.

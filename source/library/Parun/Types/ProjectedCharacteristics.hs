@@ -54,54 +54,31 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
--- | The characteristics of an object after the layer fold (design.md §2.5). Maybe
--- P/T because a land has none. cardTypes/subtypes are the projected type line
--- (CR 613 layer 4). Ord derived so a copy snapshot can ride a Binding (CR 707.2).
+-- | The characteristics of an object after the layer fold (design.md §2.5). Ord
+-- derived so a copy snapshot can ride a Binding (CR 707.2).
 --
--- Wherever there is a list to empty, that list is the whole record of a strip:
--- CR 305.7's and CR 613.1f's removals leave the ability fields below EMPTY, and
+-- CR 305.7's and CR 613.1f's removals leave the ability fields below empty, so
 -- every reader sees the strip without having to know it happened. Two fields
--- are the exceptions. `lostAbilities` is for the abilities with no list: the
--- intrinsic ones the rules mint from the type line rather than store -- CR
--- 305.6's mana ability, CR 306.5b's loyalty, CR 310.4b's defense, CR 310.12b's
--- Siege trigger and CR 715.3's lore counter. `lostRulesText` is for the lists
--- the fold leaves full, whose readers gate them by CR 305.7
+-- are the exceptions: `lostAbilities` is for the intrinsic abilities the rules
+-- mint from the type line, which have no list, and `lostRulesText` for the
+-- lists the fold leaves full, whose readers gate them by CR 305.7
 -- (Parun.Engine.Projection.liveAfterLayers).
 data ProjectedCharacteristics = MkProjectedCharacteristics
   { -- | CR 201.1: the object's names after the layer fold. Copiable (CR 707.2),
-    -- which is what earns them a place here rather than a read of the printed
-    -- card: a Clone's name is the name it copied, which is what makes CR 704.5j
-    -- reach a copy.
+    -- so CR 704.5j reaches a copy.
     --
-    -- A SET, because an object does not have one name. CR 709.4a: "Each split
-    -- card has two names ... An object has the chosen name if one of its names
-    -- is the chosen name". A Room permanent has one name per unlocked door (CR
-    -- 709.5), a split card off the stack has both halves' (CR 709.4), a spell on
-    -- the stack has the cast half's alone (CR 709.3b), and a face-down object
-    -- has NONE (CR 708.2a) -- an empty set rather than an empty name.
-    --
-    -- Layer 3 changes it: CR 612.7's Spy Kit unions in every name of the game's
-    -- reference that its filter matches (Modification.AddNamesMatching), CR
-    -- 612.8 sets one name (Modification.SetName), and
-    -- CR 123.6's name stickers insert into it (Modification.InsertNameWords).
+    -- A set: a Room permanent has one name per unlocked door (CR 709.5), a
+    -- split card off the stack both halves' (CR 709.4a), and a face-down object
+    -- none (CR 708.2a), an empty set rather than an empty name. Layer 3 changes
+    -- it (CR 612.7, 612.8, 123.6).
     names :: Set.Set CardName.CardName,
-    -- | CR 205.4a: the object's supertypes after the layer fold -- the third part
-    -- of the layer-4 type line. Copiable for name's reason: a Clone of a legend
-    -- is itself legendary, without which the legend rule would spare every copy.
-    --
-    -- Its own Set rather than more CardType constructors, because CR 205.4a makes
-    -- supertypes a separate part of the type line: a permanent can be Legendary
-    -- and a Creature at once, and "is it legendary" must not be answerable by the
-    -- same question as "is it a creature".
+    -- | CR 205.4a: the object's supertypes after the layer fold. Copiable, so a
+    -- Clone of a legend is itself legendary.
     supertypes :: Set.Set Supertype.Supertype,
-    -- | CR 702: this object's keyword abilities after the layer fold, COUNTED PER
-    -- KEYWORD. An object can have the same keyword ability more than once, so
-    -- counts are the honest model: CR 702.164b sums the N values of every toxic
-    -- ability a creature has, which a Set could not say.
-    --
-    -- Redundancy (CR 702.3c defender, CR 702.9c flying) is a fact about the
-    -- QUESTION the reader asks and not about what is stored: hasKeyword asks
-    -- membership, so a doubled flying is still just flying.
+    -- | CR 702: this object's keyword abilities after the layer fold, counted
+    -- per keyword, since CR 702.164b sums the N values of every toxic ability a
+    -- creature has. Redundancy (CR 702.9c) is the reader's: hasKeyword asks
+    -- membership.
     keywords :: Map.Map Keyword.Keyword Natural.Natural,
     -- | CR 105.2 / 613.1e layer 5: the object's colours after the layer system.
     -- A Set, not a sum with a Colorless arm: CR 105.2c says a colourless object
@@ -146,27 +123,21 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     basePower :: Maybe Integer,
     -- | CR 208.4b: toughness, stamped beside basePower.
     baseToughness :: Maybe Integer,
-    -- | CR 306.5 / 109.3: the object's PRINTED loyalty, copiable (CR 707.2) -- so
-    -- a Clone entering as a copy of a planeswalker has the copy's loyalty here.
+    -- | CR 306.5 / 109.3: the object's printed loyalty, copiable (CR 707.2).
     --
-    -- Seeded from the card and touched by NO layer, unlike power/toughness above:
-    -- the CR 613 layer system has no sublayer for loyalty. What a permanent's
-    -- loyalty actually is comes from CR 306.5c -- its CounterKind.Loyalty
-    -- counters -- so this field answers only CR 306.5a's question, read by CR
-    -- 306.5b's intrinsic enters-with replacement and, off the battlefield, by
-    -- Filter.View.printedLoyalty. On the stack a printed X is the spell's (CR
-    -- 107.3i, Projection.View.withAnnouncedX).
+    -- Touched by no layer. A permanent's actual loyalty is its
+    -- CounterKind.Loyalty counters (CR 306.5c), so this field answers only CR
+    -- 306.5a's question, read by CR 306.5b's intrinsic enters-with replacement
+    -- and, off the battlefield, by Filter.View.printedLoyalty. On the stack a
+    -- printed X is the spell's (CR 107.3i, Projection.View.withAnnouncedX).
     loyalty :: Maybe Loyalty.Loyalty,
-    -- | CR 310.4 / 109.3: the object's PRINTED defense -- so a Clone entering as a
-    -- copy of a battle has the copy's defense here. The loyalty field above in
-    -- every respect except its authority: CR 707.2's list of copiable values names
-    -- loyalty and not defense (see Parun.Types.Defense).
+    -- | CR 310.4 / 109.3: the object's printed defense, as `loyalty` above,
+    -- though CR 707.2's list of copiable values names loyalty and not defense
+    -- (see Parun.Types.Defense).
     --
-    -- Seeded from the card and touched by NO layer: the CR 613 layer system has
-    -- no sublayer for defense either. What a permanent's defense actually is comes
-    -- from CR 310.4c -- its CounterKind.Defense counters -- so this field answers
-    -- only CR 310.4a's question, and the one reader is CR 310.4b's intrinsic
-    -- enters-with replacement.
+    -- Touched by no layer. A permanent's actual defense is its
+    -- CounterKind.Defense counters (CR 310.4c), so this field answers only CR
+    -- 310.4a's question, for CR 310.4b's intrinsic enters-with replacement.
     defense :: Maybe Defense.Defense,
     -- | Alchemy's intensity, which no CR rule names: the face's starting
     -- intensity plus every Modification.Intensify applied to the object.
@@ -201,20 +172,17 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- above, copiable for the same one, and read by
     -- Parun.Engine.PlayerEffect.playerAbilitiesOf.
     playerAbilities :: [PlayerStaticAbility.PlayerStaticAbility],
-    -- | CR 613.1f / 613.10: the player abilities layer 6 GRANTED the object, a
+    -- | CR 613.1f / 613.10: the player abilities layer 6 granted the object, a
     -- lent activated ability's cost instruction among them (CR 602.1b), each
-    -- with the timestamp of the effect that granted it (CR 613.7a). Apart
-    -- from playerAbilities because that list is the copiable text
-    -- Parun.Engine.PlayerEffect gates by CR 305.7, CR 612 and CR 604.2's removal
-    -- itself, none of which a grant answers to here: layer 6's own removal
-    -- empties this list, and neither CR 305.7 nor CR 612.3 reaches a granted
-    -- ability.
+    -- with the granting effect's timestamp (CR 613.7a). Apart from
+    -- playerAbilities because Parun.Engine.PlayerEffect gates that copiable
+    -- list by CR 305.7, CR 612 and CR 604.2's removal itself, none of which a
+    -- grant answers to here.
     grantedPlayerAbilities :: [(Timestamp.Timestamp, PlayerStaticAbility.PlayerStaticAbility)],
-    -- | CR 613.1f / 113.3d: the object-affecting static abilities a STATIC
+    -- | CR 613.1f / 113.3d: the object-affecting static abilities a static
     -- ability's layer-6 grant gave the object, each with the grant's timestamp
-    -- (CR 613.7a), in the order the fold applied them. Only this fold knows who
-    -- such a grant reaches, so Parun.Engine.Projection.withStaticGrants reads it back
-    -- off a projection to gather the abilities' own effects. A resolution's
+    -- (CR 613.7a), in the order the fold applied them, for
+    -- Parun.Engine.Projection.withStaticGrants to read back. A resolution's
     -- stored grant is not recorded here: its set is fixed (CR 611.2c) and
     -- Parun.Engine.Projection.View.grantedStaticAbilitiesOf reads it without a
     -- projection.
@@ -263,21 +231,14 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- object (CR 603.7, 603.2d), so only an ability that arms one decides
     -- whether it is created.
     delayedAbilities :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)),
-    -- | CR 702.5a / 613 layer 6: this object's enchant abilities after the layer
-    -- system -- what restricts an Aura spell's target and what the Aura can
-    -- enchant. Seeded from Face.enchant and added to by CR 613.1f's grant
-    -- (Modification.GainEnchant, the Licid clause), emptied by LoseAllAbilities
-    -- and by CR 305.7's strip, exactly as the three ability lists above are.
+    -- | CR 702.5a / 613 layer 6: this object's enchant abilities after the
+    -- layer system. Seeded from Face.enchant, added to by
+    -- Modification.GainEnchant, emptied by LoseAllAbilities and by CR 305.7's
+    -- strip.
     --
-    -- A LIST and not a folded Maybe TargetSlot, because CR 702.5c's conjunction
-    -- is a question a reader asks rather than a value the fold maintains: the
-    -- printed field Parun.Types.Face.enchant is a list for that reason, and
-    -- Parun.Engine.Card.foldEnchant is the one place both are folded, so a printed
-    -- instance and a granted one cannot be conjoined by different rules.
-    --
-    -- The seed's instances are copiable (CR 707.2 names rules text) and a
-    -- GRANTED one is not, which falls out of where each is written rather than
-    -- being enforced here -- the posture activatedAbilities takes.
+    -- A list and not a folded Maybe TargetSlot: Parun.Engine.Card.foldEnchant
+    -- is the one place CR 702.5c's conjunction is taken, so a printed instance
+    -- and a granted one cannot be conjoined by different rules.
     enchant :: [TargetSlot.TargetSlot],
     -- | CR 601.3 / 613.1f: the permissions this object has to be cast from where
     -- the rules would refuse. Seeded from Face.castingPermissions, added to by
@@ -331,19 +292,11 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- values (Parun.Engine.Projection.fullTextOf). Not copiable, for
     -- wordChanges' reason.
     hasFullText :: Bool,
-    -- | CR 612.1 layer 3: the word swaps applied to the text box this
-    -- object carries, in the order they were applied -- CR 612.5's exchange
-    -- moves them with the text. A RECORD of what layer 3 did, where every field
-    -- above is the RESULT of it -- kept so an exchange carries the swaps with the
-    -- text (Parun.Engine.Projection.textChangesAffecting).
-    --
-    -- A list rather than a set or a map: two swaps compose in order (Faerie ->
-    -- Elf then Elf -> Goblin is not the same pair of effects as the reverse),
-    -- which is CR 613.7's timestamp order the fold already walks in.
-    --
-    -- Not copiable, and structurally so: CR 707.2's list of copiable values holds
-    -- no text change, and this is written by the layer fold rather than by the
-    -- seed, so copiableCharacteristics never carries one.
+    -- | CR 612.1 layer 3: the word swaps applied to the text box this object
+    -- carries, in the order they were applied (CR 613.7), since two swaps
+    -- compose in order. Kept so CR 612.5's exchange carries the swaps with the
+    -- text (Parun.Engine.Projection.textChangesAffecting). Not copiable (CR
+    -- 707.2).
     wordChanges :: [ChangeWord.ChangeWord],
     -- | CR 612.3: the `keywords` counts as the LAST layer-3 text change left
     -- them, before CR 613.1f grants any: what CR 702.161a's full text mints its
@@ -405,31 +358,24 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- spend mana as though it were mana of any color to cast this spell"), read
     -- by Parun.Engine.PlayerEffect.spendManaAsThoughFor.
     grantedSpendManaAsThough :: [SpendManaAsThough.SpendManaAsThough],
-    -- | CR 709.5: the card whose HALVES this object has, and Nothing for an
-    -- object with no shared type line. The one field here that is not a
-    -- characteristic: rule 709.5's last sentence makes the shared type line's
-    -- two static abilities "as well as which half of that permanent a
-    -- characteristic is in" copiable, and CR 709.5b copies the halves'
-    -- existence "even if that object is a spell on the stack", so a copy of a
-    -- Room has the copied Room's doors and this is where it carries them.
+    -- | CR 709.5: the card whose halves this object has, and Nothing for an
+    -- object with no shared type line. Not a characteristic, but copiable by
+    -- rule 709.5's last sentence and CR 709.5b, so a copy of a Room has the
+    -- copied Room's doors.
     --
-    -- The whole CARD rather than a name or a printing id, because the readers
-    -- need the faces: Parun.Engine.Card.roomFace subtracts a locked half from
-    -- them and Parun.Engine.Room.lockedHalves prices one off them (CR 709.5e).
+    -- The whole card, because Parun.Engine.Card.roomFace subtracts a locked
+    -- half from its faces and Parun.Engine.Room.lockedHalves prices one off
+    -- them (CR 709.5e).
     --
-    -- The unlocked DESIGNATIONS are not here, and that is CR 709.5's own list
-    -- rather than an omission: it names the abilities and the halves as
-    -- copiable and says nothing about CR 709.5c's designations, so a copy of a
-    -- Room enters with its own doors shut (CR 709.5d) and this field says which
-    -- doors those are.
+    -- The unlocked designations are not copiable (CR 709.5c), so a copy of a
+    -- Room enters with its own doors shut (CR 709.5d).
     halves :: Maybe Card.Card,
     -- | CR 707.9a / 707.9b: the copy exceptions folded into these copiable
     -- values, in the order they applied, settled against the copy effect that
-    -- made them (Parun.Engine.Replacement.applyCopyExceptions). Empty for values
-    -- no exception touched. Read where `halves` above is rebuilt against an
-    -- object's own designations, which re-applies them
-    -- (Parun.Engine.Projection.View.copiableCharacteristics), and by CR
-    -- 702.165c's backup grant, which subtracts the abilities they added
+    -- made them (Parun.Engine.Replacement.applyCopyExceptions). Re-applied
+    -- where `halves` above is rebuilt against an object's own designations
+    -- (Parun.Engine.Projection.View.copiableCharacteristics); CR 702.165c's
+    -- backup grant subtracts the abilities they added
     -- (Parun.Engine.Projection.View.withoutExceptedAbilities).
     exceptions :: [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 702.140e: the records a merge took abilities from to graft onto these
@@ -437,22 +383,14 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- (Parun.Engine.Projection.View.withMergedAbilities). Read only where `halves`
     -- is rebuilt, which re-grafts them.
     mergedDonors :: [ProjectedCharacteristics],
-    -- | CR 723.2b: the PREPARE SPELL this object has -- "the existence and values
-    -- of these alternative characteristics are part of the object's copiable
-    -- values" -- and Nothing for an object with no inset frame. `halves` above's
-    -- shape and for its reason: rule 723.2b puts the alternative characteristics
-    -- among the copiable values in as many words, so a permanent that COPIED a
-    -- preparation card has a prepare spell and one that copied something else has
-    -- none, whatever card is printed underneath either.
+    -- | CR 723.2b: the prepare spell this object has, copiable, and Nothing for
+    -- an object with no inset frame.
     --
-    -- A whole FACE rather than a name, because the readers need the
-    -- characteristics: CR 723.3c mints a copy whose card is this face alone, and
-    -- CR 723.3a's gate asks only whether one exists.
+    -- A whole face, because CR 723.3c mints a copy whose card is this face
+    -- alone.
     --
-    -- The prepared DESIGNATION is not here, and that is no omission: CR 723.3a
-    -- makes it a designation, no part of the printed text CR 707.2 derives copiable
-    -- values from (Parun.Types.Designation's argument), so a permanent that copies
-    -- a prepared one is not prepared and mints nothing.
+    -- The prepared designation (CR 723.3a) is not copiable, so a permanent that
+    -- copies a prepared one is not prepared.
     prepare :: Maybe (Face.Face Card.Card),
     -- | CR 716.2b / 721.2b: the Adventure or Omen half this object has, copiable
     -- like `prepare`, and read by Game.castableFacesOf.

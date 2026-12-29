@@ -72,27 +72,20 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- CR 608.2i: append one entry to the turn-scoped log. The single APPEND point,
--- which is also what lets it be where CR 603.10's "immediately after an event" is
--- sampled: the caller has already applied the event to the board by the time it
--- gets here, so the pre-append state IS the board the rule asks about, and
--- Snapshots.battlefieldWhenTriggered files it under this event's group.
+-- and so where CR 603.10's "immediately after an event" is sampled: the caller
+-- has already applied the event to the board.
 --
--- Sampled at EVERY record, not only at the one that opens a batch, and the
--- overwrite within a group is deliberate rather than waste: a group is CR 608.2f's
--- single event, its members are applied and recorded one at a time, and the rule
--- asks about the board after the whole thing -- so the last member's sample is the
--- right one and the earlier thunks are dropped unforced.
+-- Sampled at EVERY record, and the overwrite within a group is deliberate: a
+-- group is CR 608.2f's single event, recorded a member at a time, and the rule
+-- asks about the board after the whole thing, so the last member's sample is
+-- the right one.
 --
--- Cheap for that reason: the thunk a discarded sample left is never projected, and
--- the one that survives is projected at the scan, which would have projected the
--- board there anyway. Hence the lazy insert in recordEventOver: a strict one
--- projects the board at every record. What the change costs against a per-batch sample is one
--- projection per event GROUP instead of one per batch.
+-- The insert in recordEventOver must stay lazy: a discarded sample's thunk is
+-- never projected, and a strict insert would project the board at every record.
 --
 -- The group stamped on the entry is CR 704.3 / CR 608.2f's "single event": a
--- fresh one per record, unless a `simultaneously` bracket is open, in which case
--- every event in its body shares the one the bracket froze. Only advanced at
--- depth 0, which is what freezes it.
+-- fresh one per record, unless a `simultaneously` bracket is open, which shares
+-- its own.
 recordEvent :: GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
 recordEvent event gs = recordEventOver (Trigger.battlefieldCandidates gs) event gs
 
@@ -123,43 +116,34 @@ fileBoardOn :: ((Map.Map EventGroup.EventGroup GameState.GameState -> Map.Map Ev
 fileBoardOn field board gs =
   gs {GameState.snapshots = field (Map.insertWith (\_ kept -> kept) (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (Trigger.withoutFiledBoards board)) (GameState.snapshots gs)}
 
--- The OBSERVATION POINT for a control change (CR 613.1b puts control in layer 2,
--- so the projection re-reads it live and nothing announces the answer changing).
--- Diffs the live controller of every battlefield permanent against
--- Snapshots.controlSample, records a GameEvent.ControlChanged for each
--- difference, stores the new snapshot, and reports whether it recorded anything.
+-- The OBSERVATION POINT for a control change, which nothing announces: the
+-- projection re-reads layer 2 live (CR 613.1b). Diffs the live controller of
+-- every battlefield permanent against Snapshots.controlSample, records a
+-- GameEvent.ControlChanged for each difference (CR 603.2), stores the new
+-- snapshot, and reports whether it recorded anything.
 --
--- MINTING AN EVENT is what makes this different from the three other samplers
--- (Summoning.checkControlContinuity, Combat.removeChanged, Ring.endOnControlChange), which
--- each clear one piece of stored state and tell nobody: a trigger condition cannot
--- be written against stored state that quietly changes, so CR 603.2 needs an entry
--- in the log. FIRST SIGHTING IS NOT A CHANGE, so a permanent entering mints no
--- event, and the snapshot is REBUILT from the battlefield -- CR 400.7 gives what
--- comes back a new id, so a creature borrowed, killed and reanimated does not
--- come home. Terminates: it only mints on a difference.
+-- FIRST SIGHTING IS NOT A CHANGE, so a permanent entering mints no event, and
+-- the snapshot is REBUILT from the battlefield, so a creature borrowed, killed
+-- and reanimated (a new id, CR 400.7) does not come home. Terminates: it only
+-- mints on a difference.
 --
--- CR 702.30a's clock rides the same pass, because it asks the same question of
--- the same map and Projection.controlGrants is the expensive part. A window
--- opens on every ARRIVAL -- each difference the diff above found, plus the
--- first sighting it declines to mint an event for, CR 110.2's battlefield entry
--- being one of those. OVERWRITING, and on a RETURN as much as on a first
--- arrival: rule 702.30a asks whether the permanent came under your control
--- since your last upkeep, not whether this is the first time you ever
--- controlled it, so a seat whose window ran out gets a fresh one when control
--- comes back to it (data/scenarios/keyword-trigger's "CR 702.30a control coming
--- back re-opens the window it closed"). Two samples straddling a change and a
--- change back see no difference and open nothing, which is the gap
--- Summoning.checkControlContinuity documents, for that function's reason.
+-- CR 702.30a's clock rides the same pass, because Projection.controlGrants is
+-- the expensive part. A window opens on every ARRIVAL: each difference above,
+-- plus each first sighting (CR 110.2). OVERWRITING, on a RETURN as on a first
+-- arrival, since rule 702.30a asks whether the permanent came under your
+-- control since your last upkeep (data/scenarios/keyword-trigger's "CR 702.30a
+-- control coming back re-opens the window it closed"). Two samples straddling a
+-- change and a change back see no difference and open nothing, the gap
+-- Summoning.checkControlContinuity documents.
 --
 -- A permanent phased out at the last sample is no arrival when it is back under
 -- the player it phased out under (CR 702.26d). Back under another, it is one,
 -- though no event is minted
 -- (docs/decisions/when-a-permanent-phasing-in-under-another-player-came-under-their-control.md).
 --
--- Taken at every priority settle (CR 704.3) and after every action a
--- resolution performs (Resolve.Common.observeAction), so a permanent that
--- changes hands twice in one resolution mints two events, each looking back to
--- the board after the instruction before it. data/scenarios's Fiery Confluence
+-- Taken at every priority settle (CR 704.3) and after every action a resolution
+-- performs (Resolve.Common.observeAction), so a permanent that changes hands
+-- twice in one resolution mints two events. data/scenarios's Fiery Confluence
 -- and Khârn the Betrayer scenario proves it.
 sampleControl :: Game.Type.Game Bool
 sampleControl = do
@@ -280,11 +264,10 @@ noteCards sample arrived gs =
           seq noted (Game.overTurn (\registers -> registers {TurnRegisters.notedThisTurn = noted}) gs)
 
 -- CR 801.16: every object an event acts on is involved in whatever the game is
--- doing, so under limited range its controller is stamped (Game.involve) --
--- CR 108.4a's owner off the battlefield and the stack, which
--- Projection.controllerOf answers, and last known information for an id that
--- left. The objects are CR 801.7's (Trigger.participants). Only a game using
--- limited range reads the stamp, so only one looks the controllers up.
+-- doing, so under limited range its controller is stamped (Game.involve), or by
+-- last known information for an id that left. The objects are CR 801.7's
+-- (Trigger.participants). Only a game using limited range reads the stamp, so
+-- only one looks the controllers up.
 --
 -- Parun.RangeOfInfluenceSpec's Synthetic Spore Tithe loop proves the
 -- battlefield read. The last-known read is a regression fence: no loop in the
@@ -303,31 +286,23 @@ involveInRange pids gs
 -- from "one after the other".
 --
 -- A BRACKET rather than a parameter, because the sites that know a body is one
--- event are not the sites that record its events: CR 704.3's state-based-action
--- pass drives half a dozen funnels, and CR 701.8's batched destruction runs a CR
--- 616.1 replacement loop per member. Everything either reaches is inside the one
--- event by the same rule.
+-- event are not the sites that record its events. Every caller must be able to
+-- cite the rule that makes its body a single event: a wider bracket silently
+-- fuses two real events.
 --
--- Every caller must be able to cite the rule that makes its body a single
--- event: a wider bracket silently fuses two real events.
---
--- The OUTERMOST bracket wins. Nesting keeps the depth above zero, so an inner
--- bracket neither mints a group nor ends the outer one's.
---
--- The group is spent on exit whether or not the body recorded anything, so a
--- bracket leaves a gap rather than leaking its group to the next event.
+-- The OUTERMOST bracket wins: an inner one neither mints a group nor ends the
+-- outer one's. The group is spent on exit whether or not the body recorded
+-- anything, so a bracket leaves a gap rather than leaking its group to the next
+-- event.
 --
 -- Not bracketed: CR 508.1's attacker declaration (rule 508.1f's taps aside), so
 -- the events it records are read as a sequence. Token creation is bracketed by
--- the instruction that creates (Resolve's Create and CreateCopy arms), not by
--- Event.createTokens, so a token minted partway through a batch by any other
--- road enters at a group of its own, which is what
--- Parun.Engine.Event.Trigger's `arrivedOnBattlefieldLater` reads to keep it from
--- witnessing the batch's earlier events. CR 510.2's combat damage IS: Parun.Engine.Damage.applyDamage
--- brackets each combat damage step -- the damage and its CR 120.3 results, with
--- lifelink's gains recorded after the bracket closes, since CR 702.15e makes
--- each source's gain an event of its own. So is CR 608.2f's one damage
--- instruction, through Parun.Engine.Damage.applyDamage.
+-- the instruction that creates, not by Event.createTokens, so a token minted
+-- partway through a batch by any other road has a group of its own, which
+-- Parun.Engine.Event.Trigger's `arrivedOnBattlefieldLater` reads to keep it
+-- from witnessing the batch's earlier events. Lifelink's gains are recorded
+-- after Parun.Engine.Damage.applyDamage's bracket closes, since CR 702.15e
+-- makes each source's gain an event of its own.
 --
 -- The body is also one arrivingTogether scope, so CR 401.4 and CR 404.3 are
 -- settled before the group closes.
@@ -358,16 +333,12 @@ arrivingTogether body = do
       State.modify' Replacement.spendHeld
       pure result
 
--- CR 401.4: "if an effect puts two or more cards in a specific position in a
--- library at the same time, the owner of those cards may arrange them in any
--- order"; CR 404.3 says the same of a graveyard. The arrivals the scope recorded
--- (noteArrival), grouped by owner and end; a group of two or more MOVES is asked
--- of its owner -- Prompt.ArrangeLibraryArrivals or
--- Prompt.ArrangeGraveyardCards -- and the cards are rewritten into the slots
--- they already hold. A lone move is one order -- a melded permanent's two cards
--- were arranged by CR 713.8a as they moved. Only CARDS are arranged (CR
--- 404.3's "two or more cards"): a token or a copy of a spell (CR 108.2) in the
--- group keeps its slot.
+-- CR 401.4 for a library and CR 404.3 for a graveyard: the arrivals the scope
+-- recorded (noteArrival), grouped by owner and end. A group of two or more
+-- MOVES is asked of its owner, and the cards are rewritten into the slots they
+-- already hold. A lone move is one order: a melded permanent's two cards were
+-- arranged by CR 713.8a as they moved. Only CARDS are arranged: a token or a
+-- copy of a spell (CR 108.2) keeps its slot.
 --
 -- A graveyard batch is asked only of an owner whose Player.graveyardOrder is
 -- Matters. Otherwise it keeps the order it moved in, which is the owner's own
@@ -413,15 +384,11 @@ arrangeArrivals = do
 -- CR 404.2 / 404.3: `decider` puts the cards among `members` back into
 -- `owner`'s graveyard at the slots they hold, in an order they state from the
 -- top down (Prompt.ArrangeGraveyardCards, whose AnyOrder keeps the order they
--- lie in); Nothing for a random order nobody states (Prompt.Shuffle). A
--- rewrite and no zone change, so CR 400.7 mints no new incarnation. Only CARDS
--- are arranged, arrangeArrivals' reading. Asked at two or more, as
--- Parun.Engine.Resolve.Common.arrangeInLibrary is. The
--- owner's Parun.Types.GraveyardOrder gates only arrangeArrivals' CR 404.3
--- batches, not an instruction to reorder.
---
--- arrangeArrivals' graveyard batches and Effect.Arrange's graveyard (Fossil
--- Find, Search for Survivors) both come here; their scenarios prove it.
+-- lie in); Nothing for a random order nobody states (Prompt.Shuffle). A rewrite
+-- and no zone change, so CR 400.7 mints no new incarnation. Only CARDS are
+-- arranged. The owner's Parun.Types.GraveyardOrder gates only arrangeArrivals'
+-- CR 404.3 batches, not an instruction to reorder (Fossil Find, whose scenarios
+-- prove it).
 arrangeGraveyard :: Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
 arrangeGraveyard decider owner members = do
   gs <- State.get
@@ -454,31 +421,12 @@ arrangedAlready cards gs =
       keep arrival = Arrival.end arrival /= ArrivalEnd.OntoGraveyard || not (Foldable.any (\x -> Set.member x named) (Arrival.cards arrival))
    in gs {GameState.scratch = (GameState.scratch gs) {Scratch.arrivals = fmap (Seq.filter keep) (Scratch.arrivals (GameState.scratch gs))}}
 
--- CR 613.7m over CR 608.2f's action: run `body` so that everything it puts onto
--- the battlefield is one batch, settled by Restamp.settle once it ends rather
--- than per instruction or per iteration, and only then are the entry events of
--- its tokens (CR 111.2) and conjured cards recorded, so they describe the order
--- chosen. A caller that is also one event opens this INSIDE its
--- `simultaneously`, which keeps those events in the group.
---
--- The OUTERMOST bracket wins, `simultaneously`'s posture: an inner one runs its
--- body and leaves the batch to the outer.
---
--- The start stamp is the board's before the body, which reassigns nothing
--- extra: an arrival is a new object (CR 400.7), so every stamp it carries was
--- minted as or after it entered.
---
--- Parun.RestampSpec's Mirror Match and Ornate Imitations boards prove the order.
--- Holding back the entry events is a regression fence: Restamp.settle re-takes
--- each entry's CR 603.10 sample under the chosen order, so recording them before
--- the order leaves the suite green.
 -- CR 614.12b / 608.2f: run a one-member-at-a-time move of `members` onto the
 -- battlefield with every member not yet moved visible to the entry choices of
 -- the ones moved before it (Scratch.enteringPending). `under` is the player
--- each enters under, Nothing for its owner -- changeZoneEnteringIn's
--- reading of the same move. Saved and restored, so a move nested inside an
--- entry leaves the outer one's members pending. The outermost scope also
--- notes the first id it mints (Scratch.enteringSince, CR 614.13a).
+-- each enters under, Nothing for its owner. Saved and restored, so a move
+-- nested inside an entry leaves the outer one's members pending. The outermost
+-- scope also notes the first id it mints (Scratch.enteringSince, CR 614.13a).
 amongPending :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> [ObjectId.ObjectId] -> Game.Type.Game a -> Game.Type.Game a
 amongPending under members body = do
   gs <- State.get
@@ -492,52 +440,34 @@ amongPending under members body = do
   pure result
 
 -- CR 616.1 / 101.4c: the order `members`, entering the battlefield in one
--- event, apply their as-enters replacements in. CR 616.1g's Voice of All
--- example applies two entering objects' effects "in either order", and an
--- as-enters action happens as its effect is applied (CR 614.1c), so the order
--- is observable. Each member's seat is the player it enters under, `under` or
--- else its owner; the members an entry replacement applies to take the slots
--- they hold in the gathered order, seat by seat in APNAP order, each seat
--- permuting its own by Prompt.OrderEntries:
+-- event, apply their as-enters replacements in. An as-enters action happens as
+-- its effect is applied (CR 614.1c), so the order is observable (CR 616.1g's
+-- Voice of All example). Each member's seat is the player it enters under,
+-- `under` or else its owner; the members an entry replacement applies to take
+-- the slots they hold in the gathered order, seat by seat in APNAP order, each
+-- seat permuting its own by Prompt.OrderEntries:
 -- docs/decisions/which-seats-simultaneous-as-enters-effects-apply-first.md.
 -- Under the shared team turns option the active team names its seats' order (CR
 -- 805.6, inActiveTeamOrder), asked where two of the team's members conflict.
 -- Every other member keeps its slot.
 --
 -- Asked where an entry replacement applies to two or more of a seat's members
--- and the order is observable: one member's rows change a pool another's read, a
--- row's condition included, or what a permanent already there does to another
+-- and the order is observable: one member's rows change a pool another's read,
+-- a row's condition included, or what a permanent already there does to another
 -- (Replacement.entryConflicts over Replacement.entryMembers). `arriving` is
 -- everything entering in the event, whose own rows reach no member beside it.
--- data/scenarios/entry-replacement proves it: Thunder-Thrash Elder's devour
--- beside a Clone by the cr-616-1 Victimize pair; a copy entry taking on
--- Sigarda's Splendor's note beside Phyrexian Processor's payment by the
--- cr-616-1 Copy Enchantment scenario; Splendor's own note by the cr-616-1
--- Splendor scenarios, an Open the Vaults pair for Resolve's move and a
--- Banishing Light pair for changeZonesTogether; a devour changing Blackcleave
--- Cliffs' condition, and Sunpetal Grove's before its row is live, by the
--- cr-616-1 Elder pairs; and pairs that commute left unasked by the cr-616-1
--- Ixidron and Carrion Crow, Sunpetal Grove, Morphic Pool and Temple Garden,
--- and Eddymurk Crab, Murky Sewer, Effortless Master and Elder scenarios. The
--- seats' APNAP order is proved by the cr-616-1 Ixidron and Clone pair there,
--- on Resolve's move by its two Exhume scenarios, and the team's order by the
--- cr-805-6 Exhume pair in data/scenarios/team and, for a devoured Goblin King
--- beside a teammate's Frontier Mastodon, its Goblin King pair; a devour beside
--- a teammate's devour, Frontier Mastodon or Putrid Pals is left unasked by the
--- cr-805-6 Thunder-Thrash Elder scenarios there. A permanent already there is
--- what decides in the cr-616-1 pair of Grizzly Bears and a Master Biomancer
--- stripped by Sin; the two "bears-beside" scenarios leave it unasked. A life
--- payment beside a condition on life totals (cr-614-12-lakeside-shack-*), and a
--- devour of the permanent whose effect applies (the cr-614-4 scenarios), are
--- unasked too:
+-- The cr-616-1 scenarios in data/scenarios/entry-replacement prove both what is
+-- asked and what is left unasked, and the cr-805-6 ones in data/scenarios/team
+-- the team's order.
+--
+-- A life payment beside a condition on life totals
+-- (cr-614-12-lakeside-shack-*), and a devour of the permanent whose effect
+-- applies (the cr-614-4 scenarios), are unasked:
 -- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
 --
--- enterLots calls this over one event's lots, each lot through its first
--- token: a lot's members are copies of one shape, whose orders are
--- indistinguishable (CR 616.1g's Voice of All example), so the conjure road,
--- one card per batch, does not call it. The cr-616-1 Second Harvest pair in
--- data/scenarios/entry-replacement proves the token road, and its cr-616-1
--- Foggy Swamp Visions pair a ForEach's separate creations (enteringAtOnce).
+-- enterLots calls this over one event's lots, each lot through its first token:
+-- a lot's members are copies of one shape, whose orders are indistinguishable,
+-- so the conjure road, one card per batch, does not call it.
 orderEntries :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 orderEntries under arriving members
   | _ : _ : _ <- members = orderSeveral under arriving members
@@ -583,8 +513,8 @@ orderSeveral under arriving members = do
 
 -- CR 101.4 / 616.1: a batch's moves in the APNAP order of the player each one's
 -- questions are asked of, since a member is asked about as the fold reaches it:
--- the owner for CR 903.9b's offer, else the controller for a CR 616.1 choice.
--- A move onto the battlefield keeps its slot, its order being orderEntries'.
+-- the owner for CR 903.9b's offer, else the controller for a CR 616.1 choice. A
+-- move onto the battlefield keeps its slot, its order being orderEntries'.
 --
 -- Every move to a library goes by owner, so the cards bound for one library
 -- keep the order they were arranged in (CR 401.4): the cr-401-4 scenario
@@ -602,6 +532,17 @@ inAskingOrder gs moves =
         _ -> (queue, move)
    in snd (Traversable.mapAccumL place (Replacement.bySeat gs seatOf (filter (not . enters) moves)) moves)
 
+-- CR 613.7m over CR 608.2f's action: run `body` so that everything it puts onto
+-- the battlefield is one batch, settled by Restamp.settle once it ends, and only
+-- then are the entry events of its tokens (CR 111.2) and conjured cards
+-- recorded, so they describe the order chosen. A caller that is also one event
+-- opens this INSIDE its `simultaneously`, which keeps those events in the group.
+-- The OUTERMOST bracket wins.
+--
+-- data/scenarios/restamp's cr-613-7m-608-2f-* files prove the order.
+-- Holding back the entry events is a regression fence: Restamp.settle re-takes
+-- each entry's CR 603.10 sample under the chosen order, so recording them before
+-- the order leaves the suite green.
 together :: Game.Type.Game a -> Game.Type.Game a
 together body = do
   before <- State.get
@@ -618,15 +559,11 @@ together body = do
       State.modify' (wouldHaveCreated (EnteringTogether.creators batch))
       pure result
 
--- `simultaneously` for a body that is a pure function of the board rather than a
--- Game action. CR 800.4a's FIRST clause is the caller: leaving the game is not a
--- zone change, so what Parun.Engine.Departure does there is delete objects and
--- record events, which needs no funnel -- and every object it takes leaves at the
--- same instant. That rule's fourth clause IS a zone change and takes the monadic
--- bracket above instead.
---
--- The two halves are shared with the bracket above rather than restated, so a
--- pure caller cannot come to disagree with a monadic one about what a group is.
+-- `simultaneously` for a body that is a pure function of the board rather than
+-- a Game action. CR 800.4a's FIRST clause is the caller: leaving the game is
+-- not a zone change, so it needs no funnel, but every object leaves at the same
+-- instant. That rule's fourth clause IS a zone change and takes
+-- `simultaneously`.
 simultaneouslyPure :: (GameState.GameState -> GameState.GameState) -> GameState.GameState -> GameState.GameState
 simultaneouslyPure body = closeEventGroup . body . openEventGroup
 
@@ -702,13 +639,11 @@ shownCard event = case event of
 
 -- CR 614.1a: this player would have created one or more tokens, whatever came
 -- of it: CR 111.5, 303.4g and 303.4i each leave uncreated a token an effect
--- would still have created, the one a replacement substituted included.
+-- would still have created.
 -- docs/decisions/whether-a-token-creation-that-creates-nothing-spends-mirrormind-crowns-first-time.md.
 -- Inside a CR 608.2f action (`together`) the fact is held until the action
--- ends, as its entries are: the action's later calls are the same creation.
--- Proved by the scenarios
--- mirrormind-crown-stays-spent-once-its-land-copies-cannot-be-created and
--- mirrormind-crown-is-spent-by-a-land-token-that-cannot-be-created.
+-- ends: the action's later calls are the same creation. The scenario
+-- mirrormind-crown-stays-spent-once-its-land-copies-cannot-be-created proves it.
 noteWouldCreate :: PlayerId.PlayerId -> Game.Type.Game ()
 noteWouldCreate pid = State.modify' $ \g -> case Scratch.enteringTogether (GameState.scratch g) of
   Just open -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = Just open {EnteringTogether.creators = Set.insert pid (EnteringTogether.creators open)}}}
@@ -724,13 +659,12 @@ noteWouldDraw :: PlayerId.PlayerId -> DrawKind.DrawKind -> GameState.GameState -
 noteWouldDraw pid kind g = g {GameState.turn = (GameState.turn g) {TurnRegisters.wouldDraw = Set.insert (pid, kind) (TurnRegisters.wouldDraw (GameState.turn g))}}
 
 -- Nothing departed, so `departed` is the arrival's own id and `from` is `zone`
--- itself. Harmless rather than a fiction readers must know about: from == to
--- in a shared zone fails every departure test (CR 603.6c, Game.leftOrigin) and
--- every trigger naming an origin, and neither road that reaches this has a
--- `lastKnown` entry to find -- a token has no prior incarnation (CR 111.2), and a
--- card conjured or brought in from outside the game (CR 400.11b) was in no zone.
--- `zone` is the battlefield but for recordExiled's exile and placeDiverted's
--- redirect. `fromNothing` is Moved.fromNothing.
+-- itself. Harmless: from == to in a shared zone fails every departure test (CR
+-- 603.6c, Game.leftOrigin) and every trigger naming an origin, and neither a
+-- token (CR 111.2) nor a card conjured or brought in from outside the game (CR
+-- 400.11b) has a `lastKnown` entry to find. `zone` is the battlefield but for
+-- recordExiled's exile and placeDiverted's redirect. `fromNothing` is
+-- Moved.fromNothing.
 recordMintedArrival :: Bool -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game ()
 recordMintedArrival fromNothing zone newId = do
   placed <- State.get
@@ -758,20 +692,12 @@ recordExiled fromNothing zone minted = Monad.when (zone == Zone.Exile) (simultan
 
 -- CR 121.2d / 805.6a: run `act` for each of these players, each about to
 -- perform their draws -- the active team's in whatever order that team likes,
--- then the rest in the order given, which the caller makes turn order. Without
--- the shared team turns option the active team is one seat and nothing is
--- asked.
+-- then the rest in the order given, which the caller makes turn order.
 --
--- The team's choice is its primary player's (CR 805.2), asked one drawer at a
--- time through Prompt.ChooseActivePlayer, so the team sees each teammate's
--- draws before naming the next:
+-- The team's primary player (CR 805.2) is asked one drawer at a time, so the
+-- team sees each teammate's draws before naming the next:
 -- docs/decisions/when-a-team-sharing-a-turn-settles-the-order-its-players-draw-in.md.
--- The scenarios "CR 805.6a the active team names which teammate draws first"
--- and "CR 121.2d the active team names which teammate draws first for Temple
--- Bell" prove the choice, and "CR 805.6a the active team names which teammate
--- draws first with no replacement" proves it is asked where no replacement
--- effect applies, and "CR 805.6a a team of three names its next drawer after
--- each teammate's draw" that it is asked after each drawer's draws.
+-- The cr-805-6a and cr-121-2d scenarios named for the active team prove it.
 inDrawOrder :: [PlayerId.PlayerId] -> (PlayerId.PlayerId -> Game.Type.Game a) -> Game.Type.Game [a]
 inDrawOrder drawers act =
   reverse <$> inActiveTeamOrder (\_ _ -> True) drawers (\pid results -> (: results) <$> act pid) []
@@ -781,8 +707,7 @@ inDrawOrder drawers act =
 -- makes turn order. The team's primary player names the next teammate after
 -- each one acts, while `asked` holds of the teammates left:
 -- docs/decisions/when-a-team-sharing-a-turn-settles-the-order-its-players-draw-in.md.
--- Seat order otherwise, and without the shared team turns option, where the
--- active team is one seat. A nonactive team is not asked:
+-- A nonactive team is not asked:
 -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
 inActiveTeamOrder :: (GameState.GameState -> [PlayerId.PlayerId] -> Bool) -> [PlayerId.PlayerId] -> (PlayerId.PlayerId -> b -> Game.Type.Game b) -> b -> Game.Type.Game b
 inActiveTeamOrder asked players act acc = do

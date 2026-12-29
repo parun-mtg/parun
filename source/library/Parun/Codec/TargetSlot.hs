@@ -26,26 +26,9 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 
--- | The filter key is omitted when Nothing, mirroring how optional fields are
--- encoded elsewhere. The printed "another" is a Not IsSource conjunct inside
--- that filter, not a key of its own (#163).
---
--- The count key is omitted when the slot takes exactly one, so an ordinary
--- "target creature" renders as it always did and only CR 601.2c's variable
--- counts spend a key.
---
--- The amount key is omitted the same way, and for a sharper version of the same
--- reason: only the handful of slots printing a computed mana-value bound name one
--- (Parun.Types.TargetSlot's `amount`), so every other slot in the corpus renders
--- unchanged. The chooser key is omitted on the same terms: CR 115.1's default is
--- the ability's controller, which nearly every slot takes.
--- The perPlayer key likewise: only CR 601.2c's "for each opponent" and "for each
--- player" slots name one, the divided key: only CR 601.2d's divided slots,
--- the dividedBound key: only one dividing up to its total, and
--- the together key: only a slot whose targets must share a zone, the total key:
--- only a slot capping its targets' sum, and the asCast key: only a slot narrowed
--- as the spell is cast, the selection key: only a slot randomness fills, and
--- the illegal key: only a slot CR 608.2b's removal ignores.
+-- | Every key but @pool@ is omitted at its default, so an ordinary "target
+-- creature" spends none of them. The printed "another" is a Not IsSource
+-- conjunct inside the filter, not a key of its own (#163).
 codec :: Codec.Codec TargetSlot.TargetSlot
 codec =
   Fields.object $

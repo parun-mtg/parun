@@ -59,27 +59,16 @@ import qualified Parun.Types.Zone as Zone
 openingHand :: Numeric.Natural.Natural
 openingHand = 7
 
--- CR 103.5 / CR 902.5: how many cards THIS player draws for an opening hand --
--- rule 103.5's seven, as modified by CR 313.6's hand modifier where they brought
--- a vanguard card. Both of this module's draws go through it, which is CR
--- 902.5a: a mulligan "draws a new hand equal to their starting hand size", the
--- same number as the first one.
---
--- Read per player and per draw rather than settled once, because it is read off
--- a card in the command zone; CR 313.2 keeps that card there, so the two readings
--- cannot disagree today, and reading live is what stays right if one ever could.
+-- CR 103.5 / CR 902.5: how many cards THIS player draws for an opening hand:
+-- rule 103.5's seven, as modified by CR 313.6's hand modifier. A mulligan draws
+-- the same number (CR 902.5a).
 startingHandSize :: PlayerId.PlayerId -> GameState.GameState -> Numeric.Natural.Natural
 startingHandSize = Vanguard.handSize openingHand
 
 -- CR 103.5: draw opening hands, then run the declaration/mulligan/bottom round
 -- loop to completion. Assumes each player's library is already built and
--- shuffled. The per-player mulligan count is a local Map (absent = 0) read only
--- by this loop, so it never enters GameState. `owners` is in turn order from
--- the starting player.
---
--- CR 805.3a / 805.3b: under the shared team turns option the starting team's
--- players go first and then each other team's in turn order, which is `owners`
--- regrouped by team.
+-- shuffled. `owners` is in turn order from the starting player, regrouped by
+-- team under the shared team turns option (CR 805.3a, 805.3b).
 --
 -- CR 805.3a's mulligan declarations within the starting team come in seat
 -- order: teammates consult and all mulligans happen together, so the order
@@ -103,12 +92,11 @@ openingHands perform seated = do
 
 -- CR 315.5a: the size of each additional opening hand this player draws, one
 -- per card in their command zone printing one -- cumulative, by Backup Plan's
--- 2014-05-29 ruling. A CLASSIFICATION, not an identity test: this asks whether
--- a card prints an additional hand, never which card it is.
+-- 2014-05-29 ruling.
 --
 -- CR 315.6: a conspiracy's controller is its owner, so the owner-indexed
--- command zone is the controller's. The face the card shows (Game.faceOf), so
--- a face-down conspiracy grants nothing (CR 315.5, 315.5b).
+-- command zone is the controller's. The face the card shows (Game.faceOf), so a
+-- face-down conspiracy grants nothing (CR 315.5, 315.5b).
 additionalHandSizes :: PlayerId.PlayerId -> GameState.GameState -> [Numeric.Natural.Natural]
 additionalHandSizes pid gs = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face.additionalHand) (Game.zoneMembers Zone.Command pid gs)
 
@@ -118,11 +106,10 @@ additionalHandSizes pid gs = Maybe.mapMaybe (\oid -> Game.faceOf oid gs >>= Face
 -- the card states its own number. The hand zone does not record which draw a
 -- card came from, so the hands are kept apart here.
 --
--- CR 701.24c: the library is shuffled even where the hands shuffled in were
--- empty. A draw from a short library sets drewFromEmpty as openingHands' own
--- draws do (CR 704.5b, Backup Plan's 2014-05-29 ruling).
---
--- `data/scenarios/conspiracy/`'s cr-315-5a and cr-704-5b scenarios prove it.
+-- The library is shuffled even where the hands shuffled in were empty (CR
+-- 701.24c). A draw from a short library sets drewFromEmpty (CR 704.5b, Backup
+-- Plan's 2014-05-29 ruling). `data/scenarios/conspiracy/`'s cr-315-5a and
+-- cr-704-5b scenarios prove it.
 additionalHands :: [PlayerId.PlayerId] -> Game.Type.Game ()
 additionalHands owners = do
   drawn <- Traversable.for owners $ \pid -> do
@@ -153,11 +140,8 @@ drawHand pid size = do
 
 -- CR 103.5b / CR 103.6: every action the cards in this player's hand grant from
 -- the window `field` names, keyed by the granting card AND which of that card's
--- actions it is, and paired with the effects that action performs. A card
--- printing two actions contributes two entries, in printed order -- nothing in
--- CR 103 caps the number, and the two are different offers. A CLASSIFICATION,
--- not an identity test: this asks whether the card declares an action, never
--- which card it is.
+-- actions it is, in printed order, and paired with the effects that action
+-- performs. A card printing two actions contributes two entries.
 --
 -- Read straight off the face (Game.faceOf) and never through the projection:
 -- these abilities function in the HAND (CR 113.6).
@@ -172,18 +156,13 @@ actionsFor field pid gs =
         Just face -> zipWith (\i action -> ((oid, HandActionIndex.MkHandActionIndex i), action)) [0 ..] (field face)
    in Foldable.concatMap withActions (Game.zoneMembers Zone.Hand pid gs)
 
--- CR 103.6: does this action's own clause allow the player to take it? Gemstone
--- Caverns' "you're not the starting player" is the pool's one gate, and an action
--- that writes none is allowed to everyone.
+-- CR 103.6: does this action's own clause allow the player to take it (Gemstone
+-- Caverns' "you're not the starting player")? An action that writes none is
+-- allowed to everyone.
 --
--- Evaluated against the CARD IN HAND, with the acting player as CR 109.5's "you"
--- -- that rule's OWNER clause, since a card in a hand has no controller -- so
--- PlayerRef.Relative You resolves to the player being offered the action. The
--- perspective is passed in rather than derived, which is also why this needs no
--- projected controller for a card the projection does not reach.
---
--- A CLASSIFICATION, not an identity test, exactly as actionsFor above is: this
--- asks whether the card's own gate holds, never which card it is.
+-- Evaluated against the CARD IN HAND, with the acting player as CR 109.5's
+-- "you", its OWNER clause, since a card in a hand has no controller. So the
+-- perspective is passed in rather than derived.
 allows :: PlayerId.PlayerId -> ObjectId.ObjectId -> HandAction.HandAction Card.Card -> GameState.GameState -> Bool
 allows pid oid action gs = case HandAction.condition action of
   Nothing -> True
@@ -205,41 +184,27 @@ revealsItself =
 
 -- The shared CR 103.5b / CR 103.6 loop: offer this player every action their
 -- hand grants through `field`, on the `question` channel, until they decline or
--- none is left. Performing one is never a mulligan and never a cost. Both rules
--- let a player act more than once, which is why this recurses rather than asking
--- once.
+-- none is left. Performing one is never a mulligan and never a cost.
 --
--- TERMINATION IS THE PLAYER'S WHERE THE RULE LEAVES IT SO -- the CR 103.5b
--- window, whose `cap` is Repeatable. An action need not move its card out of
--- the hand: No-Regrets Egret's only reveals, so the same entry is offered again
--- and again
+-- TERMINATION IS THE PLAYER'S in the CR 103.5b window, whose `cap` is
+-- Repeatable: No-Regrets Egret's action leaves its card in hand, so the same
+-- entry is offered again
 -- (docs/decisions/whether-a-mulligan-time-action-can-be-repeated-before-declaring.md).
--- Bounding the offers there -- one per entry, say -- would be the engine making
--- a choice the rule leaves to the player, so that loop ends when they decline
--- and not before. An interpreter that never declines never leaves the window,
--- which is CR 104.4b's optional loop: those are not draws and the rules give
--- nothing to break one with. The CR 103.6 window terminates either way: its cap
--- takes a revealed card's reveals out of the offers, and CR 103.6a's action
--- takes the card out of the hand. CardSpec's "CR 103.6 every opening-hand
--- action reveals its card or puts it onto the battlefield" holds the card data
--- to those two.
+-- Bounding the offers would be the engine making a choice the rule leaves to
+-- the player. Proved by the scenario
+-- data/scenarios/mulligan/an-action-that-leaves-its-card-in-hand-is-offered-again.json.
 --
--- Proved by the scenario
--- data/scenarios/mulligan/an-action-that-leaves-its-card-in-hand-is-offered-again.json,
--- which takes the Egret twice and then declines. Card DATA that makes
--- an action a no-op -- one reading a slot nothing binds -- reaches the same
--- loop with a keen interpreter, and CardSpec's CR 103.5b / CR 103.6 dataflow
--- lint from #184 is what rejects it; that belongs at load, not here.
+-- The CR 103.6 window terminates either way: its cap takes a revealed card's
+-- reveals out of the offers (CR 103.6b; see Parun.Types.HandWindowCap), and CR
+-- 103.6a's action takes the card out of the hand. CardSpec's "CR 103.6 every
+-- opening-hand action reveals its card or puts it onto the battlefield" holds
+-- the card data to those two, and its #184 dataflow lint rejects an action that
+-- is a no-op.
 --
--- CR 103.6b's cap is the `cap` parameter, and the reason this loop takes one:
--- the CR 103.6 window may not re-offer a reveal of a card already revealed,
--- and the CR 103.5b window must (No-Regrets Egret). See Parun.Types.HandWindowCap
--- for why the cap is per card and why it spares CR 103.6a's action.
---
--- CR 103.6b's second sentence, "the card remains revealed until the first turn
--- begins", is the stamp handWindowExcept writes after a reveal in the CR 103.6
--- window alone. Proved by MulliganSpec's "CR 103.6b a card revealed from the
--- opening hand stays revealed until the first turn begins".
+-- CR 103.6b's "the card remains revealed until the first turn begins" is the
+-- stamp handWindowExcept writes after a reveal in the CR 103.6 window alone.
+-- Proved by MulliganSpec's "CR 103.6b a card revealed from the opening hand
+-- stays revealed until the first turn begins".
 handWindow ::
   HandWindowCap.HandWindowCap ->
   (Face.Face Card.Card -> [HandAction.HandAction Card.Card]) ->
@@ -298,14 +263,12 @@ handWindowExcept cap revealed field question perform pid =
                   handWindowExcept cap revealed2 field question perform pid
 
 -- CR 103.6: the starting player acts first, then each other player in turn
--- order, which is exactly the order `owners` arrives in. A player who has left
--- the game is not here to act -- the rebuild paths derive `owners` from
--- Game.stillPlayingInOrder, so they get no window and no opening hand.
+-- order, which is the order `owners` arrives in.
 --
 -- CR 103.6c / 805.3b: under the shared team turns option the starting team's
 -- players act in the order that team likes (Event.inActiveTeamOrder; CR 101.4e
--- makes the starting player the active one), asked while any teammate left
--- has an action to take. TeamSpec's "CR 805.3b the starting team names which
+-- makes the starting player the active one), asked while any teammate left has
+-- an action to take. TeamSpec's "CR 805.3b the starting team names which
 -- teammate takes opening-hand actions first" proves it.
 openingHandActions :: HandActionPerformer.HandActionPerformer -> [PlayerId.PlayerId] -> Game.Type.Game ()
 openingHandActions perform owners =
@@ -373,20 +336,13 @@ declared pid decision offer =
 -- CR 103.5c / CR 800.6: how many of a player's mulligans are free -- do not
 -- count toward the cards bottomed or the mulligans allowed.
 --
--- CR 800.1: a multiplayer game BEGINS with more than two players, rather than
--- currently having them. GameState.seating is the permanent seating roster,
--- so counting seats answers that directly and a game that drops to two players
--- by departure keeps its free mulligan. A rebuilt game (CR 728.1, CR 730.2) is
--- seated from the players who were in the game it came from, so it answers for
--- itself.
+-- A multiplayer game BEGINS with more than two players (CR 800.1), so this
+-- counts GameState.seating: a game that drops to two players keeps its free
+-- mulligan. A rebuilt game (CR 728.1, CR 730.2) is seated from the players who
+-- were in the game it came from.
 --
--- CR 903.12g grants the same allowance to any Brawl game, which CR 103.5c
--- states as the UNION of the two causes rather than as two rules: "in a
--- multiplayer game AND in any Brawl game". So this is one disjunction and not a
--- sum -- a two-seat Brawl game and a five-seat ordinary one get the same one
--- free mulligan, and a five-seat Brawl game gets one and not two.
---
--- A Natural rather than a Bool, because the caller subtracts this.
+-- CR 903.12g and CR 103.5c make one disjunction and not a sum: a five-seat
+-- Brawl game gets one free mulligan and not two.
 freeMulligans :: GameState.GameState -> Numeric.Natural.Natural
 freeMulligans gs =
   if Foldable.length (GameState.seating gs) > 2 || GameSettings.brawl (MatchScope.settings (GameState.match gs))

@@ -8,17 +8,10 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 
--- | The payload of Parun.Types.ReplacementEffect's ZoneChangeR arm: the
--- zone change intercepted, the zone the object goes to instead, and the
--- actions the redirect may perform alongside the move.
---
--- `revealing` and `shuffling` default to False and are elided rather than
--- written, DamageR's `riders` posture: a redirect that only names a
--- destination is the common shape. `position` defaults to
--- LibraryPosition.defaultValue, `optional` to False, `counters` to Nothing and
--- `riders` to empty the same way.
---
--- Parametric in the EFFECT for `riders`, Parun.Types.DamageR's reason.
+-- | The payload of Parun.Types.ReplacementEffect's ZoneChangeR arm: the zone
+-- change intercepted, the zone the object goes to instead, and the actions the
+-- redirect may perform alongside the move. Parametric in the effect for
+-- `riders`, Parun.Types.DamageR's reason.
 data ZoneChangeR effect = MkZoneChangeR
   { matching :: ZoneChangePattern.ZoneChangePattern,
     destination :: Zone.Zone,
@@ -41,14 +34,11 @@ data ZoneChangeR effect = MkZoneChangeR
     -- Daydreamer's "exile that card with a dream counter on it instead".
     -- Dropped when a later row moves the destination again.
     counters :: Maybe WithCounters.WithCounters,
-    -- | CR 614.1a / 614.6: what the modified event does beside the move --
-    -- Kalitas, Traitor of Ghet's "instead exile that card and create a 2/2
-    -- black Zombie creature token". The moved object is bound under
+    -- | CR 614.1a / 614.6: what the modified event does beside the move
+    -- (Kalitas, Traitor of Ghet). The moved object is bound under
     -- Parun.Engine.Binding.departedPermanent as it last existed (CR 608.2h),
-    -- and what it arrived as in a public zone under Binding.became (CR 400.7):
-    -- Ravenloft Adventurer's "exile it and put a hit counter on it". What it
-    -- arrived as in a hand is under Binding.handArrival: Firestorm Phoenix's
-    -- "that card".
+    -- what it arrived as in a public zone under Binding.became (CR 400.7), and
+    -- in a hand under Binding.handArrival.
     riders :: Seq.Seq effect
   }
   deriving (Eq, Ord, Show)

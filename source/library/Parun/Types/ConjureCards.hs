@@ -6,47 +6,23 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.ObjectRef as ObjectRef
 
--- | WHICH CARD an Alchemy conjure creates -- the half of the sentence that says
--- what is conjured, as 'Parun.Types.ConjureDestination' is the half that says
--- where it goes.
+-- | Which card an Alchemy conjure creates, as 'Parun.Types.ConjureDestination'
+-- says where it goes.
 --
--- Conjure is a DIGITAL-ONLY keyword action and is in no rule of the CR --
--- @data\/comprehensive-rules.txt@ does not contain the word -- so the authority
--- for this type is the printed sentence. Three of them are printed and they ask
--- different questions: "conjure a card named Ornithopter" names a card
--- outright, "conjure a duplicate of target spell" names an OBJECT ALREADY IN
--- THE GAME and takes its card from there, and "conjure a random creature card
--- with mana value X" names neither and picks from the Oracle card reference.
---
--- A sum rather than optional fields on 'Parun.Types.Conjure.Conjure': no
--- printing says two of them, and 'Parun.Types.Conjure.selection' is a question
--- only the written and reference roads ask.
+-- Conjure is digital-only and in no rule of the CR, so the authority for this
+-- type is the printed sentence. A sum rather than optional fields on
+-- 'Parun.Types.Conjure.Conjure': no printing says two of them.
 data ConjureCards card
-  = -- | The candidates, each written out in full in the card file. ONE is a card
-    -- the sentence names outright (Emporium Thopterist\'s "a card named
-    -- Ornithopter"); more than one is the printed spellbook the sentence names
-    -- instead (Tome of the Infinite\'s "a random card from Tome of the
-    -- Infinite\'s spellbook"), and the conjure picks one of them,
-    -- 'Parun.Types.Conjure.selection' saying how. One list rather than a card and
-    -- an optional spellbook beside it: a named card is the pick over a
-    -- one-candidate pool, which no board can tell from taking it outright, and a
-    -- prompt is raised only for two or more.
+  = -- | The candidates, each written out in full in the card file. One is a
+    -- card the sentence names outright; more than one is the printed spellbook
+    -- (Tome of the Infinite), and the conjure picks one of them as
+    -- 'Parun.Types.Conjure.selection' says, prompting only for two or more.
     Written (NonEmpty.NonEmpty card)
-  | -- | A duplicate of each object the ref names (Sinister Reflections\'s
-    -- "conjure a duplicate of each of up to two target nontoken creatures you
-    -- control into your hand").
-    --
-    -- The card conjured is minted from the named object\'s COPIABLE values,
-    -- @docs\/design.md@ section 2.8\'s settlement, so a Clone that is a copy of
-    -- an Ornithopter duplicates as an Ornithopter rather than as a Clone. That
-    -- is what keeps the duplicate from being a second name for
-    -- 'Parun.Types.Effect.CreateCopy': that opcode mints a TOKEN whose copiable
-    -- values point at an original still on the battlefield, where this mints a
-    -- CARD that outlives the original.
-    --
-    -- 'Parun.Types.Conjure.quantity' still counts: Gyox, Brutal Carnivora\'s
-    -- "conjure X duplicates of it into exile" names one object and makes X
-    -- cards.
+  | -- | A duplicate of each object the ref names, minted from its copiable
+    -- values (@docs\/design.md@ section 2.8), so a Clone that is a copy of an
+    -- Ornithopter duplicates as an Ornithopter. A card that outlives the
+    -- original, unlike 'Parun.Types.Effect.CreateCopy''s token.
+    -- 'Parun.Types.Conjure.quantity' still counts, per object named.
     Duplicate ObjectRef.ObjectRef
   | -- | A card of the Oracle card reference (CR 108.1) the filter admits (Fear
     -- of Change\'s "conjure a random creature card with mana value X").

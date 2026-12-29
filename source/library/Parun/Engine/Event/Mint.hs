@@ -41,13 +41,12 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- Insert a freshly-built object into `dest` under a new id and timestamp, and
--- return that id. The common tail of changeZone (a moved incarnation) and
--- createTokens (a token from nothing). `mkObj` receives the fresh timestamp so the
--- object records when it entered (CR 613.7d). The Moved event is emitted by the
--- CALLER: only it knows which state the CR 608.2h snapshot must be taken against.
+-- return that id. `mkObj` receives the fresh timestamp so the object records
+-- when it entered (CR 613.7d). The Moved event is emitted by the CALLER: only
+-- it knows which state the CR 608.2h snapshot must be taken against.
 --
 -- `position` is CR 401.2's end for a LIBRARY destination and is inert for every
--- other one; see Game.insertIntoZone, which is the only thing that reads it.
+-- other one (Game.insertIntoZone).
 placeObject :: PlayerId.PlayerId -> (Timestamp.Timestamp -> Object.Object) -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game ObjectId.ObjectId
 placeObject pid mkObj dest position = do
   gs <- State.get
@@ -58,39 +57,25 @@ placeObject pid mkObj dest position = do
   State.put (Game.insertIntoZone dest position pid newId gs3)
   pure newId
 
--- Mint a CARD -- an object backed by Source.OfCard -- straight into a zone,
--- with no zone change, because it was in no zone to leave.
---
--- Two roads reach it and they are not the same rule. CR 400.11c's wish brings
--- in a card the player already owned outside the game, which rule 400.11 says
--- is not a zone; Alchemy's conjure creates a card that was in nobody's deck,
--- which no rule of the CR covers at all.
---
--- Not routed through Event.changeZone: a zone change would announce a departure
--- from a zone the card was never in.
+-- Mint a CARD (Source.OfCard) straight into a zone, with no zone change,
+-- because it was in no zone to leave: CR 400.11c's wish, or Alchemy's conjure,
+-- which no rule of the CR covers. Not routed through Event.changeZone, which
+-- would announce a departure:
 -- docs/decisions/whether-conjuring-a-card-is-a-zone-change.md.
 --
--- The MATERIALIZATION only. A battlefield destination is an entry as well, and
--- CR 616.1's loop and the CR 603.6a scan run after this rather than inside it --
--- see conjureOntoBattlefield, which is the one caller passing that zone.
+-- The MATERIALIZATION only: for a battlefield destination, CR 616.1's loop and
+-- the CR 603.6a scan run after this, in conjureOntoBattlefield.
 --
--- `position` is CR 401.2's end for a LIBRARY destination and inert elsewhere,
--- placeObject's own note; Game.insertIntoZone is the only reader.
---
--- Sickness.Sick either way: CR 302.6 asks whether the permanent has been under
--- its controller's control continuously since their most recent turn began, and
--- a card minted straight onto the battlefield has not; one minted into any other
--- zone is settled by the entry that eventually puts it there.
+-- `position` is CR 401.2's end for a LIBRARY destination and inert elsewhere.
+-- Sickness.Sick either way (CR 302.6).
 --
 -- `under` is CR 110.2a's controller for a BATTLEFIELD mint, and Nothing for
 -- every other zone (CR 110.2).
 --
--- `tapped` is CR 110.5b's status, supplied by the caller rather than defaulted
--- here for createTokens' reason: a card tapped after the mint would sit untapped
--- for the instant its own CR 616.1 loop and the CR 603.6a scan of its entry read
--- it. Inert for every other zone, CR 110.5d denying a card outside the
--- battlefield a status at all, and every road but conjureOntoBattlefield's hands
--- it the rule's untapped default.
+-- `tapped` is CR 110.5b's status, inert outside the battlefield (CR 110.5d).
+-- Supplied by the caller: a card tapped after the mint would sit untapped for
+-- the instant its own CR 616.1 loop and the CR 603.6a scan of its entry read
+-- it.
 mintCard :: PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> PrintingId.PrintingId -> Zone.Zone -> LibraryPosition.LibraryPosition -> TapState.TapState -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 mintCard pid under printingId dest position tapped gs =
   let (oid, gs1) = Game.freshObjectId gs
@@ -140,32 +125,22 @@ admittedReferenceCard predicate amount answer = do
     Monad.guard (Projection.referenceAdmits (Game.teams g) amount predicate card)
     Just printingId
 
--- Alchemy's conjure keyword action: create the given card out of nothing and put
--- it into the conjuring player's zone.
+-- Alchemy's conjure keyword action: create the given card out of nothing and
+-- put it into the conjuring player's zone. DIGITAL-ONLY, so there is no rule to
+-- cite. A conjured object is a card, not CR 111.1's token, so this interns a
+-- Printing and mints Source.OfCard.
 --
--- DIGITAL-ONLY, so there is no rule to cite -- data/comprehensive-rules.txt has
--- no "conjure". What the CR settles is what this is NOT: CR 111.1's token is
--- not a card, where a conjured object is one, so this interns a Printing and
--- mints Source.OfCard rather than Source.OfToken, and the result is castable
--- and shufflable like any other card.
+-- CR 800.4d: a departed player conjures nothing. Checked ahead of Game.intern,
+-- which would otherwise leave a printing nothing points at. Nothing says no
+-- card was created.
 --
--- CR 800.4d: a conjured card is owned by the conjuring player, so a departed
--- one creates nothing. Checked ahead of Game.intern, which would otherwise
--- leave a printing nothing points at.
---
--- Nothing is this funnel's word for a card that was not created, the empty Seq's
--- twin in Create.conjureOntoBattlefield.
---
--- `copied` is the CR 707.2 snapshot the minted card carries at layer 1a, and it
--- is Nothing for every conjure that names its card outright: a card written out
--- in the card file is its own copiable values. A DUPLICATE hands one over
--- (Parun.Types.ConjureCards.Duplicate), because what is duplicated is the named
--- object's copiable values rather than the card printed under it -- a Clone
--- copying an Ornithopter duplicates as an Ornithopter. Written to
--- Object.duplicate rather than stamped through Binding.setCopy: they are the
--- card's own values, so every incarnation keeps them (CR 400.7 forgets a
--- stamp), and Game.copyStampOf reads them wherever a stamp is read, so the two
--- cannot disagree about what a copy is.
+-- `copied` is the CR 707.2 snapshot of a DUPLICATE
+-- (Parun.Types.ConjureCards.Duplicate), the named object's copiable values
+-- rather than the card printed under it, and Nothing for a conjure that names
+-- its card. Written to Object.duplicate rather than stamped through
+-- Binding.setCopy: they are the card's own values, so every incarnation keeps
+-- them (CR 400.7 forgets a stamp), and Game.copyStampOf reads them wherever a
+-- stamp is read.
 conjure :: PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game (Maybe ObjectId.ObjectId)
 conjure pid card copied dest position = do
   gs <- State.get
@@ -180,10 +155,10 @@ conjure pid card copied dest position = do
       Record.recordExiled True dest [oid]
       pure (Just oid)
 
--- Write a duplicate's CR 707.2 snapshot onto an object already minted, the one
--- line `conjure` above and `Create.conjureOntoBattlefield` share. Between the
--- mint and the entry for the battlefield road, so CR 616.1's loop and CR
--- 603.6a's trigger scan read the duplicated values rather than the printed ones.
+-- Write a duplicate's CR 707.2 snapshot onto an object already minted. Between
+-- the mint and the entry for the battlefield road, so CR 616.1's loop and CR
+-- 603.6a's trigger scan read the duplicated values rather than the printed
+-- ones.
 --
 -- Not written where the minted card has those values already: a stamp is one
 -- set of values, and would hide the card's other half or face
@@ -298,12 +273,8 @@ placeDiverted oid zone position = do
 -- EntryRewrite.PayToEnter went unpaid, or whose ExileFromGraveyard with
 -- `orGraveyard` could not exile its count, never entered, so it is removed --
 -- as is one that became an Aura with nothing to enchant, which CR 303.4g's last
--- sentence says "isn't created".
--- A refused token (Astral Dragon's copy of Heart of Yavimaya) never passes
--- through its owner's graveyard, where it would cease to exist (CR 704.5d).
--- Nothing in data/cards/ could tell: each ability reading what is "put into a
--- graveyard from anywhere" reads a card or its own source. No card there
--- conjures onto the battlefield a card carrying either row, which would stay in
--- the graveyard.
+-- sentence says "isn't created". A refused token never passes through its
+-- owner's graveyard, where it would cease to exist (CR 704.5d); nothing in
+-- data/cards/ could tell.
 unmake :: ObjectId.ObjectId -> Game.Type.Game ()
 unmake oid = State.modify' (Game.deleteObject oid)

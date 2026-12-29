@@ -3,29 +3,18 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Saga, rule 715: the chapter ability CR 715.2b writes out,
--- the lore counter CR 715.3a makes a Saga enter with, the turn-based action CR
--- 505.4 / 703.4f / 715.3c runs as a precombat main phase begins, and the
--- state-based action CR 704.5s performs once the story is told.
+-- Covers Parun.Engine.Saga, rule 715: the chapter ability (CR 715.2b), the lore
+-- counter a Saga enters with (CR 715.3a), the turn-based action of CR 505.4 /
+-- 703.4f / 715.3c, and the state-based action CR 704.5s.
 --
--- Also the pieces rule 715 needed underneath it, exercised here because this is
--- where a card reaches them: CounterKind.Lore, GameEvent.CountersPut (the CR
--- 122.6 record) and TriggerCondition.CountersChange's threshold.
+-- History of Benalia carries every group but Love Song of Night and Day's Read
+-- ahead (CR 702.155). Synthetic Saga Reliquary joins it for rule 704.3's batch:
+-- the one printed Saga carrying a graveyard replacement is The Great Work,
+-- whose chapter III exiles the Saga itself, so CR 704.5s never names it
+-- (Scryfall t:saga o:"would be put into a graveyard", 2026-09-14).
 --
--- History of Benalia carries every group but the last: chapters I and II create a
--- 2/2 white Knight token with vigilance -- CR 715.2c's "I, II --" shorthand,
--- written as the two abilities that rule says it means -- and chapter III gives
--- Knights its controller controls +2/+1 until end of turn. Love Song of Night and
--- Day carries the Read ahead group, and rule 702.155 is the whole reason it is
--- here. Synthetic Saga Reliquary joins Benalia for rule 704.3's batch. It is
--- synthetic because the one printed Saga carrying a graveyard replacement is The
--- Great Work, whose replacement is aimed at SPELLS cast from a graveyard and whose
--- chapter III exiles the Saga itself, so CR 704.5s never names it (Scryfall
--- t:saga o:"would be put into a graveyard", 2026-09-14, that one hit).
---
--- Old Fat Spider Can't See Me's four chapters run under Parun.ExpirySpec's
--- OldFatSpiderCantSeeMe group: rule 715 is read here, and that group reads what
--- its chapters' CR 611.2b durations do.
+-- Parun.ExpirySpec's OldFatSpiderCantSeeMe group reads a Saga's CR 611.2b
+-- durations.
 module Parun.SagaSpec where
 
 import qualified Data.Foldable as Foldable
@@ -57,16 +46,13 @@ spec s registry = Spec.describe s "Saga" $ do
 -- gameplay-level test rather than a projection one.
 entrySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 entrySpec s registry = Spec.describe s "Entry" $ do
-  -- CR 715.3a's "each Saga" reaching a permanent that is one only because layer 4
-  -- says so (CR 613.1d / 205.1b). Synthetic Chronicle Weaving grants the subtype
-  -- to the other enchantments its controller has, and High Ground -- printed as a
-  -- plain enchantment, with no replacement effect and no minting keyword on its
-  -- face -- enters under it.
+  -- CR 715.3a's "each Saga" reaching a permanent that is one only because layer
+  -- 4 says so (CR 613.1d / 205.1b): High Ground, a plain enchantment, enters
+  -- under Synthetic Chronicle Weaving.
   --
   -- The board is deliberately bare otherwise: nothing else on it could carry a
   -- replacement effect, so Projection.replacementsAffecting's short-circuit is
-  -- what decides, and reading the granted subtype off the printed face answers
-  -- zero here.
+  -- what decides.
   Spec.it s "CR 715.3a a permanent granted the Saga subtype enters with a lore counter too" $ do
     plains <- S.printingOf s registry "Plains"
     weaving <- S.printingOf s registry "Synthetic Chronicle Weaving"
@@ -123,15 +109,13 @@ chapterSpec s registry = Spec.describe s "Chapters" $ do
 -- CR 704.5s / 715.4: the state-based action.
 sacrificeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 sacrificeSpec s registry = Spec.describe s "The final chapter" $ do
-  -- CR 704.3 / 715.4: two Sagas finishing on the same check are sacrificed as ONE
-  -- event, so each member's CR 616.1 loop reads the board the pass began on. The
-  -- Reliquary is the only producer of a Saga-borne graveyard replacement -- no
-  -- printing carries one, which is why it is synthetic -- and it goes FIRST, so
-  -- under a per-Saga fold it has already left by the time History of Benalia's
-  -- move is replaced and Benalia reaches a graveyard the rule says is closed.
+  -- CR 704.3 / 715.4: two Sagas finishing on the same check are sacrificed as
+  -- ONE event, so each member's CR 616.1 loop reads the board the pass began
+  -- on. The Reliquary goes FIRST, so under a per-Saga fold it has already left
+  -- by the time History of Benalia's move is replaced.
   --
   -- "Another permanent", so the Reliquary's own move is NOT replaced: alice's
-  -- graveyard then holds exactly it, which is what parts the two readings.
+  -- graveyard holds exactly it.
   Spec.it s "CR 704.3 / 715.4 two Sagas finishing together are sacrificed as one event" $ do
     reliquary <- S.printingOf s registry "Synthetic Saga Reliquary"
     benalia <- S.printingOf s registry "History of Benalia"

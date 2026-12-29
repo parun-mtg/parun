@@ -44,19 +44,11 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
--- Agent's Toolkit {1}{G}{U} Artifact - Clue (New Capenna Commander; name, cost,
--- type line and oracle text checked against Scryfall 2026-08-25):
---
---   This artifact enters with a +1/+1 counter, a flying counter, a deathtouch
---   counter, and a shield counter on it.
---   Whenever a creature you control enters, you may move a counter from this
---   artifact onto that creature.
---   {2}, Sacrifice this artifact: Draw a card.
---
--- The middle line is this module's subject, and the card is why the opcode
--- exists: it names no kind, so the player chooses which counter moves, and it
--- names one object on each side, which is what CR 122.5's impossibilities are
--- stated about. Its entry line is Parun.ReplacementSpec's (CR 614.1c / 614.5).
+-- Agent's Toolkit's "move a counter from this artifact onto that creature" is
+-- this module's subject: it names no kind, so the player chooses which counter
+-- moves, and one object on each side, which is what CR 122.5's impossibilities
+-- are stated about. Its entry line is Parun.ReplacementSpec's (CR 614.1c /
+-- 614.5).
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   namedAnyNumberSpec s registry
@@ -326,25 +318,12 @@ absentKindSpec s registry = Spec.describe s "CR 122.5 moving a counter of each k
         Spec.assertEqWith s "and the candidates are exactly the three other permanents alice controls, bob's Piker excluded" (Set.size offered) 3
       _ -> Spec.assertFailure s "expected Goldberry to offer both of her printed activated abilities"
 
--- Spike Cannibal {1}{B}{B} Creature - Spike (Exodus; name, cost, type line,
--- power, toughness and oracle text checked against Scryfall 2026-08-30),
--- data/cards/spike-cannibal.json:
+-- Spike Cannibal's "move all +1/+1 counters from all creatures onto it": a
+-- GROUP-valued first side, one CR 122.5 pair per creature. The kind is printed
+-- and the whole tally crosses, so nothing is asked.
 --
---   This creature enters with a +1/+1 counter on it.
---   When this creature enters, move all +1/+1 counters from all creatures onto
---   it.
---
--- The second line is this group's subject, and the card is why a GROUP-valued
--- first side exists: "from all creatures" names every creature on the
--- battlefield rather than one permanent, so a single sentence performs one CR
--- 122.5 pair per creature. It is also the cheapest producer of that shape --
--- the kind is printed and the whole tally crosses, so nothing is asked, no
--- answer is shaped and no distribution is decided.
---
--- The counters are its own +1/+1 (CR 122.1a) beside CR 122.1c's shield counter,
--- which nothing in the sentence names: the shield counters are what tell "all
--- +1/+1 counters" apart from Fate Transfer's "all counters", and `pairOn` above
--- is the tally this group reads.
+-- CR 122.1c's shield counters are what tell "all +1/+1 counters" apart from
+-- Fate Transfer's "all counters"; `pairOn` above is the tally this group reads.
 
 -- Every counter prompt is COUNTED, because what this group asserts about the
 -- arm is that it raises none however many first objects the sweep named: a pure
@@ -362,12 +341,12 @@ cannibalAnswer p = case p of
 groupSourceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 groupSourceSpec s registry = Spec.describe s "CR 122.5 moving counters off a group of permanents" $ do
   let -- FOUR permanents bearing +1/+1 counters in four different counts, so
-      -- "took from all of them" is a different number from "took from any one of
-      -- them" and from every partial sweep in between. Two of the three creatures
-      -- are BOB's, since "all creatures" says nothing about control; the Piker
-      -- also bears shield counters, which the printed kind leaves alone; and
-      -- alice's Island is the control leg -- a permanent that is not a creature,
-      -- on the same board, differing from the three givers in card type alone.
+      -- FOUR permanents bearing +1/+1 counters in four different counts, so
+      -- "took from all of them" is a different number from every partial sweep.
+      -- Two of the three creatures are BOB's, since "all creatures" says
+      -- nothing about control; the Piker also bears shield counters, which the
+      -- printed kind leaves alone; and alice's Island is a permanent that is
+      -- not a creature.
       --
       -- `stock` is what the case puts on those four. The board with no +1/+1
       -- counter on any creature is data/scenarios/move-counter/'s
@@ -430,33 +409,17 @@ groupSourceSpec s registry = Spec.describe s "CR 122.5 moving counters off a gro
     Spec.assertEqWith s "and alice's Island, which is no creature, keeps all six of its own" (pairOn aliceIsland after) (6, 0)
     Spec.assertEqWith s "and nothing was asked, the card settling the kind, the count and the givers" asked 0
 
--- Takesies {2}{U} Instant, the front half of Takesies // Backsies (Unknown
--- Event, set type funny; name, cost, type line and oracle text checked against
--- Scryfall 2026-08-30), data/cards/takesies-backsies.json:
+-- Takesies' "move up to one counter from each permanent onto target permanent",
+-- the only printing of the shape (Parun.Types.MovedKinds' haddock). "Up to one"
+-- is what no other arm can say: the player may leave a given first object
+-- alone.
 --
---   Move up to one counter from each permanent onto target permanent.
---   Fuse (You may cast one or both halves of this card from your hand.)
+-- "Each permanent" is ObjectRef.EachMatching over an EMPTY Filter.And, which
+-- sweeps the battlefield (CR 110.1).
 --
--- The first line is this group's subject, and the card is the only printing that
--- writes it -- Parun.Types.MovedKinds' haddock records that sweep, its query and
--- its date, and the card that would refute it. "Up to one" is what
--- no other arm can say: rule 122.5 moves a counter wherever it can, so a player
--- who may leave a given first object alone is being asked a question 'Chosen'
--- has no room for. The PER-SOURCE part is not new, `from` having been an
--- ObjectRef since #2717.
---
--- "Each permanent" narrows by nothing, so the card writes ObjectRef.EachMatching
--- over an EMPTY Filter.And -- a conjunction of no conditions, true of every
--- candidate. That arm sweeps the battlefield, and CR 110.1 makes every object on
--- the battlefield a permanent, so the empty conjunction is the sentence rather
--- than a filter left unwritten.
---
--- Fuse is transcribed (CR 702.102), so the card offers a fused cast of both
--- halves from a hand -- Parun.CastSpec's WearTear group is where that is proved,
--- against Wear // Tear. Not implemented: the Backsies half's "Until end of turn,
--- treat all counters as -1/-1 counters", so the right half of a fused cast, like
--- a cast of Backsies alone, resolves doing nothing (#2725). The omission leaves
--- parun's card strictly less able than the printing, never more.
+-- Not implemented: the Backsies half's "Until end of turn, treat all counters
+-- as -1/-1 counters", so the right half of a fused cast, like a cast of
+-- Backsies alone, resolves doing nothing (#2725).
 takesiesName :: CardName.CardName
 takesiesName = CardName.MkCardName (Text.pack "Takesies")
 
@@ -482,15 +445,15 @@ takesiesAnswer destination picks p = case p of
 upToOneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 upToOneSpec s registry = Spec.describe s "CR 122.5 moving up to one counter off each permanent" $ do
   let -- FOUR permanents bearing counters in counts nothing else on the board
+      -- FOUR permanents bearing counters in counts nothing else on the board
       -- repeats, spread over all three seats, since "each permanent" says
-      -- nothing about control -- and every one of them bears MORE THAN ONE
-      -- counter, which is what makes "one from each" a different board from
-      -- "all from each". Two of them bear two KINDS, which is what makes the
-      -- kind the player's to pick rather than the only one there is.
+      -- nothing about control. Each bears MORE THAN ONE counter, which parts
+      -- "one from each" from "all from each", and two of them bear two KINDS,
+      -- which makes the kind the player's to pick.
       --
-      -- The destination is a fifth permanent bearing counters of its own, alice's
-      -- Wall of Stone, and alice's three Islands are the counterless leg: a
-      -- permanent the sweep reaches and has nothing to ask about.
+      -- The destination is a fifth permanent bearing counters of its own,
+      -- alice's Wall of Stone, and alice's three Islands are the counterless
+      -- leg.
       board extras = do
         island <- S.printingOf s registry "Island"
         wall <- S.printingOf s registry "Wall of Stone"
@@ -567,31 +530,17 @@ upToOneSpec s registry = Spec.describe s "CR 122.5 moving up to one counter off 
     Spec.assertEqWith s "and the destination is left with the nine shield counters it started with" (pairOn destination after) (0, 9)
     Spec.assertEqWith s "and the same four permanents were asked about, the count being the one thing this board shares with the case above" asked 4
 
--- Forgotten Ancient {3}{G} Creature - Elemental 0/3 (Ravnica: City of Guilds;
--- name, cost, type line, power, toughness and oracle text checked against
--- Scryfall 2026-08-31), data/cards/forgotten-ancient.json:
+-- Forgotten Ancient's "move any number of +1/+1 counters from this creature
+-- onto other creatures": a GROUP-valued DESTINATION, one CR 122.5 pair per
+-- recipient, the count per object the player's to say.
 --
---   Whenever a player casts a spell, you may put a +1/+1 counter on this
---   creature.
---   At the beginning of your upkeep, you may move any number of +1/+1 counters
---   from this creature onto other creatures.
+-- "Other creatures" says nothing about control, so bob's creature is a
+-- recipient, which parts it from a filter reading "you control".
 --
--- The second line is this group's subject, and the card is why a GROUP-valued
--- DESTINATION exists: "onto other creatures" names every creature on the
--- battlefield but this one, so one sentence performs one CR 122.5 pair per
--- recipient and the player says how many counters each of them gets. Spike
--- Cannibal's group is on the FIRST side and gathers counters in; this one spreads
--- them out, and the difference is that the count per object is a question rather
--- than a tally.
---
--- "Other creatures" says nothing about control, so bob's creature is a recipient
--- and the boards below prove it -- a filter reading "you control" would pass every
--- assertion but that one.
---
--- The counters go on by hand rather than through the printed cast trigger, which
--- gives one counter per spell: these boards need five at once, so that an answer
--- spreading four of them unequally over two of three candidates is a different
--- board from every even split and from every single recipient.
+-- The counters go on by hand rather than through the printed cast trigger:
+-- these boards need five at once, so that an answer spreading four of them
+-- unequally over two of three candidates differs from every even split and from
+-- every single recipient.
 forgottenAnswer ::
   Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural) ->
   Prompt.Prompt r ->
@@ -703,23 +652,11 @@ groupDestinationSpec s registry = Spec.describe s "CR 122.5 moving counters onto
     Spec.assertEqWith s "the Ancient kept all five and the other creatures got none" (fmap (\x -> plussed x after) [ancientId, aliceWall, alicePiker, bobWall]) [5, 0, 0, 0]
     Spec.assertEqWith s "and it was asked anyway, none being one of the distributions" asked 1
 
--- Synthetic Ancient Redistributor {3}{G} Creature - Elemental 0/4,
--- data/cards/synthetic-ancient-redistributor.json:
---
---   At the beginning of your upkeep, move all +1/+1 counters from this creature
---   onto other creatures you control.
---   {2}{G}: Move one or more counters from this creature onto other creatures
---   you control.
---   {1}: Move all counters from this creature onto other creatures you control.
---   {G}: Move two +1/+1 counters from this creature onto other creatures you
---   control.
---
--- Forgotten Ancient's group destination under every `kinds` arm whose count is
--- not "any number": the card SETTLES the batch (the trigger, {1} and {G}) or
--- puts a FLOOR under it ({2}{G}), and the player still says where each counter
--- lands. CR 122.5 forbids neither pairing; Scryfall `o:/move [^.]* onto
--- other/` with `unique=cards&include_extras=true`, 2026-10-07, finds Forgotten
--- Ancient alone, so a synthetic is the producer.
+-- Synthetic Ancient Redistributor: Forgotten Ancient's group destination under
+-- every `kinds` arm whose count is not "any number". The card SETTLES the batch
+-- (the trigger, {1} and {G}) or puts a FLOOR under it ({2}{G}), and the player
+-- still says where each counter lands. CR 122.5 forbids neither pairing, and no
+-- printing but Forgotten Ancient has the destination.
 --
 -- "You control" keeps bob's Wall off the list, and the counters go on by hand:
 -- five +1/+1 and two shield counters, so a whole tally, two of it and one
@@ -856,23 +793,14 @@ settledBatchSpec s registry = Spec.describe s "CR 122.5 moving a settled batch, 
         Spec.assertEqWith s "one went to alice's Wall, one to the Piker, and three stayed" (tallies after [selfId, aliceWall, alicePiker, bobWall]) [(3, 2), (1, 0), (1, 0), (0, 0)]
       Nothing -> Spec.assertFailure s "expected the Redistributor to offer its printed activated abilities"
 
--- Synthetic Counter Scatterer {2}{G} Creature - Elemental 0/3,
--- data/cards/synthetic-counter-scatterer.json:
---
---   {1}: Move two counters of one kind from this creature onto other creatures
---   you control.
---   {G}: Move up to one counter from this creature onto other creatures you
---   control.
---
--- The group destination under the two kindless arms whose kind the PLAYER
--- picks: Agent's Toolkit's "a counter" with a count of two, and Takesies' "up
--- to one counter". CR 122.5 forbids neither; Scryfall `o:/move [^.]* onto
--- other/` with `unique=cards&include_extras=true`, 2026-10-07, finds Forgotten
--- Ancient alone, so a synthetic is the producer.
+-- Synthetic Counter Scatterer: the group destination under the two kindless
+-- arms whose kind the PLAYER picks, Agent's Toolkit's "a counter" with a count
+-- of two and Takesies' "up to one counter". CR 122.5 forbids neither, and no
+-- printing but Forgotten Ancient has the destination.
 --
 -- Three +1/+1 counters and one shield counter by hand, so "two of one kind" can
--- be met by one kind and not the other, and Redistributor's answerer records
--- what was asked.
+-- be met by one kind and not the other. Redistributor's answerer records what
+-- was asked.
 scattererSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 scattererSpec s registry = Spec.describe s "CR 122.5 moving counters of a kind the player picks onto a group of permanents" $ do
   let -- alice: the Scatterer, two Forests, a Wall of Stone and a Goblin Piker;

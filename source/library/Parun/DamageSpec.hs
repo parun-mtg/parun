@@ -124,30 +124,20 @@ permanentNamed name gs =
         oid : _ -> oid
         [] -> S.noSource
 
--- CR 120.3: damage "may have one or more of the following results, depending on
--- ... the characteristics of the damage's recipient". The results are therefore
--- per CARD TYPE and not per recipient, so a permanent that is both a creature and
--- a planeswalker is owed CR 120.3c (that many loyalty counters come off) AND CR
--- 120.3e (that much damage is marked) from one damage event -- while CR 115.4
--- still offers it as ONE candidate, since that rule lists what may be chosen
--- rather than how many ways there are to choose it.
+-- CR 120.3: the results are per CARD TYPE, so a permanent that is both a
+-- creature and a planeswalker is owed CR 120.3c's loyalty loss AND CR 120.3e's
+-- marked damage from one event, while CR 115.4 still offers it as ONE
+-- candidate.
 --
 -- Liquimetal Coating makes Jace Beleren an artifact and March of the Machines
--- makes that a 3/3 artifact creature; CR 205.1b lets him keep planeswalker both
--- times. Prodigal Sorcerer is both CR 115.4's pool and the damage.
+-- makes that a 3/3 artifact creature. CR 205.1b lets him keep planeswalker both
+-- times. All inside one turn, the Coating's effect being UntilEndOfTurn.
 --
--- The whole sequence stays inside one turn, because the Coating's effect is
--- UntilEndOfTurn.
+-- ONE damage: at 3, either result alone would kill him, so his death would
+-- prove neither.
 --
--- ONE damage, never three. Jace's loyalty is 3 and March makes him a 3/3, so at 3
--- damage CR 120.3c alone buries him (CR 704.5i) and CR 120.3e alone destroys him
--- (CR 704.5g) -- an assertion that he died would pass with EITHER result
--- implemented and neither is what this pins. At 1 the two observables are
--- independent and neither is lethal.
---
--- The positives are pinned FIRST: "exactly one candidate names Jace" is a
--- negative that passes for free on a board where the animation chain silently did
--- nothing and Jace is a plain planeswalker.
+-- The positives are pinned FIRST: "exactly one candidate names Jace" passes for
+-- free if the animation chain silently did nothing.
 creaturePlaneswalkerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 creaturePlaneswalkerSpec s registry =
   Spec.describe s "CreatureAndPlaneswalker"
@@ -468,43 +458,26 @@ lifelinkSpec s registry =
           Spec.assertEqWith s "the Piker's damage pays nobody" (payeeOf blocker) (Just Nothing)
         _ -> Spec.assertFailure s "fixture should have one creature per side"
 
--- CR 608.2h / 702.2e / 702.15c / 702.90d: a source that has already CEASED still
--- deals damage with the riders it last had. All three keyword rules carry the
--- same sentence -- "If an object is no longer in the zone it's expected to be in
--- as an effect causes it to deal damage, its last known information is used to
--- determine whether it had [the keyword]" -- and CR 608.2h is the general form.
+-- CR 608.2h / 702.2e / 702.15c / 702.90d: a source that has CEASED still deals
+-- damage with the riders it last had.
 --
--- Ghitu Fire-Eater is the producer: "{T}, Sacrifice this creature: It deals
--- damage equal to its power to any target" pays a cost that removes the very
--- object the riders are read off, so by resolution its id names nothing.
--- Parun.ActivateSpec's LastKnownInformation group proves the AMOUNT already
--- survives that (Quantity.Measure Power goes through Projection.viewWithLastKnown); this
--- group is the riders, which did not.
+-- Ghitu Fire-Eater's "{T}, Sacrifice this creature: It deals damage equal to
+-- its power to any target" removes the object the riders are read off.
+-- Parun.ActivateSpec's LastKnownInformation group proves the AMOUNT.
 --
--- Basilisk Collar is what gives it riders to lose -- "Equipped creature has
--- deathtouch and lifelink" is two of the four in one card, and neither is
--- printed on the Fire-Eater, so an implementation reading the printed card
--- rather than last known information fails these too.
+-- Basilisk Collar gives it deathtouch and lifelink, neither printed on the
+-- Fire-Eater, so an implementation reading the printed card fails these too.
 lastKnownRiderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lastKnownRiderSpec s registry =
   Spec.describe s "LastKnownRiders" $ do
-    -- The fallback is only a fallback: CR 608.2h's FIRST clause uses current
-    -- information while the source is where it is expected to be, and only its
-    -- second reaches for last known information.
+    -- CR 608.2h uses current information while the source is where it is
+    -- expected to be.
     --
-    -- The falsifier is a reader that consults the last-known map first, and
-    -- reaching it needs a state the engine cannot build: Event.changeZone files
-    -- a lastKnown entry in the same modify' that deletes the object, so `objects`
-    -- and `lastKnown` are disjoint by construction and no real board has an entry
-    -- for a LIVE id. So the entry is planted by hand -- a snapshot saying the
-    -- Sorcerer had lifelink, filed under the id of a Sorcerer that is still on
-    -- the battlefield and has just had the grant stripped by Humility.
-    --
-    -- Without lastKnownOf's liveness guard this test gains alice a life; with it,
-    -- the live projection wins and she gains nothing. That guard is otherwise
-    -- unfalsifiable, which is exactly why it is worth planting the state to
-    -- falsify it -- the invariant it defends is an invariant of the CALLERS, not
-    -- of the type.
+    -- The falsifier is a reader that consults the last-known map first. No real
+    -- board has a last-known entry for a LIVE id (Event.changeZone files one as
+    -- it deletes the object), so it is planted by hand: a snapshot saying the
+    -- Sorcerer had lifelink, filed under the id of a Sorcerer still on the
+    -- battlefield whose grant Humility has stripped.
     Spec.it s "CR 608.2h a live source reads LIVE, even with a last-known entry filed under its id" $ do
       prodigalSorcerer <- S.printingOf s registry "Prodigal Sorcerer"
       basiliskCollar <- S.printingOf s registry "Basilisk Collar"
@@ -661,13 +634,9 @@ legendRuleSpec s registry =
       Spec.assertEqWith s "and none in alice's" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
     -- CR 704.3: every applicable state-based action is performed
-    -- "simultaneously as a single event". So a legend that CR 704.5f is already
-    -- burying stays on CR 704.5j's ballot, and keeping THAT one is a legal
-    -- choice which puts every other copy into the graveyard beside it.
-    --
-    -- Dropping such a member from the candidates would decide for the player
-    -- and strand a copy alive that they chose to lose -- which is what this
-    -- branch did before review caught it.
+    -- "simultaneously as a single event", so a legend that CR 704.5f is already
+    -- burying stays on CR 704.5j's ballot, and keeping THAT one buries every
+    -- other copy beside it.
     Spec.it s "CR 704.3/704.5j keeping a Thalia that is already dying buries both" $ do
       thalia <- S.printingOf s registry "Thalia, Guardian of Thraben"
       let (healthy, g0) = S.addPermanent thalia S.alice (Setup.emptyGame S.bothPlayers)
@@ -826,14 +795,12 @@ worldRuleSpec s registry =
       Spec.assertEqWith s "one card in bob's graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.bob after)) 1
       Spec.assertEqWith s "and none in alice's" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
-    -- CR 704.3 again, this time where two state-based actions name the SAME
-    -- permanent. Opalescence animates every other non-Aura enchantment at its
-    -- mana value, so the {G} Concordant Crossroads is a 1/1; Night of Souls'
-    -- Betrayal takes every creature down -1/-1, so it is a 0/0. CR 704.5f
-    -- buries it for its toughness and CR 704.5k buries it for being the older
-    -- world permanent -- and the deduplicated batch must move it once, not
-    -- twice, or its zone change (and any dies-trigger watching) would fire
-    -- again.
+    -- CR 704.3 again, where two state-based actions name the SAME permanent.
+    -- Opalescence animates every other non-Aura enchantment at its mana value,
+    -- so the {G} Concordant Crossroads is a 1/1; Night of Souls' Betrayal takes
+    -- every creature down -1/-1, so it is a 0/0. CR 704.5f and CR 704.5k both
+    -- bury it, and the batch must move it once, or its zone change (and any
+    -- dies-trigger watching) would fire again.
     Spec.it s "CR 704.5f/704.5k a permanent both rules name is moved once" $ do
       (crossroads, livingPlane) <- worldPair s registry
       opalescence <- S.printingOf s registry "Opalescence"
@@ -1019,11 +986,10 @@ deathtouchSpec s registry =
           ratBit = Foldable.any (\ev -> DamageEvent.source ev == ratId && DamageEvent.dealtByDeathtouch ev) (S.damageEventsOf fought)
       Spec.assertBool s (not ratBit) "no deathtouch at deal time under Humility"
 
--- Both halves of CR 510.1e for ONE attacker assigning by itself: the damage every
--- creature is assigning in the step is this creature's own answer, so the gates
--- read exactly what they read before the step's total became their comparand. The
--- cases where another creature's damage is what clears a gate are gameplay-level,
--- in data/scenarios/planeswalker-combat/cr-702-19b-* and cr-702-19c-*.
+-- CR 510.1e for ONE attacker assigning by itself: the damage every creature is
+-- assigning in the step is its own answer. The cases where another creature's
+-- damage is what clears a gate are gameplay-level, in
+-- data/scenarios/planeswalker-combat/cr-702-19b-* and cr-702-19c-*.
 --
 -- No deathtouch anywhere in the step, so CR 702.2c's set is empty and every bar
 -- is cleared by the numbers alone.
@@ -1429,15 +1395,14 @@ departedBlockerSpec s registry =
                 Spec.assertEqWith s "bob untouched (3 power, 3 lethal, no excess)" (S.lifeOf S.bob after) (Just 20)
         _ -> Spec.assertFailure s "fixture did not build two blockers"
 
--- CR 509.1h at whole-card level: alice attacks, bob blocks, and a REAL Lightning Bolt
--- -- cast, paid for, targeted, resolved off the stack, with the CR 704.5g SBA
--- doing the killing -- removes the blocker before the combat damage step. The
--- direct-call twin above (killBlockerMidCombat) reaches the same state through
--- Event.destroy; this one proves the door a player actually uses gets there too.
+-- CR 509.1h at whole-card level: alice attacks, bob blocks, and a REAL
+-- Lightning Bolt, cast and resolved off the stack, removes the blocker before
+-- the combat damage step. killBlockerMidCombat above reaches the same state
+-- through Event.destroy.
 --
--- `blocks` routes the whole board's blockers at the first attacker (or declines,
--- for the control leg). The state is split at the SBA because S.settleSba is a
--- plain GameState -> GameState, not a Game action.
+-- `blocks` routes the whole board's blockers at the first attacker (or
+-- declines, for the control leg). The state is split at the SBA because
+-- S.settleSba is a plain GameState -> GameState, not a Game action.
 boltBlockerMidCombat :: (Stack.HasCallStack) => Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 boltBlockerMidCombat blocks bolt blocker gs =
   let aimedAtBlocker :: Prompt.Prompt r -> r
@@ -1454,18 +1419,14 @@ boltBlockerMidCombat blocks bolt blocker gs =
           Monad.void Stack.resolveTop
    in S.runPure S.aggressiveAnswer (S.settleSba declared) (Monad.void (Damage.dealCombatDamage Settle.none))
 
--- CR 509.1h's last sentence -- "A creature remains blocked even if all the
--- creatures blocking it are removed from combat" -- is a STATUS the declaration
--- confers, not a running count of who is still blocking. Combat.blockers spells it
--- with the attacker's KEY, and the two ways the set behind that key can empty out
--- are covered here: the blocker destroyed (the key survives untouched, and
--- Damage.attackerAssignment's liveness filter drops it), and the blocker removed
--- from combat by regenerating (CR 506.4/701.19a: Game.removeFromCombat empties the
--- set but keeps the key).
+-- CR 509.1h: "blocked" is a STATUS the declaration confers, not a running
+-- count. Combat.blockers spells it with the attacker's KEY, and both ways the
+-- set behind that key empties are covered: the blocker destroyed
+-- (Damage.attackerAssignment's liveness filter drops it) and the blocker
+-- regenerating (CR 506.4/701.19a: Game.removeFromCombat empties the set but
+-- keeps the key).
 --
--- Both end at the same observable: the attacker assigns no combat damage at all
--- (CR 510.1c), so the defending player takes nothing. Reading emptiness as
--- unblocked -- the bug this group pins -- lets the attacker through instead.
+-- The attacker then assigns no combat damage at all (CR 510.1c).
 blockedStaysBlockedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 blockedStaysBlockedSpec s registry =
   Spec.describe s "Blocked stays blocked (CR 509.1h)" $ do
@@ -1509,20 +1470,14 @@ departedAttackerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n 
 departedAttackerSpec s registry =
   Spec.describe s "Departed attackers (CR 510.1d)" $ do
     Spec.it s "CR 510.1d a blocker whose attacker was destroyed mid-combat assigns no combat damage" $ do
-      -- CR 510.1d: "A blocking creature assigns combat damage to the creatures
-      -- it's blocking. If it isn't currently blocking any creatures (if, for
-      -- example, they were destroyed or removed from combat), it assigns no
-      -- combat damage." The attacker is destroyed between declare blockers and
-      -- the combat damage step -- CR 506.4 removes it from combat.
+      -- CR 510.1d: the attacker is destroyed between declare blockers and the
+      -- combat damage step, so its blocker assigns no combat damage.
       --
-      -- What the assertion catches: an implementation that filters only the
-      -- BLOCKER (Damage.blockerAssignment's Projection.powerOf reads the
-      -- blocker, which is alive) and so emits a DamageEvent addressed to the
-      -- dead attacker. Marking that damage is a no-op the moment the object is
-      -- gone from GameState.objects, so the mark is NOT the observable -- the
-      -- CR 608.2i history is. The control leg proves the assertion is not
-      -- vacuous: with the attacker alive the same board records exactly that
-      -- event.
+      -- This catches an implementation that filters only the BLOCKER and so
+      -- emits a DamageEvent addressed to the dead attacker. Marking that damage
+      -- is a no-op the moment the object is gone from GameState.objects, so the
+      -- mark is NOT the observable -- the CR 608.2i history is. The control leg
+      -- records exactly that event with the attacker alive.
       piker <- S.printingOf s registry "Goblin Piker"
       let (gs, mine, _) = S.combatBoardOf [piker] [piker]
       case mine of
@@ -1672,33 +1627,15 @@ m2cPropertySpec s =
       -- Keyword, never on a printing.
       Spec.assertBool s True "see TrampleDeathtouch and Deathtouch groups"
 
--- CR 120.1a: "Damage can't be dealt to an object that's not a battle, a
--- creature, or a planeswalker." Damage.damageRecipient is where a Recipient gets
--- classified before an effect can build a damage event out of it, one that names
--- a permanent GENERICALLY above all -- Parun.Engine.Binding.became's entrant,
--- which Parun.Engine.Event.Binding.eventBindings tags Recipient.ToObject because
--- the trigger condition says nothing about the entrant's card types.
+-- CR 120.1a: Damage.damageRecipient classifies a Recipient before an effect can
+-- build a damage event out of it, above all one that names a permanent
+-- GENERICALLY (Recipient.ToObject).
 --
--- It has four answers for a permanent -- ToCreature, ToPlaneswalker, ToBattle or
--- Nothing -- whatever tag the recipient arrives under.
+-- LeavesTriggerSpec's aetherFlashSpec reaches the ToCreature and Nothing
+-- answers in real games.
 --
--- Two of them happen in real games. Aether Flash reaches both
--- (LeavesTriggerSpec's aetherFlashSpec): a creature entrant becomes ToCreature,
--- and an entrant already dead by the time the ability resolves (CR 608.2h)
--- becomes Nothing. Corrosive Gale reaches the first from the other direction
--- (data/scenarios/board-effect), since every member of an
--- ObjectRef.EachMatching sweep arrives here tagged ToObject.
---
--- The PLANESWALKER answer to a ToObject is pinned here and nowhere else, because
--- no card in the pool can produce it. A DealDamage takes its recipient from an AnyTarget,
--- Creatures, Players or PlayersAndPlaneswalkers pool -- none of which tags a
--- candidate ToObject, a planeswalker among them being tagged ToPlaneswalker
--- outright -- or
--- from a bound slot, or from a swept set, and neither of the two that can name
--- a permanent generically admits a planeswalker: Aether Flash's `became` has a
--- trigger condition Filter that admits only creatures, and Corrosive Gale's
--- sweep filter says HasCardType Creature. A planeswalker or a land therefore
--- reaches this function's ToObject arm only from a direct call like these.
+-- The PLANESWALKER answer to a ToObject is pinned here and nowhere else,
+-- because no card in the pool can produce it.
 damageRecipientSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageRecipientSpec s registry =
   Spec.describe s "CR 120.1a which recipients damage can be dealt to" $ do
@@ -1722,17 +1659,11 @@ damageRecipientSpec s registry =
       Spec.assertBool s (Set.member oid (GameState.battlefield gs)) "the land is really there"
       Spec.assertEqWith s "and takes nothing" (Damage.damageRecipient gs (Recipient.ToObject oid)) Nothing
 
-    -- CR 120.1a's planeswalker clause, and the retag CR 120.3c needs: the
-    -- ToPlaneswalker tag is what tells Damage.applyDamage to remove loyalty
-    -- counters instead of marking damage, so classifying a generically named
-    -- planeswalker as ToCreature here would silently give it the wrong one of
-    -- CR 120.3's results.
+    -- CR 120.1a and 120.3c: the ToPlaneswalker tag tells Damage.applyDamage to
+    -- remove loyalty counters instead of marking damage.
     --
-    -- No card drives this: see the group's header. It is the same footing the
-    -- Plains case above stands on -- a direct call, pinning an answer the pool
-    -- cannot yet ask for. PlaneswalkerSpec's Lightning Bolt case is what proves
-    -- the loyalty removal itself in a real game, through AnyTarget's own
-    -- ToPlaneswalker tag rather than through this arm.
+    -- No card drives this: see the group's header. PlaneswalkerSpec's Lightning
+    -- Bolt case proves the loyalty removal itself in a real game.
     Spec.it s "a generically named planeswalker becomes CR 120.3c's planeswalker recipient" $ do
       jace <- S.printingOf s registry "Jace Beleren"
       let (oid, gs) = S.addPermanent jace S.alice (Setup.emptyGame S.bothPlayers)
@@ -1743,16 +1674,12 @@ damageRecipientSpec s registry =
         (Damage.damageRecipient gs (Recipient.ToObject oid))
         (Just (Recipient.ToPlaneswalker oid))
 
-    -- CR 120.1a's battle clause, and the retag CR 120.3h needs, on exactly the
-    -- planeswalker case's footing above: the ToBattle tag is what tells
-    -- Damage.applyDamage to remove DEFENSE counters, so classifying a generically
-    -- named battle as anything else would give it the wrong one of CR 120.3's
-    -- results.
+    -- CR 120.1a and 120.3h: the ToBattle tag tells Damage.applyDamage to remove
+    -- DEFENSE counters.
     --
-    -- No card drives this either, and for the same reason: nothing in the pool
-    -- names a battle generically. data/scenarios/battle/'s cr-310-6 and cr-510-1b scenarios prove the
-    -- counter removal in a real game, through AnyTarget's own ToBattle tag rather
-    -- than through this arm.
+    -- No card drives this either: nothing in the pool names a battle
+    -- generically. data/scenarios/battle/'s cr-310-6 and cr-510-1b scenarios
+    -- prove the counter removal itself in a real game.
     Spec.it s "a generically named battle becomes CR 120.3h's battle recipient" $ do
       invasion <- S.printingOf s registry "Invasion of Dominaria"
       let (oid, gs) = S.addPermanent invasion S.alice (Setup.emptyGame S.bothPlayers)

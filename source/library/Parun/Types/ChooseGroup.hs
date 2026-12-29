@@ -22,9 +22,8 @@ data ChooseGroup = MkChooseGroup
     -- opponent chooses one of those piles". Elided when You.
     chooser :: PlayerRef.PlayerRef,
     -- | Whether the chooser picks the group or randomness does, each pile
-    -- equally likely, alike or not (Whims of the Fates' "chooses one of their
-    -- piles at random"); at random, nobody chooses and `chooser` and `about`
-    -- are unread. Elided when ByChoice.
+    -- equally likely (Whims of the Fates); at random, `chooser` and `about` are
+    -- unread. Elided when ByChoice.
     --
     -- Unprinted: a random sector, or a random pick written with a chooser or
     -- an `about`; Parun.FilterPositionLintSpec's "no card writes a random

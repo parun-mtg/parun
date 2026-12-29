@@ -39,35 +39,20 @@ data BlockRequirement = MkBlockRequirement
     -- 303.4m) and a creature's its own source (Prized Unicorn). Never
     -- Affected.TheseObjects: neither axis is frozen (CR 611.2c, 613.11).
     attacker :: Maybe Affected.Affected,
-    -- | CR 509.1c's second shape -- "or that it must block if some condition is
-    -- met" -- read as an "as long as" clause (CR 611.3a). Seton's Desire's
-    -- threshold: "as long as there are seven or more cards in your graveyard,
-    -- all creatures able to block enchanted creature do so". Nothing is the
-    -- ungated requirement (Lure, Prized Unicorn, Razorgrass Screen).
+    -- | CR 509.1c's "or that it must block if some condition is met", an "as
+    -- long as" clause (CR 611.3a; Seton's Desire). Nothing is the ungated
+    -- requirement (Lure).
     --
-    -- The same field Parun.Types.AttackRequirement and
-    -- Parun.Types.BlockPermission spell `while`, with the same polarity -- a gate
-    -- that HOLDS is what puts the requirement in force -- and the opposite of
-    -- Parun.Types.CombatRestriction's "unless", where a gate that holds LIFTS the
-    -- restriction. Re-read on every look like both axes above, so a graveyard
-    -- shrinking below seven lifts the requirement at once, and the "you" inside
-    -- it is CR 109.5's: the controller of the permanent printing the sentence.
+    -- A gate that HOLDS puts the requirement in force, the opposite polarity of
+    -- Parun.Types.CombatRestriction's "unless". Re-read on every look, and the
+    -- "you" inside it is the controller of the permanent printing the sentence
+    -- (CR 109.5).
     while :: Maybe Condition.Condition,
     -- | CR 509.1c counted: whether the sentence states one requirement per
     -- creature the subject names (Lure) or ONE over them all, obeyed by any
-    -- single one of them (Gaea's Protector's "this creature must be blocked if
-    -- able").
-    --
-    -- The group is per ATTACKER the object axis names, not per source: "must be
-    -- blocked if able" is a fact about the creature to be blocked, which is how
-    -- the rule is applied to Hinterland Scourge and Gorm the Great. So a
-    -- requirement naming two attackers under AnySubject is two group
-    -- requirements, one each, and each is obeyed by any single subject creature
-    -- blocking that attacker.
-    --
-    -- Parun.Types.AttackRequirement carries the same axis for CR 508.1d, where
-    -- the group is per requirement rather than per object -- that side's object
-    -- axis narrows WHOM to attack rather than naming a second subject.
+    -- single one of them (Gaea's Protector's "this creature must be blocked
+    -- if able"). The group is per ATTACKER the object axis names, not per
+    -- source, where Parun.Types.AttackRequirement's is per requirement.
     arity :: RequirementArity.RequirementArity,
     -- | How many blockers obey each AnySubject group: at least one is Gaea's
     -- Protector's "must be blocked", at least two Gorm the Great's "by two or

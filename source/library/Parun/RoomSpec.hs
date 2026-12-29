@@ -78,14 +78,11 @@ joinedName = CardName.MkCardName (Text.pack "Roaring Furnace//Steaming Sauna")
 -- The board every gameplay case starts from: three seats, alice active in her
 -- precombat main phase with priority and the stack empty (CR 709.5e's window),
 -- ten untapped lands of hers, three spare Mountains in her hand, one library
--- card to draw, and bob's Wall of Stone as the only creature any opponent
--- controls.
+-- card to draw, and bob's Wall of Stone as the only opposing creature.
 --
--- THREE cards in hand behind the Room, and a 0/8 wall to take the damage: CR
--- 709.5h's trigger deals damage equal to the cards in alice's hand, so the
--- three left after the Room is cast is a number no other quantity on the board
--- coincides with -- not the lands (ten), not the toughness (eight), not the
--- doors' costs (two and five).
+-- CR 709.5h's trigger deals damage equal to the cards in alice's hand, so THREE
+-- is chosen to coincide with nothing else: not the lands (ten), the toughness
+-- (eight) or the doors' costs (two and five).
 --
 -- Returns the Room's id in alice's hand.
 setUp ::
@@ -188,29 +185,15 @@ spec s registry = Spec.describe s "Room" $ do
     let face = Card.combined room
     Spec.assertEqWith s "both names" (Face.name face) joinedName
     Spec.assertEqWith s "and both halves' triggered abilities" (Foldable.length (Face.triggeredAbilities face)) 2
-  -- THE PROVING CASE, and both halves of what CR 709.5 asks for.
+  -- Cast Roaring Furnace and only that door is open (CR 709.5d). By CR 709.5
+  -- the permanent is named Roaring Furnace alone, is worth 2 rather than 7, and
+  -- has neither of Steaming Sauna's abilities: alice keeps CR 402.2's maximum
+  -- hand size and draws nothing at her end step. CR 709.5h fires the open
+  -- door's own trigger on the way in, for three damage.
   --
-  -- CR 709.5d: "A permanent with a shared type line is given the 'left half
-  -- unlocked' designation as it enters the battlefield if its left half was cast
-  -- as a spell." Cast Roaring Furnace and only that door is open.
-  --
-  -- CR 709.5: the shared type line "represents two static abilities" -- "As long
-  -- as this permanent doesn't have the 'right half unlocked' designation, it
-  -- doesn't have the name, mana cost, or rules text of this object's right
-  -- half". So the permanent is named Roaring Furnace alone, is worth 2 rather
-  -- than 7, and Steaming Sauna's two abilities are simply not there: alice keeps
-  -- CR 402.2's maximum hand size and draws nothing at her end step.
-  --
-  -- CR 709.5h fires the open door's own trigger on the way in -- "regardless of
-  -- whether it was given that designation while entering the battlefield" -- for
-  -- three damage, the number of cards left in alice's hand.
-  --
-  -- Four different wrong answers fail this case: a combined view that never
-  -- subtracts (the joined name, mana value 7, and a draw at end step); a
-  -- subtraction that took the wrong door (named Steaming Sauna, no damage); a
-  -- designation that was dropped on the way out of the stack (no name at all and
-  -- no damage); and a trigger that does not fire on the entering designation (no
-  -- damage).
+  -- It fails a combined view that never subtracts, a subtraction that took the
+  -- wrong door, a designation dropped on the way out of the stack, and a
+  -- trigger that does not fire on the entering designation.
   Spec.it s "CR 709.5/709.5d casting one door opens it and subtracts the other" $ do
     (roomId, wallId, gs) <- setUp s registry
     let after = castDoor furnaceName roomId gs
@@ -302,17 +285,9 @@ spec s registry = Spec.describe s "Room" $ do
         Spec.assertEqWith s "and the other door's trigger did not fire again" (S.damageOf wallId opened) (Just 3)
       other -> Spec.assertFailure s ("expected one Room permanent, got " <> show (Foldable.length other))
   -- CR 709.5h, on the door the special action opened rather than the one the
-  -- cast did: "These abilities trigger when that permanent is given the
-  -- appropriate unlocked designation, REGARDLESS of whether it was given that
-  -- designation while entering the battlefield or after entering the
-  -- battlefield."
-  --
-  -- Cast the blue door instead, so Roaring Furnace's trigger has no chance to
-  -- fire on the way in -- and its damage is what proves it fired when the door
-  -- was paid for. The other half of the assertion is CR 709.5h's "a PARTICULAR
-  -- half": opening Steaming Sauna above dealt no damage, so an implementation
-  -- that fired every unlock trigger on every designation would already have
-  -- failed the case before this one.
+  -- cast did. Cast the blue door instead, so Roaring Furnace's trigger has no
+  -- chance to fire on the way in, and its damage proves it fired when the door
+  -- was paid for.
   Spec.it s "CR 709.5h the trigger fires when the special action opens its door" $ do
     (roomId, wallId, gs) <- setUp s registry
     let after = castDoor saunaName roomId gs
@@ -366,18 +341,15 @@ spec s registry = Spec.describe s "Room" $ do
         drained = Foldable.foldl' (flip S.tapObject) after (Set.toList (GameState.battlefield after))
     Spec.assertBool s (not (Foldable.null (unlocksOffered after))) "the control: ten untapped lands pay {3}{U}{U}"
     Spec.assertEqWith s "a tapped-out controller is offered nothing" (unlocksOffered drained) []
-  -- CR 400.7: "an object that moves from one zone to another becomes a new object
-  -- with no memory of, or relation to, its previous existence." An unlocked
-  -- designation is per-incarnation state and goes back with the rest, which is
-  -- what makes CR 709.5d the ONLY writer of it on an entry -- a Room that dies
-  -- and is returned comes back with its doors shut unless a half was cast again.
+  -- CR 400.7: an unlocked designation is per-incarnation state, so a Room that
+  -- dies and is returned comes back with its doors shut unless a half was cast
+  -- again.
   --
   -- Asserted on Object.newIncarnation directly rather than through a bounce,
-  -- because Parun.Engine.Event.Core.changeZoneAttaching writes the field on every move
-  -- as well (CR 709.5d) and would mask the forgetting on the funnel path. The
-  -- three hand-written movers that call newIncarnation and not the funnel --
-  -- Setup's CR 728.2 restart and CR 730.5 funnel-back, and Departure's CR 800.4a
-  -- exile -- are what this covers.
+  -- because Parun.Engine.Event.Core.changeZoneAttaching writes the field on
+  -- every move as well (CR 709.5d) and would mask the forgetting. The
+  -- hand-written movers that skip the funnel are what this covers: Setup's CR
+  -- 728.2 restart and CR 730.5 funnel-back, and Departure's CR 800.4a exile.
   Spec.it s "CR 400.7 a new incarnation of a Room has neither designation" $ do
     (roomId, _, gs) <- setUp s registry
     let after = castDoor furnaceName roomId gs

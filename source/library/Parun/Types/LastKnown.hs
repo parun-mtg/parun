@@ -37,27 +37,16 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 608.2h: what an object WAS, filed under the id it had while it existed.
--- Written by the one zone-change funnel (Parun.Engine.Event.Core.changeZoneAttaching)
--- as the object ceases, from the same pre-move state the GameEvent.Moved
--- snapshot is taken against.
+-- Written by the one zone-change funnel
+-- (Parun.Engine.Event.Core.changeZoneAttaching) as the object ceases, from the
+-- same pre-move state the GameEvent.Moved snapshot is taken against.
 --
--- More than the characteristics alone, because the other questions CR 608.2h
--- is asked have no home in that fold. Control is not a characteristic (CR
--- 109.3), yet "who controlled it" is what CR 603.3a asks of a triggered ability
--- whose source is gone. Neither is the object's SOURCE: the projection folds
--- characteristics, and CR 603.7's delayed-ability declarations are read straight
--- from the card, so an ArmDelayedTrigger whose source has just exiled itself has
--- nowhere else to find the ability it names. Nor are COUNTERS -- CR 109.3's list
--- has none -- and unlike the other two the projection actively CONSUMES them (CR
--- 613.4c), so the record has to be taken beside it rather than out of it. Nor is
--- the ATTACHMENT -- CR 109.3 names "what an Aura enchants" as an example of what
--- is not one. The COPIABLE values, the OWNER, the CHOSEN NAMES, PLAYER, COLOUR and SUBTYPE, the
--- COMBAT STATUS, the PROTECTOR, the COSTS PAID, the MANA SPENT and the CONTROL CLOCK sit beside
--- them for the reasons their own fields give.
+-- More than the projected characteristics, because control, counters,
+-- attachments and the rest are not characteristics (CR 109.3) and cannot be
+-- recovered from them.
 --
--- Every field STRICT (!): entries are keyed by an id that no longer exists and
--- are never pruned, so an unforced field would be a thunk retaining the whole
--- pre-move GameState for the rest of the game.
+-- Every field STRICT (!): entries are never pruned, so an unforced field would
+-- be a thunk retaining the whole pre-move GameState for the rest of the game.
 data LastKnown = MkLastKnown
   { characteristics :: !ProjectedCharacteristics.ProjectedCharacteristics,
     -- | CR 110.2 / 613.1b: the PROJECTED controller as the object left, which is
@@ -76,40 +65,24 @@ data LastKnown = MkLastKnown
     -- | CR 608.2h: what KIND of object it was and the card behind it -- the same
     -- Object.source the live object carried, copied as it ceased.
     source :: !Source.Source,
-    -- | CR 122.1: the counters that were on it, per kind -- the same
-    -- Object.counters the live object carried. What Promising Duskmage's "if it
-    -- had a +1/+1 counter on it" asks after.
-    --
-    -- It cannot be recovered from `characteristics` and is not redundant with it:
-    -- CR 613.4c applies a +1/+1 counter at layer 7c, so the projection above
-    -- records 3/4 where the printed box said 2/3 and says nothing at all about
-    -- what produced the difference. A +1/+1 counter and a still-live pump effect
-    -- land in the same sublayer and leave the same power behind; only this field
-    -- tells them apart, and Promising Duskmage's clause is about exactly that
-    -- difference.
-    --
-    -- Counters are not characteristics -- CR 109.3's list has none -- so this
-    -- sits beside the projection for the reason `controller` does rather than
-    -- inside it.
+    -- | CR 122.1: the counters that were on it, per kind (Promising Duskmage's
+    -- "if it had a +1/+1 counter on it"). Not redundant with `characteristics`,
+    -- which folds a +1/+1 counter into power and toughness (CR 613.4c) just as
+    -- it does a pump.
     counters :: !(Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural),
     -- | CR 123.1: the stickers that were on it -- the same Object.stickers the
     -- live object carried, resolved by Count.lastKnownView. Not copiable (CR
     -- 123.1), so not in `characteristics`. _____ Balls of Fire destroyed in
     -- response (Parun.StickerSpec) is the proof.
     stickers :: !(Seq.Seq StickerPlacement.StickerPlacement),
-    -- | CR 707.2: the COPIABLE values as the object left -- layer 1 alone, where
-    -- `characteristics` above is the whole fold. What CR 608.2h hands a copy
-    -- effect that names a permanent already gone (Watchful Radstag's "create a
-    -- token that's a copy of it", the Radstag killed in response to its own
-    -- trigger).
+    -- | CR 707.2: the COPIABLE values as the object left, for a copy effect
+    -- that names a permanent already gone (Watchful Radstag).
     --
-    -- Beside the projection rather than derived from it, for `counters`' reason
-    -- turned around: the fold is lossy in the other direction too, and a +1/+1
-    -- counter or a live pump is exactly what CR 707.2 does not copy. Nor is it
-    -- recoverable from `source`, which knows the card but not which face was up
-    -- and not whether the object was ITSELF a copy (CR 707.2's "as modified by
-    -- other copy effects"). A back face's keeps its front's mana value, for a
-    -- double-faced token copy (Parun.Engine.Event.Copy.copiedToken).
+    -- Not derivable from the projection, whose counters and pumps are not
+    -- copied, nor from `source`, which knows neither which face was up nor
+    -- whether the object was ITSELF a copy. A back face's keeps its front's
+    -- mana value, for a double-faced token copy
+    -- (Parun.Engine.Event.Copy.copiedToken).
     copiable :: !ProjectedCharacteristics.ProjectedCharacteristics,
     -- | CR 707.8a: its other face's copiable values, which a token copying it
     -- after it has left shows once it turns. Nothing where
@@ -131,74 +104,37 @@ data LastKnown = MkLastKnown
     -- Parun.ZoneTriggerSpec's Skullclamp and ScreamsFromWithin groups, and by
     -- data/scenarios/aura's Rhuk, Hexgold Nabber and Fumble scenarios.
     attached :: !(Map.Map ObjectId.ObjectId ObjectSnapshot.ObjectSnapshot),
-    -- | CR 303.4b: the object or player it was attached to as it left --
-    -- Object.attachedTo, the other direction of `attached` above. What
+    -- | CR 303.4b: the object or player it was attached to as it left, the
+    -- other direction of `attached` above; Nothing where there was none. What
     -- "enchanted creature" and "enchanted player" mean to an ability whose Aura
-    -- has already gone (CR 608.2h, 113.7a, 603.10a), read by
-    -- Parun.Engine.SourceContext.framedWith through Game.hostWithLastKnown and
-    -- Game.enchantedPlayerWithLastKnown. data/scenarios/aura's Bewitching
-    -- Leechcraft scenario, the Aura destroyed in response to its own enters
-    -- trigger, and the Curse of Clinging Webs one in data/scenarios/, the Curse
-    -- destroyed with the creature, are the proofs.
-    --
-    -- Nothing where it was attached to nothing.
+    -- has already gone (CR 608.2h, 113.7a, 603.10a). data/scenarios/aura's
+    -- Bewitching Leechcraft scenario proves it.
     host :: !(Maybe Recipient.Recipient),
-    -- | CR 607.2d: the choices made for it -- the same Object.chosen the live
-    -- object carried. What CR 608.2h answers for an ability whose source chose
-    -- and then left the zone it was expected to be in
-    -- (Parun.Engine.SourceContext.choicesOf): a gift trigger whose permanent has
-    -- left (Parun.CastSpec's Scrapshooter killed in response), Stuffy Doll's
-    -- damage once the Doll is gone (Parun.EntryReplacementSpec), Pentarch Paladin
-    -- destroyed in response (Parun.TargetSpec), and a leave trigger of a bearer
-    -- that left beside the object it chose (CR 603.10a).
-    --
-    -- Not a characteristic (CR 109.3), and not recoverable from
-    -- `characteristics` or `copiable`, since a choice changes nothing the
-    -- projection folds. So it sits beside them for `controller`'s reason.
+    -- | CR 607.2d: the choices made for it, for an ability whose source chose
+    -- and then left (Parun.Engine.SourceContext.choicesOf).
+    -- Parun.EntryReplacementSpec's Stuffy Doll proves it.
     chosen :: !ObjectChoices.ObjectChoices,
     -- | CR 607.5: the acquisition of the abilities it had as it left --
     -- Game.acquisitionOf, for what a leave trigger refers to.
     acquisition :: !Acquisition.Acquisition,
-    -- | CR 508.1k: was it attacking as it left -- the same membership
-    -- Parun.Engine.Filter.View's `attacking` reports, through the one classifier
-    -- Game.isAttacking, read off TurnRegisters.combat before the object ceased.
-    --
-    -- Not a characteristic either (CR 109.3's list has no combat status), and not
-    -- recoverable from anything above, for `blocking`'s reason turned to the other
-    -- side of the declaration: CR 506.4 takes a departed creature out of combat,
-    -- so the live read is unavailable exactly when CR 608.2h still asks for it --
-    -- Garna, Bloodfist of Keld's "draw a card if it was attacking", an ordinary
-    -- English "if" gating one clause (CR 608.2c) rather than CR 603.4's
-    -- intervening one.
-    --
-    -- A Bool, the whole of what Filter.attacking reports; what it was attacking
-    -- is `attackTarget` below, because CR 506.4c separates the two.
+    -- | CR 508.1k: was it attacking as it left (Game.isAttacking)? CR 506.4
+    -- takes a departed creature out of combat, so no live read answers. Garna,
+    -- Bloodfist of Keld's "draw a card if it was attacking". What it was
+    -- attacking is `attackTarget` below, because CR 506.4c separates the two.
     attacking :: !Bool,
     -- | CR 506.5 / 506.6 / 608.2h: among which attackers it was attacking alone
     -- as it left (Game.attackingAloneAmong).
     attackingAlone :: !(Set.Set AloneAmong.AloneAmong),
-    -- | CR 702.49c: WHAT it was attacking as it left, through Game.attackTargetOf
-    -- -- the question ninjutsu asks of the creature it returned to hand,
-    -- ObjectRef.AttackedBy of a Scorch Spitter killed in response, and
-    -- Count.lastKnownView of an attacker Mangara, the Diplomat's trigger still
-    -- counts. Nothing when it was not attacking, and Nothing when it was attacking nothing: CR
-    -- 506.4c's creature "is not attacking any player, planeswalker, or battle",
-    -- which Combat.attackingNothing records. Parun.BattleSpec's Ninja returning a
-    -- Piker whose Siege was stolen is the proof.
+    -- | CR 702.49c: WHAT it was attacking as it left, through
+    -- Game.attackTargetOf. Nothing when it was not attacking, and Nothing when
+    -- it was attacking nothing (CR 506.4c). Parun.BattleSpec's Ninja returning
+    -- a Piker whose Siege was stolen proves it.
     attackTarget :: !(Maybe AttackTarget.AttackTarget),
-    -- | CR 509.1g: the attackers it was blocking as it left, through the one
-    -- classifier Game.blockingOf, read off TurnRegisters.combat before the object
-    -- ceased: Nothing when it was not blocking, and an empty set when every
-    -- attacker it blocked had left combat (Combat.blockingNothing).
-    --
-    -- Not a characteristic either (CR 109.3's list has no combat status), and not
-    -- recoverable from anything above: CR 506.4 takes a departed creature out of
-    -- combat, so the live read is unavailable exactly when CR 603.4's intervening
-    -- "if" on a dies-trigger still asks for it (Guildsworn Prowler).
-    --
-    -- Which attackers, beside whether, because CR 603.10a asks it of a dead
-    -- blocker: Baneclaw Marauder's "a creature blocking this creature dies"
-    -- (Parun.Engine.Count.lastKnownView's Filter.blocked).
+    -- | CR 509.1g: the attackers it was blocking as it left (Game.blockingOf).
+    -- Nothing when it was not blocking, and an empty set when every attacker it
+    -- blocked had left combat (Combat.blockingNothing). CR 506.4 takes a
+    -- departed creature out of combat, so no live read answers Guildsworn
+    -- Prowler's intervening "if", nor a dead blocker's (CR 603.10a).
     blocking :: !(Maybe (Set.Set ObjectId.ObjectId)),
     -- | CR 506.5 / 608.2h: was it blocking alone as it left
     -- (Game.isBlockingAlone).
@@ -211,18 +147,9 @@ data LastKnown = MkLastKnown
     -- urzas-engine-destroyed-in-response-still-gives-trample-to-its-band is the
     -- proof.
     bandmates :: !(Set.Set ObjectId.ObjectId),
-    -- | CR 310.9a: which player protected it as it left -- the same
-    -- Object.protector the live object carried, and Nothing for everything that
-    -- is not a battle.
-    --
-    -- Not a characteristic either (CR 109.3's list has no protector), and not
-    -- recoverable from anything above: CR 506.4 removes a departed battle from
-    -- combat while CR 506.4c keeps its attacker an attacking creature, and CR
-    -- 508.5's second sentence then asks for "the protector of the battle that creature
-    -- was attacking before it was removed from combat" -- a question with no live
-    -- object left to read, and one the declaration already asks of a battle
-    -- sacrificed during CR 508.1i's mana window.
-    -- Parun.Engine.Defender.playerOf's battle arm is the reader.
+    -- | CR 310.9a: which player protected it as it left, and Nothing for
+    -- everything that is not a battle. CR 508.5's second sentence asks it of a
+    -- battle removed from combat (Parun.Engine.Defender.playerOf).
     protector :: !(Maybe PlayerId.PlayerId),
     -- | CR 400.7d: the optional additional costs paid for the spell that became
     -- it -- Object.paidCosts as it left. Not a characteristic, and gone with the
@@ -273,16 +200,10 @@ data LastKnown = MkLastKnown
     -- Object.chosenModes as it left, so a trigger whose source is gone before
     -- CR 603.3 places it still bars them (Parun.Engine.Engine.placeBorne).
     chosenModes :: !(Map.Map (Acquisition.Acquisition, StackedAbility.StackedAbility) (Map.Map ModeIndex.ModeIndex Natural.Natural)),
-    -- | CR 702.30a: how far each player's echo window had run on it --
-    -- Object.controlClock as it left. Not a characteristic (CR 109.3's list has
-    -- no clock), and per-INCARNATION, so CR 400.7 deletes the only copy of it
-    -- the moment the permanent goes.
-    --
-    -- CR 608.2a's re-check of echo's intervening "if" is the reader
-    -- (Parun.Engine.Quantity's ControlGained SinceLastUpkeep arm): rule 702.30a
-    -- prints no "if this permanent is on the battlefield", so a permanent that
-    -- left in response still owes its controller the choice, and this is the
-    -- only place the answer still is.
+    -- | CR 702.30a: how far each player's echo window had run on it
+    -- (Object.controlClock). For CR 608.2a's re-check of echo's intervening
+    -- "if": the rule never asks for the permanent to be on the battlefield, so
+    -- one that left in response still owes its controller the choice.
     controlClock :: !(Map.Map PlayerId.PlayerId ControlClock.ControlClock),
     -- | CR 400.1: the zone it was in as it ceased, so a reader can tell a
     -- permanent's record (CR 109.2) from a card's or a spell's -- CR 804.2's

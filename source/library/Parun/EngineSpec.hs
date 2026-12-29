@@ -1,25 +1,13 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Engine's match driver at whole-game scale: a game played
--- from Setup through to a Result, asserted on the state it ends in. Anything
--- that can be pinned on a hand-built board belongs in the spec for the
--- subsystem that owns it -- what is here is only what needs a WHOLE game,
--- because the claim is about the turn loop, the SBA sweep and the departure
--- gate agreeing from setup through the game's end.
+-- Covers Parun.Engine.Engine's match driver at whole-game scale: only what
+-- needs a WHOLE game, because the claim is about the turn loop, the SBA sweep
+-- and the departure gate agreeing from setup through the game's end. Anything a
+-- hand-built board can pin belongs in its subsystem's spec.
 --
--- The fixtures are deliberately short. The whole-game shape is load-bearing;
--- a 60-card game is not, and made these correctness cases depend on CI speed
--- (#3284). Full-length workloads belong in Parun.Benchmark.
---
--- These are deterministic on purpose. They replace a QuickCheck suite that
--- played 96 random games per run and cost more than the rest of the tests
--- put together; the seed bought variety but not discrimination, since shrinking
--- an Int seed yields an unrelated game rather than a smaller one. What is left
--- here is the part that genuinely needed a whole game. The rest of what those
--- properties asserted was already covered deterministically: CR 500.5's mana
--- emptying by ManaSpec and CastSpec, CR 704.5b by GameSpec, and CR 104.2a's
--- "one departure does not decide a three-player game" by DepartureSpec.
+-- The fixtures are deliberately short, so these cases do not depend on CI
+-- speed. Full-length workloads belong in Parun.Benchmark.
 module Parun.EngineSpec where
 
 import qualified Data.Foldable as Foldable
@@ -72,19 +60,13 @@ startingLife = Foldable.sum . fmap Player.startingLife . Map.elems . GameState.p
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Engine" $ do
-  -- An eight-basic-land mirror can cast nothing and attack with nothing, so the
-  -- only loss condition reachable is CR 704.5b and the only end is CR 104.2a's
-  -- last player standing. That forces the shape of a three-seat game: CR 704.5b
-  -- takes the first player, the game CONTINUES with two, CR 704.5b takes a
-  -- second, and only then is there a winner.
+  -- An eight-basic-land mirror can lose only by CR 704.5b and end only by CR
+  -- 104.2a, so a three-seat game must CONTINUE after the first deck-out and
+  -- find a winner only at the second.
   --
-  -- The count is what discriminates, not an isJust: a two-player-shaped driver
-  -- -- one where any departure decides the game -- stops at the FIRST deck-out
-  -- and passes "a result exists and someone decked out".
-  --
-  -- Determinism is free here rather than assumed: Prompt.Shuffle is the
-  -- identity under castAnswer, and eight identical Mountains make the order
-  -- irrelevant anyway, so there is nothing for a seed to vary.
+  -- The count is what discriminates, not an isJust: a driver where any
+  -- departure decides the game stops at the FIRST deck-out and still passes "a
+  -- result exists and someone decked out".
   Spec.it s "CR 704.5b/104.2a a three-seat lands-only game needs TWO deck-outs to find a winner" $ do
     matchup <- S.threePlayerLandsOnly (S.printingOf s registry)
     let final = snd (Engine.runMatchPure S.castAnswer GameSettings.plain matchup)
@@ -117,11 +99,8 @@ spec s registry = Spec.describe s "Parun.Engine.Engine" $ do
       other -> Spec.assertFailure s ("CR 104.2a expected a won game, got " <> show other)
     Spec.assertEqWith s "CR 800.1 no removal at two seats, so both decks survive" (cardBackedCount final) 16
   -- S.fightAnswer differs from S.castAnswer in exactly the two combat
-  -- declarations (CR 508.1a, CR 509.1a), so the control is the same game with
-  -- combat switched off, and life the control never lost is combat damage
-  -- (CR 510.2). Without the control the first case would still pass if
-  -- DeclareAttackers were ignored outright. Two cases, each against the
-  -- starting totals (CR 119.1), so the two games run in parallel.
+  -- declarations (CR 508.1a, CR 509.1a), so life the control never lost is
+  -- combat damage (CR 510.2). Two cases, so the two games run in parallel.
   --
   -- Twelve turns: creatures out on both sides, and the first attack through.
   Spec.it s "a game driven through combat conserves its cards, and combat actually happened" $ do

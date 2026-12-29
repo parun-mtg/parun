@@ -387,16 +387,12 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "library" (librarySize S.bob gs) 52
 
   Spec.it s "CR 103.8c/800.7 nobody skips the first draw in a three-player game" $ do
-    -- CR 103.8a's skip is a TWO-player rule: "In a two-player game, the
-    -- player who plays first skips the draw step ... of their first turn."
-    -- CR 103.8c: "In all other multiplayer games, no player skips the draw
-    -- step of their first turn." Alice heads the three-seat order and is
-    -- active on turn 1.
+    -- CR 103.8a's skip is a TWO-player rule; CR 103.8c draws at three seats.
+    -- Alice heads the three-seat order and is active on turn 1.
     --
     -- Neither fixture has a library, so the attempted draw is observable as
-    -- drewFromEmpty -- Event.drawCard flags a draw from an empty library.
-    -- turnNumber is 1 from Setup.emptyGame, which is load-bearing: it is
-    -- skipsDraw's first conjunct.
+    -- drewFromEmpty. turnNumber is 1 from Setup.emptyGame, which is
+    -- load-bearing: it is skipsDraw's first conjunct.
     let afterThree = S.runPure S.identityAnswer S.threePlayerGame wholeDrawStep
         afterTwo = S.runPure S.identityAnswer (Setup.emptyGame S.bothPlayers) wholeDrawStep
     Spec.assertBool s (Set.member S.alice (GameState.drewFromEmpty afterThree)) "CR 103.8c: alice draws on turn one at three seats"
@@ -425,31 +421,26 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
   Spec.it s "CR 400.7/728.2 gameplay: a restart puts Painter's Servant into a library with its chosen colour forgotten" $ do
     -- The card-driven proof for Setup.startGameFromCards' hand-written zone
     -- move. Painter's Servant is CAST rather than placed, because CR 614.1c's
-    -- colour choice happens only on the entry path (Event.runEntry) -- a
-    -- Servant put straight onto the battlefield has no ObjectChoices.colors and
-    -- this test would assert nothing. S.identityAnswer answers ChooseColor with
-    -- white, which is all this needs: WHICH colour it chose does not matter,
-    -- only that it chose one.
+    -- colour choice happens only on the entry path (Event.runEntry): a Servant
+    -- put straight onto the battlefield has no ObjectChoices.colors and this
+    -- test would assert nothing.
     --
     -- Then bob restarts the game with Karn's ultimate and CR 728.2 rebuilds
-    -- every library from the existing cards. The Servant is a new object in that
-    -- library (CR 400.7), so the colour it chose is gone.
+    -- every library from the existing cards. The Servant is a new object in
+    -- that library (CR 400.7), so the colour it chose is gone.
     karn <- S.printingOf s registry "Karn Liberated"
     paintersServant <- S.printingOf s registry "Painter's Servant"
     mountain <- S.printingOf s registry "Mountain"
     let base = S.landsInPlay mountain 2
         (inHand, handId) = S.handOne paintersServant base
         -- alice's bulk pool is built BEFORE the cast, and deliberately so. Both
-        -- players need >= 7 owned cards or CR 728.3's short-deck loss ends the
-        -- rebuilt game, but the Servant also has to still be IN alice's library
-        -- afterwards: a DRAWN Servant goes through Event.changeZone and comes
-        -- out clean no matter what startGameFromCards did, which is the vacuous
-        -- pass this test exists to avoid. startGameFromCards orders each
-        -- library by object id and the opening hand comes off the front, so
-        -- minting these mountains first leaves the Servant's battlefield
-        -- incarnation -- whose id the cast mints last -- at the back, behind
-        -- the seven cards drawn. The library assertion below is what keeps that
-        -- reasoning honest if it ever stops holding.
+        -- players need >= 7 owned cards (CR 728.3), but the Servant also has to
+        -- still be IN alice's library afterwards: a DRAWN Servant goes through
+        -- Event.changeZone and comes out clean no matter what
+        -- startGameFromCards did. startGameFromCards orders each library by
+        -- object id, so minting these mountains first leaves the Servant's
+        -- battlefield incarnation, whose id the cast mints last, behind the
+        -- seven cards drawn. The library assertion below checks it.
         bulked = addManyG mountain 24 S.alice inHand
         castServant = snd (Engine.runGamePure S.identityAnswer bulked (S.cast S.alice handId))
         painted = snd (Engine.runGamePure S.identityAnswer castServant Stack.resolveTop)
@@ -497,15 +488,13 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "the main game resumes with no result recorded" (GameState.result after) Nothing
     Spec.assertEqWith s "CR 104.4b: and owes nobody a choice" (Bookkeeping.sinceQuestion (GameState.bookkeeping after), Bookkeeping.sinceChoice (GameState.bookkeeping after)) (LoopTally.Type.empty, LoopTally.Type.empty)
 
-  -- #136 / CR 730.2: "Randomly determine which player goes first." The
-  -- interpreter supplies the randomness (Prompt.RandomFirstPlayer); the
-  -- engine only asks. Both players get libraries of EXACTLY seven, so each
-  -- opening hand (CR 103.5) empties its library without drawing from empty:
-  -- nobody loses during setup. The starting player then skips their first
-  -- draw (CR 103.8a), so the OTHER player is the one who draws from an empty
-  -- library on turn 2 and decks (CR 704.5b) -- the subgame's winner is
-  -- exactly whoever the roll started. Flipping the answer flips the winner,
-  -- which is what makes the determination observable rather than cosmetic.
+  -- CR 730.2 (see #136): the interpreter supplies the randomness
+  -- (Prompt.RandomFirstPlayer). Both players get libraries of EXACTLY seven, so
+  -- each opening hand empties its library without drawing from empty. The
+  -- starting player skips their first draw (CR 103.8a), so the OTHER player
+  -- draws from an empty library on turn 2 and decks (CR 704.5b): the subgame's
+  -- winner is whoever the roll started, and flipping the answer flips the
+  -- winner.
   Spec.it s "CR 730.2: the subgame's first player comes from the roll; the answer decides who wins" $ do
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.bothPlayers
@@ -688,33 +677,20 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
       []
 
   Spec.it s "CR 730.6 gameplay: a subgame nests a subgame; nesting terminates and the main game resumes" $ do
-    -- alice's MAIN-GAME library feeds level 1's library: one nested
-    -- Shahrazad, a Black Lotus to pay for it and 12 Mountains (14 total). The
-    -- level-1 opening hand draws 7 (the two and 5 Mountains), leaving
-    -- exactly 7 Mountains in her level-1 library -- enough that she does NOT deck when level 2's
-    -- opening hand draws from it (CR 730.2 pulls a subgame's library from its
-    -- parent's library). bob's library is exactly 7 Mountains: his level-1
-    -- opening hand consumes all seven (no immediate CR 704.5b loss -- every
-    -- draw still succeeds), leaving his level-1 library EMPTY, so he decks at
-    -- his own level-1 draw step (turn 2) -- real level-1 play, not an instant
-    -- SBA loss before anyone gets priority. Sized this way (rather than the
-    -- brief's flat "3 Mountains decks instantly") because an immediate deck-out
-    -- during subgame setup fires before ANY priorityLoop grants alice priority
-    -- (Sba.losesNow reads GameState.drewFromEmpty, set during the opening-hand
-    -- draw itself), which would leave alice no window to cast the nested
-    -- sorcery at all and collapse this gate to a flat (non-nested) subgame.
+    -- alice's MAIN-GAME library feeds level 1's (CR 730.2): one nested
+    -- Shahrazad, a Black Lotus to pay for it and 12 Mountains. The level-1
+    -- opening hand draws 7 (the two and 5 Mountains), leaving 7 Mountains,
+    -- enough that she does NOT deck when level 2's opening hand draws from them.
+    -- bob's library is exactly 7 Mountains, so he decks at his own level-1 draw
+    -- step (turn 2). Not fewer: a deck-out during subgame setup fires before ANY
+    -- priorityLoop grants alice priority, leaving her no window to cast the
+    -- nested sorcery.
     --
     -- CR 730.1a's isolation means a subgame's INTERNAL choices leave no trace
-    -- in the parent's GameState -- but the interpreter TRANSCRIPT (every
-    -- Response, recorded by Parun.Engine.Replay.record) is a top-level observable, and
-    -- it DOES discriminate nesting depth: each subgame level's setup
-    -- (subgameStateFrom -> startGameFromCards) shuffles every player's
-    -- library once, and playSubgame's CR 730.5 funnel-back reshuffles the
-    -- parent's library once per player -- 2 Response.Shuffled entries per
-    -- level, per funnel. A flat (single-level) subgame gate contributes 4
-    -- (2 setup + 2 funnel-back); this two-level gate contributes 8 (2 levels
-    -- x (2 setup + 2 funnel-back)), so asserting the count is a genuine
-    -- nesting regression test, not just a termination guard.
+    -- in the parent's GameState, but the interpreter TRANSCRIPT discriminates
+    -- nesting depth: each level's setup shuffles every player's library once,
+    -- and its CR 730.5 funnel-back once more. So a flat subgame contributes 4
+    -- Response.Shuffled entries and this two-level gate 8.
     shahrazad <- S.printingOf s registry "Shahrazad"
     lotus <- S.printingOf s registry "Black Lotus"
     plains <- S.printingOf s registry "Plains"
@@ -779,14 +755,13 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
     Spec.assertEqWith s "and the transcript answered every prompt" desync Nothing
 
   Spec.it s "three-player setup -- a free first mulligan (CR 103.5c) and no first-turn draw skip (CR 103.8c)" $ do
-    -- A real newGame at three seats: build and shuffle three 60-card
-    -- libraries, draw opening hands, run the CR 103.5 round loop with every
-    -- player taking exactly one mulligan, then run turn one's draw step.
+    -- A real newGame at three seats: build and shuffle three 60-card libraries,
+    -- draw opening hands, run the CR 103.5 round loop with every player taking
+    -- exactly one mulligan, then run turn one's draw step.
     --
     -- CR 103.5c: the first mulligan does not count toward the number of cards
-    -- bottomed, so every player keeps seven and nothing goes back to the
-    -- library -- today each keeps six and bottoms one. CR 103.8c: the
-    -- starting player does not skip the first draw -- today alice skips.
+    -- bottomed, so every player keeps seven. CR 103.8c: the starting player
+    -- does not skip the first draw.
     matchup <- S.threeWayMirror (S.printingOf s registry)
     let g0 = Setup.emptyGame (fmap fst matchup)
         afterSetup = snd (Engine.runGamePure mulliganOnceAnswer g0 (Setup.newGame S.performer matchup))
@@ -845,27 +820,20 @@ concedeSpec s _ = Spec.describe s "concede (CR 104.3a)" $ do
         after = S.runPure (concedeAnswer S.alice) gs Engine.runStep
     Spec.assertEqWith s "reason recorded" (fmap Player.status (Map.lookup S.alice (GameState.players after))) (Just (Status.Departed Departure.Type.Conceded))
 
-  -- #144, and the proof that the elision is NOT cosmetic latency. CR 104.3a
-  -- says a player may concede "at any time"; Engine.priorityDecision offers
-  -- the ask only at a priority decision, and CR 117.5 / CR 704.3 put a
-  -- state-based action check in front of every priority grant. So the two
-  -- are in a race, and the race decides the game.
+  -- #144: the elision is NOT cosmetic latency. CR 104.3a says a player may
+  -- concede "at any time"; Engine.priorityDecision offers the ask only at a
+  -- priority decision, and CR 117.5 / CR 704.3 put a state-based action check
+  -- in front of every priority grant.
   --
-  -- alice is at 0 life and it is her turn, with nothing yet settled. bob
-  -- wants out.
+  -- alice is at 0 life and it is her turn, with nothing yet settled:
   --
-  --   * conceding BEFORE the settle: bob leaves immediately (CR 104.3a),
-  --     alice's opponents have all left, and CR 104.2a hands her the win --
-  --     "immediately and overrides all effects that would preclude that
-  --     player from winning the game", her own 0 life included.
-  --   * conceding at bob's NEXT priority: settleForPriority runs first,
-  --     CR 104.3b takes alice at 0 life, and bob wins before he is ever
-  --     asked.
+  -- - bob conceding BEFORE the settle hands alice the win (CR 104.2a), her own
+  --   0 life included;
+  -- - bob conceding at his NEXT priority comes too late: settleForPriority runs
+  --   first, CR 104.3b takes alice, and bob wins.
   --
-  -- Same start state, two different winners, differing only in WHEN the
-  -- concession lands. This pins both arms rather than picking one: no set
-  -- of poll points a pull channel can offer is "any time", so widening the
-  -- poll would move this race rather than end it.
+  -- Pins both arms rather than picking one: no set of poll points is "any
+  -- time", so widening the poll would move this race rather than end it.
   Spec.it s "#144 conceding before the settle window and after it name different winners" $ do
     let base =
           (Setup.emptyGame S.bothPlayers)
@@ -890,22 +858,16 @@ concedeSpec s _ = Spec.describe s "concede (CR 104.3a)" $ do
     Spec.assertEqWith s "CR 104.2a: had bob got out first, alice wins" (GameState.result beforeSettle) (Just (Result.Won S.alice))
     Spec.assertBool s (GameState.result atOwnPriority /= GameState.result beforeSettle) "the race decides the game, not its timing"
 
--- CR 800.4: the turn order and priority control flow around a departure
--- that does NOT end the game. Most cases here need three seats: at two players
--- a departure ends the game before the next thing happens, which is exactly why
--- these defects survived five milestones. One case below is the exception on
--- purpose -- it needs exactly two, to reach a state three seats cannot.
+-- CR 800.4: the turn order and priority control flow around a departure that
+-- does NOT end the game. Most cases here need three seats; one needs exactly
+-- two, to reach a state three seats cannot.
 --
 -- S.identityAnswer returns [] for Prompt.DeclareAttackers, so it cannot tell a
--- SKIPPED prompt from an ANSWERED one that legally attacks with nothing.
--- Records the PlayerId of every DeclareAttackers ask and attacks with
--- everything offered. The ASK is the observable, not the resulting attackers
--- map: once CR 800.4a removes a departed player's permanents there is nothing
--- for them to attack with, so an empty attackers map alone is no longer
--- evidence that the CR 703.4i guard fired (a two-player board sidesteps that
--- narrowing entirely -- see the load-bearing case below). No new Prompt
--- constructor lands in this phase, so the wildcard keeps this answerer out of
--- the -Werror exhaustiveness net.
+-- SKIPPED prompt from an ANSWERED one that attacks with nothing. This records
+-- the PlayerId of every DeclareAttackers ask and attacks with everything
+-- offered. The ASK is the observable: once CR 800.4a removes a departed
+-- player's permanents, an empty attackers map is no evidence that the CR 703.4i
+-- guard fired.
 declareAttackersAskAnswer :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
 declareAttackersAskAnswer p = case p of
   Prompt.DeclareAttackers _ pid candidates -> do
@@ -999,20 +961,15 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
     Spec.assertEqWith s "alice's successor skips departed bob" (Engine.nextStillPlaying gone S.alice) S.carol
 
   Spec.it s "CR 800.4a/117.4 priority after a concede goes to the next seat, and the pass cycle restarts" $ do
-    -- Both halves of #143 in one exact list, which is why it is asserted in
-    -- full rather than with `take`:
+    -- Asserted in full rather than with `take`, for both halves (see #143):
     --
-    --   * The THIRD ask proves the seat lookup. Alice passes, bob concedes at
-    --     his own priority, and CR 800.4a's last sentence hands priority to
-    --     CAROL -- the seat after bob's. Before the fix, nextStillPlaying
-    --     could not find already-departed bob in the filtered order and fell
-    --     through to alice, the head of the list.
-    --   * The FOURTH ask proves the `passes` reset. CR 117.4 needs "all
-    --     players pass without taking any actions in between"; bob's
-    --     concession is an action, so alice's earlier pass no longer counts
-    --     and BOTH survivors must pass again. Without the reset the list is
-    --     three asks long -- carol's single pass would reach
-    --     `passes >= length (stillPlaying gs)` and end the step.
+    -- - The THIRD ask proves the seat lookup. Alice passes, bob concedes at his
+    --   own priority, and CR 800.4a's last sentence hands priority to CAROL,
+    --   the seat after bob's, though he has already left the order.
+    --
+    -- - The FOURTH ask proves the `passes` reset. bob's concession is an action
+    --   (CR 117.4), so alice's earlier pass no longer counts and BOTH survivors
+    --   must pass again.
     let gs =
           S.threePlayerGame
             { GameState.turn =
@@ -1133,21 +1090,16 @@ turnOrderSpec s registry = Spec.describe s "TurnOrder (CR 800.4)" $ do
     Spec.assertEqWith s "a playing active player's land play IS cleared" (GameState.landsPlayed control) Map.empty
 
   Spec.it s "CR 800.4j/703.4i the declare-attackers guard is load-bearing at two seats, where the game loop cannot reach this state" $ do
-    -- At two seats Departure.continuesAfterDeparture is False (CR 800.1's
-    -- "more than two players"), so NONE of CR 800.4a's four clauses run:
-    -- alice keeps her Piker, and Projection.controls still names her its
-    -- controller -- checked directly below, the mirror of the three-seat
-    -- case's Nothing. That state is unreachable through actual play: CR
-    -- 104.2a ends a two-player game the instant alice leaves it, so
-    -- Engine.priorityLoop and Engine.runStep can never call
-    -- runTurnBasedActions for her again. This case calls it directly
-    -- instead. Without the still-playing guard there her Piker attacks.
+    -- At two seats Departure.continuesAfterDeparture is False (CR 800.1), so
+    -- NONE of CR 800.4a's clauses run: alice keeps her Piker, and
+    -- Projection.controls still names her its controller. CR 104.2a ends the
+    -- game before play could reach that state, so this case calls
+    -- runTurnBasedActions directly. Without the still-playing guard there her
+    -- Piker attacks.
     --
-    -- The stated defending player is what keeps that load-bearing: a board at
-    -- the declare attackers step with Combat.defenders still empty cannot
-    -- attack at all (no attack is possible), so deleting the guard would leave
-    -- this case green for the wrong reason. alice is active, so bob defends
-    -- (CR 506.2's second sentence).
+    -- The stated defending player keeps that load-bearing: with
+    -- Combat.defenders empty no attack is possible, so deleting the guard would
+    -- leave this case green. alice is active, so bob defends (CR 506.2).
     piker <- S.printingOf s registry "Goblin Piker"
     let seated =
           (Setup.emptyGame S.bothPlayers)
@@ -1637,15 +1589,12 @@ choicelessBoard mountain tapped =
               }
         }
 
--- An interpreter that names an action it was never offered. CR-wise this is not
--- a rules question at all: Action.legalActions computes what is legal, and the
--- priority loop must not act on anything else (#219). parun's boundary is an
--- interpreter that may be an LLM, and a plausible-looking illegal action is
--- exactly what such an interpreter produces.
+-- An interpreter that names an action it was never offered: the priority loop
+-- must not act on anything Action.legalActions did not compute (#219).
+--
 -- Stateful, and it must be: an answerer that returns Activate for EVERY
 -- ChooseAction never lets the priority loop terminate. This one names the
--- activation once and passes forever after, which is also the honest model of an
--- interpreter that tries something illegal and then gives up.
+-- activation once and passes forever after.
 illegalActivationAnswer :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Prompt.Prompt r -> State.State Bool r
 illegalActivationAnswer oid ability p = case p of
   Prompt.ChooseAction {} -> do
@@ -1704,16 +1653,12 @@ restartAnswer p = case p of
       [] -> A.Pass
   _ -> S.identityAnswer p
 
--- CR 730 gate strategy. Whoever has priority casts the only castable spell on the
--- board -- Shahrazad, in alice's hand -- and otherwise
--- passes. Inside the subgame the libraries are Mountains (lands are PLAYED, not
--- cast), so no cast is available there and everyone passes to termination (bob
--- decks) -- except the CR 730.6 nested gate, where the level-1 subgame's
--- library also holds a nested Shahrazad and the Lotus to pay for it, and the same
--- cast-if-available strategy descends into it. It takes the question and not
+-- CR 730 gate strategy. Whoever has priority casts the only castable spell on
+-- the board, Shahrazad in alice's hand, and otherwise passes. Inside the
+-- subgame the libraries are Mountains, so everyone passes until bob decks,
+-- except the CR 730.6 nested gate, whose level-1 library also holds a nested
+-- Shahrazad and the Lotus to pay for it. It takes the question and not
 -- the game it came from (#153), so the one answerer serves every level.
--- Non-ChooseAction prompts (Shuffle during setup, etc.) delegate to
--- identityAnswer.
 subgameAnswer :: Prompt.Prompt r -> r
 subgameAnswer p = case p of
   Prompt.ChooseAction _ _ actions ->
@@ -1844,14 +1789,12 @@ poolToLibraryG pid gs =
           GameState.library = Map.insert pid (Seq.fromList mine) (GameState.library gs)
         }
 
--- #134 / CR 728.4. A restart that resolves inside a LIVE Engine.runStep replaces
--- the game underneath the frames that are still running: the resolution, the
--- priority loop, and the step itself. Setup.restartGame leaves the rebuilt state
--- positioned just before turn 1's untap step with no player holding priority, so
--- every one of those frames has to unwind without touching it. The two things
--- that must NOT happen are a further priority grant ("No player has priority")
--- and Engine.advance, which would pop the FRESH `remaining` and skip turn 1's
--- untap step entirely.
+-- CR 728.4 (see #134). A restart that resolves inside a LIVE Engine.runStep
+-- replaces the game underneath the resolution, the priority loop and the step
+-- itself, so each has to unwind without touching the rebuilt state, positioned
+-- just before turn 1's untap step. The two things that must NOT happen are a
+-- further priority grant and Engine.advance, which would pop the FRESH
+-- `remaining` and skip turn 1's untap step.
 
 -- A player's `n` owned cards, so the rebuilt game can deal a 7-card opening hand
 -- without tripping the CR 728.3 short-deck loss.
@@ -1944,15 +1887,12 @@ restartReentrySpec s registry = Spec.describe s "restart re-entry (CR 728.4)" $ 
     Spec.assertEqWith s "still turn 1" (TurnRegisters.turnNumber (GameState.turn afterUntap)) 1
 
   Spec.it s "a live playGame survives the restart and plays the new game to a result" $ do
-    -- An end-to-end liveness guard, not a discriminating one: the loop did
-    -- not wedge before the fix either, it just played a turn 1 with no untap
-    -- step. The two tests above and the Karn restart scenarios under
-    -- data/scenarios/game/ are what actually catch that. This one pins the
-    -- surrounding claim -- playGame keeps looping across the
-    -- rebuild and returns the REBUILT game's result (CR 728.1: no player
-    -- wins, loses or draws the game that was restarted). Terminating: the
-    -- restart is a hand-built stack object, not a card in any library, so it
-    -- cannot fire again and the rebuilt game decks out like any other.
+    -- An end-to-end liveness guard, not a discriminating one: the two tests
+    -- above and the Karn restart scenarios under data/scenarios/game/ catch a
+    -- skipped untap step. This one pins that playGame keeps looping across the
+    -- rebuild and returns the REBUILT game's result (CR 728.1). Terminating:
+    -- the restart is a hand-built stack object, not a card in any library, so
+    -- it cannot fire again and the rebuilt game decks out.
     mountain <- S.printingOf s registry "Mountain"
     let (result, _) = Engine.runGamePure S.identityAnswer (restartOnStack mountain) Engine.playGame
     Spec.assertBool s (case result of Result.Won _ -> True; Result.TeamWon _ -> True; Result.Drawn -> True) "the new game reached a result"
@@ -1977,19 +1917,15 @@ cleanupBoard filler n others =
 
 -- CR 514.3a's extra cleanup step and its priority round.
 --
--- Megrim, {2}{B} Enchantment: "Whenever an opponent discards a card, this
--- enchantment deals 2 damage to that player." bob controls it, so CR 109.5 fixes
--- its "you" as bob and "an opponent" as alice. alice is the active player with
--- eight cards in hand, so CR 514.1's turn-based discard is an opponent's discard
--- and a triggered ability is waiting DURING the cleanup step -- CR 514.3a's
--- condition exactly.
+-- bob controls Megrim ("Whenever an opponent discards a card, this enchantment
+-- deals 2 damage to that player"). alice is the active player with eight cards
+-- in hand, so CR 514.1's discard leaves a triggered ability waiting DURING the
+-- cleanup step.
 --
--- The discriminator is alice's life, read after ONE Engine.runStep. Under CR
--- 514.3 alone the trigger was placed by the settle in Engine.advance and then
--- sat on the stack across the handoff, to resolve at bob's first priority: alice
--- still on 20, bob active, turn 2. Under CR 514.3a it resolves inside alice's own
--- cleanup step: alice on 18, alice still active, and a second cleanup step
--- current.
+-- The discriminator is alice's life after ONE Engine.runStep. A trigger left to
+-- sit on the stack across the handoff has alice still on 20, bob active, turn
+-- 2. Under CR 514.3a it resolves inside alice's own cleanup step: alice on 18,
+-- still active, and a second cleanup step current.
 cleanupStepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 cleanupStepSpec s registry = Spec.describe s "extra cleanup step (CR 514.3a)" $ do
   -- CR 514.3: "Normally, no player receives priority during the cleanup step,

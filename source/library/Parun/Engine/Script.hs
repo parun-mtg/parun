@@ -13,26 +13,21 @@ import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.Prompt as Prompt
 
 -- Deterministic scripted answerers: whole games played without a person, for
--- callers that want a game to HAPPEN rather than a particular decision made.
--- The benchmark drives all three; the test suite answers its own prompts,
--- because a fixture's answer is what makes its assertion discriminating.
+-- callers that want a game to happen rather than a particular decision made.
+-- The test suite answers its own prompts, because a fixture's answer is what
+-- makes its assertion discriminating.
 --
--- Each is a handful of arms over 'Replay.defaultAnswer', which is already the
--- total least-eventful answer to every prompt. Delegating rather than restating
--- it is what keeps a new 'Prompt' constructor from breaking these callers: the
--- library grows one arm and every script inherits it. Restating it is how
--- 'source/benchmark/Main.hs' came to carry three 48-arm copies, two of which
--- shipped a red CI when crew added a prompt (#916).
+-- Each is a handful of arms over 'Replay.defaultAnswer', the total
+-- least-eventful answer to every prompt, so a new 'Prompt' constructor breaks
+-- none of them.
 
--- CR 514.1 cleanup discard, answered from the END of the hand.
+-- CR 514.1 cleanup discard, answered from the end of the hand.
 --
--- Load-bearing, and not interchangeable with taking the front (#66). The hand is
--- oldest-first, and a player may play only one land per turn (CR 305.2), so
--- surplus lands pile up as the oldest cards held. Discarding from the front
--- therefore pitches precisely the lands a script needs, and the board never
--- develops even with 'casting' driving it: measured over one match,
--- front-discard yields 4 land plays and no combat, back-discard yields 72 land
--- plays and 66 declare-attackers prompts.
+-- Not interchangeable with taking the front (#66). The hand is oldest-first,
+-- and a player may play only one land per turn (CR 305.2), so surplus lands
+-- pile up as the oldest cards held. Discarding from the front pitches precisely
+-- the lands a script needs, and the board never develops even with 'casting'
+-- driving it.
 discardNewest :: [a] -> Natural.Natural -> [a]
 discardNewest ids n = List.genericTake n (reverse ids)
 

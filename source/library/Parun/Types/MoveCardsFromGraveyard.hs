@@ -8,21 +8,15 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Trait as Trait
 
--- | The payload of Parun.Types.CostComponent's MoveCardsFromGraveyard arm
--- : this many matching cards from the named players' graveyards, exiled
--- (CR 406.2), put on the bottom of their owner's library (Gurzigost) or
--- returned to their owner's hand (Harvest Wurm). Gorex,
--- the Tombshell's "any number" is the announced count (CR 601.2b), and Grip of
--- Amnesia's "all cards from their graveyard" ObjectCount.Every.
+-- | The payload of Parun.Types.CostComponent's MoveCardsFromGraveyard arm: this
+-- many matching cards from the named players' graveyards, exiled (CR 406.2),
+-- put on the bottom of their owner's library (Gurzigost) or returned to their
+-- owner's hand (Harvest Wurm). "Any number" is the announced count (CR
+-- 601.2b), and "all cards" ObjectCount.Every, which picks nothing; otherwise
+-- the cards are chosen and counted exactly.
 --
--- PARAMETRIC in the keyword for the Filter it carries, exactly as
+-- PARAMETRIC in the keyword for the Filter it carries, as
 -- Parun.Types.CostComponent is.
---
--- count is Parun.Types.Sacrifice's reading and not
--- Parun.Types.TapForTotalPower's: the cards are chosen and counted exactly,
--- unless it is ObjectCount.Every, which picks nothing. The
--- Filter is matched against the card's CR 613 projection, which is the
--- CostComponent arm's note rather than this record's.
 data MoveCardsFromGraveyard keyword = MkMoveCardsFromGraveyard
   { count :: ObjectCount.ObjectCount,
     whichCards :: Filter.Filter keyword,

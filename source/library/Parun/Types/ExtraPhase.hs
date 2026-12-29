@@ -2,14 +2,8 @@
 
 module Parun.Types.ExtraPhase where
 
--- | CR 500.8: one phase an effect adds to a turn. The rule does not fix WHICH,
--- and printed cards vary -- Relentless Assault adds a combat and a main phase,
--- Aurelia, the Warleader only a combat phase, Sphinx of the Second Sun a
--- beginning phase, Obeka, Splitter of Seconds a beginning phase of one step.
---
--- A whole PHASE, never a step: Parun.Engine.Turn.expandExtraPhase inserts the
--- steps each is made of, so the payload says what the card says and what a
--- phase is made of stays in Parun.Engine.Turn.
+-- | CR 500.8: one phase an effect adds to a turn. A whole PHASE, never a step:
+-- Parun.Engine.Turn.expandExtraPhase inserts the steps each is made of.
 data ExtraPhase
   = -- | CR 501.1's three steps.
     ExtraBeginning

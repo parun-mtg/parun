@@ -9,16 +9,13 @@ import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 
 -- | What narrows a Parun.Types.CostModifier to SOME of the activated abilities
--- of a matching source. Each is a fact about the ABILITY being activated, which
--- the source Filter, asked of the object, cannot answer -- and none has a spell
--- counterpart, a spell being one object with one cost.
+-- of a matching source. Each is a fact about the ABILITY being activated,
+-- which the source Filter, asked of the object, cannot answer. Nothing in
+-- every Maybe field and EveryCost is every activated ability of a matching
+-- source.
 --
--- Nothing in every Maybe field and EveryCost is every activated ability of a
--- matching source.
---
--- PARAMETRIC in the keyword for Parun.Types.Filter's reason:
--- Filter.IsActivatedAbility carries one, and Keyword names Filter. Only
--- @ActivationCriteria Keyword.Keyword@ is ever written.
+-- PARAMETRIC in the keyword to avoid a module cycle: Filter.IsActivatedAbility
+-- carries one, and Keyword names Filter.
 data ActivationCriteria keyword = MkActivationCriteria
   { -- | Only an ability under this rule-702 keyword (Parun.Types.ActivatedAbility.keyword):
     -- Fluctuator's "cycling abilities", Bureau Headmaster's "equip abilities".
@@ -40,13 +37,12 @@ data ActivationCriteria keyword = MkActivationCriteria
     -- holds no {T}.
     whichCost :: ProhibitedCost.ProhibitedCost,
     -- | CR 602.1b: whether these words are an instruction of the keyword
-    -- ability `grantedBy` names -- Plate Armor's "Equip {3}. This ability costs
-    -- {1} less" -- rather than an ability beside it, Ghostfire Blade's "This
-    -- Equipment's equip ability costs {2} less". It names that keyword whole, so
-    -- one of its family the source was granted keeps its cost (CR 113.2c). A
-    -- `whichAbility` says as much of a named one
-    -- (Parun.Engine.Filter.ofThisAbility). Read of a Parun.Types.CostModifier
-    -- alone.
+    -- ability `grantedBy` names -- Plate Armor's "Equip {3}. This ability
+    -- costs {1} less" -- rather than an ability beside it (Ghostfire Blade).
+    -- It names that keyword whole, so one of its family the source was
+    -- granted keeps its cost (CR 113.2c). A `whichAbility` says as much of a
+    -- named one (Parun.Engine.Filter.ofThisAbility). Read of a
+    -- Parun.Types.CostModifier alone.
     thisAbility :: Bool
   }
   deriving (Eq, Ord, Show)

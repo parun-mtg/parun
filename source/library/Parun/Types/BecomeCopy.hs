@@ -8,47 +8,26 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 
--- | The payload of Parun.Types.Effect's BecomeCopy arm: an effect turning an
--- object that already exists into a copy of another one (CR 707.1), which for a
--- permanent is CR 707.4's change. Unstable Shapeshifter's "this creature becomes
--- a copy of that creature" is @original = OfObject (InSlot became)@,
--- @subject = EachMatching IsSource@.
+-- | An effect turning an object that already exists into a copy of another one
+-- (CR 707.1, 707.4). Unstable Shapeshifter's "this creature becomes a copy of
+-- that creature" is @original = OfObject (InSlot became)@, @subject =
+-- EachMatching IsSource@.
 --
--- NEITHER SIDE is confined to the battlefield: CR 707.1's object is a "spell,
--- permanent, or card", so Synthetic Mirror of the Fallen's subject is a card in
--- a graveyard and data/scenarios/cast's "CR 707.2 a graveyard card that is a copy is
--- priced at the copy's mana cost" is what proves the copiable values follow it
--- there.
+-- NEITHER SIDE is confined to the battlefield (CR 707.1). A copied CARD's
+-- effect FOLLOWS it onto the stack, by Bombardment's ruling (2019-11-12), which
+-- data/scenarios/cast's "CR 707.2 a graveyard card that is a copy is priced at
+-- the copy's mana cost" proves. A SPELL resolves the copied text with the
+-- original's choices (CR 707.2, Parun.Engine.Resolve.Common.acquireChoices),
+-- which data/scenarios/copy's "CR 707.2 a spell that becomes a copy of a Bolt"
+-- proves; one whose original is a card NAME (Transcantation) acquires no
+-- choices.
 --
--- The copy FOLLOWS the card onto the stack, by Bombardment's ruling
--- (2019-11-12): a card stops being a Missile as it "changes zones other than by
--- being cast as a Missile", so CR 601.2a's "all the characteristics of the
--- card" include the copy effect. A stamped copy is announced off the stamp
--- (Parun.Engine.Game.castingFaceOf) and stamped on the spell
--- (Parun.Engine.Cast.carryCopyIntoSpell), which the scenario "CR 707.2 a
--- graveyard card that is a copy is priced at the copy's mana cost" proves; a copy
--- with a DURATION trades the card for the spell in the row's fixed set
--- (Parun.Engine.Cast.followCopyIntoSpell).
--- A SPELL on the stack is the third noun in CR 707.1's list: it resolves the
--- copied text (Parun.Engine.Projection.View.spellFaceOf) with the original's
--- choices (CR 707.2, Parun.Engine.Resolve.Common.acquireChoices), which Synthetic
--- Mimicry and data/scenarios/copy's "CR 707.2 a spell that becomes a copy of a Bolt"
--- prove. Transcantation's original is a card NAME (Parun.Types.CopyOriginal),
--- and its subject acquires no choices -- "it stops having any targets".
---
--- The sides are not interchangeable: swapped, the entrant would become a copy of
--- the Shapeshifter.
---
--- The DURATION is Nothing for the printings that state none, and those take a
--- different road: the copiable values are STAMPED onto the subject's copy
--- snapshot (Parun.Engine.Binding.setCopy), which is what CR 707.3 asks for --
--- "objects that copy the object will use the new copiable values" -- and a
--- snapshot has nowhere to record an ending. A stated duration (Mirrorweave's
--- "until end of turn") is stored as a Parun.Types.ActiveCopy row instead, which
--- carries the same snapshot plus the expiry that ends it, and which
--- Parun.Engine.Projection.View.stampedSnapshotOf layers over the stamp -- so CR
--- 707.3 holds on both roads and only the stored one can end. A stamp made while
--- a row stands takes its subject out of the row (CR 613.7).
+-- With no DURATION the copiable values are STAMPED onto the subject's copy
+-- snapshot (Parun.Engine.Binding.setCopy), which has nowhere to record an
+-- ending. A stated one (Mirrorweave) is stored as a Parun.Types.ActiveCopy row
+-- instead, which Parun.Engine.Projection.View.stampedSnapshotOf layers over the
+-- stamp, so CR 707.3 holds on both roads. A stamp made while a row stands takes
+-- its subject out of the row (CR 613.7).
 data BecomeCopy card ability = MkBecomeCopy
   { original :: CopyOriginal.CopyOriginal card,
     subject :: ObjectRef.ObjectRef,

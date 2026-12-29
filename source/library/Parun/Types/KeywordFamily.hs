@@ -2,45 +2,22 @@
 
 module Parun.Types.KeywordFamily where
 
--- | CR 702. WHICH KEYWORD a Parun.Types.Keyword is, with its payload dropped --
--- what card text means by "a creature with toxic" or "a creature with a morph
--- ability", as against "a creature with toxic 2".
+-- | CR 702: which keyword a Parun.Types.Keyword is, with its payload dropped:
+-- what card text means by "a creature with toxic", as against "a creature with
+-- toxic 2". The CR draws this line itself (CR 702.14a, 702.164a).
 --
--- The CR draws this line itself, in both places the cards come from. CR 702.14a:
--- "Landwalk is a GENERIC TERM that appears within an object's rules text as
--- '[type]walk'" -- the generic term and the written instance are different things
--- by the rule's own wording. CR 702.164a: "Toxic is a static ability. It is
--- written 'toxic N,' where N is a number" -- the ability is toxic, and N is how
--- it is written. So this type names the ability and Parun.Types.Keyword names the
--- written instance; Parun.Types.Filter asks for either.
+-- One constructor per payload-carrying Keyword constructor, whether or not a
+-- card names it yet, and none for the nullary ones but Trample, whose variant
+-- is a second nullary keyword (CR 702.19c): any other nullary family would give
+-- "a creature with flying" two spellings.
 --
--- One constructor per PAYLOAD-CARRYING Keyword constructor, and deliberately none
--- for the nullary ones but Trample, whose variant is a second nullary keyword (CR
--- 702.19c). Any other nullary keyword's family would be the keyword, so
--- Filter.HasKeywordFamily would say exactly what Filter.HasKeyword already says
--- and "a creature with flying" would have two spellings. As it stands the two
--- atoms partition: HasKeyword Flying is the only way to write CR 702.9's
--- question, and HasKeywordFamily Toxic the only way to write CR 702.164's.
+-- Payload-free: a representative keyword (HasKeywordFamily (Toxic 2) meaning
+-- "any toxic") would make two structurally different values observably equal.
 --
--- A family is owed at its keyword, whether or not a card names it yet.
---
--- PAYLOAD-FREE, which is the whole point. A family designator that carried a
--- representative keyword -- HasKeywordFamily (Toxic 2) meaning "any toxic" --
--- would make two structurally different values observably equal, which is the
--- objection that sank widening HasKeyword in place (#522).
---
--- It imports NOTHING, and that is load-bearing rather than incidental:
--- Parun.Types.Filter can name this type concretely while keeping the `keyword`
--- parameter that CR 702.14c's landwalk filter and CR 702.37a's morph cost force
--- on it. A family type that named Keyword instead would reopen that cycle.
---
--- THE CONSTRUCTORS BELOW are this pool's, not Magic's. Rule 702 runs to 702.196,
--- roughly a third of those keywords written with a cost or an N; the ones here are
--- those of them Parun.Types.Keyword models. The set grows with that type -- the
--- remaining cost-bearing keywords all land here eventually -- so a
--- constructor is owed whenever a payload-carrying Keyword constructor is added,
--- not whenever a card first asks for one. Parun.Engine.Keyword.familyOf is
--- exhaustive and takes no wildcard, so the compiler asks for the decision.
+-- It imports nothing, so Parun.Types.Filter can name this type concretely while
+-- keeping the `keyword` parameter that CR 702.14c's landwalk filter and CR
+-- 702.37a's morph cost force on it. A family type that named Keyword would
+-- reopen that cycle.
 data KeywordFamily
   = -- | CR 702.6a: equip [cost]. Bureau Headmaster's "equip abilities you
     -- activate cost {1} less to activate" is the card asking, through

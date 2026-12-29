@@ -70,26 +70,19 @@ sharedMode m = Mode.MkMode {Mode.clauses = Modal.shared m, Mode.targetSlots = Ma
 sharedInstance :: Modal.Modal card ability -> ModeInstance.ModeInstance
 sharedInstance m = ModeInstance.MkModeInstance {ModeInstance.splice = 0, ModeInstance.index = ModeIndex.MkModeIndex (modeCount m), ModeInstance.occurrence = 0, ModeInstance.shared = True}
 
--- CR 700.2/700.2a: every way this payload's SELECTION could be satisfied -- one
--- inner list per legal set of modes, each already flattened into printed (mode,
--- then written) order. The shape a caller wants when the unit of choice is the
--- whole selection rather than a single mode: Parun.Engine.Mana reads it to
--- enumerate the ways one mana ability could be activated, where a choose-two
--- ability's option is a PAIR of modes adding both modes' mana.
+-- CR 700.2/700.2a: every way this payload's SELECTION could be satisfied, one
+-- inner list per legal set of modes, each flattened into printed (mode, then
+-- written) order. Parun.Engine.Mana reads it to enumerate the ways one mana
+-- ability could be activated, where a choose-two ability's option is a PAIR
+-- of modes.
 --
 -- CLAUSES rather than effects, because CR 608.2c's gate rides the clause
--- (Clause.condition) and this module holds no board to read it against; the
--- caller does.
+-- (Clause.condition) and the caller holds the board to read it against.
 --
--- Reduces to one selection per mode when the selection is "choose exactly
--- one", which is what every printed mana ability asks. Targeting is not consulted, so CR
--- 700.2a's "if one of the modes would be illegal ... that mode can't be chosen"
--- does not narrow the list here; the one caller is Parun.Engine.Mana, and CR
--- 605.1a already keeps a targeting ability from being a mana ability at all.
+-- Targeting is not consulted, so CR 700.2a's illegal modes do not narrow the
+-- list: CR 605.1a keeps a targeting ability from being a mana ability.
 --
--- Every size the instruction allows, so a RANGE ("Choose one or both")
--- contributes the selections of each size -- one mode alone adds less mana than
--- both together, and both are ways the one activation could go.
+-- A RANGE ("Choose one or both") contributes the selections of each size.
 selectionClauses :: Modal.Modal card ability -> [[Clause.Clause card ability]]
 selectionClauses m =
   let enumerate = if allowsRepeats m then combinationsWithRepeats else combinations
@@ -134,24 +127,16 @@ combinationsWithRepeats n xs
 allTargetSlots :: Modal.Modal card ability -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 allTargetSlots m = Map.unions (fmap Mode.targetSlots (Foldable.toList (Modal.modes m)))
 
--- CR 700.2d: the slot a given INSTANCE of a chosen mode fills. "If that mode
--- requires a target, the same player or object may be chosen as the target for
--- each of those modes, or different targets may be chosen" -- so two instances of
--- one repeated mode need two slots, or the second choice would overwrite the
--- first and the rule's "different targets" would be unreachable.
+-- CR 700.2d: the slot a given INSTANCE of a chosen mode fills. Two instances
+-- of one repeated mode need two slots, or the second choice would overwrite
+-- the first and the rule's "different targets" would be unreachable.
 --
--- Occurrence 0 keeps the PRINTED name, so a selection with no repeat -- which is
--- every selection in the pool but the ones the handful of cards writing CR
--- 700.2d's instruction allow, and most of even those -- binds the names it always
--- did, and nothing downstream of a repeat-free cast can tell this function was
--- ever called. Later occurrences take
--- a suffix a card cannot print: Parun.CardSpec rejects a declared slot name
--- containing '#'.
+-- Occurrence 0 keeps the PRINTED name. Later occurrences take a suffix a card
+-- cannot print: Parun.CardSpec rejects a declared slot name containing '#'.
 --
--- CR 702.47d's added text is named apart the same way: a spliced card's slots
--- take a suffix naming which spliced card they came from, so the main spell's
--- "target" and a spliced card's "target" are two slots, as the rule's "choose
--- targets for the added text normally" needs.
+-- A spliced card's slots (CR 702.47d) take a suffix naming which spliced card
+-- they came from, so the main spell's "target" and a spliced card's are two
+-- slots.
 instanceSlot :: ModeInstance.ModeInstance -> SlotName.SlotName -> SlotName.SlotName
 instanceSlot mi slot =
   let spliced = case ModeInstance.splice mi of
@@ -188,17 +173,13 @@ perPlayerMark = Text.pack "#player"
 -- the shared clauses (sharedMode) when any mode was chosen. Out-of-range
 -- indices contribute nothing (total via Seq.lookup).
 --
--- The ORDER is what CR 702.42b demands of an entwined spell, and what CR 700.2d
--- demands of a repeated one ("treated as if that mode appeared that many times in
--- sequence"): ModeIndex order IS printed order, and the chosen Seq is sorted, so
--- a mode chosen twice contributes two adjacent instances.
+-- The ORDER is what CR 702.42b demands of an entwined spell, and CR 700.2d of a
+-- repeated mode: ModeIndex order IS printed order, and the chosen Seq is
+-- sorted.
 --
 -- Modes rather than a flat effect list because a mode is the unit CR 700.2c
--- scopes targets to, and because it holds the clauses CR 603.5's "may" and CR
--- 118.12a's "unless" each cover -- so a resolver that flattened first could ask
--- neither question where it belongs. The instance rides along so the prompt can
--- name which mode is asking and so the resolver can find that instance's own
--- slots.
+-- scopes targets to, and holds the clauses CR 603.5's "may" and CR 118.12a's
+-- "unless" each cover.
 chosenModes :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> [(ModeInstance.ModeInstance, Mode.Mode card ability)]
 chosenModes chosen m =
   let modeAt mi = fmap ((,) mi) (modeAtIndex (ModeInstance.index mi) m)
@@ -250,18 +231,15 @@ modesClauses chosen m = Foldable.concatMap (\(mi, mode) -> zipWith (\n clause ->
 modesTargetSlots :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 modesTargetSlots chosen m = Map.unions (fmap (\mi -> instanceTargetSlots mi m) (instancesOf chosen))
 
--- One chosen instance's target slots, renamed under that instance's slot names.
--- The inverse of the projection instanceView applies before running the
--- instance's effects, which still read the printed names.
+-- One chosen instance's target slots, renamed under that instance's slot
+-- names. The inverse of the projection instanceView applies before running
+-- the instance's effects, which still read the printed names.
 --
--- The KEYS are not the whole rename: a slot's pool may itself name a sibling slot
--- (Parun.Types.ZoneScope's InSlot, Dwell on the Past's "their graveyard"), so may
--- its FILTER (Parun.Types.Filter's IsBound, Fall of the Hammer's "another
--- target creature"), and so may its CR 202.3 computed bound
--- (Parun.Types.Quantity), and all three are the printed name too. Renaming the
--- keys alone would leave occurrence 1 pointing at occurrence 0's slot, so CR 700.2d's
--- "different targets may be chosen" would silently read the first occurrence's
--- answer. instanceScope below is that half.
+-- The KEYS are not the whole rename: a slot's pool (Parun.Types.ZoneScope's
+-- InSlot), its FILTER (Parun.Types.Filter's IsBound) and its CR 202.3 computed
+-- bound may each name a sibling slot by its printed name. Renaming the keys
+-- alone would leave occurrence 1 reading occurrence 0's answer. instanceScope
+-- below is that half.
 instanceTargetSlots :: ModeInstance.ModeInstance -> Modal.Modal card ability -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 instanceTargetSlots mi m = maybe Map.empty (modeInstanceTargetSlots mi) (modeAtIndex (ModeInstance.index mi) m)
 
@@ -275,33 +253,28 @@ modeInstanceTargetSlots mi mode =
   let declared = Map.keysSet (Mode.targetSlots mode)
    in Map.mapKeys (instanceSlot mi) (fmap (instanceScope (ownSlot mi declared)) (Mode.targetSlots mode))
 
--- CR 700.2d's rename NARROWED to the names the mode itself declares, which is the
--- whole of what an occurrence copies: those are the keys instanceSlot suffixes, so
--- a reference to one must follow it. Every other name a slot points at belongs to
--- someone else's namespace -- CR 603.2's event bindings ("that player", printed-
--- named on the ability object however many times the mode was chosen), CR 113.7's
--- source, "you" -- and renaming one would leave an atom no environment is keyed by.
+-- CR 700.2d's rename NARROWED to the names the mode itself declares. Every
+-- other name a slot points at belongs to someone else's namespace (CR 603.2's
+-- event bindings, CR 113.7's source, "you"), and renaming one would leave an
+-- atom no environment is keyed by.
 --
--- This is what makes the ORDER of the rename and CR 603.2's bake irrelevant, which
--- is the defect it fixes: Parun.Engine.Engine.placeBorne bakes then renames and
--- Parun.Engine.Resolve.resolveModesWith renames then bakes, and the two agree only
--- because neither step now touches what the other reads. Proved by
+-- This makes the ORDER of the rename and CR 603.2's bake irrelevant:
+-- Parun.Engine.Engine.placeBorne bakes then renames and
+-- Parun.Engine.Resolve.resolveModesWith renames then bakes. Proved by
 -- Parun.ModalSpec's "CR 700.2d a repeated mode on a trigger keeps reading the
 -- trigger's own bound player".
 ownSlot :: ModeInstance.ModeInstance -> Set.Set SlotName.SlotName -> SlotName.SlotName -> SlotName.SlotName
 ownSlot mi declared slot = if Set.member slot declared then instanceSlot mi slot else slot
 
--- CR 700.2d applied to the slot NAMES a target slot carries, so everything the
--- slot points at follows its mode's occurrence exactly as the key does: the
--- pool's ZoneScope.InSlot, the sibling slots the FILTER reads (Filter.IsBound and
--- the atoms beside it, which Parun.Engine.BoundSlots.renameBound and boundSlots share
--- one walk over), and the CR 202.3 computed bound the slot's `amount` carries
--- (Parun.Engine.QuantitySlot.renameSlots, paired with that module's `slots` the
--- same way). Those fields and the `divided` and `total` quantities are the whole of what a TargetSlot names; a
--- `count` that is a printed number or CR 601.2b's announced X names no slot, and
--- a computed one is a Quantity renamed exactly as the bound beside it is.
+-- CR 700.2d applied to the slot NAMES a target slot carries, so everything
+-- the slot points at follows its mode's occurrence as the key does: the
+-- pool's ZoneScope.InSlot, the sibling slots the FILTER reads
+-- (Parun.Engine.BoundSlots.renameBound), and the names inside the `amount`,
+-- `divided`, `total` and computed `count` quantities
+-- (Parun.Engine.QuantitySlot.renameSlots).
 --
--- `rename` is ownSlot above, so a name the mode does not declare passes through.
+-- `rename` is ownSlot above, so a name the mode does not declare passes
+-- through.
 instanceScope :: (SlotName.SlotName -> SlotName.SlotName) -> TargetSlot.TargetSlot -> TargetSlot.TargetSlot
 instanceScope rename slot =
   slot
@@ -342,45 +315,37 @@ instanceZoneScope rename scope = case scope of
   ZoneScope.ControllerOfBound slot blocker -> ZoneScope.ControllerOfBound (rename slot) (fmap rename blocker)
   ZoneScope.BoundPlayer _ -> scope
 
--- CR 700.2d: the binding-shaped environment ONE chosen instance's effects read.
--- Three parts, and each is a rule rather than a convenience:
+-- CR 700.2d: the binding-shaped environment ONE chosen instance's effects
+-- read.
 --
---   * this instance's own slots appear under their PRINTED names, because an
---     effect names the slot its card printed and knows nothing of occurrences.
---     Occurrence 0's are already printed-named, so this is the identity there;
---   * every OTHER chosen instance's slots are removed, so the second instance of
---     a repeated mode cannot see the first's target and silently reuse it -- the
---     shape that would make "different targets may be chosen" unobservable. This
---     also removes a DIFFERENT chosen mode's slots, which the CardSpec read lint
---     already forbids a mode from reading (it is per mode, exactly because CR
---     700.2c scopes a target to the mode that asked for it);
---   * everything that is not a chosen mode's target slot passes through: the
---     reserved bindings (the source, "you", X, the chosen modes), CR 303.4a's
---     enchant slot, and any slot this resolution has defined.
+-- - This instance's own slots appear under their PRINTED names, which is what
+--   an effect names.
+-- - Every OTHER chosen instance's slots are removed, so the second instance of
+--   a repeated mode cannot see the first's target and silently reuse it. This
+--   also removes a DIFFERENT chosen mode's slots, which the CardSpec read lint
+--   already forbids a mode from reading (CR 700.2c).
+-- - Everything that is not a chosen mode's target slot passes through: the
+--   reserved bindings, CR 303.4a's enchant slot, and any slot this resolution
+--   has defined.
 --
--- A slot a mode DEFINES (MoveToZone's, Create's, Destroy's, PlaySubgame's) is
--- kept apart by Parun.Engine.Resolve.withDefinedSlots instead, which empties the
--- printed name around each instance rather than projecting it here: those slots
--- have readers that never come through this function.
+-- A slot a mode DEFINES (MoveToZone's, Create's, ...) is kept apart by
+-- Parun.Engine.Resolve.withDefinedSlots instead: those slots have readers that
+-- never come through this function.
 --
--- Generic in the value so the legality map and the target map are projected by
--- one function, which is what keeps them from disagreeing about which slot
--- belongs to which instance.
+-- Generic in the value so one function projects the legality map and the target
+-- map and they cannot disagree.
 --
 -- `allSlots` is every chosen instance's slots (modesTargetSlots, already
--- instance-named); `printed` is this instance's own mode's slots, under the names
--- the card prints. Taken as arguments rather than derived from the payload
--- because the two resolution paths hold different things: a spell's `allSlots`
--- also carries CR 303.4a's enchant slot, which is the card's and not any mode's,
--- and so must survive the projection.
+-- instance-named); `printed` is this instance's own mode's slots, under the
+-- names the card prints. Taken as arguments because a spell's `allSlots` also
+-- carries CR 303.4a's enchant slot, which must survive the projection.
 --
--- A "for each opponent" slot's per-player copies (perPlayerSlot) are folded back
--- under the slot's own name first, with (<>): the effect acts on every copy's
--- target. `allSlots` is the UNSPLIT map, naming the slot and not its copies.
+-- A "for each opponent" slot's per-player copies (perPlayerSlot) are folded
+-- back under the slot's own name first, with (<>). `allSlots` is the UNSPLIT
+-- map, naming the slot and not its copies.
 --
--- The shared instance (ModeInstance.shared) reads instead every chosen
--- instance of its own text, each folded back under its printed name with (<>):
--- "those cards" are all of them.
+-- The shared instance (ModeInstance.shared) reads instead every chosen instance
+-- of its own text, each folded back under its printed name with (<>).
 instanceView :: (Semigroup v) => Map.Map SlotName.SlotName TargetSlot.TargetSlot -> ModeInstance.ModeInstance -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName v -> Map.Map SlotName.SlotName v
 instanceView allSlots mi printed env =
   let gathered = Map.mapKeysWith (<>) (\slot -> maybe slot fst (perPlayerOf slot)) env
@@ -476,13 +441,12 @@ selectionSizes ceiling_ selection = case selection of
   _ -> [leastOf selection .. Maybe.fromMaybe ceiling_ (mostOf selection)]
 
 -- CR 601.4: the instruction an unsettled ChooseInstead stands for once its
--- condition can be read, `holds` reading it, and the size or range an unsettled
--- ChooseExactlyWithRepeats or ChooseUpTo stands for once its number can be,
--- `counting` reading it and answering Nothing while it cannot. Every
--- other selection is already settled. Until then, every other function here
--- reads a ChooseInstead as EITHER instruction, a ChooseUpTo as having no
--- ceiling and a ChooseExactlyWithRepeats as fixing no size: the player may
--- announce modes only the settled instruction refuses, and the announcement is judged once the choices it depends on are made
+-- condition can be read, `holds` reading it, and the size or range an
+-- unsettled ChooseExactlyWithRepeats or ChooseUpTo stands for once its number
+-- can be, `counting` answering Nothing while it cannot. Until then, every
+-- other function here reads a ChooseInstead as EITHER instruction, a
+-- ChooseUpTo as having no ceiling and a ChooseExactlyWithRepeats as fixing no
+-- size: the announcement is judged once the choices it depends on are made
 -- (Parun.Engine.Cast).
 settle :: (Condition.Condition -> Bool) -> (Quantity.Quantity -> Maybe Natural.Type.Natural) -> ModeSelection.ModeSelection -> ModeSelection.ModeSelection
 settle holds counting selection = case selection of
@@ -543,31 +507,19 @@ drawsModes selection = case selection of
 allowsRepeats :: Modal.Modal card ability -> Bool
 allowsRepeats = allowsRepeatsIn . Modal.selection
 
--- CR 700.2a/700.2b: the selection a player has NO choice about, if there is one
--- -- the engine never makes a choice, and never asks a question with one answer.
--- Nothing when a real choice remains, in which case Prompt.ChooseModes is issued,
--- or the modes are drawn (drawsModes).
+-- CR 700.2a/700.2b: the selection a player has NO choice about, if there is
+-- one. Nothing when a real choice remains, in which case Prompt.ChooseModes
+-- is issued, or the modes are drawn (drawsModes).
 --
--- Under CR 700.2d's default that is "as many legal modes as the selection demands
--- or fewer": every legal mode must be taken. FEWER is included so the caller's
--- own legality check rejects the whole announcement rather than this function
--- inventing a selection, which is where CR 601.2e/603.3c take over.
+-- Under CR 700.2d's default a selection is forced when the legal modes are as
+-- many as it demands or fewer. FEWER is included so the caller's own legality
+-- check rejects the whole announcement (CR 601.2e/603.3c) rather than this
+-- function inventing a selection. A RANGE is measured against its FLOOR.
 --
--- Under the exception it is narrower, because a single legal mode now satisfies
--- any count: one legal mode leaves only "that mode, n times" when the
--- instruction fixes n, and no legal mode at all leaves nothing (rejected by the
--- caller as above when the floor is positive). Two legal modes and a count of
--- three is a real choice even though there are fewer modes than the count, which
--- is exactly the case the default has no analogue of; so is one legal mode under
--- a range, which may be taken any number of times within it.
---
--- A RANGE takes the default's arm, measured against its FLOOR, and that is the
--- whole of it: "Choose one or both" with one legal mode leaves only that mode (CR
--- 700.2a makes the other unchoosable), while two legal modes leave one, the other,
--- or both -- three answers, so the prompt is issued. More generally a selection is
--- forced only when one size is available and one subset has it, which for `legal`
--- of size k and bounds least..most is k <= least; every k > least admits at least
--- two answers.
+-- Under the repeats exception one legal mode leaves only "that mode, n times"
+-- when the instruction fixes n, and no legal mode leaves nothing. Two legal
+-- modes and a count of three is a real choice; so is one legal mode under a
+-- range.
 forcedSelection :: Set.Set ModeIndex.ModeIndex -> ModeSelection.ModeSelection -> Maybe (Seq.Seq ModeIndex.ModeIndex)
 forcedSelection legal selection
   -- Forced only where both instructions force the same answer.
@@ -589,14 +541,9 @@ forcedSelection legal selection
   | otherwise = Nothing
 
 -- CR 700.2a: is there ANY selection satisfying this instruction, given which
--- modes are legal? The question a cast-legality gate asks before a mode has been
--- chosen, and CR 700.2d's exception is what stops it being a count comparison: a
--- single legal mode satisfies "choose three" when the same mode may be chosen
--- three times, and does not otherwise.
---
--- A range asks it of its FLOOR: "Choose one or both" needs one legal mode, not
--- two, since choosing one is an answer the instruction allows; a floor of zero
--- needs none.
+-- modes are legal? Asked by a cast-legality gate before a mode has been
+-- chosen. Under CR 700.2d's exception a single legal mode satisfies "choose
+-- three". A range asks it of its FLOOR; a floor of zero needs no legal mode.
 selectionPossible :: Set.Set ModeIndex.ModeIndex -> ModeSelection.ModeSelection -> Bool
 selectionPossible legal selection
   | ModeSelection.ChooseInstead ci <- selection = selectionPossible legal (ChooseInstead.ordinary ci) || selectionPossible legal (ChooseInstead.instead ci)

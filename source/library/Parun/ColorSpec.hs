@@ -4,12 +4,10 @@
 
 -- Covers: Parun.Engine.Projection (an object's CR 613 layer-5 colour, CR 202.2,
 -- CR 105.3 and CR 702.114a devoid) and Parun.Engine.Target (the "target
--- nonblack creature" filter below). Cases here assert on a projection over a
--- hand-built board, either because no card in the pool produces the effect
--- (S.withEffect) or because the claim is about a layer BOUNDARY and only
--- projectUpTo can see one ("devoid applies at the START of layer 5"). The card
--- cases (Bad Moon, Transguild Courier, Slaughter Drone, Slivdrazi Monstrosity,
--- Indigo Faerie, Ersatz Gnomes) are scenarios in data/scenarios/color/.
+-- nonblack creature" filter). Cases here need a hand-built board, either
+-- because no card in the pool produces the effect or because only projectUpTo
+-- can see a layer BOUNDARY. The card cases are scenarios in
+-- data/scenarios/color/.
 module Parun.ColorSpec where
 
 import qualified Data.Set as Set
@@ -82,14 +80,9 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
     Spec.assertBool s (not (Set.member (Recipient.ToCreature ratsId) legal)) "the black Rats are not"
 
   Spec.it s "CR 105.3 2008-05-01 a colour change overwrites ALL previous colours, even a multicoloured one" $ do
-    -- Gatherer ruling on Crimson Wisps / Aphotic Wisps (WotC, 2008-05-01):
-    -- "An effect that changes a permanent's colors overwrites all its old
-    -- colors unless it specifically says 'in addition to its other
-    -- colors.' ... It doesn't matter what colors it used to be (even if,
-    -- for example, it used to be blue and black)." Transcribed with two
-    -- stacked Colors Replace effects rather than a card, since no card in the
-    -- pool is printed multicoloured: the later effect leaves no residue
-    -- of either colour the earlier one set, not just the printed colour.
+    -- Gatherer ruling on Crimson Wisps / Aphotic Wisps (WotC, 2008-05-01). Two
+    -- stacked Colors Replace effects stand in for a multicoloured permanent:
+    -- the later leaves no residue of either colour the earlier one set.
     typhoidRats <- S.printingOf s registry "Typhoid Rats"
     let gs0 = Setup.emptyGame S.bothPlayers
         (ratsId, board) = S.addPermanent typhoidRats S.alice gs0
@@ -107,16 +100,10 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
     Spec.assertEq s (Projection.colorsOf ratsId gs) $ Set.fromList [Color.Black, Color.Blue]
 
   Spec.it s "CR 613.1c/613.1e 2008-05-01 changing a permanent's colour doesn't change its text" $ do
-    -- Gatherer ruling on Crimson Wisps / Aphotic Wisps (WotC, 2008-05-01):
-    -- "Changing a permanent's color won't change its text. If you turn
-    -- Wilt-Leaf Liege blue, it will still affect green creatures and white
-    -- creatures." Transcribed with Bad Moon, whose own text ("Black creatures
-    -- get +1/+1") is keyed to its OWN printed colour: turn Bad Moon itself red
-    -- with a stored Colors Replace effect (S.withEffect, Chaoslace's shape) and
-    -- its ability still reads Typhoid Rats as black. This guards CR
-    -- 613.1e/613.1c's layer separation -- colour is layer 5, text-changing is
-    -- layer 3 -- and must never be implemented as a colour change rewriting the
-    -- object's own text.
+    -- Gatherer ruling on Crimson Wisps / Aphotic Wisps (WotC, 2008-05-01),
+    -- transcribed with Bad Moon: turned red, it still reads "black creatures".
+    -- Colour is layer 5 and text-changing layer 3, so a colour change must
+    -- never rewrite the object's own text.
     badMoon <- S.printingOf s registry "Bad Moon"
     typhoidRats <- S.printingOf s registry "Typhoid Rats"
     let gs0 = Setup.emptyGame S.bothPlayers
@@ -141,20 +128,13 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
     Spec.assertEqWith s "colourless once layer 5 has applied" (Projection.colorsOf droneId gs) Set.empty
 
   Spec.it s "CR 604.3a a GRANTED devoid makes its own five-colour source colourless" $ do
-    -- Slivdrazi Monstrosity (Mystery Booster Playtest Cards 2021, cmb2 #102) is
-    -- the pool's only card whose STATIC ability grants devoid: "Slivers you
-    -- control have devoid and annihilator 1." (Synthetic Colorless Blessing below
-    -- grants it by a resolution instead.) It is itself a Sliver Eldrazi, so its
-    -- own ability reaches it, and its mana cost is {C}{W}{U}{B}{R}{G} -- five
-    -- colours for the grant to clear.
+    -- Slivdrazi Monstrosity ("Slivers you control have devoid and annihilator
+    -- 1.") is itself a Sliver with a five-colour cost, so its own ability
+    -- reaches it.
     --
-    -- The granted instance is NOT a characteristic-defining ability: CR 604.3a
-    -- requires all five clauses, and this ability fails (2) -- it is not printed
-    -- on the OTHER Slivers it affects -- as well as (3), since it directly
-    -- affects other objects, and (4) for the source itself, an ability an object
-    -- grants to itself. So it is an ordinary colour-changing effect in layer 5
-    -- (CR 613.1e), applied in timestamp order rather than at the start of the
-    -- layer.
+    -- The granted instance is NOT a characteristic-defining ability (CR 604.3a
+    -- clauses 2, 3 and 4), so it applies in timestamp order within layer 5 (CR
+    -- 613.1e) rather than at the layer's start.
     --
     -- Not transcribed: the same ability's annihilator 1, CR 702.86a's attack
     -- trigger, which Parun.Types.Keyword cannot name (#794).

@@ -339,13 +339,11 @@ spec s registry = Spec.describe s "Parun.Engine.Planechase" $ do
     Spec.assertBool s (not (Game.inRangeOf S.alice S.carol ranged)) "carol is outside alice's range"
 
   -- CR 801.18 / 701.38a for a plane's vote: the same four seats at range 1,
-  -- Prime Minister's Cabinet Room ("Will of the council -- Whenever chaos
-  -- ensues, starting with you, each player votes for a creature you don't
-  -- control. Exile each creature with the most votes or tied for most votes.")
-  -- face up, and a creature each for bob, carol and dave. alice votes for bob's
-  -- Goblin Piker, bob for carol's Llanowar Elves, carol for bob's Piker and dave
-  -- for his own Hill Giant. carol, outside alice's range, votes too: the Piker
-  -- has two votes and is exiled alone, where without her ballot all three tie.
+  -- Prime Minister's Cabinet Room face up, and a creature each for bob, carol
+  -- and dave. alice votes for bob's Goblin Piker, bob for carol's Llanowar
+  -- Elves, carol for bob's Piker and dave for his own Hill Giant. carol,
+  -- outside alice's range, votes too: the Piker has two votes and is exiled
+  -- alone, where without her ballot all three tie.
   Spec.it s "CR 801.18 Prime Minister's Cabinet Room's vote is cast by a player outside the planar controller's range" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     elves <- S.printingOf s registry "Llanowar Elves"
@@ -804,10 +802,9 @@ meleePlanarBoard s registry n seats = do
       stacked = Game.overSideDecks SideDeck.Planar (Map.mapWithKey (\pid d -> maybe d (\order -> Seq.sortOn (rank order) d) (List.lookup pid seats))) built
   pure (S.runPure S.identityAnswer stacked Planechase.setStartingPlanes)
 
--- CR 400.7b / 611.3d on The Caldaia, Plane -- Capenna, "Creature spells you cast
--- from your hand have blitz {3}." (Oracle text checked on Scryfall,
--- 2026-10-12). The plane grants blitz to the SPELL; CR 400.7b keeps the grant on
--- the permanent, where CR 702.152a's haste and draw function. Hunting
+-- CR 400.7b / 611.3d on The Caldaia, "Creature spells you cast from your hand
+-- have blitz {3}." The plane grants blitz to the SPELL; CR 400.7b keeps the
+-- grant on the permanent, where CR 702.152a's haste and draw function. Hunting
 -- Velociraptor's prowl, which functions only on the stack (CR 702.76a), is the
 -- grant that stays behind; Sabin, Master Monk is the creature holding a blitz
 -- of its own beside the plane's (CR 702.152b).
@@ -1036,14 +1033,11 @@ bottomFirst gs bottommost p = case p of
 rollAndResolve :: Natural.Natural -> GameState.GameState -> GameState.GameState
 rollAndResolve n gs = S.runPure (rolling n) gs (Planechase.roll S.manaPerformer S.alice >> Engine.priorityLoop)
 
--- Raiders' Allegiance, Plane -- Ixalan (un-set, Oracle text checked on
--- Scryfall, 2026-10-17): "Raid -- At the beginning of your second main phase,
--- for each player dealt combat damage this turn, you get a point counter and
--- create a 2/2 black Pirate creature token with menace. / Whenever you
--- planeswalk away from here, each player with the most point counters or tied
--- for the most point counters creates three Treasure tokens and draws three
--- cards. Then remove all point counters from each player. / Whenever Chaos
--- ensues, proliferate for each Pirate you control."
+-- Raiders' Allegiance: "Raid -- At the beginning of your second main phase, for
+-- each player dealt combat damage this turn, you get a point counter and create
+-- a 2/2 black Pirate creature token with menace." On planeswalking away the
+-- players with the most point counters are paid and all are removed; chaos
+-- proliferates for each Pirate you control.
 raidersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 raidersSpec s registry = Spec.describe s "Raiders' Allegiance" $ do
   -- Four seats; alice's Goblin Piker deals combat damage to bob and carol and
@@ -1203,12 +1197,11 @@ planeswalkSpec s registry = Spec.describe s "CR 901.11" $ do
 
   -- CR 701.31d and Spatial Merging's ruling: alice rolls the Planeswalker
   -- symbol off Tazeem and encounters Spatial Merging, which reveals Mutual
-  -- Epiphany, Panopticon ("When you planeswalk to Panopticon, draw a card."),
-  -- Fixed Point in Time and The Dining Car ("When you planeswalk to The Dining
-  -- Car, each player creates a Food token."), and planeswalks to both planes at
-  -- once. Both "planeswalk to" abilities trigger; the revealed phenomena are
-  -- not encountered, so alice draws one card, not five, and they go to the
-  -- bottom in the order she states, beneath Spatial Merging.
+  -- Epiphany, Panopticon, Fixed Point in Time and The Dining Car, and
+  -- planeswalks to both planes at once. Both "planeswalk to" abilities trigger;
+  -- the revealed phenomena are not encountered, so alice draws one card, not
+  -- five, and they go to the bottom in the order she states, beneath Spatial
+  -- Merging.
   Spec.it s "CR 701.31d Spatial Merging planeswalks to two planes at once" $ do
     merged <- spatialMerging s registry
     Spec.assertEqWith s "both planes are face up, and Spatial Merging is not" (List.sort (faceUpNames merged)) [cardName "Panopticon", cardName "The Dining Car"]

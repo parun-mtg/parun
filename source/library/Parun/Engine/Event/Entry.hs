@@ -122,25 +122,23 @@ unlinkEntryExiles oid gs =
   let its link = ExileLink.source link == oid && ExileLink.ability link == Just Binding.entryExileLink
    in gs {GameState.exiledWith = Map.filter (not . its) (GameState.exiledWith gs)}
 
--- CR 303.4f for an object that is an Aura only once its entry loop has run --
--- Copy Enchantment entering as a copy of Unholy Strength (CR 707.5, 614.12a) --
--- or only once it is placed, under CR 611.2e's entry rider (Bronzehide Lion).
--- changeZoneAttaching's gate asks the same question BEFORE the move, of an
--- object that is already an Aura; this one asks it of whatever entered
--- unattached and is an Aura now, so a seeded Aura and one that gate already
--- seated are left alone. Read through the projection, which is where the copy
--- the loop stamped lives.
+-- CR 303.4f for an object that is an Aura only once its entry loop has run
+-- (Copy Enchantment, CR 707.5, 614.12a) or only once it is placed, under CR
+-- 611.2e's entry rider (Bronzehide Lion). changeZoneAttaching's gate asks the
+-- same question BEFORE the move, of an object already an Aura; this asks it of
+-- whatever entered unattached, through the projection, where the copy the loop
+-- stamped lives.
 --
 -- Answers False for CR 303.4g, nothing legal to enchant; the caller unmakes the
--- entry. MINUS what enters or leaves beside it (Attach.hostStands), proved by
--- the scenario
+-- entry. MINUS what enters or leaves beside it (Attach.hostStands): the
+-- scenario
 -- aura/cr-303-4g-a-copy-of-animate-dead-returned-before-the-only-creature-card-stays-in-the-graveyard.
 -- data/scenarios/copy's "CR 303.4f Copy Enchantment copying a Curse enchants
 -- the player its controller chooses" proves the player half (CR 702.5d).
 --
--- CR 303.4f / 303.4i: `seat` is the choice the effect putting it there specified
--- (EntryRiders.attachedTo), given the entrant, the board and the legal hosts;
--- Nothing leaves it to the player it enters under.
+-- CR 303.4f / 303.4i: `seat` is the choice the effect putting it there
+-- specified (EntryRiders.attachedTo), given the entrant, the board and the
+-- legal hosts; Nothing leaves it to the player it enters under.
 seatEnteringAura :: Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
 seatEnteringAura seat batch oid = do
   gs <- State.get
@@ -223,31 +221,17 @@ showsInstantBackFace oid gs = Maybe.fromMaybe False $ do
   back <- Game.cardOf oid gs >>= Card.backFace
   pure (Face.name back == shown && Foldable.any (\x -> Set.member x (TypeLine.types (Face.typeLine back))) [CardType.Instant, CardType.Sorcery])
 
--- CR 310.9a: "as a battle enters the battlefield, its controller chooses a player
--- to be its protector." Run for every entering object, and a no-op for all but a
--- battle.
+-- CR 310.9a: a battle's controller chooses its protector as it enters. A no-op
+-- for all but a battle.
 --
--- NOT a replacement effect, and the contrast with the defense counters it enters
--- beside is the rules' own. CR 310.4b says outright that a battle "has the
--- intrinsic ability 'This permanent enters with a number of defense counters on it
--- equal to its printed defense number'" and that "this ability creates a
--- replacement effect (see rule 614.1c)"; CR 310.9a says none of that. It names no
--- ability, cites no rule 614, and reads as a bare instruction about entering. So
--- the counters go through the CR 616.1 loop and this does not.
+-- NOT a replacement effect, unlike the defense counters it enters beside: CR
+-- 310.4b calls those one and CR 310.9a does not. As an EntryRewrite it would
+-- share ReplacementBucket.Other with them, and CR 616.1e would have the
+-- controller ORDER the two, a prompt the rules never offer.
 --
--- Modelling it as an EntryRewrite anyway was the first cut here, and the rules
--- were right: two intrinsic rows on one entering battle both land in
--- ReplacementBucket.Other, and CR 616.1e then has the controller ORDER them --
--- a prompt on every battle entry whose two answers reach the same board, which is
--- the engine inventing a decision the rules never offer.
---
--- After the loop rather than before it, which is the whole difference between the
--- two positions and is unobservable: nothing between them can see the object (see
--- runEntry's own note -- no Moved event yet, so no trigger scan and no
--- state-based action), and no replacement effect reads a protector. Doing it
--- second also means CR 614.12's "characteristics as it would exist on the
--- battlefield" have already settled, so a permanent that entered AS a copy of a
--- Siege (CR 707.5) designates by the copy's battle types rather than the card's.
+-- Run after the loop, so CR 614.12's characteristics have settled: a permanent
+-- that entered as a copy of a Siege (CR 707.5) designates by the copy's battle
+-- types.
 designateProtector :: ObjectId.ObjectId -> Game.Type.Game ()
 designateProtector oid = do
   gs <- State.get
@@ -312,20 +296,16 @@ storeEntryEffect entered gs (source, modification) =
           }
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored gs1)}}
 
--- CR 400.7: a zone change is a move "from one zone to another", so an object
--- put into the zone it is already in does not change zones and stays the object
--- it was. The per-player piles compare the HOLDER against CR 400.3's
--- destination, the owner's: between CR 701.12a's ownership exchange and the
--- move, a card can sit in a graveyard that is not its owner's, and that move is
--- a real one. Parun.Types.Zone's exhaustive arms rather than a wildcard, so a
--- new zone has to answer.
+-- CR 400.7: an object put into the zone it is already in does not change zones
+-- and stays the object it was. The per-player piles compare the HOLDER against
+-- the owner (CR 400.3): after CR 701.12a's ownership exchange a card can sit in
+-- a graveyard that is not its owner's, and that move is a real one. Exhaustive
+-- arms rather than a wildcard, so a new zone has to answer.
 --
--- A library is a pile like the others, and an ordered one (CR 401.2): staying
--- in it still puts the card where the instruction said (stayPut). Exile and the
--- command zone answer False and keep the move: they are the rules' own
--- exceptions, where the object "doesn't change zones, but it becomes a new
--- object" (CR 400.8, CR 400.10), and Game.leftOrigin is what keeps the logged
--- move from reading as a departure.
+-- Staying in a library still puts the card where the instruction said
+-- (stayPut). Exile and the command zone answer False and keep the move, since
+-- the object "becomes a new object" (CR 400.8, 400.10); Game.leftOrigin keeps
+-- the logged move from reading as a departure.
 alreadyIn :: ObjectId.ObjectId -> Object.Object -> Zone.Zone -> GameState.GameState -> Bool
 alreadyIn oid obj dest gs =
   let heldByOwner = Game.pileHolderOf oid gs == Just (Object.owner obj)
@@ -341,18 +321,16 @@ alreadyIn oid obj dest gs =
 
 -- CR 400.7's answer for an object put into the zone it is already in
 -- (alreadyIn): nothing is logged, and outside a library it stays the object it
--- was. A library card is reordered instead (Wan Shi Tong, All-Knowing's ruling:
--- a reorder puts no card into a library) -- to the stated end, or by CR
--- 701.24a's shuffle where a redirect said so -- and answered by its id, so a
--- caller's CR 401.7 depth sinks it. A redirect to a stated end is noted for CR
--- 401.4's arrangement, as changeZoneWithCause notes one that moves (Wheel of Sun
--- and Moon over Tome Scour, Parun.ZoneChangeSpec). Every other zone answers
--- empty, nothing having moved.
+-- was. A library card is reordered instead (Wan Shi Tong, All-Knowing's
+-- ruling), to the stated end or by CR 701.24a's shuffle where a redirect said
+-- so, and answered by its id, so a caller's CR 401.7 depth sinks it. A redirect
+-- to a stated end is noted for CR 401.4's arrangement, as changeZoneWithCause
+-- notes one that moves (Parun.ZoneChangeSpec's Wheel of Sun and Moon over Tome
+-- Scour).
 --
--- CR 701.20d / 701.20e: a revealed or looked-at card that is reordered "stop[s]
--- being revealed and become[s] a new object" -- shown by a live window or by
--- this turn's log -- so it is re-minted where it now lies, still unlogged.
--- data/scenarios/zone-change's Threats Undetected scenario is the proof.
+-- CR 701.20d / 701.20e: a revealed or looked-at card that is reordered becomes
+-- a new object, so it is re-minted where it now lies, still unlogged.
+-- data/scenarios/zone-change's Threats Undetected scenario proves it.
 stayPut :: ObjectId.ObjectId -> Object.Object -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe (Maybe Cause.Cause) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 stayPut oid obj requestedDest position shuffling = case Object.zone obj of
   Zone.Library -> do
@@ -371,19 +349,16 @@ stayPut oid obj requestedDest position shuffling = case Object.zone obj of
 
 -- CR 616.1 with Lich's Mirror's ruling: objects a state-based action check
 -- moves, which the effects a replacement ran in place of a loss in that check
--- are about to move too (Scratch.contested). Only one move can happen, and
--- each object's controller -- its owner off the battlefield -- chooses; the
--- answer is the set kept for the check, whose moves here are skipped.
--- ChooseRedirect's Exercises is the replacement's move, as for an optional
--- redirect. Never elided: one move fires the other's triggers and not its own.
--- Parun.ScenarioSpec's data/scenarios/game-outcome/cr-616-1-lich-s-mirror-*
--- pair proves both answers.
+-- are about to move too (Scratch.contested). Each object's controller (its
+-- owner off the battlefield) chooses the one move that happens; the answer is
+-- the set kept for the check, whose moves here are skipped. Never elided: one
+-- move fires the other's triggers and not its own. Parun.ScenarioSpec's
+-- data/scenarios/game-outcome/cr-616-1-lich-s-mirror-* pair proves both
+-- answers.
 --
 -- Asked for a whole batch at once, in APNAP order of the choosers (CR 616.1's
--- last sentence, 101.4); Parun.DepartureSpec's "CR 616.1 / 101.4 the players
--- whose permanents Lich's Mirror's reset contests choose in APNAP order"
--- proves it. An answer is recorded, so a later move of the same object is not
--- asked again.
+-- last sentence, 101.4), which Parun.DepartureSpec proves. An answer is
+-- recorded, so a later move of the same object is not asked again.
 contestedKept :: [ObjectId.ObjectId] -> Game.Type.Game (Set.Set ObjectId.ObjectId)
 contestedKept oids = do
   gs <- State.get

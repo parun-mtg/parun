@@ -1,20 +1,13 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.61: split second, a keyword that restricts what every player may do.
--- CR 702.61a states it as a static ability of a spell on the stack, so it is a
--- rules-modifying
--- continuous effect (CR 611.1's third clause) rather than an ability object, and
--- nothing is minted from it.
+-- CR 702.61: split second, a rules-modifying continuous effect (CR 611.1's
+-- third clause) rather than an ability object, so nothing is minted from it.
 --
--- Its own module for Parun.Engine.Defender's reason: two halves of the engine ask
--- it and neither imports the other. Parun.Engine.Cast gates CR 601.3 on it and
--- Parun.Engine.Activate gates CR 602.5 on it, so the question has to live under
--- both.
+-- Its own module because Parun.Engine.Cast (CR 601.3) and Parun.Engine.Activate
+-- (CR 602.5) both ask it and neither imports the other.
 --
--- The posture Parun.Engine.CombatRestriction and Parun.Engine.PlayerEffect take:
--- gathered LIVE on every read and never captured, so CR 702.61a's "as long as
--- this spell is on the stack" needs nothing to unwind -- the spell resolving, or
--- being countered, lifts the restriction by leaving the stack.
+-- Gathered LIVE on every read and never captured, so the spell leaving the
+-- stack lifts the restriction.
 module Parun.Engine.SplitSecond where
 
 import qualified Data.Foldable as Foldable
@@ -27,27 +20,17 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 
 -- CR 702.61a: is a spell with split second on the stack right now?
 --
--- A MEMBERSHIP question and never a tally, which is CR 702.61c -- multiple
--- instances are redundant, so one is as good as three and no card need print
--- two. Map.member rather than a count for exactly that reason.
+-- Membership and never a tally: multiple instances are redundant (CR 702.61c).
 --
--- No player is named, because CR 702.61a names none: the restriction reaches
--- every player, the controller of the split-second spell included. That the
--- spell itself is not stopped is the rule's "other spells" limb holding by
--- construction -- it is already on the stack by the time this answers True.
+-- No player is named: the restriction reaches the split-second spell's
+-- controller too.
 --
--- Read off the CR 613 PROJECTION rather than the printed face, so a spell that
--- was GRANTED split second is seen -- Molten Disaster's "if this spell was
--- kicked, it has split second", which Parun.Engine.Projection gathers from the
--- stack under CR 113.6. A spell cast face down is measured by CR 708.4 against
--- CR 708.2a's no-text characteristics, which the projection seeds from
--- Game.faceOf and so answers unchanged.
---
--- A grant from OUTSIDE the spell reads the same way and needs nothing extra
--- here: Shadow the Hedgehog's "each spell you cast has split second if mana from
--- an artifact was spent to cast it" is a battlefield permanent's static ability
--- reaching a stack object, and Parun.SplitSecondSpec's "granted by another
--- permanent" group is what proves this reader sees it.
+-- Read off the CR 613 PROJECTION, so a spell that was GRANTED split second is
+-- seen, by its own ability (Molten Disaster, CR 113.6) or by another
+-- permanent's (Parun.SplitSecondSpec's "granted by another permanent" group). A
+-- spell cast face down is measured by CR 708.4 against CR 708.2a's no-text
+-- characteristics, which the projection seeds from Game.faceOf and so answers
+-- unchanged.
 inForce :: GameState.GameState -> Bool
 inForce gs =
   let -- One gather for every object on the stack rather than one apiece: a stack

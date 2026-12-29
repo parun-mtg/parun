@@ -74,11 +74,10 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
   Spec.it s "CR 734.1 a card revealed to attack stays revealed when a later toll fails" $ do
     -- alice pays Synthetic Tithe of Omens' reveal, then Synthetic Tithe of
     -- Memory's mill, then has one land for two Exalted Dragons' sacrifices:
-    -- each Dragon's alone is payable, so both are offered. The mill
-    -- makes the reversal compose around a kept stretch, which is the road that
-    -- used to drop the reveal ahead of it. Pinned by index: the answerer names
-    -- the order rather than searching for a legal one. Stateful so that the
-    -- rewound declaration (CR 508.1's preamble) is made again as no attack,
+    -- each Dragon's alone is payable, so both are offered. The mill makes the
+    -- reversal compose around a kept stretch. Pinned by index: the answerer
+    -- names the order rather than searching for a legal one. Stateful so that
+    -- the rewound declaration (CR 508.1's preamble) is made again as no attack,
     -- rather than the same one paid a second time.
     omens <- S.printingOf s registry "Synthetic Tithe of Omens"
     memory <- S.printingOf s registry "Synthetic Tithe of Memory"
@@ -175,17 +174,14 @@ declineThenBlockAnswer p = case p of
           else Map.fromList (fmap (\(b, _) -> (b, Set.singleton a)) mine)
   _ -> pure (S.identityAnswer p)
 
--- CR 508.1's and CR 509.1's preambles reached through the ILLEGAL-declaration
--- clauses (CR 508.1c/508.1d, CR 509.1b/509.1c) rather than through the payment
--- clauses -- both end "the declaration ... is illegal", so both take the same
--- rewind, and attackCostSpec's and blockCostSpec's retry cases are the payment
--- half of the same behaviour.
+-- CR 508.1's and CR 509.1's preambles reached through the illegal-declaration
+-- clauses (CR 508.1c/508.1d, CR 509.1b/509.1c); attackCostSpec's and
+-- blockCostSpec's retry cases are the payment half of the same rewind.
 --
--- Each board is chosen so the ceiling's own declaration is SMALLER than the one
--- the player then makes: a requirement over one creature leaves several
--- declarations attaining CR 508.1d's maximum, and forcedAttackDeclaration takes
--- the smallest. An engine that substituted the ceiling rather than asking again
--- would send one creature where two were declared.
+-- Each board is chosen so the ceiling's own declaration is smaller than the one
+-- the player then makes: forcedAttackDeclaration takes the smallest attaining
+-- CR 508.1d's maximum, so an engine that substituted it rather than asking
+-- again would send one creature where two were declared.
 declarationRetrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 declarationRetrySpec s registry = Spec.describe s "DeclarationRetry" $ do
   Spec.it s "CR 734.1 the declaration asked again after CR 508.1d says why, until it is made" $ do

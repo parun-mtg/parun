@@ -27,28 +27,24 @@ boundSlots :: Filter.Filter Keyword.Type.Keyword -> Set.Set SlotName.SlotName
 boundSlots = Const.getConst . overBoundSlots (Const.Const . Set.singleton)
 
 -- Every slot a Filter NAMES, with the arity its atom reads it at, as one
--- traversal: `boundSlots` READS the names, `renameBound` REWRITES
--- them (CR 700.2d), `singularSlots` keeps the ones read as ONE, and `slotArities`
--- hands all of them to the dataflow and arity lints. One walk, because the
--- consumers disagreeing about which atoms name a slot is a live defect shape
--- (#2802), and the arities are Parun.Engine.Children.filterChildren's, so a new
--- atom naming a slot is named by -Werror there rather than absorbed. That matters beyond the lints:
--- Parun.Engine.Resolve.Slots.replacementRowReads decides which of the installing
--- resolution's bindings a waiting replacement CAPTURES through here, and
+-- traversal, because consumers disagreeing about which atoms name a slot is a
+-- live defect shape (#2802). The arities are
+-- Parun.Engine.Children.filterChildren's, so a new atom naming a slot is named
+-- by -Werror there. More than the lints rides on it:
+-- Parun.Engine.Resolve.Slots.replacementRowReads decides which bindings a
+-- waiting replacement CAPTURES through here, and
 -- Parun.Engine.Target.jointlyJudged fires CR 601.2c's joint check on
--- boundSlots, which is the whole of what enforces ControllerRelatesToBound and
--- Shares CreatureType Bound (the offer widens for them).
+-- boundSlots.
 --
--- The same descent Parun.Engine.Filter.bakeBound makes: a position that function does not bake is
--- a position this one must not report as read. NOT descended into: the Filter a
--- Keyword carries (CR 702.29e) and the one a CounterKind hides under a keyword
--- (CR 122.1b), whose evaluators supply no slots at all.
+-- The same descent Parun.Engine.Filter.bakeBound makes: a position that
+-- function does not bake is one this must not report as read. NOT descended
+-- into: the Filter a Keyword carries (CR 702.29e) and the one a CounterKind
+-- hides under a keyword (CR 122.1b), whose evaluators supply no slots at all.
 --
--- ONE: the atom asks a single thing of the slot -- CR 208.1's toughness, CR
--- 110.2's one controller or one player -- and answers nothing for a slot naming
--- several (Binding.onlyOne's doctrine; Parun.Engine.Filter.soleInSlot). MANY: the atom
--- takes the whole set the slot names (IsBound, Shares Name Bound and the rest).
--- AMOUNT: the slot holds a number (Context's boundAmounts), never a recipient.
+-- ONE: the atom asks a single thing of the slot and answers nothing for a slot
+-- naming several (Binding.onlyOne's doctrine; Parun.Engine.Filter.soleInSlot).
+-- MANY: the atom takes the whole set the slot names. AMOUNT: the slot holds a
+-- number (Context's boundAmounts), never a recipient.
 overBoundSlotsWith :: (Applicative f) => (SlotArity.SlotArity -> SlotName.SlotName -> f SlotName.SlotName) -> Filter.Filter Keyword.Type.Keyword -> f (Filter.Filter Keyword.Type.Keyword)
 overBoundSlotsWith f predicate = case predicate of
   -- The announced targets, holding no field: reported, never renamed.
@@ -69,13 +65,11 @@ slotArities = Map.fromListWith min . Const.getConst . overBoundSlotsWith (\arity
 singularSlots :: Filter.Filter Keyword.Type.Keyword -> Set.Set SlotName.SlotName
 singularSlots = Map.keysSet . Map.filter (== SlotArity.One) . slotArities
 
--- Every slot NAME a Filter carries, rewritten. CR 700.2d's per-occurrence rename
--- is the caller (Parun.Engine.Modal.instanceScope): a mode chosen twice renames
--- its slots per occurrence, so a filter naming a SIBLING slot -- Fall of the
--- Hammer's "another target creature" is Not (IsBound "dealer") -- would otherwise
--- name occurrence 0's slot from occurrence 1 and read a binding that is not its
--- own. The function it is given is a PARTIAL rename (Modal.ownSlot): a name the
--- mode does not declare belongs to CR 603.2's environment, which no occurrence
--- copies, and must come back unchanged.
+-- Every slot NAME a Filter carries, rewritten. CR 700.2d: a mode chosen twice
+-- renames its slots per occurrence (Parun.Engine.Modal.instanceScope), so a
+-- filter naming a SIBLING slot (Fall of the Hammer) would otherwise read
+-- occurrence 0's. The rename is PARTIAL (Modal.ownSlot): a name the mode does
+-- not declare belongs to CR 603.2's environment, which no occurrence copies,
+-- and must come back unchanged.
 renameBound :: (SlotName.SlotName -> SlotName.SlotName) -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 renameBound rename = Identity.runIdentity . overBoundSlots (Identity.Identity . rename)

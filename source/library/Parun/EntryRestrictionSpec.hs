@@ -117,21 +117,14 @@ exhumeCase s registry = do
     Spec.assertEqWith s "one creature per seat is on the battlefield" (Foldable.length (arrivals before after)) 2
     Spec.assertEqWith s "and two of the four buried cards left their graveyards (CR 400.7)" (Foldable.length (filter ((== (Nothing, Nothing)) . (\x -> whereIs x after)) graves)) 2
 
--- CR 111.5: "if a spell or ability would create a token, but a rule or effect
--- states that a permanent with one or more of that token's characteristics can't
--- enter the battlefield, the token is not created."
+-- CR 111.5: Worms of the Earth's "lands can't enter the battlefield" names no
+-- zone and so reaches a token; Autumn Willow, Harmony's enters trigger creates
+-- a 1/1 green Forest Dryad LAND creature token.
 --
--- Worms of the Earth ({2}{B}{B}{B} enchantment) is the prohibition -- "lands can't
--- enter the battlefield", which names no zone and so reaches a token; Autumn
--- Willow, Harmony ({3}{G}{G}) is the maker, whose enters trigger creates a 1/1
--- green Forest Dryad LAND creature token.
---
--- Both cards carry their whole text box. The Willow's third sentence, which adds
--- mana when a land creature is tapped, is proved by the scenario
+-- The Willow's mana sentence is proved by the scenario
 -- mana/cr-106-12a-tapping-alice-s-own-land-creature-for-mana-adds-the-willow-s-additional-g
--- and adds nothing here, no land creature being tapped
--- for mana. Worms of the Earth's each-upkeep offer is
--- Parun.ResolveSpec's "an either-or announced by each player" group.
+-- and Worms of the Earth's each-upkeep offer by Parun.ResolveSpec's "an
+-- either-or announced by each player" group.
 tokenCase :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tokenCase s registry = do
   let -- The Willow enters WITH its CR 603.6a event, so settleForPriority finds
@@ -156,17 +149,17 @@ tokenCase s registry = do
         after = run before
     Spec.assertEqWith s "one Forest Dryad token entered" (arrivals before after) [Just token]
 
--- CR 614.17c: a token creation that can't happen offers no replacement, and
--- CR 111.5 refuses an appended token by itself. Both boards hold Worms of the
+-- CR 614.17c: a token creation that can't happen offers no replacement, and CR
+-- 111.5 refuses an appended token by itself. Both boards hold Worms of the
 -- Earth, each against a paired board without it.
 --
 -- Cackling Counterpart copies Dryad Arbor, a land, so the creation can't
--- happen: Doubling Season and Queen Allenal of Ruadach both apply to the
--- creation otherwise, and two rows ask CR 616.1 for an order.
+-- happen: Doubling Season and Queen Allenal of Ruadach otherwise both apply,
+-- and two rows ask CR 616.1 for an order.
 --
 -- Involuntary Employment's Treasure brings Chatterfang's Squirrel, which
--- Maskwood Nexus makes every creature type and Life and Limb then makes a
--- Forest land, while the Treasure is no land.
+-- Maskwood Nexus and then Life and Limb make a Forest land, while the Treasure
+-- is no land.
 replacedTokenCase :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 replacedTokenCase s registry = do
   let named = CardName.MkCardName . Text.pack

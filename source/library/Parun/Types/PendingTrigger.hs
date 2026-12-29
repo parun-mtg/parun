@@ -18,25 +18,21 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
--- | CR 603.3: an ability that has TRIGGERED but is not yet on the stack. Gathered
--- by Parun.Engine.Event.Core (the rulebook-written ones by
--- Parun.Engine.Event.Trigger.inherentTriggers) at the CR 117.5 boundary, ordered
--- and placed by Parun.Engine.Engine.
+-- | CR 603.3: an ability that has TRIGGERED but is not yet on the stack.
+-- Gathered by Parun.Engine.Event.Core at the CR 117.5 boundary, ordered and
+-- placed by Parun.Engine.Engine.
 --
--- `source` is what the ability hangs on -- the object it belongs to (CR 113.7),
--- or nothing at all for an inherent ability the rulebook rather than a card
--- states (CR 726.2, CR 702.179d). Both kinds
--- share this type so that CR 603.3b can order them as one batch;
--- `controller` is who controls the ability (CR 603.3a / CR 726.2). `bindings` is
--- the environment the trigger arrives with: what CR 603.7 captured when a
--- delayed ability was armed -- how "it" and "that card" (CR 603.7c) are
--- remembered, and how CR 726.2's crown steal remembers the damaging creature --
--- together with what Event.eventBindings read off the event itself (CR 603.6a's
--- entrant, under Binding.became). A delayed entry gets both, its captured
--- environment under the firing event's slots; an object's trigger has only the
--- second. A state trigger (CR 603.8) has no event to read, and binds only the
--- object a bystander subject watched, under `became`; the SOURCE binding is
--- stamped later either way, by Engine.placeOne at placement.
+-- `source` is the object the ability belongs to (CR 113.7), or nothing at all
+-- for an inherent ability the rulebook states (CR 726.2, CR 702.179d); both
+-- share this type so that CR 603.3b can order them as one batch. `controller`
+-- is who controls the ability (CR 603.3a / CR 726.2).
+--
+-- `bindings` is what CR 603.7 captured when a delayed ability was armed, under
+-- what Event.eventBindings read off the event itself (CR 603.6a's entrant,
+-- under Binding.became). An object's trigger has only the second. A state
+-- trigger (CR 603.8) has no event, and binds only the object a bystander
+-- subject watched, under `became`. The SOURCE binding is stamped later either
+-- way, by Engine.placeOne.
 data PendingTrigger = MkPendingTrigger
   { source :: TriggerSource.TriggerSource,
     controller :: PlayerId.PlayerId,
@@ -50,12 +46,9 @@ data PendingTrigger = MkPendingTrigger
     -- | CR 603.2's trigger event, as logged with its event group: for a
     -- batch-scoped condition (CR 603.2c) every member of the group it matched,
     -- in log order, and otherwise the one event. Nothing where the gatherer
-    -- names none -- a state trigger (CR 603.8) and a
-    -- reflexive one (CR 603.12), which have no event at all. Neither can be a
-    -- mana ability, nor can an inherent ability, CR 605.1b's middle clause
-    -- naming events an inherent ability the rulebook states never watches. Read
-    -- by Parun.Engine.ManaAbility.isTriggeredManaAbility, CR 605.5a asking what
-    -- added the mana rather than only what the ability watches.
+    -- names none: a state trigger (CR 603.8), a reflexive one (CR 603.12) and
+    -- an inherent ability, none of which can be a mana ability (CR 605.1b).
+    -- Read by Parun.Engine.ManaAbility.isTriggeredManaAbility (CR 605.5a).
     firedBy :: Maybe (NonEmpty.NonEmpty LoggedEvent.LoggedEvent),
     -- | CR 610.3b's "after that ability triggered": the first event group after
     -- it triggered -- the trigger event's next, the reflexive entry's

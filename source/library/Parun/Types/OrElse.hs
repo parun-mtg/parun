@@ -10,13 +10,9 @@ import qualified Parun.Types.OrElseLoop as OrElseLoop
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | CR 608.2d's "or": the sibling clauses this one is exclusive with, and WHO
--- announces which of the group happens. Parun.Types.Clause.orElse is where it
--- rides; that field's haddock says why the group is named by CR 608.2e's ordinal
--- rather than by nesting one clause inside the other.
---
--- The chooser rides the rider for Parun.Types.Optionality's reason: a clause
--- printing no either-or has nobody to name, and a Clause field would admit that
--- pairing.
+-- announces which of the group happens. Parun.Types.Clause.orElse carries it,
+-- and says why the group is named by CR 608.2e's ordinal rather than by
+-- nesting.
 data OrElse = MkOrElse
   { -- | The other members of the group, each of which must name the rest
     -- back; Parun.CardSpec's cardBranchesAreAsymmetric holds the corpus to it.

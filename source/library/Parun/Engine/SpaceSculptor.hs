@@ -1,20 +1,14 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.158: space sculptor, the keyword that sorts creatures into CR
--- 702.158b's sectors, and the two rules that bracket a sector's life: CR
--- 704.5u's state-based action, which assigns one (`assign`), and CR 702.158b's
--- ending, "until no player controls a permanent with space sculptor or an
--- ability whose source has space sculptor" (`lapse`).
+-- CR 702.158: space sculptor, and the two rules that bracket a sector's life:
+-- CR 704.5u's state-based action, which assigns one (`assign`), and CR
+-- 702.158b's ending (`lapse`).
 --
--- The sectors are Parun.Types.Designation marks, so CR 400.7's new object already
--- ends one on a permanent that leaves; what this adds is the ending that the
+-- The sectors are Parun.Types.Designation marks, so CR 400.7's new object
+-- already ends one on a permanent that leaves; `lapse` is the ending that the
 -- SCULPTOR leaving brings to every other permanent. It is a write and not a
--- live read, Parun.Engine.Soulbond's posture: a sector that has lapsed stays
--- lapsed when a sculptor returns, and CR 704.5u then asks again.
---
--- Casing on rule 702.158 is the closed half reading its own rulebook: what a
--- reader learns here is which sector a permanent is in, never which card put it
--- there.
+-- live read: a sector that has lapsed stays lapsed when a sculptor returns, and
+-- CR 704.5u then asks again.
 module Parun.Engine.SpaceSculptor where
 
 import qualified Control.Monad as Monad
@@ -69,10 +63,8 @@ inASector = Foldable.any Sector.isSector . Object.designations
 -- STORED marks, so a board with no sector on it never projects anything.
 --
 -- Called from the CR 704.3 settle (`settle`) and also from Parun.Engine.Event's
--- zone-change funnel as a permanent leaves the battlefield, because the
--- condition can fail for a moment the settle never sees: a sculptor flickered by
--- one resolution (Felidar Guardian) leaves, and nothing sustains the sectors,
--- before it comes back.
+-- zone-change funnel, because the condition can fail for a moment the settle
+-- never sees, a sculptor flickered by one resolution:
 -- data/scenarios/space-sculptor/cr-702-158b-a-flickered-beleren-ends-the-sectors-for-a-moment.json
 -- is the proof.
 lapse :: GameState.GameState -> GameState.GameState
@@ -102,10 +94,9 @@ settle = do
 -- creature in no sector beside the controller who gives it one: those of the
 -- controllers who control no sculptor, then the others' (CR 702.158c).
 --
--- Judged against the pre-pass board `pcs` and `gs` like every other
--- classification in Parun.Engine.Sba.checkOnce (CR 704.3), which asks. A
--- creature no seat controls asks nobody, and is not listed: reporting it would
--- keep CR 704.3's loop from coming to rest.
+-- Judged against the pre-pass board `pcs` and `gs` (CR 704.3). A creature no
+-- seat controls is not listed: reporting it would keep CR 704.3's loop from
+-- coming to rest.
 owed :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> ([(PlayerId.PlayerId, ObjectId.ObjectId)], [(PlayerId.PlayerId, ObjectId.ObjectId)])
 owed pcs gs =
   let field = Set.toList (GameState.battlefield gs)

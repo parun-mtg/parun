@@ -17,18 +17,13 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 116.2d: the name the source's face gives the ability stating this
 -- restriction, so a payment can say WHICH effect it ignores, and a CR 613.1f
--- removal which one it removes. Read off any arm that names a SUBJECT, because
--- the clause is the same one on all of them -- Volrath's Curse's single sentence
--- names both halves of "can't attack or block" alike, and one payment covers
--- both.
+-- removal which one it removes. Read off any arm that names a SUBJECT,
+-- because one sentence can name both halves of "can't attack or block"
+-- (Volrath's Curse).
 --
--- The two BOUNDING arms answer Nothing and carry no such field: CR 116.2d's
--- offer goes to a player, every printed producer's sentence derives that player
--- from the object the effect is aimed at ("that creature's controller"), and a
--- whole-declaration bound names no creature for anyone to be the controller of.
--- A per-attacker bound (Charging Rhino) does name one, but none of CR 116.2d's
--- four printed producers -- Leonin Arbiter, Damping Engine, Volrath's Curse,
--- Lost in Thought -- states a bound, so it carries no name either.
+-- The BOUNDING arms answer Nothing: CR 116.2d's offer goes to the controller of
+-- the creature the effect is aimed at, which a whole-declaration bound does not
+-- name, and no printed producer states a per-attacker one.
 nameOf :: CombatRestriction.CombatRestriction -> Maybe AbilityName.AbilityName
 nameOf cr = case cr of
   CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless _ _ n _) -> n

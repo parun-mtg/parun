@@ -97,32 +97,21 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 508.3d: the third of rule 508.3's three arities, and the first trigger in
--- the pool whose subject is the ATTACKING PLAYER.
+-- CR 508.3d: a trigger whose subject is the ATTACKING PLAYER, so ONE
+-- declaration is one trigger (Boggart Prankster).
 --
--- Boggart Prankster {1}{B} Creature -- Goblin Warrior 1/3 is the card: "Whenever
--- you attack, target attacking Goblin you control gets +1/+0 until end of turn."
--- Rule 508.3d triggers "if one or more creatures that player controls are
--- declared as attackers", so ONE declaration is one trigger however many
--- creatures it named and however many things they were sent at.
+-- Two attacking Goblins part it from CR 508.3a's per-attacker form, which
+-- resolves TWO pumps; one attacker would make the two agree.
 --
--- Two attacking Goblins is what parts it from CR 508.3a's per-attacker form
--- (AttackTrigger.Attacker): both are legal targets, so a per-attacker
--- reading resolves TWO pumps and the Prankster is a 3/3 rather than a 2/3. One
--- attacker would make the two arities agree, which is the trap.
+-- The same declaration SPLIT across bob and a Jace bob controls parts it from
+-- CR 508.3b's per-target form: CR 508.1b lists player and planeswalker
+-- separately, so that reading pumps twice.
 --
--- The same declaration SPLIT across bob and a Jace bob controls is what parts it
--- from CR 508.3b's per-target form (AttackTrigger.Attacked): CR 508.1b lists
--- player and planeswalker separately, so that reading sees two
--- GameEvent.BecameAttacked events and pumps twice. Every single-defender board
--- lets the two agree, which is why this one exists.
+-- The Prankster targets ITSELF on both, so the assertion is one creature's
+-- power, with the Piker's own 2/1 beside it.
 --
--- The Prankster targets ITSELF on both, being an attacking Goblin alice
--- controls, so the assertion is one creature's power and cannot be reached by
--- pumping the other one -- and the Piker's own 2/1 is asserted beside it.
---
--- The Prankster HELD BACK, the board that parts rule 508.3d from a self-scoped
--- reading, is the scenario data/scenarios/card-trigger/cr-508-3d-the-prankster-need-not-attack-its-controller-s-declaration-is-the-event.json.
+-- The Prankster HELD BACK is the scenario
+-- data/scenarios/card-trigger/cr-508-3d-the-prankster-need-not-attack-its-controller-s-declaration-is-the-event.json.
 boggartPranksterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 boggartPranksterSpec s registry =
   let -- Declares exactly the creatures `plan` names, announces each at the target
@@ -248,14 +237,12 @@ avatarRokuSpec s registry =
               Spec.assertEqWith s "CR 508.1 and it was bob's Piker that was declared, at alice" (sentAt after) (Map.fromList [(pikerId, AttackTarget.OfPlayer S.alice)])
             Nothing -> Spec.assertFailure s "fixture should give alice a Roku and bob a Piker"
 
--- CR 508.3c's "they": Tyvar the Bellicose's "whenever one or more Elves you
--- control attack, they gain deathtouch until end of turn", read through
+-- CR 508.3c's "they" (Tyvar the Bellicose), read through
 -- Binding.attackingCreatures.
 --
--- alice declares a Llanowar Elves and a Goblin Piker and keeps Tyvar and a
--- second Llanowar Elves home. Each creature parts one wrong reading: the Piker
--- attacked but is no Elf (every declared attacker), and the two held back are
--- Elves alice controls that did not attack (the Filter alone).
+-- Each creature parts one wrong reading: the Piker attacked but is no Elf
+-- (every declared attacker), and Tyvar and the second Llanowar Elves held back
+-- are Elves that did not attack (the Filter alone).
 tyvarAttackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 tyvarAttackSpec s registry =
   let answering :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
@@ -376,15 +363,11 @@ anafenzaAttackSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry
 anafenzaAttackSpec s registry =
   let countersOn oid gs = fmap (Map.findWithDefault 0 CounterKind.PlusOnePlusOne . Object.counters) (Game.lookupObject oid gs)
       -- Records every CR 601.2c legal-recipient set offered, verbatim, and
-      -- answers everything aggressively -- which declares every legal attacker,
-      -- so the declaration really happens.
+      -- answers everything aggressively, so the declaration really happens.
       --
-      -- The PROMPTS are what this asserts on rather than only the outcome, and
-      -- that is the difference between a discriminating test and a passing one:
-      -- with the Piker the lowest-id candidate, an answerer that takes the first
-      -- offer reaches the same board whether or not the filter rejected anything.
-      -- One legal target is bound unasked (CR 601.2c), so a second would show
-      -- as a recorded offer.
+      -- The PROMPTS are asserted on because, with the Piker the lowest-id
+      -- candidate, an answerer that takes the first offer reaches the same
+      -- board whether or not the filter rejected anything.
       recordTargets :: Prompt.Prompt r -> State.State [Map.Map SlotName.SlotName (Natural.Natural, Set.Set Recipient.Recipient)] r
       recordTargets p = case p of
         Prompt.ChooseTargets _ _ _ sets -> do
@@ -416,34 +399,20 @@ anafenzaAttackSpec s registry =
           _ -> Spec.assertFailure s "fixture should give alice Anafenza, a Piker and a Wall, and bob a Piker"
 
 -- CR 603.4: an attack trigger with an intervening "if" that reads WHAT the
--- declaration was aimed at.
---
--- Ever-Watching Threshold: "Whenever an opponent attacks, if they attacked you
--- and/or a planeswalker you control, draw a card."
---
--- The trigger is CR 508.3d's AttackTrigger.Declaration, once per declaration; the "if" is a
--- Parun.Types.Condition asking the attacking player's own declarations this
--- combat (Filter.DeclaredThisTurn) for the two subjects the printed sentence
--- names, each by its kind and the defending player it recorded: alice herself,
--- and a planeswalker she controlled.
+-- declaration was aimed at (Ever-Watching Threshold), asking the attacking
+-- player's own declarations this combat (Filter.DeclaredThisTurn).
 --
 -- "THEY" is the slot the trigger binds its attacking player under, which only
 -- the shared team turns option can tell from "a creature" (CR 805.10c); the
 -- team/ever-watching-threshold scenarios prove it.
 --
--- Three boards, all three-seat, all with bob active and declaring:
---
---   * bob attacks CAROL. Rule 508.3d's own condition holds -- alice's opponent
---     declared attackers -- and the clause is the only thing that can stop it.
---   * bob attacks ALICE. The first disjunct.
---   * bob attacks alice's JACE. The second disjunct, and the leg that parts this
---     card's clause from CR 508.5's defending player -- which is alice on the
---     Jace board and on the alice board alike, so an implementation reading that
---     field could not tell the two disjuncts apart.
+-- Three boards, all three-seat, all with bob active and declaring: at CAROL,
+-- where the clause alone can stop it; at ALICE, the first disjunct; and at
+-- alice's JACE, the second, which parts the clause from CR 508.5's defending
+-- player, alice on both boards.
 --
 -- No board tells PlayerRelation.Opponent from AnyPlayer: only the active player
--- declares (CR 506.2, 508.1) and no player attacks themselves. What these
--- falsify is You, since bob declares on all three.
+-- declares (CR 506.2, 508.1). What these falsify is You.
 everWatchingThresholdSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 everWatchingThresholdSpec s registry =
   let -- Declares `attacker` alone and announces it at `target`, FILTERED out of
@@ -518,33 +487,22 @@ isPlayerAttacks condition = case condition of
   TriggerCondition.Attacks (AttackTrigger.Declaration _) -> True
   _ -> False
 
--- CR 508.3e: "whenever [a player] attacks [another player]" -- the last of rule
--- 508.3's arities, and the only one whose subject is a PAIR of players.
+-- CR 508.3e: "whenever [a player] attacks [another player]", whose subject is a
+-- PAIR of players (Seifer, Balamb Rival).
 --
--- Seifer, Balamb Rival: "whenever you attack a player, goad target creature that
--- player controls". Its CR 509.3e line is Parun.KeywordTriggerSpec's.
---
--- The payload is what makes the condition's second subject observable at all.
 -- "That player" is the ATTACKED player, bound under
--- Parun.Engine.Binding.triggerPlayer, and the target slot's
--- Filter.HeldByBound reads it -- so an arm that bound the attacking player
--- instead offers alice's own creatures, and one that bound nothing offers
--- nobody and CR 603.3d removes the trigger. Both are visible below, because the
+-- Parun.Engine.Binding.triggerPlayer: an arm that bound the attacking player
+-- offers alice's own creatures, and one that bound nothing offers nobody. The
 -- goaded creature is asserted by IDENTITY: bob controls two Giants, the
--- answerer pins the second, and alice's attacking Elves is asserted untouched
--- beside them.
+-- answerer pins the second, and alice's attacking Elves is asserted untouched.
 --
--- The Jace board proves rule 508.3e's last sentence, "it won't trigger if a
--- creature attacks a planeswalker or a battle", and it is the firing board with
--- one permanent added and the announcement moved. Rule 508.3e's other exclusion
--- -- a creature put onto the battlefield attacking -- is not tested here: CR
--- 508.4 says such a creature was never declared and
--- Parun.Engine.Combat.putOntoBattlefieldAttacking records no event at all, so no
--- board can tell a correct implementation from any other.
+-- The Jace board proves "it won't trigger if a creature attacks a planeswalker
+-- or a battle". Rule 508.3e's other exclusion, a creature put onto the
+-- battlefield attacking, is not tested:
+-- Parun.Engine.Combat.putOntoBattlefieldAttacking records no event at all.
 --
--- The third board moves Seifer to the DEFENDING seat, which is what proves the
--- relation is read: CR 109.5's "you" is Seifer's controller, bob does not
--- declare, and a reading of AnyPlayer would goad one of bob's own Giants.
+-- The third board moves Seifer to the DEFENDING seat: a reading of AnyPlayer
+-- would goad one of bob's own Giants.
 seiferSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 seiferSpec s registry =
   let board mine theirs = do
@@ -628,18 +586,13 @@ seiferSpec s registry =
               Spec.assertEqWith s "CR 508.3e and no trigger fired to be removed" (fired after) 0
               Spec.assertEqWith s "and the Elves really was declared at bob" (sentAt after) (Map.fromList [(elves, AttackTarget.OfPlayer S.bob)])
             _ -> Spec.assertFailure s "fixture should give alice an Elves, and bob two Giants and a Seifer"
-        -- Rule 508.3e's ARITY, which is CR 508.3b's per-TARGET one: TWO
-        -- attackers, ONE attacked player, one trigger. A reading against the
-        -- per-creature GameEvent.AttackerDeclared (CR 508.3a) fires twice, and
-        -- so does one that took every GameEvent.BecameAttacked without narrowing
-        -- to OfPlayer -- which is what the second attacker being aimed at bob's
-        -- Jace is for. One attacker, or both sent at bob, would let all three
-        -- readings agree.
+        -- CR 508.3b's per-TARGET arity: TWO attackers, ONE attacked player, one
+        -- trigger. A per-creature reading (CR 508.3a) fires twice, and so does
+        -- one that did not narrow GameEvent.BecameAttacked to OfPlayer, hence
+        -- the second attacker at bob's Jace.
         --
-        -- Counted off the event log rather than at gameplay level because this
-        -- card cannot show the difference: goading the same Giant twice is
-        -- indistinguishable from goading it once (CR 701.15a, the Set the
-        -- goadedBy field keeps).
+        -- Counted off the event log because goading the same Giant twice is
+        -- indistinguishable from goading it once (CR 701.15a).
         Spec.it s "CR 508.3e a declaration split across a player and a planeswalker fires it once" $ do
           (gs, mine, theirs) <- board ["Llanowar Elves", "Llanowar Elves", "Seifer, Balamb Rival"] ["Hill Giant", "Hill Giant", "Jace Beleren"]
           case (mine, theirs) of
@@ -657,27 +610,20 @@ isPlayerAttacksPlayer condition = case condition of
   TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just _) _ _)) -> True
   _ -> False
 
--- Norn's Decree {2}{W} Enchantment (data/cards/norns-decree.json; Oracle text
--- checked against api.scryfall.com 2026-09-30): "Whenever one or more creatures
--- an opponent controls deal combat damage to you, that opponent gets a poison
--- counter. / Whenever a player attacks, if one or more players being attacked
--- are poisoned, the attacking player draws a card."
---
--- The second ability is CR 508.3d's SUBJECT named by the payload: the player
--- who declared the attackers, bound under Parun.Engine.Binding.attackingPlayer,
--- behind a CR 603.4 intervening "if" over CR 122.1f's poisoned players among
--- those being attacked (CR 508.6). The first is CR 603.2c's batch reading of
--- combat damage, narrowed to CR 109.5's "you" and naming the damagers'
--- controller under Parun.Engine.Binding.damagersController.
+-- Norn's Decree. Its second ability is CR 508.3d's with the subject named by
+-- the payload: the player who declared the attackers, bound under
+-- Parun.Engine.Binding.attackingPlayer, behind a CR 603.4 "if" over CR 122.1f's
+-- poisoned players among those being attacked (CR 508.6). The first is CR
+-- 603.2c's batch reading of combat damage, narrowed to CR 109.5's "you" and
+-- naming the damagers' controller under
+-- Parun.Engine.Binding.damagersController.
 --
 -- THREE SEATS, because two collapse the attacker onto either the ability's
--- controller or the attacked player: bob holds the enchantment, alice
--- declares, and CR 506.2a's answer sends the declaration at bob or carol.
+-- controller or the attacked player.
 --
--- The ACTIVE player is not discriminated from the declarer: without the shared
--- team turns option CR 506.2 lets only the active player declare attackers, so
--- the two are the same seat on these boards. Parun.TeamSpec's shared-turns
--- Norn's Decree case is the board that parts two damagers' controllers.
+-- The ACTIVE player is not discriminated from the declarer (CR 506.2).
+-- Parun.TeamSpec's shared-turns Norn's Decree case parts two damagers'
+-- controllers.
 nornsDecreeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 nornsDecreeSpec s registry =
   let -- Answers CR 506.2a's turn-based choice with `defender` and sends every
@@ -749,18 +695,11 @@ nornsDecreeSpec s registry =
               Spec.assertEqWith s "CR 510.2 both Pikers really dealt bob combat damage" (S.lifeOf S.bob after) (Just 16)
             _ -> Spec.assertFailure s "fixture should give alice two Pikers"
 
--- Mirkwood Trapper {1}{G}{U} Creature -- Elf Scout 1/4
--- (data/cards/mirkwood-trapper.json; Oracle text checked against
--- api.scryfall.com 2026-09-30): "Whenever a player attacks you, target attacking
--- creature gets -2/-0 until end of turn. / Whenever a player attacks, if they
--- aren't attacking you, that player chooses an attacking creature. It gets
--- +2/+0 until end of turn."
---
--- The second ability's chooser is CR 508.3d's attacking player, read through
--- Parun.Types.ChosenPermanents' chooser rather than CR 109.5's "you"; its CR
--- 603.4 "if" counts that player's creatures attacking the Trapper's
--- controller. Three seats: bob holds the Trapper, alice declares, and the
--- declaration goes at carol or at bob.
+-- Mirkwood Trapper. The second ability's chooser is CR 508.3d's attacking
+-- player, read through Parun.Types.ChosenPermanents' chooser rather than CR
+-- 109.5's "you"; its CR 603.4 "if" counts that player's creatures attacking the
+-- Trapper's controller. Three seats: bob holds the Trapper, alice declares, and
+-- the declaration goes at carol or at bob.
 mirkwoodTrapperSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 mirkwoodTrapperSpec s registry =
   let -- CR 506.2a's defender and the Pikers FILTERED out of what the engine
@@ -808,10 +747,7 @@ mirkwoodTrapperSpec s registry =
             _ -> Spec.assertFailure s "fixture should give alice two Pikers"
 
 -- CR 508.3e with the attacked side named by attachment (CR 303.4b), and its
--- attacking player bound for a CR 701.3a move, with Archnemesis {1}{U}{B}
--- Enchantment -- Aura: "Enchant opponent / Whenever you attack enchanted
--- player, that player loses 2 life. You draw a card and gain 2 life. / Whenever
--- a player attacks you, you may attach this Aura to that player."
+-- attacking player bound for a CR 701.3a move (Archnemesis).
 --
 -- THREE SEATS, since two collapse "you", "enchanted player" and "an opponent".
 -- The first board splits alice's attack between the enchanted bob and carol;
@@ -862,30 +798,13 @@ archnemesisSpec s registry =
               Spec.assertEqWith s "CR 508.3e nobody's life or hand moved, and the Aura stayed on carol" (lives after, S.handSize S.bob after, enchanting archnemesis after) ((Just 20, Just 20, Just 20), 0, Just S.carol)
             _ -> Spec.assertFailure s "fixture should alias alice's Piker and bob's Archnemesis"
 
--- CR 122.1's experience counters READ, with Ezuri, Claw of Progress {2}{G}{U}
--- Legendary Creature -- Phyrexian Elf Warrior 3/3: "Whenever a creature you
--- control with power 2 or less enters, you get an experience counter. At the
--- beginning of combat on your turn, put X +1/+1 counters on another target
--- creature you control, where X is the number of experience counters you have."
+-- CR 122.1's experience counters READ, with Ezuri, Claw of Progress.
+-- Parun.ZoneTriggerSpec's permanentDiesSpec is where they are HANDED OUT.
 --
--- Parun.ZoneTriggerSpec's permanentDiesSpec is where the counters are HANDED
--- OUT, with Meren of Clan Nel Toth. Nothing counted them until this card: an experience counter is
--- CR 122.1's bare first sentence and no rule reads one, so the only possible
--- reader is a card's own text, and the pool had none.
---
--- Both of Ezuri's abilities are triggered, which is why the whole card sits in
--- this spec rather than being split. The first is CR 603.6a's second written
--- form ("whenever a [type] enters") narrowed by a POWER CEILING, and the second is
--- a CR 603.2b step trigger whose Quantity is Quantity.PlayerCounters -- the arm
--- CR 729.1's rad mill already used for a rule, aimed for the first time at a
--- counter kind only card text can see.
---
--- Every number on these boards is arranged not to coincide, because arithmetic
--- is all this card does. The target's printed 2/1 is not the experience count
--- (3, then 5), the count is not the number of creatures its controller controls
--- (5, then 2), and the two counts differ from each other -- so a payload that
--- added a constant, counted the board, or read the wrong counter kind lands on a
--- power and toughness no assertion here accepts.
+-- No number on these boards coincides with another: the target's printed 2/1 is
+-- not the experience count (3, then 5), the count is not the number of
+-- creatures its controller controls (5, then 2), and the two counts differ from
+-- each other.
 ezuriExperienceSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ezuriExperienceSpec s registry =
   let experienceOf = S.playerCounterOf PlayerCounterKind.Experience
@@ -937,33 +856,17 @@ ezuriExperienceSpec s registry =
           Spec.assertEqWith s "no +1/+1 counter was put" (countersOn targetId combat) (Just 0)
           Spec.assertEqWith s "so the Construct keeps its printed 2/1" (S.powerToughnessOf targetId combat) (Just (2, 1))
 
--- CR 122.1's OBJECT counters read WITHOUT NAMING A KIND, with Savanti Romero,
--- Time's Exile {3}{B}{B} Legendary Creature -- Demon Wizard 4/4: "Trample. At the
--- beginning of combat on your turn, put a +1/+1 counter on Savanti Romero. Then
--- you draw X cards and lose X life, where X is the number of counters on Savanti
--- Romero."
+-- CR 122.1's OBJECT counters read WITHOUT NAMING A KIND
+-- (Quantity.ObjectCountersOfAnyKind, a sum over every kind), with Savanti
+-- Romero, Time's Exile.
 --
--- Quantity.ObjectCountersOfAnyKind is what "the number of counters" is, and it
--- is a SUM over every kind rather than a lookup in one. Quantity.ObjectCounters
--- -- the arm that names a kind, Promising Duskmage's "if it had a +1/+1 counter
--- on it" (Parun.ZoneTriggerSpec's counterLookBackSpec) -- cannot express this
--- clause at all, which is why the arm exists; see #994.
+-- STUN COUNTERS part it from a per-kind read: with two of them plus one +1/+1
+-- counter it answers THREE, where Quantity.ObjectCounters answers 1. Nothing
+-- untaps here, so CR 122.1d's replacement never fires.
 --
--- STUN COUNTERS are what make the two readings disagree. CR 122.1d gives a stun
--- counter its own rule and no relation to power or toughness, so a permanent
--- carrying two of them plus one +1/+1 counter has THREE counters on it and ONE
--- +1/+1 counter -- and a per-kind read of the +1/+1 kind answers the same 1 it
--- would answer with no stun counters there at all. A board built only out of
--- +1/+1 counters proves nothing here, since both readings agree on it.
---
--- Nothing untaps on these boards, so CR 122.1d's replacement effect never fires
--- and the stun counters sit there being counted, which is all this card asks of
--- them.
---
--- The step is staged and the trigger resolved by hand rather than run through
--- the priority loop: the payload is a draw and a life loss, and a loop that
--- reached alice's next draw step would move the same two numbers for a reason
--- this group is not about.
+-- The step is staged and the trigger resolved by hand: the payload is a draw
+-- and a life loss, and a priority loop that reached alice's next draw step
+-- would move the same two numbers.
 savantiRomeroSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 savantiRomeroSpec s registry =
   let countersOn oid gs = maybe Map.empty Object.counters (Game.lookupObject oid gs)
@@ -1041,27 +944,16 @@ savantiRomeroSpec s registry =
           Spec.assertEqWith s "six cards drawn, not three" (S.handSize S.alice after, librarySize S.alice after) (6, 1)
           Spec.assertEqWith s "and six life lost" (S.lifeOf S.alice after) (Just 14)
 
--- Custodi Lich, {3}{B}{B} Creature -- Zombie Cleric 4/2: "When this creature
--- enters, you become the monarch. Whenever you become the monarch, target player
--- sacrifices a creature of their choice." Both printed sentences are in
--- data/cards/custodi-lich.json; nothing is omitted.
+-- TriggerCondition.PlayerBecomesMonarch (CR 726.1), with Custodi Lich, its own
+-- trigger's cause: the first ability crowns its controller and the second
+-- watches that crowning.
 --
--- The pool's producer for TriggerCondition.PlayerBecomesMonarch (CR 726.1). The
--- card is its own trigger's cause -- the first ability crowns its controller and
--- the second watches that crowning -- which makes the whole chain observable off
--- one entry, and CR 726.2's crown steal reaches the same condition by a route
--- the card has nothing to do with.
+-- THREE SEATS throughout, so that somebody who is neither the Lich's controller
+-- nor the sacrifice victim can be crowned; at two, a relation-free arm and a
+-- You arm agree on every board.
 --
--- THREE SEATS throughout. At two players "you" and "an opponent" name
--- complementary halves of a two-element set, so a relation-free arm and a You
--- arm agree on every board; the third seat is what makes crowning somebody who
--- is neither the Lich's controller nor the sacrifice victim expressible.
---
--- Distinct power/toughness on every creature (Lich 4/2, Boggart Brute 3/2,
--- Goblin Piker 2/1, Bird Maiden 1/2, Bog Wraith 3/3) so no assertion below can
--- pass on a numeric coincidence, and the edict's victim always holds TWO
--- creatures so CR 701.21a's choice is a real prompt rather than a forced single
--- candidate -- bob in most cases, carol in the CR 726.4 one, where bob leaves.
+-- Distinct power/toughness on every creature, and the edict's victim always
+-- holds TWO creatures so CR 701.21a's choice is a real prompt.
 monarchTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 monarchTriggerSpec s registry =
   let resolveAll :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
@@ -1080,21 +972,16 @@ monarchTriggerSpec s registry =
       combatDamageTo monarch damager =
         S.withEvents [GameEvent.DamageDealt (DamageEvent.MkDamageEvent damager (Recipient.ToPlayer monarch) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False)]
    in Spec.describe s "MonarchTrigger" $ do
-        -- CR 726.2 makes the crown steal "controlled by the player who was the
-        -- monarch at the time the abilities triggered", so when the damage that
-        -- triggers it also kills the monarch, CR 800.4d keeps it off the stack
-        -- and CR 726.4 alone moves the crown -- to the ACTIVE player, not the
-        -- damager's controller. Gatherer's Court of Grace ruling says the same:
-        -- the steal "doesn't resolve", and the attacker's controller usually
-        -- ends up monarch only because "it is likely their turn". #3148 claimed
-        -- the opposite.
+        -- CR 726.2's crown steal is controlled by the player who was the
+        -- monarch, so when the damage that triggers it also kills the monarch,
+        -- CR 800.4d keeps it off the stack and CR 726.4 alone moves the crown,
+        -- to the ACTIVE player and not the damager's controller (Gatherer's
+        -- Court of Grace ruling agrees).
         --
-        -- Three seats with the damager's controller NOT the active player is the
-        -- only board where the two readings differ, and no real combat reaches
-        -- it (CR 508.1a: only the active player's creatures attack; CR 506.4: a
-        -- controller change removes a creature from combat), so the damage is a
-        -- hand-written event and bob's life total is written down by hand at
-        -- what the 2 it records would have left him with.
+        -- The two readings differ only where the damager's controller is NOT
+        -- the active player, which no real combat reaches (CR 508.1a, 506.4),
+        -- so the damage is a hand-written event and bob's life total is written
+        -- down by hand.
         Spec.it s "CR 726.4/800.4d lethal combat damage to the monarch crowns the active player, not the damager's controller" $ do
           piker <- S.printingOf s registry "Goblin Piker"
           birdMaiden <- S.printingOf s registry "Bird Maiden"
@@ -1115,21 +1002,16 @@ monarchTriggerSpec s registry =
           Spec.assertEqWith s "CR 104.2a two survivors, so the game is still going" (GameState.result after) Nothing
           Spec.assertEqWith s "the stack is empty, so nothing is still pending" (TurnRegisters.stack (GameState.turn after)) []
 
--- Matoya, Archon Elder {2}{U} Legendary Creature -- Human Warlock 1/4, "Whenever
--- you scry or surveil, draw a card" -- CR 603.1b's AnyOf over
--- TriggerCondition.PlayerActs under PlayerAction.Scry and PlayerAction.Surveil, so one card
--- proves both of CR 701.22d and CR 701.25d.
+-- CR 603.1b's AnyOf over PlayerAction.Scry and PlayerAction.Surveil (CR
+-- 701.22d, 701.25d), with Matoya, Archon Elder.
 --
--- The two firing sources are DIFFERENT cards already in the pool -- Crystal
--- Ball's "{1}, {T}: Scry 2" and Curate's "Surveil 2. Draw a card." -- which is
--- what keeps the two keyword actions apart: a condition that folded them would
--- fire on the board its own half never touched, and each group below has the
--- other card nowhere near it.
+-- The two firing sources are DIFFERENT cards, Crystal Ball and Curate, each
+-- group without the other's: a condition that folded the two actions would fire
+-- on the board its own half never touched.
 --
 -- HAND SIZE is the reading (an empty library's CR 704.5b loss in its place),
 -- always against a PAIRED board that differs only in whether Matoya is on the
--- battlefield. Curate draws a card of its own, so an absolute number would prove
--- nothing about the trigger.
+-- battlefield, since Curate draws a card of its own.
 matoyaTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 matoyaTriggerSpec s registry =
   let -- alice's board: four Islands, a Crystal Ball, `stock` cards on her
@@ -1187,31 +1069,19 @@ matoyaTriggerSpec s registry =
           Spec.assertEqWith s "and without Matoya nothing was drawn" (S.handSize S.alice baseline) 0
           Spec.assertEqWith s "the card stayed on the library instead" (Foldable.length (Game.zoneMembers Zone.Library S.alice baseline)) 1
 
--- Feywild Trickster {2}{U} Creature -- Gnome Warlock 2/2, "Whenever you roll one
--- or more dice, create a 1/1 blue Faerie Dragon creature token with flying" --
--- the pool's producer for PlayerAction.RollDice (CR 706.1).
+-- PlayerAction.RollDice (CR 706.1), with Feywild Trickster watching and Djinni
+-- Windseer rolling as it enters.
 --
--- THE ROLLER is Djinni Windseer ("Flying / When this creature enters, roll a
--- d20. / 1-9 | Scry 1. / 10-19 | Scry 2. / 20 | Scry 3."), already in the pool
--- and reached by one S.entersWithTrigger. Ancient Copper Dragon, the other
--- roller, needs a whole combat and mints Treasures of its own.
+-- Asserted by how many permanents NAMED "Faerie Dragon Token" a seat has, which
+-- says WHICH ability resolved.
 --
--- THE ASSERTED QUANTITY is how many permanents NAMED "Faerie Dragon Token" a
--- seat has, never a total token count: the Windseer's own striations move
--- library cards rather than minting anything, but a count by name is what says
--- WHICH ability resolved rather than that something did.
+-- CR 603.3: the roll happens during the resolution of the Windseer's enters
+-- trigger, so the Trickster's ability is put on the stack only at the next
+-- priority. `runRoll` runs the place/resolve cycle twice.
 --
--- CR 603.3 IS THE SEQUENCING. The roll happens during the resolution of the
--- Windseer's enters trigger, so the Trickster's ability triggers there and is
--- put on the stack only the next time a player would receive priority -- one
--- place/resolve cycle short of the token. `runRoll` runs the cycle twice.
---
--- TWO LEGS AT MINIMUM, in opposite directions. Leg one alone is passed
--- identically by PlayerRelation.You, by AnyPlayer, and by a condition that
--- ignores its relation; the bob leg is what tells them apart, PlayerRelation
--- Opponent included -- under that reading alice's Trickster fires on bob's roll.
--- Leg three puts a Trickster on BOTH seats, so one event is watched from two
--- seats at once and only the roller's fires.
+-- Leg one alone is passed by PlayerRelation.You, by AnyPlayer, and by a
+-- condition that ignores its relation; the bob leg tells them apart. Leg three
+-- puts a Trickster on BOTH seats, and only the roller's fires.
 feywildTricksterSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 feywildTricksterSpec s registry =
   let faerieDragon = CardName.MkCardName (Text.pack "Faerie Dragon Token")
@@ -1238,14 +1108,12 @@ feywildTricksterSpec s registry =
         Prompt.ChooseScry _ _ looked -> (looked, [])
         _ -> S.identityAnswer p
       -- CR 603.3: place and resolve TWICE. The first cycle resolves the
-      -- Windseer's enters trigger, which is where the roll happens; the
-      -- Trickster's ability triggers during that resolution and reaches the
-      -- stack only in the second.
+      -- Windseer's enters trigger, during which the Trickster's ability
+      -- triggers.
       --
-      -- The stack is DRAINED rather than popped once, which the third case
-      -- below needs: two Tricksters put two abilities on one stack, and
-      -- resolving only the top cannot tell "alice's did not trigger" from
-      -- "alice's is still sitting there".
+      -- The stack is DRAINED rather than popped once, for the third case's two
+      -- Tricksters: resolving only the top cannot tell "alice's did not
+      -- trigger" from "alice's is still sitting there".
       runRoll gs =
         let drain n g =
               if n <= (0 :: Int) || Foldable.null (TurnRegisters.stack (GameState.turn g))
@@ -1295,32 +1163,27 @@ feywildTricksterSpec s registry =
           Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13 (Just 13))) (S.eventsOf after)) "bob really rolled, so there was an event to match"
           Spec.assertBool s (Foldable.notElem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13 (Just 13))) (S.eventsOf after)) "and the event names the roller, not the watcher"
 
--- Karplusan Minotaur: "Cumulative upkeep--Flip a coin", and a trigger for a won
--- and for a lost flip, the second dealing its damage to a target "of an
--- opponent's choice" (CR 705.2). The flip a COST makes is what proves the cost
--- road records CR 705.1's event at all.
+-- Karplusan Minotaur: the flip a COST makes proves the cost road records CR
+-- 705.1's event at all.
 --
--- THREE SEATS, because the losing trigger's slot is announced by an OPPONENT (CR
--- 115.1, Parun.Types.TargetSlot's chooser) and at two seats that collapses onto
--- the one thing alice could have named herself. Every announcing seat names the
--- seat BEFORE it -- alice names carol, bob names alice -- so WHICH seat announced
--- is readable straight off a life total, and the won and lost legs land their
--- damage on different players.
+-- THREE SEATS, because the losing trigger's slot is announced by an OPPONENT
+-- (CR 115.1, Parun.Types.TargetSlot's chooser), and at two seats that collapses
+-- onto the one thing alice could have named herself. Every announcing seat
+-- names the seat BEFORE it, so WHICH seat announced is readable off a life
+-- total.
 --
--- THE TWO LEGS differ in the FACE alone, against a call pinned to heads in both:
+-- The two legs differ in the FACE alone, against a call pinned to heads in
+-- both. WON: alice announces, so carol takes 1. LOST: bob announces, so ALICE
+-- takes 1; a condition matching the flip rather than its outcome damages carol
+-- too.
 --
---   * WON (heads): alice announces, so carol takes 1.
---   * LOST (tails): alice names an opponent, bob announces, so ALICE takes 1 --
---     a seat she would never have named. A condition matching the flip rather
---     than its outcome fires both triggers here and damages carol too.
+-- CR 705.2's FIRST SENTENCE is the third leg: Molten Sentry's as-enters flip
+-- has no winner, so CoinFlipped.won is Nothing rather than Just False, and
+-- NEITHER trigger fires.
 --
--- CR 705.2's FIRST SENTENCE is the third leg, and the discriminating board this
--- whole condition exists for: Molten Sentry's as-enters flip has no winner, so
--- CoinFlipped.won is Nothing rather than Just False, and NEITHER trigger fires.
---
--- CR 603.3 IS THE SEQUENCING throughout: the flip happens while the cumulative
--- upkeep ability or the entry replacement is being carried out, so the damage
--- trigger reaches the stack only at the next priority.
+-- CR 603.3: the flip happens while the cumulative upkeep ability or the entry
+-- replacement is being carried out, so the damage trigger reaches the stack
+-- only at the next priority.
 karplusanMinotaurSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 karplusanMinotaurSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
@@ -1373,14 +1236,13 @@ karplusanMinotaurSpec s registry =
           Spec.assertEqWith s "CR 705.1 one flip, and CR 705.2 won it" (flips after) [CoinFlipped.MkCoinFlipped {CoinFlipped.flipper = S.alice, CoinFlipped.won = Just True}]
 
 -- alice pays rule 702.24a's cumulative upkeep and calls heads; the coin shows
--- `face`. Both questions are pinned by CONSTANT so the engine cannot repair
--- either after a mutation, and CR 705.2's two answers are deliberately different
--- questions -- Prompt.CallCoin is the choice, Prompt.FlipCoin the flip.
+-- `face`. Both are pinned by CONSTANT so the engine cannot repair either after
+-- a mutation (CR 705.2: Prompt.CallCoin is the choice, Prompt.FlipCoin the
+-- flip).
 --
--- Every announcing seat names the seat BEFORE it, Parun.TargetSpec's rotation and
--- for its reason: keyed on the ASKING seat, which the prompt carries, so a pure
--- answerer cannot answer the two announcements alike. The answer is FILTERED out
--- of the offer rather than built, so it is the recipient the pool produced (CR
+-- Every announcing seat names the seat BEFORE it, keyed on the ASKING seat, so
+-- a pure answerer cannot answer the two announcements alike. FILTERED out of
+-- the offer rather than built, so it is the recipient the pool produced (CR
 -- 608.2b).
 minotaurAnswer :: CoinFace.CoinFace -> Prompt.Prompt r -> r
 minotaurAnswer face p = case p of
@@ -1398,18 +1260,13 @@ seatBeforeMinotaur pid
   | pid == S.bob = S.alice
   | otherwise = S.bob
 
--- Wildgrowth Walker {1}{G} Creature -- Elemental 1/3, "Whenever a creature you
--- control explores, put a +1/+1 counter on this creature and you gain 3 life" --
--- the pool's producer for PermanentAction.Explore (CR 701.44b).
+-- PermanentAction.Explore (CR 701.44b), with Wildgrowth Walker watching and
+-- Merfolk Branchwalker exploring as it enters. The Branchwalker takes a +1/+1
+-- counter of its own on the nonland branch, so BOTH creatures are read in every
+-- case.
 --
--- Merfolk Branchwalker {1}{G} 2/1, "When this creature enters, it explores", is
--- the firing source and was already in the pool. It takes a +1/+1 counter of its
--- own on the nonland branch, so BOTH creatures are read in every case: a payload
--- that grew the explorer rather than the watcher is otherwise invisible.
---
--- Three seats are not needed and two are: what the Filter says is "you control",
--- and the paired board moves the Branchwalker from alice to bob and changes
--- nothing else.
+-- The paired board moves the Branchwalker from alice to bob and changes nothing
+-- else.
 wildgrowthWalkerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 wildgrowthWalkerSpec s registry =
   let -- alice always controls the Walker; `explorer` controls the Branchwalker
@@ -1470,14 +1327,11 @@ wildgrowthWalkerSpec s registry =
           Spec.assertEqWith s "alice gained 3" (S.lifeOf S.alice after) (Just 23)
           Spec.assertEqWith s "and nothing was binned" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
--- CR 701.50a over a whole card. Raffine's Informant {1}{W} Creature -- Human
--- Wizard 2/1, "When this creature enters, it connives." (Oracle text checked
--- against api.scryfall.com, 2026-09-11.)
+-- CR 701.50a over a whole card, Raffine's Informant.
 --
 -- One board, two answers: alice holds a Hill Giant and a Mountain, draws the
 -- Forest on top of her library, and discards whichever card the answer pins by
--- id. Nothing else differs, so the counter is the nonland question alone. Three
--- cards in hand when the discard is asked, so the prompt is a real choice.
+-- id, so the counter is the nonland question alone.
 raffinesInformantSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 raffinesInformantSpec s registry =
   let board = do
@@ -1504,15 +1358,11 @@ raffinesInformantSpec s registry =
           Spec.assertEqWith s "the Hill Giant was the card discarded" (graveyardNames after) ["Hill Giant"]
           Spec.assertEqWith s "and alice drew the Forest first" (handNames S.alice after) ["Forest", "Mountain"]
 
--- CR 701.50f over a whole card. Iron Monger, Sadistic Tycoon {2}{B} Legendary
--- Artifact Creature -- Human Villain 2/2, "Flying / Whenever a creature you
--- control connives, put a +1/+1 counter on each Villain you control." (Oracle
--- text checked against api.scryfall.com, 2026-09-12.)
+-- CR 701.50f over a whole card, Iron Monger, Sadistic Tycoon.
 --
 -- Two boards differing in ONE thing: who controls the conniving Raffine's
--- Informant. alice's Monger grows off her own Informant and not off bob's, so
--- the Filter is doing the work rather than the event's mere presence -- which
--- both boards assert, so a reading that recorded nothing cannot pass either.
+-- Informant. Both assert the event's presence, so a reading that recorded
+-- nothing cannot pass either.
 --
 -- The conniving seat's hand is empty and its library holds one nonland card, so
 -- CR 609.3 forces the discard and no prompt arises.
@@ -1535,13 +1385,11 @@ ironMongerSpec s registry =
           Spec.assertBool s (Foldable.elem (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive informantId Nothing Nothing [] Nothing)) (S.eventsOf after)) "the connive recorded its event"
           Spec.assertEqWith s "and the Informant grew off its own nonland discard" (S.powerToughnessOf informantId after) (Just (3, 2))
 
--- CR 701.50e over a whole card. Spymaster's Vault, Land, "{B}, {T}: Target
--- creature you control connives X, where X is the number of creatures that died
--- this turn." (Oracle text checked against api.scryfall.com, 2026-09-25.)
+-- CR 701.50e over a whole card, Spymaster's Vault.
 --
 -- alice's Iron Monger is both the target and the watcher: a connive would draw
--- the Hill Giant on top of her library, discard it, grow the Monger once for the
--- nonland discard and once more off its own CR 701.50f trigger. Two boards
+-- the Hill Giant on top of her library, discard it, grow the Monger once for
+-- the nonland discard and once more off its own CR 701.50f trigger. Two boards
 -- differing in ONE thing: whether a Goblin Piker died this turn, which is X.
 spymastersVaultSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spymastersVaultSpec s registry =
@@ -1588,24 +1436,14 @@ aimAtOffered oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) (Just oid) . Recipient.objectOf) . snd) sets
   _ -> S.identityAnswer p
 
--- CR 613.1f layer 6, the TRIGGERED half of the grant: Sixth Sense ({G}
--- Enchantment -- Aura, "Enchant creature / Enchanted creature has 'Whenever this
--- creature deals combat damage to a player, you may draw a card.'", checked
--- against Scryfall on 2026-08-20) is the cheapest printing whose whole text box
--- is one quoted triggered ability, so nothing but the grant is under test.
---
--- Presence of Gond (Parun.ActivateSpec) is the activated half of the same
--- Modification arm. What this group adds is the other side of the fold: a
+-- CR 613.1f layer 6, the TRIGGERED half of the grant, with Sixth Sense: a
 -- granted ability has to be found by the CR 603.2 scan, not only by the
--- projection, and Parun.Engine.Event.Trigger.eventTriggers reads
--- ProjectedCharacteristics.triggeredAbilities to do it.
+-- projection. Presence of Gond (Parun.ActivateSpec) is the activated half.
 --
--- Three seats, and the two that matter are DIFFERENT players: alice controls the
--- enchanted attacker, carol controls the Aura, bob is the defending player. CR
--- 113.7 makes the enchanted creature the granted ability's source and CR 603.3a
--- makes its controller the trigger's controller, so the "you" that draws is
--- alice. A granter-anchored reading would draw for carol, and the two hands are
--- what tell those readings apart -- one seat could not.
+-- Three seats: alice controls the enchanted attacker, carol the Aura, bob
+-- defends. CR 113.7 makes the enchanted creature the granted ability's source
+-- and CR 603.3a its controller the trigger's, so alice draws; a
+-- granter-anchored reading would draw for carol.
 sixthSenseSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sixthSenseSpec s registry = Spec.describe s "CR 613.1f a granted triggered ability" $ do
   -- Where the ability ends up, CR 113.7: on the RECEIVER, and not on the Aura
@@ -1643,24 +1481,18 @@ handNames pid gs =
   List.sort
     (fmap (\oid -> Text.unpack (CardName.unwrap (S.soleFaceName oid gs))) (Game.zoneMembers Zone.Hand pid gs))
 
--- CR 701.26a's "becomes tapped", over a whole card: Betrayal, "Whenever
--- enchanted creature becomes tapped, you draw a card." It proves the tap
--- FUNNEL. Two sites must write Object.tapped directly instead, since a
--- permanent that ENTERS tapped never transitioned (CR 603.2e), which the
--- enters-tapped leg below pins.
+-- CR 701.26a's "becomes tapped", over a whole card, Betrayal. It proves the tap
+-- FUNNEL; a permanent that ENTERS tapped never transitioned (CR 603.2e), which
+-- the enters-tapped leg below pins.
 --
--- THREE SEATS, and the two that matter are different players: alice controls the
--- enchanted attacker, carol controls the Aura, bob is the defending player. CR
--- 109.5 makes the trigger's "you" the controller of the object when it triggered,
--- and that object is the AURA -- so carol draws, not alice. Two seats would put
--- the Aura's controller and the defending player on one seat and could not tell a
--- defender-anchored reading apart from CR 109.5's.
+-- THREE SEATS: alice controls the enchanted attacker, carol the Aura, bob
+-- defends. CR 109.5's "you" is the AURA's controller, so carol draws; two seats
+-- would put her and the defending player on one seat.
 --
--- TWO attackers on alice's side, only one of them enchanted, and this is what
--- makes the "enchanted" half of the condition falsifiable: both tap in the same
--- CR 508.1f action, so a matcher that ignored Object.attachedTo would draw carol
--- two cards rather than one. Carol's library holds three Islands so that one draw,
--- two draws and a CR 104.3c deck-out are three distinguishable outcomes.
+-- TWO attackers on alice's side, only one enchanted: both tap in the same CR
+-- 508.1f action, so a matcher that ignored Object.attachedTo would draw carol
+-- two cards. Her library holds three Islands so that one draw, two draws and a
+-- CR 104.3c deck-out are distinguishable.
 betrayalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 betrayalSpec s registry = Spec.describe s "CR 701.26a a becomes-tapped trigger" $ do
   -- The pair's other half, and the leg that pins WHICH permanent the condition is
@@ -1760,28 +1592,18 @@ tapStatusOf oid gs = fmap Object.tapped (Game.lookupObject oid gs)
 aliasIn :: String -> Staged.Staged -> Maybe ObjectId.ObjectId
 aliasIn name built = Map.lookup (Label.MkLabel (Text.pack name)) (Staged.objects built)
 
--- CR 702.110b's "a creature" read as an OBJECT rather than as an occurrence: the
--- creature a rule 702.110a sacrifice fed to the exploiter, bound under
+-- CR 702.110b's "a creature" read as an OBJECT: the creature a rule 702.110a
+-- sacrifice fed to the exploiter, bound under
 -- Parun.Engine.Binding.exploitedCreature and compared against by
--- Filter.Measures' OfBound operand (CR 208.1).
+-- Filter.Measures' OfBound operand (CR 208.1), with Profaner of the Dead.
 --
--- Profaner of the Dead {3}{U} Creature -- Snake Wizard 3/3 is the card, whole:
--- "Exploit / When this creature exploits a creature, return to their owners'
--- hands all creatures your opponents control with toughness less than the
--- exploited creature's toughness" (name, cost, type line and Oracle text checked
--- against api.scryfall.com, 2026-09-18).
---
--- TWO BOARDS DIFFERING IN THE SACRIFICE ALONE, which is what makes the bound
--- creature's IDENTITY the thing under test: alice may exploit a Hill Giant
--- (toughness 3) or a Goblin Piker (toughness 1), and the opponents' board is the
--- same either way. Under the Giant the toughness-1 and toughness-2 creatures go
--- to hand and the toughness-4 one stays; under the Piker nothing moves at all,
--- which is also where rule 208.1's comparison being STRICT is visible -- a
--- toughness-1 creature is not under a toughness of 1.
+-- TWO BOARDS DIFFERING IN THE SACRIFICE ALONE: alice may exploit a Hill Giant
+-- (toughness 3) or a Goblin Piker (toughness 1). Under the Giant the
+-- toughness-1 and toughness-2 creatures go to hand and the toughness-4 one
+-- stays; under the Piker nothing moves, the comparison being STRICT.
 --
 -- THREE SEATS, so "your opponents control" cannot collapse onto one player, and
--- alice keeps a toughness-1 creature of her own through both legs: it is under
--- the Giant's toughness and stays, which is the clause's "your opponents" half.
+-- alice keeps a toughness-1 creature of her own through both legs.
 profanerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 profanerSpec s registry =
   let -- Takes rule 702.110a's offer and sacrifices the NAMED candidate, pinned by
@@ -1840,23 +1662,13 @@ profanerSpec s registry =
           Spec.assertEqWith s "the two bob lost are in his hand" (S.handSize S.bob after) 2
           Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 702.110a the Hill Giant alice chose really was sacrificed"
 
--- CR 702.110b read by a bystander: a Matching TriggerCondition.Exploits puts the
--- exploiter and the exploited creature to a Filter each, both read off last
--- known information since either may be the creature sacrificed.
+-- CR 702.110b read by a bystander: a Matching TriggerCondition.Exploits puts
+-- the exploiter and the exploited creature to a Filter each, both read off last
+-- known information since either may be the creature sacrificed. With Skull
+-- Skaab, Colonel Autumn and Henry Wu, InGen Geneticist.
 --
--- Skull Skaab {U}{B} Creature -- Zombie 2/2, "Exploit / Whenever a creature you
--- control exploits a nontoken creature, create a 2/2 black Zombie creature
--- token"; Colonel Autumn {1}{W}{B} Legendary Creature -- Human Soldier 2/3,
--- "Lifelink / Exploit / Other legendary creatures you control have exploit. /
--- Whenever a creature you control exploits a creature, put a +1/+1 counter on
--- each creature you control"; Henry Wu, InGen Geneticist {B}{G}{U} Legendary
--- Creature -- Human Scientist 1/4, "Henry Wu and other Human creatures you
--- control have exploit. / Whenever a creature you control exploits a non-Human
--- creature, draw a card. If the exploited creature had power 3 or greater,
--- create a Treasure token" (all checked against api.scryfall.com, 2026-09-28).
---
--- THREE SEATS throughout, the fixture's convention, and every negative is the
--- paired board of a positive, differing in the one choice or seat named.
+-- THREE SEATS throughout, and every negative is the paired board of a positive,
+-- differing in the one choice or seat named.
 creatureExploitsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 creatureExploitsSpec s registry =
   let -- Takes rule 702.110a's offer and sacrifices the first offered creature the

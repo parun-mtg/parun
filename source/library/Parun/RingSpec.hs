@@ -57,20 +57,14 @@ isLegendary oid gs = Set.member Supertype.Legendary (Projection.supertypesOf oid
 
 spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Ring" $ do
-  -- CR 701.54e's SECOND conjunct, "under your control", which
-  -- Ring.theRingIsLegendary spells as a HeldBy Controller You beside the designation
-  -- atom. The only window in which that conjunct is observable at all: after the
-  -- control change and BEFORE Ring.endOnControlChange lifts the mark, which it does as
-  -- the action making the change ends. Once it has run there is no designation left
-  -- for the conjunct to reject, which is why this case stores the control effect
-  -- directly rather than resolving a card that makes one.
+  -- CR 701.54e's "under your control", which Ring.theRingIsLegendary spells as
+  -- a HeldBy Controller You beside the designation atom. It is observable only
+  -- after the control change and BEFORE Ring.endOnControlChange lifts the mark,
+  -- as the action making the change ends, so this case stores the control
+  -- effect directly rather than resolving a card that makes one.
   --
-  -- What it pins: dropping the conjunct makes alice's stolen creature legendary FOR
-  -- ALICE here, and CR 701.54e says it is not hers to read at all once bob controls
-  -- it. The three assertions above the claim are the anti-vacuity set -- the grant
-  -- has to have been there to begin with, the mark has to still be there, and
-  -- control has to have actually moved, or "not legendary" is true for a reason that
-  -- is not the control clause.
+  -- The three assertions above the claim are the anti-vacuity set: the grant
+  -- was there, the mark is still there, and control has moved.
   Spec.it s "CR 701.54e a stolen Ring-bearer is not legendary while its mark survives" $ do
     island <- S.printingOf s registry "Island"
     piker <- S.printingOf s registry "Goblin Piker"

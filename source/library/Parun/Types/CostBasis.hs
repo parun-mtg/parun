@@ -6,27 +6,17 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 118.6's "a cost ... based on the mana cost of an object": the mana part
--- of a Parun.Types.PayGate's cost, described rather than printed -- Flash's
+-- of a Parun.Types.PayGate's cost, described rather than printed, as in Flash's
 -- "unless you pay its mana cost reduced by {2}".
 --
--- The gate's own Parun.Types.Cost then states NO mana part of its own, which is
--- what a card describing its cost this way prints; Parun.CardSpec's
--- cardCostBasisStatesMana holds the corpus to it, and CR 118.6 is what makes a
--- stated cost with no mana part the unpayable one this replaces.
+-- The gate's own Parun.Types.Cost then states no mana part; Parun.CardSpec's
+-- cardCostBasisStatesMana holds the corpus to it.
 --
--- A SLOT and not a whole Parun.Types.ObjectRef: every printing of this family
--- says "it" about something an earlier clause of the same resolution named, and
--- one object is all "its mana cost" can be about -- a slot holding two names no
--- one cost, which is why Parun.Engine.Resolve reports the read at
--- SlotArity.One.
+-- A slot and not a whole Parun.Types.ObjectRef: a slot holding two names no one
+-- cost, which is why Parun.Engine.Resolve reports the read at SlotArity.One.
 --
--- Parun.Types.MakeForetold.manaCostReducedBy is the same derivation from the
--- other provenance -- CR 702.143d's cost as Ethereal Valkyrie states it, "its
--- foretell cost is its mana cost reduced by {2}" -- and
--- Parun.Engine.CostAdjustments.reducedManaCost is the one procedure both
--- reach. What that one settles when the card is exiled, this one settles as the
--- gate is offered, there being no earlier moment: CR 118.12 puts the payment at
--- resolution.
+-- Settled as the gate is offered (CR 118.12), through
+-- Parun.Engine.CostAdjustments.reducedManaCost.
 data CostBasis = MkCostBasis
   { -- | The object whose mana cost this is, by the slot an earlier clause bound
     -- it at (CR 400.7j) -- Flash's "it" is the creature its first clause put

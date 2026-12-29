@@ -1,37 +1,19 @@
 {-# LANGUAGE Safe #-}
 
--- Rule 708 in the one voice the rest of the engine cannot supply for itself: CR
--- 116.2b's special action that turns a face-down permanent face up.
---
--- Everything ELSE rule 708 says is arranged so that no module has to know this
--- one exists. CR 708.2's substitution lives at Parun.Engine.Game.faceOf, so every
--- characteristic read gets it for free; CR 708.3/708.4's turning-over-before-the-
--- move lives at Parun.Engine.Event.Move.changeZoneCasting; CR 708.9's reveal is
--- Object.newIncarnation putting the status back to FaceUp, and the Revealed
--- event Parun.Engine.Event.Core.changeZoneAttaching and
--- Parun.Engine.Departure.objectsLeaveWith record; the turning-over itself, its
--- CR 708.7 event and its CR 614.1e proposed event, is
--- Parun.Engine.Event.Core.performTurnFaceUp, below this module because a CR 614.1a
--- replacement (Illusionary Mask's) turns a permanent up from inside the CR 616.1
--- loop. What is left is an action a player takes, and an action needs a place
--- to be offered from and performed in.
+-- CR 116.2b's special action that turns a face-down permanent face up.
 --
 -- FOUR PROCEDURES, because CR 708.7's permission belongs to whatever allowed
--- the permanent to be face down and four rules write one: CR 702.37e's, at the
--- morph cost; CR 702.168d's, at the disguise cost; CR 701.40b's, at the card's
--- mana cost; and CR 701.58b's, at the card's mana cost too. CR 701.40c-d and CR
--- 701.58c-d are the cases where two are open at once, and the engine offers both
--- rather than picking.
+-- the permanent to be face down: CR 702.37e's, at the morph cost; CR
+-- 702.168d's, at the disguise cost; and CR 701.40b's and CR 701.58b's, at the
+-- card's mana cost. Where two are open at once (CR 701.40c-d, CR 701.58c-d)
+-- the engine offers both rather than picking.
 --
--- A FURTHER ROAD UP that is not a procedure at all: an Effect.TurnFaceUp
--- (Showstopping Surprise), which pays nothing and shows nothing. It shares
--- Event.performTurnFaceUp with the four procedures because CR 701.40g replaces the
--- TURNING OVER and does not care what proposed it.
+-- An Effect.TurnFaceUp (Showstopping Surprise) is no procedure, paying and
+-- showing nothing. It shares Event.performTurnFaceUp with them because CR
+-- 701.40g replaces the TURNING OVER whatever proposed it.
 --
--- THE INVARIANT: rules 701.40, 701.58, 702.37 and 702.168 are part of the
--- rulebook, so reading Keyword.Morph's cost or a FaceDownReason here is the
--- same closed-half act as reading a Phase. This module never asks which CARD is
--- underneath.
+-- THE INVARIANT: this module reads Keyword.Morph's cost or a FaceDownReason,
+-- which are rulebook, and never asks which CARD is underneath.
 module Parun.Engine.FaceDown where
 
 import qualified Control.Monad as Monad
@@ -86,22 +68,16 @@ morphCostsOf oid gs = Keyword.morphCosts (faceUpKeywords oid gs)
 disguiseCostsOf :: ObjectId.ObjectId -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 disguiseCostsOf oid gs = Keyword.disguiseCosts (faceUpKeywords oid gs)
 
--- The keywords rule 702.37e's and rule 702.168d's counterfactual asks about:
--- the permanent's own projection on a board where it is face up. CR 708.8's
--- "any effects that have been applied to the face-down permanent still apply"
--- is why that board, so a grant counts and a removal counts. The MKM and DSK
--- rulings: "If a face-down creature loses its abilities, it can't be turned face
--- up with a disguise or morph ability because it will no longer have that
--- ability (or the associated cost) once face up." the scenario
+-- The keywords CR 702.37e's and CR 702.168d's counterfactual asks about: the
+-- permanent's own projection on a board where it is face up, so a grant counts
+-- and a removal counts (CR 708.8).
 -- data/scenarios/face-down/cr-702-37e-708-8-a-face-down-permanent-that-lost-its-abilities-can-t-be-turned-up-by-morph.json
 -- proves the removal.
 --
 -- A projected read of the face-down permanent itself would find none of the
--- card's keywords (CR 708.2), only what the allower listed. Face up, the
--- copiable values are the card's or a copy stamp's (CR 707.2), and a disguise
--- granted at the card's own mana cost (Disguise Agent) is priced at that face-up
--- cost rather than at the face-down permanent's none (CR 708.2a):
--- data/scenarios/commander's Disguise Agent scenario.
+-- card's keywords (CR 708.2). A disguise granted at the card's own mana cost
+-- (Disguise Agent) is priced at the face-up cost: data/scenarios/commander's
+-- Disguise Agent scenario.
 faceUpKeywords :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Keyword.Type.Keyword
 faceUpKeywords oid gs = Map.keysSet (Projection.keywordsOf oid (asIfFaceUp oid gs))
 
@@ -111,12 +87,11 @@ asIfFaceUp :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 asIfFaceUp oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.facing = Facing.FaceUp}) oid (GameState.objects gs)}
 
 -- CR 118.7 / 116.2b: what an effect changes about turning this permanent face
--- up by this procedure, and the cost with their added components -- Plot.plotCost's
--- shape. Gathered against asIfFaceUp, since the rule shows the cost the
--- permanent would have face up: that is how a reduction the disguise ability
--- itself prints applies to a permanent CR 708.2 leaves with no abilities
--- (Fugitive Codebreaker). The mana part is left unadjusted: the reductions hold
--- CR 118.7e's choice, which the payer makes (Cost.announceReductions).
+-- up by this procedure, and the cost with their added components. Gathered
+-- against asIfFaceUp, which is how a reduction the disguise ability itself
+-- prints applies to a permanent CR 708.2 leaves with no abilities. The mana
+-- part is left unadjusted: the reductions hold CR 118.7e's choice, which the
+-- payer makes (Cost.announceReductions).
 -- data/scenarios/fugitive-codebreaker-turned-face-up-for-less-with-instants-and-sorceries-in-your-graveyard
 -- proves it.
 turnUpCost :: TurnUpProcedure.TurnUpProcedure -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Type.Keyword)
@@ -124,19 +99,12 @@ turnUpCost procedure pid oid printed gs =
   let adjustments = PlayerEffect.specialActionCostAdjustments (CostedSpecialAction.TurnFaceUp procedure) pid oid (asIfFaceUp oid gs)
    in (adjustments, Cost.plusComponents adjustments printed)
 
--- CR 701.40b and CR 701.58b, which say it in the same words: "show all players
--- that the card representing that permanent IS A CREATURE CARD and what THAT
--- CARD'S MANA COST is, pay that cost". Their shared parenthesis is the two
--- guards below: "if the card representing that permanent isn't a creature card
--- or it doesn't have a mana cost, it can't be turned face up this way."
+-- CR 701.40b and CR 701.58b: the mana cost of the card representing that
+-- permanent, or Nothing if it isn't a creature card or has no mana cost. Which
+-- permanents each rule is open to is canTurnFaceUp's `eligible` below.
 --
--- ONE function for the two rules, and the PRICE is the whole of what it answers:
--- which permanents each rule is open to is its subject rather than its cost, and
--- that lives in canTurnFaceUp's `eligible` below.
---
--- Both guards are about "the CARD representing that permanent", so they read
--- Event.representingCardOf and never the permanent, which CR 708.2a has left
--- a 2/2 creature with no mana cost, whatever the card is.
+-- Both guards read Event.representingCardOf and never the permanent, which CR
+-- 708.2a has left a 2/2 creature with no mana cost, whatever the card is.
 creatureCardCostOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Cost.Type.Cost Keyword.Type.Keyword)
 creatureCardCostOf oid gs = do
   (face, types) <- Event.representingCardOf oid gs
@@ -156,47 +124,27 @@ costsOf procedure oid gs = case procedure of
   TurnUpProcedure.Cloak -> Maybe.maybeToList (creatureCardCostOf oid gs)
 
 -- CR 116.2b: may this player turn this permanent face up right now, by this
--- procedure? Six conjuncts, the first five each a clause of the rule:
---
---   * it is FACE DOWN (CR 708.2b's mirror -- there is nothing to turn up
---     otherwise);
---   * it is a PERMANENT this player CONTROLS (CR 702.37e's "a face-down
---     permanent you control", CR 701.40b's "a manifested permanent you
---     control"), which is why the battlefield membership and the projected
---     controller are both asked;
---   * the procedure is one this permanent is ELIGIBLE for, which is the only
---     conjunct the two rules disagree on and is `eligible` below;
---   * the procedure's cost exists on the card underneath;
---   * one such cost is payable. An action the player cannot take is not offered,
---     which is Parun.Engine.Action.legalActions' posture for every other action
---     on the menu.
---
--- and the sixth CR 101.2's: no effect says it CAN'T be turned face up (Unable
--- to Scream), which beats every procedure alike.
+-- procedure? CR 101.2: not if an effect says it CAN'T be (Unable to Scream),
+-- which beats every procedure alike. An action the player cannot pay for is
+-- not offered.
 --
 -- The payability check is Cost.canPay after CR 118.7's changes (turnUpCost)
--- and NOT Cost.total's CR 601.2f adjustments: that rule totals the cost of a
--- spell being cast or an ability being activated, and a special action is
--- neither -- the same reading Parun.Engine.Activate takes of an activation cost
--- (see #90).
+-- and NOT Cost.total's CR 601.2f adjustments: a special action is neither a
+-- spell nor an ability (see #90).
 --
--- The TIMING clause has no conjunct here because the engine is the timing: CR
--- 702.37e's and CR 701.40b's shared "any time you have priority" is satisfied by
--- legalActions being asked only of the priority holder, exactly as CR 116.2a's
--- land play relies on.
+-- The TIMING clause has no conjunct: "any time you have priority" (CR 702.37e,
+-- CR 701.40b) is satisfied by legalActions being asked only of the priority
+-- holder.
 canTurnFaceUp :: PlayerId.PlayerId -> TurnUpProcedure.TurnUpProcedure -> ObjectId.ObjectId -> GameState.GameState -> Bool
 canTurnFaceUp pid procedure oid gs =
   let -- CR 701.40b's subject is "a MANIFESTED permanent", so this procedure is
-      -- open only to a permanent CR 701.40a turned over; the reason on the status
-      -- is how that is known (CR 708.6). Without this guard a morph-CAST creature
-      -- could be turned face up for its mana cost, which CR 702.37c/702.37e
-      -- allow nowhere.
+      -- open only to a permanent CR 701.40a turned over, known by the reason
+      -- on the status (CR 708.6). Without this guard a morph-CAST creature
+      -- could be turned face up for its mana cost.
       --
       -- CR 702.37e's subject is only "a face-down permanent you control WITH A
-      -- MORPH ABILITY", which asks about the card and not about the allower --
-      -- so that procedure has no reason guard at all, and a permanent Backslide
-      -- turned face down is turnable by it. That asymmetry is the rule's, not a
-      -- shortcut.
+      -- MORPH ABILITY", so that procedure has no reason guard, and a permanent
+      -- Backslide turned face down is turnable by it.
       eligible = case procedure of
         TurnUpProcedure.Morph -> True
         -- CR 702.168d's subject is "a face-down permanent you control WITH A
@@ -234,14 +182,9 @@ payable procedure pid oid gs printed =
         Just manaCost -> Foldable.any (payableWith . Just) (Cost.totalManas adjustments manaCost)
 
 -- Every way this player may turn a permanent face up right now, in battlefield
--- order -- what Action.TurnFaceUp is built from.
---
--- ONE ENTRY PER PROCEDURE, so a manifested morph card appears twice. That is CR
--- 701.40c-d (and CR 701.58c-d for cloak) in the shape Parun.Engine.Room.unlockable
--- takes for CR 709.5e's doors:
--- "its controller MAY turn that card face up using EITHER ... OR", two prices,
--- and offering both as legal actions is how the engine declines to choose
--- (docs/design.md's second invariant).
+-- order -- what Action.TurnFaceUp is built from. ONE ENTRY PER PROCEDURE, so a
+-- manifested morph card appears twice and the player picks (CR 701.40c-d, CR
+-- 701.58c-d).
 turnableFaceUp :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, TurnUpProcedure.TurnUpProcedure)]
 turnableFaceUp pid gs =
   do
@@ -251,27 +194,14 @@ turnableFaceUp pid gs =
     pure (oid, procedure)
 
 -- CR 702.37e, CR 702.168d, CR 701.40b and CR 701.58b, in the order all four
--- rules share: show all players what the procedure's cost is, pay it, then turn
--- the permanent face up. ONE function for all of them, because everything after the payment is
--- the same game action -- the rules differ only in what they showed and what they
--- charged, which is `costOf` and nothing else.
+-- rules share: show what the procedure's cost is, pay it, then turn the
+-- permanent face up. They differ only in `costOf`.
 --
--- The SHOWING is not a reveal and logs nothing: CR 701.20a reveals a card,
--- and these rules show a cost or that the card is a creature card. A paid cost
--- turns the card face up anyway, and a payment that cannot be completed
--- reverses the whole action (CR 734.1), the showing with it.
+-- The SHOWING is not a reveal and logs nothing: CR 701.20a reveals a card, and
+-- these rules show a cost or that the card is a creature card.
 --
--- REJECT-NOT-REPAIR, the posture Cast.castSpell and Activate.activateAbility
--- both take: a payment that fails restores the state from before it was
--- attempted and the permanent stays face down. The rules' order is what makes
--- that correct rather than merely tidy -- the cost is paid BEFORE the permanent
--- turns over, so a failed payment has turned nothing over to undo.
---
--- The UNPAID branch is quiet, and for a reason of its own: CR 734.1's
--- reversal restores the state the attempt began with, log and all, and
--- CR 708.2 leaves the still-face-down permanent with no ability watching a
--- payment anyway -- disguise's listed ward (CR 702.168b) watches CR 702.21a's
--- targeting and nothing else.
+-- A payment that fails restores the state from before it was attempted (CR
+-- 734.1), log and all, and the permanent stays face down.
 --
 -- Everything from the status write on is Event.performTurnFaceUp, which the
 -- effect road shares.

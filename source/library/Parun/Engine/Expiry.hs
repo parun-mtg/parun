@@ -2,24 +2,16 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 611.2: the life cycle of a stored effect's duration. The ONLY module that
--- may case on Parun.Types.Expiry -- the standing Parun.Engine.Resolve has over
--- Effect and Parun.Engine.Projection over Modification. It owns the
--- transformation from the PRINTED Duration to the STORED Expiry (`arm`) and
--- every sweep that ends one, over the carriers traverseExpiries names, which
--- share one expiry vocabulary and so share one sweep.
+-- may case on Parun.Types.Expiry. It owns the transformation from the PRINTED
+-- Duration to the STORED Expiry (`arm`) and every sweep that ends one.
 --
--- Carriers that hold no Expiry at all are swept here anyway: rule 701.35a fixes
--- a detain's duration, rule 701.15a a goad's and rule 702.171b a saddle's, so
--- each is a field on an object rather than a vocabulary of durations, and one
--- sweep alone reaches it. See clearedDetentions, clearedGoads and
--- clearedSaddles.
+-- Carriers whose duration a rule fixes hold no Expiry but are swept here too:
+-- see clearedDetentions, clearedGoads and clearedSaddles.
 --
--- CR 800.4c is NOT asked here, and deliberately: a sweep that ends a
--- control-changing effect leaves the object reading as controlled by its CR
--- 110.2 default controller, and Parun.Engine.Departure.exileOrphanedByEndedControl
--- answers the rule off that board, after the action of a resolution
--- (Parun.Engine.Resolve.Common.observeAction) or at the next CR 117.5 settle,
--- the cleanup step's included (CR 514.3a).
+-- CR 800.4c is NOT asked here:
+-- Parun.Engine.Departure.exileOrphanedByEndedControl answers it off the board a
+-- sweep leaves, after the action of a resolution
+-- (Parun.Engine.Resolve.Common.observeAction) or at the next CR 117.5 settle.
 module Parun.Engine.Expiry where
 
 import qualified Control.Monad as Monad
@@ -115,25 +107,21 @@ import qualified Parun.Types.While as While
 import qualified Parun.Types.WhileLimit as WhileLimit
 
 -- CR 611.2: the moment a duration BEGINS. `controller` is the effect's
--- controller -- CR 109.5's "you" -- and `source` is the object the effect comes
--- from. Nothing means the duration never started, so per CR 611.2b the effect
--- does nothing and is never stored at all.
+-- controller (CR 109.5's "you"), and `source` the object the effect comes from.
+-- Nothing means the duration never started, so the effect does nothing and is
+-- never stored (CR 611.2b).
 --
--- `targets` is the resolution's binding environment -- CR 601.2c's chosen
--- recipients, already filtered by CR 608.2b. Projected to the seats it names
--- (Binding.playersIn) it is what a CR 611.2b condition saying "that player" is
--- baked against, HERE and only here -- see the ForAsLongAs arm. It is also what
--- UntilEndOfNextTurnOf's reference is sampled from, which is why the whole
--- environment is passed rather than the seats alone: that arm may name a slot
--- holding an OBJECT. Empty for a caller with no resolution behind it, whose
--- durations name no slot.
+-- `targets` is the resolution's binding environment, already filtered by CR
+-- 608.2b: a CR 611.2b condition is baked against it HERE and only here (the
+-- ForAsLongAs arm), and a window's reference is sampled from it. Empty for a
+-- caller with no resolution behind it.
 --
--- `resolution` is the object whose resolution stores this, Nothing for a caller
--- with no resolution behind it, which reads as the source itself below
--- (`resolving`). It names a CR 116.2c offer
+-- `resolution` is the object whose resolution stores this, Nothing reading as
+-- the source itself (`resolving`). It names a CR 116.2c offer
 -- (PaidExpiry.resolution), and says which acquisition's choices a slot's object
--- is read under (CR 607.5), so an ability whose source has since become a copy of
--- something else still reads the choice its own pair made (CR 607.2d). Proved by
+-- is read under, so an ability whose source has since become a copy of
+-- something else still reads the choice its own pair made (CR 607.2d, 607.5).
+-- Proved by
 -- data/scenarios/copy/cr-607-5-a-grudgekeeper-ability-still-times-its-window-by-the-chosen-player-after-mirrorweave.json.
 arm :: Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Duration.Duration -> GameState.GameState -> Maybe Expiry.Expiry
 arm resolution targets controller source duration gs =
@@ -148,30 +136,27 @@ arm resolution targets controller source duration gs =
         -- CR 611.2a: ends as the seat's next turn begins, the seat sampled once
         -- through seatOf; a reference naming nobody stores nothing, as below.
         Duration.UntilNextTurnOf ref -> Expiry.AtTurnOf <$> seatOf reading source targets controller gs ref
-        -- CR 611.2a: ends as the named step of that player's turn next begins. A
-        -- duration armed during that very step outlives
-        -- it: the step has already begun, so only a later beginning ends it. A
-        -- reference naming several seats ends at the first of their turns to reach
-        -- the step: "until the next end step" (Niko, Light of Hope) names every seat.
+        -- CR 611.2a: ends as the named step of that player's turn next begins.
+        -- One armed during that very step outlives it. A reference naming
+        -- several seats ends at the first of their turns to reach the step
+        -- (Niko, Light of Hope).
         --
-        -- The controller of a bound object still in the game is NOT sampled: "its
-        -- controller's next untap step" tracks the permanent and not its controller
-        -- (Ajani Vengeant and Elvish Hunter's rulings). data/scenarios'
-        -- orcish-farmer-follows-a-land-annexed-before-its-untap-step proves it. A
-        -- reference naming nobody stores nothing, the arms below' reason.
+        -- The controller of a bound object still in the game is NOT sampled:
+        -- "its controller's next untap step" tracks the permanent (Ajani
+        -- Vengeant and Elvish Hunter's rulings). data/scenarios'
+        -- orcish-farmer-follows-a-land-annexed-before-its-untap-step proves it.
+        -- A reference naming nobody stores nothing.
         --
         -- CR 500.5: "until the end of your next upkeep" (Halfdane) ends as that
-        -- step ENDS, in a later occurrence of it than the one current here,
-        -- sampled here: armed during that very step, the step's own end is not
-        -- its next one's, but an upkeep added later this turn (CR 500.9,
-        -- Paradox Haze) is. data/scenarios'
+        -- step ENDS, in a later occurrence than the one current here; an upkeep
+        -- added later this turn (CR 500.9) is one. data/scenarios'
         -- halfdane-s-copy-ends-with-an-additional-upkeep-in-the-same-turn
         -- proves it.
         --
         -- Unprinted: the end of a bound object's controller's step would need
-        -- StepOfControllerOf to carry a StepOccurrence. Parun.EffectLintSpec's "no card
-        -- ends a duration at the end of a bound object's controller's step"
-        -- keeps it out of card data, so this arms nothing.
+        -- StepOfControllerOf to carry a StepOccurrence. Parun.EffectLintSpec's
+        -- "no card ends a duration at the end of a bound object's controller's
+        -- step" keeps it out of card data, so this arms nothing.
         Duration.UntilNextStepOf (NextStepOf.MkNextStepOf step ref edge) ->
           let endsAfter = case edge of
                 StepEdge.Begins -> Nothing
@@ -193,28 +178,19 @@ arm resolution targets controller source duration gs =
         -- 2004-10-04 ruling).
         Duration.UntilEndOfNextTurn ->
           Just (Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn Nothing (TurnRegisters.turnNumber (GameState.turn gs))))
-        -- CR 611.2a: the arm above's window with the seat SAMPLED from a reference
-        -- instead of taken from CR 109.5's "you". The turn number is sampled the same
-        -- way and for the same reason, so the two arms share endsAt's reading
-        -- whole and differ only in whose turn is counted.
-        --
-        -- Nothing where the reference names nobody, which is CR 611.2b's "the duration
-        -- never started": a slot emptied by CR 608.2b holds no recipient, and an effect
-        -- whose window cannot begin is not stored. Silent, deliberately -- the
-        -- alternative is arming against some other seat.
+        -- CR 611.2a: the arm above's window with the seat SAMPLED from a
+        -- reference. Nothing where the reference names nobody (CR 611.2b).
         Duration.UntilEndOfNextTurnOf ref ->
           fmap
             (\pid -> Expiry.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just pid) (TurnRegisters.turnNumber (GameState.turn gs))))
             (seatOf reading source targets controller gs ref)
-        -- CR 611.2a: the same seat and the same turn number as the arm above, under an
-        -- arm that also states a BEGINNING. Sampled through seatOf for that arm's
-        -- reasons, and Nothing where the reference names nobody for that arm's reason
-        -- too -- a window that cannot begin stores nothing.
+        -- CR 611.2a: the same seat and turn number as the arm above, under an
+        -- arm that also states a BEGINNING.
         --
-        -- The controller of a bound object still in the game is NOT sampled: its
-        -- seat is read live and pinned once its controller's declare attackers step
-        -- has passed (pinAfterDeclareAttackers), so a control change before then
-        -- moves the window (CR 611.2a).
+        -- The controller of a bound object still in the game is NOT sampled:
+        -- its seat is read live and pinned once its controller's declare
+        -- attackers step has passed (pinAfterDeclareAttackers), so a control
+        -- change before then moves the window.
         Duration.DuringNextOf (NextWindowOf.MkNextWindowOf window ref) -> case window of
           NextWindow.Turn -> case boundController targets gs ref of
             Just oid -> Just (Expiry.DuringTurnOfControllerOf (AfterObjectTurn.MkAfterObjectTurn oid (TurnRegisters.turnNumber (GameState.turn gs))))
@@ -233,9 +209,10 @@ arm resolution targets controller source duration gs =
           -- phase BEGINS, so one under way as this arms is not its next
           -- (docs/decisions/whether-a-combat-phase-under-way-is-its-controllers-next.md).
           --
-          -- Unprinted: a combat-phase window counted against a seat would need an
-          -- expiry naming one. Parun.EffectLintSpec's "no card counts a combat-phase
-          -- window against a seat" keeps it out of card data, so this arms nothing.
+          -- Unprinted: a combat-phase window counted against a seat would need
+          -- an expiry naming one. Parun.EffectLintSpec's "no card counts a
+          -- combat-phase window against a seat" keeps it out of card data, so
+          -- this arms nothing.
           NextWindow.CombatPhase -> fmap Expiry.DuringCombatPhaseOfControllerOf (boundController targets gs ref)
         -- CR 611.2a: the arm above's window with the seat taken from CR 109.5's "you",
         -- as UntilNextTurnOf's Relative You takes it. Never Nothing -- a controller is
@@ -252,18 +229,13 @@ arm resolution targets controller source duration gs =
         -- where the anchor names no phase or no combat phase follows it: the window
         -- cannot begin, so nothing is stored.
         Duration.DuringThatCombatPhase anchor -> fmap Expiry.DuringAddedCombatPhase (Turn.addedCombatPhase anchor gs)
-        -- BAKED, and stored baked: the condition outlives the resolution that stored
-        -- it, and sweepConditional below re-reads it off the effect's
-        -- SOURCE, whose bindings never held the resolution's slots. An InSlot left
-        -- standing would answer Nothing there, Condition.holds would collapse that to
-        -- False, and the effect would silently end at the first settle -- or, for an
-        -- ability, never start at all, since the same unresolvable reference is read
-        -- one line below.
+        -- BAKED: sweepConditional below re-reads the condition off the effect's
+        -- SOURCE, whose bindings never held the resolution's slots, so an
+        -- InSlot left standing would silently end the effect.
         --
-        -- CR 611.2b's third sentence: a condition false here may still begin during
-        -- the rest of the resolution, so the row is stored as yet to begin
-        -- (While.unbegun), and sweepConditional holds it off the board until a later
-        -- instruction begins it. With no resolution behind it, nothing can.
+        -- CR 611.2b's third sentence: a condition false here may still begin
+        -- during the rest of the resolution, so the row is stored as yet to
+        -- begin (While.unbegun). With no resolution behind it, nothing can.
         Duration.ForAsLongAs cond limit ->
           let baked = Condition.bakeBound targets cond
               -- CR 611.2b: ended while the spell or ability waited to resolve, and
@@ -287,14 +259,11 @@ arm resolution targets controller source duration gs =
         -- current one's.
         Duration.UntilEndOfCombatOnYourNextTurn ->
           Just (Expiry.AtEndOfCombatOn (AfterTurn.MkAfterTurn (Just controller) (TurnRegisters.turnNumber (GameState.turn gs))))
-        -- CR 116.2c: nothing about the game's clock is baked in, because no window of
-        -- the turn ends this -- the PRICE is carried through unchanged so the offer
-        -- below can quote it and the payment charge it. The SEAT is baked, as
-        -- UntilNextTurnOf's is: for a Licid's "you" `controller` here is the resolving
-        -- object's controller, stamped at the ability's creation (CR 602.2a, Resolve's
-        -- effectController), which is exactly CR 109.5's "the player who activated the
-        -- ability" -- and unlike that rule's static-ability sentence it must not follow
-        -- the source's control afterwards. A payer naming nobody offers nothing.
+        -- CR 116.2c: the PRICE is carried through so the offer below can quote
+        -- it and the payment charge it. The SEAT is baked: a Licid's "you" is
+        -- the player who activated the ability (CR 109.5, 602.2a) and must not
+        -- follow the source's control afterwards. A payer naming nobody offers
+        -- nothing.
         Duration.UntilPaid (UntilPaid.MkUntilPaid payer cost) ->
           fmap (\pid -> Expiry.WhenPaid (PaidExpiry.MkPaidExpiry pid cost resolving)) (seatOf reading source targets controller gs payer)
         -- CR 611.2a: nothing about the game's clock or a payment is baked in --
@@ -344,25 +313,22 @@ boundController targets gs ref = case ref of
         Just oid
   _ -> Nothing
 
--- The ONE seat a Duration.UntilNextTurnOf, UntilEndOfNextTurnOf or
--- DuringNextOf reference names, sampled as the window begins. One stored row
--- names one turn, so a reference naming several seats arms nothing; no printing
--- states such a window (Scryfall o:"each opponent's next turn", o:"opponents'
--- next turns", 2026-09-25, no hit).
+-- The ONE seat a Duration.UntilNextTurnOf, UntilEndOfNextTurnOf or DuringNextOf
+-- reference names, sampled as the window begins. One stored row names one turn,
+-- so a reference naming several seats arms nothing; no printing states such a
+-- window (Scryfall, 2026-09-25).
 --
--- Parun.Engine.Players' reading over the resolution's slots, CR 608.2h's last
--- known information answering a controller or owner. A controller is
--- Projection.controllerAsMoved's, the read every other player reference of the
--- resolution of `source` makes, so an effect and its window name one seat.
--- Unprinted: a window counted against the last controller of a card its own
--- effect moved, the one board telling that from controllerWithLastKnown.
+-- A controller is Projection.controllerAsMoved's, the read every other player
+-- reference of the resolution of `source` makes, so an effect and its window
+-- name one seat. Unprinted: a window counted against the last controller of a
+-- card its own effect moved, the one board telling that from
+-- controllerWithLastKnown.
 --
--- Not cut to the controller's range: a window names a turn and affects nobody,
--- which is what CR 801.10 cuts.
+-- Not cut to the controller's range: a window names a turn and affects nobody
+-- (CR 801.10).
 --
--- Candidate names nobody here: it is the member a per-player fold has reached,
--- and the one fold that states such a window substitutes the member as Specific
--- before arming (perSeat).
+-- Candidate names nobody here: the per-player fold that states such a window
+-- substitutes the member as Specific before arming (perSeat).
 seatOf :: (ObjectId.ObjectId -> Acquisition.Acquisition) -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId
 seatOf acquisition source targets controller gs ref = case fmap Set.toList (seatsOf acquisition source targets controller gs ref) of
   Just [pid] -> Just pid
@@ -408,15 +374,9 @@ perSeat duration = case duration of
   Duration.UntilUsed _ -> Nothing
   Duration.UntilEvent _ -> Nothing
 
--- Does a stored effect under this duration FOLLOW its objects across a zone
--- change? CR 400.7's default is no -- the object that arrives is a new object
--- with no memory of the old one -- and Alchemy's "perpetually" is the one
--- duration that says otherwise. Parun.Engine.Event.Carry.perpetuate cannot ask
--- the question itself: this module is the only one that may case on
--- Parun.Types.Expiry.
---
--- Never answers False, which is the whole reason Perpetual is a separate arm:
--- the two share a lifetime and differ here.
+-- CR 400.7: does a stored effect under this duration FOLLOW its objects across
+-- a zone change, as Alchemy's "perpetually" does? Asked here because this
+-- module is the only one that may case on Parun.Types.Expiry.
 follows :: Expiry.Expiry -> Bool
 follows = Maybe.isJust . followsSince
 
@@ -441,23 +401,18 @@ following oid gs =
         _ -> False
    in List.sortOn ContinuousEffect.timestamp (filter (\row -> follows (ContinuousEffect.expiry row) && names row) (StoredEffects.continuousEffects (GameState.stored gs)))
 
--- CR 611.2a: has this duration's window BEGUN? Every arm but DuringTurnOf,
--- DuringUntapStepOf, DuringExtraTurn and the two combat-phase windows states
--- only an end, so the answer for them is True from the moment the effect is
--- stored and a sweep is the whole of their life cycle. Those five name a turn,
--- step or phase that has not started yet, and a reader that asks only whether the row
--- was swept applies it early.
+-- CR 611.2a: has this duration's window BEGUN? Most arms state only an end, so
+-- the answer for them is True from the moment the effect is stored.
+-- DuringTurnOf, DuringUntapStepOf, DuringExtraTurn and the combat-phase windows
+-- name one that has not started yet, and a reader that asks only whether the
+-- row was swept applies it early.
 --
--- The reading is dropAtCleanup's, one turn shifted: the window is the first turn
--- of the named player numbered ABOVE the one the duration began on, so it is
--- open exactly while that player is active on such a turn. The row is dropped as
--- that turn ends (endsAt's `turnEnding`), so no LATER turn of theirs can be
--- mistaken for it and the bound needs no upper half.
+-- A DuringTurnOf window is open while the named player is active on a turn
+-- numbered ABOVE the one the duration began on. The row is dropped as that turn
+-- ends (endsAt's `turnEnding`), so the bound needs no upper half.
 --
--- Asked by Parun.Engine.CombatRestriction, Parun.Engine.AttackRequirement,
--- permissionOpen below, Parun.Engine.PlayerEffect.applying,
--- Parun.Engine.Replacement.collect and Parun.Engine.RestrictedCreatures.prohibited;
--- Parun.EffectLintSpec's windowOffends keeps a window off every other carrier.
+-- Parun.EffectLintSpec's windowOffends keeps a window off every carrier whose
+-- reader does not ask this.
 begun :: GameState.GameState -> Expiry.Expiry -> Bool
 begun gs expiry = case expiry of
   Expiry.DuringTurnOf afterTurn ->
@@ -596,15 +551,14 @@ endsAt gs moment source expiry =
         -- or holds it off the board.
         Expiry.While (While.MkWhile _ _ (Just _) _) -> False
         Expiry.AtTurnOf p -> moment == TurnOf p
-        -- CR 800.4m's "a specific point in that turn": a departed player's step
-        -- never begins, so the duration ends where that turn would have, unless
-        -- another named seat's step still can.
+        -- CR 800.4m: a departed player's step never begins, so the duration
+        -- ends where that turn would have, unless another named seat's step
+        -- still can.
         --
-        -- CR 500.5: one with an end edge ends as the step ends in a seat's turn,
-        -- in a later occurrence of it than the one it began in: a later turn, or
-        -- the same turn with the step begun more times (CR 500.9). A skipped step
-        -- is proceeded past as though it didn't exist (CR 500.11), so it waits
-        -- for a later one.
+        -- CR 500.5: one with an end edge ends as the step ends in a seat's
+        -- turn, in a later occurrence of it than the one it began in: a later
+        -- turn, or the same turn with the step begun more times (CR 500.9). A
+        -- skipped step (CR 500.11) leaves it waiting for a later one.
         Expiry.AtStepOf (StepOfSeats.MkStepOfSeats step seats endsAfter) ->
           ( case endsAfter of
               Nothing -> Foldable.any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) seats
@@ -624,13 +578,12 @@ endsAt gs moment source expiry =
                    && Foldable.any (\pid -> moment == StepOf (StepBegan.MkStepBegan step pid)) (View.controllerOf oid gs)
                )
         -- CR 611.2a: "until the end of your next turn" ends as that turn ends
-        -- (`turnEnding`), one NAMED turn later (see Parun.Types.AfterTurn), so
-        -- the turn the duration began on is not its next turn: at its cleanup
-        -- step (CR 514.2) when that is its last, and after its last step when
-        -- Topsy Turvy has put the cleanup step early
+        -- (`turnEnding`), so the turn the duration began on is not its next
+        -- turn: at its cleanup step (CR 514.2) when that is its last, and after
+        -- its last step when Topsy Turvy has put the cleanup step early
         -- (docs/decisions/when-a-duration-until-the-end-of-a-turn-whose-phases-are-reversed-ends.md).
         -- CR 800.4m ends it where a departed player's next turn would have
-        -- begun, since that turn never ends.
+        -- begun.
         Expiry.AtEndOfTurnOf afterTurn -> namedTurnEnds afterTurn
         -- CR 611.2a / 500.1: "during that player's next turn" lasts the whole turn,
         -- so it ends where the arm above ends. Its BEGINNING is `begun`'s half: a row
@@ -705,18 +658,17 @@ endsAt gs moment source expiry =
         -- leaving (Furious Rise's 2020-06-23 ruling): the row names the old id, which
         -- CR 400.7 means a later object's exile can't end.
         Expiry.OnEvent (EventExpiry.MkEventExpiry you DurationEvent.SourceExiledCard) -> moment == ExiledWith source (Just you)
-        -- CR 702.26d: a phased-out source has not left. One that left before the row
-        -- was armed ends it at the first settle, so the effect does nothing:
-        -- Squidnapper's 2019-11-12 ruling on this duration (Oubliette's 2020-08-07,
-        -- Out of Time's 2021-06-18 and The Moment's 2023-10-13 agree).
-        -- CR 601.2i / 400.7: ended by a cast of the very object the slot bound, so a
-        -- card that left that zone first and was cast as a new object never ends it.
-        -- Not by its source leaving, SpellCast's reason. An unbaked slot named
+        -- CR 601.2i / 400.7: ended by a cast of the very object the slot bound,
+        -- so a card that left that zone first and was cast as a new object
+        -- never ends it, nor does its source leaving. An unbaked slot named
         -- nothing, so nothing ends it.
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ (DurationEvent.CardCast card)) -> case moment of
           Cast former _ -> former == card
           _ -> False
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ (DurationEvent.BoundCardCast _)) -> False
+        -- CR 702.26d: a phased-out source has not left. One that left before
+        -- the row was armed ends it at the first settle, so the effect does
+        -- nothing: Squidnapper's 2019-11-12 ruling.
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceLeftBattlefield) ->
           moment == Settle && Set.notMember source (GameState.battlefield gs) && Map.notMember source (GameState.phasedOut gs)
 
@@ -740,22 +692,16 @@ sweep :: Moment -> GameState.GameState -> GameState.GameState
 sweep moment gs = keepWhere (\source -> not . endsAt gs moment source) gs
 
 -- CR 514.2: "until end of turn" and "this turn" effects end during the cleanup
--- step.
---
--- A turn whose ENDING PHASE was skipped never reaches the cleanup step's
--- turn-based actions, and Engine.cleanupSecondAction runs this there anyway: CR
--- 611.2a ends the duration when the turn ends, whether or not the step that
--- normally sweeps it happened.
+-- step. Engine.cleanupSecondAction runs this for a turn whose ENDING PHASE was
+-- skipped too, since the turn still ends (CR 611.2a).
 --
 -- CR 116.2d's ignores are among the rows swept: every printed one says until
--- end of turn, so Leonin Arbiter stops the next turn's searches again, with
--- nothing to reinstate.
+-- end of turn.
 --
 -- A delayed trigger whose duration ends here LAPSES instead of going
 -- (TurnWindow.Lapsed): CR 514.2 ends it in the same action as the control
--- effects it may watch, so it still sees that action's events
--- (Stolen Uniform's ruling: it triggers "whether it's because the 'until end
--- of turn' duration ended"). Proved by
+-- effects it may watch, so it still sees that action's events (Stolen Uniform's
+-- ruling). Proved by
 -- data/scenarios/stolen-uniform-unattaches-the-equipment-when-control-returns-at-cleanup.json.
 dropAtCleanup :: GameState.GameState -> GameState.GameState
 dropAtCleanup gs =
@@ -781,22 +727,19 @@ dropAtCleanup gs =
         }
 
 -- CR 611.2b: drop every While whose condition has stopped holding. The effect
--- is DELETED, not masked: the duration is one continuous period, so an effect
--- that has ended stays ended even if the condition becomes true again, during
--- its own resolution too: CR 611.2b lets a duration begin again only where it
--- ended before the effect first applied (settleUnbegun). Reports whether it
--- changed anything, so Engine.settleForPriority knows to run again.
+-- is DELETED, not masked: one that has ended stays ended even if the condition
+-- becomes true again. Reports whether it changed anything, so
+-- Engine.settleForPriority knows to run again.
 --
 -- Run at every settle and after every action of a resolution
--- (Parun.Engine.Resolve.Common.observeAction), so a later instruction reads
--- the board the ended effect leaves.
+-- (Parun.Engine.Resolve.Common.observeAction), so a later instruction reads the
+-- board the ended effect leaves:
 -- data/scenarios/aerial-assault-counts-a-flyer-willbreaker-s-death-hands-back.json
 -- proves it. `resolution` is that instruction's resolving object, Nothing at a
 -- settle: settleUnbegun begins its rows first.
 --
 -- `changed` is a scan over sourcedExpiries rather than a compare of rebuilt
--- carriers, and the board is Nothing when nothing changed, so a no-op sweep
--- -- the usual one, since this runs at every settle -- rewrites nothing.
+-- carriers, so the usual no-op sweep rewrites nothing.
 sweepConditional :: Maybe ObjectId.ObjectId -> Game.Type.Game Bool
 sweepConditional resolution = do
   swept <- State.gets (sweptConditional resolution)
@@ -811,21 +754,20 @@ sweptConditional resolution before =
       changed = moved || Foldable.any (uncurry (endsAt gs Settle)) (sourcedExpiries gs) || Foldable.any (orphanedHostCopy gs) (StoredEffects.copyEffects (GameState.stored gs))
    in Monad.guard changed *> Just (dropOrphanedHostCopies (sweep Settle gs))
 
--- CR 611.2b's third sentence: a "for as long as" duration that has yet to
--- begin (While.unbegun) begins where its condition holds, and otherwise waits
--- off the board (Snapshots.unbegunRows), applying to nothing, until a later
--- instruction of its own `resolution` makes the condition hold. A row whose
--- resolution has left every stack waits no longer: the effect does nothing.
--- Each condition is read on the board without the rows yet to begin, so none
--- begins itself. True where a row moved.
+-- CR 611.2b's third sentence: a "for as long as" duration that has yet to begin
+-- (While.unbegun) begins where its condition holds, and otherwise waits off the
+-- board (Snapshots.unbegunRows), applying to nothing, until a later instruction
+-- of its own `resolution` makes the condition hold. A row whose resolution has
+-- left every stack is dropped, which is hygiene: none can begin it. Each
+-- condition is read on the board without the rows yet to begin, so none begins
+-- itself. True where a row moved.
 --
 -- data/scenarios/synthetic-captive-rite-gains-control-once-a-later-instruction-restores-its-condition.json
 -- proves the wait and the beginning, and
 -- data/scenarios/eriette-the-beguiler-takes-nothing-when-her-aura-leaves-before-the-trigger-resolves.json
--- the lapse. Dropping a lapsed row is hygiene: none can begin it.
+-- the lapse.
 --
--- Scanned before rebuilding, sweepConditional's reason: with no row yet to
--- begin on the board or off it, nothing past the scan is read.
+-- Scanned before rebuilding, sweepConditional's reason.
 settleUnbegun :: Maybe ObjectId.ObjectId -> GameState.GameState -> (Bool, GameState.GameState)
 settleUnbegun resolution gs =
   let parked = Snapshots.unbegunRows (GameState.snapshots gs)
@@ -903,15 +845,11 @@ orphanedHostCopy gs row = case ActiveCopy.covers row of
 dropOrphanedHostCopies :: GameState.GameState -> GameState.GameState
 dropOrphanedHostCopies gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.copyEffects = filter (not . orphanedHostCopy gs) (StoredEffects.copyEffects (GameState.stored gs))}}
 
--- CR 701.35a's duration, ended: a detain lasts "until the next turn of the
--- controller of that spell or ability", which is dropAtTurnOf's own moment, so
--- that seat is dropped from every permanent detained until it. CLEARED rather
--- than dropped: the carrier is a field on an object that stays.
---
--- Rule 701.35a fixes the duration, so Object.detainedUntil holds no
--- Parun.Types.Expiry, remembers only whose turn ends it, and this sweep is the
--- only one that can reach it. A permanent detained by two players loses one
--- seat here and stays detained by the other.
+-- CR 701.35a: a detain ends as the next turn of its controller begins, so that
+-- seat is dropped from every permanent detained until it. A permanent detained
+-- by two players stays detained by the other. The rule fixes the duration, so
+-- Object.detainedUntil holds no Parun.Types.Expiry and no other sweep reaches
+-- it.
 --
 -- Scanned before rebuilding: almost every board has nothing detained, and this
 -- runs at every seat of every handoff.
@@ -944,18 +882,13 @@ clearedSaddles objects =
     then Map.map (\o -> o {Object.designations = Set.delete Designation.Saddled (Object.designations o)}) objects
     else objects
 
--- CR 611.2a: a duration a spell or ability states lasts as long as it says, so
--- an until-your-next-turn duration ends as that player's turn begins.
+-- CR 611.2a: an until-your-next-turn duration ends as that player's turn
+-- begins.
 --
 -- Takes the player EXPLICITLY rather than reading TurnRegisters.activePlayer,
--- because CR 800.4m needs this to fire for a seat whose turn does not begin: a
--- departed player's durations last until their turn WOULD have begun. Engine's
--- turn handoff walks the seating order and calls this at every departed seat it
+-- because a departed player's durations last until their turn WOULD have begun
+-- (CR 800.4m): Engine's turn handoff calls this at every departed seat it
 -- passes, or under CR 805.4 as that seat's team begins a turn.
---
--- Dropping at the handoff is observably identical to dropping "as the turn
--- begins": CR 500.12, CR 502.4 and CR 704.3 leave nothing that could observe
--- the difference. The first observation point is the upkeep step (CR 503.1).
 dropAtTurnOf :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 dropAtTurnOf pid gs =
   let swept = sweep (TurnOf pid) gs
@@ -963,17 +896,17 @@ dropAtTurnOf pid gs =
 
 -- CR 611.2a: "during its controller's next turn" pinned to a seat as a declare
 -- attackers step ends on a turn that is its window (`windowReached`). From here
--- the row is an ordinary DuringTurnOf, so it lasts the rest of this turn (an
--- extra combat included) and ends with it. A control change before
--- then moves the window, one after does not (Gideon, Battle-Forged's 2015-06-22
--- ruling). A turn with no combat reaches no declare attackers step, so
--- endsAt asks `windowReached` itself as the turn ends.
+-- the row is an ordinary DuringTurnOf, lasting the rest of this turn. A control
+-- change before then moves the window, one after does not (Gideon,
+-- Battle-Forged's 2015-06-22 ruling). A turn with no combat reaches no declare
+-- attackers step, so endsAt asks `windowReached` itself as the turn ends.
 --
+-- The scenarios
 -- data/scenarios/combat/cr-611-2a-wall-of-dust-follows-the-attacker-to-its-new-controller.json,
 -- cr-611-2a-gideon-s-requirement-follows-a-creature-handed-over-before-combat.json,
 -- cr-611-2a-a-skipped-combat-still-spends-wall-of-dust-s-window.json,
--- cr-611-2a-a-creature-taken-during-its-new-controller-s-turn-spends-that-turn-s-window.json
--- and cr-611-2a-a-window-spent-at-declare-attackers-stays-spent-after-a-later-control-change.json
+-- cr-611-2a-a-creature-taken-during-its-new-controller-s-turn-spends-that-turn-s-window.json and
+-- cr-611-2a-a-window-spent-at-declare-attackers-stays-spent-after-a-later-control-change.json
 -- prove it.
 pinAfterDeclareAttackers :: GameState.GameState -> GameState.GameState
 pinAfterDeclareAttackers gs =
@@ -985,18 +918,16 @@ pinAfterDeclareAttackers gs =
         _ -> expiry
    in mapExpiries pin gs
 
--- CR 611.2a / 500.8: a combat phase has been reached -- it begins, or CR
--- 500.11 skips it whole. A "during that combat phase" row naming it
+-- CR 611.2a / 500.8: a combat phase has been reached: it begins, or CR 500.11
+-- skips it whole. A "during that combat phase" row naming it
 -- (Turn.addedCombatPhase's count, read against the schedule behind this phase)
--- becomes an ordinary "until end of combat" one (CR 500.5a) where the phase
--- begins and ends where it is skipped: that phase never happens, and the
--- restriction is that phase's alone (Bumi, Unleashed's 2025-10-02 ruling). A
--- row naming more phases than are left is one whose phase is gone, and ends
--- with it.
+-- becomes an "until end of combat" one (CR 500.5a) where the phase begins and
+-- ends where it is skipped (Bumi, Unleashed's 2025-10-02 ruling). A row naming
+-- more phases than are left is one whose phase is gone, and ends with it.
 --
--- Pinned as the phase BEGINS, not read live through it, because CR 500.8 lets
--- an effect add another combat phase behind this one while it runs, which moves
--- the count.
+-- Pinned as the phase BEGINS, not read live through it, because an effect may
+-- add another combat phase behind this one while it runs (CR 500.8), which
+-- moves the count.
 --
 -- data/scenarios/combat/cr-500-8-only-land-creatures-attack-in-bumi-unleashed-s-added-combat-phase.json
 -- proves the pin, and
@@ -1005,12 +936,10 @@ pinAfterDeclareAttackers gs =
 --
 -- A "during its controller's next combat phase" row is pinned the same way
 -- where the phase begins on a turn of its object's controller now (CR 702.26d
--- keeps a phased-out object waiting, windowReached's guard), and waits where
--- the phase is skipped: CR 500.11 passes it "as though it didn't exist", as
--- Secret of Bloodbending's 2025-10-02 ruling reads "their next combat phase".
--- data/scenarios' sizzling-soloist-s-second-resolution-makes-its-target-attack-in-the-next-combat
--- and sizzling-soloist-s-requirement-follows-its-target-to-a-new-controller
--- prove the pin, and
+-- keeps a phased-out object waiting), and waits where the phase is skipped
+-- (Secret of Bloodbending's 2025-10-02 ruling). data/scenarios'
+-- sizzling-soloist-s-second-resolution-makes-its-target-attack-in-the-next-combat
+-- proves the pin, and
 -- sizzling-soloist-s-requirement-waits-past-a-combat-phase-false-peace-skips
 -- the wait.
 reachCombatPhase :: Bool -> GameState.GameState -> GameState.GameState
@@ -1053,17 +982,16 @@ windowReached gs afterObjectTurn =
         && Set.member oid (GameState.battlefield gs)
         && maybe False (Turn.isActive gs) (View.controllerOf oid gs)
 
--- CR 611.2: every stored row that carries an expiry, walked once. The ONE
--- place that asks a row for its expiry: every sweep, the rewrite and the offer
--- in this module go through it, and it reaches every stored row through
+-- CR 611.2: every stored row that carries an expiry, walked once. The ONE place
+-- that asks a row for its expiry: it goes through
 -- Parun.Engine.Stored.traverseRows, so a new kind of row is a build error in
 -- `rowExpiry` until it says what its expiry is. `edit` is handed each row's
 -- source and expiry and answers the expiry the row keeps, or Nothing to end it.
 --
--- A row ended is DROPPED from its list, an object's play permissions (CR
--- 601.3, Object.playPermissions) included. Unspent mana is walked for the
--- delayed ability it carries (CR 603.7b, ManaUnit.spendTrigger), and only that
--- goes: the mana stays (CR 106.4). Proved by the scenario
+-- A row ended is DROPPED from its list, an object's play permissions (CR 601.3,
+-- Object.playPermissions) included. Unspent mana loses only the delayed ability
+-- it carries (CR 603.7b, ManaUnit.spendTrigger); the mana stays (CR 106.4).
+-- Proved by the scenario
 -- the-unluckiest-planeswalker-s-mana-kept-past-the-turn-makes-no-gremlin.
 traverseExpiries :: (Applicative f) => (ObjectId.ObjectId -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> GameState.GameState -> f GameState.GameState
 traverseExpiries edit gs =
@@ -1129,23 +1057,16 @@ mapExpiries f = editExpiries (const (Just . f))
 keepWhere :: (ObjectId.ObjectId -> Expiry.Expiry -> Bool) -> GameState.GameState -> GameState.GameState
 keepWhere survives = editExpiries (\source expiry -> if survives source expiry then Just expiry else Nothing)
 
--- CR 500.5's first clause: effects lasting until the end of a step or phase
--- expire as it ends. The window that is ending is passed in, because only the
--- caller knows which one it is -- Engine.endStep for a step that ended
--- by itself, and at the end of the last step of a stepped phase there are TWO,
--- the step and the phase, so it calls this twice. Parun.Engine.Resolve's CR 725.1
--- and CR 725.2 arms are the other callers, for a PHASE ended part-way through,
--- where no last step runs to ask.
+-- CR 500.5: effects lasting until the end of a step or phase expire as it ends.
+-- At the end of the last step of a stepped phase the caller calls this twice,
+-- for the step and the phase.
 --
--- EQUALITY on the selector, not containment: CR 500.5a (repeated by CR 511.2)
--- is precisely the claim that an "until end of combat" effect does NOT expire
--- when the end of combat step ends as a step, and containment would end it at
--- the first combat step it saw. Parun.Engine.Turn.inWindow is the containment
--- test, and it answers a different question for a different reader.
+-- EQUALITY on the selector, not containment (Parun.Engine.Turn.inWindow): an
+-- "until end of combat" effect does NOT expire when the end of combat step ends
+-- as a step (CR 500.5a, 511.2).
 --
--- A player's control lasting the combat phase ends here too, on every road out
--- of that phase for being here: GameState.control holds no Expiry, so the sweep
--- cannot see it. Scenario
+-- A player's control lasting the combat phase ends here too: GameState.control
+-- holds no Expiry, so the sweep cannot see it. Scenario
 -- secret-of-bloodbending-controls-an-opponent-for-their-next-combat-phase-only
 -- proves the phase's own end, and
 -- secret-of-bloodbending-s-control-ends-with-a-combat-phase-an-effect-ends CR
@@ -1165,16 +1086,12 @@ endCombatControl gs =
    in gs {GameState.control = Map.mapMaybe (NonEmpty.nonEmpty . NonEmpty.filter outlives) (GameState.control gs)}
 
 -- CR 116.2c: every offer a payment could end right now, paired with the object
--- that stored it. The one reader of Expiry.WhenPaid outside the sweeps, and the
--- reason that arm is not Expiry.Never -- a duration nothing ends by time still
--- has to be FINDABLE by the player who may end it.
+-- that stored it.
 --
--- Every carrier, through sourcedExpiries: Parun.Types.Duration is one
--- vocabulary and any opcode taking a duration could print this one, so a carrier
--- left out would hold an effect that is offered to nobody and ends never. The
--- pair is the source and the offer -- the price, the seat and the resolution,
--- which is all CR 116.2c needs. WHICH of the resolution's effects is not asked,
--- since one printed sentence stores several and the rule ends the sentence.
+-- Every carrier, through sourcedExpiries: one left out would hold an effect
+-- that is offered to nobody and never ends. WHICH of the resolution's effects
+-- is not asked, since one printed sentence stores several and the rule ends the
+-- sentence.
 paidExpiries :: GameState.GameState -> [(ObjectId.ObjectId, PaidExpiry.PaidExpiry)]
 paidExpiries gs = do
   (source, Expiry.WhenPaid paid) <- sourcedExpiries gs

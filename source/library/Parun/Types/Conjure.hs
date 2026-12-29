@@ -12,19 +12,12 @@ import qualified Parun.Types.SlotName as SlotName
 -- | Alchemy\'s conjure keyword action: create a card that was in nobody\'s deck
 -- and put it into a zone.
 --
--- Digital-only, so there is no rule to cite: @data\/comprehensive-rules.txt@
--- contains no "conjure", and the authority is Arena\'s own text -- "conjure a
--- card named Ornithopter into your hand". What the CR does settle is what the
--- result is NOT: it is no token (CR 111.1's are created by an effect and are
--- not cards), so the conjured object is an ordinary card, castable and
--- shufflable, and 'Parun.Types.Source.OfCard' is what backs it.
+-- Digital-only, so there is no rule to cite; the authority is Arena\'s own
+-- text. The result is no token (CR 111.1), so the conjured object is an
+-- ordinary card, backed by 'Parun.Types.Source.OfCard'.
 --
--- A card the sentence NAMES is carried INLINE, 'Parun.Types.Meld.Meld''s reason
--- spelled out there: no @Parun.Engine@ module imports @Parun.Registry@ and
--- 'Parun.Types.GameState.GameState' holds no name-keyed map, so an opcode naming
--- its card by name would have nothing to resolve the name against. The printed
--- sentence names the card ("a card named Ornithopter"); parun\'s card file
--- writes that card out. A DUPLICATE names no card at all --
+-- A card the sentence NAMES is carried INLINE, since no @Parun.Engine@ module
+-- imports @Parun.Registry@. A DUPLICATE names no card at all --
 -- 'Parun.Types.ConjureCards.Duplicate' names an object already in the game and
 -- the resolver reads the card off it -- so that road needs no registry either.
 -- A REFERENCE pick (Fear of Change\'s "a random creature card with mana value

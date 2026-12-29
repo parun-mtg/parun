@@ -14,14 +14,9 @@ import qualified Parun.Types.OrElse as OrElse
 import qualified Parun.Types.PlayerRef as PlayerRef.Type
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | The chooser is ELIDED when it is the unmarked "you" (CR 405.4), the way
--- Parun.Codec.Optionality elides its asker, so a card whose either-or is
--- announced by the resolving controller writes only its siblings' ordinals. The
--- villainous flag elides the same way: CR 608.2d's ordinary either-or is the
--- unmarked case, and only a card printing CR 701.55a's keyword action says so.
--- A choice of one branch is likewise unmarked, so only a random group or one
--- happening more than once writes its selection or count, and only one made per
--- member writes its loop.
+-- | Every key but the siblings' ordinals is elided at its unmarked value: the
+-- chooser at "you" (CR 405.4), the villainous flag at CR 608.2d's ordinary
+-- either-or, and the selection, count and loop at one choice of one branch.
 codec :: Codec.Codec OrElse.OrElse
 codec =
   Fields.object $

@@ -12,23 +12,16 @@ import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.Zone as Zone
 
--- | CR 601.3's PROHIBITION half -- a rule or effect that stops a player casting a
--- spell -- printed on a card about itself (Rally the Troops).
---
--- The exact mirror of Parun.Types.CastingPermission, and deliberately not a member
--- of it: a permission ALLOWS a cast the rules would refuse (Panglacial Wurm from
--- a library, flashback from a graveyard), and a restriction WITHHOLDS one the
--- rules would otherwise allow. Collapsing CR 601.3's two independent halves into
--- one list would leave Parun.Engine.Cast unable to say which half an arm belongs
--- to.
+-- | CR 601.3's PROHIBITION half -- a rule or effect that stops a player casting
+-- a spell -- printed on a card about itself (Rally the Troops).
+-- Parun.Types.CastingPermission is the other half.
 --
 -- A LIST of these on a card, ALL of which must hold: the printed templates join
--- their clauses with "and only if", and the rule's "no ... prohibits" is a
--- conjunction over every prohibition in force.
+-- their clauses with "and only if".
 --
--- Open-half card data, classified rather than identified: Parun.Engine.Cast is the
--- only module that may case on it, and Parun.Engine.Cost on its payment rules. Casing here is casing on a RESTRICTION's
--- classification, not on an effect's identity.
+-- Casing on it is casing on a RESTRICTION's classification, not on an effect's
+-- identity: Parun.Engine.Cast alone may, and Parun.Engine.Cost on its payment
+-- rules.
 data CastingRestriction
   = -- | CR 500.1: castable only while the game is in the window the rider
     -- names, on a turn its scope admits: Rally the Troops' "only during the

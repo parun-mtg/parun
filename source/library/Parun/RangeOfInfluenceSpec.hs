@@ -306,16 +306,16 @@ spec s registry =
           Spec.assertEqWith s "CR 801.5a at range 1 the Clone enters as a copy of bob's Piker" (cloned (S.withRange 1 board)) [Just (2, 1)]
           Spec.assertEqWith s "at an unlimited range it copies carol's Giant" (cloned board) [Just (3, 3)]
 
-        -- CR 801.16: Parun.GameSpec's CR 104.4b loop -- alice's Sporemound mints a
-        -- Saproling, a Life and Limb makes it a Forest land, and another player's
-        -- Aether Flash buries it -- at SIX seats, so that two players can sit outside
-        -- every loop player's range and play on together. With bob's Aether Flash the
-        -- draw takes alice and bob and their neighbours frank and carol. Dave and erin
-        -- are still in a game that has no result: the gap restarts for them rather
-        -- than drawing them at the next check.
+        -- CR 801.16: Parun.GameSpec's CR 104.4b loop (Sporemound, Life and
+        -- Limb, another player's Aether Flash) at SIX seats, so that two
+        -- players sit outside every loop player's range. The draw takes alice
+        -- and bob and their neighbours frank and carol; dave and erin play on,
+        -- and the gap restarts for them rather than drawing them at the next
+        -- check.
         --
-        -- Aether Flash is never alice's: two triggers of hers on one Saproling would
-        -- be hers to order (CR 603.3b), a choice, and then no loop is mandatory.
+        -- Aether Flash is never alice's: two triggers of hers on one Saproling
+        -- would be hers to order (CR 603.3b), a choice, and then no loop is
+        -- mandatory.
         Spec.it s "CR 801.16 a mandatory loop draws its players and those within their range" $ do
           flash <- S.printingOf s registry "Aether Flash"
           limb <- S.printingOf s registry "Life and Limb"

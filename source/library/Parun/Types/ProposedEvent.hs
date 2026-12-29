@@ -29,50 +29,33 @@ import qualified Parun.Types.TokenLot as TokenLot
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- | CR 614.6: an event as it WOULD happen -- the thing a replacement effect
--- rewrites. Deliberately distinct from Parun.Types.GameEvent: a GameEvent is
--- HISTORY (it carries a CR 608.2h last-known-information snapshot and exists only
--- after the fact), while a ProposedEvent exists only while it is being replaced,
--- and the one that survives the CR 616.1 loop is the one that actually happens.
+-- | CR 614.6: an event as it WOULD happen, which a replacement effect rewrites.
+-- Parun.Types.GameEvent is HISTORY, existing only after the fact; a
+-- ProposedEvent exists only while it is being replaced, and the one that
+-- survives the CR 616.1 loop is the one that happens.
 --
 -- WouldEnter is raised only for BATTLEFIELD entries (CR 614.1c-d apply nowhere
--- else) and is NESTED inside whatever caused the entry -- CR 616.1g's
--- containment, expressed as call nesting rather than as a field.
+-- else) and is NESTED inside whatever caused the entry, CR 616.1g's containment
+-- expressed as call nesting.
 --
--- It carries an ObjectId and NOTHING ELSE, including no would-be controller for
--- CR 616.1b to rewrite, because the engine materializes the entering permanent
--- before the loop runs (CR 614.12). Every property of the entry a replacement can
--- modify therefore lives on the OBJECT -- the copy snapshot, the entry choice,
--- the counters, and CR 110.2's default controller -- and each rewrite writes
--- there, which is also what makes CR 616.2 fall out: the loop's next iteration
--- re-collects against a board that already shows the change.
+-- It carries an ObjectId and NOTHING ELSE, because the engine materializes the
+-- entering permanent before the loop runs (CR 614.12). Every property a
+-- replacement can modify lives on the OBJECT, CR 110.2's default controller
+-- among them, and each rewrite writes there, so the loop's next iteration
+-- re-collects against a board that already shows the change (CR 616.2).
 --
--- WouldBeginPhase is the one arm that is not about an OBJECT: CR 614.1b's skips
--- replace a step, a phase or a turn, none of which any object owns. Its
--- PlayerId is the active player (for a turn, the player who would begin it),
--- and so CR 616.1's "affected player" for the choice among applicable skips.
+-- WouldBeginPhase's PlayerId is the active player (for a turn, the player who
+-- would begin it), and so CR 616.1's "affected player".
 --
--- WouldTurnFaceUp carries the object for WouldEnter's reason: CR 708.11 has the
--- ability applied WHILE the permanent is turning over, and
--- Parun.Engine.Event.Core.performTurnFaceUp has already written the face-up status
--- by the time it raises this -- so every property a CR 614.1e replacement can
--- modify is read off, and written to, the object.
+-- WouldTurnFaceUp likewise carries the object (CR 708.11):
+-- Parun.Engine.Event.Core.performTurnFaceUp has already written the face-up
+-- status by the time it raises this.
 --
--- It carries the PROCEDURE and the COST it paid beside it, which no other arm
--- needs, because CR 702.37b's rewrite is conditional on WHICH COST WAS PAID -- "put a +1/+1 counter
--- on it if its megamorph cost was paid to turn it face up" -- and CR 701.40c gives
--- a manifested megamorph card a second, cheaper way over that pays no megamorph
--- cost at all, and CR 702.37e's own procedure may pay a plain morph cost printed
--- beside the megamorph one. Nothing on the object records which road it came
--- by or what it paid, so the event has to.
---
--- MAYBE the procedure, because CR 708.7's four procedures are CR 116.2b special
--- actions and an Effect.TurnFaceUp is neither: it takes no procedure, shows
--- nothing and pays nothing. Nothing is what a reader gating on a paid cost -- CR
--- 702.37b's megamorph counter, the only such reader -- correctly declines.
---
--- Not every replaceable event class the rules define: each of the rest
--- is one more arm plus the funnel that raises it.
+-- It carries the PROCEDURE and the COST paid beside it because CR 702.37b's
+-- rewrite asks which cost was paid, where CR 701.40c turns a manifested
+-- megamorph card over without its megamorph cost, and nothing on the object
+-- records either. The procedure is Nothing for an Effect.TurnFaceUp, which pays
+-- nothing.
 data ProposedEvent
   = -- | CR 400.7. The DiscardCause is CR 701.9a's, Nothing for a move that is
     -- not a discard; it gates which redirects are offered, DestructionCause's
@@ -83,31 +66,24 @@ data ProposedEvent
     WouldChangeZone ZoneChange.ZoneChange (Maybe DiscardCause.DiscardCause) LibraryPosition.LibraryPosition Bool
   | WouldEnter ObjectId.ObjectId
   | WouldDealDamage DamageEvent.DamageEvent
-  | -- | CR 701.8 / 701.19c: a permanent would be destroyed. The Regenerability is
-    -- the destruction's own, not the permanent's: it says whether a CR 701.19a
-    -- regeneration shield may be applied to THIS destruction, which is where
-    -- Terror's "It can't be regenerated" lives. CR 701.19c's lasting prohibition
-    -- (Hurr Jackal) reaches the same field, Event.resolveDestruction folding a
-    -- standing Parun.Types.ActiveObjectProhibition in before the event is proposed.
+  | -- | CR 701.8 / 701.19c: a permanent would be destroyed. The Regenerability
+    -- is the destruction's own, not the permanent's: whether a CR 701.19a
+    -- regeneration shield may be applied to THIS destruction. CR 701.19c's
+    -- lasting prohibition (Hurr Jackal) reaches the same field, folded in by
+    -- Event.resolveDestruction before the event is proposed.
     --
-    -- The DestructionCause beside it is the same shape of fact one rule further
-    -- on: CR 122.1c's replacement reaches a destruction only when an EFFECT is
-    -- what would destroy the permanent, where regeneration reaches CR 704.5g's
-    -- lethal-damage destruction too. Both fields gate which candidates are
-    -- offered the event and neither is a characteristic of the object.
+    -- The DestructionCause is there because CR 122.1c's replacement reaches
+    -- only a destruction by an EFFECT, where regeneration reaches CR 704.5g's
+    -- too.
     WouldBeDestroyed ObjectId.ObjectId Regenerability.Regenerability DestructionCause.DestructionCause
   | -- | CR 122.6: counters would be put on a PERMANENT. The CounterCause is who
-    -- is putting them and whether an effect is doing it -- what CR 614.16 and
-    -- Vorinclex, Monstrous Raider narrow by, and the one ProposedEvent field that
-    -- is about the event's PROVENANCE rather than its content. It rides the event
-    -- rather than being consumed before the loop because the two clauses disagree
-    -- about which causes they reach, so only a row can decide.
+    -- is putting them and whether an effect is doing it, which CR 614.16 and
+    -- Vorinclex, Monstrous Raider narrow by.
     --
-    -- Every kind the one instruction puts there is this one event (CR 608.2f), so
-    -- a row gets one opportunity over all of them (CR 614.5).
-    --
-    -- Each player's share under its own cause: teammates' infect damage puts
-    -- counters together (CR 510.2), and a row judges the one event (CR 614.5).
+    -- Every kind the one instruction puts there is this one event (CR 608.2f),
+    -- so a row gets one opportunity over all of them (CR 614.5). Each player's
+    -- share is under its own cause, teammates' infect damage putting counters
+    -- together (CR 510.2).
     WouldPutCounters ObjectId.ObjectId (Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
   | -- | CR 122.1 / 122.6: counters would be put on a PLAYER.
     --
@@ -122,18 +98,14 @@ data ProposedEvent
     -- sequence of lots rather than one card and a count so that a CR 614.1a
     -- append (Parun.Types.TokenR.plus) stays inside the ONE event a later row scales.
     WouldCreateTokens PlayerId.PlayerId PlayerId.PlayerId (Seq.Seq TokenLot.TokenLot)
-  | -- | CR 500.11 / 614.10: a step, phase or turn would begin, on this
-    -- player's turn.
-    --
-    -- Raised by Engine.runStep and Engine.takeNextTurn before anything about
-    -- it is observable, so a skip that takes it leaves no trace -- CR 614.10
-    -- stops a step, phase or turn being skipped once it has started, read as
-    -- the moment this event exists.
+  | -- | CR 500.11 / 614.10: a step, phase or turn would begin, on this player's
+    -- turn. Raised before anything about it is observable, CR 614.10 stopping
+    -- one being skipped once it has started.
     --
     -- A SkipWindow, not a Phase, because CR 500.11 lets a skip name a whole
-    -- PHASE and CR 500.1's beginning, combat and ending phases are more than one
-    -- schedule entry each. Engine.runStep therefore raises this TWICE at the
-    -- first step of such a phase -- once for the phase, once for the step.
+    -- PHASE and some phases are more than one schedule entry. Engine.runStep
+    -- therefore raises this TWICE at the first step of such a phase, once for
+    -- the phase and once for the step.
     WouldBeginPhase SkipWindow.SkipWindow PlayerId.PlayerId
   | -- | CR 614.1e / 708.11: a face-down permanent is being turned face up.
     -- Raised by Parun.Engine.Event.Core.performTurnFaceUp, the only place in the
@@ -155,33 +127,17 @@ data ProposedEvent
     -- replaces setting it in motion itself.
     WouldSetInMotion ObjectId.ObjectId
   | -- | CR 701.26b / 122.1d: a permanent would become untapped. Raised by
-    -- Parun.Engine.Event.Propose.proposeUntap, the one funnel CR 502.3's turn-based
-    -- action, Effect.Untap and CR 107.6's untap symbol in a cost all go through.
-    --
-    -- The ObjectId and nothing else: rule 701.26b's action has no other content
-    -- -- no source, no amount, no destination -- and the one property a
-    -- replacement can change about it is whether it happens at all.
-    --
-    -- Rule 701.26b's second sentence ("only tapped permanents can be untapped")
-    -- is the funnel's guard rather than a field here, so this event is never
-    -- proposed for an already-untapped permanent and a stun counter is never
+    -- Parun.Engine.Event.Propose.proposeUntap, whose guard keeps it from being
+    -- proposed for an already-untapped permanent, so a stun counter is never
     -- spent on one.
     WouldUntap ObjectId.ObjectId
-  | -- | CR 119.3 / 120.4c: a player would lose life. Two funnels raise it, one
-    -- per cause: Parun.Engine.Damage.applyDamage at CR 120.4c's result-processing
-    -- step, and Parun.Engine.Resolve's Effect.LoseLife arm.
-    --
-    -- The LifeLossCause is the same shape of fact WouldPutCounters' CounterCause
-    -- is, and for its reason: nothing about the loss itself says where it came
-    -- from, and Worship's ruling makes a card split on it ("loss of life bypasses
-    -- Worship"). It gates which candidates are offered the event and is not a
-    -- property of the player.
+  | -- | CR 119.3 / 120.4c: a player would lose life, by damage's results or by
+    -- an effect. The LifeLossCause is which, because Worship's ruling splits on
+    -- it ("loss of life bypasses Worship").
     --
     -- The Natural is the life that WOULD be lost, never the resulting total: a
-    -- rewrite that states a total (Parun.Types.LifeLossRewrite's LeaveAtLeast)
-    -- reads the player's current life off the board and answers in this
-    -- field's currency, so CR 616.2's next iteration sees a smaller loss rather
-    -- than a differently-shaped event.
+    -- rewrite that states a total (LifeLossRewrite's LeaveAtLeast) answers in
+    -- this field's currency, so CR 616.2's next iteration sees a smaller loss.
     WouldLoseLife LifeLossCause.LifeLossCause PlayerId.PlayerId Natural.Natural
   | -- | CR 120.3c / 120.3h / 120.4c: damage would remove this many counters of
     -- this kind from a permanent, the whole batch's removal summed. Raised by
@@ -189,65 +145,41 @@ data ProposedEvent
     -- result.
     WouldLoseCountersToDamage ObjectId.ObjectId (CounterKind.CounterKind Keyword.Keyword) Natural.Natural
   | -- | CR 119.3 / 119.10: a player would gain life. Raised by
-    -- Parun.Engine.Event.Propose.resolveLifeGain, the one funnel every gain goes through
-    -- -- Parun.Engine.Resolve's Effect.GainLife arm and its changeLifeByDelta,
-    -- CR 120.3f's lifelink gain, and the gain a DrawRewrite substitutes for a
-    -- draw.
+    -- Parun.Engine.Event.Propose.resolveLifeGain, the one funnel every gain
+    -- goes through.
     --
     -- The Cause is CR 609.1's spell or ability whose effect causes the gain,
-    -- WouldLoseLife's LifeLossCause and for its reason: Rain of Gore's clause
-    -- reads it. Nothing where no spell or ability does, as for combat damage's
-    -- lifelink gain.
-    --
-    -- The Natural is the life that WOULD be gained, never the resulting total,
-    -- WouldLoseLife's currency and for its reason.
+    -- which Rain of Gore reads; Nothing where none does, as for combat damage's
+    -- lifelink gain. The Natural is the life that WOULD be gained, never the
+    -- resulting total.
     WouldGainLife (Maybe Cause.Cause) PlayerId.PlayerId Natural.Natural
   | -- | CR 121.1 / 614.11: a player would draw a card. Raised by
-    -- Parun.Engine.Event.Core.drawCardSpentReturning, the one funnel CR 121.1's turn-based
-    -- draw, an opening hand and an Effect.Draw all go through -- and raised
-    -- BEFORE the library is looked at, which is rule 614.11's "applied even if no
-    -- cards could be drawn because there are no cards in the affected player's
-    -- library".
+    -- Parun.Engine.Event.Core.drawCardSpentReturning, the one funnel every draw
+    -- goes through, and BEFORE the library is looked at, rule 614.11 applying
+    -- even to an empty one.
     --
-    -- ONE draw and no count: CR 121.2 makes an instruction to draw several cards
-    -- that many individual card draws, and this funnel runs once per draw. The
-    -- INSTRUCTION is WouldPerform's DrawCards below, a different event class that
-    -- CR 616.1g settles first.
-    --
-    -- The PlayerId and which draw it is: rule 121.1's action has no source, no
-    -- amount and no destination a replacement could rewrite, and the card it
-    -- would move is not chosen until the draw happens.
+    -- ONE draw and no count (CR 121.2): the INSTRUCTION to draw several is
+    -- WouldPerform's DrawCards below, a different event class that CR 616.1g
+    -- settles first.
     WouldDraw PlayerId.PlayerId DrawKind.DrawKind
   | -- | CR 614.1a: this player would be instructed to carry out this
-    -- Parun.Types.PlayerInstruction this many times; each constructor of that
-    -- type names its rule and the funnel that raises it.
+    -- Parun.Types.PlayerInstruction this many times.
     --
-    -- The count is the number the instruction NAMES, never a library's size or a
-    -- hand's, so a row that resizes it answers in the same currency and CR
-    -- 616.2's next iteration sees a differently-numbered instruction rather than
-    -- a differently-shaped event.
+    -- The count is the number the instruction NAMES, never a library's size or
+    -- a hand's, so a row that resizes it answers in the same currency (CR
+    -- 616.2).
     --
-    -- The ObjectId is the permanent carrying the instruction out for its player,
-    -- where one is (a Rigger's "it assembles", CR 701.50a's conniver): CR
-    -- 801.13a's affected object, and what Parun.Types.ReplacementEffect's
-    -- PerformerR judges.
+    -- The ObjectId is the permanent carrying the instruction out for its
+    -- player, where one is (CR 701.50a's conniver): CR 801.13a's affected
+    -- object, and what ReplacementEffect's PerformerR judges.
     WouldPerform PlayerInstruction.PlayerInstruction (Maybe ObjectId.ObjectId) PlayerId.PlayerId Natural.Natural
   | -- | CR 705.1 / 706.1 / 614.1a: this player would be instructed to flip
-    -- coins or roll dice, as Parun.Types.Throw describes. Raised by
-    -- Parun.Engine.Event.Core.proposeFlips once per coin and by
-    -- Parun.Engine.Event.Propose.proposeDiceRoll once per roll instruction, the one
-    -- funnel each kind goes through.
+    -- coins or roll dice, as Parun.Types.Throw describes.
     --
-    -- ONE event for a whole roll INSTRUCTION, where a flip of several coins
-    -- raises one per coin: Pixie Guide's sentence is scoped to the instruction
-    -- ("if you would roll ONE OR MORE dice, instead roll THAT MANY dice plus
-    -- one"), where Krark's Thumb's own ruling scopes the coin replacement to
-    -- each individual flip. So an instruction rolling five dice raises this
-    -- event once.
-    --
-    -- An instruction that rolls NO dice raises nothing, having rolled none --
-    -- Pixie Guide's "if you would roll one or more dice" is not met, so there is
-    -- no event for a row to replace.
+    -- ONE event for a whole roll INSTRUCTION, Pixie Guide's sentence being
+    -- scoped to it ("if you would roll ONE OR MORE dice"), where a flip of
+    -- several coins raises one per coin, Krark's Thumb's ruling scoping it to
+    -- each individual flip. An instruction that rolls NO dice raises nothing.
     WouldThrow Throw.Throw
   | -- | CR 104.3 / 614.1a: this player would lose the game, for every reason
     -- at once. Raised by Parun.Engine.Departure.leaveTogether, the one funnel

@@ -55,17 +55,11 @@ data DamageEvent = MkDamageEvent
     -- carries the value and ignores it.
     dealtByToxic :: Natural.Natural,
     -- | CR 702.15b: WHO this damage's lifelink pays -- the source's controller,
-    -- or its owner if it has none -- and Nothing when the source had no lifelink
-    -- at all.
+    -- or its owner if it has none -- and Nothing when the source had no
+    -- lifelink. Combat or not (CR 120.3f).
     --
-    -- The rule's WHOLE answer, resolved at deal time, rather than a bare bit plus
-    -- a controller lookup when the life is handed over. Both halves are facts
-    -- about the source AS THE DAMAGE WAS DEALT: CR 702.15c makes the first last-
-    -- known information outright, and re-asking the second later would read a
-    -- board the CR 616.1 replacement loop has already moved. CR 702.15f's
-    -- redundancy clause is why there is no count here.
-    --
-    -- Read for EVERY damage event and not just combat ones (CR 120.3f).
+    -- Resolved at deal time (CR 702.15c), since asking later would read a board
+    -- the CR 616.1 replacement loop has already moved. No count, by CR 702.15f.
     dealtByLifelink :: Maybe PlayerId.PlayerId,
     -- | CR 702.76a / 702.173a: WHO controlled the source when this damage was
     -- dealt, or Nothing when nobody did. Both rules ask about a source that "at
@@ -75,16 +69,10 @@ data DamageEvent = MkDamageEvent
     -- neither. Read by Parun.Engine.Game.prowlDamageThisTurn and
     -- freerunningDamageThisTurn.
     dealtByController :: Maybe PlayerId.PlayerId,
-    -- | CR 702.76a: the source's CREATURE TYPES when this damage was dealt --
-    -- rule 702.76a's "had any of this spell's creature types" -- and CR 702.173a's
-    -- "was an Assassin", which is the same read. Captured at deal time for
-    -- dealtByController's reason; CR 613.1d's layer changes them, so a creature
-    -- that has since lost or gained a type must not be able to rewrite what it
+    -- | CR 702.76a / 702.173a: the source's CREATURE TYPES when this damage was
+    -- dealt. Captured at deal time for dealtByController's reason: a creature
+    -- that has since lost or gained a type (CR 613.1d) must not rewrite what it
     -- did.
-    --
-    -- CREATURE types alone, filtered by Subtype.isCreatureType: rule 702.76a
-    -- names no other kind, and a source's land or artifact types have no bearing
-    -- on either gate.
     dealtByCreatureTypes :: Set.Set Subtype.Subtype,
     -- | CR 702.173a: whether the source was a COMMANDER (CR 903.3) when this
     -- damage was dealt. Captured for dealtByController's reason -- the live

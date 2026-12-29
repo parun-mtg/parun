@@ -373,14 +373,8 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Destroy two target lands.")) (Oracle.render salt)
 
   -- "You" is left out of a sentence of its own and kept before "and", where
-  -- current Oracle text repeats it (Ancient Craving) and older text does not
-  -- (Ambition's Cost), and a second instruction may follow ", then" (Owl
-  -- Familiar), with "you" (Wall Crawl), or stand as a sentence of its own (Vraska's Final Mercy);
-  -- an imperative may keep "you" before a second instruction (Shinra
-  -- Reinforcements);
-  -- beside another player's instruction it stands alone (Afterlife
-  -- Insurance), keeps "you" in a sentence of its own (Test of Conviction) or
-  -- keeps "you" before "and" (Bad Deal), or follows ", then" (Burning Prophet).
+  -- older Oracle text may differ; the cases below are the variations a second
+  -- instruction or another player's brings.
   Spec.it s "render leaves out a lone you and keeps one before and" $ do
     let divination = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2]] []
     Spec.assertEq s [[Text.pack "Draw two cards.", Text.pack "You draw two cards."]] (Oracle.abilities divination)

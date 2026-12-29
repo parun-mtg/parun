@@ -51,37 +51,29 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnWindow as TurnWindow
 
--- CR 603.2: does this condition fire on this event, for the permanent that bears
--- it? `bearer` is the object whose ability this is and `you` its controller (CR
--- 603.3a, CR 109.5); both are part of the match because the scan visits EVERY
--- permanent, not only the one an event names. The sole home of casing on
--- TriggerCondition for rules purposes -- Parun.Codec also cases on every
--- constructor, but only at the JSON boundary.
+-- CR 603.2: does this condition fire on this event, for the permanent that
+-- bears it? `bearer` is the object whose ability this is and `you` its
+-- controller (CR 603.3a, 109.5); both are part of the match because the scan
+-- visits every permanent.
 --
--- The BINDINGLESS reading, which is every caller that has no environment to offer
--- and every condition but one, with no board filed before the event, so a
--- look-back pool (CR 603.10a, Event.Match.leaves) is empty, and no group, so
--- the event is its own batch.
--- Event.Match.matchesTriggerGiven is the same act with CR 603.7c's captured
--- environment and the event's group in hand.
+-- The bindingless reading, with no board filed before the event, so a look-back
+-- pool (CR 603.10a, Event.Match.leaves) is empty, and no group, so the event is
+-- its own batch. Event.Match.matchesTriggerGiven is the same act with CR
+-- 603.7c's captured environment and the event's group in hand.
 matchesTrigger :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 matchesTrigger gs = Match.matchesAt Map.empty Nothing (Trigger.battlefieldCandidates gs) gs Nothing [] gs
 
 -- CR 603.2b / 109.5: does this condition restrict the turn its event may occur
--- on to the ABILITY'S CONTROLLER's turn? True for "at the beginning of YOUR
--- <step>", "whenever you attack", and a scope naming your turn ("during your
--- turn").
+-- on to the ability's controller's turn? True for "at the beginning of your
+-- <step>", "whenever you attack", and a scope naming your turn.
 --
--- A CLASSIFICATION of a trigger condition, the third of the same kind as
--- eventBindingSlots and zonesTriggeredFrom above.
+-- For the card lint: Onset.FromNextTurnOf over @Relative You@ delivers both
+-- halves of "your next turn" on its own, so a card arming that onset over an
+-- each-turn condition would have its printed "each" silently narrowed by the
+-- window.
 --
--- Its customer is the card lint. Onset.FromNextTurnOf over @Relative You@
--- delivers both halves of "your next turn" on its own, so this no longer guards
--- the firing -- it guards the DATA: a card arming that onset over an each-turn
--- condition would have its printed "each" silently narrowed by the window.
---
--- Exhaustive with no wildcard, for eventBindingSlots' reason: a new condition must
--- force a decision rather than defaulting to False.
+-- Exhaustive with no wildcard: a new condition must force a decision rather
+-- than defaulting to False.
 controllerTurnScoped :: TriggerCondition.TriggerCondition -> Bool
 controllerTurnScoped cond = case cond of
   -- CR 309.4c names no turn at all.
@@ -277,26 +269,21 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.Reflexive -> False
 
 -- CR 603.7a: create a delayed triggered ability, appended so it never fires on
--- an event that already happened. Every entry is built here: by
--- Parun.Engine.Resolve.Effect for Effect.ArmDelayedTrigger, by Parun.Engine.Stack
--- for CR 702.109a's, CR 702.152a's and CR 702.185a's spell, and by
--- Parun.Engine.Combat for CR 702.154a's reflexive ability at rule 508.1g, and by
--- Copy.becomeCopyAs for CR 707.9g's linked one.
+-- an event that already happened. Every entry is built here.
 --
 -- The window is armOnset's answer, taken already armed so the caller reads any
 -- player the onset names against its own slots.
 --
--- CR 113.7a: `declared` is what the entry can arm by name, the declarations
--- its creator read: Projection.delayedReadBy for a resolving object, and for
--- every other creator its source's as they stand
--- (Projection.delayedSnapshotOf).
+-- CR 113.7a: `declared` is what the entry can arm by name, the declarations its
+-- creator read: Projection.delayedReadBy for a resolving object, and for every
+-- other creator its source's as they stand (Projection.delayedSnapshotOf).
 --
--- CR 607.5: `acquisition` is the one whose choices and entrants the entry
--- reads off its source: Game.readingAcquisition for a resolving ability, so
--- it matches the until-return link the same resolution recorded, and for
--- every other creator Game.acquisitionOf. CR 603.7 / 608.2c: `resolution` is
--- the resolving object creating it, whose entry links alone the entry reads
--- ("this way"), and Nothing for every other creator.
+-- CR 607.5: `acquisition` is the one whose choices and entrants the entry reads
+-- off its source: Game.readingAcquisition for a resolving ability, so it
+-- matches the until-return link the same resolution recorded, and for every
+-- other creator Game.acquisitionOf. CR 603.7 / 608.2c: `resolution` is the
+-- resolving object creating it, whose entry links alone the entry reads ("this
+-- way"), and Nothing for every other creator.
 armDelayed :: DelayedKind.DelayedKind -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> ObjectId.ObjectId -> Acquisition.Acquisition -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe TurnWindow.TurnWindow -> Maybe Expiry.Type.Expiry -> GameState.GameState -> GameState.GameState
 armDelayed kind ability declared source acquisition resolution controller captured armed expiry gs = case armed of
   -- "That turn" names no turn this resolution created, or "that player's next
@@ -329,15 +316,15 @@ armDelayed kind ability declared source acquisition resolution controller captur
             }
      in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.delayedTriggers = StoredEffects.delayedTriggers (GameState.stored gs1) |> entry}}
 
--- CR 603.7a: the printed Onset as the game first stores it. The delayed-trigger
--- twin of Expiry.arm. "Your next turn" is a boundary that has not happened yet,
--- so settleOnsets supplies its number later.
+-- CR 603.7a: the printed Onset as the game first stores it. "Your next turn" is
+-- a boundary that has not happened yet, so settleOnsets supplies its number
+-- later.
 --
 -- CR 500.7: "that turn" is the extra turn this resolution just created for the
 -- controller (Turn.thatExtraTurn). "That player's next turn" is the one seat
--- `seat` reads the ref as, and none -- an unfilled or illegal slot -- arms
--- nothing. CR 500.8: "that combat" is the combat phase this resolution just
--- added (Turn.addedCombatPhase), and none arms nothing.
+-- `seat` reads the ref as, and none arms nothing. CR 500.8: "that combat" is
+-- the combat phase this resolution just added (Turn.addedCombatPhase), and none
+-- arms nothing.
 armOnset :: (PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId) -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Onset.Onset -> Maybe TurnWindow.TurnWindow
 armOnset seat source controller gs onset = case onset of
   Onset.Immediately -> Just TurnWindow.AnyTurn
@@ -346,37 +333,27 @@ armOnset seat source controller gs onset = case onset of
   Onset.FromThatExtraTurn -> fmap TurnWindow.OnExtraTurn (Turn.thatExtraTurn source controller gs)
   Onset.FromThatCombatPhase anchor -> fmap TurnWindow.InCombatPhase (Turn.addedCombatPhase anchor gs)
 
--- CR 603.7a: a turn has BEGUN, so settle every delayed entry waiting for one and
--- drop every entry whose turn is now over. Engine.beginTurn calls this once the
--- new turn's number and active player are in place, and only for a turn that
--- actually begins -- CR 614.10a read on the turn axis, so CR 800.4k's turn a
--- departed seat never begins is walked past without settling anything.
+-- CR 603.7a: a turn has begun, so settle every delayed entry waiting for one
+-- and drop every entry whose turn is now over. Engine.beginTurn calls this once
+-- the new turn's number and active player are in place, and only for a turn
+-- that actually begins (CR 614.10a, 800.4k).
 --
--- The turn handoff is the ONLY moment either transition can be made, which is what
--- makes this a boundary sweep rather than something derived on demand. Two of
--- them, in this order:
+-- In this order:
 --
--- 1. WAITING -> THIS TURN, for an entry waiting for the player whose turn this
---    is. The number is sampled here because nothing in GameState remembers
---    which player each earlier turn belonged to, so the question cannot be
---    answered later. Sampled once and thereafter only ever cleared.
+-- 1. An entry waiting for the player whose turn this is settles onto it. The
+--    number is sampled here because nothing in GameState remembers which player
+--    each earlier turn belonged to.
+-- 2. An entry whose settled turn is behind us is dropped. Its trigger event
+--    cannot occur again, and it would otherwise outlive the game. Only numbers
+--    strictly behind go, so an entry settled onto this turn stays.
 --
--- 2. THIS TURN -> GONE, for an entry whose settled turn is behind us. Its trigger
---    event cannot occur again, so CR 603.7a has already decided the matter.
---    Dropping it is hygiene: an entry that can never fire and states no duration
---    would otherwise outlive the game.
---
--- Ordered settle-then-drop within one pass: an entry settled onto THIS turn
--- carries this turn's number, and the drop removes only numbers strictly behind.
---
--- CR 603.7b's one shot is untouched -- this ends entries by the CALENDAR, and
--- triggering still ends them in delayedPending. An entry with a stated duration is
--- dropped here too, and rightly: a duration keeps an ability armed for its event's
--- next occurrence, not for a turn its printed text never named.
+-- An entry with a stated duration is dropped here too: a duration keeps an
+-- ability armed for its event's next occurrence, not for a turn its printed
+-- text never named. Triggering ends entries in delayedPending (CR 603.7b).
 --
 -- `begun` is the ExtraTurn.createdAt of the extra turn beginning, if this is
--- one: an entry waiting for THAT turn settles here, and one waiting for an extra
--- turn no longer pending is dropped, CR 800.4k having spent it unbegun.
+-- one: an entry waiting for that turn settles here, and one waiting for an
+-- extra turn no longer pending is dropped, CR 800.4k having spent it unbegun.
 settleOnsets :: Maybe Timestamp.Timestamp -> GameState.GameState -> GameState.GameState
 settleOnsets begun gs =
   let settled entry = case DelayedTrigger.window entry of
@@ -413,14 +390,11 @@ settleOnsets begun gs =
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter live (fmap settled (StoredEffects.delayedTriggers (GameState.stored gs)))}}
 
 -- CR 500.8: phases have been added, so every "at the beginning of that combat"
--- entry's count is renumbered (Turn.recountCombatPhase) to go on naming the phase
--- it named. The delayed twin of Expiry.recountCombatPhases.
---
--- Scenarios
+-- entry's count is renumbered (Turn.recountCombatPhase) to go on naming the
+-- phase it named. The delayed twin of Expiry.recountCombatPhases. Proved by
 -- cr-500-8-world-at-war-after-moraug-s-landfall-leaves-its-untap-at-its-own-combat
--- and
--- cr-500-11-moraug-s-untap-is-lost-with-its-skipped-combat-with-world-at-war-s-behind-it
--- prove it.
+-- and, where that combat is skipped,
+-- cr-500-11-moraug-s-untap-is-lost-with-its-skipped-combat-with-world-at-war-s-behind-it.
 recountCombatPhases :: (Natural.Natural -> Natural.Natural) -> GameState.GameState -> GameState.GameState
 recountCombatPhases recount gs =
   let recounted entry = case DelayedTrigger.window entry of
@@ -432,21 +406,19 @@ recountCombatPhases recount gs =
         TurnWindow.Lapsed _ -> entry
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = fmap recounted (StoredEffects.delayedTriggers (GameState.stored gs))}}
 
--- CR 500.8 / 614.10a: a combat phase has been reached -- it begins, or CR
--- 500.11 skips it -- so retire every "at the beginning of that combat" entry
--- whose phase it can no longer be: one naming this phase when it is skipped,
--- since a skipped phase's trigger event never happens, and one naming more
--- phases than are left behind this one. Retired here rather than at the next
--- turn because a combat phase added behind this one later in the turn brings
--- delayedArmed's count back round to the gone phase's. The delayed twin of
--- Expiry.reachCombatPhase.
+-- CR 500.8 / 614.10a: a combat phase has been reached (it begins, or CR 500.11
+-- skips it), so retire every "at the beginning of that combat" entry whose
+-- phase it can no longer be: one naming this phase when it is skipped, and one
+-- naming more phases than are left behind this one. Retired here rather than at
+-- the next turn because a combat phase added behind this one later in the turn
+-- brings delayedArmed's count back round to the gone phase's. The delayed twin
+-- of Expiry.reachCombatPhase.
 --
 -- Unprinted: no card skips a beginning of combat step alone, so an entry whose
 -- phase begins fires there and needs no pin.
 --
--- Scenario
--- cr-614-10a-world-at-war-s-trigger-is-spent-with-its-skipped-combat-phase
--- proves it.
+-- Proved by
+-- cr-614-10a-world-at-war-s-trigger-is-spent-with-its-skipped-combat-phase.
 reachCombatPhase :: Bool -> GameState.GameState -> GameState.GameState
 reachCombatPhase begins gs =
   let behind = Turn.combatPhasesIn (TurnRegisters.remaining (GameState.turn gs))

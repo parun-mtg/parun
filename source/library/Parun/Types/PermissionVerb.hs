@@ -2,17 +2,13 @@
 
 module Parun.Types.PermissionVerb where
 
--- | CR 601.3 / 305.1: what a CR 601.3 permission lets a player do with a card it
--- covers. Garruk's Horde's "you may CAST creature spells" is Cast; Serra
--- Paragon's "you may PLAY a land ... or CAST a permanent spell", which is the
--- glossary's "play" (a land played or a spell cast), is Play; Mosswood
--- Dreadknight's "you may cast it ... AS AN ADVENTURE" is CastAsAdventure; The
--- Omenkeel's "you may play LANDS from among those cards" is PlayLand.
+-- | CR 601.3 / 305.1: what a CR 601.3 permission lets a player do with a card
+-- it covers.
 --
--- A field of the permission rather than a second arm beside
+-- A field of the permission rather than an arm beside
 -- Parun.Types.PlayerEffect's PlayLandsFrom, because a Play permission is ONE
 -- permission: its once-each-turn budget (Parun.Types.PermissionLimit) is spent
--- by a land play or a cast, whichever comes first, and two arms would keep two.
+-- by a land play or a cast, whichever comes first.
 data PermissionVerb
   = -- | CR 601.3: the covered card may be cast, and never played as a land.
     Cast

@@ -24,18 +24,9 @@ import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 -- conspiracy, CR 116.2k's plot and CR 116.2m's unlock cost. Grows.
 data Action
   = Pass
-  | -- | CR 305.1's special action: put this land card onto the battlefield. The
-    -- CardName is CR 712.9's chosen face -- "a player playing a modal
-    -- double-faced card ... as a land chooses one of its faces that's a land
-    -- BEFORE putting it onto the battlefield" -- so the choice rides on the
-    -- action for the reason Cast's does below, and the same argument picks a
-    -- name over an index into Card.faces.
-    --
-    -- A MAYBE, where Cast's is not. Every castable face has a name of its own
-    -- (CR 709.4a), but the face a one-faced land is played as is not a chosen
-    -- one at all, and CR 709.4's COMBINED view of a split card is not any single
-    -- face's either -- so Nothing is "no face was chosen", which
-    -- Parun.Engine.Game.resolveFace already reads as CR 712.6a's default.
+  | -- | CR 305.1's special action: put this land card onto the battlefield, as
+    -- CR 712.9's chosen face. Nothing where no face was chosen, which
+    -- Parun.Engine.Game.resolveFace reads as CR 712.6a's default.
     Play ObjectId.ObjectId (Maybe CardName.CardName)
   | -- | CR 709.3: cast this card as this half, in this facing. Both are chosen
     -- BEFORE the card is put onto the stack, so they ride on the ACTION rather
@@ -53,19 +44,14 @@ data Action
     -- VALUE (validated by membership in Projection.abilitiesOf), never an
     -- index.
     Activate ObjectId.ObjectId (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))
-  | -- | CR 605.3a's FIRST window: activate one of this permanent's mana
-    -- abilities while holding priority, with no payment in flight. Separate from
-    -- Activate above because CR 605.3b keeps a mana ability off the stack, so
-    -- the two arms do different things with the ability they name.
+  | -- | CR 605.3a's first window: activate one of this permanent's mana
+    -- abilities while holding priority, with no payment in flight and off the
+    -- stack (CR 605.3b).
     --
-    -- Carries the SOURCE alone, where Activate carries an ability value. CR
-    -- 305.6's intrinsic "{T}: Add [type]" is printed on no card and is no member
-    -- of the permanent's activated abilities, so an ability value cannot name
-    -- the very thing a basic land is tapped for. WHICH mana ability, in which
-    -- mode, and in which color is one question about the yield, and it is the
-    -- one Prompt.ChooseManaYield already asks inside a payment (CR 605.3a's
-    -- other two windows) -- so both windows reach the pool through one
-    -- mechanism rather than two.
+    -- Carries the source alone, because CR 305.6's intrinsic "{T}: Add [type]"
+    -- is no member of the permanent's activated abilities, so an ability value
+    -- cannot name it. Prompt.ChooseManaYield asks which mana ability, mode and
+    -- color, as inside a payment.
     ActivateManaAbility ObjectId.ObjectId
   | -- | CR 116.2b / 702.37e: turn a face-down permanent you control face up. A
     -- special action, off the stack.
@@ -89,29 +75,15 @@ data Action
     -- the price off the card.
     Unlock ObjectId.ObjectId CardName.CardName
   | -- | CR 116.2e: discard a card in your hand whose own text grants the
-    -- permission. It does not use the stack (CR 116.1), so it is an Action
-    -- rather than anything that goes through Parun.Engine.Stack, exactly as CR
-    -- 116.2a's land play is.
-    --
-    -- Carries only the object, where TurnFaceUp and Unlock above carry a choice
-    -- beside it: CR 116.2e leaves nothing to choose. Which card is discarded is
-    -- the card whose ability it is, and there is no cost.
-    --
-    -- CR 116.1 is also why this is only ever OFFERED: a special action is not
-    -- one the game generates, so the engine never takes it unasked.
+    -- permission. A special action, off the stack (CR 116.1).
     DiscardFromHand ObjectId.ObjectId
   | -- | CR 116.2d: pay a cost to ignore, until end of turn, the effect of the
-    -- static abilities this permanent grants the permission on. It does not use
-    -- the stack (CR 116.1), so it is an Action rather than anything that goes
-    -- through Parun.Engine.Stack, exactly as CR 116.2a's land play is.
+    -- static abilities this permanent grants the permission on. A special
+    -- action, off the stack (CR 116.1).
     --
-    -- Carries the SOURCE PERMANENT and the NAME of the ability being ignored --
-    -- CR 116.2d's "that ability" -- so a permanent granting the permission on two
-    -- unrelated abilities offers two actions and the player picks which. What it
-    -- costs is printed beside that name on the permanent. WHO ignores it
-    -- is the player taking the action, which is the priority holder; whether it
-    -- is offered to them at all is the printed sentence's question (CR 116.2d says
-    -- only "a player"), answered by Parun.Engine.Ignore.canIgnore.
+    -- Carries the source permanent and the name of the ability being ignored,
+    -- so a permanent granting the permission on two unrelated abilities offers
+    -- two actions. Parun.Engine.Ignore.canIgnore says who is offered it.
     Ignore ObjectId.ObjectId AbilityName.AbilityName
   | -- | CR 116.2k / 702.170a: pay a card's plot cost and exile it from your
     -- hand, or from the zone CR 702.170f lets plot function in, making it a
@@ -123,44 +95,24 @@ data Action
     -- action. No half is named: CR 702.170a exiles "this card".
     Plot ObjectId.ObjectId (Cost.Cost Keyword.Keyword)
   | -- | CR 116.2h / 702.143a: pay {2} and exile a card with foretell from your
-    -- hand face down, making it a foretold card. "Any time a player has priority
-    -- during their turn", and it does not use the stack (CR 702.143b) -- so it is
-    -- an Action rather than anything that goes through Parun.Engine.Stack, exactly
-    -- as CR 116.2a's land play is.
+    -- hand face down, making it a foretold card. A special action, off the
+    -- stack (CR 702.143b).
     --
-    -- Carries only the card: rule 702.143a leaves nothing to
-    -- choose. What it costs is not the keyword's payload but the rule's own {2},
-    -- which Parun.Engine.Foretell mints, and the destination is fixed at exile.
-    --
-    -- WHICH HALF is not carried, for Plot's reason: rule 702.143a exiles "a card
-    -- with foretell" rather than a half. No printing has foretell on a
-    -- multi-faced card.
+    -- Which half is not carried, for Plot's reason: no printing has foretell on
+    -- a multi-faced card.
     Foretell ObjectId.ObjectId
   | -- | CR 116.2f / 702.62a: pay a card's suspend cost and exile it from your
-    -- hand with N time counters on it, making it a suspended card. "Any time
-    -- they have priority, but only if they could begin to cast that card by
-    -- putting it onto the stack", and it does not use the stack (CR 702.62a) --
-    -- so it is an Action rather than anything that goes through
-    -- Parun.Engine.Stack, exactly as CR 116.2a's land play is.
+    -- hand with N time counters on it, making it a suspended card. A special
+    -- action, off the stack.
     --
-    -- Carries only the card, Foretell's shape: rule 702.62a leaves
-    -- nothing to choose. What it costs and how many counters ride along are the
-    -- keyword's own payload, which Parun.Engine.Suspend reads off the card, and
-    -- the destination is fixed at exile.
-    --
-    -- WHICH HALF is not carried, for Plot's reason: rule 702.62a exiles "it"
-    -- rather than a half. No printing has suspend on a multi-faced card.
+    -- Which half is not carried, for Plot's reason: no printing has suspend on
+    -- a multi-faced card.
     Suspend ObjectId.ObjectId
   | -- | CR 116.2g / 702.139a: pay {3} and put your chosen companion into your
-    -- hand from outside the game. "Any time you have priority and the stack is
-    -- empty, but only during a main phase of your turn", once per game, and it
-    -- does not use the stack -- so it is an Action, exactly as CR 116.2a's land
-    -- play is.
+    -- hand from outside the game. A special action, off the stack.
     --
-    -- Carries NOTHING, where Plot and Foretell each carry a card: rule 116.2g's
-    -- subject is "that card", the one companion CR 103.2b let this player reveal,
-    -- which Player.companion already names. Outside the game is not a zone (CR
-    -- 400.11), so there is no ObjectId to carry in any case.
+    -- Carries nothing: the card is Player.companion (CR 103.2b), and outside
+    -- the game is not a zone (CR 400.11), so there is no ObjectId to carry.
     PutCompanionIntoHand
   | -- | CR 116.2c: pay a cost an effect named to END that effect, "You may pay
     -- {U} to end this effect" (every Licid). A special action: it does not use

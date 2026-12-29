@@ -4,28 +4,19 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers: Parun.Engine.Rad (CR 729, "Rad Counters"), PlayerCounterKind.Rad on
--- Player.counters (CR 122.1i), Parun.Engine.Quantity's PlayerCounters arm, the
--- MillTally that Parun.Engine.Resolve's Mill arm binds,
--- Effect.RemovePlayerCounters, and CR 729.1a's LifeLossCause.ByRadiation with the
--- LifeLossRewrite.GainInstead that reads it.
+-- Player.counters (CR 122.1i), Parun.Engine.Quantity's PlayerCounters arm,
+-- the MillTally that Parun.Engine.Resolve's Mill arm binds,
+-- Effect.RemovePlayerCounters, and CR 729.1a's LifeLossCause.ByRadiation with
+-- the LifeLossRewrite.GainInstead that reads it.
 --
--- Gameplay-level. The Master, Transcendent is the producer -- {1}{B}{G}{U}
--- Legendary Artifact Creature, "When The Master enters, target player gets two
--- rad counters" -- cast off four lands, so the counters that rule 729.1's ability
--- then eats were put there by a card rather than written into the state. It is
--- also the pool's first card to give a TARGET player counters, which is why it
--- aims at bob: a recipient plumbed to the resolving controller would put them on
--- alice instead and pass a test that named neither.
---
--- The Master's OTHER ability -- "{T}: Put target creature card in a graveyard
--- that was milled this turn onto the battlefield under your control. It's a
--- green Mutant with base power and toughness 3/3." -- has the last group, since
--- rule 729.1's own mill is what stocks the graveyard it reads (CR 701.17a,
+-- The Master, Transcendent, cast off four lands, gives a TARGET player rad
+-- counters. It aims at bob: a recipient plumbed to the resolving controller
+-- would put them on alice. Its other ability has the last group, since CR
+-- 729.1's own mill stocks the graveyard it reads (CR 701.17a,
 -- Filter.LeftLibraryThisTurn).
 --
--- The groups after the first arrange the counters directly (S.addPlayerCounter),
--- because what they vary is the LIBRARY -- how many nonland cards the mill turned
--- up -- and casting the producer again would prove nothing new about that.
+-- The groups after the first place the counters directly (S.addPlayerCounter),
+-- because what they vary is the LIBRARY.
 module Parun.RadSpec where
 
 import qualified Data.Foldable as Foldable

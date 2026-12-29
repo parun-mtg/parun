@@ -35,19 +35,18 @@ import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
 import qualified Parun.Web.Stops as Stops
 
--- | The game as seat `seat`, over `channel`, data channel `link`, to the
--- host of this `build`, each seat called as `called` names the match-up's: each request
--- answered on the page at the auto-pass level kept in `levelRef`, given up
--- should the host say anything first but a change (the game ended as the
--- seat's time ran out, say), a card tapped showing its text through
--- `lookUp`, the home screen through `leave`, a concession sent to the host
--- at once, whether the seat is asked or not, the log starting from what the
--- host says the seat has `seen`, the clocks running as the host last said,
--- each change of who plays a seat logged and kept in `placesRef`, the match-up,
--- the match the game is one of kept in `matchRef`, as the host counts it;
--- how it came out. Once the channel closes, `rejoin` connects it anew, and
--- the game goes on as the host asks again; it stops where `rejoin` does not
--- connect.
+-- | The game as seat `seat`, over `channel`, data channel `link`, to the host of
+-- this `build`, each seat called as `called` names the match-up's. Each request
+-- is answered on the page at the auto-pass level kept in `levelRef`, given up
+-- should the host say anything first but a change (the game ended as the seat's
+-- time ran out, say); a card tapped shows its text through `lookUp`, the home
+-- screen is through `leave`, and a concession is sent to the host at once,
+-- whether the seat is asked or not. The log starts from what the host says the
+-- seat has `seen`. Each change of who plays a seat is logged and kept in
+-- `placesRef`, the match the game is one of in `matchRef`, as the host counts
+-- it. Answers how it came out. Once the channel closes, `rejoin` connects it
+-- anew, and the game goes on as the host asks again; it stops where `rejoin`
+-- does not connect.
 play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Stops.Stops -> Text.Text -> Link.Channel IO -> Int -> IO Bool -> ([Link.Place] -> Naming.Naming) -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> IORef.IORef (Maybe Series.Series) -> (Web.Question.Away -> Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
 play page lookUp levelRef build channel link rejoin called seat seen placesRef matchRef leave = do
   naming <- called <$> IORef.readIORef placesRef

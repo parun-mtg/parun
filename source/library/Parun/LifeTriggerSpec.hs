@@ -70,20 +70,13 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 lifeGainTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 lifeGainTriggerSpec s registry =
   Spec.describe s "LifeChanges Gained" $ do
-    -- CR 119.9's last sentence: "if a player gains 0 life, no life gain event
-    -- has occurred".
+    -- CR 119.9's last sentence. Hand-built: no card in the pool can hand
+    -- applyDamage a 0-amount event, CR 510.1a dropping a creature that assigns
+    -- 0 or less and Resolve's DealDamage arm guarding its own quantity.
     --
-    -- Hand-built, and honestly so: no card in the pool can hand applyDamage a
-    -- 0-amount event, CR 510.1a dropping a creature that assigns 0 or less and
-    -- Resolve's DealDamage arm guarding its own quantity. What this pins is
-    -- therefore applyDamage's own contract -- the door a future producer would
-    -- come through -- rather than a board a player could sit at.
-    --
-    -- Asserted on the LOG rather than through a counter, because the claim is
-    -- about the RECORD: a counter assertion would also pass for an engine that
-    -- recorded the zero and then declined to match it, which is not what the
-    -- rule says. The 2-damage half is the paired control, so an empty answer
-    -- cannot pass for the wrong reason.
+    -- Asserted on the log rather than through a counter, which would also pass
+    -- for an engine that recorded the zero and then declined to match it. The
+    -- 2-damage half is the paired control.
     Spec.it s "CR 119.9 a 0-damage lifelink event records no life gain at all" $ do
       childOfNight <- S.printingOf s registry "Child of Night"
       let (oid, gs0) = S.addPermanent childOfNight S.alice (Setup.emptyGame S.bothPlayers)
@@ -105,15 +98,12 @@ lifeGainTriggerSpec s registry =
 lifeGainAmountSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 lifeGainAmountSpec s =
   Spec.describe s "CR 119.9 that much life" $ do
-    -- eventBindings in isolation, so the binding is pinned to the RULE rather
-    -- than to one card's payload -- becameSlotSpec's shape. The 7 is neither
-    -- life total nor any other number in reach, so an arm binding anything but
-    -- the event's own amount fails here.
+    -- eventBindings in isolation, so the binding is pinned to the rule rather
+    -- than to one card's payload. The 7 is no other number in reach.
     --
-    -- BOB's gain read under the You relation, which is what pins the gainer to
-    -- the EVENT rather than to the relation: the arm binds whichever player the
-    -- event names, and an arm that reached for the ability's controller instead
-    -- would answer alice here.
+    -- Bob's gain read under the You relation: an arm that reached for the
+    -- ability's controller rather than the event's player would answer alice
+    -- here.
     Spec.it s "CR 603.2 eventBindings binds the amount the event carries, and the player who gained it" $
       Spec.assertEqWith
         s
@@ -121,32 +111,29 @@ lifeGainAmountSpec s =
         (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.bob (TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)) (GameEvent.LifeGained (LifeChange.MkLifeChange S.bob 7 True Nothing Nothing)))
         (Binding.setTriggerPlayer S.bob (Map.singleton Binding.eventAmount (Binding.toAmount 7)))
 
--- CR 101.4: two delayed entries with DIFFERENT controllers matched by one batch
--- are choices made at the same time, so the active player makes theirs first and
--- the nonactive players follow in turn order. CR 101.4b is what makes the order
--- load-bearing rather than cosmetic, the later chooser knowing what the earlier
--- one named, and CR 603.7d fixes each entry's chooser as the player who
--- controlled the spell that created it.
+-- CR 101.4: two delayed entries with different controllers matched by one batch
+-- are choices made at the same time, so the active player makes theirs first.
+-- CR 101.4b has the later chooser know what the earlier one named, and CR
+-- 603.7d fixes each entry's chooser.
 --
--- The two entries are two copies of Synthetic Singular Cure, one cast by each of
--- two seats; no second card is needed. StoredEffects.delayedTriggers appends in
--- RESOLUTION order and the stack is last-in-first-out (CR 405.2 / 608.1), so the seat who
--- casts LAST arms FIRST -- which is how arming order and APNAP order come apart
--- on a two-seat board at all. The proving pair is in data/scenarios/life-trigger
+-- The two entries are two copies of Synthetic Singular Cure, one cast by each
+-- of two seats. StoredEffects.delayedTriggers appends in resolution order and
+-- the stack is last-in-first-out, so the seat who casts last arms first, which
+-- is how arming order and APNAP order come apart. The proving pair is in
+-- data/scenarios/life-trigger
 -- (cr-101-4-the-active-player-is-asked-first-even-though-the-other-seat-armed-first.json
--- and cr-101-4-arming-the-other-way-round-changes-nothing.json); the vacuity guard
--- stays here.
+-- and cr-101-4-arming-the-other-way-round-changes-nothing.json); the vacuity
+-- guard stays here.
 --
--- The batch is Centaur Peacemaker entering, "each player
--- gains 4 life", one EventGroup across the seats (CR 608.2f), so each entry's
--- per-occurrence condition matches three times and each controller is asked.
+-- The batch is Centaur Peacemaker entering, one EventGroup across the seats (CR
+-- 608.2f), so each entry's per-occurrence condition matches three times and
+-- each controller is asked.
 --
--- The answerer has to be able to SEE the order or nothing here is observable: a
--- pure Prompt r -> r answers two structurally alike prompts alike whatever the
--- engine did, and both orders then drain the same seats. `laterKnows` is CR
--- 101.4b turned into an answer -- the seat asked FIRST names its own gain, and
--- the seat asked SECOND names carol's, carol controlling no entry of her own --
--- so which seat drains itself is exactly the ordering question.
+-- The answerer has to be able to see the order: a pure Prompt r -> r answers
+-- two structurally alike prompts alike, and both orders then drain the same
+-- seats. `laterKnows` has the seat asked first name its own gain, and the seat
+-- asked second name carol's, so which seat drains itself is the ordering
+-- question.
 apnapDelayedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 apnapDelayedSpec s registry =
   let -- Which candidate is the named seat's own gain. FILTERED rather than
@@ -186,34 +173,19 @@ apnapDelayedSpec s registry =
           Spec.assertEqWith s "bob is at 24" (S.lifeOf S.bob (after gs)) (Just 24)
           Spec.assertEqWith s "carol is at 24" (S.lifeOf S.carol (after gs)) (Just 24)
 
--- CR 603.2c's FIRST sentence on the LIFE side, and the CR 608.2f bracket that
--- makes it reachable: "each player gains 4 life" is ONE action taken on several
--- players, processed simultaneously, so every seat's gain shares one
--- Parun.Types.EventGroup and an ability watching "one or more players gain life"
--- finds one trigger event where the per-seat conditions above find one each.
+-- CR 603.2c's first sentence on the life side: "each player gains 4 life" is
+-- one action processed simultaneously (CR 608.2f), so every seat's gain shares
+-- one Parun.Types.EventGroup and an ability watching "one or more players gain
+-- life" finds one trigger event where the per-seat conditions above find one
+-- each.
 --
--- Only a batch condition can tell the two apart: every other reader of a life
--- gain answers per occurrence, which is why the grouping went unobserved for as
--- long as it did.
+-- Synthetic Communal Vigil because no printing reads a life gain in the batch
+-- scope (Scryfall o:/one or more [^.]*gain(s)? life/, 2026-08-26, matches only
+-- Path of Bravery, whose "one or more" counts attacking creatures).
 --
---   * Synthetic Communal Vigil {1}{W} Enchantment
---     (data/cards/synthetic-communal-vigil.json): "Whenever one or more players
---     gain life, draw a card."
---
--- WHY A SYNTHETIC. Scryfall o:/one or more [^.]*gain(s)? life/, 2026-08-26,
--- matches one printing: Path of Bravery, whose "one or more" counts ATTACKING
--- CREATURES and whose life gain is the ability's effect rather than its trigger
--- event. So no printing reads a life gain in the batch scope, and a printing
--- that did -- "whenever one or more players gain life" -- would refute this.
--- Nothing in the CR forbids one: CR 603.2c's first sentence is written for
--- exactly this shape, and a OneOrMore Leaves is the same wording one event family
--- over.
---
--- The batch comes from Centaur Peacemaker, {1}{G}{W} Creature -- Centaur Cleric
--- 3/3, "When this creature enters, each player gains 4 life." Every seat's LIFE
--- TOTAL is the same under either reading, which is why what the cases read is
--- how many CARDS the Vigil drew: one for the batch, where a seat-at-a-time
--- reading draws one per seat.
+-- The batch comes from Centaur Peacemaker. Every seat's life total is the same
+-- under either reading, so the cases read how many cards the Vigil drew: one
+-- for the batch, where a seat-at-a-time reading draws one per seat.
 communalVigilSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 communalVigilSpec s registry =
   let -- The distinct EventGroups the log's life gains carry, and how many gains
@@ -281,28 +253,20 @@ communalVigilSpec s registry =
           Spec.assertEqWith s "and she is the only seat that gained" (fmap (\pid -> S.lifeOf pid after) [S.alice, S.bob, S.carol]) [Just 22, Just 20, Just 20]
           Spec.assertEqWith s "one gain, one group" (Foldable.length (gainsIn after), Set.size (Set.fromList (gainsIn after))) (1, 1)
 
--- CR 603.2c's FIRST sentence on the CR 603.7 DELAYED path: a delayed entry
--- whose condition is BATCH-scoped fires once for a batch, not once per member;
--- see #2384. Forth Eorlingas!: "Whenever one or more creatures you control deal
--- combat damage to one or more players this turn, you become the monarch."
---
--- CR 603.7b's second sentence turns on an entry having NO stated duration,
--- which "this turn" is not; Dunbarrow Revivalist's boon is that entry, in
+-- CR 603.2c's first sentence on the CR 603.7 delayed path: a delayed entry
+-- whose condition is batch-scoped fires once for a batch, not once per member;
+-- see #2384 (Forth Eorlingas!). Its "this turn" is a stated duration, so CR
+-- 603.7b's second sentence does not bear on it; Dunbarrow Revivalist's boon has
+-- none, in
 -- data/scenarios/card-trigger/cr-603-7b-two-goblins-entering-at-once-spend-the-boon-once.json.
 --
--- The board: alice casts it for X in her precombat main, and the hasty Knights
--- attack bob and connect in one combat damage step -- one Parun.Types.EventGroup,
--- Parun.Engine.Damage.dealWave bracketing the step (CR 510.2), which the group
--- count pins as the precondition. The monarch is a designation a player has or
--- lacks (CR 726.1), so crowning alice twice looks exactly like crowning her
--- once -- Monarch.crown records nothing for a player already crowned -- and the
--- COUNT of firings is read off the stack as the step's turn-based action
--- settles, the reading Megrim's group takes above: one trigger for the batch,
--- where a per-member gatherer stacks two.
+-- The hasty Knights connect in one combat damage step, one
+-- Parun.Types.EventGroup, which the group count pins as the precondition.
+-- Crowning alice twice looks exactly like crowning her once, so the count of
+-- firings is read off the stack as the step's turn-based action settles.
 --
--- "Creatures you control": on alice's own turn no creature she does not control
--- can deal combat damage to a player, so the HeldBy Controller half of the filter is
--- written as printed and unexercised here.
+-- The HeldBy Controller half of the filter is written as printed and
+-- unexercised here.
 forthEorlingasSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 forthEorlingasSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
@@ -397,16 +361,14 @@ forthEorlingasSpec s registry =
           Spec.assertEqWith s "alice became the monarch" (S.monarchOf after) (Just S.alice)
           Spec.assertEqWith s "one trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertEqWith s "the one Knight connected, for two" (S.lifeOf S.bob after) (Just 18)
-        -- The control that separates "once per event GROUP" from a collapse
-        -- coarser than the group -- once per scan, the wrong-direction fix the
-        -- boards above cannot tell apart, each holding one group. TWO combat
-        -- damage groups reach ONE settle, and each is its own trigger event: two
-        -- triggers. A per-scan collapse stacks one.
+        -- The control that separates "once per event group" from once per scan,
+        -- which the boards above cannot tell apart, each holding one group. Two
+        -- combat damage groups reach one settle, and each is its own trigger
+        -- event.
         --
         -- The log is written directly, S.withEvents giving each event its own
         -- group, because every funnel that deals a second batch also settles
-        -- between them -- and then the two groups would be two scans, which is
-        -- not the reading under test.
+        -- between them.
         Spec.it s "CR 704.3 two combat damage groups in one scan are two trigger events" $ do
           gs <- armed 2
           let hit knight = GameEvent.DamageDealt (DamageEvent.MkDamageEvent knight (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False)
@@ -415,16 +377,16 @@ forthEorlingasSpec s registry =
           Spec.assertEqWith s "one trigger per group, so two" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 2
           Spec.assertEqWith s "two damage events, in two event groups" (Foldable.length (combatDamageGroups staged)) 2
 
--- CR 603.2c per SOURCE, on Belltower Sphinx, {4}{U} Creature -- Sphinx 2/5,
--- "Flying. Whenever a source deals damage to this creature, that source's
--- controller mills that many cards." One source's damage, with its controller
--- and amount, is the scenarios cr-120-1-a-bolt-from-bob-mills-bob-for-3.json and
--- cr-120-1-a-shock-from-carol-mills-carol-for-2.json in data/scenarios/life-trigger.
--- This case stays in Haskell: it needs two sources under different controllers
--- dealing noncombat damage to one creature in ONE simultaneous batch, which no
--- card in the pool produces and which a scenario has no move to stage.
+-- CR 603.2c per source, on Belltower Sphinx. One source's damage, with its
+-- controller and amount, is the scenarios
+-- cr-120-1-a-bolt-from-bob-mills-bob-for-3.json and
+-- cr-120-1-a-shock-from-carol-mills-carol-for-2.json in
+-- data/scenarios/life-trigger. This case stays in Haskell: it needs two sources
+-- under different controllers dealing noncombat damage to one creature in one
+-- simultaneous batch, which no card in the pool produces and a scenario has no
+-- move to stage.
 --
--- THREE SEATS, so that source's controller is not the opponent by elimination.
+-- Three seats, so that source's controller is not the opponent by elimination.
 belltowerSphinxSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 belltowerSphinxSpec s registry =
   let resolveAll gs = snd (Engine.runGamePure S.identityAnswer gs Engine.priorityLoop)
@@ -467,14 +429,11 @@ belltowerSphinxSpec s registry =
 lifeLossTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 lifeLossTriggerSpec s =
   Spec.describe s "LifeChanges Lost" $ do
-    -- eventBindings in isolation, so the binding is pinned to the RULE rather
-    -- than to one card's payload -- the gain group's last case, mirrored. The
-    -- 7 is no life total and no other number in reach, so an arm binding
-    -- anything but the event's own amount fails here.
+    -- eventBindings in isolation, as the gain group's last case. The 7 is no
+    -- other number in reach.
     --
-    -- Both slots at once, and as a WHOLE map rather than a lookup: CR 603.2
-    -- makes the amount and the player one environment, and an equality on the
-    -- whole map is what would catch an arm that bound a third thing.
+    -- Both slots at once, and as a whole map rather than a lookup, which would
+    -- catch an arm that bound a third thing.
     Spec.it s "CR 603.2 eventBindings binds the amount the loss event carries and the loser" $
       Spec.assertEqWith
         s

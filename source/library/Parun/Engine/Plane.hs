@@ -84,20 +84,17 @@ isOrphanedPhenomenonAbility oid gs = maybe False (\x -> Foldable.notElem x (Game
 
 -- | CR 311.5 / 312.4 / 901.6: the planar controller, normally the active
 -- player, or under the shared team turns option the active team's primary
--- player (CR 901.12b, Game.primaryOf). While that seat's team has left (CR
--- 800.4j leaves the turn with no active player, though
--- TurnRegisters.activePlayer still names the seat), CR 800.4p's and CR
--- 901.12b's heir: the primary player of the next still-playing seat in turn
--- order. Derived, not stored: the designation moves only off a departing holder
--- and reverts at the next turn, so the walk from the active seat always finds
--- it, and a team leaves whole (Departure.teamFallsWith).
+-- player (CR 901.12b, Game.primaryOf). While that seat's team has left, CR
+-- 800.4p's and CR 901.12b's heir: the primary player of the next still-playing
+-- seat in turn order. Derived, not stored, since TurnRegisters.activePlayer
+-- still names the seat (CR 800.4j).
 -- data/scenarios/planechase/cr-311-5-a-departing-active-player-s-plane-is-replaced-from-the-next-seat-s-planar-deck.json
 -- and
 -- data/scenarios/planechase/cr-901-12b-the-active-team-s-primary-player-controls-the-plane.json
 -- prove it.
 --
--- In Grand Melee, the planar controller of the turn being worked, read off its
--- active player; each marker's is 'markerController'.
+-- In Grand Melee, the planar controller of the turn being worked; each marker's
+-- is 'markerController'.
 planarController :: GameState.GameState -> PlayerId.PlayerId
 planarController gs = Game.primaryOf gs (heirOf (TurnRegisters.activePlayer (GameState.turn gs)) gs)
 
@@ -152,39 +149,23 @@ commandControllerOf oid obj gs
   | otherwise = Object.owner obj
 
 -- | CR 801.18 / 901.13: is this source exempt from the limited range of
--- influence option? A plane or phenomenon card is, outside Grand Melee. Asked by the readers of a
--- static ability's reach: Projection.View's inSourceRangeGiven and
--- controlReaches, CombatRestriction's reachesDeclarer, Replacement's reachOf
--- and PlayerEffect's printedRows. data/scenarios/planechase/cr-801-18-a-face-up-tazeem-stops-a-creature-outside-the-planar-controller-s-range-from-blocking.json
--- proves it.
+-- influence option? A plane or phenomenon card is, outside Grand Melee.
+-- data/scenarios/planechase/cr-801-18-a-face-up-tazeem-stops-a-creature-outside-the-planar-controller-s-range-from-blocking.json
+-- proves it, and Parun.PlanechaseSpec's "CR 901.13 a Grand Melee Tazeem reaches
+-- only its controller's range" the exception.
 --
--- Through last-known information, which CR 608.2b reads for a source that has
--- left its zone: an ability of a plane that has since left the command zone is
--- still a planar card's.
--- Parun.PlanechaseSpec's "CR 801.18 Akoum's chaos still reaches outside the
--- range after Akoum leaves the game" proves it, and its "CR 901.13 a Grand
--- Melee Tazeem reaches only its controller's range" the Grand Melee exception.
+-- Through last-known information (CR 608.2b): an ability of a plane that has
+-- since left the command zone is still a planar card's. Parun.PlanechaseSpec's
+-- "CR 801.18 Akoum's chaos still reaches outside the range after Akoum leaves
+-- the game" proves it.
 exemptFromRange :: ObjectId.ObjectId -> GameState.GameState -> Bool
 exemptFromRange oid gs = not (isGrandMelee gs) && maybe False isPlanarFace (Game.faceOfWithLastKnown oid gs)
 
 -- | CR 801.10 / 801.11 / 801.18: whose range of influence an ability of this
--- source sees and affects through -- its controller's, or nobody's for a
--- source 'exemptFromRange', which Parun.Engine.Players.table reads as the whole
--- table. Asked by trigger detection (Event.Trigger's eventWithinRange), a
--- resolution's player reads (Resolve.Slots' resolutionReads), its
--- battlefield sweep (battlefieldMatching), and targeting's CR 801.4 and CR
--- 801.5a cuts (Target's legalRecipientsGiven and askChooser), a resolution's
--- chosen objects (Resolve.Common's pickByChooser), a per-player
--- slot's roster (Target's announcedSlots), the graveyards a zone scope names
--- (Target's zoneScopePlayers), a tally of what happened
--- (Count.historyPlayersFor), and Resolve.Effect's table-wide reads -- its voters
--- among them. Parun.PlanechaseSpec's "Mutual Epiphany draws four for a player
--- outside", "Astral Arena's chaos damages a creature outside", "Akoum's chaos
--- targets a creature outside", "The Moonbase's chaos takes a card from the
--- graveyard of an opponent outside" and "Prime Minister's Cabinet Room's vote
--- is cast by a player outside", and the scenarios
--- data/scenarios/planechase/cr-801-18-fields-of-summer-* and
--- cr-801-18-strixhaven-*, prove them.
+-- source sees and affects through: its controller's, or nobody's for a source
+-- 'exemptFromRange', which Parun.Engine.Players.table reads as the whole table.
+-- Parun.PlanechaseSpec's cases named "outside" and the scenarios
+-- data/scenarios/planechase/cr-801-18-* prove it.
 rangePerspective :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe PlayerId.PlayerId
 rangePerspective source controller gs = if exemptFromRange source gs then Nothing else Just controller
 
@@ -192,10 +173,8 @@ rangePerspective source controller gs = if exemptFromRange source gs then Nothin
 -- In a Two-Headed Giant game, for a planar source ('exemptFromRange'). The
 -- ability still exists once, controlled by the planar controller (CR 311.7,
 -- 901.6, 113.8); a player reference it writes as "you" names both members,
--- while an instruction's unstated subject (CR 608.2c) is the planar
--- controller alone (docs/decisions/a-planes-you-is-the-planar-team.md).
--- Read by Parun.Engine.SourceContext.framedWith's Filter.youIsTeam, and through
--- 'planarYous' by the readers of a "you" no Filter holds.
+-- while an instruction's unstated subject (CR 608.2c) is the planar controller
+-- alone (docs/decisions/a-planes-you-is-the-planar-team.md).
 readsYouAsTeam :: ObjectId.ObjectId -> GameState.GameState -> Bool
 readsYouAsTeam source gs = GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && exemptFromRange source gs
 

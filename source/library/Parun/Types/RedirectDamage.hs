@@ -46,18 +46,15 @@ data RedirectDamage = MkRedirectDamage
     -- 108.4a's controller of the damage source, read at the event (Aegis of Honor).
     to :: RedirectDestination.RedirectDestination ObjectRef.ObjectRef,
     -- | CR 609.7a's "by a source of your choice" (Oracle's Attendants), as the
-    -- PROPERTIES the chosen source must have, exactly as
-    -- Parun.Types.PreventAllDamage carries it on the unbounded shield. Nothing is
-    -- a redirection naming no source at all (Turn the Tables), which watches
-    -- every source; `Just` makes the effect's controller choose ONE source when
-    -- the effect is created, and Parun.Engine.Resolve bakes that id into
+    -- PROPERTIES the chosen source must have. Nothing is a redirection naming
+    -- no source at all (Turn the Tables), which watches every source; `Just`
+    -- makes the effect's controller choose ONE source as the effect is created,
+    -- and Parun.Engine.Resolve bakes that id into
     -- Parun.Types.DamagePattern.whichSource.
     --
-    -- The Filter is BOTH halves of CR 609.7b: it narrows the candidates offered,
-    -- and it is written into DamagePattern.whatSource so the recheck happens at
-    -- the damage event rather than at the choice. Oracle's Attendants says only
-    -- "a source", so its Filter is the trivial `And []` -- present, not absent,
-    -- because "any source of your choice" is still a choice.
+    -- The Filter also narrows at the damage event (CR 609.7b), through
+    -- DamagePattern.whatSource. An unqualified "a source of your choice" is the
+    -- trivial `And []`, not Nothing.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 614.3's use count: Jade Monolith's "the next time" is Once, a
     -- redirection spent by the first damage it moves, every simultaneous hit;

@@ -153,54 +153,41 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- Nothing when the value cannot be determined.
 --
--- `viewOf` and `context` are INJECTED rather than built here for module-cycle
--- reasons: Parun.Engine.Projection imports this module, so nothing here can ask
--- the projection for a candidate's characteristics or the current perspective.
--- They flow through to Parun.Engine.Count.evaluate for the Count arm; every
--- other arm ignores them.
+-- `viewOf` and `context` are INJECTED because Parun.Engine.Projection imports
+-- this module.
 --
 -- CR 109.5 / 604.3a(3): whose "you" a quantity means is the CALLER's choice of
--- context. Projection.applyModification builds its context from the effect's
--- SOURCE's controller, Projection.applyCharacteristicPT from the OBJECT's own
--- controller, and Resolve from the resolving spell or ability's.
+-- context: the effect's SOURCE's controller (Projection.applyModification), the
+-- OBJECT's own (Projection.applyCharacteristicPT), or the resolving spell or
+-- ability's (Resolve).
 --
 -- The ONE-OBJECT case, where CR 601.2b's announced X was stamped on the very
--- object every other arm reads -- true of a spell and of every caller outside a
--- resolution. evaluateFor below is where the two objects part company.
+-- object every other arm reads.
 evaluate :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Quantity.Quantity -> Maybe Integer
 evaluate viewOf context gs oid = evaluateFor viewOf context gs oid oid
 
 -- The same fold with CR 601.2b's X taken from `announcedOn` instead of from
 -- `oid`, because for an ACTIVATED ability they are different objects:
 --
---   * `announcedOn` is the object ON THE STACK. That is where the announced
---     value is stamped -- Cast.castSpell stamps the spell's new incarnation,
---     Activate.activateAbility stamps the ability object -- so it is the only
---     place the value can be read back from.
---   * `oid` is the ability's SOURCE (CR 113.7), which every other arm reads and
---     which an activation cost may well have destroyed -- Cinder Elemental pays
---     with the very permanent the ability names, so by resolution CR 400.7 has
---     left its id naming nothing, and CR 113.7a is what lets the ability
---     resolve regardless (#544).
+-- - `announcedOn` is the object ON THE STACK, where Cast.castSpell or
+--   Activate.activateAbility stamps the announced value.
+-- - `oid` is the ability's SOURCE (CR 113.7), which every other arm reads and
+--   which an activation cost may have destroyed (Cinder Elemental, CR 113.7a).
 --
--- Quantity.InSlot asks `announcedOn` FIRST, then the context's boundAmounts,
--- then `oid`, and then Scratch.ambientAmounts. See the arm itself.
+-- Quantity.InSlot asks `announcedOn` FIRST; see the arm itself.
 evaluateFor :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Quantity.Quantity -> Maybe Integer
 evaluateFor viewOf context gs announcedOn oid = evaluateAgainst viewOf context gs announcedOn (Just oid) (viewOf oid)
 
 -- The same fold aimed at a candidate that MAY NOT BE AN OBJECT. `mOid` is the
--- object the evaluation is aimed at and `mView` its characteristics; every
--- caller but one supplies both, through evaluateFor above.
+-- object the evaluation is aimed at and `mView` its characteristics.
 --
--- The exception is a member of an Aggregation.Greatest over Scope.InHistory,
--- which has a view and no object: CR 608.2i's snapshot describes a past event
--- rather than anything on the battlefield now. So the view is passed
--- alongside rather than looked up from `mOid`, and the arms that read
--- characteristics read it; Quantity.InSlot, which reads BINDINGS rather than
--- characteristics, has only `announcedOn` to fall back on there, and that is
--- the object the fold's own resolution owns.
+-- A member of an Aggregation.Greatest over Scope.InHistory has a view and no
+-- object (CR 608.2i's snapshot), so the view is passed alongside rather than
+-- looked up from `mOid`. Quantity.InSlot reads BINDINGS, and has only
+-- `announcedOn` to fall back on there.
 --
--- Exhaustive, not over Parun.Engine.Children: an interpreter, every arm a reading of its own.
+-- Exhaustive, not over Parun.Engine.Children: an interpreter, every arm a
+-- reading of its own.
 evaluateAgainst :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> Maybe Filter.View -> Quantity.Quantity -> Maybe Integer
 evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
   let recur = evaluateAgainst viewOf context gs announcedOn mOid mView
@@ -223,16 +210,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
       -- a player candidate answers, so they cannot come apart; see it for CR
       -- 120.3a's recipient and for CR 120.8's zero.
       wasDealtDamage which kind by = Game.wasDealtDamage which (Filter.windowPlayer which context) kind by gs
-      -- CR 102.1's reference, resolved by Count.playersFor for every arm but the
-      -- fold's own candidate. That one is answered HERE because this is where the
-      -- candidate is: Count.evaluate's Scope.OverPlayers arm hands each candidate
-      -- to this reader as a Parun.Engine.Count.playerView, whose identity IS the
-      -- player, and no id names it for that function's ViewOf to be asked with.
-      --
-      -- Nothing wherever the evaluation is not aimed at a player -- an object
-      -- candidate's view carries no identity, and an evaluation outside a fold
-      -- carries no candidate at all -- which is Parun.Types.PlayerRef.Candidate's
-      -- own stated answer there.
+      -- CR 102.1's reference, resolved by Count.playersFor for every arm but
+      -- the fold's own candidate. That one is answered HERE because
+      -- Count.evaluate's Scope.OverPlayers arm hands each candidate over as a
+      -- Parun.Engine.Count.playerView, whose identity IS the player. Nothing
+      -- wherever the evaluation is not aimed at a player.
       playersOf ref = case ref of
         PlayerRef.Candidate -> fmap pure (mView >>= Filter.playerIdentity)
         -- Every other arm is Parun.Engine.Players.named's, through the view
@@ -268,23 +250,20 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         pure zc
    in case quantity of
         Quantity.Literal n -> Just n
-        -- CR 202.3 / 208.1 read through the injected view, so this arm
-        -- never learns whether it is a live projection or a CR 608.2h
-        -- snapshot. Mana value too, since CR 707.2 makes mana cost
-        -- copiable. Nothing when the view cannot say: no object, no power
-        -- or toughness (CR 208.3), or gone with nothing kept.
+        -- CR 202.3 / 208.1 read through the injected view, so this arm never
+        -- learns whether it is a live projection or a CR 608.2h snapshot.
+        -- Nothing when the view cannot say: no object, no power or toughness
+        -- (CR 208.3), or gone with nothing kept.
         --
         -- Under Filter.zeroMissingPowerToughness an OBJECT lacking power or
         -- toughness reads CR 107.2's 0 instead (One with the Stars' ruling of
-        -- 2020-01-24); no object, or a player, still reads Nothing. Proved in a
-        -- condition by data/scenarios/condition's Yorvo pair, and in an amount by
-        -- its Drizzt Do'Urden pair.
+        -- 2020-01-24); no object, or a player, still reads Nothing. Proved by
+        -- data/scenarios/condition's Yorvo and Drizzt Do'Urden pairs.
+        --
         -- CR 107.3c: a keyword whose X its text defines adds that X as counted
-        -- now, against the same object, to the printed total Filter.measureOf
-        -- reads (Takeno, Samurai General over Fumiko the Lowblood's bushido X;
-        -- docs/decisions/points-of-a-defined-bushido-x-are-counted-now.md).
-        -- A tally's "you" is this context's, which Takeno's "you control" makes
-        -- the bearer's controller too. An X that cannot be counted adds 0.
+        -- now, against the same object, to the printed total
+        -- (docs/decisions/points-of-a-defined-bushido-x-are-counted-now.md). A
+        -- tally's "you" is this context's. An X that cannot be counted adds 0.
         -- data/scenarios/takeno-gives-fumiko-a-point-per-attacking-creature.json
         -- proves it.
         Quantity.Measure measure@(Measure.TotalKeywordValue family) ->
@@ -308,53 +287,47 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- countered spell its last known one (CR 608.2h); CR 709.4b's combined
         -- cost included, and no mana cost holds none.
         Quantity.ManaSymbolCount kind -> fmap (toInteger . Foldable.length . filter (ManaSymbolText.isOfKind kind) . foldMap ManaCost.unwrap . Filter.manaCost) mView
-        -- A value bound into the slot, read off the object on the stack, then out of
-        -- the announcement the context carries, then off the object the evaluation is
-        -- aimed at, and last out of the ambient channel. Nothing when none of the four
-        -- holds an amount: the producing effect has not run, or bound nothing.
+        -- A value bound into the slot. Nothing when none of the four holders
+        -- below has an amount: the producing effect has not run, or bound
+        -- nothing.
         --
-        -- The object on the stack comes first because the number is that ability's own
-        -- (CR 603.12, 608.2c): a permanent can hold one only from an event it resolved
-        -- itself (the third reading below), and an ability waiting on the stack keeps
-        -- the one it captured. The scenario
+        -- The object on the stack comes first because the number is that
+        -- ability's own (CR 603.12, 608.2c): a permanent can hold one only from
+        -- an event it resolved itself, and an ability waiting on the stack
+        -- keeps the one it captured. The scenario
         -- cr-603-12-magma-pummeler-s-waiting-trigger-deals-the-counters-removed-for-it
         -- proves it.
         --
-        --   * `announcedOn` holds what the resolution bound (Resolve's
-        --     bindAmountSlot, Bane of Progress' "for each permanent destroyed this
-        --     way"), CR 601.2b's announced X, and what CR 603.3 put there as the
-        --     trigger was gathered (Event.eventBindings): Selfless Squire's "that
-        --     many" (CR 615.13), Sanguine Bond's and Exquisite Blood's "that much"
-        --     (CR 119.9, 119.3), Shroofus Sproutsire's "that many" (CR 510.2).
-        --   * Filter.Context's boundAmounts holds it where `announcedOn` is not the
-        --     stack object. Target.slotContext evaluates a slot's CR 202.3 computed
-        --     bound against the source, before CR 603.3d's ability or CR 601.2c's
-        --     spell carries any binding: Venerable Warsinger's "mana value X or less
-        --     ... where X is the amount of damage this creature dealt to that
-        --     player", Stir the Grave's X. A clause's condition is evaluated against
-        --     the source too, under Slots.effectContext's copy of the resolving
-        --     object's amounts. Its place ahead of the third is a regression fence: no
-        --     test tells the two orders apart.
-        --   * `mOid` holds it for an object other than the resolving one: the object
-        --     Quantity.AgainstSlot aims at (Way of the Mind Sculptor's counters
-        --     removed to activate that ability), and a spell a trigger of its own
-        --     reads X off. A permanent holds one only as the resolving object of
-        --     instructions with no stack object (Resolve's runCarrying).
-        --   * Scratch.ambientAmounts holds it for the span of one CR 615.5 rider
-        --     (Resolve.runPreventionRider, Inkshield's "for each 1 damage prevented
-        --     this way"), where the shielded recipient can be a player; of one queued
-        --     DamageRewrite.RunEffects entry (Resolve.runDamageRewriteEffect,
-        --     Soul-Scar Mage's "that many"); and of one mana ability's clauses
-        --     (Cost.tapForManaWith, Springjack Pasture's X, CR 605.3b). None has an
-        --     ability object to bind it on. Empty while no such writer runs.
+        -- - `announcedOn` holds what the resolution bound (Resolve's
+        --   bindAmountSlot), CR 601.2b's announced X, and what CR 603.3 put
+        --   there as the trigger was gathered (Event.eventBindings, "that
+        --   much").
+        -- - Filter.Context's boundAmounts holds it where `announcedOn` is not
+        --   the stack object: Target.slotContext evaluates a slot's computed
+        --   bound (Venerable Warsinger's, Stir the Grave's X) against the
+        --   source, before the ability or spell carries any binding, and a
+        --   clause's condition is evaluated against the source too
+        --   (Slots.effectContext). Its place ahead of the third is a regression
+        --   fence.
+        -- - `mOid` holds it for an object other than the resolving one: the
+        --   object Quantity.AgainstSlot aims at (Way of the Mind Sculptor), and
+        --   a spell a trigger of its own reads X off. A permanent holds one
+        --   only as the resolving object of instructions with no stack object
+        --   (Resolve's runCarrying).
+        -- - Scratch.ambientAmounts holds it for the span of one CR 615.5 rider
+        --   (Resolve.runPreventionRider), whose shielded recipient can be a
+        --   player; of one queued DamageRewrite.RunEffects entry
+        --   (Resolve.runDamageRewriteEffect); and of one mana ability's clauses
+        --   (Cost.tapForManaWith, CR 605.3b). None has an ability object to
+        --   bind it on.
         --
-        -- A card's own bind and an event's stamp never share a name: no card may name
-        -- a reserved slot, as a target slot (Parun.CardSpec's reservedDeclarations) or
-        -- as an effect's bound SlotName (its reservedBindings).
+        -- A card's own bind and an event's stamp never share a name: no card
+        -- may name a reserved slot (Parun.CardSpec's reservedDeclarations and
+        -- reservedBindings).
         --
-        -- A holder that no longer exists is read off GameState.detachedBindings,
-        -- CR 730.5's resumed resolution: a wish inside the subgame took the
-        -- spell's own card, and what the resolution bound since is filed there.
+        -- A holder that no longer exists is read off
+        -- GameState.detachedBindings, CR 730.5's resumed resolution: a wish
+        -- inside the subgame took the spell's own card.
         -- Parun.OutsideTheGameSpec's Synthetic Subgame Tithe case proves it.
         Quantity.InSlot slot ->
           let boundOn holder = Binding.signedAmountOf slot (maybe (Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)) Object.bindings (Game.lookupObject holder gs))
@@ -398,30 +371,25 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- reaching this arm means the star was never resolved, honestly Nothing rather
         -- than a hole.
         Quantity.Star -> Nothing
-        -- CR 608.2b: an effect may require information about a TARGET, which is not
-        -- the ability's source (CR 113.7). Re-aim the fold at the object the slot
-        -- names, so a payload can read the thing it points at. The CONTEXT rides
-        -- through unchanged -- CR 109.5's "you" is still the resolving controller's --
-        -- and only the object moves, which is what makes every object-reading arm
-        -- (Power, ManaValue, ObjectCounters, HasDesignation) work under it at once.
+        -- CR 608.2b: an effect may require information about a TARGET. Re-aim
+        -- the fold at the object the slot names. The CONTEXT rides through
+        -- unchanged (CR 109.5's "you" is still the resolving controller's),
+        -- and so does `announcedOn`, since CR 601.2b's X belongs to the
+        -- resolving object.
         --
-        -- `announcedOn` is fixed too, for the Count arm's reason: CR 601.2b's X belongs
-        -- to the resolving object however the evaluation is aimed.
-        --
-        -- Nothing when the slot names no object. Filter.slotObjects is empty outside a
-        -- resolution and omits an illegal slot (CR 608.2b) and a player recipient, and
-        -- Filter.soleInSlot declines a slot naming SEVERAL rather than picking one
-        -- of them -- so the four cases collapse onto the one answer, unanswered, which
-        -- every caller already treats as a no-op.
+        -- Nothing when the slot names no object: Filter.slotObjects is empty
+        -- outside a resolution and omits an illegal slot and a player
+        -- recipient, and Filter.soleInSlot declines a slot naming SEVERAL.
         --
         -- A slot holding the mana a payment spent (Binding.paidMana) names no
         -- object: the payload is read against the resolving object with that
-        -- mana as what was spent, so ManaSpent counts the payment -- Balduvian
-        -- Fallen's "for each {B} or {R} spent this way".
+        -- mana as what was spent, so ManaSpent counts the payment (Balduvian
+        -- Fallen).
         --
         -- Unprinted: any other payload aimed there, which would read the
-        -- resolving object itself; Parun.EffectLintSpec's "no card aims anything
-        -- but a mana-spent read at a payment's mana" keeps it out of card data.
+        -- resolving object itself; Parun.EffectLintSpec's "no card aims
+        -- anything but a mana-spent read at a payment's mana" keeps it out of
+        -- card data.
         --
         -- Terminating: the payload is a strictly smaller subterm.
         Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner) -> case Filter.soleInSlot Filter.slotObjects slot context of
@@ -429,42 +397,37 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
             spent <- Binding.manaOf slot (maybe Map.empty Object.bindings (Game.lookupObject announcedOn gs))
             evaluateAgainst viewOf context gs announcedOn (Just announcedOn) (fmap (Filter.spending spent) (viewOf announcedOn)) inner
           Just oid -> evaluateAgainst viewOf context gs announcedOn (Just oid) (viewOf oid) inner
-        -- CR 607.2a's other half of the AgainstSlot posture: a STATIC ability has no
-        -- resolution and so no slot to aim at, and the objects it wants are the ones
-        -- in the payload's pile of its own source (Game.linkedPile). Re-aim the fold at each
-        -- of them in turn and SUM, which is CR 607.3: "if these answers are used to
-        -- determine the value of a variable, the sum of the answers is used". One
-        -- exiled card, the ordinary case, sums to itself.
+        -- CR 607.2a: a STATIC ability has no slot to aim at, and the objects
+        -- it wants are the ones in the payload's pile of its own source
+        -- (Game.linkedPile). Re-aim the fold at each of them and SUM (CR
+        -- 607.3).
         --
         -- The membership test is the relation, not a zone sweep:
         -- data/scenarios/power-toughness's "CR 607.2a/613.4c Phyrexian Ingester
         -- gets +X/+Y of the card its own imprint trigger exiled" proves it.
-        -- Game.linkedPile's GameState.exile intersection is a REGRESSION FENCE:
-        -- the pile is the cards in exile now, and CR 400.7 mints a new object as
-        -- one leaves.
+        -- Game.linkedPile's GameState.exile intersection is a REGRESSION FENCE
+        -- (CR 400.7).
         --
-        -- An empty pile is 0; a member that cannot answer makes the whole
-        -- read Nothing, Plus' posture.
+        -- An empty pile is 0; a member that cannot answer makes the whole read
+        -- Nothing.
         --
-        -- `Filter.source` and not `mOid`, since rule 607.2a links two abilities of one
-        -- OBJECT and the object this quantity is aimed at need not be the ability's
-        -- source. Nothing when the context names no source at all.
+        -- `Filter.source` and not `mOid`: CR 607.2a links two abilities of one
+        -- OBJECT, and the object this quantity is aimed at need not be the
+        -- ability's source.
         --
-        -- Under OwnAbilities every exiling ability of the source counts, whatever
-        -- its name: the reference names none, so CR 607.4 links it to each of
-        -- them. Each, that is, but one the source acquired from an exiled card (CR
-        -- 607.5, Binding.isLinkedExile): data/scenarios/living-lore-counts-only-the-card-it-exiled-as-it-entered.json
+        -- Under OwnAbilities every exiling ability of the source counts (CR
+        -- 607.4), but one the source acquired from an exiled card (CR 607.5,
+        -- Binding.isLinkedExile):
+        -- data/scenarios/living-lore-counts-only-the-card-it-exiled-as-it-entered.json
         -- is the proof. CraftMaterials is the craft link alone (CR 702.167c), a
-        -- REGRESSION FENCE: no board in the suite gives a crafted permanent that
-        -- reads it an exiling ability too.
+        -- REGRESSION FENCE.
         --
         -- A reader that is itself an acquired ability reads only its own pair's
-        -- exiles (Filter.reader): data/scenarios/myr-welder-acquired-soul-foundry-reads-no-card.json
-        -- is the proof.
-        --
-        -- Read under the reader's acquisition (Filter.sourceAcquisition), so a
-        -- reference a copy effect brought sees only what its own copied pair
-        -- exiled (CR 607.5): data/scenarios/copy/cr-607-5-dermotaxi-as-a-copy-of-living-lore-reads-no-card-and-dies.json
+        -- exiles (Filter.reader):
+        -- data/scenarios/myr-welder-acquired-soul-foundry-reads-no-card.json is
+        -- the proof. A reference a copy effect brought sees only what its own
+        -- copied pair exiled (Filter.sourceAcquisition, CR 607.5):
+        -- data/scenarios/copy/cr-607-5-dermotaxi-as-a-copy-of-living-lore-reads-no-card-and-dies.json
         -- is the proof.
         --
         -- Terminating: the payload is a strictly smaller subterm.
@@ -479,17 +442,15 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Terminating: the payload is a strictly smaller subterm.
         Quantity.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) ->
           lastCardExiledWith viewOf context gs criterion >>= \o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner
-        -- Nothing propagates from any operand rather than reading CR 107.2's 0,
-        -- because an operand's Nothing is also CR 608.2b's unfilled slot, which is
-        -- no number at all. A missing power or toughness gets its 0 at the leaf
-        -- (the Measure arm, under Filter.zeroMissingPowerToughness), and a CDA's
-        -- calculation from determineWith.
+        -- Nothing propagates from any operand rather than reading CR 107.2's
+        -- 0, because an operand's Nothing is also CR 608.2b's unfilled slot.
+        -- A missing power or toughness gets its 0 at the leaf (the Measure
+        -- arm), and a CDA's calculation from determineWith.
         --
-        -- Except under a Times whose factor is 0: the factor is the gate ("if
-        -- this spell's madness cost was paid, ... X ... instead"), and a gated-off
-        -- term is never read, so Avacyn's Judgment cast from hand (CR 702.35b's
-        -- cost unpaid) divides 2 with no X announced, as the scenario
-        -- avacyns-judgment-cast-from-hand-divides-two-among-its-targets proves.
+        -- Except under a Times whose factor is 0: a gated-off term is never
+        -- read, so Avacyn's Judgment cast from hand divides 2 with no X
+        -- announced (the scenario
+        -- avacyns-judgment-cast-from-hand-divides-two-among-its-targets).
         Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes factor _))
           | recur factor == Just 0 -> Just 0
         Quantity.Arithmetic arithmetic -> fmap calculate (traverse recur arithmetic)
@@ -503,25 +464,20 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.AtMost (AtMost.MkAtMost inner limits) ->
           let limit = evaluateAgainst viewOf context {Filter.zeroMissingPowerToughness = False} gs announcedOn mOid mView
            in fmap (\n -> Foldable.minimum (n : Maybe.mapMaybe limit (Foldable.toList limits))) (recur inner)
-        -- CR 208.2a / 608.2h: delegate to the general Count fold (Parun.Engine.Count),
-        -- which reads the CR 613 projection through the injected ViewOf. The second
-        -- injection is this function itself, aimed at whichever CANDIDATE the fold is
-        -- looking at, which is how Aggregation.Greatest reads a per-member quantity
-        -- without Count importing this module. `announcedOn` stays FIXED across the
-        -- candidates: CR 601.2b's X belongs to the resolving object. Terminating
-        -- despite the mutual recursion -- a Greatest's payload is a strictly smaller
-        -- subterm.
+        -- CR 208.2a / 608.2h: delegate to the general Count fold. The second
+        -- injection is this function itself, aimed at whichever CANDIDATE the
+        -- fold is looking at. `announcedOn` stays FIXED across the
+        -- candidates: CR 601.2b's X belongs to the resolving object.
+        -- Terminating despite the mutual recursion: a Greatest's payload is a
+        -- strictly smaller subterm.
         --
-        -- The fold's filter is aimed at `mOid` too, for Filter.IsAttachedTo Evaluated
-        -- and Filter.IsEvaluated: under CR 613.4c that is the affected object,
-        -- Bruenor Battlehammer's "it". `mView`, the view this evaluation was
-        -- handed, goes with it for Shares at Evaluated (Coat of Arms, Locket of
-        -- Yesterdays).
+        -- The fold's filter is aimed at `mOid` too, for Filter.IsAttachedTo
+        -- Evaluated and Filter.IsEvaluated (Bruenor Battlehammer's "it", CR
+        -- 613.4c), and `mView` for Shares at Evaluated (Coat of Arms).
         --
         -- Aimed at a PLAYER, this count is a per-member quantity of a fold over
-        -- players, and its Filter.HeldByRecipient reads that member, as
-        -- PlayerRef.Candidate does there: Jace's Archivist's "the greatest number
-        -- of cards a player discarded this way" (data/scenarios'
+        -- players, and its Filter.HeldByRecipient reads that member
+        -- (data/scenarios'
         -- jaces-archivist-draws-the-most-any-player-discarded-this-way).
         Quantity.Count c -> Count.evaluate viewOf (\mOid2 view -> evaluateAgainst viewOf context gs announcedOn mOid2 (Just view)) talliesWhatHappened candidateCounters context {Filter.evaluated = mOid, Filter.evaluatedView = mView, Filter.recipient = Foldable.asum [mView >>= Filter.playerIdentity, Filter.recipient context]} gs c
         -- CR 106.4: the mana-pool fold (Parun.Engine.ManaCount). Takes the ViewOf but
@@ -532,23 +488,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- is what resolves its CR 109.5 "you" -- Omnath, Locus of Mana counts its own
         -- controller's pool.
         Quantity.ManaCount c -> ManaCount.evaluate viewOf context gs c
-        -- CR 119.1: a player's life total, read STRAIGHT OFF GameState.players at the
-        -- moment of the call for the reason the mana-pool arm above is -- CR 119.3
-        -- adjusts a life total whenever an effect says so, with no state-based action
-        -- and no priority pass owed in between, so a stored or sampled copy would go
-        -- stale mid-resolution.
+        -- CR 119.1: a player's life total, read STRAIGHT OFF
+        -- GameState.players: CR 119.3 adjusts it mid-resolution, so a sampled
+        -- copy would go stale.
         --
-        -- The PlayerRef is resolved by playersOf below -- Count.playersFor for every
-        -- reference but the fold's own candidate -- which is what keeps one reference
-        -- from meaning different players in different arms. Nothing for anything but
-        -- EXACTLY ONE player: a life total is one player's scalar, so a reference
-        -- naming several answers "whose?" rather than answering with a sum.
-        --
-        -- Maximising over several is a different shape and has its own spelling:
-        -- Aggregation.Greatest over Scope.OverPlayers, with THIS arm reading each
-        -- candidate through PlayerRef.Candidate -- Malignus is one such card, Daybreak
-        -- Ranger // Nightfall Predator another -- and that shape is why nothing here
-        -- folds.
+        -- Nothing for anything but EXACTLY ONE player: a life total is one
+        -- player's scalar. Maximising over several is Aggregation.Greatest over
+        -- Scope.OverPlayers, with THIS arm reading each candidate through
+        -- PlayerRef.Candidate (Malignus).
         Quantity.LifeTotal ref -> case playersOf ref of
           Just [pid] -> fmap Player.life (Map.lookup pid (GameState.players gs))
           _ -> Nothing
@@ -563,42 +510,26 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.StartingDeckSize ref -> case playersOf ref of
           Just [pid] -> fmap (toInteger . Foldable.sum . Player.startingDeck) (Map.lookup pid (GameState.players gs))
           _ -> Nothing
-        -- CR 702.179e / 702.179f: a player's speed. LifeTotal's arm in every respect
-        -- above -- read live, resolved through the same playersOf, and Nothing
-        -- for a reference naming anything but exactly one player.
-        --
-        -- CR 702.179f is applied HERE and only here: "if that player has no speed,
-        -- their speed is 0 for the purpose of an effect that refers to speed", and
-        -- this arm IS such an effect's reading, so Player.speed of Nothing (CR
-        -- 702.179b) answers Just 0. The outer Nothing means "which player?" went
-        -- unanswered, which is a different claim -- a player the map does not hold at
-        -- all is not a player with no speed.
+        -- CR 702.179e: a player's speed, LifeTotal's arm otherwise. CR
+        -- 702.179f is applied HERE and only here: Player.speed of Nothing (CR
+        -- 702.179b) answers Just 0. The outer Nothing means "which player?"
+        -- went unanswered.
         Quantity.Speed ref -> case playersOf ref of
           Just [pid] -> fmap (maybe 0 toInteger . Player.speed) (Map.lookup pid (GameState.players gs))
           _ -> Nothing
-        -- CR 726.1 / 727.1: does that player hold the designation? LifeTotal's and
-        -- Speed's arm in what it reads and how the reference is resolved, but NOT
-        -- in arity: CR 726.3 / 727.3 make the holder unique, so a disjunction over
-        -- the named players and a sum over them
-        -- agree on every board, and Queen Marchesa's "if an opponent is the monarch" is
-        -- answerable at any number of seats. The siblings keep their one-player
-        -- restriction, where the multi-player answer really is an aggregation choice
-        -- (#681). Relative AnyPlayer therefore asks "is there a monarch?", and the empty list a
-        -- departure (CR 800.4) can leave behind answers 0. Nothing stays reserved for a
-        -- reference that could not be resolved at all.
+        -- CR 726.1 / 727.1: does that player hold the designation? Unlike
+        -- LifeTotal's arm it answers a reference naming several players, as a
+        -- disjunction: CR 726.3 / 727.3 make the holder unique, so a sum
+        -- would agree (#681). Relative AnyPlayer therefore asks "is there a
+        -- monarch?".
         --
-        -- CR 726.5, for a condition or a count (Projection.View.layerTwo applies
-        -- it to a control grant): NO MONARCH answers Just 0, not
-        -- Nothing. No holder means CR 726.1's "there is no monarch
-        -- in a game until an effect instructs a player to become the monarch", and a
-        -- 0 on the measured side of a static ability's "as long as" clause makes that
-        -- ability's continuous effect do nothing -- which is exactly what CR 726.5
-        -- prescribes. Nothing would instead collapse to False through
-        -- Condition.holds' undeterminable path, which reaches the same answer for
-        -- this comparison by accident and would be the wrong claim about the rule.
+        -- CR 726.5, for a condition or a count (Projection.View.layerTwo
+        -- applies it to a control grant): NO MONARCH answers Just 0. Nothing
+        -- stays reserved for a reference that could not be resolved at all.
         --
-        -- CR 500.1: AsTurnBegan asks the same of the holder Engine.fileTurnBegan
-        -- recorded, whoever has held it since (Knights of the Black Rose's ruling).
+        -- CR 500.1: AsTurnBegan asks the same of the holder
+        -- Engine.fileTurnBegan recorded, whoever has held it since (Knights of
+        -- the Black Rose's ruling).
         Quantity.IsMonarch (CrownHeld.MkCrownHeld designation ref moment) -> case playersOf ref of
           Nothing -> Nothing
           Just pids ->
@@ -617,20 +548,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 732.1: the game's designation, IsMonarch's posture -- the neither-state
         -- (Nothing) answers 0.
         Quantity.HasDaytime daytime -> Just (if GameState.daytime gs == Just daytime then 1 else 0)
-        -- CR 702.131c / 702.195b: does that player have that rest-of-game mark?
-        -- IsMonarch's arm in shape and in arity, reaching that arity from the
-        -- opposite premise: rule 726.3 makes the monarch unique, so a disjunction
-        -- over the named seats and a sum over them agree there, while CR 702.131c
-        -- and CR 702.195b let every player hold the mark at once and the two come
-        -- apart. The disjunction is still what a card asks -- "you have the city's
-        -- blessing", "an opponent has an enduring story" -- where a sum would count
-        -- a table rather than answer a question.
-        --
-        -- A player who has never had the mark answers Just 0 and not Nothing,
-        -- IsMonarch's posture: "you don't have the city's blessing" is a state the
-        -- rule names, so a 0 on the measured side of a static ability's "as long
-        -- as" clause is the right reading. Nothing stays reserved for a reference
-        -- that could not be resolved at all.
+        -- CR 702.131c / 702.195b: does that player have that rest-of-game
+        -- mark? IsMonarch's disjunction over the named seats. Every player
+        -- can hold the mark at once, so a sum would differ, and the
+        -- disjunction is what a card asks. A player who has never had the
+        -- mark answers Just 0; Nothing stays reserved for an unresolved
+        -- reference.
         Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> case playersOf ref of
           Nothing -> Nothing
           Just pids -> Just (if Foldable.any (\pid -> maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
@@ -640,20 +563,15 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           Nothing -> Nothing
           Just pids -> Just (if Foldable.any (\pid -> maybe False ((== Just team) . Player.eventTeam) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
         -- CR 103.1: is that player the starting player? IsMonarch's
-        -- disjunction over the named seats.
+        -- disjunction over the named seats, against the head of
+        -- GameState.seating, which a departure never shortens, so a game
+        -- whose starting player has left still answers with them.
         --
-        -- The head of GameState.seating, which CR 103.1's last sentence defines as
-        -- the starting player's seat, and which that field is documented to be rotated
-        -- to. It is never shortened by a departure, so a game whose starting player has
-        -- left still answers with them -- the seat is the rule's subject, not who is
-        -- still playing.
+        -- Under the shared team turns option every player on that seat's team
+        -- is one (CR 103.1a,
+        -- docs/decisions/whether-a-starting-teammate-is-the-starting-player.md).
         --
-        -- Under the shared team turns option every player on that seat's team is one
-        -- (CR 103.1a, docs/decisions/whether-a-starting-teammate-is-the-starting-player.md).
-        --
-        -- An EMPTY roster answers 0 rather than Nothing, IsMonarch's posture: there is
-        -- no starting player, which is a number, and Nothing stays reserved for a
-        -- reference that could not be resolved at all.
+        -- An EMPTY roster answers 0 rather than Nothing.
         Quantity.IsStartingPlayer ref -> case playersOf ref of
           Nothing -> Nothing
           Just pids -> Just (if Foldable.any (\pid -> Foldable.any (Turn.sharesTurn gs pid) (Maybe.listToMaybe (GameState.seating gs))) pids then 1 else 0)
@@ -670,52 +588,36 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           Just [pid] -> Just (toInteger (Turn.turnsBegun kind pid gs))
           _ -> Nothing
         Quantity.TurnIs trait -> Just (if Turn.hasTrait trait gs then 1 else 0)
-        -- CR 122.1: how many counters of a kind that player has. The third arm on
-        -- LifeTotal's and Speed's terms -- live, one player only, through the same
-        -- playersOf.
+        -- CR 122.1: how many counters of a kind that player has, live and one
+        -- player only. A kind the player's map does not hold answers 0;
+        -- Nothing is reserved for the reference.
         --
-        -- A kind the player's map does not hold answers 0 rather than Nothing, which
-        -- is Player.counters' own convention and not this arm's invention: an absent
-        -- key means the player has none of that counter, and "none" is a number. The
-        -- outer Nothing is reserved for the reference, exactly as above.
-        --
-        -- "AN opponent has three or more poison counters" is therefore NOT written
-        -- here: it is an existential over the opponents, and it gets LifeTotal's
-        -- spelling -- Aggregation.Greatest over Scope.OverPlayers, with this arm
-        -- reading each candidate through PlayerRef.Candidate, since a maximum of at
-        -- least three and a member of at least three are the same claim. Viral
-        -- Spawning's Corrupted clause is that card, and CastSpec's three-seat
-        -- GrantedFlashback case is what proves the reading (a two-seat board cannot:
-        -- there "an opponent" and "your opponent" name one player).
+        -- "AN opponent has three or more poison counters" is written as
+        -- Aggregation.Greatest over Scope.OverPlayers, with this arm reading
+        -- each candidate through PlayerRef.Candidate (Viral Spawning).
+        -- CastSpec's three-seat GrantedFlashback case proves the reading.
         Quantity.PlayerCounters (PlayerCounterTally.MkPlayerCounterTally ref kind) -> case playersOf ref of
           Just [pid] -> fmap (\player -> toInteger (Foldable.sum (fmap (\one -> Map.findWithDefault 0 one (Player.counters player)) (countedKinds kind)))) (Map.lookup pid (GameState.players gs))
           _ -> Nothing
-        -- CR 700.5: that player's devotion. Nothing for a reference naming anything
-        -- but exactly one player, LifeTotal's arity and for its reason -- "your
-        -- devotion" is what every printing asks, and a table's worth of devotions
-        -- is an aggregation choice rather than a sum -- save a planar "your", the
-        -- planar team's (yoursOf): Nyx's chaos counts the permanents the team
+        -- CR 700.5: that player's devotion. Nothing for a reference naming
+        -- anything but exactly one player, save a planar "your", the planar
+        -- team's (yoursOf): Nyx's chaos counts the permanents the team
         -- controls.
         --
         -- CONTROL off the injected view rather than off Game.zoneMembers, which
-        -- slices the shared battlefield by OWNER: rule 110.2 is what the rule asks
-        -- and the two come apart (Count.controlledMatching carries the same note).
-        -- The COST comes off the same view, so CR 707.2's copiable mana cost is
-        -- honoured -- a Clone of a red creature contributes its copied {R} and not
-        -- the {U} its own card prints (data/scenarios/devotion/). A permanent the
-        -- projection cannot describe contributes nothing, as do CR 202.1b's
-        -- costless ones -- a land, a token.
+        -- slices the shared battlefield by OWNER (CR 110.2). The COST comes off
+        -- the same view, so CR 707.2's copiable mana cost is honoured
+        -- (data/scenarios/devotion/). A permanent the projection cannot
+        -- describe contributes nothing.
         --
-        -- CR 700.5a's layer bound is met by what this arm reads rather than by
-        -- the view it is handed: a mana cost, a controller and Filter.devotionBonus,
-        -- which only copy, control and text-changing effects write, so a bounded
-        -- and a finished view give one answer. The bonus comes off the copiable
-        -- player abilities, which no layer-6 removal empties -- Altar of the
-        -- Pantheon's ruling 2020-01-24, proven by
+        -- CR 700.5a's layer bound is met by what this arm reads: a mana cost, a
+        -- controller and Filter.devotionBonus, which only copy, control and
+        -- text-changing effects write. The bonus comes off the copiable player
+        -- abilities, which no layer-6 removal empties: Altar of the Pantheon's
+        -- ruling 2020-01-24, proven by
         -- data/scenarios/devotion/altar-of-the-pantheon-still-raises-devotion-after-losing-its-abilities.json.
-        -- Projection.conditionHolds hands a static ability's gate a view through
-        -- that ability's own layer without its own parts, which keeps a
-        -- devotion-gated continuous effect from reading its own output.
+        -- Projection.conditionHolds keeps a devotion-gated continuous effect
+        -- from reading its own output.
         Quantity.Devotion (Devotion.MkDevotion ref counted) -> case yoursOf playersOf ref of
           Just pids ->
             let colors = case counted of
@@ -730,20 +632,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.PartySize ref -> case playersOf ref of
           Just [pid] -> Just (partySizeOf viewOf pid gs)
           _ -> Nothing
-        -- CR 122.1's OBJECT reading, through the injected view exactly as the Power
-        -- arm above is -- so this arm never learns whether it is looking at a live
-        -- projection or a CR 608.2h snapshot, and Projection.viewWithLastKnown is what
-        -- answers Promising Duskmage's "if it had a +1/+1 counter on it" for a creature
-        -- CR 400.7 has already deleted.
-        --
-        -- Filter.counters rather than Object.counters: reading the object directly
-        -- would work while it lived and answer nothing at all once it died, which is
-        -- the whole case this arm exists for.
-        --
-        -- A kind the map does not hold answers 0 rather than Nothing, the convention
-        -- Object.counters and the PlayerCounters arm above both keep. The outer Nothing
-        -- means the VIEW could not describe the object -- it is gone and nothing was
-        -- filed under its id.
+        -- CR 122.1's OBJECT reading, through Filter.counters on the injected
+        -- view rather than Object.counters, so Projection.viewWithLastKnown
+        -- answers Promising Duskmage's "if it had a +1/+1 counter on it" for
+        -- a creature CR 400.7 has already deleted. A kind the map does not
+        -- hold answers 0; Nothing means the VIEW could not describe the
+        -- object.
         Quantity.ObjectCounters kind -> fmap (toInteger . Map.findWithDefault 0 kind . Filter.counters) mView
         -- CR 122.1 without the kind: the SUM over every kind the object carries, off the
         -- same field and the same view the arm above reads, so CR 608.2h answers this one
@@ -800,14 +694,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   )
             )
             mView
-        -- The designation as a 0/1, off the same view ObjectCounters reads -- so CR
-        -- 608.2h's last known information answers for an object that is gone, which is
-        -- what rule 702.112a's intervening "if" needs on resolution, and what CR 701.37a's
-        -- and Repeat Offender's clause conditions need on theirs.
-        --
-        -- Nothing only where the view cannot describe the object at all, exactly as
-        -- Power and ObjectCounters have it: an object nobody designated is not renowned,
-        -- which is an answer.
+        -- The designation as a 0/1, off the view so that CR 608.2h's last
+        -- known information answers for an object that is gone (CR 702.112a,
+        -- CR 701.37a). Nothing only where the view cannot describe the object
+        -- at all.
         Quantity.HasDesignation d -> fmap (\view -> if Set.member d (Filter.designations view) then 1 else 0) mView
         -- CR 701.37c: the value X had as the permanent became monstrous, read back by
         -- another ability of that same permanent -- HasDesignation's arm above with the
@@ -842,24 +732,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- cr-607-5-a-turncoat-kunoichi-sneaked-then-made-a-copy-of-karai-returns-the-card-to-hand
         -- proves it.
         Quantity.CastUsing designator -> fmap (\view -> if Foldable.any (\keyword -> Keyword.designatesCast designator keyword && castLinked keyword) (Filter.castUsing view) then 1 else 0) mView
-        -- CR 107.4h's third sentence as a 0/1, WasForetold's arm in every respect --
-        -- including the object it reads, which for Berg Strider is the PERMANENT the
-        -- spell became (CR 400.7d) and for Forsworn Paladin is the CR 602.2a ability
-        -- object an AgainstSlot aimed it at.
-        --
-        -- A CLASSIFICATION of the mana and never an effect's identity: what the view
-        -- reports is Parun.Types.ProductionTag, the closed half of what a unit carries,
-        -- and this arm asks it for one member.
+        -- CR 107.4h's third sentence as a 0/1. The object read is the
+        -- PERMANENT the spell became for Berg Strider (CR 400.7d), and for
+        -- Forsworn Paladin the CR 602.2a ability object an AgainstSlot aimed
+        -- it at.
         Quantity.TagWasSpent tag -> fmap (\view -> if Map.member tag (Filter.manaSpentTagColors view) then 1 else 0) mView
-        -- CR 107.4h conjoined with CR 202.2 over ONE unit: Boreal Outrider's "if
-        -- {S} of any of that spell's colors was spent to cast it". The colours the
-        -- view reports beside the tag are the units that carried it, so a
-        -- non-empty intersection with the object's own colours is the rule read
-        -- straight; snow mana that is colourless (CR 106.1b) meets no colour and
-        -- answers 0, as does snow mana of a colour the object is not.
-        --
-        -- A CLASSIFICATION like the arm above, one axis wider: a production tag
-        -- and a colour, never an effect's identity.
+        -- CR 107.4h conjoined with CR 202.2 over ONE unit: Boreal Outrider's
+        -- "if {S} of any of that spell's colors was spent to cast it". The
+        -- colours the view reports beside the tag are the units that carried
+        -- it, so a non-empty intersection with the object's own colours is
+        -- the rule; colourless snow mana (CR 106.1b) answers 0.
         Quantity.TagWasSpentOfOwnColor tag -> fmap (\view -> if Set.disjoint (Map.findWithDefault Set.empty tag (Filter.manaSpentTagColors view)) (Filter.colors view) then 0 else 1) mView
         Quantity.ChosenColorsItIs -> fmap (toInteger . Set.size . Set.intersection (Filter.sourceChosenColors context) . Filter.colors) mView
         -- Nothing for an undefined choice (CR 607.5a), which `determine` makes 0
@@ -937,15 +819,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                 BlockCompany.AnyCompany -> Filter.blocking view
                 BlockCompany.Alone -> Filter.blockingAlone view
            in fmap (\view -> if blocked view then 1 else 0) mView
-        -- CR 509.1h's other side of that same declaration, and a LOOK-BACK rather
-        -- than the arm above's snapshot read: off the log for the object the
-        -- quantity is aimed at (Game.wasBlockedThisTurn), DamageDealtThisTurn's
-        -- posture. Fyndhorn Druid is the reader.
-        --
-        -- Not Filter.blockStatus and not a Parun.Types.LastKnown field, which is what
-        -- rule 509.1h's last sentence rules out: a creature stays blocked after
-        -- every blocker leaves combat, and a snapshot taken as it dies has lost the
-        -- blockers CR 400.7 already deleted along with it.
+        -- CR 509.1h's other side of that declaration, a LOOK-BACK off the log
+        -- for the object the quantity is aimed at (Game.wasBlockedThisTurn;
+        -- Fyndhorn Druid). Not Filter.blockStatus nor a Parun.Types.LastKnown
+        -- field: a creature stays blocked after every blocker leaves combat,
+        -- and a snapshot taken as it dies has lost those blockers.
         Quantity.WasBlockedThisTurn -> fmap (\oid -> if Game.wasBlockedThisTurn gs oid then 1 else 0) mOid
         -- CR 702.51c off the cast's own record rather than over the board, so a
         -- convoker that has since left still counts (Knight-Errant of Eos). A
@@ -956,18 +834,13 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.Convokers ->
           let asCast oid = Map.findWithDefault oid oid (Scratch.enteringSpells (GameState.scratch gs))
            in fmap (\oid -> toInteger (Set.size (Count.convokersOf (asCast oid) (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)))))) mOid
-        -- CR 702.30a's window as a 0/1 -- echo's intervening "if", read of the
+        -- CR 702.30a's window as a 0/1, echo's intervening "if", read of the
         -- ability's own source at both CR 603.4 and CR 608.2a.
         --
-        -- Off the BOARD rather than off the view, DamageDealtThisTurn's posture
-        -- and for its reason: the answer relates an OBJECT to a PLAYER, and a view
-        -- of the one carries no name for the other. CR 603.3a is why the player is
-        -- named at all -- rule 702.30a's "you" is the controller the ability had
-        -- when it triggered, not whoever holds the permanent when it resolves.
-        --
-        -- controlClockOf is what makes the question answerable for a permanent that
-        -- left in response: CR 400.7 deletes the incarnation the clock lived on, and
-        -- CR 608.2h's record is where it still is.
+        -- Off the BOARD rather than the view: the answer relates an OBJECT to a
+        -- PLAYER, CR 702.30a's "you" being the controller the ability had when
+        -- it triggered (CR 603.3a). controlClockOf still answers for a
+        -- permanent that left in response (CR 608.2h).
         Quantity.ControlGained ControlWindow.SinceLastUpkeep ref -> case (playersOf ref, mOid) of
           (Just [pid], Just oid) -> Just (if Map.lookup pid (controlClockOf gs oid) == Just ControlClock.SinceLastUpkeep then 1 else 0)
           _ -> Nothing
@@ -987,30 +860,23 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.PlayedBy ref -> case (playersOf ref, mOid) of
           (Just [pid], Just oid) -> Just (if Map.lookup oid (GameState.cardsPlayed gs) == Just pid then 1 else 0)
           _ -> Nothing
-        -- CR 120.1's damage by the other side of each event, read off the event
-        -- log for the object the quantity is aimed at (Game.damageDealtThisTurn)
-        -- rather than off its view:
-        -- CR 608.2i is what makes the question answerable at all for a creature CR
-        -- 400.7 has deleted, and the log survives the death where the object does not.
-        --
-        -- "This turn" and not "as it died", which is the design call this arm settles:
-        -- the printed clause says this turn, and CR 120.6's regeneration and CR 120.3d's
-        -- wither and infect are three boards where the damage that was dealt is no
-        -- longer marked on the creature that took it.
+        -- CR 120.1's damage by the other side of each event, read off the
+        -- event log for the object the quantity is aimed at
+        -- (Game.damageDealtThisTurn) rather than off its view: CR 608.2i
+        -- makes the question answerable for a creature CR 400.7 has deleted.
+        -- "This turn" and not "as it died": after regeneration (CR 120.6),
+        -- wither or infect (CR 120.3d) the damage dealt is no longer marked.
         --
         -- The source filter judges each source as CR 120.1's event captured it
-        -- as the damage was dealt (Filter.dealtByView, CR 608.2h), with the
-        -- tallied object as the evaluated one (Blazing Effigy's "other
-        -- sources") and the surrounding effect's recipient as HeldByRecipient's
-        -- player (Grothama, All-Devouring's "sources they controlled").
+        -- (Filter.dealtByView, CR 608.2h), with the tallied object as the
+        -- evaluated one (Blazing Effigy) and the surrounding effect's recipient
+        -- as HeldByRecipient's player (Grothama, All-Devouring).
         --
         -- A Count.InHistory member has no object, only its snapshot, so the
-        -- tallied id is the snapshot's: Temple of Power totals each red source's
-        -- noncombat damage off the sources the log saw deal it.
+        -- tallied id is the snapshot's (Temple of Power).
         --
-        -- The recipient players are judged over every seat (historyPlayersOf), so
-        -- Vessel of the All-Consuming's "that player" is the seat its trigger
-        -- stamped. data/scenarios/vessel-of-the-all-consuming-*.json prove it.
+        -- The recipient players are judged over every seat (historyPlayersOf).
+        -- data/scenarios/vessel-of-the-all-consuming-*.json prove it.
         Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to extent excess) -> do
           recipients <- traverse historyPlayersOf to
           let judged = context {Filter.evaluated = mOid, Filter.evaluatedView = mView}
@@ -1025,39 +891,25 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
               dealtTo ev = Foldable.all (\pids -> Foldable.any (\x -> Foldable.elem x pids) (Recipient.playerOf (DamageEvent.target ev))) recipients
               admits ev = Foldable.all (== DamageEvent.kind ev) kind && Foldable.all (Filter.matches judged (Filter.dealtByView ev)) by && dealtTo ev
           fmap (toInteger . reading . Game.damageDealtThisTurn direction measure admits gs) (Foldable.asum [mOid, mView >>= Filter.identity])
-        -- CR 508.3b: how many of that player's opponents they declared attacked this
-        -- combat phase. LifeTotal's arm in shape -- live, one player only, resolved
-        -- through the same playersOf, and Nothing for a reference naming
-        -- anything but exactly one player, since "whose opponents?" has no sum.
+        -- CR 508.3b: how many of that player's opponents they declared
+        -- attacked this combat phase. Nothing for a reference naming anything
+        -- but exactly one player.
         --
         -- Read off Combat.declaredAttackedBy, that player's share of
-        -- Combat.declaredAttacked -- under the shared team turns option a
-        -- teammate's attack is not "you attacked" (CR 805.10c) -- and NOT
-        -- Combat.attacked, which is the reason Combat.declaredAttacked exists: CR
-        -- 508.4 says a creature put onto the battlefield attacking never
-        -- "attacked", for trigger events AND effects, and rule 702.121a's is an
-        -- effect.
+        -- Combat.declaredAttacked, since a teammate's attack is not "you
+        -- attacked" (CR 805.10c). NOT Combat.attacked: CR 508.4 says a creature
+        -- put onto the battlefield attacking never "attacked". Nor
+        -- Combat.declaredAttackedThisStep: melee's words are "this combat".
         --
-        -- Nor Combat.declaredAttackedThisStep, its step-scoped twin: melee's words are
-        -- "this combat", which CR 511.3's span matches and CR 500.1's does not. The two
-        -- coincide for every melee trigger printed -- CR 508.2b puts the trigger on the
-        -- stack in the step the declaration happened in -- so the fields are apart
-        -- because the two rules ask different questions, not because a card tells them
-        -- apart today.
+        -- NO liveness test on the players counted, deliberately: an opponent
+        -- who has since left the game (CR 800.4) still counts, so this does not
+        -- go through Count.playersFor's Opponent arm.
         --
-        -- NO liveness test on the players counted, deliberately: the record is what the
-        -- rule asks about, so an opponent who has since left the game (CR 800.4) still
-        -- counts, as does one whose attacker is no longer in combat. That is why this
-        -- does not go through Count.playersFor's Opponent arm, which folds only
-        -- Game.stillPlaying.
+        -- An EMPTY record answers 0 rather than Nothing.
         --
-        -- An EMPTY record answers 0 rather than Nothing: no attack declared is an
-        -- answered question, and outside a combat phase the cleared record (CR 511.3)
-        -- says the same thing. What is unanswered is only the reference.
-        --
-        -- AttackWindow.ThisTurn reads the turn's log instead, which CR 511.3 does not
-        -- clear and an additional combat phase (CR 500.8) adds to: battlefront's
-        -- "opponents you attacked this turn" (Korok, Liberated Rage).
+        -- AttackWindow.ThisTurn reads the turn's log instead, which CR 511.3
+        -- does not clear and an additional combat phase (CR 500.8) adds to
+        -- (Korok, Liberated Rage).
         Quantity.OpponentsAttacked window ref -> case playersOf ref of
           Just [pid] ->
             let attacked = case window of
@@ -1065,20 +917,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   AttackWindow.ThisTurn -> Game.attackedThisTurnBy gs pid
              in Just (toInteger (Foldable.length (filter (attackedOpponent (Game.teams gs) pid) (Set.toList attacked))))
           _ -> Nothing
-        -- CR 508.1a / 608.2i: how many creatures that player has declared as attackers
-        -- this turn -- rule 207.2c's raid, compared against 1. OpponentsAttacked's arm
-        -- in arity: Nothing for a reference naming anything but exactly one player,
-        -- since "whose attack?" has no sum. Tallied's in footing: a fold over
-        -- TurnRegisters.events, whose extent Engine.beginTurnOf's clearing makes
-        -- "this turn".
+        -- CR 508.1a / 608.2i: how many creatures that player has declared as
+        -- attackers this turn, raid (CR 207.2c) being this compared against
+        -- 1. Nothing for a reference naming anything but exactly one player;
+        -- an EMPTY log answers 0.
         --
-        -- The LOG and not Combat.declaredAttackers, which CR 511.3 clears at the end of
-        -- combat -- so the postcombat main phase, where every raid trigger this answers
-        -- is checked, would read an empty record. Game.attackersDeclaredThisTurn is the
-        -- fold, so a second reader cannot drift from this one.
-        --
-        -- An EMPTY log answers 0 rather than Nothing, as Tallied's does.
-        -- What is unanswered is only the reference.
+        -- The LOG and not Combat.declaredAttackers, which CR 511.3 clears at
+        -- the end of combat, before the postcombat main phase where raid
+        -- triggers are checked.
         Quantity.AttackersDeclaredThisTurn ref -> case yoursOf playersOf ref of
           Just pids -> Just (toInteger (Foldable.sum (fmap (Game.attackersDeclaredThisTurn gs) pids)))
           _ -> Nothing
@@ -1107,95 +953,62 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- an answered question. What is unanswered is only the reference.
         Quantity.Tallied tally ref ->
           fmap (Foldable.sum . fmap (\pid -> tallied viewOf context tally pid gs)) (historyPlayersOf ref)
-        -- CR 119.3 / 608.2i: how much life the players the tally names gained or lost
-        -- during the turn it names, SUMMED -- a live fold over that turn's log
-        -- (Game.turnLog). Summed rather than asked of one player, so "an opponent
-        -- lost life last turn" (Feast on the Fallen) is this over opponents compared
-        -- against 1, the amounts being positive.
-        --
-        -- The AMOUNTS are summed where the discard tally counts events, the printed
-        -- sentence asking how much life rather than how many gains. A loss counts
-        -- whatever was gained after it, and damage counts as its loss (Feast on the
-        -- Fallen's rulings, 2014-07-18; CR 120.3a).
+        -- CR 119.3 / 608.2i: how much life the players the tally names gained
+        -- or lost during the turn it names, SUMMED off that turn's log
+        -- (Game.turnLog). "An opponent lost life last turn" (Feast on the
+        -- Fallen) is this over opponents compared against 1. A loss counts
+        -- whatever was gained after it, and damage counts as its loss (Feast
+        -- on the Fallen's rulings, 2014-07-18; CR 120.3a).
         --
         -- The players are judged over every seat, departed ones included
-        -- (Count.historyPlayersFor): an opponent who lost life and then left the game
-        -- still lost it (CR 800.4i; Skewer the Critics' ruling, 2024-01-12; Florian,
-        -- Voldaren Scion's, 2021-09-24). Game.lifeChangedAmong is the fold spectacle
-        -- shares.
-        --
-        -- An EMPTY log answers 0 rather than Nothing, as Tallied's does.
-        -- What is unanswered is only the reference.
+        -- (Count.historyPlayersFor, CR 800.4i; Skewer the Critics' ruling,
+        -- 2024-01-12). An EMPTY log answers 0 rather than Nothing.
         Quantity.LifeChanged tally -> case historyPlayersOf (LifeTally.player tally) of
           Just pids -> Just (toInteger (Game.lifeChangedAmong (LifeTally.direction tally) (Game.turnLog (LifeTally.turn tally) (Filter.windowPlayer (LifeTally.turn tally) context) gs) (\x -> Foldable.elem x pids)))
           Nothing -> Nothing
-        -- CR 120.1 / 608.2i: how many of the players this reference names were dealt
-        -- damage during the turn the tally names. LifeChanged's arm in footing -- a
-        -- live fold over that turn's log (Game.turnLog) -- and
-        -- IsMonarch's in arity: the question is asked of each named player separately, so
-        -- a reference naming several is answered by counting them rather than by asking
-        -- "whose?". Furious Spinesplitter's "for each opponent who" is that count, and
-        -- rule 702.54a's bloodthirst is the same count compared against 1, which
-        -- Parun.Engine.Replacement.admitsEntry's Bloodthirst arm now asks.
+        -- CR 120.1 / 608.2i: how many of the players this reference names
+        -- were dealt damage during the turn the tally names, off that turn's
+        -- log. A reference naming several is answered by counting them
+        -- (Furious Spinesplitter); bloodthirst (CR 702.54a) is the same count
+        -- compared against 1.
         --
-        -- The PLAYERS are counted and not the events, which is why this filters the
-        -- player list rather than the log: two bolts at one opponent is one opponent.
+        -- The PLAYERS are counted and not the events: two bolts at one opponent
+        -- is one opponent. The history roster: an opponent dealt damage who has
+        -- since left the game still counts (CR 800.4i; Tymna the Weaver's
+        -- ruling). An EMPTY log answers 0 rather than Nothing.
         --
-        -- The history roster, LifeChanged's: an opponent dealt damage who has since
-        -- left the game still counts (CR 800.4i; Tymna the Weaver's ruling).
-        --
-        -- An EMPTY log answers 0 rather than Nothing, as Tallied's does.
-        -- What is unanswered is only the reference.
-        --
-        -- The kind narrows the log to CR 510.2's combat damage where a card says
-        -- so -- Tymna the Weaver's "opponents that were dealt combat damage".
-        --
-        -- The turn reaches back to the last one where a card says so -- Command the
-        -- Stage's "an opponent was dealt noncombat damage last turn" -- or over every
-        -- turn since the perspective's own last one, Marchesa, Resolute Monarch's
-        -- "since your last turn" (Game.turnLog).
+        -- The kind narrows the log to CR 510.2's combat damage where a card
+        -- says so. The turn reaches back to the last one (Command the Stage),
+        -- or over every turn since the perspective's own last one (Marchesa,
+        -- Resolute Monarch).
         Quantity.PlayersDealtDamage tally ->
           let dealt = DamageTally.dealt tally
            in case historyPlayersOf (DealtDamage.recipient dealt) of
                 Nothing -> Nothing
                 Just pids -> Just (toInteger (Foldable.length (filter (wasDealtDamage (DamageTally.turn tally) (DealtDamage.kind dealt) (DealtDamage.by dealt)) pids)))
-        -- CR 120.1 / 608.2i: how much damage in total the players this reference names
-        -- were dealt this turn -- rule 702.54b's "the total damage your opponents have
-        -- been dealt this turn", which Parun.Engine.Event's Bloodthirst arm asks with
-        -- PlayerRelation.Opponent.
-        --
-        -- SUMS the seats where the arm above counts them, which is the whole difference
-        -- between rule 702.54a's threshold and rule 702.54b's X: three damage to one
-        -- opponent and two to another is two opponents there and five here.
-        --
-        -- Same log, same CR 120.3a recipient, same roster (Chandra's Incinerator's
-        -- ruling) and the same empty-log answer of 0; only the reference is ever
-        -- unanswered. `by` asks what each source was as it dealt the damage
-        -- (Reverse Polarity's scenarios; Admiral Beckett Brass's ruling, "checks what
-        -- happened earlier in the turn").
+        -- CR 120.1 / 608.2i: how much damage in total the players this
+        -- reference names were dealt this turn (CR 702.54b). SUMS the damage
+        -- where the arm above counts the seats; otherwise the same log,
+        -- roster and empty-log answer of 0. `by` asks what each source was as
+        -- it dealt the damage (Reverse Polarity's scenarios; Admiral Beckett
+        -- Brass's ruling).
         Quantity.DamageDealtToPlayersThisTurn tally -> case historyPlayersOf (DealtDamage.recipient tally) of
           Nothing -> Nothing
           Just pids -> Just (toInteger (Foldable.sum (fmap (Game.damageDealtToPlayerThisTurn (DealtDamage.kind tally) (DealtDamage.by tally) gs) pids)))
-        -- CR 601.2i / 608.2i: how many spells that player cast during the turn the
-        -- tally names, folded off that turn's log (Game.turnLog), TheirLastTurn
-        -- read as each tallied player's own. LifeTotal's arm in
-        -- ARITY -- one player's tally, so a reference naming several answers "whose?"
-        -- rather than a sum.
+        -- CR 601.2i / 608.2i: how many spells that player cast during the
+        -- turn the tally names, folded off that turn's log (Game.turnLog),
+        -- TheirLastTurn read as each tallied player's own. One player's
+        -- tally, so a reference naming several answers Nothing rather than a
+        -- sum.
         --
-        -- Every printed reading reaches this arm through Aggregation.Greatest over
-        -- Scope.OverPlayers, whose candidate arrives as PlayerRef.Candidate -- "no
-        -- spells were cast last turn" is that maximum compared to 0, and "a player cast
-        -- two or more spells last turn" and Ertai's Scorn's "an opponent cast two or
-        -- more spells this turn" the same maximum compared to 2. Summing the seats
-        -- would answer those wrongly when two players cast one spell each.
-        -- Arboria's sums one seat, the defending player, so its Total is theirs.
+        -- "No spells were cast last turn" and "a player cast two or more" reach
+        -- this arm through Aggregation.Greatest over Scope.OverPlayers; summing
+        -- the seats would answer those wrongly when two players cast one spell
+        -- each.
         --
-        -- An ABSENT entry answers 0 rather than Nothing, as Tallied's
-        -- empty log does: nobody having cast is an answered question. What is
-        -- unanswered is only the reference.
-        --
-        -- The history roster, LifeChanged's: a spell cast by a player who has since
-        -- left the game was still cast (CR 800.4i).
+        -- An ABSENT entry answers 0 rather than Nothing. The history roster: a
+        -- spell cast by a player who has since left the game was still cast (CR
+        -- 800.4i).
         Quantity.SpellsCast tally -> case yoursOf historyPlayersOf (SpellTally.player tally) of
           Just pids -> Just (toInteger (Foldable.sum (fmap (\pid -> Map.findWithDefault 0 pid (Game.castsPerPlayer (Game.turnLog (SpellTally.turn tally) (Filter.windowPlayer (SpellTally.turn tally) context {Filter.recipient = Just pid}) gs))) pids)))
           _ -> Nothing
@@ -1211,38 +1024,32 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- keys by card, so it survives CR 400.7; the window is this game
         -- (Parun.EffectLintSpec's tally-window lint).
         Quantity.TimesHappened (TimesHappened.MkTimesHappened Happening.CastFromCommandZone _) -> fmap (\oid -> toInteger (Commander.timesCastFromCommandZone oid gs)) mOid
-        -- CR 608.2n / 608.2i: how many times the ability this evaluation is aimed at
-        -- has resolved during the turns named, activated or triggered, folded off
-        -- their log (Game.turnLog).
+        -- CR 608.2n / 608.2i: how many times the ability this evaluation is
+        -- aimed at has resolved during the turns named, activated or
+        -- triggered, folded off their log (Game.turnLog).
         --
-        -- Keyed on the object's SOURCE (Game.sameAbility), not its id, so
-        -- a copy's resolutions land on the original's key (CR 707.10b).
-        -- The LIVE object first: it is still on the stack while its own
-        -- clauses run. Snapshots.stackArchive behind it is a REGRESSION
-        -- FENCE.
+        -- Keyed on the object's SOURCE (Game.sameAbility), not its id, so a
+        -- copy's resolutions land on the original's key (CR 707.10b). The LIVE
+        -- object first: it is still on the stack while its own clauses run.
+        -- Snapshots.stackArchive behind it is a REGRESSION FENCE. An object
+        -- that is not an ability reads 0; Nothing only where the aim is at no
+        -- object, or an id naming nothing.
         --
-        -- An ability that has resolved no times is 0; Nothing only where
-        -- the aim is at no object, or an id naming nothing. An object
-        -- that is not an ability reads 0.
+        -- A COPY answers off its OWN id (CR 707.10): Resolve.Effect's
+        -- CopyStackObject arm re-stamps CR 602.2a's thisAbility slot, so the
+        -- read still lands once the original has been countered.
+        -- data/scenarios/copy's CR 707.10b Stifle cases prove that, once this
+        -- read's archive fence is off too.
         --
-        -- A COPY of the ability answers off its OWN id, CR 707.10's last sentence making
-        -- it an ability of its own: Resolve.Effect's CopyStackObject arm re-stamps CR
-        -- 602.2a's thisAbility slot, so the read still lands on an object once the
-        -- original has been countered out from under it. data/scenarios/copy's CR
-        -- 707.10b Stifle cases prove that, once this read's archive fence is off
-        -- too.
-        --
-        -- ACTIVATED counts CR 602.2's log instead, TurnRegisters.activationsThisTurn,
-        -- by the source object and the ability as activated: every activation of
-        -- this ability of this object this turn, the one resolving and any still on
-        -- the stack included, read as the effect is applied (CR 608.2h); a copy
-        -- reads its original's, having the same source (CR 707.10b). A
-        -- triggered ability reads 0. data/scenarios'
-        -- dragon-whelp scenarios are what prove it.
+        -- ACTIVATED counts TurnRegisters.activationsThisTurn instead, by the
+        -- source object and the ability as activated: every activation this
+        -- turn, the one resolving and any still on the stack included (CR
+        -- 602.2, 608.2h); a copy reads its original's (CR 707.10b). A triggered
+        -- ability reads 0. data/scenarios' dragon-whelp scenarios prove it.
         --
         -- Unprinted: an activation count over any window but this turn, which
-        -- reads this turn's regardless; Parun.EffectLintSpec's "no card writes a
-        -- tally window nothing prints" keeps it out of card data.
+        -- reads this turn's regardless; Parun.EffectLintSpec's "no card writes
+        -- a tally window nothing prints" keeps it out of card data.
         Quantity.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility act) which) -> do
           oid <- mOid
           obj <- Foldable.asum [Game.lookupObject oid gs, Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))]
@@ -1271,14 +1078,14 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                     && Count.activationMeets (ActivationsThisTurn.criteria tally) past
              in Just (toInteger (Foldable.length (filter counts (Foldable.toList (Turn.activationsThisTurn gs)))))
           _ -> Nothing
-        -- CR 706.1 / 608.2i: off TurnRegisters.rollsThisTurn, keyed as
-        -- TimesHappened's Resolved count is, by the Source of the ability this
-        -- is aimed at, which a zone change renews (CR 400.7); a copy shares it
+        -- CR 706.1 / 608.2i: off TurnRegisters.rollsThisTurn, keyed by the
+        -- Source of the ability this is aimed at, which a zone change renews
+        -- (CR 400.7); a copy shares it
         -- (docs/decisions/whether-a-copy-of-an-ability-rolls-for-this-ability.md).
-        -- The roller is CR 109.5's "you", the activating player, so a new
-        -- controller compares only their own rolls. "Other" leaves out every
-        -- roll of the asking resolution, which no printing words two of.
-        -- data/scenarios' free-range-chicken scenarios prove it, and
+        -- The roller is CR 109.5's "you", so a new controller compares only
+        -- their own rolls. "Other" leaves out every roll of the asking
+        -- resolution. data/scenarios' free-range-chicken scenarios prove it,
+        -- and
         -- cr-707-10b-a-copy-of-free-range-chicken-s-ability-rolls-for-that-ability
         -- the copy.
         Quantity.RollTotalsThisTurn tally -> do
@@ -1292,18 +1099,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   && Foldable.elem (PastRoll.roller past) pids
                   && PastRoll.total past == total
           pure (toInteger (Foldable.length (filter earlier (Foldable.toList (Turn.tallyThisTurn TurnRegisters.rollsThisTurn gs)))))
-        -- CR 700.4 / 702.69a: how many permanents, of any controller, were put into
-        -- a graveyard from the battlefield this turn. The arm above's log fold with
-        -- no keying on the evaluation's own object: rule 702.69a counts the whole
-        -- turn, where rule 702.40a counts only what came before the spell -- and
-        -- TurnRegisters.events is cleared at turn handoff, which is the whole of "this
-        -- turn".
-        --
-        -- A TOKEN counts: CR 111.7 puts it into the graveyard before CR 704.5d
-        -- removes it, so the move is logged like any other.
-        --
-        -- Always a number, never Nothing: the fold answers for an evaluation aimed
-        -- at no object at all, nothing here being read off one.
+        -- CR 700.4 / 702.69a: how many permanents, of any controller, were
+        -- put into a graveyard from the battlefield this turn. A TOKEN
+        -- counts: CR 111.7 puts it into the graveyard before CR 704.5d
+        -- removes it. Always a number, never Nothing.
         Quantity.PermanentsDiedThisTurn ->
           Just (toInteger (Foldable.length (Count.historyViews viewOf context gs (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard)) (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))))))
         -- CR 615.5: off the game-long tally, the log being cleared before a next
@@ -1331,29 +1130,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- the turn's log (Turn.phasesBegun). Always a number, never Nothing, for
         -- PermanentsDiedThisTurn's reason.
         Quantity.PhasesBegunThisTurn selector -> Just (toInteger (Turn.phasesBegun selector gs))
-        -- CR 100.6a / 730.1a: how many subgames have begun this match. Read off the
-        -- stored tally and not the log, PermanentsDiedThisTurn's arm's opposite on
-        -- that point: TurnRegisters.events is cleared at turn handoff and a subgame
-        -- outlives it, and CR 730.1b keeps the subgame's own log out of this one
-        -- entirely.
-        --
-        -- Always a number, never Nothing: nothing here is read off an object, so an
-        -- evaluation aimed at none still answers, and a match with no subgame is 0.
+        -- CR 100.6a / 730.1a: how many subgames have begun this match. Read
+        -- off the stored tally and not the log: TurnRegisters.events is
+        -- cleared at turn handoff, and CR 730.1b keeps the subgame's own log
+        -- out of this one. Always a number, never Nothing.
         Quantity.SubgamesThisMatch -> Just (toInteger (MatchScope.subgamesThisMatch (GameState.match gs)))
-        -- CR 309.7 / 903.8 / 701.54c: that player's game-long tally. LifeTotal's
-        -- arm in ARITY -- one player's tally, so a reference naming several
-        -- answers "whose?" rather than a sum -- and in SOURCE: read straight off
-        -- the player, because the log GameEvent.PlayerActed goes into is cleared
-        -- at every turn handoff.
-        --
-        -- LIVE, which is what CR 611.3a needs: Gloom Stalker's "as long as
-        -- you've completed a dungeon" is re-asked by Projection.conditionHolds
-        -- on every projection, so the double strike appears in the same settle
-        -- that CR 704.5t removed the dungeon in.
-        --
-        -- An ABSENT player answers 0 rather than Nothing, as SpellsCast's absent
-        -- entry does: having completed none is an answered question. What is unanswered
-        -- is only the reference.
+        -- CR 309.7 / 903.8 / 701.54c: that player's game-long tally, one
+        -- player's, read straight off the player, because the log is cleared
+        -- at every turn handoff. LIVE for CR 611.3a: Gloom Stalker's "as long
+        -- as you've completed a dungeon" is re-asked on every projection. An
+        -- ABSENT player answers 0 rather than Nothing.
         Quantity.Recorded record ref -> case playersOf ref of
           Just [pid] -> Just (maybe 0 (recordOf record) (Map.lookup pid (GameState.players gs)))
           _ -> Nothing
@@ -1387,29 +1173,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.CommanderColors (CommanderColors.MkCommanderColors ref colors) -> case playersOf ref of
           Just [pid] -> fmap (toInteger . Set.size . Set.intersection colors) (Commander.commanderColorIdentity pid gs)
           _ -> Nothing
-        -- CR 400.7 / 608.2i read as a 0/1: did the object this evaluation is aimed at
-        -- enter the battlefield this turn?
+        -- CR 400.7 / 608.2i as a 0/1: did the object this evaluation is aimed
+        -- at enter the battlefield this turn?
         --
-        -- BlockersBeyond's arm in shape -- read LIVE off game state rather than
-        -- through the injected view, an entry being an event and not a characteristic --
-        -- and Tallied's in extent: Engine.beginTurnOf clears the log at
-        -- the turn handoff, so "this turn" is the log's own reach and nothing here names
-        -- a window. LIVE matters for CR 611.3a -- Projection.conditionHolds
-        -- re-asks this every time the projection is taken, so the hexproof goes
-        -- away at the handoff rather than at whatever moment a snapshot had
-        -- been captured.
+        -- Read LIVE off game state, for CR 611.3a: Projection.conditionHolds
+        -- re-asks this at every projection, so a gated grant goes away at the
+        -- turn handoff that clears the log.
         --
-        -- Game.enteredBattlefieldChange and not a Scope.InHistory count: that arm matches a
-        -- Filter against the event's characteristic snapshot, where this asks whether one
-        -- particular id is the entrant.
-        --
-        -- An object that entered TWICE this turn (blinked and returned) is still 1 rather
-        -- than a tally: CR 400.7 makes the second arrival a new object with a new id, so
-        -- only the current incarnation's own entry can match.
-        --
-        -- Nothing only for an evaluation aimed at no object -- a member of an
-        -- Aggregation.Greatest over Scope.InHistory. A permanent that did not enter this
-        -- turn is 0, which is a number and not a failure.
+        -- Game.enteredBattlefieldChange and not a Scope.InHistory count: this
+        -- asks whether one particular id is the entrant. An object blinked and
+        -- returned is still 1, CR 400.7 giving the second arrival a new id.
+        -- Nothing only for an evaluation aimed at no object.
         Quantity.EnteredThisTurn ->
           fmap
             (\oid -> if Game.enteredThisTurn oid gs then 1 else 0)
@@ -1493,24 +1267,20 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
               wasCast = Foldable.any (maybe False castFromZone . Game.castOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
           pure (if Foldable.all (Foldable.elem owner) zoneOwners && wasCast then 1 else 0)
         -- CR 509.1g: how many creatures are blocking the object this
-        -- evaluation is aimed at, less the skipped count, floored at 0 -- one for rule
-        -- 702.23a's "beyond the first", none for Gang of Elk's "each creature
-        -- blocking it". A blocked creature whose blockers have all left reads 0
-        -- either way, which is why the skip is a parameter and not a + 1.
+        -- evaluation is aimed at, less the skipped count, floored at 0: one
+        -- for CR 702.23a's "beyond the first", none for Gang of Elk's "each
+        -- creature blocking it". A blocked creature whose blockers have all
+        -- left reads 0 either way, which is why the skip is a parameter and
+        -- not a + 1.
         --
-        -- Read LIVE off Combat.blockers rather than through the injected view, combat
-        -- being game state rather than a characteristic -- so an object CR 608.2h would
-        -- answer for still answers here while the declaration stands. What fixes the
-        -- number in time is the CALLER: Projection.freezeQuantities evaluates this as
-        -- the ability resolves, which is CR 702.23b's "calculated only once per combat".
+        -- Read LIVE off Combat.blockers. What fixes the number in time is the
+        -- CALLER: Projection.freezeQuantities evaluates this as the ability
+        -- resolves (CR 702.23b). Nothing only for an evaluation aimed at no
+        -- object.
         --
-        -- Nothing only for an evaluation aimed at no object -- a member of an
-        -- Aggregation.Greatest over Scope.InHistory. An object nobody blocked is in no
-        -- entry of the map and answers 0, which is a number and not a failure.
-        --
-        -- Only blockers still on the battlefield count: CR 506.4 removes one that
-        -- leaves from combat, which Game.ceaseCombat prunes from the set. The
-        -- scenario gang-of-elk-stays-5-4-when-its-blockers-leave is the proof.
+        -- Only blockers still on the battlefield count: Game.ceaseCombat prunes
+        -- one that leaves (CR 506.4). The scenario
+        -- gang-of-elk-stays-5-4-when-its-blockers-leave is the proof.
         Quantity.BlockersBeyond skipped ->
           fmap
             ( \oid ->
@@ -1518,22 +1288,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                  in max 0 (toInteger (Set.size blocking) - toInteger skipped)
             )
             mOid
-        -- CR 702.184c: Power's arm, with the substitution asked first. `perspective`
-        -- is CR 109.5's "you" of the ability being resolved -- its controller (CR
-        -- 113.8), unmoved by the re-aiming arms (AgainstSlot,
-        -- AgainstExiledPile), which only ever repoint `mOid`/`mView`, and unmoved
-        -- by whoever controls the stationing permanent
-        -- NOW: Tapestry Warden's ruling gates on the station ability's controller
-        -- controlling the Warden as it resolves. grantedToController walks the
-        -- battlefield through the same `viewOf` every other arm reads, so a snapshot
-        -- caller (CR 608.2h) answers False rather than reaching for a live board it was
-        -- never handed.
+        -- CR 702.184c: Power's arm, with the substitution asked first.
+        -- `perspective` is CR 109.5's "you" of the ability being resolved,
+        -- its controller (CR 113.8), unmoved by the re-aiming arms and by
+        -- whoever controls the stationing permanent NOW (Tapestry Warden's
+        -- ruling). grantedToController walks the battlefield through
+        -- `viewOf`, so a snapshot caller (CR 608.2h) answers False.
         --
         -- Without the substitution, the tapped creature's own TapsCounting
-        -- grants for station, where the ability's source matches the grant's
-        -- filter (Parun.Engine.Keyword.tapCountsOn), raise the power through
-        -- Parun.Engine.Keyword.tapsCounted, crew's reader (Sulu, Heroic
-        -- Helmsman). With it, they go unread
+        -- grants for station raise the power (Parun.Engine.Keyword.tapsCounted;
+        -- Sulu, Heroic Helmsman). With it, they go unread
         -- (docs/decisions/whether-a-station-power-multiplier-raises-a-toughness-stationer.md).
         Quantity.StationMeasure ->
           let substitutes = maybe False (grantedToController viewOf gs ControllerGrant.StationsUsingToughness) (Filter.perspective context)
@@ -1563,28 +1327,20 @@ grantedToController viewOf gs grant you =
     (maybe False (\v -> Filter.controller v == Just you && Set.member grant (Filter.controllerGrants v)) . viewOf)
     (Set.toList (GameState.battlefield gs))
 
--- Is this declared attack an attack on one of that player's OPPONENTS? CR 506.3
--- gives three things a creature can attack and rule 702.121a counts only the
--- first: attacking an opponent's planeswalker or a battle they protect is not
--- attacking that opponent, which melee's own ruling states outright.
---
--- CR 102.3's opponents, the reading Parun.Types.PlayerScope.Related Opponent and
--- Count.playersFor already share: every player not on that player's team, which
--- at two seats (CR 102.2) and in a free-for-all (CR 806.1) is every other player.
+-- Is this declared attack an attack on one of that player's OPPONENTS (CR
+-- 102.3)? Attacking an opponent's planeswalker or a battle they protect is
+-- not (CR 506.3, 702.121a; melee's ruling).
 attackedOpponent :: Teams.Teams -> PlayerId.PlayerId -> AttackTarget.AttackTarget -> Bool
 attackedOpponent teams pid target = case target of
   AttackTarget.OfPlayer other -> Teams.areOpponents teams pid other
   AttackTarget.OfPlaneswalker _ -> False
   AttackTarget.OfBattle _ -> False
 
--- CR 107.1 / 107.1a: one number divided by another, as an integer, rounded the
--- way the card says. `div` floors and `negate . div (negate x)` is its ceiling,
--- so both directions mean the neighbouring integer rather than "away from zero"
--- -- see Parun.Types.Rounding, which is where that reading is argued.
---
--- A divisor of 0 or less answers 0. The one that reaches it is Fireball's count
--- of the targets still legal as it resolves, and with none there is no
--- recipient to read the share (Fireball's ruling: no damage is dealt).
+-- CR 107.1 / 107.1a: one number divided by another, rounded the way the card
+-- says: both directions mean the neighbouring integer rather than "away from
+-- zero" (Parun.Types.Rounding). A divisor of 0 or less answers 0: Fireball's
+-- count of the targets still legal as it resolves, where with none no damage
+-- is dealt (its ruling).
 divide :: Rounding.Rounding -> Integer -> Integer -> Integer
 divide rounding n d
   | d <= 0 = 0
@@ -1609,30 +1365,21 @@ calculate arithmetic = case arithmetic of
   Arithmetic.NonNegative a -> max 0 a
 
 -- CR 208.2a, last sentence: an undeterminable number is 0, including inside a
--- calculation. TOTAL where evaluate is partial -- an Integer, never a Maybe.
+-- calculation. TOTAL where evaluate is partial.
 --
--- The recursion through Plus is what "inside a calculation" buys, and it is not
--- the same answer as substituting at the top: Tarmogoyf's printed 1+* is 1 when
--- its count cannot be determined, because it is the COUNT that becomes 0 and
--- not the sum. Every Parun.Types.Arithmetic calculation descends for that one
--- reason -- but only Plus's descent changes an answer on its own. Half of CR
--- 208.2a's substituted 0 is 0 whichever way it rounds, so Malignus, whose whole
--- CDA is a Quotient, reads 0 with no opponents either way; a multiple of that 0 is
--- 0 as well, and no printed characteristic-defining P/T contains a Negate at
--- all. Those three descents are consistency rather than a card's behaviour -- a
--- Times wrapping a Plus would differ, and no printed box holds one.
+-- The recursion through Plus is not the same as substituting at the top:
+-- Tarmogoyf's printed 1+* is 1 when its count cannot be determined. The other
+-- Parun.Types.Arithmetic calculations descend for consistency; no printed box
+-- tells them apart.
 --
--- SCOPED TO THE CHARACTERISTIC-DEFINING ABILITY, as CR 208.2a is: the caller is
--- Projection.applyCharacteristicPT, which layer 7a runs for an object in any
--- zone (CR 604.3 makes the ability function in all zones), and every other reader
--- of a quantity keeps evaluate's Nothing, but a condition and a resolution,
--- whose missing power or toughness reads 0 at the Measure arm
+-- SCOPED TO THE CHARACTERISTIC-DEFINING ABILITY, as CR 208.2a is: every other
+-- reader of a quantity keeps evaluate's Nothing, but a condition and a
+-- resolution, whose missing power or toughness reads 0 at the Measure arm
 -- (Filter.zeroMissingPowerToughness).
 --
--- It does NOT descend into a Count, and does not need to: an undeterminable
--- count IS the number CR 208.2a is talking about, so the 0 goes in whole here.
--- A Greatest or Total over an empty or undeterminable set is already 0 there
--- (CR 107.2, Parun.Engine.Count.aggregate).
+-- It does NOT descend into a Count: an undeterminable count IS the number CR
+-- 208.2a is talking about. A Greatest or Total over an empty or undeterminable
+-- set is already 0 there (CR 107.2).
 determine :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Quantity.Quantity -> Integer
 determine viewOf context gs oid = determineWith (evaluate viewOf context gs oid)
 
@@ -1648,24 +1395,17 @@ determineWith eval quantity = case quantity of
 
 -- CR 107.3m: substitute the value of X that was announced for the SPELL that
 -- became this permanent into a quantity an enters-the-battlefield replacement
--- effect reads -- "if an object's enters-the-battlefield triggered ability or
--- replacement effect refers to X, and the spell that became that object as it
--- resolved had a value of X chosen for any of its costs, the value of X for that
--- ability is the same as the value of X for that spell". Protean Hydra's "this
--- creature enters with X +1/+1 counters on it" is the pool's reader.
+-- effect reads (Protean Hydra).
 --
 -- A SUBSTITUTION at the entry site rather than a fallback inside
--- evaluateAgainst's InSlot arm, because rule 107.3m states the exception and its
--- limit in one sentence: "although the value of X for that permanent is 0". A
--- fallback would answer the announcement everywhere the permanent is asked --
--- for an activated ability of its own, where that same clause says 0.
+-- evaluateAgainst's InSlot arm, because the value of X for the permanent itself
+-- is 0: a fallback would answer the announcement everywhere the permanent is
+-- asked.
 --
--- Cost.substituteX's twin, one type over. The descent is Star.substituteStar's, for
--- the same reason: a composed quantity (1 + X) is still a reader of X -- proved
--- by the scenario banquet-guests-enters-with-twice-the-announced-x. No
--- descent into Count -- its per-member quantity is read against ANOTHER object,
--- so an X inside it would be that object's and not this entry's -- nor into
--- AgainstSlot or AgainstExiledPile, which re-aim the fold the same way.
+-- A composed quantity (1 + X) is still a reader of X, as the scenario
+-- banquet-guests-enters-with-twice-the-announced-x proves. No descent into
+-- Count, AgainstSlot or AgainstExiledPile, whose inner quantity is read against
+-- ANOTHER object.
 substituteAnnouncedX :: Natural.Type.Natural -> Quantity.Quantity -> Quantity.Quantity
 substituteAnnouncedX n quantity = case quantity of
   Quantity.InSlot slot | slot == Binding.variableX -> Quantity.Literal (toInteger n)
@@ -1673,24 +1413,19 @@ substituteAnnouncedX n quantity = case quantity of
   Quantity.AtMost atMost -> Quantity.AtMost (fmap (substituteAnnouncedX n) atMost)
   _ -> quantity
 
--- QuantitySlot.slots split by WHICH HALF of the binding the read is of: the
--- subset it reports that names an OBJECT. Exactly the AgainstSlot arms, which aim an inner
--- number at the object a slot names and reach Filter.soleInSlot to find it --
--- and that declines a slot naming several rather than picking one of them
--- (Binding.onlyOne's doctrine), so such a read is damaged by a plural slot.
+-- The subset of QuantitySlot.slots that names an OBJECT: exactly the
+-- AgainstSlot arms, which reach Filter.soleInSlot, and that declines a slot
+-- naming several, so such a read is damaged by a plural slot.
 --
--- The difference from QuantitySlot.slots is the InSlot arm, which reads the
--- slot's AMOUNT (Binding.amountOf, see evaluateAgainst above) and reaches
--- soleInSlot on no road at all. Parun.Types.SlotName is one flat namespace,
--- so a card MAY name an amount slot what a plural target slot is named;
--- classifying that read as a singular OBJECT read is what would reject such a
--- card for a reason that is not about it; see #2774. Resolve.quantitySlots is where the two halves are rejoined,
--- as presence for the D4 dataflow lint and arity for the count lint.
+-- The InSlot arm reads the slot's AMOUNT instead. Parun.Types.SlotName is one
+-- flat namespace, so a card MAY name an amount slot what a plural target slot
+-- is named, and classifying that read as a singular OBJECT read would wrongly
+-- reject it; see #2774. Resolve.quantitySlots rejoins the two halves, as
+-- presence for the D4 dataflow lint and arity for the count lint.
 --
--- Parun.Engine.Children's slot visitor at SlotArity.One, which is the arity it
--- reports AgainstSlot's slot at and no other slot's: WasBound names an object
--- slot too, but asks only whether it is bound and reaches soleInSlot on no
--- road, so a plural slot does not damage it.
+-- Parun.Engine.Children's slot visitor at SlotArity.One, the arity it reports
+-- AgainstSlot's slot at and no other slot's: WasBound asks only whether its
+-- slot is bound, so a plural one does not damage it.
 objectSlots :: Quantity.Quantity -> Set.Set SlotName.SlotName
 objectSlots =
   Const.getConst
@@ -1757,25 +1492,20 @@ playerRefIsSlotless ref = case ref of
   -- Slotless when every part is.
   PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
 
--- CR 611.2b: replace every PlayerRef.InSlot this quantity names with the baked
--- PlayerRef.Specific arm, off the players the resolution's bindings name, and
--- every HolderOfBound reading the slot's own object with the baked HolderOfObject, off the
--- objects they name. What
--- makes a "for as long as" condition that says "that player" answerable AFTER
--- its resolution: Parun.Engine.Expiry.arm bakes as the duration begins, so the
--- stored condition names a seat rather than a slot on an object whose bindings
--- the sweep cannot reach. Parun.Engine.Filter.bakeBound is the same move for a
--- target slot's atoms, and carries the argument for baking over threading.
+-- CR 611.2b: replace every PlayerRef.InSlot this quantity names with the
+-- baked PlayerRef.Specific arm, and every HolderOfBound with HolderOfObject,
+-- off what the resolution's bindings name. Parun.Engine.Expiry.arm bakes as
+-- the duration begins, so a stored "for as long as" condition names a seat
+-- rather than a slot on an object whose bindings the sweep cannot reach.
 --
--- The atom is LEFT STANDING when the environment names no player (or object) for the slot,
--- which is bakeBound's posture there too: Count.playersFor then answers Nothing
--- for it, Condition.holds collapses that to False, and CR 611.2b's duration
--- never starts -- rather than starting on a reference nothing can resolve.
+-- The atom is LEFT STANDING when the environment names no player (or object)
+-- for the slot: Count.playersFor then answers Nothing, Condition.holds
+-- collapses that to False, and CR 611.2b's duration never starts.
 --
 -- Every PlayerRef and Scope through Parun.Engine.Children, so a new arm
--- carrying either is baked without an arm here. Every Filter the quantity
--- nests too: a Count's (Rootwater Matriarch's "that creature is enchanted"),
--- an activation tally's and a linked card's criterion (Filter.bakeBound).
+-- carrying either is baked without an arm here. Every Filter the quantity nests
+-- too: a Count's (Rootwater Matriarch), an activation tally's and a linked
+-- card's criterion (Filter.bakeBound).
 bakeBound :: Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName ObjectId.ObjectId -> Quantity.Quantity -> Quantity.Quantity
 bakeBound players objects =
   let go =
@@ -1788,31 +1518,24 @@ bakeBound players objects =
               }
    in go
 
--- The player a per-player instruction is CURRENTLY applying to, substituted for
--- Parun.Types.PlayerRef.Candidate -- Shahrazad's "each player who doesn't win the
--- subgame loses half THEIR life", where the number is read against each payer's
--- own life total as the effect resolves rather than computed once and shared.
+-- The player a per-player instruction is CURRENTLY applying to, substituted
+-- for Parun.Types.PlayerRef.Candidate: Shahrazad's "each player who doesn't
+-- win the subgame loses half THEIR life". Parun.Engine.Count answers
+-- Candidate inside a Scope.OverPlayers fold off the candidate's view; an
+-- effect applying to a set of players has no view to hand.
 --
--- Candidate is the reference a card writes for "whichever player this reading is
--- aimed at", and Parun.Engine.Count answers it inside a Scope.OverPlayers fold off
--- the candidate's view. An effect applying to a set of players is the same
--- question with no view to hand, so it is answered by substitution instead --
--- which is exactly bakeBound's move, one reference over.
+-- A nested Count's SCOPE is substituted and its PER-MEMBER QUANTITY is not:
 --
--- A nested Count's SCOPE is substituted and its PER-MEMBER QUANTITY is not, which
--- is why its member visitor is left alone. The two halves ask different questions:
+-- - a scope names whose copy of a per-player zone the fold reads (CR 400.1),
+--   Nature's Resurgence's "each creature card in THEIR graveyard";
+-- - a per-member quantity is read against the member the fold has reached, so
+--   substituting inside would make Malignus' "the highest life total among your
+--   opponents" read the recipient's life in every member.
 --
---   * a scope names whose copy of a per-player zone the fold reads (CR 400.1) --
---     Nature's Resurgence's "each creature card in THEIR graveyard" is that
---     reference, and Count.playersFor answers a bare candidate with Nothing;
---   * a per-member quantity is read against the member the fold has reached, so
---     substituting this candidate inside would make Malignus' "the highest life
---     total among your opponents" read the recipient's life in every member.
---
--- Control is the question this reference cannot ask: the battlefield is shared
--- (CR 400.1) and Game.zoneMembers slices it by OWNER (see #161), so "each creature
--- THEY CONTROL" is Filter.HeldByRecipient off Filter.Context's recipient
--- instead. Parun.Engine.Resolve.Common.evaluateForRecipient supplies both.
+-- Control is the question this reference cannot ask: Game.zoneMembers slices
+-- the battlefield by OWNER (see #161), so "each creature THEY CONTROL" is
+-- Filter.HeldByRecipient off Filter.Context's recipient instead.
+-- Parun.Engine.Resolve.Common.evaluateForRecipient supplies both.
 forCandidate :: PlayerId.PlayerId -> Quantity.Quantity -> Quantity.Quantity
 forCandidate pid =
   let substitute ref = case ref of
@@ -1929,24 +1652,16 @@ recordOf record p = toInteger $ case record of
   PlayerRecord.RingTemptations -> Player.ringTemptations p
 
 -- Does this quantity make the read `wanted` names, anywhere inside it? CR
--- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX (#14
--- retired its dedicated constructor), and either read can sit anywhere inside a
--- quantity rather than only at its root -- so answering needs the same
--- recursion QuantitySlot.slots has, and an equality test against a bare X does
--- not answer it at all.
+-- 601.2b's announced X is a Quantity.InSlot naming Binding.variableX.
 --
 -- Resolve.hasRead asks it "does this card read X?" for the lint that pairs a
--- read against the cost's {X} (CR 107.3, CR 107.3a, CR 118.4), and "does it
--- read the mana spent on X?" for whether the payer is asked which mana that was
+-- read against the cost's {X} (CR 107.3, CR 107.3a, CR 118.4), "does it read
+-- the mana spent on X?" for whether the payer is asked which mana that was
 -- (Parun.Engine.Cost.recordXShares), and "does it read the total mana spent?"
--- for the same lint's spell whose X only that total, a type's share of it or
--- its colors read (Molten Note, Clay Champion, Chamber Sentry).
--- Vitalizing Cascade's "X plus 3" is the card that needs the recursion for X,
--- Soul Burn's limit inside an AtMost the one for the mana.
+-- for the same lint's spell whose X only that total reads (Molten Note).
 --
--- Every nested quantity is asked through Parun.Engine.Children: an operand,
--- a Greatest's per-member number, a payload aimed at another object. Only
--- InSlot's slot is an amount X can be; the other slots are never X.
+-- Every nested quantity is asked through Parun.Engine.Children. Only InSlot's
+-- slot is an amount X can be.
 hasRead :: StaticRead.StaticRead -> Quantity.Quantity -> Bool
 hasRead wanted quantity = case quantity of
   Quantity.InSlot slot -> wanted == StaticRead.ReadsX && slot == Binding.variableX
@@ -1972,12 +1687,12 @@ aimedPile quantity = case quantity of
   Quantity.AgainstExiledPile against -> Just (AgainstExiledPile.pile against)
   _ -> Nothing
 
--- CR 810.10a: the kinds of player counter this per-player quantity reads off a
--- fold's candidate, when that is all it is, each beside the quantity reading
--- that kind alone, so that a sum over players (Count.evaluate's
--- Scope.OverPlayers arm) counts a team's shared counters once and its members'
--- own ones each. data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json
--- and cr-810-10a-lumbering-megasloth-counts-a-team-s-poison-once.json prove it.
+-- CR 810.10a: the kinds of player counter this per-player quantity reads off
+-- a fold's candidate, when that is all it is, each beside the quantity
+-- reading that kind alone, so that a sum over players counts a team's shared
+-- counters once and its members' own ones each.
+-- data/scenarios/team/cr-810-10a-mycosynth-fiend-counts-the-opposing-team-s-poison-once.json
+-- proves it.
 --
 -- A compound answers none, a REGRESSION FENCE: no card sums counters over
 -- players through one.
@@ -1993,23 +1708,20 @@ candidateCounters quantity = case quantity of
 countedKinds :: Maybe PlayerCounterKind.PlayerCounterKind -> [PlayerCounterKind.PlayerCounterKind]
 countedKinds = maybe [minBound .. maxBound] pure
 
--- CR 800.4i: does this per-player quantity tally actions players took, so that a
--- fold over players (Count.evaluate's Scope.OverPlayers arm) still finds a player
--- who has left the game? True exactly where evaluateAgainst's own arm reads its
--- reference through historyPlayersOf, so the fold and the arm judge one roster.
--- The departure/cr-800-4i scenarios prove SpellsCast (Daybreak Ranger) and
--- LifeChanged (Savage Gorger).
+-- CR 800.4i: does this per-player quantity tally actions players took, so
+-- that a fold over players still finds a player who has left the game? True
+-- exactly where evaluateAgainst's own arm reads its reference through
+-- historyPlayersOf, so the fold and the arm judge one roster. A compound
+-- tallies where any part does, and a count where it reads the event log.
 --
--- A compound tallies where any part does, and a count where it reads the event
--- log: the same scenarios prove AtMost (Azula, Ruthless Firebender) and Count
--- (Ravenous Trap). Nothing observes Arithmetic, whose one tally over players
--- (Arboria) asks only about a defending player, who is still in the game; it
--- follows CR 800.4i all the same.
+-- The departure/cr-800-4i scenarios prove SpellsCast, LifeChanged, AtMost and
+-- Count. Nothing observes Arithmetic.
 --
--- Unprinted: a compound mixing a tally with a candidate's current state,
--- which would need that state as it last was once the candidate has left.
+-- Unprinted: a compound mixing a tally with a candidate's current state, which
+-- would need that state as it last was once the candidate has left.
 --
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+-- Exhaustive, not over Parun.Engine.Children: a classification, every arm
+-- judged by someone reading it.
 talliesWhatHappened :: Quantity.Quantity -> Bool
 talliesWhatHappened quantity = case quantity of
   Quantity.InSlot _ -> False
@@ -2166,16 +1878,11 @@ symbolValue symbol = case symbol of
 variablesOf :: ManaCost.ManaCost -> Integer
 variablesOf = toInteger . Foldable.length . filter (== ManaSymbol.Variable) . ManaCost.unwrap
 
--- CR 700.5: one player's devotion to a colour or combination of colours.
---
--- ONE QUESTION PER SYMBOL, and that is the whole content of CR 700.5's second
--- sentence: a symbol counts once if it is ANY of the named colours, so a {B/G}
--- counts once toward devotion to black and green rather than twice. Summing two
--- single-colour readings would be the other answer, and it is the wrong one.
---
--- CR 202.1b names the permanents that have no mana cost at all -- a land, and a
--- token whose creating effect gave it none -- so each contributes nothing; the
--- same Nothing covers a permanent the injected view cannot describe.
+-- CR 700.5: one player's devotion to a colour or combination of colours. ONE
+-- QUESTION PER SYMBOL: a {B/G} counts once toward devotion to black and
+-- green, so two single-colour readings must not be summed. A permanent with
+-- no mana cost (CR 202.1b), or one the injected view cannot describe,
+-- contributes nothing.
 --
 -- CR 700.5a's "effects that modify devotion" are added ONCE per question,
 -- however many colours it names: Altar of the Pantheon's ruling 2020-01-24.
@@ -2187,14 +1894,14 @@ devotionOf viewOf colors pid gs =
    in toInteger (Foldable.length symbols) + toInteger (Foldable.sum (fmap Filter.devotionBonus controlled))
 
 -- CR 700.8a / 700.8b: how many creatures that player controls can fill
--- distinct slots among CR 700.8's four creature types, each filling one slot at
--- most. That is a maximum bipartite matching, not a per-type sum: a changeling
--- fills one slot, not four. Hall's theorem settles it over the sixteen subsets
--- of the types: a subset can be filled exactly when each of its own subsets has
--- at least as many creatures with one of those types.
+-- distinct slots among CR 700.8's four creature types. A maximum bipartite
+-- matching, not a per-type sum: a changeling fills one slot, not four. Hall's
+-- theorem settles it over the sixteen subsets of the types: a subset can be
+-- filled exactly when each of its own subsets has at least as many creatures
+-- with one of those types.
 --
 -- data/scenarios/cost/cr-700-8b-a-changeling-fills-one-party-slot-so-tazri-takes-3-off.json
--- is what proves the matching.
+-- proves the matching.
 partySizeOf :: Count.ViewOf -> PlayerId.PlayerId -> GameState.GameState -> Integer
 partySizeOf viewOf pid gs =
   let partyTypes = Set.fromList [Subtype.Cleric, Subtype.Rogue, Subtype.Warrior, Subtype.Wizard]
@@ -2221,22 +1928,19 @@ controlGainedThisTurn gs pid oid current =
   Foldable.any ((== pid) . ControlChanged.after) (Game.controlChangesThisTurn oid gs) || Game.enteredUnderThisTurn oid current gs == Just pid
 
 -- | CR 608.2i: how many times this player did what the tally names this turn,
--- or during the turns a discard or draw tally names (Game.turnLog and
--- Game.drawsDuring, read from the perspective's seat for "since your last
--- turn"). Discards fold Game.discardOf rather than the Moved event the same
--- discard files, a cycled card counting (CR 702.29a) where the way admits it
--- (Game.discardAdmits); the filter reads the card as that Moved event saw it
--- leave the hand (CR 608.2i), since Discarded.card is the incarnation that
--- arrived. Draws read the turn-scoped tally Event keeps per draw; acts
--- Game.actionsDoneThisTurn's fold, dilemmas and crimes Game.doneThisTurn's.
+-- or during the turns a discard or draw tally names, read from the
+-- perspective's seat for "since your last turn". Discards fold Game.discardOf
+-- rather than the Moved event the same discard files, a cycled card counting
+-- (CR 702.29a) where the way admits it (Game.discardAdmits); the filter reads
+-- the card as that Moved event saw it leave the hand, since Discarded.card is
+-- the incarnation that arrived.
 --
 -- Land plays read CR 305.2a's own tally, GameState.landsPlayed, which only an
 -- active player's turn clears (Engine.openTurn): for anyone else it holds their
 -- last turn's plays, and CR 305.3 makes this turn's 0. The scenario
 -- river-of-tears-adds-blue-on-an-opponents-turn-after-a-land-on-its-controllers
--- proves the gate.
--- Excluding an origin, they fold the log's GameEvent.LandPlayed instead, which
--- names the zone (CR 305.1).
+-- proves the gate. Excluding an origin, they fold the log's
+-- GameEvent.LandPlayed instead, which names the zone (CR 305.1).
 tallied :: Count.ViewOf -> Filter.Context -> TurnTally.TurnTally -> PlayerId.PlayerId -> GameState.GameState -> Integer
 tallied viewOf context tally pid gs =
   let windowOf which = Filter.windowPlayer which context {Filter.recipient = Just pid}
@@ -2301,15 +2005,13 @@ greatestOfOneValue stored =
   Foldable.foldl' max 0 (Map.fromListWith (+) (fmap (Bifunctor.first StoredResult.value) (Map.toList stored)))
 
 -- | CR 607.2a / 613.7d: of the cards in exile that an ability of the context's
--- source exiled, the last one `criterion` matches (Game.lastExiled) --
--- Duplicant's "the last creature card exiled with it".
---
--- The membership test is Quantity.AgainstExiledPile's, Game.linkedPile's
--- OwnAbilities: data/scenarios/duplicant-ignores-what-an-acquired-ability-exiled.json
--- proves it skips what an acquired ability exiled. Read as the context's
--- reader (Filter.reader), a REGRESSION FENCE: no ability in data/cards/ an
--- object can acquire reads "the last card exiled with it". Nothing when the
+-- source exiled, the last one `criterion` matches (Game.lastExiled),
+-- Duplicant's "the last creature card exiled with it". Nothing when the
 -- context names no source or nothing matches.
+--
+-- data/scenarios/duplicant-ignores-what-an-acquired-ability-exiled.json proves
+-- it skips what an acquired ability exiled. Read as the context's reader
+-- (Filter.reader), a REGRESSION FENCE.
 lastCardExiledWith :: Count.ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe ObjectId.ObjectId
 lastCardExiledWith viewOf context gs criterion = do
   src <- Filter.source context

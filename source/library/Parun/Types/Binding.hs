@@ -16,33 +16,23 @@ import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristic
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.StickerRef as StickerRef
 
--- | CR 601.2: the cast-time choices bound to one named slot of a spell or ability
--- on the stack. A record, not a sum: a field per binding kind, and a kind absent
--- for this slot is Nothing. The record shape is what lets two binding
--- environments be combined field-by-field (Parun.Engine.Binding.mergeBinding)
--- without a tag to case on. Each reserved name carries one kind and a target
--- slot only its recipients; three slots fill two fields: a payment of several
--- objects, whose `targets` and `objects` name the same objects
--- (Parun.Engine.Binding.setPaid), a DealDamage `damaged` slot, whose
--- `objects` are the objects it damaged and `targets` the players
--- (Parun.Engine.Resolve.Arms.Damage.dealDamage), and a cast trigger's
--- castSpellTargets, split the same way (Parun.Engine.Binding.setCastSpellTargets). So the merge is total and order-independent by
--- construction rather than by luck. Grows a field per future binding (a for-each count).
+-- | CR 601.2: the cast-time choices bound to one named slot of a spell or
+-- ability on the stack. A record, not a sum, so
+-- Parun.Engine.Binding.mergeBinding can combine two environments field by
+-- field; a kind absent for this slot is Nothing.
 --
--- A CHOICE AN EFFECT OFFERS does not belong here: CR 608.2d has the player
--- announce it while applying the effect, so it is asked and consumed inside
--- Parun.Engine.Resolve without ever being stored. Magical Hack's two basic land
--- types are that shape.
+-- Most slots fill one field. A payment of several objects names the same ones
+-- in `targets` and `objects` (Parun.Engine.Binding.setPaid); a DealDamage
+-- `damaged` slot and a cast trigger's castSpellTargets split objects into
+-- `objects` and players into `targets`.
+--
+-- A choice an effect offers does not belong here: CR 608.2d has it announced
+-- while applying the effect, so Parun.Engine.Resolve asks and consumes it
+-- without storing it.
 data Binding = MkBinding
   { -- | CR 601.2c: the targets chosen for this slot; each re-validated at CR
-    -- 608.2b. A SET and not one Recipient, because one instance of the word
-    -- "target" can take several ("up to two target creatures") -- and a set
-    -- rather than a sequence because CR 601.2c forbids the same target twice for
-    -- one instance, and the game gives the chosen targets no order.
-    --
-    -- Nothing and never an empty set: a slot the caster declined (CR 115.6) has
-    -- no binding at all, which is what keeps CR 608.2b measuring the slots
-    -- FILLED.
+    -- 608.2b. Nothing and never an empty set: a slot the caster declined (CR
+    -- 115.6) has no binding, which keeps CR 608.2b measuring the slots FILLED.
     targets :: Maybe (Set.Set Recipient.Recipient),
     -- | CR 601.2b: the value chosen for a variable in the cost (X), or a number
     -- the resolution bound, which can be negative (CR 107.1b: a creature's

@@ -12,22 +12,15 @@ import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.IfTaken as IfTaken
 
 -- CR 118.12: does this clause's printed "If you do" hold? A clause naming no
--- earlier one always happens; one that names an earlier clause of this mode
--- instance happens only if that clause's instructions ran -- Tweeze's "you may
--- discard a card. If you do, draw a card".
+-- earlier one always happens.
 --
--- Off the fold's record of what ran, so the answer is the one the named clause's
--- own riders gave (Clause.ifTaken says why that rather than the board), and a
--- name the fold has not reached -- a later clause, or one that does not exist --
--- has not run. ANY of the names is enough, which is what Worms of the Earth's "if
--- a player does either" prints over the two halves of an either-or pair; the
--- negative, Browbeat's "if no one does", holds when NONE of them ran. Lich's
--- "if you can't" holds when one did not run: CR 118.12 makes that instruction a
--- cost, and CR 118.3 refuses to start a cost that cannot be paid in full
--- (`exercises`; Egon, God of Death's ruling of 2021-02-05). Asked BEFORE the
--- other three, so a skipped clause raises no prompt.
---
--- A pure function rather than a Game action: it reads nothing but the fold.
+-- Read off the fold's record of what ran, not the board (Clause.ifTaken says
+-- why); a name the fold has not reached has not run. ANY of the names is
+-- enough, while the negative (Browbeat's "if no one does") holds when NONE ran.
+-- Lich's "if you can't" holds when one did not run, since CR 118.3 refuses to
+-- start a cost that cannot be paid in full (`exercises`; Egon, God of Death's
+-- ruling of 2021-02-05). Asked BEFORE the other three, so a skipped clause
+-- raises no prompt.
 holds :: Set.Set ClauseIndex.ClauseIndex -> Clause.Clause card ability -> Bool
 holds ran clause = case Clause.ifTaken clause of
   Nothing -> True

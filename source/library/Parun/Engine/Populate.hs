@@ -1,21 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.36, populate: "choose a creature token you control and create a
--- token that's a copy of that creature token", and the whole of the keyword
--- action.
---
--- Parun.Engine.Forage's sibling, and standing on the same ground: rule 701 is a
--- keyword-action rule exactly as rule 702 is a keyword rule, so the procedure
--- lives in the engine rather than in card data. The closed\/open invariant
--- forbids the rules core casing on an EFFECT's identity, and nothing here does
--- -- Parun.Engine.Resolve.Arms.Counters's Effect.Populate arm calls in without saying
--- which effect it is.
---
--- Rule 701.36 has no "whenever a player populates", so there is no GameEvent
--- here and no trigger condition to hang one on -- Parun.Engine.Forage writes
--- PlayerAction.Forage only because Corpseberry Cultivator watches it. Scryfall
--- @o:"populates"@, 2026-09-18, returns no card; a printing worded that way is
--- what would need one.
+-- | CR 701.36, populate. A keyword action, so its procedure lives in the
+-- engine; nothing here learns which effect called it. No card watches a
+-- populate (Scryfall, 2026-09-18), so none is recorded as an event.
 module Parun.Engine.Populate where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -38,42 +25,22 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.TapState as TapState
 
--- | CR 701.36a's candidate set: every creature token this player controls.
---
--- The creature half is read off the PROJECTION (CR 613), so a token animated by
--- a continuous effect is a candidate and a creature token that has stopped being
--- a creature is not. The token half is Game.isToken (CR 111.6), which no
--- continuous effect can change.
---
--- ASCENDING, so the single-candidate shortcut below and a transcript are
--- deterministic -- Parun.Engine.Forage.foodCandidates' posture.
+-- | CR 701.36a's candidate set: every creature token this player controls, the
+-- creature half read off the PROJECTION (CR 613). ASCENDING, so the
+-- single-candidate shortcut below and a transcript are deterministic.
 candidates :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 candidates pid gs =
   List.sort (filter (\oid -> Game.isToken oid gs && Projection.isCreatureOf oid gs) (Projection.controls pid gs))
 
 -- | CR 701.36a: choose a creature token this player controls and create a token
--- that's a copy of it.
+-- that's a copy of it, answering the tokens created (Determined Iteration). A
+-- player controlling none creates nothing (CR 701.36b). The ObjectId is the
+-- object the prompt names.
 --
--- The ObjectId is the object the prompt names -- the spell or ability resolving.
+-- CHOOSE, not target, so there is no CR 608.2b legality to re-check.
 --
--- Asked through Game.chooseAmong.
---
--- CHOOSE, not target: rule 701.36a says "a creature token you control" without
--- saying "target", so nothing was declared on the stack (CR 601.2c) and there is
--- no CR 608.2b legality to re-check.
---
--- CR 701.36b: a player controlling no creature token creates nothing, which the
--- rule states outright rather than leaving to CR 608.2d.
---
--- The copy is minted through Event.createTokens with the chosen token's COPIABLE
--- values (CR 707.2), which is the same funnel and the same snapshot
--- Parun.Engine.Resolve.Arms.Objects's Effect.CreateCopy arm uses -- so CR 614.12's
--- entry loop and CR 111.5's rollback point are the ones every token gets. CR
--- 707.2 copies no counters and rule 701.36a states no riders, so the copy enters
--- untapped and bare.
---
--- Returns the tokens created, for a card naming "the token created this way"
--- (Determined Iteration).
+-- Minted through Event.createTokens with the chosen token's COPIABLE values (CR
+-- 707.2), so the copy enters untapped and with no counters.
 populate :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
 populate settle pid resolving = do
   gs <- State.get

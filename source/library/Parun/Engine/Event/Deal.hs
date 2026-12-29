@@ -33,20 +33,14 @@ import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
 
--- The same loop, answering CR 615.13's second question as well: WHICH prevention
--- effects applied on the way, and how much each of them prevented.
+-- The same loop, answering CR 615.13's second question as well: which
+-- prevention effects applied on the way, and how much each prevented. Only the
+-- damage class can answer anything but the empty list (CR 615.1).
 --
--- A separate entry rather than a wider applyReplacementsIn because only the
--- damage class can answer anything but the empty list -- CR 615.1 makes a
--- prevention effect a thing that watches a DAMAGE event -- so every other caller
--- would be threading a value it knows is empty.
---
--- The survivors are a LIST for the same class's other reason: CR 614.9's
--- counted redirection (Harm's Way) moves part of an event and leaves the rest
--- where it was, so one proposed damage event can come out of the loop as two.
--- Every other class comes out as at most one, which applyReplacementsIn reads
--- off the first component alone. Each survivor carries what applied to it (CR
--- 614.5), for a countdown left unspent to meet it afterwards (`reopened`).
+-- The survivors are a list because CR 614.9's counted redirection (Harm's Way)
+-- moves part of an event and leaves the rest where it was. Each carries what
+-- applied to it (CR 614.5), for a countdown left unspent to meet it afterwards
+-- (`reopened`).
 --
 -- `earlier` is what the batch has already prevented and let through, and the
 -- answer extends it: CR 702.64b's ceiling and CR 615.10's floor span one
@@ -66,42 +60,33 @@ resolveDamage :: Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Re
 resolveDamage allowances spent earlier de =
   applyReplacementsReporting Nothing Set.empty allowances spent earlier (ProposedEvent.WouldDealDamage de)
 
--- CR 608.2f / 510.2: settle a whole batch of SIMULTANEOUS damage events, and
--- answer the survivors. The typed door Parun.Engine.Damage uses, so Damage never
--- cases on a ProposedEvent or on a ReplacementEffect.
+-- CR 608.2f / 510.2: settle a whole batch of simultaneous damage events, and
+-- answer the survivors. The typed door Parun.Engine.Damage uses, so Damage
+-- never cases on a ProposedEvent or on a ReplacementEffect.
 --
--- Replacement.oneEventPerRecipient joins what landed on one recipient: a
--- redirect moving one proposal of a source onto a recipient another proposal of
--- it is already damaging, which
--- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md
--- makes one event. A split that moved nothing is rejoined earlier, in
--- chooseAndApply. Run over the whole batch because a half can come back as a
--- DamageThread; the key's source component keeps a CR 510.2 batch's separate
--- dealers apart. Halves that come back together are joined earlier, in
--- settleThreads.
+-- Replacement.oneEventPerRecipient joins what landed on one recipient
+-- (docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md).
+-- Run over the whole batch because a half can come back as a DamageThread; the
+-- key's source component keeps a CR 510.2 batch's separate dealers apart. A
+-- split that moved nothing is rejoined earlier, in chooseAndApply, and halves
+-- that come back together in settleThreads.
 --
--- Each event still runs its OWN CR 616.1 loop (CR 614.5, 615.10). What only the
--- BATCH can state:
+-- Each event still runs its own CR 616.1 loop (CR 614.5, 615.10). What only the
+-- batch can state:
 --
---   * CR 616.1's APNAP clause, because a lone event has one affected object and
---     so one chooser: only a batch can present choices to two players at once.
---     orderBatch walks the batch in that order, each seat's questions asked in
---     its turn.
---   * CR 615.7's ALLOCATION, because the shield is a single resource divided
---     across the whole batch and the rule gives that choice to the shielded side.
---     orderBatch asks it and hands back each event's share of every countdown.
---   * CR 615.13's GROUPING, because that rule fires an ability "each time a
---     prevention effect is applied to one or more simultaneous damage events",
---     so one instance reaching three of this batch's events is ONE prevention of
---     the total rather than three.
---   * CR 615.8's INSTANCE, because "the next time a specific source would
---     deal damage" is every event that source deals at that time (CR 510.2),
---     so a one-use prevention row is spent once the batch is settled rather
---     than by its first event (Replacement.spendPrevented). A shield counter
---     comes off then too, one per batch (Replacement.shieldsApplied).
---   * CR 700.1's EVENT, because "if damage would be dealt" looks for everything
---     dealt at once, so what a row runs in the damage's place is queued for the
---     batch and not for each event (Replacement.joinInsteads).
+-- - CR 616.1's APNAP clause: only a batch can present choices to two players at
+--   once. orderBatch asks each seat in its turn.
+-- - CR 615.7's allocation: orderBatch asks how each countdown is divided across
+--   the batch and hands back each event's share.
+-- - CR 615.13's grouping: one instance reaching several of this batch's events
+--   is one prevention of the total.
+-- - CR 615.8's instance: "the next time a specific source would deal damage" is
+--   every event that source deals at that time (CR 510.2), so a one-use
+--   prevention row is spent once the batch is settled rather than by its first
+--   event (Replacement.spendPrevented). A shield counter comes off then too,
+--   one per batch (Replacement.shieldsApplied).
+-- - CR 700.1's event: what a row runs in the damage's place is queued for the
+--   batch and not for each event (Replacement.joinInsteads).
 resolveDamageBatch :: [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [Prevention.Prevention])
 resolveDamageBatch events = do
   before <- State.get
@@ -124,16 +109,15 @@ resolveDamageBatch events = do
 --
 -- What waits is joined per recipient first (Replacement.oneThreadPerRecipient):
 -- two redirects landing parts of one source's damage on one recipient make one
--- event there, so Pyromancer's Gauntlet adds 2 to it once (CR 614.5). Proved by
--- the scenario harms-way-twice-onto-one-recipient-takes-pyromancers-gauntlet-once.
+-- event there (CR 614.5). Proved by
+-- harms-way-twice-onto-one-recipient-takes-pyromancers-gauntlet-once.
 --
--- CR 805.6: the active team's players make their choices in whatever order
--- they like, so the first round in which that order changes what settlesFirst
--- admits (teamOrderMatters) asks the team for it (inActiveTeamOrder), and
--- `named` carries the answer through every later round. Seat order before
--- then, where no order is observable. The team scenarios
--- cr-805-6-the-active-team-names-which-teammate-s-damage-choice-comes-first
--- and its control prove it.
+-- CR 805.6: the first round in which the active team's order changes what
+-- settlesFirst admits (teamOrderMatters) asks the team for it
+-- (inActiveTeamOrder), and `named` carries the answer through every later
+-- round. Seat order before then, where no order is observable. Proved by
+-- cr-805-6-the-active-team-names-which-teammate-s-damage-choice-comes-first and
+-- its control.
 --
 -- `done` is the damage earlier rounds settled. Once nothing waits, what of it a
 -- countdown still has points for settles again (`reopened`).
@@ -168,15 +152,12 @@ settleThreads named earlier done threads = do
 -- kept from it, or gave only part of it, still has points, another row having
 -- taken the damage its share was for; that row can apply again, so a shield is
 -- never left unspent while damage it covers is dealt. A prevention is taken off
--- what has applied, since it prevents each 1 damage until it is at 0, but
--- not from damage that can't be prevented, which it meets once (CR 615.12a). A
--- redirect stays spent on what it moved (CR 614.5).
+-- what has applied, but not from damage that can't be prevented, which it meets
+-- once (CR 615.12a). A redirect stays spent on what it moved (CR 614.5).
 --
 -- Each round spends a countdown or ends one row's chance at an event, so this
--- terminates. Proved by the scenarios
+-- terminates. Proved by
 -- a-shield-circle-of-protection-red-left-unspent-stops-the-other-giant,
--- a-shield-left-unspent-meets-the-rest-of-the-hit-eye-for-an-eye-answered,
--- cover-of-winter-left-unspent-on-you-stops-more-of-your-blockers-damage,
 -- harms-way-left-unspent-on-a-player-redirects-a-creatures-damage and
 -- a-second-shields-surplus-meets-damage-furnace-of-rath-adds.
 reopened :: Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> [Either Replacement.DamageThread Replacement.DamageThread]

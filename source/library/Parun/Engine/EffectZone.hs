@@ -2,21 +2,13 @@
 
 -- CR 113.6m's "or effect" half, asked of an EFFECT: does it move the object the
 -- ability is on out of a particular zone, and which zones? The ABILITY-level
--- readings that rule defines fold this over an ability's effects, one per kind
--- of ability: Parun.Engine.AbilityZone.zonesFunctionedIn takes the cost half
--- (Parun.Engine.AbilityZone.costZones) alongside it, and
--- Parun.Engine.Event.Trigger.zonesFunctionedIn has no cost half to take.
+-- readings (Parun.Engine.AbilityZone.zonesFunctionedIn and
+-- Parun.Engine.Event.Trigger.zonesFunctionedIn) fold this over an ability's
+-- effects.
 --
--- Here rather than in Parun.Engine.Cost because it is a classification of an
--- EFFECT and that module's whole contract is to be the sole casing home for a
--- CostComponent; Parun.Engine.ManaAbility is the precedent for the shape and for
--- the module boundary.
---
--- Casing on Effect here is not a breach of design.md section 1, for the reason
--- Parun.Engine.ManaAbility gives: the closed half may depend on a CLASSIFICATION
--- of effects, and this function is one. What stays forbidden is a case that acts
--- on WHICH effect it is, and every arm below answers the one question in the
--- type.
+-- Casing on Effect here is a CLASSIFICATION, not a breach of design.md section
+-- 1, as Parun.Engine.ManaAbility is: every arm below answers the one question
+-- in the type, never WHICH effect it is.
 module Parun.Engine.EffectZone where
 
 import qualified Data.Foldable as Foldable
@@ -58,41 +50,24 @@ conjoin clauses = case clauses of
 onlyIn :: Set.Set Zone.Zone -> [Set.Set Zone.Zone]
 onlyIn = fmap Set.singleton . Set.toList
 
--- CR 113.6m: "an ability whose cost or effect specifies that it moves the object
--- it's on out of a particular zone". Empty for an effect that specifies no
--- such move, which leaves CR 113.6's own default in place -- the ability
--- functions on the battlefield.
+-- CR 113.6m. Every zone the effect names, and empty for an effect that
+-- specifies no such move, which leaves CR 113.6's default, the battlefield, in
+-- place. The callers conjoin the zones.
 --
--- Two conditions, both the rule's own: the effect has to name the zone it moves
--- the object out of, the origin Effect.MoveToZone carries; and the object moved
--- has to be "THE OBJECT IT'S ON", the `itself` set this carries. Raise Dead's
--- target says nothing about where its own ability functions.
+-- The effect has to name the zone it moves the object out of, and the object
+-- moved has to be "THE OBJECT IT'S ON", the `itself` set: Raise Dead's target
+-- says nothing about where its own ability functions. A SET because CR 400.7
+-- gives one card two names, CR 113.7's source and CR 400.7e's `became`, and
+-- only the caller knows which of those is the same card here.
 --
--- A SET rather than Parun.Engine.Binding.triggerSource alone, because CR 400.7
--- gives one card two names: a bearer whose own departure is what triggered the
--- ability is read as CR 113.7's source for its characteristics and as CR
--- 400.7e's `became` for anything done TO it, and only the caller knows which of
--- those is the same card here. Parun.Engine.Event.Trigger.zonesFunctionedIn is
--- what decides, off the condition; Parun.Engine.AbilityZone.zonesFunctionedIn
--- passes the source slot alone, an activation binding no event slot.
---
--- The DELAYED ABILITIES the reading is against -- CR 113.6m's final sentence
--- needs the text an Effect.ArmDelayedTrigger stands for. An arm inside a quoted
--- ability carries it (Parun.Engine.Game.carriedDelayedAbility); any other names
--- it (Parun.Types.Face.delayedAbilities holds the payload). Every caller supplies
--- the map off the same characteristics the ability is read from
--- (PC.delayedAbilities), which is where Parun.Engine.Projection's
--- declaredDelayedAbility resolves the name at run time. Rule
--- 702's own roster
--- (Parun.Engine.Keyword.mintedDelayedAbilities) is unioned in BEHIND that map, the
--- order Parun.Engine.Resolve.Arms.Objects's ArmDelayedTrigger arm resolves a name in, so the two cannot
--- disagree about what a minted name stands for. A regression fence rather than a
--- proof: every move on that roster states no origin, so the walk answers empty
--- for each with or without it.
---
--- A SET, every zone the effect names: a compound effect's body, or a delayed
--- ability's effects, may name more than one, and CR 113.6m's "functions only in
--- that zone" holds for each, so the callers conjoin all of them.
+-- The map holds the DELAYED ABILITIES the reading is against (CR 113.6m's final
+-- sentence), since an Effect.ArmDelayedTrigger may only name one. Every caller
+-- supplies it off the same characteristics the ability is read from
+-- (PC.delayedAbilities). Rule 702's own roster
+-- (Parun.Engine.Keyword.mintedDelayedAbilities) is unioned in BEHIND it, the
+-- order Parun.Engine.Resolve.Arms.Objects's ArmDelayedTrigger arm resolves a
+-- name in. That union is a regression fence rather than proven: every move on
+-- the roster states no origin.
 zonesFunctionedFrom :: Set.Set SlotName.SlotName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Zone.Zone
 zonesFunctionedFrom itself delayed = zonesFunctionedAgainst itself (Just (Map.union delayed Keyword.mintedDelayedAbilities))
 
@@ -107,15 +82,10 @@ zonesFunctionedAgainst itself delayed effect =
         ObjectRef.AllOf refs -> Foldable.any namesItself refs
         _ -> False
    in case effect of
-        -- Only an InSlot naming one of the `itself` slots can be "the object it's on".
-        -- A swept set is never one object, so no sweeping arm can be; a library's
-        -- top card is one object, but it is named by POSITION rather than by that slot,
-        -- so it cannot be one either, and a chosen card in a graveyard or a hand is
-        -- named by a CHOICE among many, which is not "the object it's on" for the same
-        -- reason -- and neither is a card chosen out of a bound group. All of them
-        -- answer empty however the card file states the origin -- the same inert
-        -- card-data error the note above describes for a move of somebody else's
-        -- permanent.
+        -- Only an InSlot naming one of the `itself` slots can be "the object
+        -- it's on". A swept set is never one object, and a card named by
+        -- POSITION (a library's top) or by a CHOICE among many is not that
+        -- object either, however the card file states the origin.
         Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ _ origin _ _ _) -> case ref of
           ObjectRef.InSlot slot -> if Set.member slot itself then foldMap Set.singleton origin else Set.empty
           ObjectRef.EachMatching _ -> Set.empty
@@ -316,23 +286,17 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.EndCombatPhase -> Set.empty
         Effect.GainControl (GainControl.MkGainControl {}) -> Set.empty
         Effect.ExchangeControl _ -> Set.empty
-        -- CR 113.6m's final sentence: "the same is true if the effect of that ability
-        -- creates a delayed triggered ability whose effect moves the object out of a
-        -- particular zone". Prized Amalgam's "return this card from your graveyard to
-        -- the battlefield tapped at the beginning of the next end step" is the printing
-        -- it decides -- the arm is the ability's only zone-relevant content, so without
-        -- this the Amalgam functions on the battlefield, where it can never do its work.
+        -- CR 113.6m's final sentence. Without this Prized Amalgam would
+        -- function on the battlefield, where it can never do its work.
         --
-        -- ONE LEVEL: the delayed ability's own effects are walked with NO map, so a
-        -- delayed ability that arms a second one -- named or carried -- contributes
-        -- nothing. The rule says "creates a delayed triggered ability whose effect
-        -- moves the object", naming the created ability's effect and not what that in
-        -- turn creates, and the missing map is also what makes this walk terminate on
-        -- a card that arms itself.
+        -- ONE LEVEL: the delayed ability's own effects are walked with NO map,
+        -- so a delayed ability that arms a second one contributes nothing. The
+        -- rule names the created ability's effect and not what that in turn
+        -- creates, and the missing map also makes this walk terminate on a card
+        -- that arms itself.
         --
-        -- Empty for a name neither a face nor rule 702 declares, which is a card-data
-        -- error rather than a rules question: Parun.CardSpec's D4 dataflow lint rejects
-        -- such a card, and the answer here is the same empty set the arm gave before.
+        -- Empty for a name neither a face nor rule 702 declares, which
+        -- Parun.CardSpec's D4 dataflow lint rejects.
         Effect.ArmDelayedTrigger arm ->
           case delayed of
             Nothing -> Set.empty

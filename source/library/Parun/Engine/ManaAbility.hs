@@ -1,31 +1,18 @@
 {-# LANGUAGE Safe #-}
 
--- CR 605.1a's classification, at both the scales the rule needs it:
--- `manaProduced` asks one EFFECT whether it could add mana, `movesLibraryCard`
--- asks one EFFECT whether it moves a card to or from a library and
--- `costMovesLibraryCard` asks the same of one COST COMPONENT, and
--- `isManaAbility` folds all three over a whole ABILITY and adds the no-target
--- and not-a-loyalty-ability clauses. `playerChoice` is CR 608.2d's question
--- beside them, which the mana supply model asks of a mana ability's effects.
--- `costFills` asks CR 601.2g's question of one cost component for
--- Parun.Engine.Cost.arriving and fedInto.
+-- CR 605.1a's classification, of an ability (`isManaAbility`), an effect
+-- (`manaProduced`, `movesLibraryCard`) and a cost component
+-- (`costMovesLibraryCard`), and the questions the mana supply model and
+-- Parun.Engine.Cost ask beside them.
 --
--- The ability-level half lives here rather than in Parun.Engine.Mana because
--- Parun.Engine.Projection needs it -- CR 605.1a's classification is half of
--- Filter.HasActivatedAbility, and Mana imports Projection, so the
--- classification had to sit below both.
+-- Its own module to avoid import cycles: Parun.Engine.Projection needs it for
+-- Filter.HasActivatedAbility, below Parun.Engine.Mana and Parun.Engine.Cost,
+-- and in Parun.Engine.Resolve it would make Mana -> Resolve -> Combat a cycle
+-- (CR 508.1j).
 --
--- Here rather than in Parun.Engine.Resolve so that Parun.Engine.Mana need not
--- import the resolver: Resolve is a high-level module, so Mana -> Resolve ->
--- Combat made a mana payment from inside combat (CR 508.1j) a module cycle.
---
--- Casing on Effect here is not a breach of design.md section 1: the closed half
--- may depend on a CLASSIFICATION of effects, and this function is one. What
--- stays forbidden is a case that acts on WHICH effect it is, and every arm
--- below answers the one question in the type. `costMovesLibraryCard` cases on
--- Parun.Types.CostComponent for exactly the same reason, and lives HERE rather
--- than beside its siblings in Parun.Engine.Cost because that module cannot be
--- reached from this one: Cost imports Mana imports Projection imports this.
+-- Casing on Effect or CostComponent here is not a breach of design.md section
+-- 1: each function is a CLASSIFICATION, and every arm answers the one question
+-- in the type.
 module Parun.Engine.ManaAbility where
 
 import qualified Control.Monad as Monad
@@ -101,38 +88,19 @@ import qualified Parun.Types.ZonePair as ZonePair
 
 -- CR 605.1a: an activated ability is a mana ability if it could add mana AND
 -- doesn't target AND moves no card to or from a library AND is not itself a
--- loyalty ability (CR 606.2, which Parun.Engine.Loyalty.isLoyaltyCost answers:
--- Sarkhan, Fireblood's mana +1 uses the stack). Read at three sites:
--- Production.manaRoutesOfGiven includes a mana ability as a source,
--- Activatable.activatableGiven refuses to put one on the stack (CR 605.3b), and
--- Projection's view builders answer Filter.HasActivatedAbility through
--- abilityCosts above. What Action.legalActions offers instead is
--- Action.ActivateManaAbility, one per Mana.manaSourcesGiven, which is CR 605.3a's
--- priority window.
+-- loyalty ability (CR 606.2; Sarkhan, Fireblood's mana +1 uses the stack).
 --
--- Asked of the WHOLE ability, across every mode -- CR 605.1a's "could add mana"
--- is satisfied by any mode that does, and CR 605.2 keeps it a mana ability even
--- where the game state stops it producing.
+-- Asked of the WHOLE ability, across every mode; CR 605.2 keeps it a mana
+-- ability even where the game state stops it producing.
 --
--- DECLARING a slot is what disqualifies it, not filling one, and CR 605.1a's own
--- "(see rule 115.6)" is why: an ability whose slot may be left empty is "still
--- said to require targets", so a CR 115.6 slot keeps it off this list too.
+-- DECLARING a slot is what disqualifies it, not filling one (CR 115.6).
 --
--- The library clause reads BOTH halves of "its cost and effect don't move any
--- card to or from a library" -- `movesLibraryCard` over the effects and
--- `costMovesLibraryCard` over the activation cost's components. Millikin's
--- "{T}, Mill a card: Add {C}" is disqualified by its cost alone, which is what
--- its own reminder text ("Activate only as an instant") records.
+-- The library clause reads the effects and the activation cost alike:
+-- Millikin's "{T}, Mill a card: Add {C}" is disqualified by its cost alone.
 --
--- ACTIVATED abilities only, which is CR 605.1a's own scope; `isTriggeredManaAbility`
--- below is CR 605.1b's, and the two rules share only the no-target and
--- could-add-mana criteria.
---
--- CR 605.1a's closing sentence -- do not take replacement effects other than
--- self-replacement effects into account -- holds by construction rather than by
--- a guard. Every clause here reads an ActivatedAbility's PRINTED effects out of
--- the card, so no replacement effect is in scope to take into account, and the
--- self-replacement ones the rule does admit are written into those effects.
+-- CR 605.1a's closing sentence, about replacement effects, holds by
+-- construction: every clause reads the PRINTED effects, and self-replacement
+-- ones are written into those.
 isManaAbility :: ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 isManaAbility ab =
   let effects = Modal.allEffects (ActivatedAbility.modal ab)
@@ -159,30 +127,18 @@ activatedKind ab = if isManaAbility ab then AbilityKind.ManaAbility else Ability
 -- CR 605.1b: a TRIGGERED ability is a mana ability if it doesn't require a
 -- target, triggers from the activation or resolution of an activated mana
 -- ability or from mana being added to a player's mana pool, and could add mana
--- when it resolves. `isManaAbility` above is the rule's other half.
+-- when it resolves.
 --
--- Read at two sites, which are the two halves of CR 605.4a: Parun.Engine.Cost.tapForManaWith
--- applies one inline as the activation that triggered it finishes, and
--- Parun.Engine.Engine.placePendingTriggers refuses to put one on the stack.
--- Parun.Engine.Mana.triggeredYields asks it too, to count that mana in the offer.
+-- Asked of the EVENT that fired it as well as of the ability (CR 605.5a): an
+-- ability that could produce mana but triggers from an event other than
+-- activating a mana ability is not one. CR 605.1b's second alternative lacks
+-- that qualification, and 605.5a is the narrower statement; Caged Sun's ruling
+-- (2022-06-10) reads it the same way.
 --
--- Asked of the EVENT that fired it as well as of the ability, and CR 605.5a is
--- why: an ability that could produce mana "but triggers from an event other
--- than activating a mana ability" is not a mana ability. CR 605.1b's own second
--- alternative is written without that qualification, so the two rules disagree
--- on their face about mana a resolving ability adds; 605.5a is the narrower
--- statement and Caged Sun's ruling (2022-06-10) reads it the same way -- its
--- trigger skips the stack only "if the land's ability that caused you to add
--- mana was an activated mana ability". `firedFromManaAbility` is that clause.
+-- No library clause and no loyalty clause: CR 605.1b states neither.
 --
--- No library clause and no loyalty clause: CR 605.1b states neither, where CR
--- 605.1a states both. A triggered ability that mills and adds mana is a mana
--- ability by this rule, and answering otherwise would keep it off the stack of
--- neither road.
---
--- Asked of the WHOLE ability across every mode, `isManaAbility`'s reading of
--- "could add mana", and CR 605.2 keeps it a mana ability where the game state
--- stops it producing.
+-- Asked of the WHOLE ability across every mode, as `isManaAbility` is (CR
+-- 605.2).
 isTriggeredManaAbility :: Maybe GameEvent.GameEvent -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 isTriggeredManaAbility event ab = firedFromManaAbility event && mayBeTriggeredManaAbility ab
 
@@ -208,18 +164,14 @@ anyManaAbility activated triggered =
   Foldable.elem AbilityKind.ManaAbility (fmap fst activated <> fmap triggeredKind triggered)
 
 -- CR 605.5a asked of the event a trigger fired from: was an activated mana
--- ability what happened? `triggersFromMana` is the same question asked of the
--- CONDITION, and the two are both asked -- that one is CR 605.1b as written,
--- this one is 605.5a's narrowing of it, and a condition can match events of
--- either kind (Caged Sun's does).
+-- ability what happened? Asked beside `triggersFromMana`, since a condition can
+-- match events of either kind (Caged Sun's does).
 --
 -- NOTHING for a trigger with no event to name -- a state trigger (CR 603.8), a
 -- reflexive one (CR 603.12), an inherent one -- which CR 605.1b's middle clause
 -- excludes anyway.
 --
--- A WILDCARD, `triggersFromMana`'s posture and its reason: CR 605.1b names two
--- events out of the whole vocabulary, and -Werror will not name this site when a
--- third mana event is added.
+-- A WILDCARD: -Werror will not name this site when another mana event is added.
 firedFromManaAbility :: Maybe GameEvent.GameEvent -> Bool
 firedFromManaAbility event = case event of
   -- CR 106.12: being tapped for mana IS the resolution of an activated mana
@@ -239,24 +191,14 @@ firedFromManaAbility event = case event of
 
 -- CR 605.1b's middle clause, asked of one condition: does it trigger from the
 -- activation or resolution of an activated mana ability, or from mana being
--- added to a player's mana pool?
+-- added to a player's mana pool? A CLASSIFICATION of a trigger condition, not a
+-- case on an effect's identity.
 --
--- A CLASSIFICATION of a trigger condition and not a case on an effect's
--- identity: the question is the one CR 605.1b asks, and every arm answers it.
--- The engine already cases on this type for CR 603.8, CR 603.10a and CR 113.6
--- (Parun.Engine.Event.Trigger's looksBack, batchScoped and zonesTriggeredFrom).
+-- A WILDCARD: -Werror will not name this site when a mana-watching condition is
+-- added, and each such condition owes an arm here.
 --
--- A WILDCARD and not the exhaustive posture `costMovesLibraryCard` takes,
--- Parun.Engine.Event.Trigger.enchantedObjectLeaves' shape and its reason: CR
--- 605.1b names three events out of the whole trigger vocabulary, and every other
--- condition in it watches something that is not mana. -Werror will therefore not
--- name this site when a mana-watching condition is added, and each such
--- condition owes an arm here.
---
--- CR 603.1b's AnyOf falls to the wildcard, which answers False for a disjunction
--- one of whose disjuncts watches mana. The rule would want it a mana ability
--- only if EVERY disjunct met CR 605.1b; no card prints one (Scryfall
--- o:/[Ww]henever.*mana abilit/, 2026-09-13, every hit a single condition).
+-- CR 603.1b's AnyOf falls to the wildcard, though the rule would want it a mana
+-- ability if EVERY disjunct met CR 605.1b; no card prints one.
 triggersFromMana :: TriggerCondition.TriggerCondition -> Bool
 triggersFromMana condition = case condition of
   -- CR 106.12 makes "tapped for mana" the resolution of an activated mana
@@ -276,17 +218,14 @@ triggersFromMana condition = case condition of
 
 -- CR 605.1a's library clause read of ONE cost component: does paying it move a
 -- card to or from a library? `movesLibraryCard`'s cost-side twin, and the two
--- must not drift -- that one already answers True of Effect.Mill.
+-- must not drift.
 --
 -- NOT CR 601.2h's question, which Parun.Engine.Cost.paidInSecondPass asks: that
--- rule is about a card moving from a library to a PUBLIC zone, where this one is
--- about a library at either end and says nothing about where the card goes.
+-- is about a card moving from a library to a PUBLIC zone, this about a library
+-- at either end.
 --
--- The MANA part is not asked, and needs no arm: CR 202.1's symbols spend a mana
--- pool, and no card moves.
---
--- EXHAUSTIVE with no wildcard, the posture every case over this type takes: a
--- new component owes an answer here, and -Werror is what makes it.
+-- EXHAUSTIVE with no wildcard, so that -Werror makes a new component answer
+-- here.
 costMovesLibraryCard :: CostComponent.CostComponent Keyword.Keyword -> Bool
 costMovesLibraryCard component = case component of
   -- CR 701.17a and CR 406.2 move the cards out of the paying player's library.
@@ -461,27 +400,17 @@ intoLibrary destination = case destination of
   CostDestination.Exile -> False
   CostDestination.Hand -> False
 
--- CR 605: does this effect add mana, and on what instruction? Read by
--- Mana.isManaAbility to keep mana abilities off the stack, and by
--- Production.manaRoutesOfGiven to enumerate what one activation would add.
+-- CR 605: does this effect add mana, and on what instruction?
 --
--- Returns the WHOLE ManaAddition rather than a settled ManaType because CR 605.1a
--- asks whether the ability COULD add mana, which an unresolved colour choice
--- answers yes to; which colour is Cost.tapForMana's prompt, not a static fact.
+-- Returns the WHOLE ManaAddition rather than a settled ManaType: CR 605.1a asks
+-- whether the ability COULD add mana, which an unresolved colour choice answers
+-- yes to, and CR 605.3b's inline payment has to stamp the restriction (CR
+-- 106.6) and retention (CR 106.4) onto every unit it adds and send each share
+-- to its recipient's pool (Mana.recipientsOf). None of those narrows the
+-- classification.
 --
--- The whole payload and not its ManaProduction alone, because the two readers
--- want different halves of it: the classification below asks only whether there
--- is an addition at all, and CR 605.3b's inline payment
--- (Production.manaOptionsOfGiven) has to stamp what the instruction says onto every
--- unit it adds -- CR 106.6's spending restriction and CR 106.4's retention --
--- and to send each share to the pool CR 106.4's recipient names
--- (Mana.recipientsOf).
---
--- None of those three narrows the CLASSIFICATION, and CR 605.1a is why: its four
--- criteria say nothing about whose pool the mana goes to ("a player's", not its
--- controller's), how long it lasts, or what it may pay for, so an addition
--- naming any of them is a mana ability just the same.
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+-- Exhaustive, not over Parun.Engine.Children: a classification, every arm
+-- judged by someone reading it.
 manaProduced :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe ManaAddition.ManaAddition
 manaProduced effect = case effect of
   Effect.AddMana addition -> Just addition
@@ -709,14 +638,12 @@ manaProduced effect = case effect of
 -- CR 608.2d: does this effect have its controller choose a player and bind the
 -- answer to a slot, and from which players? Read by Mana.manaSuppliesGiven,
 -- which has to know before a mana ability is activated whether "that player"
--- could be the payer, and the activation's own choice is what decides it.
+-- could be the payer.
 --
--- A CLASSIFICATION, `manaProduced`'s posture: every arm answers the one
--- question in the type. Exhaustive deliberately, so a new opcode that binds a
--- chosen player is not filed under "chooses nobody" without a diagnostic. A
--- choice made at random (CR 701.9b) is no choice of the controller's, and one
--- inside a loop body binds per iteration, so neither answers here.
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+-- A choice made at random (CR 701.9b) is no choice of the controller's, and one
+-- inside a loop body binds per iteration, so neither answers here. Exhaustive,
+-- not over Parun.Engine.Children: a classification, every arm judged by someone
+-- reading it.
 playerChoice :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe ChoosePlayer.ChoosePlayer
 playerChoice effect = case effect of
   Effect.AddMana _ -> Nothing
@@ -921,16 +848,14 @@ playerChoice effect = case effect of
   Effect.ChooseNewTargets _ -> Nothing
   Effect.ChangeTargets _ -> Nothing
 
--- CR 608.2c / 608.2d: what does this effect settle that a later mana addition of
--- its ability can read (Parun.Types.Settled)? Read by Production's Foresight,
--- by Parun.Engine.Cost.tapForManaWith to count again, and through slotSettled by
--- Mana.manaSuppliesGiven.
+-- CR 608.2c / 608.2d: what does this effect settle that a later mana addition
+-- of its ability can read (Parun.Types.Settled)?
 --
--- `playerChoice`'s posture, over what is settled rather than who chooses. Nothing
--- where the effect settles nothing a mana addition in the pool reads, or settles
--- it another way, so a yield reading such a slot is supplied as offered, which
--- only ever refuses a payment.
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+-- Nothing where the effect settles nothing a mana addition in the pool reads,
+-- or settles it another way, so a yield reading such a slot is supplied as
+-- offered, which only ever refuses a payment. Exhaustive, not over
+-- Parun.Engine.Children: a classification, every arm judged by someone reading
+-- it.
 settles :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe Settled.Settled
 settles effect = case effect of
   Effect.AddMana _ -> Nothing
@@ -1172,17 +1097,14 @@ gainsLife effect = case effect of
   Effect.GainLife {} -> True
   _ -> False
 
--- CR 605.1a's fourth clause, asked of one effect: does it move a card to or from
--- a library? The 2026-08-07 update added the clause, and `isManaAbility` folds
--- this over an ability's effects to answer it.
+-- CR 605.1a's library clause, asked of one effect: does it move a card to or
+-- from a library?
 --
--- WITHIN a library is neither "to" nor "from" one, which is why Scry and
--- Fateseal answer False: CR 701.22 and CR 701.29 reorder cards that never leave
--- the zone they are in. Surveil and Explore answer True because both have a
--- branch that takes the card OUT (CR 701.25a, CR 701.44a), and CR 605.1a's test is
--- what the effect may do rather than what it did on one resolution -- the same
--- reading `manaProduced` gives "could add mana".
--- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
+-- WITHIN a library is neither "to" nor "from" one, so Scry and Fateseal answer
+-- False (CR 701.22, 701.29). Surveil and Explore answer True because both have
+-- a branch that takes the card OUT (CR 701.25a, CR 701.44a), and CR 605.1a's
+-- test is what the effect may do. Exhaustive, not over Parun.Engine.Children: a
+-- classification, every arm judged by someone reading it.
 movesLibraryCard :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 movesLibraryCard effect = case effect of
   -- CR 121.1: a draw takes the top card of a library into a hand.
@@ -1346,14 +1268,9 @@ movesLibraryCard effect = case effect of
   -- A token is created rather than moved, and CR 111.1 puts it straight onto the
   -- battlefield.
   Effect.Create {} -> False
-  -- A READING rather than a citation: conjure is digital-only, so no rule says
-  -- whether it "moves" a card. Answered by the DESTINATION, because CR 605.1a's
-  -- clause is about a library being one end of the arrival -- a conjured card
-  -- was in no zone, so strictly nothing moves, but a library gains a card, which
-  -- is what the clause exists to keep out of a mana ability. A hand, a graveyard,
-  -- the battlefield and exile are libraries no more than the battlefield Create's
-  -- token below reaches is.
-  --
+  -- A READING: conjure is digital-only, so no rule says whether it "moves" a
+  -- card. Answered by the DESTINATION, because CR 605.1a's clause is about a
+  -- library being one end of the arrival:
   -- docs/synthetic-readings/whether-conjuring-into-a-library-is-a-library-move-for-a-mana-ability.md.
   -- The scenario "CR 605.1a conjuring into a library keeps an ability that adds
   -- mana off the mana path" proves it on Synthetic Seeded Grove.

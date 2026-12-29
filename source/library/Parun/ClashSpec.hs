@@ -2,18 +2,10 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 701.30 CLASH -- Effect.Clash's arm and the clash procedure in
--- Parun.Engine.Resolve.Effect, plus Prompt.ChooseClash.
+-- Covers: CR 701.30 clash, through Prompt.ChooseClash and Pulling Teeth.
 --
--- Pulling Teeth ({1}{B} Sorcery, "Clash with an opponent. If you win, target
--- player discards two cards. Otherwise, that player discards a card.") is the
--- fixture: the keyword action is its first clause, and the two discards are rule
--- 701.30d's outcome read back out of the slot.
---
--- THREE SEATS, because "an opponent" and "target player" are different players
--- here: alice casts, clashes with bob, and targets CAROL. A two-player board
--- would collapse the two and a discard would prove nothing about which one the
--- clash chose.
+-- Three seats, because "an opponent" and "target player" are different players
+-- here: alice casts, clashes with bob, and targets carol.
 --
 -- The outcome, the APNAP questions and the public reveal are proved in
 -- data/scenarios/clash; the case here reads visibility at a prompt, which no

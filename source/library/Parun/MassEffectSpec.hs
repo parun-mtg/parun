@@ -61,31 +61,17 @@ import qualified Parun.Types.Zone as Zone
 namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [Maybe CardName.CardName]
 namesIn zone pid gs = fmap (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers zone pid gs)
 
--- ObjectRef.ChosenCardInGraveyard's COUNT: one gather taking more than one card
--- out of each named graveyard, where the Port of Karfell and Grasping Tentacles
--- scenarios (data/scenarios/mass-effect/) take one. The Ancestral Memories scenarios in data/scenarios/mass-effect
--- are the same count over a bound group rather than a zone.
+-- ObjectRef.ChosenCardInGraveyard's count: one gather taking more than one card
+-- out of each named graveyard, on Fall of the Thran's chapter II.
 --
--- Fall of the Thran {5}{W} Enchantment - Saga, "I -- Destroy all lands. II, III
--- -- Each player returns two land cards from their graveyard to the
--- battlefield." (name, cost, type line and Oracle text checked against
--- api.scryfall.com, 2026-09-14). The whole card is transcribed; CR 715.2c's "II,
--- III --" shorthand is written as the two abilities that rule says it means, and
--- "to the battlefield" with no controller named goes to the player the effect
--- instructed (CR 110.2a) -- here each player over their own graveyard, which is
--- the card's owner (CR 400.3) and what the `under` rider's Owner states.
---
--- THREE SEATS, each with THREE land cards and a creature card buried: the count
+-- Three seats, each with three land cards and a creature card buried: the count
 -- is two, so every seat has a real choice (an offer equal to the count would
--- elide the second ask and the case would pass whatever the engine did), and the
--- creature card is the filter's witness in the very graveyard the choice reads.
+-- elide the second ask), and the creature card is the filter's witness.
 --
--- Driven through the turn-based action rather than a cast, which is what
--- data/scenarios/saga/cr-715-3c-the-active-player-puts-a-lore-counter-on-each.json does: the Saga enters with one lore counter
--- already on it, CR 715.3c adds the second, and the chapter II trigger that
--- crossing fires is what resolves. The asks are pinned by INDEX through a
--- State-threaded answerer, since a pure one cannot tell a seat's second ask from
--- its first.
+-- The Saga enters with one lore counter already on it, CR 715.3c adds the
+-- second, and the chapter II trigger that crossing fires is what resolves. The
+-- asks are pinned by index through a State-threaded answerer, since a pure one
+-- cannot tell a seat's second ask from its first.
 fallOfTheThranSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fallOfTheThranSpec s registry =
   let -- Fall of the Thran on alice's battlefield with chapter I already behind
@@ -207,31 +193,23 @@ fallOfTheThranSpec s registry =
                 ]
             )
 
--- CR 701.20e's look, CR 701.20a's reveal of ONE card chosen from among what it
--- showed, and CR 401.4's arrangement handed to randomness -- the three halves
--- the Commune with the Gods and Endurance scenarios (data/scenarios/mass-effect/)
--- each carry one of, on the printing that carries all three at once.
---
--- Carth the Lion: "Whenever Carth enters or a planeswalker you control dies,
--- look at the top seven cards of your library. You may reveal a planeswalker
--- card from among them and put it into your hand. Put the rest on the bottom of
--- your library in a random order." His loyalty line is
+-- CR 701.20e's look, CR 701.20a's reveal of one card chosen from among what it
+-- showed, and CR 401.4's arrangement handed to randomness, on Carth the Lion,
+-- the printing that carries all three. His loyalty line is
 -- Parun.PlaneswalkerSpec's.
 --
--- ONE CHOICE, revealed AND moved: the reveal names ObjectRef.ChosenCardFromAmong
--- and binds what it showed to a slot, and the move reads that slot. A second
--- ChosenCardFromAmong under the move would be a second, independent choice, which
--- the printed "and" forbids -- so the reveal event and the card in hand must name
--- the SAME object, which is what the second assertion of each case below checks.
+-- One choice, revealed and moved: the reveal names
+-- ObjectRef.ChosenCardFromAmong and binds what it showed to a slot, and the
+-- move reads that slot. A second ChosenCardFromAmong under the move would be an
+-- independent choice, so the second assertion of each case below checks that
+-- the reveal event and the card in hand name the same object.
 --
 -- The look logs a GameEvent.Looked shown to its controller alone (CR 701.20e),
--- and exactly one GameEvent.Revealed is the whole of what the trigger shows --
--- the six cards left over stay unrevealed however public the bottoming makes
--- their destination.
+-- and exactly one GameEvent.Revealed is the whole of what the trigger shows.
 --
--- THE RANDOMNESS IS THE ANSWERER'S, as it is for the Endurance scenario: the fixture
--- names a permutation built from the OBJECT IDS, so the resulting library is
--- neither the batch's order nor its reverse.
+-- The randomness is the answerer's: the fixture names a permutation built from
+-- the object ids, so the resulting library is neither the batch's order nor its
+-- reverse.
 carthTheLionSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 carthTheLionSpec s registry =
   let -- alice's library, BOTTOM FIRST -- S.addLibraryCard puts each new card on
@@ -295,15 +273,12 @@ carthTheLionSpec s registry =
             []
           Spec.assertEqWith s "and nothing was revealed" (revealed after) []
 
--- Uncovered Clues {2}{U} Sorcery, "Look at the top four cards of your library.
--- You may reveal up to two instant and/or sorcery cards from among them and put
--- the revealed cards into your hand. Put the rest on the bottom of your library
--- in any order." (Oracle text checked against api.scryfall.com.) The reveal names
--- SEVERAL cards of the group, and "the revealed cards" reads every one of them.
+-- Uncovered Clues: the reveal names several cards of the group, and "the
+-- revealed cards" reads every one of them.
 --
--- The top four, top first, are Murder, Divination, Lightning Bolt and Forest, so
--- three cards match and the count of two leaves the chooser a real choice; the
--- Island beneath them is never looked at.
+-- The top four, top first, are Murder, Divination, Lightning Bolt and Forest,
+-- so three cards match and the count of two leaves the chooser a real choice;
+-- the Island beneath them is never looked at.
 uncoveredCluesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 uncoveredCluesSpec s registry =
   let named = Just . CardName.MkCardName . Text.pack

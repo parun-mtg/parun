@@ -1,17 +1,16 @@
 {-# LANGUAGE Safe #-}
 
--- | Where the effect knot is tied. The card codec is a PARAMETER, so this module
--- names no concrete card type; Parun.Codec.Card passes its own codec in.
+-- | Where the effect knot is tied. The card codec is a PARAMETER, so this
+-- module names no concrete card type; Parun.Codec.Card passes its own codec
+-- in.
 --
--- RECURSIVE five times over: PreventNextDamage's CR 615.5 rider, PreventAllDamage's
--- rider under the same rule, the same rule's rider on a Replace's DamageR, and
--- ForEach's CR 608.2f body all hold effects, and CreateEmblem's payload is a whole
--- card whose faces hold effects. Each names 'codec' inside its own definition, which
--- terminates for Parun.Codec.TriggerCondition's
--- reason -- 'Arm.tagged' reaches WHNF without forcing its arm list, and
--- 'Define.define' registers the type's name before running the schema body.
+-- RECURSIVE wherever a payload holds effects, naming 'codec' inside its own
+-- definition. Terminates because 'Arm.tagged' reaches WHNF without forcing its
+-- arm list, and 'Define.define' registers the type's name before running the
+-- schema body.
 --
--- Casing on an effect's identity here is open-half machinery, not the rules core.
+-- Casing on an effect's identity here is open-half machinery, not the rules
+-- core.
 module Parun.Codec.Effect where
 
 import qualified Data.Typeable as Typeable

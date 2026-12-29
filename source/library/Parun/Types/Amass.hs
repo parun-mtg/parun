@@ -8,18 +8,13 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's Amass arm: CR 701.47a's "amass
--- [subtype] N" or CR 701.71a's "empower Jace N", the two keyword actions of one
--- shape -- create a token if you control none of its kind, choose one, put N
--- counters on it.
+-- [subtype] N" or CR 701.71a's "empower Jace N", two keyword actions of one
+-- shape.
 --
 -- An amass's subtype is a printed WORD, so CR 612.1 reaches it and
--- Parun.Engine.Projection.Rewrite.rewriteEffect swaps it; the Army type beside it is the
--- rulebook's and appears nowhere here. CR 701.47d's older amass without a subtype
--- has Oracle errata reading "amass Zombies N", so every printing writes one.
---
--- N is a Quantity rather than a Natural: Summons of Saruman
--- prints "amass Orcs X" and Saruman, the White Hand "amass Orcs X, where X is that
--- spell's mana value", so the count is an expression over game state.
+-- Parun.Engine.Projection.Rewrite.rewriteEffect swaps it; the Army type is the
+-- rulebook's and appears nowhere here. CR 701.47d's amass without a subtype has
+-- errata reading "amass Zombies N", so every printing writes one.
 data Amass = MkAmass
   { -- | Who amasses: the resolving controller, or Azog, Moria's Ruin's "its
     -- controller amasses Goblins X" (CR 701.47a's "you" is the amasser).

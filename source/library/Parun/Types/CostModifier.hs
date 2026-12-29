@@ -13,15 +13,12 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 
 -- | The payload of Parun.Types.PlayerEffect's ModifyCost arm: CR 601.2f's
--- increase, reduction, additional cost or floor, applied by a CR 613.11 effect to the
--- spells or the activations its subject names (Thalia, Sapphire Medallion,
--- Drought, Oppressive Rays, Heartstone, Brutal Suppression).
+-- increase, reduction, additional cost or floor, applied by a CR 613.11 effect
+-- to the spells or activations its subject names (Thalia, Heartstone).
 --
 -- ONE record for both subjects because CR 602.2b applies CR 601.2b-i to an
--- activation "just as they apply to casting a spell": every criterion below
--- reads a step of that shared procedure, so it reads the same for either.
--- What only an activation has -- an ability among several on one object --
--- rides the subject (Parun.Types.ActivationCriteria).
+-- activation too. What only an activation has rides the subject
+-- (Parun.Types.ActivationCriteria).
 data CostModifier = MkCostModifier
   { -- | Spells, or activated abilities and what narrows them.
     subject :: CostSubject.CostSubject,
@@ -52,14 +49,11 @@ data CostModifier = MkCostModifier
     perEach :: Maybe Quantity.Quantity,
     -- | What `perEach` is counted against, and whose "you" it reads.
     countedAgainst :: CountedAgainst.CountedAgainst,
-    -- | Professor Hojo's "the FIRST activated ability you activate during your
-    -- turn", Shadow in the Warp's "the first creature spell you cast each
-    -- turn" and Uthros Psionicist's "the SECOND spell you cast each turn":
-    -- Just applies the change only to the nth matching activation or cast the
-    -- player begins in a turn the scope admits -- whether or not an earlier
-    -- one was changed, and whether or not this effect existed yet (Tezzeret,
-    -- Betrayer of Flesh's, Shadow in the Warp's and Uthros Psionicist's
-    -- rulings).
+    -- | Uthros Psionicist's "the SECOND spell you cast each turn": Just applies
+    -- the change only to the nth matching activation or cast the player begins
+    -- in a turn the scope admits, whether or not an earlier one was changed or
+    -- this effect existed yet (the rulings of Uthros Psionicist, Shadow in the
+    -- Warp and Tezzeret, Betrayer of Flesh).
     onlyNth :: Maybe TurnOrdinal.TurnOrdinal,
     -- | What it does to the total cost.
     change :: CostChange.CostChange

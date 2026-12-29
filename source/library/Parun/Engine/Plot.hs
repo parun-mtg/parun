@@ -48,20 +48,17 @@ import qualified Parun.Types.Zone as Zone
 -- where it is, or none.
 --
 -- From `pid`'s HAND, the card's own plot ability. From a pile a PlayerEffect
--- PlotFrom grant opens (Fblthp, Lost on the Range), that ability AND the one the
--- grant gives, whose cost is the card's mana cost -- Room.unlockCostOf's
--- reading, so a card with no mana cost has an unpayable one (CR 118.6). Two
--- equal costs are one: nothing tells the actions apart.
+-- PlotFrom grant opens (Fblthp, Lost on the Range), that ability AND the one
+-- the grant gives, whose cost is the card's mana cost, unpayable where it has
+-- none (CR 118.6). Two equal costs are one.
 --
--- The card's own plot ability is read through the projection (CR 613.1f),
--- Parun.Engine.Suspend.suspendOf's reading: it functions in a hand or a library,
--- and an effect may take it away there (Patriar's Humiliation).
--- data/scenarios/special-action/cr-613-1f-a-djinn-of-fool-s-fall-*.json
--- proves it. A member with no card behind
--- it has no plot cost.
+-- The card's own plot ability is read through the projection (CR 613.1f), since
+-- an effect may take it away in a hand or library (Patriar's Humiliation).
+-- data/scenarios/special-action/cr-613-1f-a-djinn-of-fool-s-fall-*.json proves
+-- it.
 --
--- `snapshot` is one of `gs`, whose off-battlefield map projects the card (#9709)
--- and whose player rows give the PlotFrom piles.
+-- `snapshot` is one of `gs`, whose off-battlefield map projects the card
+-- (#9709) and whose player rows give the PlotFrom piles.
 plotCostsOf :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
 plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
   Nothing -> []
@@ -75,29 +72,19 @@ plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
      in ListUtils.nubOrd ((if inHand then own else []) <> (if fromPile then own <> [granted] else []))
 
 -- CR 702.170a / 116.2k: may this player plot this card for this cost right now?
--- Three conjuncts, each a clause of the rule:
 --
---   * the cost is one of the card's plot costs from where it is ("you may exile
---     this card FROM YOUR HAND", or CR 702.170f's other zone), which
---     plotCostsOf settles;
---   * the window is a main phase of their own turn with the stack empty ("any
---     time you have priority during your main phase while the stack is empty"),
---     which is CR 307.5's sorcery-speed window conjunct for conjunct -- so it is
---     asked through Turn.sorcerySpeedWindow rather than a near-copy that can
---     drift. CR 116.2k's own wording drops "main phase" and rule 702.170a keeps
---     it; the keyword is what a card grants, so the narrower one governs.
---   * the plot cost is payable at X = 0 (CR 107.3d's X is named later, in
---     `plot`). An action the player cannot take is not offered, which is
---     Parun.Engine.Action.legalActions' posture throughout.
+-- The window is CR 307.5's sorcery-speed one. CR 116.2k's wording drops "main
+-- phase" and rule 702.170a keeps it; the keyword is what a card grants, so the
+-- narrower one governs.
 --
--- The payability check is Cost.canPay and NOT Cost.total's CR 601.2f adjustments,
--- for the reason FaceDown.canTurnFaceUp gives: that rule totals the cost of a
--- spell being cast or an ability being activated, and a special action is
--- neither (#90). What an effect changes about plotting (CR 118.7) is asked
--- instead, `plotCost`'s adjustments, any total they reach sufficing.
+-- The cost must be payable at X = 0 (CR 107.3d's X is named later, in `plot`).
+-- The check is Cost.canPay and NOT Cost.total's CR 601.2f adjustments, a
+-- special action being neither a cast nor an activation (#90). What an effect
+-- changes about plotting (CR 118.7) is `plotCost`'s adjustments, any total they
+-- reach sufficing.
 --
--- The PRIORITY clause has no conjunct, for the reason CR 116.2a's land play has
--- none: legalActions is asked only of the priority holder.
+-- The PRIORITY clause has no conjunct: legalActions is asked only of the
+-- priority holder.
 canPlot :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
 canPlot snapshot pid oid printed gs =
   Foldable.elem printed (plotCostsOf snapshot pid oid gs)
@@ -109,12 +96,11 @@ canPlot snapshot pid oid printed gs =
              Just manaCost -> Foldable.any (payableWith . Just) (Cost.totalManas adjustments manaCost)
 
 -- CR 118.7 / 702.170e: what an effect changes about plotting this card (Doc
--- Aurlock, Grizzled Genius's "Plotting cards from your hand costs {2} less"),
--- gathered over the rows whose subject is CostSubject.SpecialActions Plot, and
--- the cost with their added components -- Room.unlockCost's shape. Asked of the
--- card where it stands BEFORE the exile, so "from your hand" reads the hand.
--- The mana part is left unadjusted: the reductions hold CR 118.7e's choice,
--- which the payer makes (Cost.announceReductions).
+-- Aurlock, Grizzled Genius), and the cost with their added components. Asked of
+-- the card where it stands BEFORE the exile, so "from your hand" reads the
+-- hand. The mana part is left unadjusted: the reductions hold CR 118.7e's
+-- choice, which the payer makes (Cost.announceReductions).
+--
 -- data/scenarios/doc-aurlock-takes-two-off-plotting-from-hand-and-casting-from-the-graveyard
 -- proves it.
 plotCost :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> (CostAdjustments.CostAdjustments, Cost.Type.Cost Keyword.Type.Keyword)

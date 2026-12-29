@@ -55,41 +55,33 @@ data Object = MkObject
     -- | CR 108.3: which card this is and who began the game owning it, kept
     -- across CR 400.7; Nothing for an object no card represents (CR 111.6).
     identity :: Maybe CardIdentity.CardIdentity,
-    -- | The player this incarnation arrived under the control of, by DEFAULT --
-    -- the base a CR 613.1b layer-2 effect then overrides, written for the two
-    -- arrivals CR 109.4 gives a controller: CR 110.2's battlefield entry and CR
-    -- 405.4 / 601.2a's cast, which fixes a spell's controller as the card is put
-    -- onto the stack (#83). Nothing falls back to the owner, which is right
-    -- for a token (CR 111.2) and an ability (CR 113.8);
-    -- Game.setOwner pins it before an ownership change, so control stays put.
+    -- | The player this incarnation arrived under the control of, by DEFAULT,
+    -- the base a CR 613.1b layer-2 effect overrides: CR 110.2's battlefield
+    -- entry and CR 405.4 / 601.2a's cast (#83). Nothing falls back to the
+    -- owner, which is right for a token (CR 111.2) and an ability (CR
+    -- 113.8); Game.setOwner pins it before an ownership change, so control
+    -- stays put.
     --
-    -- NOT a control-changing EFFECT: CR 800.4c distinguishes an effect that gives
-    -- a player control of an object from the player who controlled it by default,
-    -- so CR 616.1b's rewrite of an entry's taker (Gather Specimens) is written
-    -- here rather than as a layer-2 effect.
-    --
-    -- Per-incarnation state: reset by newIncarnation (CR 400.7).
+    -- NOT a control-changing EFFECT: CR 800.4c tells the two apart, so CR
+    -- 616.1b's rewrite of an entry's taker (Gather Specimens) is written here
+    -- rather than as a layer-2 effect.
     enteredUnder :: Maybe PlayerId.PlayerId,
     source :: Source.Source,
     -- | CR 400.1. A placeholder for an object outside the game
     -- (GameState.outsideCopies), which Parun.Engine.Game.zoneOf answers for.
     zone :: Zone.Zone,
     tapped :: TapState.TapState,
-    -- | CR 110.5: face up or face down, the second of that rule's status
-    -- categories parun models, `tapped` above being the first. FaceDown
-    -- SUBSTITUTES the object's printed characteristics wholesale at
-    -- Parun.Engine.Game.faceOf for the ones CR 708.2 lists -- CR 708.2a's 2/2 with
-    -- no name for everything that lists none -- which is CR 613.2b's layer 1b, done
-    -- at the seed since those characteristics are the object's copiable values.
+    -- | CR 110.5: face up or face down. FaceDown SUBSTITUTES the object's
+    -- printed characteristics at Parun.Engine.Game.faceOf for the ones CR
+    -- 708.2 lists, CR 613.2b's layer 1b done at the seed since those are the
+    -- object's copiable values.
     --
-    -- Reaches a SPELL as well as a permanent, though CR 110.5d gives only
-    -- permanents status: CR 708.4 turns an object face down before it is put onto
-    -- the stack. Per-incarnation, reset to FaceUp by newIncarnation (CR 110.5b,
-    -- CR 708.9); the one move that must not forget it is CR 708.4's last
-    -- sentence, which Event.changeZoneCasting carries.
+    -- Reaches a SPELL as well as a permanent (CR 708.4), and
+    -- Event.changeZoneCasting carries it across that rule's one move;
+    -- otherwise reset to FaceUp (CR 110.5b, CR 708.9).
     --
-    -- Parun.Engine.Visibility.sees answers CR 708.5's who-may-look, and a
-    -- seat's answerer gets the printing only through that
+    -- Who may look is CR 708.5's (Parun.Engine.Visibility.sees), and a seat's
+    -- answerer gets the printing only through that
     -- (Parun.Engine.Driver.seated).
     facing :: Facing.Facing,
     -- | CR 710.2: flipped or unflipped, substituted by
@@ -104,21 +96,15 @@ data Object = MkObject
     -- One way: only newIncarnation clears it (CR 710.4). Takes no new timestamp,
     -- unlike `facing` and `face` (CR 613.7f-g).
     flipped :: Bool,
-    -- | CR 406.3: this card was "exiled face down", which CR 110.5d says in as
-    -- many words has no correlation to `facing` above. What it does is CR 406.4's
-    -- first half: Parun.Engine.Target offers the card itself only to a player
-    -- Parun.Engine.Exile.mayLookAt names, and everybody else the pile
-    -- Parun.Engine.Exile.pileOf sorts it into.
+    -- | CR 406.3: this card was "exiled face down", which has no correlation
+    -- to `facing` above (CR 110.5d). Parun.Engine.Target offers the card
+    -- itself only to a player Parun.Engine.Exile.mayLookAt names, and
+    -- everybody else the pile it is sorted into (CR 406.4).
     --
-    -- CR 406.3a's "no characteristics" is the other half, and it is
-    -- Parun.Engine.Projection.View.baseCharacteristics that answers it: the seed
-    -- CR 613.1 starts from holds nothing for a card flagged here, so a filter
-    -- reading one sees no name, no type and no keyword. The exile scenario "CR
-    -- 406.3a the flashback card exiled face down has no flashback to be targeted
-    -- by" is what proves it.
-    --
-    -- Per-incarnation: reset by newIncarnation (CR 400.7), the effect's own rider
-    -- through Event.changeZoneEntering being CR 406.3's "exiled face down".
+    -- CR 406.3a's "no characteristics" is
+    -- Parun.Engine.Projection.View.baseCharacteristics'. The exile scenario
+    -- "CR 406.3a the flashback card exiled face down has no flashback to be
+    -- targeted by" proves it.
     exiledFaceDown :: Bool,
     -- | CR 406.3's exception to `exiledFaceDown`: who may look at this card. An
     -- ExileLooker rather than a PlayerId, CR 702.75a naming whoever controls the
@@ -133,7 +119,7 @@ data Object = MkObject
     -- exile that names no instructed player (a cost, a plain Event.changeZone).
     --
     -- Per-incarnation: reset by newIncarnation (CR 400.7), written by the
-    -- move funnel for `exiledFaceDown`'s reason.
+    -- move funnel (Event.changeZoneEntering) as `exiledFaceDown` is.
     exiledBy :: Maybe PlayerId.PlayerId,
     -- | CR 701.20a: every window keeping this card revealed. It is revealed
     -- while any of them is live, so a second reveal never shortens the first.
@@ -141,15 +127,12 @@ data Object = MkObject
     -- Per-incarnation: reset by newIncarnation (CR 400.7), which ends every
     -- window when the card changes zones.
     revealed :: Set.Set RevealWindow.RevealWindow,
-    -- | CR 701.24a: whether this object's id has reached a seat -- a reveal or
-    -- look of it, another logged event naming it
-    -- (Parun.Engine.Event.Record.exposeShown), a view showing it atop its
-    -- library, or its place in a game it came from
-    -- (Parun.Engine.Setup.toLibraryCard) -- so a shuffle re-mints it
-    -- (Parun.Engine.Event.Reveal.forgetShown) and no seat can follow it through.
-    --
-    -- Per-incarnation: reset by newIncarnation (CR 400.7), the new object's id
-    -- having reached no one.
+    -- | CR 701.24a: whether this object's id has reached a seat -- by a
+    -- reveal, a look, another logged event naming it
+    -- (Parun.Engine.Event.Record.exposeShown), a view, or its place in a
+    -- game it came from (Parun.Engine.Setup.toLibraryCard) -- so a shuffle
+    -- re-mints it (Parun.Engine.Event.Reveal.forgetShown) and no seat can
+    -- follow it through.
     exposed :: Bool,
     -- | CR 120.3e: damage dealt to a creature is MARKED on it: the total, which
     -- CR 704.5g reads, every damage rider being consumed at deal time. Removed
@@ -198,68 +181,48 @@ data Object = MkObject
     -- a stamp left behind by a removed kind is inert -- `counters` decides what
     -- the projection emits.
     counterTimestamps :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Timestamp.Timestamp,
-    -- | The object OR PLAYER this permanent is attached to -- CR 303.4b's
-    -- "enchanted" and CR 301.5a's "equipped". One field for both, attachment
-    -- being one relation (CR 701.3), and a Recipient because CR 303.4 attaches an
-    -- Aura to an object or a player (CR 702.5d).
-    --
-    -- BASE state that no CR 613 layer reads or writes, and per-incarnation: reset
-    -- by newIncarnation (CR 400.7). One direction only -- "what is attached to
-    -- me" is derived by scanning the battlefield (Parun.Engine.Filter.View's
-    -- `attachedViews`), so there is no reverse index to keep consistent.
+    -- | The object OR PLAYER this permanent is attached to (CR 303.4b, CR
+    -- 301.5a, CR 702.5d). BASE state that no CR 613 layer reads or writes.
+    -- One direction only: "what is attached to me" is derived by scanning
+    -- the battlefield (Parun.Engine.Filter.View's `attachedViews`), so there
+    -- is no reverse index to keep consistent.
     attachedTo :: Maybe Recipient.Recipient,
     -- | CR 607.2d: the choices made for this object, each read back OFF THE
     -- EFFECT'S SOURCE; an emblem starts with its maker's
-    -- (Parun.Engine.Game.handChoices). `protector` below is chosen as the object
-    -- enters too and is not one of them, being a designation rule 310 reads
-    -- directly. NOT a copiable value, so a copy runs the copied ability and makes
-    -- its own new choice (CR 707.5, CR 707.6). Per-incarnation: reset by
-    -- newIncarnation (CR 400.7), save for CR 400.7d's carry of a cost's choices
-    -- to the permanent the spell becomes.
+    -- (Parun.Engine.Game.handChoices). NOT a copiable value, so a copy makes
+    -- its own new choice (CR 707.5, CR 707.6). Reset by newIncarnation, save
+    -- for CR 400.7d's carry of a cost's choices to the permanent the spell
+    -- becomes.
     chosen :: ObjectChoices.ObjectChoices,
     -- | CR 613.7d: when this object entered its current zone. A static ability's
     -- continuous effect shares this timestamp (CR 613.7a); stamped fresh on every
     -- zone change (CR 400.7 makes each a new object). Read by the projection when
     -- ordering layer 6/7.
     timestamp :: Timestamp.Timestamp,
-    -- | CR 709.3b / 712.6d / 712.6e: which face this object is showing, where the
-    -- rules single one out. Nothing everywhere else, and the layout decides --
-    -- see Parun.Engine.Game.faceOf. Nothing for a ROOM permanent in particular,
-    -- CR 709.5 giving a permanent with a shared type line both halves at once;
-    -- what the cast half became is unlockedHalves below (CR 709.5d).
-    --
-    -- A CardName rather than a positional index, CR 709.3 having a player choose
-    -- which half they are casting and CR 709.4a giving a card's faces names.
-    -- Resolved against the object's STORED card, so CR 612.2a's rename cannot
-    -- dangle it, and a name that names no face falls back to the combined view.
-    --
-    -- Per-incarnation: cleared by newIncarnation and set again only by a move
-    -- that says which face the object arrives showing (CR 709.3a, CR 712.10).
-    -- That clear is also CR 712.6a rather than only a forgetting.
-    --
-    -- Nothing for a MERGED permanent, whose components each show a face of
+    -- | CR 709.3b / 712.6d / 712.6e: which face this object is showing, where
+    -- the rules single one out; see Parun.Engine.Game.faceOf. Nothing for a
+    -- ROOM permanent, CR 709.5 giving it both halves at once (unlockedHalves
+    -- below), nor for a MERGED one, whose components each show a face of
     -- their own (CR 731.2i, Parun.Types.ShownComponent).
+    --
+    -- Resolved against the object's STORED card, so CR 612.2a's rename cannot
+    -- dangle it, and a name that names no face falls back to the combined
+    -- view.
+    --
+    -- Set again after newIncarnation only by a move that says which face the
+    -- object arrives showing (CR 709.3a, CR 712.10); the clear is also CR
+    -- 712.6a.
     face :: Maybe CardName.CardName,
-    -- | CR 701.27g: WHEN this permanent last turned over, so that "it hasn't
-    -- transformed or converted since the ability was put onto the stack" is a
-    -- comparison rather than a guess. Nothing for a permanent that never has.
-    --
-    -- A second field and not CR 613.7d's `timestamp` above, which a transform
-    -- refreshes too (CR 613.7g): every permanent has that one and only a
-    -- transformed permanent has this, and this one is shared across a batch so
-    -- that CR 701.27g cannot tell two simultaneous victims apart.
-    --
-    -- Per-incarnation: cleared by newIncarnation (CR 400.7).
+    -- | CR 701.27g: WHEN this permanent last turned over. Nothing for a
+    -- permanent that never has. Not `timestamp` above, which a transform
+    -- refreshes too (CR 613.7g): this one is shared across a batch, so that
+    -- CR 701.27g cannot tell two simultaneous victims apart.
     turnedOverAt :: Maybe Timestamp.Timestamp,
-    -- | CR 704.5k: WHEN this permanent last became world, the clock that rule
-    -- measures. Not CR 613.7d's `timestamp` above, world-ness being a layer-4
-    -- projection (CR 613.1d) a permanent can acquire long after it entered.
-    --
-    -- SAMPLED rather than computed, by Sba.sampleWorldSince after every action of
-    -- a resolution and once per settle pass, before the state-based-action check
-    -- reads it, so a permanent that
-    -- enters world and one granted the supertype later carry comparable clocks.
-    -- Per-incarnation: cleared by newIncarnation (CR 400.7).
+    -- | CR 704.5k: WHEN this permanent last became world, which it can long
+    -- after it entered (CR 613.1d). SAMPLED by Sba.sampleWorldSince after
+    -- every action of a resolution and once per settle pass, before the
+    -- state-based-action check reads it, so a permanent that enters world
+    -- and one granted the supertype later carry comparable clocks.
     worldSince :: Maybe Timestamp.Timestamp,
     -- | CR 601.3: the standing permissions to play this card, oldest first. A
     -- LIST: a second grant joins the first, and a play names the one it is made
@@ -269,45 +232,31 @@ data Object = MkObject
     -- exiled"; a stated duration is swept by Parun.Engine.Expiry. Read in exile
     -- or a graveyard, for a land play and a cast alike.
     playPermissions :: [ExilePlayPermission.ExilePlayPermission],
-    -- | CR 702.170a: this exiled card is a PLOTTED card, stamped with the turn on
-    -- which it became one. The TURN NUMBER and not a Bool because CR 702.170d
-    -- scopes the permission by it, and TurnRegisters.turnNumber counts extra turns
-    -- too (CR 500.7), so a strict comparison is that clause exactly.
-    --
-    -- Beside playPermissions above rather than inside it: CR 716.3d's
-    -- permission names a PLAYER and states no cost, where CR 702.170d's names the
-    -- owner, makes the cast free and fixes the timing. Per-incarnation: cleared
-    -- by newIncarnation (CR 400.7), the permission being about a card in exile.
+    -- | CR 702.170a: this exiled card is a PLOTTED card, stamped with the turn
+    -- on which it became one, since CR 702.170d scopes the permission by
+    -- turn. TurnRegisters.turnNumber counts extra turns too (CR 500.7), so a
+    -- strict comparison is that clause exactly.
     plotted :: Maybe Natural.Natural,
-    -- | CR 702.143a: this exiled card is a FORETOLD card, stamped with the turn on
-    -- which it was foretold. `plotted` above one rule over, with every argument
-    -- unchanged, and SEPARATE from it because the two costs are opposites -- rule
-    -- 702.170d's cast is free and this one's is a foretell cost -- and a card
-    -- cannot be both.
+    -- | CR 702.143a: this exiled card is a FORETOLD card, stamped with the
+    -- turn on which it was foretold.
     --
-    -- Object.exiledFaceDown stays a separate field: CR 702.143a exiles the card
-    -- face down, but CR 702.143d makes a card foretold that was already in exile
-    -- face up, so neither field implies the other.
+    -- Object.exiledFaceDown stays a separate field: CR 702.143d can make a
+    -- card foretold that was already in exile face up, so neither implies the
+    -- other.
     --
-    -- Cleared by newIncarnation (CR 400.7) save for one move: Parun.Engine.Cast
-    -- carries it onto the SPELL a foretold card is cast as, CR 702.143c's "a
-    -- spell that was a foretold card before it was cast" (Quantity.WasForetold).
+    -- Cleared by newIncarnation save for one move: Parun.Engine.Cast carries
+    -- it onto the SPELL a foretold card is cast as (CR 702.143c,
+    -- Quantity.WasForetold).
     foretold :: Maybe Natural.Natural,
-    -- | CR 702.143d: the foretell cost an EFFECT gave this foretold card, as the
-    -- amount it takes off the card's own mana cost (Ethereal Valkyrie's {2}), or
-    -- Nothing when no effect gave it one.
+    -- | CR 702.143d: the foretell cost an EFFECT gave this foretold card, as
+    -- the amount it takes off the card's own mana cost (Ethereal Valkyrie's
+    -- {2}), or Nothing when no effect gave it one: an effect may make a card
+    -- foretold and give it no cost, and CR 116.2h's special action gives
+    -- none.
     --
-    -- Beside `foretold` above rather than inside it because the two halves of
-    -- rule 702.143d come apart: an effect may make a card foretold and give it
-    -- no cost (The Foretold Soldier), and CR 116.2h's special action gives one
-    -- neither -- a card foretold that way is cast for the cost its own foretell
-    -- keyword prints. Both roads are read together by Parun.Engine.Cost.costsFor,
-    -- which is rule 702.143d's "any foretell cost it has".
-    --
-    -- THE REDUCTION and not the cost it yields: a modal double-faced card may be
-    -- cast as either face (CR 712.8b), so Parun.Engine.Cost prices it per face,
-    -- ahead of CR 601.2f. Per-incarnation (CR 400.7), and not carried onto the
-    -- spell.
+    -- THE REDUCTION and not the cost it yields: a modal double-faced card may
+    -- be cast as either face (CR 712.8b), so Parun.Engine.Cost prices it per
+    -- face, ahead of CR 601.2f. Not carried onto the spell.
     foretellCostReduction :: Maybe ManaCost.ManaCost,
     -- | CR 702.185b: this exiled card is WARPED, stamped with the turn it was
     -- exiled on (CR 702.185a). Separate from `plotted` and `foretold`, whose
@@ -325,19 +274,12 @@ data Object = MkObject
     -- data/scenarios/tibalt-cosmic-impostor-s-emblem-plays-what-tibalt-exiled.json
     -- is the proof.
     creator :: Maybe ObjectId.ObjectId,
-    -- | CR 701.54b: the Ring-bearer designation, as the player it was made for.
-    -- On the object, that rule making it "a designation a permanent can have",
-    -- where a GameState.crowns entry is one designation naming a player.
+    -- | CR 701.54b: the Ring-bearer designation, as the player it was made
+    -- for, because CR 701.54a ends it when another player gains control
+    -- (Parun.Engine.Ring.endOnControlChange).
     --
-    -- A Maybe PlayerId rather than a Bool because CR 701.54a's second ending --
-    -- "until ... another player gains control of it" -- needs to know whom the
-    -- choice was made for; Parun.Engine.Ring.endOnControlChange is the reader.
-    --
-    -- NOT a copiable value (CR 701.54b), which falls out with nothing to enforce,
-    -- CR 707.2's copy path snapshotting ProjectedCharacteristics rather than an
-    -- Object. data/scenarios/ring's "CR 701.54b a Clone of the Ring-bearer is not a
-    -- Ring-bearer" is the test that keeps it so. Per-incarnation: cleared by
-    -- newIncarnation (CR 400.7).
+    -- NOT a copiable value: data/scenarios/ring's "CR 701.54b a Clone of the
+    -- Ring-bearer is not a Ring-bearer" proves it.
     ringBearerFor :: Maybe PlayerId.PlayerId,
     -- | CR 901.14a: in a Grand Melee Planechase game, the number of the turn
     -- marker this face-up plane or phenomenon card was turned face up under,
@@ -345,62 +287,38 @@ data Object = MkObject
     -- Nothing in every other game. Per-incarnation: cleared by newIncarnation, a
     -- card turned face down becoming a new object (CR 901.7a).
     planarMarker :: Maybe Natural.Natural,
-    -- | CR 310.9: the player designated as this battle's protector, chosen as the
-    -- battle enters (CR 310.9a). An Object field and not a projection because CR
-    -- 310.9g keeps the designation across the permanent ceasing to be a battle or
-    -- becoming a copy of another one.
+    -- | CR 310.9: the player designated as this battle's protector, chosen as
+    -- the battle enters (CR 310.9a). An Object field and not a projection
+    -- because CR 310.9g keeps the designation across the permanent ceasing
+    -- to be a battle or becoming a copy of another one.
     --
-    -- A Maybe for two reasons the rules give: CR 704.5x names "no player in the
-    -- game designated as its protector" as a state to recover from, and no
-    -- non-battle object has a protector at all. Nothing is NOT "the controller by
-    -- default" -- CR 310.9a's fallback applies only to a battle with no battle
-    -- types, and CR 310.12a requires a Siege's protector to be an opponent, so
-    -- that reading would invent the designation CR 704.5y exists to undo.
-    --
-    -- NOT a copiable value (CR 707.2, CR 310.9g), for ringBearerFor's reason.
-    -- Per-incarnation: cleared by newIncarnation, a returning battle choosing a
-    -- protector afresh (CR 310.9a).
+    -- Nothing is CR 704.5x's state to recover from, and NOT "the controller by
+    -- default": CR 310.12a requires a Siege's protector to be an opponent. NOT
+    -- a copiable value (CR 707.2, CR 310.9g).
     protector :: Maybe PlayerId.PlayerId,
-    -- | CR 309.4: the room this object's venture marker is on, for a dungeon card
-    -- in the command zone. On the OBJECT because that is where that rule puts it
-    -- -- "a venture marker placed on the dungeon card they own" -- and CR 309.3's
-    -- one dungeon per player makes the object's `owner` the player whose marker
-    -- it is, which is what CR 309.6's state-based action reads.
-    --
-    -- Per-incarnation, cleared by newIncarnation like every neighbour here,
-    -- though CR 309.2c means no dungeon ever gets a second incarnation.
+    -- | CR 309.4: the room this object's venture marker is on, for a dungeon
+    -- card in the command zone. CR 309.3's one dungeon per player makes the
+    -- object's `owner` the player whose marker it is.
     ventureRoom :: Maybe RoomIndex.RoomIndex,
-    -- | CR 717.2b: the LEVEL designation this permanent has -- "a designation
-    -- that any permanent can have", which is why it is on every Object rather
-    -- than keyed off the Class subtype it usually arrives with.
+    -- | CR 717.2b: the LEVEL designation this permanent has, which any
+    -- permanent can have. Nothing is "has no level": CR 717.2d's level 1 is
+    -- Parun.Types.ClassLevel.defaulted's at the read. NOT a counter (CR
+    -- 717.4).
     --
-    -- A Maybe rather than a Natural initialised to 1: CR 717.2d treats a
-    -- permanent with no level as level 1 when something asks, which
-    -- Parun.Types.ClassLevel.defaulted does at the read, leaving "has no level" its
-    -- own representation. NOT a counter, which is the whole of CR 717.4's
-    -- separation from rule 711's levelers.
-    --
-    -- NOT a copiable value (CR 717.2b), for ringBearerFor's reason.
-    -- data/scenarios/class/'s cr-717-2b-levels-are-not-a-copiable scenario proves
-    -- it at gameplay level. Per-incarnation: cleared by newIncarnation, rule
-    -- 717.2b's retention clause being about a permanent that stops being a CLASS
-    -- rather than one that changes zones.
+    -- NOT a copiable value: data/scenarios/class/'s
+    -- cr-717-2b-levels-are-not-a-copiable scenario proves it.
     classLevel :: Maybe ClassLevel.ClassLevel,
-    -- | CR 709.5c: the UNLOCKED DESIGNATIONS this permanent has. By POSITION, as
-    -- the rule words them ("left half unlocked"), so a permanent that starts
-    -- copying a different Room keeps its open doors open: a half's NAME is the
-    -- copied card's, and one stored from the old card would match neither new
-    -- half. Empty for every object that is not a Room permanent and for a Room
-    -- that entered with neither door open (CR 709.5d).
+    -- | CR 709.5c: the UNLOCKED DESIGNATIONS this permanent has. By POSITION,
+    -- so a permanent that starts copying a different Room keeps its open
+    -- doors open: a half's NAME is the copied card's. Empty for a Room that
+    -- entered with neither door open (CR 709.5d).
     --
-    -- STORED rather than projected, for protector's reason: CR 709.5e's special
-    -- action and CR 709.5f/709.5g's unlock and lock all write it, and what it
-    -- feeds is the substitution at Parun.Engine.Game.resolveFaceFor, which sits
-    -- before layer 1. NOT a copiable value -- CR 709.5 makes the two static
-    -- abilities copiable and the designations not.
+    -- STORED rather than projected: CR 709.5e-g write it, and it feeds the
+    -- substitution at Parun.Engine.Game.resolveFaceFor, which sits before
+    -- layer 1. NOT a copiable value (CR 709.5).
     --
-    -- Per-incarnation: cleared by newIncarnation, and CR 709.5d re-decides it
-    -- from the half that was cast every time the permanent enters.
+    -- CR 709.5d re-decides it from the half that was cast every time the
+    -- permanent enters.
     unlockedHalves :: Set.Set RoomHalf.RoomHalf,
     -- | Every designation this permanent has (Parun.Types.Designation). STORED,
     -- being neither an ability nor copiable. CR 701.60c's and CR 723.3c's
@@ -414,18 +332,14 @@ data Object = MkObject
     --
     -- Keyed by the designation, as Effect.Designate is. Per-incarnation.
     designationValues :: Map.Map Designation.Designation Natural.Natural,
-    -- | CR 706.8a: the die results stored on this permanent, as a multiset --
-    -- two stored results of the same kind and value are indistinguishable, so
-    -- each is a count. Written by Effect.RollDie's `store` and replaced by
-    -- Effect.RerollStoredResults (CR 706.8b); Quantity.StoredResultsOfSameValue
-    -- reads it back.
+    -- | CR 706.8a: the die results stored on this permanent, as a multiset.
     --
     -- KEYED BY THE ACQUISITION of the storing ability (CR 607.5, 706.8c), so a
-    -- copy's reading ability sees only what its own storing ability stored, and
-    -- the printed pair's results are there again once the copy ends. The
+    -- copy's reading ability sees only what its own storing ability stored,
+    -- and the printed pair's results are there again once the copy ends. The
     -- scenarios under data/scenarios/copy/ named for CR 607.5 prove it.
     --
-    -- Not a copiable value (CR 707.2) and per-incarnation (CR 400.7).
+    -- Not a copiable value (CR 707.2).
     storedResults :: Map.Map Acquisition.Acquisition (Map.Map StoredResult.StoredResult Natural.Natural),
     -- | The die this permanent IS and the result it shows: Pippa, Duchess of
     -- Dice's Die creature token, stamped as it is created (Create.die) and
@@ -457,22 +371,12 @@ data Object = MkObject
     -- Parun.Engine.Event.Core.changeZoneAttaching carries it;
     -- Parun.Types.LastKnown keeps it for CR 608.2h.
     paidCosts :: Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Natural),
-    -- | CR 702.104b: was tribute paid -- did the opponent this permanent's
-    -- controller chose have it enter with the +1/+1 counters rule 702.104a's
-    -- tribute ability specifies? Stamped by Parun.Engine.Event's EntryRewrite.Tribute
-    -- arm, and read by Quantity.TributeWasPaid.
-    --
-    -- Its own field rather than `paidCosts` above, which it otherwise resembles:
-    -- that map records a SPELL controller's CR 601.2b cost declarations, where this
-    -- records an OPPONENT's CR 614.1c as-enters answer, on the battlefield
-    -- incarnation.
-    --
-    -- A Bool and not a count off `counters`: rule 702.104b asks after the
-    -- DECISION, so an effect that adds or removes +1/+1 counters afterwards leaves
-    -- the answer alone.
-    --
-    -- Per-incarnation, and not copiable (CR 707.2): it records a choice rather
-    -- than a characteristic, `paidCosts`'s argument.
+    -- | CR 702.104b: was tribute paid? A Bool and not a count off `counters`:
+    -- the rule asks after the DECISION, so an effect that adds or removes
+    -- +1/+1 counters afterwards leaves the answer alone. Not in `paidCosts`
+    -- above, which records a SPELL controller's CR 601.2b declarations,
+    -- where this is an OPPONENT's CR 614.1c as-enters answer. Not copiable
+    -- (CR 707.2).
     tributePaid :: Bool,
     -- | CR 702.103b: is this object BESTOWED? Stamped by Parun.Engine.Cast at
     -- CR 601.2b, and read by Parun.Engine.Projection.bestowGathered, which
@@ -492,14 +396,9 @@ data Object = MkObject
     -- prove those rules.
     bestowed :: Bool,
     -- | CR 702.140a: is this SPELL a mutating creature spell? Stamped by
-    -- Parun.Engine.Cast at CR 601.2b once the announcement settles on the
-    -- candidate rule 702.140a offers, and read by the mutate target slot
-    -- (Parun.Engine.Card.mutateSlotMapGiven) at CR 601.2c's choice, at CR
-    -- 608.2b's re-check and at CR 702.140b/702.140c's fork in
-    -- Parun.Engine.Stack.
-    --
-    -- SPELL-ONLY: nothing carries it across a move (CR 702.140c). Cleared where
-    -- CR 702.140b's "ceases to be a mutating creature spell" happens
+    -- Parun.Engine.Cast at CR 601.2b. SPELL-ONLY: nothing carries it across
+    -- a move (CR 702.140c). Cleared where CR 702.140b's "ceases to be a
+    -- mutating creature spell" happens
     -- (Parun.Engine.Stack.resolveCardBacked).
     mutating :: Bool,
     -- | CR 719.3: was this object cast as a PROTOTYPED spell? Stamped by
@@ -521,21 +420,12 @@ data Object = MkObject
     -- reads it. Per-incarnation (CR 400.7).
     castPrepared :: Bool,
     -- | CR 702.27a: was this SPELL's buyback cost paid? Stamped by
-    -- Parun.Engine.Cast at CR 601.2b onto the stack incarnation, and read by
-    -- Parun.Engine.Resolve.finishSpell, which is rule 702.27a's "as it resolves"
-    -- and which installs the rewrite as a replacement row rather than performing
-    -- it (Parun.Engine.Replacement.installBuybackReturn), so CR 616.1 orders it
-    -- against every other row watching the same move.
-    --
-    -- A Bool where `paidCosts` above is a map of counts: rule 702.27a states ONE
-    -- cost and one payment of it, and nothing reads back WHICH cost was paid --
-    -- the whole of the payoff is the destination. Stored rather than projected,
-    -- since it records a choice rather than a characteristic.
-    --
-    -- Per-incarnation with no exception at all, where `paidCosts` has CR 400.7d's:
-    -- rule 702.27a's ability is spent on the one move it replaces, and only an
-    -- instant or a sorcery can carry buyback, so there is no permanent to
-    -- reference it afterwards. Nothing carries it across a zone change.
+    -- Parun.Engine.Cast at CR 601.2b onto the stack incarnation.
+    -- Parun.Engine.Resolve.finishSpell installs the rewrite as a replacement
+    -- row rather than performing it
+    -- (Parun.Engine.Replacement.installBuybackReturn), so CR 616.1 orders it
+    -- against every other row watching the same move. Nothing carries it
+    -- across a zone change.
     boughtBack :: Bool,
     -- | CR 707.2: this SPELL became a copy of something that was not a spell on
     -- the stack, so it announced no targets. Each slot whose text fixes a count
@@ -545,26 +435,16 @@ data Object = MkObject
     -- zone change.
     unannounced :: Bool,
     -- | CR 702.47a: the cards spliced onto this SPELL, in the order CR 702.47b
-    -- has its controller choose. Stamped by Parun.Engine.Cast at CR 601.2b and
-    -- read by Game.splicedModes, which gives the spell each
-    -- card's rules text (CR 702.47c), and by Game.splicedNamesOf, which names
-    -- the cards, through LastKnown.spliced once the spell is gone (CR 608.2h).
+    -- has its controller choose. Stamped by Parun.Engine.Cast at CR 601.2b.
     --
-    -- The PRINTING, not the card: the card stays in its owner's hand and may be
-    -- discarded or cast (CR 702.47a's example), and the text the spell gained is
-    -- the printing's whatever the card goes on to do.
-    --
-    -- Per-incarnation with no exception, which is CR 702.47e.
+    -- The PRINTING, not the card: the card stays in its owner's hand and may
+    -- be discarded or cast, and the text the spell gained is the printing's
+    -- regardless. Per-incarnation (CR 702.47e).
     spliced :: Seq.Seq PrintingId.PrintingId,
-    -- | CR 601.2b with CR 107.4f: how many of the Phyrexian mana symbols in the
-    -- cost of the SPELL that became this permanent its controller announced they
-    -- would pay 2 life for. CR 702.150a's compleated is the one reader, through
-    -- Parun.Engine.Projection.intrinsicReplacementsOf.
-    --
-    -- ONE count for the whole cost, where `paidCosts` above keys by which cost was
-    -- announced: rule 702.150a subtracts two for EACH of those symbols of the one
-    -- cost being paid. Zero for every object that was not cast for life this way,
-    -- and carried across the one move CR 400.7d admits, `paidCosts`'s route.
+    -- | CR 601.2b with CR 107.4f: how many of the Phyrexian mana symbols in
+    -- the cost of the SPELL that became this permanent its controller
+    -- announced they would pay 2 life for, which CR 702.150a's compleated
+    -- reads. Carried across the one move CR 400.7d admits.
     phyrexianLifePaid :: Natural.Natural,
     -- | CR 107.4h with CR 601.2h and CR 602.2b: the mana that was SPENT to pay
     -- the cost of casting the SPELL that became this object (Berg Strider), or
@@ -601,21 +481,18 @@ data Object = MkObject
     -- for. Illusionary Mask's "the mana you spent on {X}" and Soul Burn's "the
     -- amount of {B} spent on X" are the readers.
     manaSpentOnX :: Maybe Mana.Mana,
-    -- | CR 601.2a: the zone this spell was moved to the stack FROM, which is what
-    -- Aven Interrupter's "spells your opponents cast from graveyards or from
-    -- exile" names. Read by Parun.Engine.Filter's WasCastFrom atom.
+    -- | CR 601.2a: the zone this spell was moved to the stack FROM (Aven
+    -- Interrupter), read by Parun.Engine.Filter's WasCastFrom atom.
     --
-    -- STORED rather than derived, CR 400.7 leaving the stack object no memory of
-    -- the zone it left, where Object.zone answers Stack for every spell CR 601.2f
-    -- prices. Written TWICE for one cast, at the two moments CR 601.2 gives the
-    -- question an answer, both in Parun.Engine.Cast: onto the pre-move card by
-    -- `asProposed`, the state the castability gate measures, and onto the stack
-    -- incarnation by `stampCastFrom`. The two must agree or a card's gate and its
-    -- payment price the same spell differently.
+    -- STORED, since CR 400.7 leaves the stack object no memory of the zone it
+    -- left. Written TWICE for one cast, both in Parun.Engine.Cast: onto the
+    -- pre-move card by `asProposed`, the state the castability gate measures,
+    -- and onto the stack incarnation by `stampCastFrom`. The two must agree or
+    -- a card's gate and its payment price the same spell differently.
     --
     -- Nothing for every object that was not cast, OutsideTheGame for one cast
-    -- from outside the game (CR 400.11, Parun.Engine.Game.zoneOf), and forgotten
-    -- by newIncarnation but for CR 400.7d's move, Parun.Engine.Event's carry.
+    -- from outside the game (CR 400.11, Parun.Engine.Game.zoneOf). Carried
+    -- only by CR 400.7d's move.
     castFrom :: Maybe CastOrigin.CastOrigin,
     -- | CR 400.1 / 601.2a: whose hand, library or graveyard `castFrom` was,
     -- written and carried with it: not the owner's for a copy cast from
@@ -689,75 +566,42 @@ data Object = MkObject
     -- Parun.Engine.Cost.selfSentences; not an ability of the spell, so a
     -- layer-6 wipe leaves it. Per-incarnation like castGrants above.
     castCostChanges :: [CostReduction.CostReduction],
-    -- | CR 701.35a: this permanent is DETAINED -- it "can't attack or block and
-    -- its activated abilities can't be activated" -- until the next turn of each
-    -- player named here.
-    --
-    -- On the VICTIM rather than in a GameState list, doesNotUntapFor below's
-    -- reason: the mark names no source and carries no duration of its own (the
-    -- next paragraph), so there is no row for a list to hold. As a field it is
-    -- per-incarnation, and newIncarnation below is CR 400.7's forgetting.
-    --
-    -- A SET OF PLAYERS and not a Parun.Types.Expiry, rule 701.35a fixing the
-    -- duration itself, so the only thing to remember is WHOSE next turn (CR
-    -- 109.5). A set because two detains by different players run to two different
-    -- turns and the later must outlast the earlier, while two by the same player
-    -- collapse for free. Parun.Engine.Expiry.dropAtTurnOf is the one sweep that
-    -- reaches it.
+    -- | CR 701.35a: this permanent is DETAINED until the next turn of each
+    -- player named here. On the VICTIM, the mark naming no source. The rule
+    -- fixes the duration, so the only thing to remember is WHOSE next turn
+    -- (CR 109.5); a SET because two detains by different players run to two
+    -- different turns. Parun.Engine.Expiry.dropAtTurnOf sweeps it.
     detainedUntil :: Set.Set PlayerId.PlayerId,
     -- | CR 701.15b: the players who have goaded this permanent, each entry
-    -- running until that player's next turn (CR 701.15a) unless an effect ends
-    -- it first (Parun.Engine.Goad.ungoad). Read by
-    -- Parun.Engine.Goad, and turned into CR 508.1d requirements by
-    -- Parun.Engine.AttackRequirement.
-    --
-    -- detainedUntil's shape and its reasons, with CR 701.15c's several goaders
-    -- needing the later turn to outlast the earlier and CR 701.15d's second goad
-    -- by the same player creating no additional requirement, which a set
-    -- collapses for free. CR 701.15b calls goaded a designation, but it is not a
-    -- Parun.Types.Designation: that type's marks are per-permanent and permanent,
-    -- where this one is per-PLAYER and expires. Per-incarnation (CR 400.7).
+    -- running until that player's next turn (CR 701.15a) unless an effect
+    -- ends it first (Parun.Engine.Goad.ungoad). A set for detainedUntil's
+    -- reason (CR 701.15c, CR 701.15d). Not a Parun.Types.Designation: those
+    -- marks are per-permanent and permanent, where this one is per-PLAYER
+    -- and expires.
     goadedBy :: Set.Set PlayerId.PlayerId,
-    -- | CR 502.3 / CR 611.2: how many of ITS CONTROLLER's next untap steps this
-    -- permanent doesn't untap during (Elvish Hunter's one, Telekinesis' two); 0
-    -- for none. Written by Effect.DoesNotUntapNext and by nothing else, CR
-    -- 701.43a's exert naming a PLAYER instead and riding exertedBy below.
+    -- | CR 502.3 / CR 611.2: how many of ITS CONTROLLER's next untap steps
+    -- this permanent doesn't untap during (Elvish Hunter's one, Telekinesis'
+    -- two); 0 for none. Counted down each such step by Engine.untapAll, for
+    -- whoever controls the permanent then (Telekinesis' ruling of
+    -- 2007-09-16). CR 701.43a's exert names a PLAYER instead and rides
+    -- exertedBy below.
     --
-    -- Parun.Types.UntapRestriction's stored counterpart: that one is a field on
-    -- the PRINTING that forbids and is re-derived live, where this outlives the
-    -- object that made it. On the VICTIM for detainedUntil's reason, and counted
-    -- down each such step by Engine.untapAll, so it needs no
-    -- Parun.Types.Expiry -- CR 611.2a gives the effect the duration its own
-    -- sentence states, and CR 502.3 runs each step for whoever controls the
-    -- permanent then (Telekinesis' ruling of 2007-09-16).
-    --
-    -- A COUNT of steps rather than a tally of effects: every prohibition's steps
-    -- run from the next one, so two over the same step expire together (CR
-    -- 701.43b says it of exert) and the writer keeps the larger count.
+    -- A COUNT of steps rather than a tally of effects: two prohibitions over
+    -- the same step expire together, so the writer keeps the larger count.
     doesNotUntapFor :: Natural.Natural,
-    -- | CR 701.43a: the players who have EXERTED this permanent -- "you choose to
-    -- have it not untap during your next untap step". Written by
-    -- Parun.Engine.Combat.declareAttackers paying CR 508.1g's optional cost, and
-    -- read and emptied of a seat by Parun.Engine.Engine.untapAll at that seat's
-    -- untap step.
-    --
-    -- SEPARATE from doesNotUntapFor above because the two sentences name
-    -- different untap steps: rule 701.43a's is keyed to a player and survives a
-    -- control change, where Elvish Hunter's is a live read of whoever controls
-    -- the permanent at the step. A SET for detainedUntil's reason, CR 701.43b
-    -- letting a permanent be exerted more than once.
-    --
-    -- Per-incarnation (CR 400.7), and CR 701.43c is why nothing writes it back.
-    exertedBy :: Set.Set PlayerId.PlayerId,
-    -- | CR 502.3 / 611.2a: the players during whose next untap step this
-    -- permanent returns to its owner's hand (Undiscovered Paradise), whoever
-    -- controls it then. Written by Effect.ReturnDuringNextUntap, read and
+    -- | CR 701.43a: the players who have EXERTED this permanent. Read and
     -- emptied of a seat by Parun.Engine.Engine.untapAll at that seat's untap
     -- step.
     --
-    -- exertedBy's shape and reason: "your" in an activated ability is its
-    -- activator (CR 109.5), so the step is keyed to a player and survives a
-    -- control change.
+    -- SEPARATE from doesNotUntapFor above because this is keyed to a player
+    -- and survives a control change. A SET because CR 701.43b lets a permanent
+    -- be exerted more than once.
+    exertedBy :: Set.Set PlayerId.PlayerId,
+    -- | CR 502.3 / 611.2a: the players during whose next untap step this
+    -- permanent returns to its owner's hand (Undiscovered Paradise), whoever
+    -- controls it then. Emptied of a seat by Parun.Engine.Engine.untapAll at
+    -- that seat's untap step. Keyed to a player because "your" in an
+    -- activated ability is its activator (CR 109.5).
     returnsDuringUntap :: Set.Set PlayerId.PlayerId,
     -- | CR 602.5b: how many times each ability carrying
     -- ActivationRestriction.TimesEver has been activated. On the object, so a
@@ -777,20 +621,13 @@ data Object = MkObject
     -- 400.7).
     chosenModes :: Map.Map (Acquisition.Acquisition, StackedAbility.StackedAbility) (Map.Map ModeIndex.ModeIndex Natural.Natural),
     -- | CR 702.95b: the creature this one is paired with, and the seat the
-    -- soulbond ability that paired them was controlled by; Nothing for every
-    -- unpaired creature, which is nearly all of them.
+    -- soulbond ability that paired them was controlled by. Stored on BOTH
+    -- creatures; Parun.Engine.Soulbond, the one writer, keeps the two rows
+    -- in step.
     --
-    -- A Maybe and not a Set, which is CR 702.95d: "a creature can be paired with
-    -- only one other creature". Stored on BOTH creatures, so that CR 702.95b's
-    -- questions are answerable from either side -- see Parun.Types.Pairing for why
-    -- the seat rides along, and Parun.Engine.Soulbond, the one writer that keeps
-    -- the two rows in step.
-    --
-    -- NOT a copiable value (CR 707.2), ringBearerFor's posture: a Clone of a
-    -- paired creature arrives unpaired, CR 707.2 snapshotting
-    -- ProjectedCharacteristics rather than an Object. Per-incarnation: cleared by
-    -- newIncarnation, which is CR 702.95e's "leaves the battlefield" for the
-    -- leaver, the sweep supplying it for the creature left behind.
+    -- NOT a copiable value (CR 707.2). newIncarnation's clear is CR 702.95e's
+    -- "leaves the battlefield" for the leaver, the sweep supplying it for the
+    -- creature left behind.
     paired :: Maybe Pairing.Pairing,
     -- | Alchemy's conjured duplicate (Parun.Types.ConjureCards.Duplicate): the
     -- copiable values the card was conjured with, where they are not its
@@ -960,15 +797,13 @@ newSettled o s z t = (new o s z t) {sickness = Sickness.Settled o}
 removeDamage :: Object -> Object
 removeDamage object = object {damage = 0, damageBySource = Map.empty}
 
--- | CR 400.7: "an object that moves from one zone to another becomes a new
--- object with no memory of, or relation to, its previous existence" -- the
--- forgetting, as one function: 'new', keeping `owner`, `identity`, `source` and
--- `duplicate`, which are not per-incarnation at all (CR 108.3), and `zone` and
--- `timestamp`, which the caller is DECIDING rather than forgetting. A field
--- added to Object is therefore reset here by default; one that survives the move
--- must be carried across below. A caller overrides the rest the same way -- CR
--- 110.5b's "enters tapped", CR 708.4's face-down status and CR 303.4 /
--- 301.5e's attach-on-entry are choices the move makes about the new object.
+-- | CR 400.7's forgetting, as one function: 'new', keeping `owner`,
+-- `identity`, `source` and `duplicate`, which are not per-incarnation at all
+-- (CR 108.3), and `zone` and `timestamp`, which the caller is DECIDING
+-- rather than forgetting. A field added to Object is therefore reset here by
+-- default; one that survives the move must be carried across below. A caller
+-- overrides the rest the same way: CR 110.5b's "enters tapped", CR 708.4's
+-- face-down status and CR 303.4 / 301.5e's attach-on-entry.
 newIncarnation :: Object -> Object
 newIncarnation object =
   (new (owner object) (source object) (zone object) (timestamp object))

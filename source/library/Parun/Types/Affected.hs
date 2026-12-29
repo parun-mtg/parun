@@ -10,25 +10,17 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 
--- | What a continuous effect applies to. CR 611.2c: a resolution effect's set is
--- LOCKED when it begins (TheseObjects -- a bounced-and-returned creature is a new
--- id the effect no longer names, unless the effect is Alchemy's "perpetually",
--- which Parun.Engine.Event.Carry.perpetuate re-anchors to every incarnation that
--- arrives -- CR 713.8c's two, where a melded permanent left the battlefield).
--- A static ability's set is DYNAMIC, and so is CR 611.2c's class for a resolution
--- effect modifying no characteristic and no controller, stored as Matching
--- (The Kingpin of Crime). Matching,
--- MatchingAnywhere and MatchingOffBattlefield (any object currently matching a
--- Filter, respectively on the battlefield, in any zone, and in any zone but the
--- battlefield), Attached (the one object the source is attached to, if any) and
--- AttachedPlayerControls (what the enchanted PLAYER controls) -- every one of
--- them re-derived each projection, never captured once.
+-- | What a continuous effect applies to. CR 611.2c: a resolution effect's set
+-- is LOCKED when it begins (TheseObjects), so a creature that left and returned
+-- is a new id the effect no longer names, unless
+-- Parun.Engine.Event.Carry.perpetuate re-anchors it (Alchemy's "perpetually",
+-- CR 713.8c's two). Every other arm is DYNAMIC, re-derived each projection: a
+-- static ability's set, and a resolution effect's that modifies no
+-- characteristic and no controller (The Kingpin of Crime).
 --
--- The one crossing between the two is StaticAbility.lingers: an ability whose
--- text keeps its effect alive past its own permanent hands a STORED effect over
--- as the permanent leaves, and Parun.Engine.Projection.frozenStaticParts
--- resolves its dynamic set to a TheseObjects at that instant, by analogy with
--- CR 611.2c, which does not itself reach a static ability's effect
+-- The one crossing is StaticAbility.lingers:
+-- Parun.Engine.Projection.frozenStaticParts resolves a dynamic set to a
+-- TheseObjects as the permanent leaves
 -- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md).
 data Affected
   = -- | CR 611.2c: a fixed id set, NOT a predicate.

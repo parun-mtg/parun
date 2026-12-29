@@ -1,18 +1,12 @@
 {-# LANGUAGE Safe #-}
 
--- | Who may LOOK at a card in exile, and which exiled cards a player may
--- therefore be offered.
+-- | Who may LOOK at a card in exile (CR 406.3), and which exiled cards a player
+-- may therefore be offered (CR 406.4). Both questions are per-player, so no
+-- flag on the object alone answers either.
 --
--- CR 406.3 makes exile a public zone with one exception -- a card "exiled face
--- down" -- and CR 406.4 turns that exception into a rule about CHOOSING: "the
--- player may choose a specific face-down card only if the player is allowed to
--- look at that card". Both questions are per-player, so neither can be answered
--- by a flag on the object alone; this module is where the two are asked.
---
--- THE INVARIANT: this is the closed half. CR 406.3's default and CR 702.143a's
--- grant are both rulebook, so reading Object.foretold here is the same act as
--- reading a Phase. Object.exileLookers is a set of grants an effect wrote, read
--- without asking which effect. Nothing here asks which CARD is in exile.
+-- This is the closed half: Object.foretold is rulebook, and Object.exileLookers
+-- is read without asking which effect wrote it. Nothing here asks which CARD is
+-- in exile.
 module Parun.Engine.Exile where
 
 import qualified Control.Monad as Monad
@@ -96,12 +90,8 @@ looksAt pid oid gs looker = case looker of
 
 -- CR 702.75a's "the player who controls the permanent that exiled this card",
 -- read off CR 607.2's link. Both `looksAt` above and `accrueLookers` below ask
--- through this, so the live read and the sample it feeds cannot disagree about
--- who that is.
---
--- The rule names a PERMANENT (CR 110.1) and CR 108.4 gives a controller to
--- nothing else, so it asks `exiledWith`, which answers only one on the
--- battlefield.
+-- through this, so the live read and the sample it feeds cannot disagree.
+-- `exiledWith` answers only a permanent on the battlefield (CR 110.1).
 exilerController :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 exilerController oid gs = exiledWith oid gs >>= (\x -> View.controllerOf x gs)
 
@@ -116,31 +106,20 @@ exiledWith oid gs = do
   Monad.guard (Set.member exiler (GameState.battlefield gs))
   pure exiler
 
--- | CR 406.3's second sentence, as a SAMPLE: "once a player is allowed to look at
--- a card exiled face down, that player may continue to look at that card until
--- it leaves the exile zone ... even if the instruction allowing the player to do
--- so no longer applies". Two grants are read live and so can stop applying:
--- ExileLooker.TheExiler, whoever controls the exiling permanent, and a player
--- effect showing the card (Parun.Engine.Shown). This stamps each player either
--- names as an ExileLooker.ThePlayer of their own, which then outlives the grant.
+-- | CR 406.3's second sentence, as a SAMPLE: a player once allowed to look at a
+-- card exiled face down may go on looking until it leaves exile. Two grants are
+-- read live and so can stop applying: ExileLooker.TheExiler, whoever controls
+-- the exiling permanent, and a player effect showing the card
+-- (Parun.Engine.Shown). This stamps each player either names as an
+-- ExileLooker.ThePlayer of their own, and never removes a looker.
 --
--- STAMP-ONLY, which is the rule: nothing here ever removes a looker, and the
--- grant it writes is the same one Parun.Engine.Resolve.Effect's
--- Effect.GrantLookAtExiled writes for the player its payload names.
---
--- SAMPLED rather than hooked for Parun.Engine.Summoning.checkControlContinuity's
--- reason -- control is DERIVED (CR 613.1b), so no resolution announces the
--- change a grant could hang on -- and CR 117.5's settle is where
--- Parun.Engine.Engine takes it, CR 704.3's "whenever a player would get priority"
--- being the coarsest moment a player could act on the permission.
---
--- Not gated on the card being face down, Effect.GrantLookAtExiled's reason: a
--- stamp on a face-up exiled card is inert, `mayLookAt` reading Object.exileLookers
--- only where CR 406.3's face-up default has not already answered yes.
+-- SAMPLED rather than hooked, because control is DERIVED (CR 613.1b) and no
+-- resolution announces its change; CR 117.5's settle is the coarsest moment a
+-- player could act on the permission. Not gated on the card being face down: a
+-- stamp on a face-up exiled card is inert (`mayLookAt`).
 --
 -- The exile scenario "CR 406.3 the look bob had while he controlled the land
--- survives losing it, and a land that exiled nothing gives him none" is what
--- proves the stamp outlives the control.
+-- survives losing it, and a land that exiled nothing gives him none" proves it.
 accrueLookers :: GameState.GameState -> GameState.GameState
 accrueLookers gs =
   let printed = PlayerEffect.printedRows gs
@@ -156,20 +135,14 @@ accrueLookers gs =
       stamp oid obj = obj {Object.exileLookers = Set.union (Set.fromList (fmap ExileLooker.ThePlayer (following oid obj <> shown oid obj))) (Object.exileLookers obj)}
    in gs {GameState.objects = Foldable.foldr (\oid -> Map.adjust (stamp oid) oid) (GameState.objects gs) (Set.toList (GameState.exile gs))}
 
--- | CR 406.4's first half: may this player choose this exiled card SPECIFICALLY?
---
--- A face-up card is choosable by anybody, and a face-down one only by a player
--- allowed to look at it. The perspective is CR 109.5's "you" -- the player CR
--- 601.2c has choosing targets -- and Nothing is a genuinely absent one, which
--- takes the vacuous posture every player-referencing question in
--- Parun.Engine.Target takes: no player is allowed to look, so no face-down card
--- is choosable.
+-- | CR 406.4's first half: may this player choose this exiled card
+-- SPECIFICALLY? A face-up card is choosable by anybody, and a face-down one
+-- only by a player allowed to look at it. A perspective of Nothing is no
+-- player, so no face-down card is choosable.
 --
 -- A card this answers False for is not thereby unreachable: CR 406.4's second
--- half offers the chooser the PILE it sits in instead: a target's through
--- Parun.Engine.Target.piledOffer and drawFromPiles, a cost's through
--- Parun.Engine.Cost.exiledOffer, and a resolution-time choice's through
--- Parun.Engine.Target.onePiled.
+-- half offers the chooser the PILE it sits in instead
+-- (Parun.Engine.Target.piledOffer and onePiled, Parun.Engine.Cost.exiledOffer).
 mayChoose :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayChoose perspective oid gs = case perspective of
   Just pid -> mayLookAt pid oid gs
@@ -178,33 +151,20 @@ mayChoose perspective oid gs = case perspective of
 -- | CR 406.4: which pile this card is in, or Nothing for one that is in none --
 -- every card in exile face up, and every object outside exile.
 --
--- CR 406.4's criteria are when and how the card was exiled. A FORETOLD card is
--- its own pile under CR 702.143e, which requires a player's foretold cards to
--- stay differentiable from each other and from the rest of their face-down
--- exiled cards, and Object.timestamp is CR 613.7d's record of when this
--- incarnation was exiled -- unique, so the pile is a singleton and the rule's
--- random draw over it names the one card in it.
---
+-- A FORETOLD card is its own pile (CR 702.143e), named by Object.timestamp,
+-- which is unique, so the rule's random draw over it names the one card in it.
 -- Every OTHER face-down exiled card is sorted by the stamp
--- Parun.Engine.Resolve.Common.recordExilePile gave the instruction that exiled it, which
--- is the rule's two criteria together: one execution of one instruction is one
--- moment, and its being that instruction is the how. Two effects that each exile
--- a hand face down therefore make two piles, and a chooser who may not look picks
--- which of them to draw out of.
+-- Parun.Engine.Resolve.Common.recordExilePile gave the instruction that exiled
+-- it, which is the rule's when and how together.
 --
--- The FORETOLD arm wins where both would answer, since CR 702.143e is the
--- stronger separation: a card an effect exiled face down carries a pile stamp
--- already, and rule 702.143d can then make that card foretold where it sits, at
--- which point rule 702.143e wants it differentiable from the pile it was in.
+-- The FORETOLD arm wins where both would answer: a card an effect exiled face
+-- down carries a pile stamp already, and CR 702.143d can then make it foretold
+-- where it sits.
 --
--- A card in exile face down with NO stamp falls back to a pile of its own, and no
--- such card exists: every face-down exile parun can reach carries
--- EntryRiders.exiledFaceDown, which only an effect sets (Parun.Engine.Foretell is
--- the other writer, and its cards take the arm above), and every effect runs
--- inside recordExilePile's window. That fallback is unreachable rather than a
--- second reading of the rule, and it is the direction to be careful about rather
--- than the safe one -- a pile of one is a card the chooser has effectively named
--- -- which is why the writer's window is the thing to keep total.
+-- A card in exile face down with NO stamp falls back to a pile of its own.
+-- Unreachable while every effect that exiles face down runs inside
+-- recordExilePile's window, and not the safe direction: a pile of one is a card
+-- the chooser has effectively named, so keep that window total.
 pileOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Pile.Pile
 pileOf oid gs = do
   obj <- Game.lookupObject oid gs

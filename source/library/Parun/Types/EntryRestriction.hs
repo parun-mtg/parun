@@ -7,38 +7,21 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 101.2 / CR 400.4a: one printed ENTRY PROHIBITION -- an effect saying an
--- object "can't enter the battlefield". Grafdigger's Cage's first sentence
--- ("creature cards in graveyards and libraries can't enter the battlefield") is
--- one of the pool's printings; Worms of the Earth's "lands can't enter the
--- battlefield" is the other kind, naming no zone.
+-- object "can't enter the battlefield" (Grafdigger's Cage, Worms of the Earth).
+-- The object remains in its previous zone (CR 400.4a, 701.40f).
 --
--- The two rules divide the sentence. CR 101.2 gives the "can't" its force over
--- whatever allowed or directed the entry. CR 400.4a says what happens instead --
--- "it remains in its previous zone" -- which it states for a CARD TYPE that can't
--- enter rather than for an effect, and which CR 701.40f states again for a
--- prohibited manifest; both readings of "an object that can't enter" get the same
--- answer, which is why this type answers only a Bool.
---
--- Not a Parun.Types.Modification, for Parun.Types.ObjectRestriction's reason (CR
--- 613.11, 101.2a).
+-- Not a Parun.Types.Modification, for Parun.Types.ObjectRestriction's reason
+-- (CR 613.11, 101.2a).
 --
 -- Not a Parun.Types.ReplacementEffect (CR 614.17): a redirect is a zone change,
--- so CR 400.7 would mint a new object, where a refusal leaves the SAME object in
--- its zone. data/scenarios/entry-restriction's "CR 101.2 no creature card in a
--- graveyard can enter the battlefield" separates the two.
+-- so CR 400.7 would mint a new object, where a refusal leaves the SAME object
+-- in its zone. data/scenarios/entry-restriction's "CR 101.2 no creature card in
+-- a graveyard can enter the battlefield" separates the two.
 --
--- NOT a Parun.Types.PlayerEffect either: every arm of that type is scoped to a
--- PLAYER, and "creature cards in graveyards can't enter the battlefield" is
--- scoped to an OBJECT that need not be the prohibition's controller's.
+-- Gathered LIVE from the battlefield on every entry and never captured, so CR
+-- 611.3a lets it reach cards that were not in a graveyard when it began.
 --
--- Gathered LIVE from the battlefield on every entry and never captured, the
--- posture every sibling carrier takes: a Grafdigger's Cage that left the
--- battlefield lifts its prohibition with nothing to unwind, and CR 611.3a lets it
--- reach cards that were not in a graveyard when it began.
---
--- Open-half card data, classified rather than identified:
--- Parun.Engine.EntryRestriction is the only module that may read it, and it
--- answers a Bool about one object's move.
+-- Parun.Engine.EntryRestriction is the only module that may read it.
 data EntryRestriction = MkEntryRestriction
   { -- | Which objects can't enter the battlefield. An Affected, not a bare
     -- ObjectId, so the set is re-derived on every entry -- the field name every

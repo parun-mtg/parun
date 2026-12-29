@@ -34,36 +34,25 @@ import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.Ward as Ward
 
--- | CR 702. A keyword is a CITATION, not an effect: rule 702 is part of the
--- comprehensive rules, the same as rule 506 or rule 302. So casing on this is NOT
--- a violation of the closed/open invariant, which forbids the rules core casing
--- on the IDENTITY OF AN EFFECT. The test is "is it in the rulebook?" -- Flying is
--- 702.9; Goblin Piker is not. Constructors are ordered by RULE NUMBER, not by
--- arrival, so this type stays diffable against rule 702 itself.
+-- | CR 702. A keyword is a CITATION, not an effect, so casing on this is NOT a
+-- violation of the closed/open invariant, which forbids the rules core casing
+-- on the IDENTITY OF AN EFFECT. The test is "is it in the rulebook?": Flying is
+-- 702.9; Goblin Piker is not. Constructors are ordered by RULE NUMBER, so this
+-- type stays diffable against rule 702.
 --
--- One constructor is NOT a rule 702 ability and sits after the rest rather than
--- inside that ordering: Exert is rule 701.43's KEYWORD ACTION, and CR 701.43d is
--- what puts a static ability naming it on a card. It is a citation by the same
--- test -- rule 701 is as much the rulebook as rule 702 -- and Wizards' own card
--- data calls it a keyword, so it belongs here rather than in a Face field of its
--- own.
+-- Exert is not a rule 702 ability and sits after the rest: it is rule 701.43's
+-- KEYWORD ACTION, and CR 701.43d puts a static ability naming it on a card.
 --
--- A keyword is not necessarily a STATIC ability: rule 702.70 spells poisonous out
--- as a TRIGGERED one. What it grants is still a citation and not an effect
--- identity, so Parun.Engine.Keyword may read a constructor and mint the rule's
--- ability from it.
+-- A keyword may be a TRIGGERED ability (rule 702.70's poisonous), which
+-- Parun.Engine.Keyword mints from the constructor.
 --
--- Multiplicity is NOT this type's problem: an object can have the same keyword
--- ability twice, which Parun.Types.ProjectedCharacteristics.keywords carries as a
--- count and Parun.Types.Face.keywords carries the same way for the PRINTED ones
--- (CR 702.85c). This type says only WHICH ability.
+-- This type says only WHICH ability. How many instances an object has is
+-- counted by Parun.Types.ProjectedCharacteristics.keywords and, for the printed
+-- ones, Parun.Types.Face.keywords.
 --
--- This module TIES THE KNOT that Parun.Types.Filter's keyword parameter opens:
--- Filter has a HasKeyword arm and this type carries a Filter (702.6c, 702.11d,
--- 702.14c, 702.29e) and a Cost (702.29a/702.33a/702.34a/702.42a) whose components carry one too, so the
--- three would be a module cycle if any were concrete. They are parametric and
--- this one is not, which makes `Filter Keyword` and `Cost Keyword` the only
--- instantiations anywhere.
+-- This module TIES THE KNOT that Parun.Types.Filter's and Parun.Types.Cost's
+-- keyword parameters open: this type carries a Filter and a Cost, so the three
+-- would be a module cycle if any were concrete.
 data Keyword
   = Deathtouch -- 702.2
   | Defender -- 702.3
@@ -214,15 +203,12 @@ data Keyword
     -- Nothing is CR 702.44c's "Modular--Sunburst" (Arcbound Wanderer): N is the
     -- number of colors of mana spent to cast it, bloodthirst X's spelling.
     Modular (Maybe Natural.Natural)
-  | -- | 702.44a: a static ability functioning as this object enters -- with a
-    -- +1/+1 counter for each color of mana spent to cast it if it is entering as
-    -- a creature ignoring type-changing effects, and a charge counter for each
-    -- otherwise; each instance works separately (CR 702.44d).
+  | -- | 702.44a: enters with a +1/+1 counter for each color of mana spent to cast
+    -- it if it is entering as a creature ignoring type-changing effects, else a
+    -- charge counter for each; each instance works separately (CR 702.44d).
     --
-    -- Nullary: rule 702.44a fixes both halves, and its count is the
-    -- entering object's own CR 400.7d mana record rather than anything a card
-    -- prints. CR 702.44c's use of the word to set another ability's number is
-    -- that ability's payload (Modular Nothing), not this keyword.
+    -- CR 702.44c's use of the word to set another ability's number is that
+    -- ability's payload (Modular Nothing), not this keyword.
     Sunburst
   | -- | 702.45a: whenever this creature blocks or becomes blocked, it gets +N/+N
     -- until end of turn (CR 509.3a, CR 509.3c); each instance triggers separately
@@ -239,16 +225,13 @@ data Keyword
     -- [quality] permanent, which reduces the total by its mana cost and lets the
     -- spell be cast any time its caster could cast an instant.
     Offering (Filter.Filter Keyword)
-  | -- | 702.49a: ninjutsu [cost] -- an activated ability functioning only from a
-    -- hand, whose cost returns an unblocked attacker you control and whose effect
-    -- puts this card onto the battlefield tapped and attacking. CR 702.49d's
-    -- commander ninjutsu is its `variant`, which also functions from the command
-    -- zone.
+  | -- | 702.49a: ninjutsu [cost]. CR 702.49d's commander ninjutsu is its
+    -- `variant`, which also functions from the command zone.
     --
-    -- Rule 702.49a's "Reveal this card from your hand" is a component of the
-    -- minted cost, so the card has to be there still as it is paid (CR 118.3).
-    -- It reveals nothing itself: CR 602.2a has revealed the card by then
-    -- (Parun.Engine.Activate.revealIfHidden), for the same time (CR 701.20a).
+    -- "Reveal this card from your hand" is a component of the minted cost, so
+    -- the card has to be there still as it is paid (CR 118.3). It reveals
+    -- nothing itself: CR 602.2a has revealed the card by then
+    -- (Parun.Engine.Activate.revealIfHidden).
     Ninjutsu (Ninjutsu.Ninjutsu Keyword)
   | -- | 702.50a: two spell abilities -- "for the rest of the game, you can't
     -- cast spells", and a delayed triggered ability that copies this spell
@@ -262,19 +245,14 @@ data Keyword
     -- first resolution of this name, and "exile this spell"
     -- (Parun.Engine.Resolve.applyParadigm).
     Paradigm
-  | -- | 702.51a: for each colored mana in this spell's total cost you may tap an
-    -- untapped creature of that color you control rather than pay that mana, and
-    -- for each generic mana an untapped creature you control. CR 702.51b puts it
-    -- after the total cost is determined, so the offer lives in
-    -- Parun.Engine.Cost.manaSubstitutions rather than among the candidate costs;
-    -- CR 702.51d makes a second instance redundant, which a Set already is.
+  | -- | 702.51a: convoke. It applies after the total cost is determined (CR
+    -- 702.51b), so the offer lives in Parun.Engine.Cost.manaSubstitutions
+    -- rather than among the candidate costs.
     --
     -- CR 702.51c's record of which creatures convoked the spell is
-    -- GameEvent.Convoked, written by Parun.Engine.Cast as the cost is paid and
-    -- read by Filter.ConvokedSourceThisTurn, beside the slot a spell reads its
-    -- own by (Parun.Engine.Binding.convokers); data/scenarios/cost's "CR 702.51c the
-    -- entry trigger grows the creatures that convoked the Loxodon, and nothing
-    -- else" is the proof.
+    -- GameEvent.Convoked; data/scenarios/cost's "CR 702.51c the entry trigger
+    -- grows the creatures that convoked the Loxodon, and nothing else" proves
+    -- it.
     Convoke
   | -- | 702.52a: dredge N -- a static ability functioning only from a graveyard,
     -- replacing a draw with "mill N cards and return this card from your
@@ -324,14 +302,12 @@ data Keyword
     -- rules-modifying continuous effect (CR 611.1) other players' gates ask
     -- about, so nothing is minted.
     SplitSecond
-  | -- | 702.62a: suspend N--[cost] -- three abilities. CR 116.2f's special
-    -- action exiles the card from hand with N time counters for [cost]
-    -- (Parun.Engine.Suspend); the two triggered abilities function in exile and
-    -- are minted by Parun.Engine.Keyword.exileTriggeredAbilitiesOf. The last
-    -- sentence's haste is Parun.Engine.Stack.armBecame's, off the tag the third
-    -- ability's offer leaves on Parun.Types.Object's castUsing. Nothing is the
-    -- suspend an effect gives an exiled card (Delay's "it gains suspend"), which
-    -- prints no N and no cost, so only the two triggered abilities remain.
+  | -- | 702.62a: suspend N--[cost]. The special action is Parun.Engine.Suspend's,
+    -- the two triggered abilities that function in exile are
+    -- Parun.Engine.Keyword.exileTriggeredAbilitiesOf's, and the haste is
+    -- Parun.Engine.Stack.armBecame's. Nothing is the suspend an effect gives an
+    -- exiled card (Delay), which has no N and no cost, so only the two
+    -- triggered abilities remain.
     Suspend (Maybe (Suspend.Suspend Keyword))
   | -- | 702.63a: vanishing N -- enter with N time counters, remove one at each
     -- upkeep, and sacrifice the permanent when the last one goes. Nothing is CR
@@ -392,14 +368,12 @@ data Keyword
     -- then under your control and had any of this spell's creature types, which
     -- CR 601.2b and CR 601.2f-h price as an alternative cost.
     Prowl (Cost.Cost Keyword)
-  | -- | 702.77a: reinforce N-[cost] -- "[Cost], Discard this card: Put N +1/+1
-    -- counters on target creature", functioning only while the card is in a
+  | -- | 702.77a: reinforce N-[cost], functioning only while the card is in a
     -- player's hand.
     --
-    -- The hand-only half is not a field here: rule 702.77b keeps the ability in
-    -- existence in every other zone. Parun.UntapRestrictionSpec's "CR
-    -- 502.3/702.77b whole cards: under Tsabo's Web the Rustic Clachan does not
-    -- untap" is what proves that half.
+    -- Rule 702.77b keeps the ability in existence in every other zone;
+    -- Parun.UntapRestrictionSpec's "CR 502.3/702.77b whole cards: under Tsabo's
+    -- Web the Rustic Clachan does not untap" proves it.
     Reinforce (Reinforce.Reinforce Keyword)
   | -- | 702.78a: conspire -- an optional additional cost of tapping two untapped
     -- creatures you control that each share a color with the spell, and a cast
@@ -546,14 +520,12 @@ data Keyword
   | -- | 702.118b: a creature with skulk can't be blocked by creatures with
     -- greater power.
     Skulk
-  | -- | 702.119a: emerge [cost] -- an alternative cost of [cost] plus sacrificing
-    -- a creature, whose total is then reduced by generic mana equal to that
-    -- creature's mana value, and CR 702.119b's optional quality on the payload,
-    -- which names a PERMANENT pool in place of the creatures. Priced by
-    -- Parun.Engine.Cost.candidateCostsGiven, which offers one candidate per
-    -- sacrificeable permanent, naming it: CR 702.119c makes the victim a CR
-    -- 601.2b choice and CR 601.2f needs its mana value before CR 601.2h
-    -- sacrifices that same permanent.
+  | -- | 702.119a: emerge [cost], with CR 702.119b's optional quality on the
+    -- payload, which names a PERMANENT pool in place of the creatures.
+    -- Parun.Engine.Cost.candidateCostsGiven offers one candidate per
+    -- sacrificeable permanent, naming it: the victim is a CR 601.2b choice (CR
+    -- 702.119c), and CR 601.2f needs its mana value before CR 601.2h sacrifices
+    -- it.
     Emerge (Emerge.Emerge Keyword)
   | -- | 702.120a: for each mode of this modal spell (CR 700.2) chosen beyond the
     -- first, an additional cost paid as it is cast.
@@ -751,17 +723,13 @@ data Keyword
   | -- | 702.170a: plot [cost] -- exile this card from hand for [cost] as CR
     -- 116.2k's special action, then cast it free on a later turn (CR 702.170d).
     Plot (Cost.Cost Keyword)
-  | -- | 702.171a: "Tap any number of other untapped creatures you control with
-    -- total power N or greater: This permanent becomes saddled until end of
-    -- turn. Activate only as a sorcery." Crew's cost one rule over, with CR
-    -- 702.171b's designation where crew's arm sets card types.
+  | -- | 702.171a: saddle N, which gives the permanent CR 702.171b's designation
+    -- until end of turn.
     --
-    -- CR 702.171c's "saddles" relation is written by Parun.Engine.Activate as
-    -- the cost is paid: GameEvent.Saddled, read by CrewRole.Crewer's saddle
-    -- trigger, and a GameEvent.TappedToPay naming Saddle, read by
-    -- Filter.TappedToPaySourceThisTurn;
+    -- CR 702.171c's "saddles" relation is recorded as the cost is paid
+    -- (GameEvent.Saddled, and a GameEvent.TappedToPay naming Saddle);
     -- data/scenarios/saddle/cr-702-171c-the-attacking-beaver-s-counter-goes-on-the-creature-that-saddled-it.json
-    -- is the proof.
+    -- proves it.
     Saddle Natural.Natural
   | -- | 702.172a: "Choose one or more modes. As an additional cost to cast this
     -- spell, pay the costs associated with those modes." Payload-free: the
@@ -771,18 +739,13 @@ data Keyword
   | -- | 702.175a: "You may pay an additional [cost] as you cast this spell", and
     -- an enters trigger making a 1\/1 token copy if it was paid.
     Offspring (Cost.Cost Keyword)
-  | -- | 702.174a: "Gift a [something]" -- an optional additional cost that
-    -- chooses an opponent, plus a second ability giving that player the
-    -- [something], which on a permanent is CR 702.174b's enters trigger.
+  | -- | 702.174a: "Gift a [something]"; the payload is the [something] alone.
+    -- Parun.Engine.Keyword.optionalCost mints the cost.
     --
-    -- THE [SOMETHING] ALONE is the payload: rule 702.174a fixes the first
-    -- ability's words for every printing, so Parun.Engine.Keyword.optionalCost
-    -- mints the cost, bargain's shape, and rule 702.174b reads the effect off
-    -- this word.
-    --
-    -- Rule 702.174b's OTHER half, on an instant or a sorcery, is a SPELL ability
-    -- and is minted nowhere: Parun.Engine.Resolve.giftOnSpellResolution performs
-    -- it as the spell resolves.
+    -- On a permanent, the gift is CR 702.174b's enters trigger. On an instant
+    -- or a sorcery it is a SPELL ability, minted nowhere:
+    -- Parun.Engine.Resolve.giftOnSpellResolution performs it as the spell
+    -- resolves.
     Gift Gift.Gift
   | -- | 702.173a: freerunning [cost] -- you may pay [cost] rather than this
     -- spell's mana cost if a player was dealt combat damage this turn by a
@@ -828,14 +791,9 @@ data Keyword
     -- to attack (CR 508.1g), read by Parun.Engine.Combat.declareAttackers,
     -- one offer per paragraph.
     Exert (Exert.Exert Keyword)
-  | -- | 702.154a: "as this creature attacks, you may tap up to one untapped
-    -- creature you control that you didn't choose to attack with and that either
-    -- has haste or has been under your control continuously since this turn
-    -- began. When you do, this creature gets +X\/+0 until end of turn, where X is
-    -- the tapped creature's power." Rule 508.1g's other optional cost to attack,
-    -- offered by Parun.Engine.Combat.declareAttackers beside Exert's; rule
-    -- 702.154b's linked triggered ability is
-    -- Parun.Engine.Keyword.enlist, watching GameEvent.Enlisted.
+  | -- | 702.154a: enlist, an optional cost to attack (CR 508.1g) offered by
+    -- Parun.Engine.Combat.declareAttackers. Its linked triggered ability (CR
+    -- 702.154b) is Parun.Engine.Keyword.enlist, watching GameEvent.Enlisted.
     Enlist
   | -- | 702.103a: "As you cast this spell, you may choose to cast it bestowed. If
     -- you do, you pay [cost] rather than its mana cost." CR 702.103b's rewrite
@@ -895,14 +853,13 @@ data Keyword
     -- returning a tapped creature you control to its owner's hand, minted by
     -- Parun.Engine.Keyword.plainAlternativeCosts.
     WebSlinging (Cost.Cost Keyword)
-  | -- | 702.190a: sneak [cost] -- web-slinging's alternative cost two rules over,
-    -- returning an unblocked creature instead of a tapped one and carrying a
-    -- casting window of its own (Parun.Engine.Cast.windowedCandidates).
+  | -- | 702.190a: sneak [cost], an alternative cost returning an unblocked
+    -- creature, with a casting window of its own
+    -- (Parun.Engine.Cast.windowedCandidates).
     --
-    -- CR 702.190b's rider -- the permanent enters tapped and attacking whatever
-    -- the returned creature was attacking -- is minted by
-    -- Parun.Engine.Keyword.castUsingEntry and applied by Parun.Engine.Stack's
-    -- permanent entry; Parun.CastSpec's Sneak group proves it.
+    -- CR 702.190b's rider, entering tapped and attacking what the returned
+    -- creature was attacking, is minted by Parun.Engine.Keyword.castUsingEntry;
+    -- Parun.CastSpec's Sneak group proves it.
     Sneak (Cost.Cost Keyword)
   | -- | 702.191a: whenever you cast a spell, if this permanent is a creature and
     -- the amount of mana spent to cast that spell is greater than this creature's
@@ -954,21 +911,17 @@ data Keyword
     BeamMeUp (BeamMeUp.BeamMeUp Keyword)
   deriving (Eq, Ord, Show)
 
--- Devoid takes TWO routes, decided by where the instance came from. A PRINTED one
--- is a characteristic-defining ability and is folded at the start of layer 5
--- (Projection.applyColorDefining), per CR 613.3. A GRANTED one is not, CR 604.3a's
--- second criterion reaching only what is printed on the card, granted to a token
--- by the effect that made it, or acquired through a copy or text-changing effect, so
--- Projection.grantedDefiningParts routes it into layer 5 as an ordinary
--- timestamped colour effect -- stamped with the granting permanent when a static
--- ability grants it (CR 613.7a), and at creation when a resolution does (CR
--- 613.7b). Slivdrazi Monstrosity and Synthetic Colorless Blessing are the two
--- grants, and data/scenarios/color's "CR 613.7a a granted devoid clears an OLDER 'in
--- addition' colour" and "CR 702.114a devoid granted by a RESOLUTION makes the
--- creature colourless" are the proofs.
+-- Devoid takes TWO routes, decided by where the instance came from. A PRINTED
+-- one is a characteristic-defining ability, folded at the start of layer 5
+-- (Projection.applyColorDefining, CR 613.3). A GRANTED one is not (CR 604.3a),
+-- so Projection.grantedDefiningParts routes it into layer 5 as an ordinary
+-- timestamped colour effect: with the granting permanent's timestamp when a
+-- static ability grants it (CR 613.7a), and its creation's when a resolution
+-- does (CR 613.7b). data/scenarios/color's "CR 613.7a a granted devoid clears
+-- an OLDER 'in addition' colour" and "CR 702.114a devoid granted by a
+-- RESOLUTION makes the creature colourless" prove them.
 --
--- CR 702.73a's changeling takes the same routes one layer down, through the
--- same pair of functions -- plus a third, CR 604.3a's copy-effect clause, which
--- needs no function of its own: Projection.View.applyCopyException writes CR 707.9a's
--- gained keyword into the copiable snapshot, which is where the printed route
--- reads from (Omni-Changeling).
+-- CR 702.73a's changeling takes the same routes one layer down, plus a third,
+-- CR 604.3a's copy-effect clause: Projection.View.applyCopyException writes CR
+-- 707.9a's gained keyword into the copiable snapshot, which the printed route
+-- reads (Omni-Changeling).

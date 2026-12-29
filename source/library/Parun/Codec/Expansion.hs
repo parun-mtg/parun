@@ -15,14 +15,10 @@ import qualified Parun.Types.Expansion as Expansion
 codec :: Codec.Codec Expansion.Expansion
 codec = Common.wrapper resolvable Expansion.UnsafeMkExpansion Expansion.unwrap
 
--- | 'Common.text' with its decoder tightened to the codes CR 206.3 names -- a
--- record update, so the encoder and the schema stay shared. A card naming an
--- expansion 'Parun.Types.Expansion.catalog' does not know fails to DECODE, which
--- is what keeps an unresolved code from reading as "this matches nothing".
---
--- The schema still says only "string", the treatment 'Parun.Codec.CounterName'
--- gives its own tightening: an enumeration written into the schema is a second
--- copy of the catalog's keys.
+-- | 'Common.text' with its decoder tightened to the codes CR 206.3 names: a
+-- card naming an expansion 'Parun.Types.Expansion.catalog' does not know
+-- fails to DECODE, rather than reading as "this matches nothing". The schema
+-- still says only "string", so as not to copy the catalog's keys.
 resolvable :: Codec.Codec Text.Text
 resolvable =
   Common.text

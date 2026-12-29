@@ -27,21 +27,12 @@ data MergeComponent
   | -- | CR 111.3 / 111.13: a token component, a merged copy of a mutating spell
     -- included, named by the printing its characteristics were interned as.
     OfToken PrintingId.PrintingId
-  | -- | CR 701.42a: a melded component -- one component that two cards represent,
-    -- which Parun.Types.MeldSource carries and documents.
-    --
-    -- ONE component rather than one per card, which is the only reading under
-    -- which CR 731.2a is answerable: rule 701.42a puts the two cards down as "a
-    -- single object", giving them no order between them, so a model that made
-    -- each its own component would leave "its topmost component" with two heads
-    -- and no tie-break. CR 731.2c is what keeps the meld intact across the
-    -- merge -- "a merged permanent is the same object that it was before" -- so
-    -- CR 713.5c still gives that component only the combined back face, which
-    -- is what Parun.Engine.Game.printingOfComponent answers with.
+  | -- | CR 701.42a: a melded component, ONE component that two cards represent:
+    -- they are "a single object" with no order between them, so two components
+    -- would leave CR 731.2a's topmost undecided.
     -- docs/decisions/whether-a-melded-permanent-is-one-mutate-component-or-two.md.
     --
-    -- CR 731.3's departure still puts down two CARDS, not a melded permanent:
-    -- Parun.Engine.Game.componentsOf expands this arm into rule 713.8's two
-    -- cards, so every reader of that classifier keeps quantifying over cards.
+    -- CR 731.3's departure still puts down two CARDS:
+    -- Parun.Engine.Game.componentsOf expands this arm into rule 713.8's two.
     OfMeld MeldSource.MeldSource
   deriving (Eq, Ord, Show)

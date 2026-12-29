@@ -8,30 +8,24 @@ import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintingId as PrintingId
 
--- | CR 730.4: one object in a game that is on hold, as the game being played sees
--- it -- "all objects in the main game ... are considered outside the subgame".
--- Keyed in GameState.outsideObjects by the id the card has OUT THERE, which is
+-- | CR 730.4: one object in a game that is on hold, as the subgame sees it.
+-- Keyed in GameState.outsideObjects by the id the card has out there, which is
 -- the only handle the outer frame needs to apply the departure when this game
 -- ends.
 --
 -- No characteristics of its own beyond the status below: CR 730.1b gives a
--- main-game effect no meaning here, so the card is read from its PRINTED FACE
--- (Parun.Engine.Projection.View.viewOfCard), exactly as CR 103.2a's sideboard pool is.
--- The owner is carried because CR 108.3b scopes every reach outside the game to
--- the acting player's OWN cards.
+-- main-game effect no meaning here, so the card is read from its printed face
+-- (Parun.Engine.Projection.View.viewOfCard). The owner is carried because CR
+-- 108.3b scopes every reach outside the game to the acting player's own cards.
 data OutsideObject = MkOutsideObject
   { owner :: PlayerId.PlayerId,
     printing :: PrintingId.PrintingId,
-    -- | CR 110.5: the out-there object's face-up/face-down STATUS, which is the
-    -- one thing about it CR 730.1b does not keep out. A status is not an effect
-    -- or a definition -- and CR 708.2a gives a permanent with that status these
-    -- values -- so it travels with the object the way ownership
-    -- does, and Parun.Engine.Event.Outside.eligible reads a face-down entry
-    -- through Parun.Engine.Card.faceDownFace rather than through the printing.
+    -- | CR 110.5: the out-there object's face-up/face-down status, which CR
+    -- 730.1b does not keep out: Parun.Engine.Event.Outside.eligible reads a
+    -- face-down entry through Parun.Engine.Card.faceDownFace (CR 708.2a).
     --
-    -- Only `eligible` reads it. What CROSSES is the card, face up: CR 708.9 has
-    -- the owner reveal a face-down permanent as it leaves the battlefield, and
-    -- CR 400.7 makes the card that arrives in the other game a new object.
+    -- Only `eligible` reads it. What crosses is the card, face up (CR 708.9,
+    -- 400.7).
     facing :: Facing.Facing,
     -- | CR 713.8 / 731.3: the cards that arrive if it is brought in -- one for
     -- a card, every card component of a melded or merged permanent, in the

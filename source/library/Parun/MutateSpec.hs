@@ -124,14 +124,12 @@ spec s registry = Spec.describe s "Mutate" $ do
         Spec.assertEqWith s "CR 731.2i the Graftling turned: a 4/4 Graftbeast with trample" (reading after) (Set.singleton graftbeastName, Just (4, 4), True)
         Spec.assertEqWith s "CR 708.2 the face-down Thallid gives the Graftbeast no activated ability" (offered after) 0
         Spec.assertEqWith s "CR 708.2 merged, the pile offered the Graftling's ability and not the face-down Thallid's" (offered merged) 1
-  -- CR 731.2i with TWO double-faced components: Synthetic Graftling transforms
-  -- by its own ability, unmerged, and a second Graftling then mutates OVER it.
-  -- The pile shows the top card's front and the transformed card's trample (CR
-  -- 702.140e); transforming it turns EACH component over, so the top shows its
-  -- back and the one under it its front, and a second transform turns both
-  -- back. The discriminator is a Clone's mana value: CR 712.6d makes a copy of
-  -- a back face 0, so a pile read as showing one face for both components gets
-  -- the copy of its top's FRONT face wrong.
+  -- CR 731.2i with TWO double-faced components: a second Synthetic Graftling
+  -- mutates OVER one that has already transformed. The pile shows the top
+  -- card's front and the transformed card's trample (CR 702.140e); each
+  -- transform turns EACH component over. The discriminator is a Clone's mana
+  -- value: CR 712.6d makes a copy of a back face 0, so a pile read as showing
+  -- one face for both components gets the copy of its top's FRONT face wrong.
   Spec.it s "CR 731.2i each double-faced component of a merged permanent turns over on its own" $ do
     forest <- S.printingOf s registry "Forest"
     graftling <- S.printingOf s registry "Synthetic Graftling"
@@ -294,14 +292,11 @@ spec s registry = Spec.describe s "Mutate" $ do
         Spec.assertEqWith s "CR 611.2a after cleanup it is still the Graftbeast, with the Falcon Abomination's flying from under" (reading (cleanedUp turned)) (Set.singleton graftbeastName, Just (4, 4), True, True)
         Spec.assertEqWith s "setup: merged under Mirrorweave's copy, a 2/2 Graftling with nothing from under" (reading merged) (Set.singleton graftlingName, Just (2, 2), False, False)
         Spec.assertEqWith s "setup: under Mirrorweave the Falcon Abomination was the Hill Giant" (Projection.namesOf host board) (Set.singleton (CardName.MkCardName (Text.pack "Hill Giant")))
-  -- CR 903.9c's split names "the card that represents it and is a commander" --
+  -- CR 903.9c's split names "the card that represents it and is a commander",
   -- and CR 111.6's token is no card, so a merged commander's token component is
-  -- put into the appropriate zone with every other non-commander component,
-  -- whatever printing it was interned under.
+  -- put into the appropriate zone with every other non-commander component.
   --
-  -- HAND-BUILT, and the only case in this file that is: a card and a token
-  -- under ONE printing is what makes the two readings of the split differ.
-  -- Double Major's copy of a mutate spell builds that pile, and
+  -- HAND-BUILT:
   -- data/scenarios/mutate/cr-903-9c-111-6-a-merged-commander-s-copied-token-component-stays-out-of-the-command-zone.json
   -- drives it end to end, but CR 111.7 removes a token left in the command zone
   -- before any step a scenario reads, so only this case sees the split itself.

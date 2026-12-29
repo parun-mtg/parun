@@ -64,37 +64,29 @@ import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 
 -- | A first-order predicate over one candidate -- an object, or (CR 115.1) a
--- player, since a target may be either -- expressed as data and evaluated by one
--- generic matcher (Parun.Engine.Filter.matches) that never learns which effect
--- produced it. Its atoms case on CHARACTERISTICS, and on a handful of things CR
--- 109.3 says are not characteristics but that the closed half owns just as
--- squarely: combat status, attachment, what a permanent is represented by, and
--- what happened earlier this turn.
+-- player -- expressed as data and evaluated by one generic matcher
+-- (Parun.Engine.Filter.matches) that never learns which effect produced it.
+-- `And []` is the trivial predicate.
 --
--- Flat, not layered: the atoms and the And/Or/Not combinators are sibling arms of
--- one type, and `And []` is the trivial predicate.
---
--- PARAMETRIC in the keyword, and only to break a module cycle: HasKeyword below
+-- PARAMETRIC in the keyword only to break a module cycle: HasKeyword below
 -- names Parun.Types.Keyword, and that module already names this one.
 data Filter keyword
   = HasCardType CardType.CardType -- CR 205 / 300: the object's card types include this one.
   | HasSupertype Supertype.Supertype -- CR 205.4: the object's supertypes include this one.
   | HasColor Color.Color -- CR 105.2: the object's colours include this one.
   | -- | The candidate shares this trait with the anchored object (CR 105.2 /
-    -- 205.3i / 205.3m / 709.4a), as Parun.Engine.Filter.sharesAnchored reads each
-    -- pair.
+    -- 205.3i / 205.3m / 709.4a), as Parun.Engine.Filter.sharesAnchored reads
+    -- each pair.
     --
     -- Unprinted: a pair the Context carries no anchored values for (Owner,
     -- Controller or Sector at Bound, anything but CreatureType at a Bound
     -- narrowed to the candidate's controller, anything at one narrowed to its
-    -- owner, Owner, Sector or a card type, land type or mana value at Evaluated,
-    -- Controller at Source, Attacked at any but Source, Owner or Sector at
-    -- AnyObject, EachMember at any
-    -- AnyObject pool but BoundAt, MostCommon or CommonToEach at any but
-    -- Permanents,
-    -- LatestMember at any but SpellsCastThisTurn,
-    -- anything but Controller at Host), which answers False and
-    -- Parun.FilterPositionLintSpec keeps out of card data.
+    -- owner, Owner, Sector or a card type, land type or mana value at
+    -- Evaluated, Controller at Source, Attacked at any but Source, Owner or
+    -- Sector at AnyObject, EachMember at any AnyObject pool but BoundAt,
+    -- MostCommon or CommonToEach at any but Permanents, LatestMember at any but
+    -- SpellsCastThisTurn, anything but Controller at Host), which answers False
+    -- and Parun.FilterPositionLintSpec keeps out of card data.
     Shares Trait.Trait (Anchor.Anchor (Filter keyword))
   | HasSubtype Subtype.Subtype -- CR 205.3: the object's subtypes include this one.
   | -- | CR 305.6: one of the candidate's basic land types has an intrinsic mana
@@ -110,15 +102,9 @@ data Filter keyword
     -- chosen one, which is HasChosenName below. A graveyard card counting as
     -- this name for its spells' effects matches too (CR 113.6b; Pardic Firecat).
     HasName CardName.CardName
-  | -- | CR 206.3: one of the object's names is a name that rule says was
-    -- originally printed in this expansion -- City in a Bottle's "with a name
-    -- originally printed in the Arabian Nights expansion".
-    --
-    -- HasName's membership test against a set the RULE defines rather than a
-    -- literal the card gives, so a reprint matches, a copy or a name change can
-    -- change the answer, and an object showing several names matches on any one
-    -- of them. Parun.Types.Expansion.catalog is the set; an expansion it does not
-    -- name cannot reach this atom, Parun.Codec.Expansion.make refusing the code.
+  | -- | CR 206.3: one of the object's names was originally printed in this
+    -- expansion (City in a Bottle), by Parun.Types.Expansion.catalog;
+    -- Parun.Codec.Expansion.make refuses a code the catalog does not name.
     HasNameOriginallyPrintedIn Expansion.Expansion
   | -- | CR 123.6a: the object's names together have at least this many words,
     -- a blank not being one (Angelic Harold).
@@ -166,15 +152,12 @@ data Filter keyword
   | -- | CR 109.4: the candidate's controller is also this holder of it -- its
     -- owner, or whose hand it was cast from (Ghostly Pilferer's "their hand").
     ControllerIs Holder.Holder
-  | -- | CR 102.1 / 508.5: the candidate's controller holds this role -- an active
-    -- player (Nettling Imp's "the active player has controlled"; every member of
-    -- the active team under CR 805.4a) or the defending player for the object the
-    -- evaluation comes from (CR 702.39a's provoke), or for the attacking
-    -- creature a static ability of a source with no attack applies to (CR
-    -- 508.5a, Snowblind), any defending player for a source with no attack
-    -- (CR 802.2a, Yare), or whoever has a designation (CR 726.3, Azure Fleet
-    -- Admiral). Vacuously False where the Context
-    -- holds no such player.
+  | -- | CR 102.1 / 508.5: the candidate's controller holds this role: an active
+    -- player (CR 805.4a), the defending player for the object the evaluation
+    -- comes from or for the creature a static ability applies to (CR 508.5a),
+    -- any defending player for a source with no attack (CR 802.2a), or whoever
+    -- has a designation (CR 726.3). Vacuously False where the Context holds no
+    -- such player.
     ControlledByRole PlayerRole.PlayerRole
   | -- | CR 603.2 / 115.1: the candidate's holder is the PLAYER BOUND at this
     -- slot -- Trygon Predator's "that player controls", Hurkyl's Recall's
@@ -187,14 +170,11 @@ data Filter keyword
     -- authoring one, a baked player in printed text being meaningless (#199).
     HeldByPlayer Holder.Holder PlayerId.PlayerId
   | -- | The candidate's holder is the player the surrounding effect is
-    -- CURRENTLY BEING APPLIED TO -- Biorhythm's "the number of creatures THEY
-    -- control", Flux's "discards any number of cards, then draws THAT MANY". Not
-    -- CR 109.5's "you", which is the spell's controller, and vacuously False
-    -- outside a per-recipient effect's quantity and a damage pattern's
-    -- whatSource, where it is the player dealt the damage or controlling the
-    -- permanent dealt it (Bitter Feud). Inside a per-member quantity
-    -- of a fold over players it is that member, PlayerRef.Candidate's reading
-    -- (Jace's Archivist's "a player discarded this way").
+    -- CURRENTLY BEING APPLIED TO (Biorhythm's "creatures THEY control"), not CR
+    -- 109.5's "you". Vacuously False outside a per-recipient effect's quantity,
+    -- a per-member quantity of a fold over players, where it is that member,
+    -- and a damage pattern's whatSource, where it is the player dealt the
+    -- damage or controlling the permanent dealt it (Bitter Feud).
     HeldByRecipient Holder.Holder
   | -- | CR 108.3 / 110.2: the candidate's holder is a player the nested
     -- player Filter admits -- Admiral Beckett Brass's "controlled by a player
@@ -222,17 +202,9 @@ data Filter keyword
     TargetsSource
   | -- | CR 115.1 / 601.2c narrowed by "only": the candidate, a stack object,
     -- targets exactly one thing, however many "target" words chose it, and this
-    -- Filter matches that one target (Leyline of Resonance's "a spell that
-    -- targets only a single creature you control"; Zada, Hedron Grinder's
-    -- "targets only Zada" is the nest IsSource). Vacuously False where the
-    -- candidate targets nothing.
-    --
-    -- The nest is matched against the TARGET's own view, so what CR 601.2c wrote
-    -- on the spell's slot does not narrow it: a "target permanent" spell aimed at
-    -- a creature matches `TargetsOnlyOne (HasCardType Creature)` exactly as a
-    -- "target creature" spell does, which is what the printed template asks. A
-    -- player target answers a player view (Parun.Engine.Count.playerView), so
-    -- "a single player" is IsPlayer and needs no separate arm.
+    -- Filter matches that target's own view, a player's included (Zada, Hedron
+    -- Grinder's "targets only Zada" is the nest IsSource). Vacuously False
+    -- where the candidate targets nothing.
     TargetsOnlyOne (Filter keyword)
   | -- | CR 115.9b: the candidate, a stack object, targets at least one thing
     -- this Filter matches (Rebuff the Wicked's "spell that targets a permanent
@@ -301,13 +273,9 @@ data Filter keyword
     -- above with the colour read off the source instead of written on the card,
     -- and vacuously False where the source has chosen none.
     HasChosenColor (Maybe (Anchor.Anchor (Filter keyword)))
-  | -- | CR 205.3: the candidate's subtypes include one the SOURCE chose,
-    -- the reading saying which of its choices, as it entered (CR 614.1c), the
-    -- two abilities linked by CR 607.2d -- Obelisk of
-    -- Urd's "creatures you control of the chosen type" and Pillar of Origins'
-    -- "creature spell of the chosen type" -- or earlier in the same resolution
-    -- (CR 608.2d, Kindred Judgment, and Harsh Mercy's any player's). HasSubtype above with the subtype read
-    -- off the source instead of written on the card, and vacuously False where the
+  | -- | CR 205.3: the candidate's subtypes include one the SOURCE chose, the
+    -- reading saying which of its choices: as it entered (CR 614.1c, 607.2d),
+    -- or earlier in the same resolution (CR 608.2d). Vacuously False where the
     -- source has chosen none.
     HasChosenSubtype ChoiceReading.ChoiceReading
   | -- | CR 205.2a: the candidate's card types include the one the SOURCE chose,
@@ -356,13 +324,10 @@ data Filter keyword
     -- Parun.Engine.Count.playerMatches judges.
     IsControllerOfBound SlotName.SlotName
   | -- | CR 110.2: the candidate PLAYER controls at least the margin's number of
-    -- permanents matching the filter, outright (Disorder's "each player who
-    -- controls a white creature") or beyond the perspective player's count (CR
-    -- 109.5; Oreskos Explorer's "more lands than you", Surveyor's Scope's "at
-    -- least two more") or each other player's (Thoughtbound Primoc's "more
-    -- Wizards than each other player"). Answered by rewriting at
-    -- Parun.Engine.Count.bakePerspective, and vacuously False where no player
-    -- filter is baked.
+    -- permanents matching the filter, outright or beyond the perspective
+    -- player's count (CR 109.5) or each other player's. Answered by rewriting
+    -- at Parun.Engine.Count.bakePerspective, and vacuously False where no
+    -- player filter is baked.
     Controls ControlMargin.ControlMargin (Filter keyword)
   | -- | CR 400.1: the candidate PLAYER's own zone of this kind holds cards the
     -- filter admits by the margin (Keeper of the Mind's "at least two more
@@ -396,15 +361,11 @@ data Filter keyword
     -- same kind of act as reading a card type.
     IsAttacking (Maybe AloneAmong.AloneAmong)
   | -- | CR 508.1b: the candidate is an attacking creature AND the player it is
-    -- attacking is the one the relation names: in a relation to the perspective
-    -- (CR 109.5), the player the source enchants (CR 303.4b, Curse of
-    -- Hospitality), or the one a resolution's or trigger's slot binds (Namor,
-    -- Atlantean King; Ramses, Assassin Lord). Strictly CR 508.1b's player and never CR 508.5's defending
-    -- player, which CR 509.1a and CR 802.4a spell apart as three subjects -- a
-    -- creature attacking a planeswalker you control does not match
-    -- @IsAttackingPlayer (Related You)@. Present tense, so CR 506.4's removal
-    -- from combat makes it False, except of an EventShape.AttackerDeclared
-    -- member, seen as it was declared (CR 608.2i).
+    -- attacking is the one the relation names. Never CR 508.5's defending
+    -- player (CR 509.1a, 802.4a): a creature attacking a planeswalker you
+    -- control does not match @IsAttackingPlayer (Related You)@. Present tense,
+    -- so CR 506.4's removal from combat makes it False, except of an
+    -- EventShape.AttackerDeclared member, seen as it was declared (CR 608.2i).
     IsAttackingPlayer ControllerRelation.ControllerRelation
   | -- | CR 508.1b: the candidate is an attacking creature AND the CONTROLLER of
     -- the planeswalker it is attacking stands in this relation to the perspective
@@ -421,13 +382,10 @@ data Filter keyword
     -- protector and not the battle's controller.
     IsAttackingBattle Holder.Holder PlayerRelation.PlayerRelation
   | -- | CR 508.3b: the candidate -- a player, planeswalker or battle -- was
-    -- DECLARED ATTACKED this combat phase, the mirror of
-    -- DeclaredAttackerThisCombat below. A look-back read of
-    -- Combat.declaredAttacked, so CR 508.4's creature put onto the battlefield
-    -- attacking never makes it True and CR 506.4's removal never makes it False;
-    -- CR 511.3 clears the record with the rest of the combat phase's. With a
-    -- slot, only a declaration by an attacking player the slot binds counts (CR
-    -- 805.10c): Firemane Commando's "none of those creatures attacked you".
+    -- DECLARED ATTACKED this combat phase, read off Combat.declaredAttacked: CR
+    -- 508.4's creature put onto the battlefield attacking never makes it True
+    -- and CR 506.4's removal never makes it False. With a slot, only a
+    -- declaration by an attacking player the slot binds counts (CR 805.10c).
     DeclaredAttackedThisCombat (Maybe SlotName.SlotName)
   | -- | CR 509.1g: the candidate is a BLOCKING creature, not since removed under
     -- CR 506.4, and with Just, blocking an attacker the nest admits (Sisters of
@@ -455,20 +413,16 @@ data Filter keyword
     HadToAttackThisCombat
   | -- | CR 701.15b: the candidate is goaded, by any player.
     IsGoaded
-  | -- | CR 608.2i: the candidate ATTACKED (CR 508.1a), ENLISTED (CR 702.154c),
-    -- BLOCKED (CR 509.3a) or was BLOCKED (CR 509.1h) earlier this turn --
-    -- Relentless Assault's "all creatures that attacked this turn". A look-back
-    -- read of the turn-scoped GameEvent log, which outlives CR 511.3's wipe of
-    -- the combat record;
-    -- declared, so a creature put onto the battlefield attacking or blocking (CR
-    -- 508.4, 509.3a) never did.
+  | -- | CR 608.2i: the candidate ATTACKED (CR 508.1a; as the attacking player
+    -- for a player, CR 506.2), ENLISTED (CR 702.154c), BLOCKED (CR 509.3a) or
+    -- was BLOCKED (CR 509.1h) earlier this turn, read off the turn-scoped
+    -- GameEvent log. Declared, so a creature put onto the battlefield attacking
+    -- or blocking never did.
+    --
     -- An attack's announced kind is read off the declaration (CR 508.1b), so CR
-    -- 506.4's removal, or the battle's leaving under CR 704.5v, leaves it standing.
-    -- A block partner is likewise asked as it was at the block (CR 509.3f).
-    -- ThisCombat narrows the log to the combat phase in progress (CR 506.1,
-    -- 511.3): Ride Down's "blocked by that creature this combat". A player
-    -- candidate attacked as the attacking player declaring one (CR 506.2):
-    -- Fire and Brimstone's "target player who attacked this turn".
+    -- 506.4's removal leaves it standing; a block partner is asked as it was at
+    -- the block (CR 509.3f). ThisCombat narrows the log to the combat phase in
+    -- progress (CR 506.1, 511.3).
     DeclaredThisTurn AttackWindow.AttackWindow (DeclaredRole.DeclaredRole PlayerRelation.PlayerRelation (Filter keyword))
   | -- | CR 508.1a: the candidate was declared as an attacker during its controller's most recent turn.
     AttackedInControllersLastTurn
@@ -484,20 +438,13 @@ data Filter keyword
     -- cr-701-17a-a-card-milled-to-pay-a-cost-was-milled-this-turn.
     LeftLibraryThisTurn LibraryDeparture.LibraryDeparture
   | -- | CR 702.122d / 702.196b: an effect in force says this candidate can't
-    -- pay this part of a keyword's cost ("can't crew Vehicles", "can't be beamed
-    -- up"). Read off the surrounding evaluation's context rather than off the
-    -- candidate, since a prohibition is another permanent's static ability
-    -- (Parun.Engine.KeywordCostRestriction gathers them) -- so it is vacuously
-    -- False wherever no caller supplies the set, the posture IsBound takes.
+    -- pay this part of a keyword's cost. Read off the surrounding evaluation's
+    -- context (Parun.Engine.KeywordCostRestriction), so vacuously False
+    -- wherever no caller supplies the set.
     --
-    -- Not printed by any card: the keyword's cost builders are the only minters
-    -- (Parun.Engine.Keyword's `crew`, Parun.Engine.Cost.candidateCostsGiven's
-    -- `beamedUp`), writing
-    -- @Not (CantPayKeywordCost part)@ into the keyword's cost criterion, which is
-    -- what confines each rule to its keyword's cost -- the same cost components
-    -- are printable outside one (data/cards/synthetic-crewed-battery.json,
-    -- Meloku the Clouded Mirror). Parun.FilterPositionLintSpec's "no card asks
-    -- CantPayKeywordCost" is what keeps a card out of the position.
+    -- Minted only by the keywords' cost builders, never by a card:
+    -- Parun.FilterPositionLintSpec's "no card asks CantPayKeywordCost" keeps it
+    -- out.
     CantPayKeywordCost KeywordCostPart.KeywordCostPart
   | -- | CR 702.122c / 702.110b: the actor crewed or exploited the other end
     -- earlier this turn -- the candidate the source (Subterranean Schooner's), or
@@ -517,18 +464,13 @@ data Filter keyword
     -- (CR 702.171c: Giant Beaver's "target creature that saddled it this
     -- turn"); read back off GameEvent.TappedToPay.
     TappedToPaySourceThisTurn (Maybe KeywordFamily.KeywordFamily)
-  | -- | CR 120.1 / 608.2i: the candidate -- an object or a player, since CR 120.1
-    -- has damage dealt to both -- was DEALT DAMAGE earlier this turn.
-    -- DeclaredThisTurn's look-back read one event arm over
-    -- (GameEvent.DamageDealt), and not Object.damage being positive: a wither or
-    -- infect source marks nothing at all (CR 120.3d). Just a kind admits only
-    -- that damage (CR 510.2's combat damage, Blitzball), Just a filter only
-    -- damage from a source it matched as it dealt the damage, True only
-    -- damage with a CR 120.10 excess (Maarika, Brutal Gladiator), and the
-    -- count is how many distinct sources dealt it at least (Admiral Beckett
-    -- Brass's "by three or more Pirates"; CR 120.1, one source counts once).
-    -- The window is how far back: AsThisObject is the whole game for a player
-    -- (Gollum, Obsessed Stalker).
+  | -- | CR 120.1 / 608.2i: the candidate, an object or a player, was DEALT
+    -- DAMAGE earlier this turn, read off the GameEvent log and not
+    -- Object.damage: a wither or infect source marks nothing (CR 120.3d). Just
+    -- a kind admits only that damage, Just a filter only damage from a source
+    -- it matched as it dealt the damage, True only damage with a CR 120.10
+    -- excess, and the count is how many distinct sources dealt it at least. The
+    -- window is how far back: AsThisObject is the whole game for a player.
     --
     -- Unprinted: a ThisCombat window, which the codec refuses.
     DealtDamageThisTurn (Maybe DamageKind.DamageKind) (Maybe (Filter keyword)) Bool Natural.Natural Lookback.Lookback
@@ -555,18 +497,10 @@ data Filter keyword
     -- way on the candidate earlier this turn, as the object it is now (CR
     -- 400.7); a put names its putter (CR 122.6a), a removal may name its remover.
     CountersMovedThisTurn CounterMotion.CounterMotion (Maybe (CounterKind.CounterKind keyword))
-  | -- | CR 302.6: the candidate's CONTROLLER has controlled it continuously since
-    -- their most recent turn began -- Total War's "creatures the player hasn't
-    -- controlled continuously since the beginning of the turn", negated. Reads
-    -- Object.sickness, the same field CR 302.6 gates attacking and the tap symbol
-    -- on, so a creature that changed control this turn is False whichever
-    -- direction the change went.
-    --
-    -- Rocket Launcher prints what this atom answers, on any player's turn. Total
-    -- War and Nettling Imp print "since the beginning of the turn", which
-    -- coincides for the ACTIVE player, the only seat they ask about: CR 508.1 lets
-    -- only an active player declare attackers (CR 805.10a), and Nettling Imp names
-    -- the active player outright.
+  | -- | CR 302.6: the candidate's CONTROLLER has controlled it continuously
+    -- since their most recent turn began, read off Object.sickness. "Since the
+    -- beginning of the turn" (Total War, Nettling Imp) coincides for the ACTIVE
+    -- player, the only seat those cards ask about.
     ControlledSinceTurnBegan
   | -- | CR 303.4b / 701.3a: the candidate is ATTACHED to something the nested
     -- Filter admits -- Crown of the Ages' "target Aura attached to a creature".
@@ -581,25 +515,17 @@ data Filter keyword
     -- no move made this turn, and for a departure no record was filed for.
     BeforeMove (Filter keyword)
   | -- | CR 303.4b's "enchanted" and CR 301.5a's "equipped", asked of the HOST:
-    -- something the nested Filter admits is attached TO the candidate -- A Tale
-    -- for the Ages' "enchanted creatures you control". The mirror of AttachedTo
-    -- above, neither expressing the other, attachment being directed. Any, not
-    -- all (CR 303.4b), and narrowed to attachers on the battlefield.
+    -- something on the battlefield the nested Filter admits is attached TO the
+    -- candidate. The mirror of AttachedTo above. Any, not all (CR 303.4b).
     --
-    -- CR 303.4b's other enchantable is a PLAYER candidate: vacuously False where
-    -- this reaches a match unbaked, Controls' posture, since a bare
-    -- player View holds no board to find the attachers on. Answered by rewriting
-    -- at Parun.Engine.Count.bakePerspective.
+    -- A PLAYER candidate is answered by rewriting at
+    -- Parun.Engine.Count.bakePerspective, and vacuously False unbaked.
     HasAttached (Filter keyword)
-  | -- | CR 701.3a / 301.5a: the candidate is attached to the anchored object --
-    -- Kemba's Legion's "for each Equipment attached to this creature" at Source,
-    -- Bruenor Battlehammer's "for each Equipment attached to it" at Evaluated,
-    -- Fiery Annihilation's "target Equipment attached to that creature" at Bound,
-    -- and at Bound the player it holds (CR 303.4b, Curse of Surveillance).
-    -- Host IDENTITY and not a host quality, so it reads the host off the
-    -- candidate's own view; vacuously False where the candidate is attached to
-    -- nothing, and where nothing fills the anchor, but for Bound's unanswered
-    -- slot (Parun.Engine.Filter.attachedAnchored).
+  | -- | CR 701.3a / 301.5a: the candidate is attached to the anchored object,
+    -- or at Bound the player it holds (CR 303.4b, Curse of Surveillance).
+    -- Vacuously False where the candidate is attached to nothing, and where
+    -- nothing fills the anchor, but for Bound's unanswered slot
+    -- (Parun.Engine.Filter.attachedAnchored).
     IsAttachedTo (Anchor.Anchor (Filter keyword))
   | -- | CR 613.4c: the candidate IS the object the surrounding QUANTITY is
     -- evaluated against -- Coat of Arms' "each other creature" is @Not
@@ -637,34 +563,19 @@ data Filter keyword
     -- Parun.CardSpec rejects the atom outside an attach's destination.
     CanHostSubject
   | -- | CR 701.3a from the other side: could THIS CANDIDATE legally be attached
-    -- to the object the surrounding instruction fixes? Auratouched Mage's "an
-    -- Aura card that could enchant it", the mirror of CanHostSubject above.
-    -- Answered by Parun.Engine.Attach.attachableWithLastKnown, whose other half is
-    -- CR 608.2h's last-known read of a host that has left the battlefield;
-    -- Parun.CardSpec rejects the atom outside a search's filter. WHICH object or
-    -- player is fixed is Parun.Types.Search.subject: the searching ability's own
-    -- source (Auratouched Mage) or a slot the resolution bound (Sovereigns of
-    -- Lost Alara's "that creature").
+    -- to the object or player the surrounding instruction fixes
+    -- (Parun.Types.Search.subject)? The mirror of CanHostSubject above,
+    -- answered by Parun.Engine.Attach.attachableWithLastKnown; Parun.CardSpec
+    -- rejects the atom outside a search's filter.
     CanAttachToSubject
   | -- | CR 608.2d: the candidate could be put onto the battlefield under some player.
     CanEnterBattlefield
   | -- | CR 205.2a with CR 303.4b: the permanent the SUBJECT of the surrounding
-    -- attach is currently attached to has this card type -- Enchantment
-    -- Alteration's "attached to a creature or land . . . another permanent of
-    -- that type", where the antecedent is the HOST's type and not the
-    -- candidate's.
-    --
-    -- Says nothing about the candidate, which is the whole shape of it: "of that
-    -- type" is a conjunction of two independent reads, and the candidate's half
-    -- is HasCardType above. A card pairs them per type -- @Or [And [HasCardType
-    -- Creature, HostOfSubjectHasCardType Creature], And [HasCardType Land,
-    -- HostOfSubjectHasCardType Land]]@ -- rather than intersecting the two
-    -- type sets, which would let an artifact land and an artifact creature match
-    -- on a type the card never named.
-    --
-    -- VACUOUSLY FALSE outside an attach, CanHostSubject's posture: there is no
-    -- subject for the question to be about, and Parun.FilterPositionLintSpec
-    -- rejects the atom in every Filter position but an attach's destination.
+    -- attach is currently attached to has this card type (Enchantment
+    -- Alteration's "another permanent of that type"). The candidate's half is
+    -- HasCardType, paired per type by the card, so an artifact land and an
+    -- artifact creature don't match on a type the card never named. Vacuously
+    -- False outside an attach, where Parun.FilterPositionLintSpec rejects it.
     HostOfSubjectHasCardType CardType.CardType
   | -- | CR 111.6: the candidate is a token; "nontoken" is @Not IsToken@ (#163).
     -- Not a characteristic (CR 109.3), so no CR 613 layer writes it, which is what
@@ -715,14 +626,10 @@ data Filter keyword
     -- creature; data/scenarios/face-down's CR 708.12 scenarios are the boards
     -- that separate them.
     RepresentedByCard (Filter keyword)
-  | -- | CR 406.3: the candidate is a card that was exiled FACE DOWN; "face-up
-    -- exiled card" is @Not IsExiledFaceDown@ (#163). A separate atom from
-    -- IsFaceDown above, which CR 110.5d says in as many words.
-    --
-    -- Not CR 406.4's permission to look, which the rules core answers instead
-    -- (Parun.Engine.Target.piledOffer): Parun.ExileSpec's Augury Raven group proves
-    -- a player offered their own foretold card by that rule is still refused it
-    -- by Riftsweeper's own words.
+  | -- | CR 406.3: the candidate is a card that was exiled FACE DOWN, a separate
+    -- question from IsFaceDown above (CR 110.5d) and from CR 406.4's permission
+    -- to look (Parun.Engine.Target.piledOffer; Parun.ExileSpec's Augury Raven
+    -- group).
     IsExiledFaceDown
   | -- | CR 702.185b / 702.143c: the candidate carries this exile mark (a warped
     -- card, a foretold card or spell).
@@ -769,15 +676,12 @@ data Filter keyword
     -- designation of the object an evaluation is aimed at, and not what CR
     -- 701.60c hangs off a designation. Uncharacteristic for IsRingBearer's reason.
     HasDesignation Designation.Designation
-  | -- | CR 122.1: the CANDIDATE's count of counters of this kind relates thus to
-    -- the operand (Runadi, Behemoth Caller's "three or more", Figure of Destiny
-    -- Avatar's "fewer than X"). Uncharacteristic: CR 109.3's list has no
-    -- counters in it, and the P/T a +1/+1 counter grants is CR 613.4c's, applied
-    -- over the top of this.
+  | -- | CR 122.1: the CANDIDATE's count of counters of this kind relates thus
+    -- to the operand.
     --
     -- Unprinted: an operand other than Literal, EnclosingAmount or Own; a
-    -- Measure-taking one compares the count against that Measure, never
-    -- another object's counters. Parun.FilterPositionLintSpec's "no card writes
+    -- Measure-taking one compares the count against that Measure, never another
+    -- object's counters. Parun.FilterPositionLintSpec's "no card writes
     -- HasCounters against another object's measure" keeps it out of card data.
     HasCounters Comparison.Comparison Operand.Operand (CounterKind.CounterKind keyword)
   | -- | CR 122.1 again, kind-agnostic: does the CANDIDATE have one or more
@@ -793,39 +697,29 @@ data Filter keyword
     Stickered
   | -- | CR 602.1: does the CANDIDATE have one or more activated abilities of
     -- this CR 605.1a kind, of any kind for Nothing, whose CR 602.1a activation
-    -- cost the ProhibitedCost reaches? Zirda, the Dawnwaker's "has an
-    -- activated ability", Tsabo's Web's "an activated ability that isn't a mana
-    -- ability", Magewright's Stone's "an activated ability with {T} in its
-    -- cost" (CR 107.5). A bare "with a mana ability" is HasAbility's, a
-    -- triggered ability being one too (CR 605.1b). The abilities it reads
-    -- are the ones the object HAS, which CR 702.29b and CR 702.77b keep in
-    -- existence outside the zone they can be activated from. Characteristic,
-    -- unlike the atoms above it: CR 613.1f writes abilities, so Humility stops it
-    -- matching.
+    -- cost the ProhibitedCost reaches (Zirda, the Dawnwaker)? A bare "with a
+    -- mana ability" is HasAbility's, a triggered ability being one too (CR
+    -- 605.1b). Reads the abilities the object HAS, wherever they can be
+    -- activated from (CR 702.29b, 702.77b). Characteristic (CR 613.1f), so
+    -- Humility stops it matching.
     HasActivatedAbility (Maybe AbilityKind.AbilityKind) ProhibitedCost.ProhibitedCost
   | -- | CR 113.1a / 113.3: does the CANDIDATE have any ability at all, or for
     -- Just one with this trait?
     -- Characteristic, HasActivatedAbility's reason.
     HasAbility (Maybe AbilityTrait.AbilityTrait)
-  | -- | CR 400.1: the candidate OBJECT is in this zone; "from anywhere other than
-    -- their hands" is @Not (IsInZone Hand)@ (#163). A cast gate reads it before
-    -- CR 601.2a moves the card to the stack, which is what CR 601.2's "take it
-    -- from where it is" asks for. Names a zone and not whose -- "in your
-    -- graveyard" is a HeldBy Owner conjunct beside this atom, exact except between an
+  | -- | CR 400.1: the candidate OBJECT is in this zone. A cast gate reads it
+    -- before CR 601.2a moves the card to the stack. Names a zone and not whose:
+    -- "in your graveyard" is a HeldBy Owner conjunct, exact except between an
     -- ownership change and the move that follows it in one resolution (CR
-    -- 407.3). Vacuously False where
-    -- there is no OBJECT to ask (CR 109.1).
+    -- 407.3). Vacuously False where there is no OBJECT to ask (CR 109.1).
     IsInZone Zone.Zone
-  | -- | CR 601.2a: which zone the candidate SPELL was moved to the stack from --
-    -- Patrician Geist's "spells you cast from your graveyard". Remembered in
-    -- Parun.Types.Object.castFrom precisely because CR 400.7 leaves the spell no
-    -- memory of it, so it is never IsInZone above, which reads where the object
-    -- is now. Nothing is a bare "if you cast it": cast from anywhere,
-    -- outside the game included (CR 400.11). Vacuously False for everything that
-    -- was never cast. Names no caster: "you cast it from" is a HeldBy Caster
-    -- conjunct beside this atom. The scenarios
-    -- twilight-diviner-copies-a-creature-an-opponent-cast-from-a-graveyard and
-    -- witherbloom-the-balancer-gives-garth-one-eyes-cast-copy-affinity prove it.
+  | -- | CR 601.2a: which zone the candidate SPELL was moved to the stack from
+    -- (Parun.Types.Object.castFrom), never IsInZone above, which reads where
+    -- the object is now. Nothing is a bare "if you cast it". Vacuously False
+    -- for everything that was never cast. Names no caster: "you cast it from"
+    -- is a HeldBy Caster conjunct, as the scenario
+    -- twilight-diviner-copies-a-creature-an-opponent-cast-from-a-graveyard
+    -- proves.
     WasCastFrom (Maybe Zone.Zone)
   | -- | CR 601.2h read RETROSPECTIVELY off the candidate: mana carrying this
     -- production tag (CR 106.3) was among what paid the candidate's cost --

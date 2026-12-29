@@ -20,34 +20,21 @@ import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
 
--- | What a target slot may hold: a closed Pool of candidate recipients (CR 115),
--- narrowed by an open Filter (Nothing = the whole pool, e.g. bare "target
--- creature"). This retires the whole hand-carved family of colour- and
--- type-restricted target constructors (#40): each is now one data value.
+-- | What a target slot may hold: a closed Pool of candidate recipients (CR
+-- 115), narrowed by an open Filter (Nothing is the whole pool, bare "target
+-- creature").
 --
--- The printed "another" is not a third field: it is a Filter.Not inside the
--- Filter, which is what makes the exclusion agree with the Pool's own recipient
--- tagging. A separate field was applied by deleting a Recipient.ToObject, which
--- never matched the ToCreature tags a Creatures pool produces, so "another
--- target creature" did not exclude itself.
+-- The printed "another" is a Filter.Not inside the Filter, which makes the
+-- exclusion agree with the Pool's own recipient tagging: over Filter.IsSource
+-- for the ability's own source (Flensing Raptor), and over Filter.IsBound for a
+-- sibling slot of the same announcement (Fall of the Hammer). CR 601.2c lets
+-- two instances of "target" share by default, so the second is a restriction
+-- the card writes; Parun.Engine.Target.jointlyJudged is where such an
+-- announcement is judged whole.
 --
--- WHAT it excludes is what the printed word points at, and the two readings are
--- different atoms: Filter.IsSource for the ability's own source (Flensing
--- Raptor's "another target creature you control"), and Filter.IsBound for a
--- SIBLING slot of the same announcement (Fall of the Hammer's second slot,
--- "another target creature"). Rule 601.2c makes
--- sharing between two instances of "target" the default, so the second is a
--- restriction the card writes rather than one the machinery imposes;
--- Parun.Engine.Target.jointlyJudged is where an announcement carrying one is
--- judged whole.
---
--- HOW MANY the slot takes is the `count` field (CR 601.2c), which covers CR
--- 115.6's "up to one", every larger count, "any number of target ..." -- that
--- one by naming no maximum -- CR 601.2b's announced X, exactly or up to it, and
--- up to a number the board computes. On the slot and not on the mode, because a card makes the call per slot
--- -- Explosive Entry's artifact and creature slots are separately optional.
---
--- `filter` shadows the Prelude's, for the reason Parun.Types.Count's does.
+-- How many the slot takes is the `count` field (CR 601.2c, 115.6), on the slot
+-- and not on the mode, because Explosive Entry's artifact and creature slots
+-- are separately optional.
 data TargetSlot = MkTargetSlot
   { pool :: Pool.Pool,
     filter :: Maybe (Filter.Filter Keyword.Keyword),

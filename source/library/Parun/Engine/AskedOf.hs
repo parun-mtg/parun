@@ -204,16 +204,13 @@ subjectOf prompt = case prompt of
   Prompt.ChooseHybridHalf _ pid _ _ _ -> Just pid
   Prompt.ChooseReducedCost _ pid _ _ -> Just pid
 
--- WHO ANSWERS a prompt: the Decider it carries, which CR 724.5 makes the seat
--- that makes every choice a controlled player would make. Not the PlayerId the
+-- WHO ANSWERS a prompt: the Decider it carries (CR 724.5), not the PlayerId the
 -- prompt is about; the two differ only while a CR 724.1 or CR 724.2 effect is
--- running. Prompt.Concede is the exception CR 724.6 names and answers with its
--- own seat, and the random and shuffle prompts answer Nothing -- randomness is
--- not a choice, so no seat makes it.
+-- running. Prompt.Concede answers with its own seat (CR 724.6), and the random
+-- and shuffle prompts answer Nothing, since no seat makes those.
 --
--- Total on purpose: a hand-kept catalog over a GADT this size drifts silently,
--- and the wildcard that would let it drift is what -Wincomplete-patterns is here
--- to refuse.
+-- Total on purpose, with no wildcard: a hand-kept catalog over a GADT this size
+-- drifts silently.
 deciderOf :: Prompt.Prompt r -> Maybe PlayerId.PlayerId
 deciderOf prompt = case prompt of
   Prompt.ChooseAction decider _ _ -> Just (Decider.unwrap decider)

@@ -1,13 +1,10 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 315, conspiracy cards: which objects and faces are conspiracies, the
--- classification CR 315.2's placement, CR 315.3's hold on the command zone and
--- CR 113.6p's functioning there all read; and CR 702.106's hidden agenda, which
--- puts one there face down, with CR 702.106f's double agenda.
---
--- A card type and not a format, Parun.Engine.Vanguard's posture: every rule in
--- CR 315 is stated of a conspiracy CARD, so no GameSettings field says "this is a
--- Conspiracy Draft game".
+-- | CR 315, conspiracy cards: which objects and faces are conspiracies; and CR
+-- 702.106's hidden agenda, which puts one into the command zone face down,
+-- with CR 702.106f's double agenda. A card type and not a format: every rule
+-- in CR 315 is stated of a conspiracy CARD, so no GameSettings field names
+-- one.
 module Parun.Engine.Conspiracy where
 
 import qualified Control.Monad as Monad
@@ -64,12 +61,11 @@ isFaceDownConspiracy :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFaceDownConspiracy oid gs =
   isConspiracy oid gs && maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject oid gs)
 
--- | CR 702.106a / 702.106b: "as you put this conspiracy card into the command
--- zone, turn it face down and secretly choose a card name", for a conspiracy
--- its owner has just put there (CR 315.2); CR 702.106f's double agenda chooses
--- two different names the same way. The names are written to
--- ObjectChoices.names, which Filter.HasChosenName reads off the source, so CR
--- 702.106d's linked ability sees this choice and no other.
+-- | CR 702.106a / 702.106b: turn a conspiracy its owner has just put into the
+-- command zone (CR 315.2) face down and secretly choose a card name, or for
+-- CR 702.106f's double agenda two different names. Written to
+-- ObjectChoices.names, which Filter.HasChosenName reads off the source (CR
+-- 702.106d).
 --
 -- The names are in no seat's view (Parun.Engine.Driver.seated), so a later
 -- chooser's answerer cannot read an earlier player's, nor any seat how many

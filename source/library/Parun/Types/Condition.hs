@@ -7,36 +7,20 @@ import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.NumberClass as NumberClass
 import qualified Parun.Types.Quantity as Quantity
 
--- | A predicate over game STATE rather than over an event, with one vocabulary
--- and several customers: a state trigger's condition (CR 603.8, checked at every
--- CR 117.5 boundary), an intervening "if" (CR 603.4 when the trigger event
--- occurs, CR 608.2a again on resolution), a "for as long as" duration
--- (CR 611.2b, Parun.Engine.Expiry.arm and Parun.Engine.Expiry.sweepConditional),
--- a printed static ability's "as long as" clause (CR 611.3a,
--- Parun.Types.StaticAbility.condition and Parun.Engine.Projection.gatherStatic),
--- that same clause on a printed REPLACEMENT ability
--- (Parun.Types.PrintedReplacement.condition and
--- Parun.Engine.Projection.replacementsOf), and its floating twin on a row a
--- resolution installed (CR 614.1, Parun.Types.Replace.condition and
--- Parun.Engine.Replacement.collect).
+-- | A predicate over game STATE rather than over an event: a state trigger's
+-- condition (CR 603.8), an intervening "if" (CR 603.4, 608.2a), a "for as long
+-- as" duration (CR 611.2b), and an "as long as" clause on a static or
+-- replacement ability (CR 611.3a, 614.1).
 --
--- The duration and the "as long as" clauses are the pair most easily confused,
--- and CR 611.2b and CR 611.3a keep them apart: the duration ENDS a stored
--- effect once, while the clause gates one that is re-derived every read.
+-- A duration ENDS a stored effect once, while an "as long as" clause gates one
+-- re-derived every read.
 --
--- ONE comparison, one test of a number's kind, one step-or-phase window, and a
--- disjunction and a conjunction of them, and no other escape hatch. CR 611.2b's "for as long as
--- you control this creature" is a source-restricted count of one
--- (Filter.IsSource), not a special arm.
---
--- A Count's Scope may name a slot (PlayerRef.InSlot), and this Condition may be
--- stored into a Parun.Types.Expiry.While for a "for as long as" duration. Such a
--- reference outlives its slot binding, so Parun.Engine.Condition.bakeBound
--- substitutes the seat (or, for an object's controller or owner, the object)
--- for the slot as the duration begins; Parun.ExpirySpec's Garland, Royal
--- Kidnapper group is what proves the stored condition still answers once the
--- resolution that stored it is over, and the Synthetic Borrowed Vigil scenario
--- under data/scenarios/ proves the object half.
+-- A Count's Scope may name a slot (PlayerRef.InSlot), and a Condition stored
+-- into a Parun.Types.Expiry.While outlives that slot's binding, so
+-- Parun.Engine.Condition.bakeBound substitutes the seat (or, for an object's
+-- controller or owner, the object) as the duration begins. Parun.ExpirySpec's
+-- Garland, Royal Kidnapper group proves the seat half, and the Synthetic
+-- Borrowed Vigil scenario the object half.
 data Condition
   = -- | One comparison, whose three parts are Parun.Types.Compares -- see there
     -- for why both sides are a full Quantity.
@@ -49,17 +33,11 @@ data Condition
     -- so it nests. `Any []` is False, which is the fold's unit and not a
     -- trivial-truth arm -- `All []` below spells that.
     Any [Condition]
-  | -- | True when EVERY one of these is -- the conjunction inside one arm of a
-    -- printed disjunction, which is the shape Nissa, Steward of Elements' second
-    -- ability has: "if it's a land card or a creature card with mana value less
-    -- than or equal to the number of loyalty counters on Nissa". The second
-    -- disjunct is two tests of two different quantities -- a card type and a mana
-    -- value -- so it folds into neither one Compares nor an Any.
+  | -- | True when EVERY one of these is: Nissa, Steward of Elements' "a
+    -- creature card with mana value less than or equal to ...". `All []` is
+    -- True.
     --
-    -- `All []` is True, the fold's unit, which is Filter's `And []` one type over.
-    -- There is still no Not: "it's not your turn" is Quantity.IsActivePlayer at
-    -- 0 (Zealous Display), and Dose of Dawnglow's "if it isn't your main phase"
-    -- an Any of that and CR 500.1's other windows.
+    -- There is no Not: "it's not your turn" is Quantity.IsActivePlayer at 0.
     All [Condition]
   | -- | True while the turn is inside this phase or step of the turns its scope
     -- names, "your" being the reader's perspective (CR 500.1, CR 109.5).

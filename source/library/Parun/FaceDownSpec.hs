@@ -3,34 +3,21 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.FaceDown, Parun.Engine.Card.faceDownFace, the
--- Effect.TurnFaceDown arm of Parun.Engine.Resolve, and the face-down arms
--- threaded through Parun.Engine.Game.faceOf, Parun.Engine.Cast,
--- Parun.Engine.Cost.costsFor, Parun.Engine.Event.Move.changeZoneCasting and
--- Parun.Engine.Stack -- rule 708 as far as morph reaches it, plus CR 708.3's
--- other producer, the EntryRiders.faceDown rider Event.changeZoneEntering reads.
---
--- Most of rule 708's gameplay cases are scenarios in data/scenarios/face-down;
--- what stays here is what a scenario cannot express (a unit call on a type, or
--- a state no card reaches).
+-- Rule 708 as far as morph reaches it, plus CR 708.3's other producer, the
+-- EntryRiders.faceDown rider Event.changeZoneEntering reads. Most of it is
+-- scenarios in data/scenarios/face-down; what stays here is what a scenario
+-- cannot express.
 --
 -- Ainok Tracker is the SUBSTITUTION's card: every axis CR 708.2a substitutes is
--- observable on it and none coincides with the face-down value. A 2/2 morph
--- creature would leave the headline assertion passing either way. Under Soul
--- Summons its {5}{R} against its morph {4}{R} is what tells CR 701.40c's two
--- turn-face-up procedures apart. Defenestrated Phantom is the only card here
--- whose face-down listing is not CR 708.2a's default (the ward {2} CR 702.168b
--- names).
+-- observable on it and none coincides with the face-down value, where a 2/2
+-- morph creature would pass either way. Under Soul Summons its {5}{R} against
+-- its morph {4}{R} tells CR 701.40c's two turn-face-up procedures apart.
 --
--- Synthetic Veiled Witness is the watcher of CR 701.27b's turned-face-down
--- event: Scryfall `o:"turned face down" include:extras`, 2026-09-10, answers
--- Vesuvan Shapeshifter alone, whose clause is a duration (Expiry.OnEvent,
--- proved in data/scenarios/copy). Thraben Gargoyle is CR 712.13's double-faced
--- permanent. turnedFaceDownSpec has both.
---
--- Synthetic Unmasking Witness is the watcher of CR 708.9's departure reveal:
--- Scryfall `o:"face-down" o:/revealed/`, 2026-09-29, no hit. unmaskingSpec
--- says the rest.
+-- Synthetic Veiled Witness watches CR 701.27b's turned-face-down event, which
+-- no printing does as a trigger (Scryfall `o:"turned face down"
+-- include:extras`, 2026-09-10). Synthetic Unmasking Witness watches CR 708.9's
+-- departure reveal, which no printing does (Scryfall `o:"face-down"
+-- o:/revealed/`, 2026-09-29).
 module Parun.FaceDownSpec where
 
 import qualified Control.Monad as Monad
@@ -141,14 +128,11 @@ castAndResolve morph facing gs oid =
           (Cast.castSpell S.manaPerformer S.alice oid (S.printingName morph) facing >> Stack.resolveTop)
    in (after, enteredOne gs after)
 
--- alice with four untapped Islands -- {U}{U} for the Conversion and {1}{U} for
--- the Backslide, whose generic the auto-tapper also pays in blue -- five
--- Mountains for the Tracker's {4}{R} morph cost, both
+-- alice with four untapped Islands ({U}{U} for the Conversion and {1}{U} for
+-- the Backslide), five Mountains for the Tracker's {4}{R} morph cost, both
 -- spells in hand, and the Tracker and the Piker on the battlefield. Returns the
--- board, the Conversion, the Backslide, the victim and the bystander.
---
--- Every leg is stocked for the LONGEST of them, so no negative here can pass for
--- want of mana.
+-- board, the Conversion, the Backslide, the victim and the bystander. Every leg
+-- has the lands of the LONGEST, so no negative can pass for want of mana.
 cyberBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
 cyberBoard island mountain cyber backslide ainok piker =
   let (gs0, spell) = S.handOne cyber (S.landsFor mountain S.alice 5 (S.landsInPlay island 4))
@@ -529,12 +513,12 @@ turnFaceUpSpec s registry = Spec.describe s "Turning face up" $ do
 
   -- THE PROVING TEST for CR 702.37b's "if its MEGAMORPH cost was paid", and for
   -- CR 702.37e's choice between two morph costs. Synthetic Twice-Veiled Adept
-  -- prints Morph {1}{G} and Megamorph {4}{G}; one board, cast face down for {3},
-  -- then turned up twice, differing only in the cost the player picks. Eight
-  -- Forests pay {3} and either cost, so both are offered and the prompt is real.
+  -- prints Morph {1}{G} and Megamorph {4}{G}; one board, turned up twice,
+  -- differing only in the cost the player picks. Eight Forests pay the cast's
+  -- {3} and either cost.
   --
-  -- The counter is read first in each leg: it is the behaviour. The 3/3 against
-  -- 4/4 and the tapped count (five against eight) say which cost was paid.
+  -- The counter is the behaviour; the tapped count (five against eight) says
+  -- which cost was paid.
   Spec.it s "CR 702.37b turning Synthetic Twice-Veiled Adept face up puts a +1/+1 counter on it only for its megamorph cost" $ do
     forest <- S.printingOf s registry "Forest"
     adept <- S.printingOf s registry "Synthetic Twice-Veiled Adept"
@@ -590,15 +574,11 @@ manifestSpec s registry = Spec.describe s "Manifest" $ do
         Spec.assertEqWith s "six lands are untapped, enough for {5}{R}" (S.tappedCount S.alice gs) 3
         Spec.assertEqWith s "CR 701.40b only the morph procedure is offered" (FaceDown.turnableFaceUp S.alice gs) [(permanent, TurnUpProcedure.Morph)]
 
-  -- CR 701.40b asks about "the CARD representing that permanent", and Soul
-  -- Summons' ruling says how: "revealing that it's a creature card (ignoring any
-  -- copy effects or type-changing effects that might be applying to it) and
-  -- paying its mana cost". Metamorphic Alteration makes the face-down permanent a
-  -- copy of Grizzly Bears (CR 708.10), a creature card at {1}{G}; the card
-  -- underneath is still what decides.
-  --
-  -- Lightning Bolt underneath, two Forests to pay the Bears' {1}{G}: the card is
-  -- an instant, so the procedure is closed (CR 701.40b's parenthetical).
+  -- CR 701.40b asks about "the CARD representing that permanent", ignoring any
+  -- copy effect (Soul Summons' ruling). Metamorphic Alteration makes the
+  -- face-down permanent a copy of Grizzly Bears (CR 708.10), whose {1}{G} the
+  -- two Forests would pay; the Lightning Bolt underneath still decides, and
+  -- closes the procedure.
   Spec.it s "CR 701.40b a manifested instant under a copy of a creature is not offered the manifest procedure" $ do
     bolt <- S.printingOf s registry "Lightning Bolt"
     forest <- S.printingOf s registry "Forest"
@@ -622,18 +602,12 @@ manifestSpec s registry = Spec.describe s "Manifest" $ do
       Just permanent -> Spec.assertEqWith s "CR 701.40b the manifest procedure is offered for {5}{R}" (FaceDown.turnableFaceUp S.alice gs) [(permanent, TurnUpProcedure.Manifest)]
 
 -- alice manifests `top` off her library with Soul Summons, off two Plains and
--- `mountains` Mountains, returned as (the board with the manifested permanent on
--- it, that permanent). Resolved through Stack.resolveTop rather than the priority
--- loop, which is the narrowest path that reaches CR 701.40a and leaves the tapped
--- count answering for the sorcery alone.
+-- `extra` Mountains, returned as (the board with the manifested permanent on
+-- it, that permanent). Resolved through Stack.resolveTop rather than the
+-- priority loop.
 --
--- The Piker under `top` leaves the library non-empty, which keeps CR 104.3c off
--- the board.
---
--- The two Plains are the sorcery's own {1}{W} and are counted against it: the
--- board has `extra` + 2 lands and the cast takes two, so what is left for a
--- turn-face-up procedure is `extra` lands of the second colour either way the
--- auto-tapper spends the generic.
+-- The Piker under `top` keeps CR 104.3c off the board. The cast takes two
+-- lands, so `extra` are left for a turn-face-up procedure.
 manifestedBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Printing.Printing -> Int -> m (GameState.GameState, Maybe ObjectId.ObjectId)
 manifestedBoard s registry top extra = do
   mountain <- S.printingOf s registry "Mountain"
@@ -703,33 +677,18 @@ enterFaceDown printing pid gs =
 
 -- THE BOARD Primal Whisperer's count is read on, returned as (the board, the
 -- Whisperer, Break Open in alice's hand, bob's face-down Ainok Tracker).
+-- `faceDowns` says whether the three face-down permanents are placed.
 --
--- `faceDowns` says whether the three face-down permanents are placed. The two
--- boards it builds differ in that and in nothing else, which is what makes the
--- printed 2/2 case below a control rather than a second fixture.
---
--- Three face-down creatures, ONE under alice and TWO under bob, because the
--- card's scope is the whole battlefield: with them all on one side "on the
--- battlefield" and "you control" would agree, and Mutagen Connoisseur's
--- neighbouring JSON -- the payload this card's static ability is spelled after --
--- writes the HeldBy Controller You conjunct this one must not have.
---
--- Two face-up creatures beside them, the Whisperer itself and bob's Hill Giant,
+-- ONE face-down creature is under alice and TWO under bob, because the card's
+-- scope is the whole battlefield; two face-up creatures stand beside them,
 -- because a filter that dropped the IsFaceDown conjunct would count every
--- creature instead. A board of only face-down creatures is this group's vacuity
--- trap: the two readings answer the same number.
+-- creature.
 --
--- Every misreading lands on a different power, and none coincides with 8: 3
--- face-down creatures doubled onto the printed 2 is 8, HeldBy Controller You answers
--- 4, HeldBy Controller Opponent 6, a dropped IsFaceDown conjunct 12 (five creatures),
--- and a single Count where the card prints Plus 5.
+-- Every misreading lands on a different power, and none coincides with 8:
+-- HeldBy Controller You answers 4, HeldBy Controller Opponent 6, a dropped
+-- IsFaceDown conjunct 12, and a single Count where the card prints Plus 5.
 --
--- Thragtusk, Ainok Tracker and Goblin Piker go face down, and none of the three
--- is also on the board face up. CR 708.2a leaves a face-down permanent a 2/2 with
--- no name, so which card is underneath changes no count here and every case names
--- its permanent by id rather than by name.
---
--- Two Mountains, which is Break Open's {1}{R} exactly, and a Goblin Piker left in
+-- Two Mountains are Break Open's {1}{R} exactly, and a Goblin Piker is left in
 -- each library so CR 104.3c has nothing to fire on.
 whispererBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, Maybe ObjectId.ObjectId)
 whispererBoard s registry faceDowns = do
@@ -753,30 +712,14 @@ whispererBoard s registry faceDowns = do
        in pure (g8, mine, spell, theirs)
     else pure (g5, mine, spell, Nothing)
 
--- CR 110.5 under a Quantity.Count: the same atom Break Open puts in a target
--- slot, asked of every permanent on the battlefield at once.
+-- CR 110.5 under a Quantity.Count. Primal Whisperer {4}{G} 2/2: "This creature
+-- gets +2/+2 for each face-down creature on the battlefield. / Morph {3}{G}".
+-- The pump is CR 613.4c layer 7c, an ordinary ModifyPowerToughness on a printed
+-- 2/2, NOT a characteristic-defining ability.
 --
--- Primal Whisperer {4}{G} Creature -- Elf Soldier 2/2 (LGN), "This creature gets
--- +2/+2 for each face-down creature on the battlefield. / Morph {3}{G}" (name,
--- cost, type line, P/T and Oracle text checked against api.scryfall.com,
--- 2026-08-27). Transcribed whole: the morph is Pine Walker's shape and is not
--- what this group reads, but leaving it off would make parun's card stricter than
--- printed.
---
--- The pump is CR 613.4c layer 7c -- an ordinary ModifyPowerToughness on a printed
--- 2/2, NOT a characteristic-defining ability, so no Star box and no layer 7a.
---
--- The +2/+2 is Plus of two identical Counts: Parun.Types.Quantity has no
--- multiplicative arm by design, and Abomination of Llanowar already writes a Plus
--- of two Counts.
---
--- The HasCardType Creature conjunct beside IsFaceDown is transcription, not
--- discrimination: CR 708.2a makes every face-down permanent a creature, so no
--- board can separate the two readings. It is written because the card prints
--- "face-down creature".
---
--- Every case reads the Whisperer's PROJECTED power and toughness, which is what
--- CR 613.4c produces and what combat and CR 704.5f/704.5g go on to use.
+-- The HasCardType Creature conjunct beside IsFaceDown is transcription: CR
+-- 708.2a makes every face-down permanent a creature, so no board can separate
+-- the two readings.
 primalWhispererSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 primalWhispererSpec s registry = Spec.describe s "Counting face-down creatures (CR 110.5)" $ do
   -- THE CONTROL, and the pair's other half: the same board with the three
@@ -802,25 +745,16 @@ primalWhispererSpec s registry = Spec.describe s "Counting face-down creatures (
         Spec.assertEqWith s "CR 708.2a and it is a creature, which is why it counts" (Projection.cardTypesOf victim board) (Set.singleton CardType.Creature)
       Nothing -> Spec.assertFailure s "the face-down permanents did not reach the battlefield"
 
--- CR 702.168 disguise: rule 702.37's twin, and the one place rule 708.2's "no
--- characteristics other than those LISTED" has a keyword in the list.
+-- CR 702.168 disguise: rule 702.37's twin, and the one place rule 708.2's
+-- listed characteristics have a keyword among them.
 --
--- Defenestrated Phantom is the card, {4}{W}{W} Creature -- Spirit 4/3, "Flying /
--- Disguise {4}{W}", transcribed whole. Chosen as the pool's plainest disguise
--- creature: MKM's others carry investigate, a trigger of their own (Basilica
--- Stalker's combat damage clause) or something that happens as they are turned
--- face up -- Bubble Smuggler's CR 614.1e counter clause, at the end of this
--- group, is one -- any of which would put a second observable event beside the
--- one these cases read. Its
--- printed values differ from CR 702.168b's listing on every axis the rule names
--- -- 4/3 against the 2/2, a Spirit against no subtypes, flying against ward {2},
--- a name against none, and a mana value of 6 against CR 202.3a's 0.
+-- Defenestrated Phantom {4}{W}{W} Creature -- Spirit 4/3, "Flying / Disguise
+-- {4}{W}": the pool's plainest disguise creature, whose printed values differ
+-- from CR 702.168b's listing on every axis the rule names.
 --
--- AINOK TRACKER IS THE PAIR, not a second fixture: the two cards differ in the
--- keyword and in nothing else that these cases read. Both are creature cards cast
--- face down for CR 702.37a's and CR 702.168a's shared {3}, both become 2/2s, and
--- only one of them lists ward {2}. Every case below that asserts something about
--- disguise asserts the same thing about morph on the same board.
+-- AINOK TRACKER IS THE PAIR: both cards are cast face down for {3} and become
+-- 2/2s, and only the Phantom lists ward {2}. Every case that asserts something
+-- about disguise asserts the same thing about morph on the same board.
 disguiseSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 disguiseSpec s registry =
   let disguised = Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.Disguised, FaceDownState.listed = FaceDownCharacteristics.disguisedValue, FaceDownState.turnsUpBefore = Set.empty}
@@ -988,23 +922,16 @@ disguiseSpec s registry =
               Spec.assertEqWith s "CR 702.37c the Growth resolved with nothing to counter it" (S.powerToughnessOf permanent after) (Just (5, 5))
               Spec.assertEqWith s "and bob spent only the Growth's Forest" (S.tappedCount S.bob after) 1
 
-        -- THE PROVING TEST for a CARD-AUTHORED CR 614.1e counter clause; see #987.
-        -- Bubble Smuggler is the card: {1}{U} Creature -- Octopus Fish 2/1,
-        -- "Disguise {5}{U}" and "As this creature is turned face up, put four
-        -- +1/+1 counters on it", transcribed whole.
+        -- THE PROVING TEST for a CARD-AUTHORED CR 614.1e counter clause, see
+        -- #987. Bubble Smuggler {1}{U} 2/1: "Disguise {5}{U}" and "As this
+        -- creature is turned face up, put four +1/+1 counters on it".
         --
-        -- Its road up is CR 702.168d's DISGUISE procedure, which is the point.
-        -- Until #987 the engine gated every WithCounters turn-up rewrite on CR
-        -- 702.37b's "if its megamorph cost was paid" -- a condition this card does
-        -- not have -- so these four counters would have been refused. The
-        -- condition now rides megamorph's own row (TurnUpR.requiring).
+        -- Its road up is CR 702.168d's DISGUISE procedure, so CR 702.37b's "if
+        -- its megamorph cost was paid" must not gate it: that condition rides
+        -- megamorph's own row (TurnUpR.requiring).
         --
-        -- FOUR AND NOT ONE is what says the count is card data rather than
-        -- megamorph's hard-coded 1, and the P/T separates three readings: the
-        -- face-down 2/2, the printed 2/1, and the 6/5 the four counters make.
-        --
-        -- Nine Islands: {3} for the face-down cast (CR 702.168a) and {5}{U} for
-        -- the disguise cost (CR 702.168d).
+        -- FOUR says the count is card data rather than megamorph's 1, and the
+        -- P/T separates the face-down 2/2, the printed 2/1 and the 6/5.
         Spec.it s "CR 614.1e Bubble Smuggler's own clause puts four +1/+1 counters on it as the disguise procedure turns it face up" $ do
           island <- S.printingOf s registry "Island"
           smuggler <- S.printingOf s registry smugglerName
@@ -1037,15 +964,13 @@ smugglerName = "Bubble Smuggler"
 ainokName :: String
 ainokName = "Ainok Tracker"
 
--- THREE SEATS and one face-down permanent, with bob holding the removal: alice
--- casts the named card face down for {3} off three Plains, and bob's Giant Growth
--- is cast at it off three Forests -- one for the Growth and two for the ward cost,
--- so a spell that survives did so because nothing triggered rather than because
--- bob could not have paid.
+-- THREE SEATS and one face-down permanent: alice casts the named card face down
+-- for {3} off three Plains, and bob's Giant Growth is cast at it off three
+-- Forests, one for the Growth and two for the ward cost, so a spell that
+-- survives did so because nothing triggered.
 --
--- The face-down permanent is the board's only creature, so identityAnswer's target
--- choice is the only choice there is: nothing here searches for a target that
--- makes an assertion pass.
+-- The face-down permanent is the board's only creature, so identityAnswer's
+-- target choice is the only choice there is.
 wardedBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->

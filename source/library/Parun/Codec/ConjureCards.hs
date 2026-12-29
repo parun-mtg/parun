@@ -10,14 +10,11 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.ConjureCards as ConjureCards
 
--- | The card codec is a PARAMETER, 'Parun.Codec.Conjure''s posture and for its
--- reason: the written arm is where card data nests inside card data, and
--- 'Parun.Codec.Card' is what ties the knot.
+-- | The card codec is a PARAMETER, since the written arm nests card data inside
+-- card data and 'Parun.Codec.Card' ties the knot.
 --
--- Tagged like every other sum rather than told apart by JSON type -- an array
--- being the written list and an object the ref -- which is
--- 'Parun.Codec.ObjectRef''s own reason: no schema can state that claim as one the
--- decoder guarantees.
+-- Tagged rather than told apart by JSON type, which no schema can state as a
+-- claim the decoder guarantees.
 codec :: (Typeable.Typeable card) => Codec.Codec card -> Codec.Codec (ConjureCards.ConjureCards card)
 codec cardCodec =
   Arm.tagged

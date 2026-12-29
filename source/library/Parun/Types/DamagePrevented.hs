@@ -12,26 +12,13 @@ import qualified Parun.Types.Recipient as Recipient
 -- dealt each part of it, who each part was headed for, and WHICH prevention
 -- effect stopped it.
 --
--- `by` is the applying instance's CR 614.5 identity, copied off
--- Parun.Types.Prevention rather than derived: it is the same key
--- Parun.Engine.Replacement.groupPreventions collapsed the batch by, so one entry
--- and one identity are the same fact said twice. It is what CR 615.13's
--- "prevented THIS WAY" compares against -- Phyrexian Vindicator's trigger fires
--- for its own ability's prevention and stays silent for anybody else's -- while
--- Selfless Squire ignores it, its own 2016-11-08 ruling saying "any effect that
--- uses the word 'prevent' will cause it to trigger".
+-- `by` is the applying instance's CR 614.5 identity, which CR 615.13's
+-- "prevented THIS WAY" compares against.
 --
--- `amounts` is CR 615.13's one application, PER SOURCE and then PER RECIPIENT,
--- copied off Parun.Types.Prevention: the rule counts one prevention however many
--- simultaneous events and sources it was applied to, so this event is recorded
--- once and carries the whole map. The source is CR 120.1's source of the damage
--- that did not happen, and the only key here a Filter reads -- Samite
--- Ministration's "damage from a black or red source", Judgment of Alexander's
--- "damage from a creature" -- through Parun.Engine.Projection.viewWithLastKnown,
--- CR 608.2h being live for a source that has since left. A trigger scoped to a
--- recipient reads its own entries (Selfless Squire's "damage that would be dealt
--- to you"), and one scoped to the instance sums the sources its Filter admits
--- (Phyrexian Vindicator's "that much").
+-- `amounts` is CR 615.13's one application, PER SOURCE (CR 120.1) and then PER
+-- RECIPIENT: the rule counts one prevention however many simultaneous events
+-- and sources it was applied to, so this event is recorded once and carries the
+-- whole map.
 data DamagePrevented = MkDamagePrevented
   { by :: CandidateId.CandidateId,
     amounts :: Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural.Natural)

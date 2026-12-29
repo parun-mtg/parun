@@ -13,10 +13,8 @@ import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 -- PARAMETRIC in the keyword for the Filter it carries, exactly as
 -- Parun.Types.CostComponent is.
 --
--- totalPower is a THRESHOLD and not a count, which is CR 702.122a's "or
--- greater": how many objects are tapped is not determined by the cost at all.
--- That is why this is not Parun.Types.Sacrifice under another name -- see that
--- module.
+-- totalPower is a THRESHOLD, CR 702.122a's "or greater": how many objects are
+-- tapped is not determined by the cost.
 data TapForTotalPower keyword = MkTapForTotalPower
   { totalPower :: Natural.Natural,
     whichPermanents :: Filter.Filter keyword,

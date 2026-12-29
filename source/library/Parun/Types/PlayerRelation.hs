@@ -5,14 +5,11 @@ module Parun.Types.PlayerRelation where
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Teams as Teams
 
--- | How a player a card names -- an object's controller, a trigger event's
--- player, a replacement's watched player, a player effect's affected player --
--- stands to the perspective the evaluation carries (the source's controller
--- when targeting; the effect's controller for a continuous effect). CR 109.5
--- fixes "you" as the object's controller; Opponent is CR 102.3's every player
--- not on the perspective's team, which is every other player in CR 102.4's game
--- with no teams -- CR 806.1's free-for-all reading and CR 102.2's two-player
--- one, the same predicate either way.
+-- | How a player a card names stands to the perspective the evaluation carries
+-- (the source's controller when targeting; the effect's controller for a
+-- continuous effect). CR 109.5 fixes "you"; Opponent is CR 102.3's every
+-- player not on the perspective's team, which is every other player in a
+-- game with no teams (CR 102.4, CR 806.1).
 --
 -- The ONE player-relation vocabulary: Parun.Types.ControllerRelation and
 -- Parun.Types.PlayerScope carry it as their Related arm, and every judge of
@@ -20,23 +17,12 @@ import qualified Parun.Types.Teams as Teams
 data PlayerRelation
   = You
   | Opponent
-  | -- | CR 102.1's bare "a player" -- every player in the game, the perspective
-    -- INCLUDED. The union of the two arms above, which is not derivable from
-    -- either: You and Opponent partition the table, so a card printing "whenever
-    -- a player loses life" (The Master of Lake-town's) says something neither
-    -- states and both are observably narrower than.
+  | -- | CR 102.1's bare "a player" -- every player in the game, the
+    -- perspective INCLUDED (The Master of Lake-town). The only arm that is
+    -- 'perspectiveFree'.
     --
-    -- Perspective-free, and the only arm that is ('perspectiveFree'): the
-    -- others compare a candidate against CR 109.5's "you", and this one asks
-    -- nothing about the candidate at all. It is still carried as a relation
-    -- rather than hoisted out of the type, because the card text it transcribes
-    -- sits in exactly the position the other arms do.
-    --
-    -- Not a licence to name a DEPARTED seat. As a predicate this arm judges a
-    -- candidate the caller already holds, and the callers that fold a player SET
-    -- instead (Parun.Engine.Players.named, Parun.Engine.PlayerEffect.playersInScope)
-    -- answer off Game.stillPlaying,
-    -- which CR 102.1 has already narrowed to the players still in the game.
+    -- Not a licence to name a DEPARTED seat: a caller folding a player SET
+    -- answers off Game.stillPlaying.
     AnyPlayer
   | -- | CR 102.3's teammates: the OTHER players on the perspective's team, so
     -- never the perspective itself and nobody in CR 102.4's game without teams.
@@ -53,20 +39,13 @@ data PlayerRelation
     AnotherPlayer
   deriving (Bounded, Enum, Eq, Ord, Show)
 
--- | Does @candidate@ stand in this relation to @you@, the perspective? The one
--- definition of what each arm MEANS, so a new arm is answered once rather than at
--- every reader -- and the readers are spread across Parun.Engine.Filter,
--- Parun.Engine.Event.Core, Parun.Engine.Count, Parun.Engine.Replacement,
--- Parun.Engine.PlayerEffect and Parun.Engine.Resolve.
---
--- Sits beside the type for the reason Parun.Types.Recipient.objectOf does: it is a
--- fact about what the shape means rather than about the board -- it reads no game
--- state beyond the roster of teams (CR 808.1), which is settled before the game
--- begins (CR 808.3) -- and callers on both sides of the module graph need it.
+-- | Does @candidate@ stand in this relation to @you@, the perspective? Beside
+-- the type because it reads no game state beyond the roster of teams (CR
+-- 808.1), and callers on both sides of the module graph need it.
 --
 -- A departed candidate is judged like any other -- a trigger on "an opponent
 -- loses the game" has to recognise the loser -- so narrowing to the players
--- still in the game is a set-folding caller's job, not this predicate's.
+-- still in the game is a set-folding caller's job.
 holds :: Teams.Teams -> PlayerRelation -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 holds teams relation you candidate = case relation of
   You -> candidate == you

@@ -9,13 +9,11 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- | CR 115: the closed set of recipient kinds a target slot may draw from, fixing
 -- both WHICH objects are candidates and HOW they are referenced
 -- (Recipient.ToCreature / ToPlaneswalker / ToBattle / ToPlayer / ToObject).
--- Closed-half vocabulary, like the hand-carved target enum TargetSlot retired
--- (#40): it grows when the rules admit a new kind of targetable object, or a new
--- ZONE for one -- never with a card's own restriction, which is the Filter's job.
--- A union of two admitted kinds is the one further shape a card can force, since
--- CR 601.2c fixes one count per slot and a slot has one pool; SpellsAndPermanents,
--- SpellsAndAbilities, PlayersAndPlaneswalkers, PermanentsAnd and
--- CardsInGraveyardAnd are those.
+--
+-- It grows when the rules admit a new kind of targetable object, or a new ZONE
+-- for one, never with a card's own restriction, which is the Filter's job. A
+-- card can also force a union of two admitted kinds, since CR 601.2c fixes one
+-- count per slot and a slot has one pool.
 data Pool
   = Creatures -- CR 115.2: creatures on the battlefield (ToCreature).
   | Players -- CR 115: players still in the game (ToPlayer).
@@ -25,37 +23,25 @@ data Pool
     AnyTarget
   | Permanents -- CR 110.1: permanents on the battlefield (ToObject).
   | Spells -- CR 112.1: spells on the stack (ToObject).
-  | -- | CR 113.9: activated and triggered abilities on the stack (ToObject) --
-    -- Stifle's "target activated or triggered ability". CR 115.2 clause (b) is
-    -- what lets a slot name one at all. Squelch's "target activated ability" is
-    -- this pool under a Filter.IsActivatedAbility rather than a pool of its own,
-    -- and "target triggered ability" is its negation (#163); Green Slime's "from
-    -- an artifact or enchantment source" is this pool under Filter.FromSource.
-    --
-    -- A SIBLING of Spells rather than a widening of it, and rule 113.9 is why:
-    -- an ability on the stack is not a spell, so a Cancel must not reach an
-    -- ability and a Stifle must not reach a spell -- two pools, neither
-    -- containing the other. That rule's last sentence disposes of the remaining
-    -- kind, since a static ability never uses the stack.
+  | -- | CR 113.9 / 115.2 clause (b): activated and triggered abilities on the
+    -- stack (ToObject), Stifle's "target activated or triggered ability". One
+    -- kind alone is this pool under a Filter.IsActivatedAbility or its negation
+    -- (#163), and Green Slime's "from an artifact or enchantment source" this
+    -- pool under Filter.FromSource.
     --
     -- A MANA ability is never a candidate, and nothing filters for one, because
-    -- no mana ability is ever on the stack: CR 605.3b and CR 605.4a resolve one
-    -- immediately rather than putting it there, and
-    -- Parun.Engine.Activatable.activatable already excludes it (CR 605.1a).
+    -- none is ever on the stack (CR 605.3b, 605.4a).
     Abilities
   | SpellsAndPermanents -- CR 115: spells on the stack + battlefield permanents (ToObject).
   | -- | CR 115.2 clause (b): Spells and Abilities above in one slot (ToObject) --
     -- Radiant Performer's "target spell or ability".
     SpellsAndAbilities
-  | -- | CR 115.2's own two halves in one slot -- the rule's default (a permanent
-    -- is a legal target, here CR 306's planeswalkers, ToPlaneswalker) plus clause
-    -- (a)'s "or a player" (ToPlayer). Goblin War Strike's "target player or
-    -- planeswalker".
+  | -- | CR 115.2: planeswalkers (ToPlaneswalker) and players (ToPlayer) in one
+    -- slot, Goblin War Strike's "target player or planeswalker".
     --
-    -- Not CR 115.4's AnyTarget narrowed by a Filter. That rule's four-way is a
-    -- different printed template, and a card's Filter is its own restriction
-    -- rather than the pool's; data/scenarios/planeswalker's "CR 115.2 a 'player or
-    -- planeswalker' spell offers neither Goblin" is what holds the two apart.
+    -- Not CR 115.4's AnyTarget narrowed by a Filter;
+    -- data/scenarios/planeswalker's "CR 115.2 a 'player or planeswalker' spell
+    -- offers neither Goblin" holds the two apart.
     PlayersAndPlaneswalkers
   | -- | CR 115.2 clause (a) over Permanents: battlefield permanents (ToObject)
     -- and the PermanentPartner's candidates in one slot (CR 601.2c).

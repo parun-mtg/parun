@@ -28,15 +28,13 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Zone as Zone
 
--- CR 701.8 / 614.8: settle a proposed destruction. `Just` is the object actually
--- destroyed -- which need not be the one asked about, since a rewrite may
--- redirect it; `Nothing` means a replacement took the event (regeneration), and
--- that rewrite has already done its own work.
+-- CR 701.8 / 614.8: settle a proposed destruction. `Just` is the object
+-- actually destroyed, which a rewrite may have redirected; `Nothing` means a
+-- replacement took the event (regeneration) and has already done its own work.
 --
--- `asOf` is applyReplacementsIn's, and the destroy funnel always supplies it: CR
--- 608.2f gives even a single Doom Blade a one-element batch, and when that batch
--- is itself part of a CR 704.3 pass the board is the pass's rather than the
--- batch's (Event.destroyInBatch).
+-- `asOf` is applyReplacementsIn's, always supplied by the destroy funnel: the
+-- batch's board (CR 608.2f), or a CR 704.3 pass's where the batch is part of
+-- one (Event.destroyInBatch).
 resolveDestruction :: Maybe GameState.GameState -> DestructionCause.DestructionCause -> Regenerability.Regenerability -> ObjectId.ObjectId -> Game.Type.Game (Maybe ObjectId.ObjectId)
 resolveDestruction asOf cause regenerability oid = do
   live <- State.get
@@ -44,103 +42,66 @@ resolveDestruction asOf cause regenerability oid = do
   outcome <- Core.applyReplacementsIn Settle.none asOf Set.empty Set.empty (ProposedEvent.WouldBeDestroyed oid settledRegenerability cause)
   pure (outcome >>= Replacement.asDestruction)
 
--- The single destruction funnel (CR 701.8 / 702.12b): the Destroy opcode and the
--- CR 704.5g/h state-based actions both flow through here.
+-- The single destruction funnel (CR 701.8 / 702.12b), for the Destroy opcode
+-- and the CR 704.5g/h state-based actions both.
 --
--- Takes the WHOLE BATCH rather than one permanent at a time, because CR 608.2f
--- and CR 704.3 make the batch one simultaneous event. A lone destruction is the
--- one-element batch.
+-- Takes the WHOLE BATCH: CR 608.2f and CR 704.3 make it one simultaneous event,
+-- so CR 702.12b's indestructible gate is judged for every member against the
+-- state the batch began in, BEFORE any of them moves. A permanent granting the
+-- others indestructible dies alone.
 --
--- CR 702.12b's indestructible gate is judged for every member against the state
--- the batch began in, BEFORE any of them moves -- which is why this takes a
--- list. A permanent granting the others indestructible is still on the
--- battlefield at that moment even when it is itself in the batch, so it dies
--- alone.
---
--- The gate also precedes the replacement loop, per CR 614.7: an event that never
--- happens neither applies nor consumes a regeneration shield. Otherwise the
--- would-be-destroyed event is offered to CR 616.1, and a survivor goes to its
--- owner's graveyard via changeZone. CR 701.19c is Replacement.admits, asked in
--- that loop.
---
--- The door for a batch that is a whole event whose caller does not care what died;
--- destroyReturning is the same door for a caller that does, destroyInBatch for a
--- batch nested in a larger event, and destroyIn is the shared body.
+-- The gate also precedes the replacement loop (CR 614.7), so an indestructible
+-- permanent consumes no regeneration shield.
 --
 -- This door and destroyReturning are the EFFECT's, which is why neither takes a
--- Parun.Types.DestructionCause: a caller with a whole event of its own to destroy in
--- is a resolving spell or ability (CR 609.1), and CR 122.1c's shield reads that.
--- The rules' own destructions come through destroyInBatch, which asks. The one
--- exception is a destruction among what replaced another, or one member's of a
--- loop's action (asPartOf): it is part of that event, so it takes that event's
--- board and cause (Hyena Umbra's ruling has the game rules destroy the Aura in
--- place of a lethal-damage destruction).
+-- Parun.Types.DestructionCause (CR 122.1c's shield reads it); the rules' own
+-- destructions come through destroyInBatch. The one exception is a destruction
+-- among what replaced another, or one member's of a loop's action (asPartOf):
+-- it takes that event's board and cause (Hyena Umbra's ruling).
 destroy :: Settle.Settle -> Regenerability.Regenerability -> [ObjectId.ObjectId] -> Game.Type.Game ()
 destroy settle regenerability oids = Monad.void (destroyReturning settle regenerability oids)
 
--- destroy, answering with the permanents it ACTUALLY destroyed (CR 701.8b), which
--- is emphatically not the batch it was handed: an indestructible member never
--- reaches the destruction event (CR 702.12b) and a regenerated one has it replaced
--- (CR 701.8c), so neither is in this answer.
+-- destroy, answering with the permanents it ACTUALLY destroyed (CR 701.8b), an
+-- indestructible (CR 702.12b) or regenerated (CR 701.8c) member not among them.
+-- Each is the SETTLED object, which a CR 616.1 rewrite may have redirected to.
 --
--- Each surviving destruction reports the SETTLED object rather than the one asked
--- about, for the reason the graveyard move follows it -- a CR 616.1 rewrite may
--- redirect the destruction. Nothing in the pool does, so the lists are equal today.
---
--- PAIRED with the CR 400.7 incarnation the graveyard move minted, which is a
--- different object from the one destroyed and the only one a later clause can
--- name: "put into a graveyard this way" is a card in a graveyard, and the
--- permanent that was destroyed no longer exists. Nothing for a move the CR 616.1
--- loop cancelled, and the id alone says nothing about WHERE it landed -- a CR
--- 614 replacement may have sent it to exile instead (Rest in Peace), which is
--- why the reader asks the board rather than trusting this answer's presence.
---
--- A second door rather than a return type on `destroy`, the changeZoneReturning
--- posture: only the Destroy opcode's bound slots use the answer.
+-- PAIRED with the CR 400.7 incarnation the graveyard move minted, the only one
+-- a later clause can name ("put into a graveyard this way"). Nothing for a move
+-- the CR 616.1 loop cancelled. The id says nothing about WHERE it landed (Rest
+-- in Peace), so the reader asks the board.
 destroyReturning :: Settle.Settle -> Regenerability.Regenerability -> [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
 destroyReturning settle regenerability oids = do
   replaced <- State.gets (Snapshots.enclosingEvent . GameState.snapshots)
   destroyIn settle (EnclosingEvent.board <$> replaced) (maybe DestructionCause.ByEffect EnclosingEvent.cause replaced) regenerability oids
 
--- destroy for a batch that is one PART of a larger simultaneous event, whose board
--- is `asOf`. CR 704.3's state-based-action check is that event, and Sba is the
--- only caller: its put-into-graveyard and destruction batches are a sequence only
--- in the implementation, so both stand on the board the pass began in -- an
--- animated Rest in Peace the pass itself buries still exiles the card of the
--- creature the pass destroys.
+-- destroy for a batch that is one PART of a larger simultaneous event, whose
+-- board is `asOf`: CR 704.3's state-based-action check, whose
+-- put-into-graveyard and destruction batches both stand on the board the pass
+-- began in, so an animated Rest in Peace the pass itself buries still exiles
+-- the card of the creature the pass destroys.
 --
--- A separate door rather than a parameter on `destroy`, for changeZoneInBatch's
--- reason: every other caller has no larger event to name.
---
--- The one door that ASKS for the Parun.Types.DestructionCause, because it is the one
--- whose caller may be a rule: CR 704.5g/h destroy with no effect involved, which is
--- what CR 122.1c's replacement does not reach.
+-- ASKS for the Parun.Types.DestructionCause, its caller being a rule: CR
+-- 704.5g/h destroy with no effect involved, which CR 122.1c's replacement does
+-- not reach.
 destroyInBatch :: Settle.Settle -> GameState.GameState -> DestructionCause.DestructionCause -> Regenerability.Regenerability -> [ObjectId.ObjectId] -> Game.Type.Game ()
 destroyInBatch settle asOf cause regenerability oids = Monad.void (destroyIn settle (Just asOf) cause regenerability oids)
 
--- The shared body. Three readers of a board, and they do NOT all get the same one:
+-- The shared body. Its readers do NOT all get the same board:
 --
---   1. The CR 616.1 replacement loops -- the destruction's and the
---      put-into-graveyard that follows -- collect from `gs`, the containing
---      event's board. That is CR 608.2f / 704.3's "single event" reading: the
---      effects in force are the ones that existed before it, so an effect
---      belonging to a permanent the same event is removing still applies.
---   2. The CR 702.12b gate reads `gs` too. Indestructibility is a fact about the
---      permanent when the event's conditions were judged; letting an earlier part
---      of the same event change it would make the answer depend on an order CR
---      608.2f gives nobody the right to decide.
---   3. The existence filter reads `live`, NOT `gs`, per CR 614.7: an object an
---      earlier part of the event already put into a graveyard is not on the
---      battlefield to be destroyed, so no destruction event happens for it and no
---      regeneration shield may be offered one. The reachable shape is an Aura
---      named by CR 704.5m and CR 704.5g in the same pass.
+-- 1. The CR 616.1 replacement loops, the destruction's and the
+-- put-into-graveyard that follows, collect from `gs`, the containing event's
+-- board (CR 608.2f / 704.3), so an effect belonging to a permanent the same
+-- event is removing still applies: a shield counter's (CR 122.1c,
+-- Projection.shieldOf), static regeneration (CR 701.19b) and umbra armor (CR
+-- 702.89a).
 --
--- CR 122.1c is the first DestructionR for which (1) is not vacuous: a shield
--- counter's replacement is minted from the permanent holding the counter
--- (Projection.shieldOf), so the destruction loop finds it on the FROZEN board rather
--- than on the live one. CR 701.19b's static regeneration (Mossbridge Troll) and
--- CR 702.89a's umbra armor read the same way: each row belongs to a permanent,
--- so the loop finds it on the frozen board too.
+-- 2. The CR 702.12b gate reads `gs` too, or the answer would depend on an order
+-- CR 608.2f gives nobody the right to decide.
+--
+-- 3. The existence filter reads `live`, NOT `gs` (CR 614.7): an object an
+-- earlier part of the event already put into a graveyard is not there to be
+-- destroyed, and no regeneration shield may be offered it. The reachable shape
+-- is an Aura named by CR 704.5m and CR 704.5g in the same pass.
 --
 -- The whole body is ONE event (`simultaneously`, CR 608.2f): Day of Judgment's
 -- deaths are CR 603.10a's own Example.
@@ -179,12 +140,10 @@ destroyIn settle asOf cause regenerability oids = Record.simultaneously $ do
 
 -- destroyIn's first half for a batch on `asOf`: each member's destruction
 -- through its CR 616.1 loop, answering the settled objects whose destruction
--- stands -- a regeneration shield or umbra armor (CR 701.19a, 702.89a)
--- replaced the rest, which then move nowhere; what a replacement does instead
--- (umbra armor's destruction of its Aura) is queued, not run. The caller puts
--- the answer into graveyards and drains the queue itself: Parun.Engine.Sba
--- does both after Lich's Mirror's reset, which contests only what would really
--- move.
+-- stands. What a replacement does instead (umbra armor's destruction of its
+-- Aura, CR 702.89a) is queued, not run. The caller puts the answer into
+-- graveyards and drains the queue itself: Parun.Engine.Sba does both after
+-- Lich's Mirror's reset, which contests only what would really move.
 destructionsStanding :: GameState.GameState -> DestructionCause.DestructionCause -> Regenerability.Regenerability -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 destructionsStanding asOf cause regenerability oids = do
   live <- State.get

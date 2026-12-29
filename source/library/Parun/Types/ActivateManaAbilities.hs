@@ -6,28 +6,15 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | The payload of Parun.Types.Effect's ActivateManaAbilities arm: each player the
--- reference names activates a mana ability of every permanent they control that
--- matches the filter. The instruction is the card's (CR 608.2c); each activation
--- it causes then runs by CR 605.3.
+-- | The payload of Parun.Types.Effect's ActivateManaAbilities arm: each player
+-- the reference names activates a mana ability of every permanent they
+-- control that matches the filter (Drain Power; CR 608.2c, 605.3).
 --
--- WHO activates, and therefore who chooses, is settled by CR 602.2: only an
--- object's controller can activate its activated ability. That is why the
--- reference names the player whose permanents are swept rather than a decider.
+-- The player activating chooses which ability of each (CR 602.2, 602.2a).
 --
--- A PlayerRef and not a bare SlotName, Parun.Types.ManaAddition's reason: only a
--- reference can spell CR 109.5's "you" beside a slot the announcement bound, and
--- Drain Power's "target player" is the slot spelling.
---
--- The FILTER is the permanents, not the abilities: "a mana ability of each LAND
--- they control" narrows which permanents are activated and says nothing about
--- which ability of each -- that choice is the activating player's, CR 602.2a
--- having them announce which ability they are activating.
---
--- Control is not in the filter either, since the filter is read in the SPELL's
--- context, where CR 109.5's "you" is its controller rather than the player doing
--- the activating; the arm scopes the candidates to what that player controls,
--- Parun.Types.PlayerSacrifices' arrangement.
+-- Control is not in the filter, which is read in the SPELL's context, where CR
+-- 109.5's "you" is its controller; the arm scopes the candidates to what the
+-- activating player controls.
 data ActivateManaAbilities = MkActivateManaAbilities
   { player :: PlayerRef.PlayerRef,
     filter :: Filter.Filter Keyword.Keyword

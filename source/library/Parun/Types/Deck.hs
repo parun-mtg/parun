@@ -12,30 +12,15 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
 
--- | A deck: the multiset of printings a player's library is built from, plus the
--- things a player brings alongside it -- CR 903.3's commander designation, CR
+-- | A deck: the multiset of printings a player's library is built from, plus
+-- the things a player brings alongside it: CR 903.3's commander designation, CR
 -- 902.3's vanguard card, CR 309.2's dungeon cards, CR 100.4's sideboard and CR
 -- 315.2's conspiracies and the supplementary decks of Parun.Types.SideDeck.
 --
--- The cards are a multiset because a shuffle erases any order among them, so
--- counts are the honest model. `Printing` and everything beneath it derive `Ord`,
--- so it is a lawful `Map` key.
---
--- The COMMANDER is here rather than beside the deck because CR 903.3 makes it a
--- deck-construction property -- it is designated before the game begins, from the
--- cards the player brought -- and because every caller that builds a game already
--- threads a Deck per player. Nothing but a Commander game sets it, so `Nothing`
--- is every other format.
---
--- It is NOT one of the `cards`: CR 903.6 starts it in the command zone rather
--- than the library, so counting it among the library's printings would put a
--- second copy in the deck. Parun.Engine.Setup.createDeck reads the two fields into
--- the two zones.
---
--- SEVERAL and not one card: CR 903.3 designates one legendary card per deck, and
--- CR 702.124a's partner abilities let it designate two instead. Which pairs are
--- legal is CR 702.124's business rather than this field's --
--- Parun.Engine.Commander.designations is the reader that judges it.
+-- The commander is NOT one of the `cards`: CR 903.6 starts it in the command
+-- zone rather than the library, so counting it there would put a second copy in
+-- the deck. SEVERAL and not one card, for CR 702.124a's partner abilities;
+-- Parun.Engine.Commander.designations judges which pairs are legal.
 data Deck = MkDeck
   { cards :: Map.Map Printing.Printing Natural.Natural,
     -- | CR 903.3 \/ CR 702.124a: the cards designated as this deck's commanders,
@@ -46,17 +31,8 @@ data Deck = MkDeck
     -- designate two of one card (The Prismatic Piper's ruling of 2020-11-10).
     commander :: Map.Map Printing.Printing Natural.Natural,
     -- | CR 902.3: the vanguard card this player brings, which CR 313.2 keeps in
-    -- the command zone for the whole game.
-    --
-    -- Here for the commander's reason, and NOT one of the `cards` for the
-    -- commander's reason either: rule 902.3 calls it a game material each player
-    -- needs "in addition to the normal game materials", placed beside the library
-    -- before the game begins, so counting it among the library's printings would
-    -- deal it into a hand. Nothing but a Vanguard game sets it, so `Nothing` is
-    -- every other format.
-    --
-    -- ONE, unlike the commander and the dungeons: CR 902.1 gives each player
-    -- "one face-up vanguard card".
+    -- the command zone for the whole game, so it is NOT one of the `cards`.
+    -- ONE: CR 902.1 gives each player "one face-up vanguard card".
     vanguard :: Maybe Printing.Printing,
     -- | CR 309.2: the dungeon cards this player owns from OUTSIDE the game, not
     -- among `cards`. Setup records them on the player and mints no object;
@@ -83,13 +59,11 @@ data Deck = MkDeck
     -- cards, and each functions (CR 315.5).
     conspiracies :: Map.Map Printing.Printing Natural.Natural,
     -- | CR 718.2 \/ 901.3 \/ 904.3 and the Unstable FAQ: the supplementary
-    -- decks, which begin in the command zone rather than among `cards`, keyed
-    -- by which deck (Parun.Types.SideDeck). A multiset apiece: CR 718.2b lets a
-    -- limited Attraction deck repeat a name, CR 904.3 two schemes of a name,
-    -- and the FAQ a limited Contraption deck its duplicates. CR 901.3's
-    -- one-of-each planar deck is deck construction, which Parun.Legality
-    -- judges and this type does not (a Set of printings could not, two
-    -- printings sharing a name).
+    -- decks, which begin in the command zone rather than among `cards`. A
+    -- multiset apiece: CR 718.2b lets a limited Attraction deck repeat a name,
+    -- CR 904.3 two schemes of a name, and the FAQ a limited Contraption deck
+    -- its duplicates. CR 901.3's one-of-each planar deck is Parun.Legality's to
+    -- judge.
     sideDecks :: Map.Map SideDeck.SideDeck (Map.Map Printing.Printing Natural.Natural),
     -- | CR 123.2: the sticker sheets this player brings. A Seq, not a Set:
     -- CR 123.2b lets a limited player bring two of one sheet, and CR 123.3a

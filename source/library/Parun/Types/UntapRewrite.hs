@@ -8,13 +8,6 @@ import qualified Parun.Types.Keyword as Keyword
 
 -- | CR 614.1a / 122.1d: how a replacement rewrites a would-become-untapped
 -- event.
---
--- A type rather than a bare Parun.Types.ReplacementEffect arm without a payload,
--- for the reason that type's own comment gives: a replacement effect is
--- classified by the event class it intercepts AND the rewrite shape it applies,
--- and this rewrite is not nothing.
---
--- Parametric in the EFFECT for RunEffects, Parun.Types.DamageRewrite's reason.
 data UntapRewrite effect
   = -- | CR 122.1d: "instead remove a stun counter from it". Engine-minted from
     -- the counters (Parun.Engine.Projection.stunOf), never authored -- the card

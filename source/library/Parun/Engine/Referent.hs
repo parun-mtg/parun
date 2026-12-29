@@ -31,11 +31,9 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- | CR 303.4b / 301.5a: does this activated or triggered ability, or a delayed
--- ability it arms, refer to what its source is attached to? Bonesplitter's equip
--- names the Equipment and its target alone (CR 702.6a); Armor of Faith says
--- "enchanted creature". A trigger condition naming it is enough, the ability on
--- the stack having the whole text (CR 603.3): Stab Wound's "enchanted creature's
--- controller". `delayed` is the declarations its arms name. The scenarios
+-- ability it arms, refer to what its source is attached to? A trigger condition
+-- naming it is enough, the ability on the stack having the whole text (CR
+-- 603.3). `delayed` is the declarations its arms name. The scenarios
 -- cr-609-7a-an-equip-ability-does-not-refer-to-the-creature-it-would-leave,
 -- cr-609-7a-a-delayed-trigger-does-not-refer-to-the-creature-its-equipment-was-on
 -- and cr-609-7a-an-aura-s-trigger-refers-to-the-departed-creature-it-enchanted
@@ -46,10 +44,7 @@ hostReferredTo delayed = Monoid.getAny . either (activatedAnswer (Monoid.Any Tru
 -- | CR 603.3 / 609.7a: which of the targets of the spell it triggered on this
 -- triggered ability, its condition included, or a delayed ability it arms,
 -- refers to: Nothing for them all, else those one of the filters matches.
--- Guttersnipe never mentions a target and Akroan Skyguard names itself alone;
--- Forum Necroscribe says "that targets a creature", Spinerock Tyrant "a single
--- target" and Orvar, the All-Form "one of those permanents". `delayed` is the
--- declarations its arms name. The scenarios
+-- `delayed` is the declarations its arms name. The scenarios
 -- cr-609-7a-a-cast-trigger-refers-to-the-spells-targets-only-if-its-text-does
 -- prove it; a condition alone is enough by
 -- docs/decisions/whether-a-cast-trigger-refers-to-the-targets-its-condition-names.md.

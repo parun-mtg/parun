@@ -7,14 +7,13 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 
--- | The payload of Parun.Types.Effect's RequireBlock arm: CR 509.1c's
--- requirement that the blockers named block the attackers named, for this
--- duration. The resolution-created twin of Parun.Types.BlockRequirement, on its
--- axes: subject, optional attacker, arity.
+-- | CR 509.1c's requirement that the blockers named block the attackers named,
+-- for this duration. The resolution-created twin of
+-- Parun.Types.BlockRequirement.
 --
--- BOTH sides name creatures and the two are NOT interchangeable, so they are
--- named rather than positional: a card file that swapped them would otherwise
--- decode into a requirement pointing the wrong way.
+-- The fields are named because BOTH sides name creatures and are NOT
+-- interchangeable: a card file that swapped them would otherwise decode into a
+-- requirement pointing the wrong way.
 data RequireBlock = MkRequireBlock
   { duration :: Duration.Duration,
     -- | Named for a creature a ref picks at resolution (Lineprancers), Matching

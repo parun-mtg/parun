@@ -25,18 +25,16 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 
--- The GameEvent for a gain or loss recorded next, stamped with whether the log
--- holds an earlier one of the player's in that direction. Stamped here because the
--- trigger scan runs after a whole resolution or cast, when the log no longer says
--- which of two came first. Of those dealt together only the first recorded is
--- stamped, so they fire once (Intermediate Chirography's and Vanguard Seraph's
--- rulings, "your first life-losing event", "your first life-gaining event"). The
--- log's clearing at turn handoff makes it "of the turn".
+-- The GameEvent for a gain or loss recorded next, stamped with whether the
+-- log holds an earlier one of the player's in that direction this turn.
+-- Stamped here because the trigger scan runs after a whole resolution or
+-- cast, when the log no longer says which of two came first. Of those dealt
+-- together only the first recorded is stamped, so they fire once
+-- (Intermediate Chirography's and Vanguard Seraph's rulings).
 --
 -- A loss carries its cause (Parun.Types.LifeLossCause); a gain carries none.
 -- Either carries the spell or ability causing it (CR 609.1,
--- Game.gainOrDrawCause), which Firesong and Sunspeaker's "a white instant or sorcery spell causes you
--- to gain life" reads, the instruction's gain (CR 119.3) and a lifelink
+-- Game.gainOrDrawCause), the instruction's gain (CR 119.3) and a lifelink
 -- source's (CR 120.3f) alike.
 lifeLost :: LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> GameEvent.GameEvent
 lifeLost cause = lifeChanged LifeDirection.Lost (Just cause)
@@ -73,22 +71,16 @@ restampLifeChanges logged =
               _ -> entry
    in Seq.mapWithIndex restamp logged
 
--- CR 119.4: a player may pay an amount of life greater than 0 only if their life
--- total is at least that amount.
+-- CR 119.4: a player may pay an amount of life greater than 0 only if their
+-- life total is at least that amount. CR 119.4b is answered BEFORE the
+-- lookup, so a player the map does not hold does not make a zero payment
+-- unpayable.
 --
--- CR 119.4b is answered BEFORE the lookup: anyone can pay 0 life, so a player
--- the map does not hold must not make a zero payment unpayable.
---
--- CR 119.8's last sentence rides here rather than at the three call sites: a cost
--- that involves having a player who can't lose life pay life can't be paid, and
--- every reader of CR 119.4 already comes through this one door. Platinum
--- Emperion's own reminder text is that reading in as many words, and the
--- scenario cr-119-8-alice-s-platinum-emperion-makes-greed-s-cost-unpayable is the
--- proof.
---
--- CR 119.7's matching clause -- a cost that involves having a player GAIN life
--- can't be paid -- has no site: Parun.Types.CostComponent has no life-gain
--- component for one to be written with.
+-- CR 119.8's last sentence rides here, the one door every payment comes
+-- through: a player who can't lose life can't pay it. The scenario
+-- cr-119-8-alice-s-platinum-emperion-makes-greed-s-cost-unpayable is the proof.
+-- CR 119.7's matching clause for GAINING life has no site:
+-- Parun.Types.CostComponent has no life-gain component.
 canPayLife :: PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> Bool
 canPayLife pid n gs = lifePayable pid gs n
 
@@ -107,18 +99,13 @@ mostLifePayable pid gs
   | otherwise = maybe 0 (Integer.toNaturalSaturating . Player.life) (Map.lookup pid (GameState.players gs))
 
 -- CR 119.3: lower one player's life total by this much, and record the CR
--- 608.2i loss carrying its cause (CR 119.4's ByPayment is what Font of Agonies'
--- "whenever you pay life" reads). The write LoseLife, ExchangeLifeTotals and
--- payLife share; the total itself moves in Game.adjustLife, which every life
--- write goes through for CR 810.9's shared team total.
+-- 608.2i loss carrying its cause. The total itself moves in Game.adjustLife,
+-- for CR 810.9's shared team total.
 --
--- In this module rather than beside those opcodes because a REPLACEMENT loses
--- and gains life too -- Words of Worship's DrawRewrite.GainLife -- and
--- Parun.Engine.Resolve is above this one, so an arm of `apply` could not have
--- called it there.
+-- In this module because a REPLACEMENT loses and gains life too, and
+-- Parun.Engine.Resolve is above this one.
 --
--- Zero writes nothing at all: CR 119.9 says so for the gain side, and the loss
--- side takes the same posture.
+-- Zero writes nothing at all, as CR 119.9 says for the gain side.
 loseLifeTotal :: LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
 loseLifeTotal cause pid n =
   Monad.when (n /= 0) . State.modify' $ \gs ->

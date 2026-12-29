@@ -1,25 +1,14 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.65, "airbend": the whole of the keyword action, as the two
--- instructions rule 701.65a spells it out as.
+-- | CR 701.65, "airbend": the whole of the keyword action. Rule 701 being a
+-- keyword-action rule, the procedure lives in the engine rather than in card
+-- data, as Parun.Engine.Earthbend's does; nothing here learns which effect
+-- called it.
 --
--- Parun.Engine.Earthbend's sibling one rule over, standing on the same ground:
--- rule 701 is a keyword-action rule exactly as rule 702 is a keyword rule, so the
--- procedure lives in the engine rather than in card data. The closed\/open
--- invariant forbids the rules core casing on an EFFECT's identity, and nothing
--- here does -- Parun.Engine.Resolve.Arms.Counters's Effect.Airbend arm calls in without
--- saying which effect it is.
---
--- The FIRST instruction, the exile, is already in the effect vocabulary, so it is
--- written as an Effect and the same executor runs it: the CR 400.7 funnel is what
--- applies replacement effects, raises the zone-change events and mints the
--- incarnation in exile.
---
--- The SECOND is rule 701.65a's standing permission, and that is the one thing
--- this module cannot write as card data. Effect.GrantPlayFromExile names a
--- player with a PlayerRef and states no amount, where rule 701.65a names the
--- card's OWNER -- whom no slot holds -- and fixes the {2} itself; no card states
--- either, so no opcode field carries them and 'permission' mints them here.
+-- The exile is written as an Effect and the same executor runs it. The standing
+-- permission cannot be: Effect.GrantPlayFromExile names a player with a
+-- PlayerRef and states no amount, where rule 701.65a names the card's OWNER,
+-- whom no slot holds, and fixes the {2} itself. 'permission' mints it.
 --
 -- CR 701.65b's "whenever a player airbends" is GameEvent.PlayerActed, which the
 -- Effect.Airbend arm writes once the exile has run.
@@ -47,18 +36,12 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Zone as Zone
 
--- | CR 701.65a's first sentence: "that player exiles those objects". Handed to
--- Parun.Engine.Resolve.Arms.Counters's executor, so the exile runs exactly as the same
--- instruction printed on a card would -- ONE batch, which is CR 608.2f.
+-- | CR 701.65a's exile, run as the same instruction printed on a card would
+-- be, in ONE batch (CR 608.2f), with every rider at its default.
 --
--- Every rider is the default: rule 701.65a states nothing about how the objects
--- arrive, and exile has no tapped, attacking or attached reading anyway.
---
--- The arrivals are bound under Binding.airbentObjects, which is how the
--- permission below finds them: rule 701.65a's "for each card exiled this way" is
--- a question about what the funnel actually minted, not about what the reference
--- named, so a member a replacement effect diverted or CR 608.2b dropped is not
--- among them.
+-- The arrivals are bound under Binding.airbentObjects, so the permission covers
+-- what was actually minted: a member a replacement effect diverted or CR 608.2b
+-- dropped is not among them.
 exile :: ObjectRef.ObjectRef -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 exile ref =
   Effect.MoveToZone
@@ -74,22 +57,15 @@ exile ref =
         MoveToZone.piling = Piling.Unpiled
       }
 
--- | CR 701.65a's second sentence: "for as long as it remains exiled, its owner
--- may cast it by paying {2} rather than paying its mana cost".
+-- | CR 701.65a's permission. `player` is the card's OWNER and not CR 109.5's
+-- "you".
 --
--- `player` is the card's OWNER and not CR 109.5's "you", which is rule 701.65a's
--- own word and the only permission in the tree that reads that way.
---
--- Expiry.Never is CR 611.2a's default for a permission stating no duration, and
--- "for as long as it remains exiled" is not one: CR 400.7 ends it for free, since
--- leaving exile mints an incarnation that carries no permission. CR 716.3d's
--- Adventure permission is written the same way for the same reason.
+-- Expiry.Never: "for as long as it remains exiled" needs no duration, since
+-- leaving exile mints an incarnation that carries no permission (CR 400.7).
 --
 -- Origin.Granted, not Adventure: rule 716.3d's closing clause excludes its OWN
--- permission from casting an Adventure half, and this is not it.
---
--- No CR 118.14 rider: rule 701.65a says nothing about what mana may be spent, so
--- the {2} is paid with mana as produced.
+-- permission from casting an Adventure half, and this is not it. No CR 118.14
+-- rider: rule 701.65a says nothing about what mana may be spent.
 permission :: ObjectId.ObjectId -> PlayerId.PlayerId -> ExilePlayPermission.ExilePlayPermission
 permission source owner =
   (ExilePlayPermission.defaultValue owner source)
@@ -101,15 +77,9 @@ permission source owner =
 -- | CR 701.65a's "for each CARD exiled this way": stamp 'permission' onto one
 -- object the exile minted.
 --
--- GATED on the object being a card, which rule 701.65a's own wording is: the
--- instruction exiles "permanents and\/or spells", and a token (CR 111.7) or a
--- copy of a spell (CR 707.10) that went to exile is neither a card nor castable,
--- so the sentence passes over it. Source.OfCard is that question -- a copy of a
--- card (Source.OfCardCopy) is not one either.
---
--- GATED on the object being in exile besides, which is rule 701.65a's "for as
--- long as it REMAINS exiled" read where the permission is written: a replacement
--- effect that redirected the move leaves nothing for the permission to be about.
+-- GATED on the object being a card (Source.OfCard), a token (CR 111.7), a copy
+-- of a spell (CR 707.10) or a copy of a card being none, and on its being in
+-- exile, which a replacement effect may have redirected it from.
 grant :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 grant source oid gs =
   let stamp obj =

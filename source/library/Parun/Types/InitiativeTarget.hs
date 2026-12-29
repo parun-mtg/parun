@@ -2,20 +2,11 @@
 
 module Parun.Types.InitiativeTarget where
 
--- | Which player an Effect.TakeTheInitiative names. CR 727.1 leaves the naming
--- to the effect, so this enumerates the two ways the pool and the rulebook do
--- it.
---
--- Its own sum rather than a Parun.Types.PlayerRef, for
--- Parun.Types.MonarchTarget's reason: CR 727.3 gives the designation to exactly
--- one player at a time.
---
--- No InSlot arm, where MonarchTarget has one: Scryfall o:"takes the
--- initiative", 2026-09-03, returns only Undercity // The Initiative, whose
--- reminder face states CR 727.2's hand-off -- no printing names a targeted
--- player. Denethor, Stone Seer's "target player becomes the monarch" is what
--- would refute this. A card that did would add the arm, and
--- Parun.Engine.Resolve's slot reader would follow MonarchTarget.InSlot's.
+-- | CR 727.1: which player an Effect.TakeTheInitiative names. Its own sum
+-- rather than a Parun.Types.PlayerRef because CR 727.3 gives the designation to
+-- exactly one player at a time. No InSlot arm, where MonarchTarget has one: no
+-- printing names a targeted player (Scryfall o:"takes the initiative",
+-- 2026-09-03).
 data InitiativeTarget
   = -- | "you take the initiative" (Aarakocra Sneak's entry): the resolving
     -- controller.

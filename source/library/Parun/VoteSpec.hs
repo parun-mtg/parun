@@ -3,28 +3,14 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- CR 701.38's vote: Parun.Engine.Resolve.Arms.Zones's Effect.Vote arm, the
--- Parun.Types.Vote payload it reads, Prompt.ChooseVote over each kind of listed
--- choice, Quantity.VotesReceived, Parun.Engine.PlayerEffect's
--- votesAllowed, and Parun.Engine.Game's turnOrderFrom,
--- which rule 701.38a's "starting with a specified player and proceeding in turn
--- order" is the second reader of (CR 101.4 is the first).
---
--- The word vote's is Plea for Power {3}{U} Sorcery: "Will of the council --
--- Starting with you, each player votes for time or knowledge. If time gets more
--- votes, take an extra turn after this one. If knowledge gets more votes or the
--- vote is tied, draw three cards." Rule 701.38d's extra vote is Brago's
--- Representative {2}{W} Creature -- Human Advisor: "While voting, you get an
--- additional vote." Its optional twin is Ballot Broker {2}{W} Creature -- Human
--- Advisor: "While voting, you may vote an additional time."
---
--- The player vote's is Mob Verdict {2}{R}{R} Sorcery: "Secret council -- Each
--- player secretly votes for another player, then those votes are revealed. ..."
+-- CR 701.38's vote. The cards are Plea for Power (a word vote), Mob Verdict (a
+-- player vote), Brago's Representative (CR 701.38d's additional vote) and
+-- Ballot Broker (its optional twin).
 --
 -- Council's Judgment, Brago's Representative and Mob Verdict's resolving-object
 -- tally are scenarios under data/scenarios/vote/. Círdan's seat-by-seat order
--- stays here: a scenario's timeline is keyed by player, with no check kind for
--- the order prompts are asked across seats.
+-- stays here: a scenario has no check kind for the order prompts are asked
+-- across seats.
 module Parun.VoteSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State

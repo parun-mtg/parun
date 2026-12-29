@@ -8,15 +8,10 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
 
--- | CR 608.2d: the payload of Parun.Types.Effect's ChoosePlayer arm -- which
--- players a resolving effect offers, and where the answer is bound.
---
--- The SCOPE is what separates Skullwinder's "choose an opponent"
--- (PlayerScope.Related Opponent) from Stadium Vendors' "choose a player"
--- (PlayerScope.Related AnyPlayer, which includes the chooser). It is resolved through
--- Parun.Engine.PlayerEffect.playersInScope, the one fold every player-set read
--- shares, against the player `perspective` names, CR 109.5's "you" -- the
--- resolving controller -- by default.
+-- | CR 608.2d: the payload of Parun.Types.Effect's ChoosePlayer arm: which
+-- players a resolving effect offers, and where the answer is bound. The scope
+-- is resolved through Parun.Engine.PlayerEffect.playersInScope against the
+-- player `perspective` names, CR 109.5's "you" by default.
 data ChoosePlayer = MkChoosePlayer
   { scope :: PlayerScope.PlayerScope,
     -- | The player Filter narrowing `scope`, Parun.Types.PlayersWho's `who`

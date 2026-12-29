@@ -2,16 +2,14 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 733.2: a shortcut that repeats a pass of a loop just played, or one that
--- passes priority up to a later place (`passing`). Each
--- decision at priority is recorded as it is made; a player whose latest pass
--- would repeat may propose repeating it, and each other player may shorten
--- that. The repeats are `Parun.Engine.Engine.priorityDecision` run on the
--- answers recorded, so they do to the game just what playing them by hand
--- would, and taking the shortcut is adopting the state one of them reached.
+-- passes priority up to a later place (`passing`). Each decision at priority is
+-- recorded as it is made; a player whose latest pass would repeat may propose
+-- repeating it, and each other player may shorten that. The repeats are
+-- `Parun.Engine.Engine.priorityDecision` run on the answers recorded, and
+-- taking the shortcut is adopting the state one of them reached.
 --
--- Reads what was answered and what the log says happened, never which cards
--- did it. A pass it can't tell is safe to repeat is not offered: the player
--- plays it by hand, as they would have.
+-- Reads what was answered and what the log says happened, never which cards did
+-- it. A pass it can't tell is safe to repeat is not offered.
 module Parun.Engine.Shortcut where
 
 import qualified Control.Monad as Monad
@@ -637,14 +635,16 @@ stackOf :: Moment -> [ObjectId.ObjectId]
 stackOf = TurnRegisters.stack . GameState.turn . game
 
 -- | Every player passing from `now`, as passes played once, one to each place
--- it may end, nearest first, with whether it is where the passing has to end: the
--- stack empty, if anything is on it; and each later step a player has priority
--- in, as it begins, the first of each name; and in a later step, where the
--- passing ends. That is the last place a player has priority before anything
--- but a pass is asked, a hidden card or a random result is shown or the game
--- ends; the step `now` is in, come round again; or once each player has passed
--- as often as the host lets a pass repeat. With the stack never empty and no
--- later step reached, it is the one place offered
+-- it may end, nearest first, with whether the passing has to end there: the
+-- stack empty, if anything is on it; each later step a player has priority in,
+-- as it begins, the first of each name; and in a later step, where the passing
+-- ends.
+--
+-- That is the last place a player has priority before anything but a pass is
+-- asked, a hidden card or a random result is shown or the game ends; the step
+-- `now` is in, come round again; or once each player has passed as often as the
+-- host lets a pass repeat. With the stack never empty and no later step
+-- reached, it is the one place offered
 -- (docs/decisions/what-a-proposer-learns-from-where-a-shortcut-ends.md).
 passing :: Deciding -> PlayerId.PlayerId -> Moment -> [(Pass, Bool)]
 passing deciding pid now =

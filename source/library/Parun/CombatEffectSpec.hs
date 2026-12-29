@@ -5,14 +5,11 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Engine.Combat from the declaration outward: the set-shaped
--- declaration rules (CR 506.5, CR 508.1d bounds), the combat keywords that bite
--- after blockers (vigilance, first and double strike, trample), damage
--- assignment across planeswalkers and shared blockers, removal from combat (CR
--- 506.4), and the continuous effects that change control, type or text mid-combat.
--- The declaration and evasion half is Parun.CombatSpec, which describes under the
--- same name. Also Parun.Engine.AttackCost and Parun.Engine.BlockCost, whose only
--- consumer is Parun.Engine.Combat's CR 508.1d / CR 509.1c cost clause and CR
--- 508.1h / CR 509.1d total.
+-- declaration rules, the combat keywords that bite after blockers, damage
+-- assignment, removal from combat (CR 506.4), and the continuous effects that
+-- change control, type or text mid-combat. The declaration and evasion half is
+-- Parun.CombatSpec, which describes under the same name. Also
+-- Parun.Engine.AttackCost and Parun.Engine.BlockCost.
 module Parun.CombatEffectSpec where
 
 import qualified Data.Foldable as Foldable
@@ -61,36 +58,24 @@ luring lure mine theirs =
           let (aura, withAura) = S.addPermanent lure S.alice gs
            in (S.attach aura attacker withAura, ours, yours)
 
--- CR 508.1c read through CR 506.5, proved by Bonded Construct ("{1} Artifact
--- Creature -- Construct 2/1, This creature can't attack alone") -- the attacking
--- side's SET-SHAPED restriction, and the twin of menace's CR 702.111b scenarios in
--- data/scenarios/combat across the combat phase.
+-- CR 508.1c read through CR 506.5: Bonded Construct, "This creature can't
+-- attack alone".
 --
--- What makes it a different KIND of restriction from Pacifism's, and not merely a
--- narrower one: there is no answer to "may this creature attack?" at all. The
--- Construct may attack in some declarations and not in others, so it stays on CR
--- 508.1a's candidate list and the illegality is a property of the declaration.
--- The first assertion of every case below is that it is still offered, because
--- "the attack was refused" is also what a bug that drops it from the candidate
--- list produces -- and that bug would pass every negative assertion here.
+-- A SET-SHAPED restriction: the Construct may attack in some declarations and
+-- not in others, so it stays on CR 508.1a's candidate list. Each case first
+-- asserts that it is still offered, because a bug that dropped it from the list
+-- would pass every negative assertion here.
 --
--- The requirement cases are the subtle half. CR 508.1d's maximum is "the maximum
--- possible number of requirements that could be obeyed WITHOUT DISOBEYING ANY
--- RESTRICTIONS", and before this card no attacking restriction could take a
--- required creature's declaration away, so the maximum was always every
--- requirement at once. Under a Curse of the Nightly Hunt a lone Construct is
+-- CR 508.1d's maximum counts only requirements obeyable WITHOUT DISOBEYING ANY
+-- RESTRICTIONS, so under a Curse of the Nightly Hunt a lone Construct is
 -- required to attack and forbidden to attack alone, and the maximum is zero.
 attacksAloneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 attacksAloneSpec s registry = Spec.describe s "AttacksAlone" $ do
   Spec.it s "CR 506.5 whole cards: a lone Construct sits out a real declare attackers step" $ do
-    -- The gameplay-level case, through the priority loop and CR 703.4i's
-    -- turn-based action rather than a direct call, with the interpreter that
-    -- attacks with everything it is offered.
-    --
-    -- THREE boards, because two would not be enough. The Construct with a Piker
-    -- connects for 4; the Construct alone is refused and bob takes nothing; the
-    -- PIKER alone connects for 2, which is what rules out "a lone attacker never
-    -- gets through" as the explanation of the middle board.
+    -- Through the priority loop and CR 703.4i's turn-based action, attacking
+    -- with everything offered. The Construct with a Piker connects for 4; the
+    -- Construct alone is refused; the PIKER alone connects for 2, which rules
+    -- out "a lone attacker never gets through".
     bondedConstruct <- S.printingOf s registry "Bonded Construct"
     piker <- S.printingOf s registry "Goblin Piker"
     let (pair, mine, _) = S.combatBoardOf [bondedConstruct, piker] []
@@ -171,21 +156,14 @@ boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
         Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.fromList [(x, Set.singleton b), (y, Set.singleton b)]) control) "two Pikers double block without the Arbiter"
       _ -> Spec.assertFailure s "fixture should have one attacker and bob's blockers"
   Spec.it s "CR 508.1d's own Example: the required creature attacks, and nothing else does" $ do
-    -- Verbatim: "A player controls two creatures: one that 'attacks if able' and
-    -- one with no abilities. An effect states 'No more than one creature can
-    -- attack each turn.' The only legal attack is for just the creature that
-    -- 'attacks if able' to attack. It's illegal to attack with the other
-    -- creature, attack with both, or attack with neither."
+    -- A Kormus Bell animates alice's Swamp into a 1/1, a Synthetic Wetland
+    -- Frenzy requires Swamps to attack, and a Goblin Piker is not a Swamp, so
+    -- exactly ONE requirement instance is minted. The Arbiter is bob's.
     --
-    -- Built as: alice's Goblin Assault requiring Goblin creatures to attack, her
-    -- Goblin Piker, and Grizzly Bears, which are no Goblin -- so exactly ONE
-    -- requirement instance is minted, which is what the Example needs and what a
-    -- Curse of the Nightly Hunt could not give. The Arbiter is bob's, so "an effect states" is the global sentence the Example
-    -- describes rather than something alice's own board says.
-    --
-    -- The control on the same board WITHOUT the Arbiter is what proves the
-    -- Assault is live independently of the bound: there attacking with both is
-    -- legal and declining is not.
+    -- The Bears are no Goblin, so exactly ONE requirement instance is minted,
+    -- which is what the Example needs. The control WITHOUT the Arbiter proves
+    -- the Assault is live independently of the bound: there attacking with both
+    -- is legal and declining is not.
     silentArbiter <- S.printingOf s registry "Silent Arbiter"
     (gs, pikerId, bearsId) <- exampleBoard s registry [silentArbiter]
     (control, controlPiker, controlBears) <- exampleBoard s registry []
@@ -197,14 +175,10 @@ boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
     Spec.assertBool s (Combat.legalAttackDeclaration S.alice [controlPiker, controlBears] control) "without the Arbiter both may attack"
     Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [] control)) "and the Assault still forbids declining, so it is live on its own"
   Spec.it s "CR 508.1c whole cards: an over-large attack is refused in a real declare attackers step" $ do
-    -- The gameplay-level attacking case, through the priority loop and CR 703.4i's
-    -- turn-based action, with the interpreter that attacks with everything it is
-    -- offered.
-    --
-    -- THREE boards, on attacksAloneSpec's terms, and no two share an observable:
-    -- the Arbiter beside a Piker is refused outright and bob takes nothing; a lone
-    -- Piker connects for two, which rules out "a lone attacker never gets
-    -- through"; the Arbiter attacking by ITSELF connects for one, which rules out
+    -- Through the priority loop and CR 703.4i's turn-based action, attacking
+    -- with everything offered. The Arbiter beside a Piker is refused outright;
+    -- a lone Piker connects for two, which rules out "a lone attacker never
+    -- gets through"; the Arbiter by ITSELF connects for one, which rules out
     -- "the Arbiter is never a legal attacker".
     silentArbiter <- S.printingOf s registry "Silent Arbiter"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -219,16 +193,12 @@ boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
     Spec.assertEqWith s "a lone Piker connects for two" (S.lifeOf S.bob connects) (Just 18)
     Spec.assertEqWith s "and the Arbiter by itself connects for one" (S.lifeOf S.bob alone) (Just 19)
   Spec.it s "CR 509.1b whole cards: an over-large block is refused in a real declare blockers step" $ do
-    -- The gameplay-level blocking case, run through Combat.declareBlockers as
-    -- the CR 702.111b scenarios in data/scenarios/combat run their own. S.aggressiveAnswer blocks with everything, which
-    -- on the first board is two creatures and therefore illegal, so
-    -- declareBlockers falls back to the forced declaration -- the empty one, not
-    -- a block repaired down to one creature.
+    -- S.aggressiveAnswer blocks with everything, which on the first board is
+    -- illegal, so Combat.declareBlockers falls back to the forced declaration,
+    -- the empty one, not a block repaired down to one creature.
     --
-    -- THREE boards again: two candidate blockers under the Arbiter (nobody
-    -- blocks), ONE candidate blocker under the same Arbiter (it blocks, so the
-    -- Arbiter does not forbid blocking as such), and two candidates with no
-    -- Arbiter (both block, so two blockers are not refused as such).
+    -- Two candidate blockers under the Arbiter (nobody blocks), ONE under the
+    -- same Arbiter (it blocks), and two with no Arbiter (both block).
     silentArbiter <- S.printingOf s registry "Silent Arbiter"
     piker <- S.printingOf s registry "Goblin Piker"
     let (crowded, mine, theirs) = attacking [piker] [silentArbiter, piker]
@@ -267,12 +237,9 @@ boundedDeclarationSpec s registry = Spec.describe s "BoundedDeclaration" $ do
       _ -> Spec.assertFailure s "fixture should have one attacker and bob's blockers"
 
 -- CR 508.1d's Example board: alice controls Goblin Assault, which requires
--- Goblin creatures to attack, a Goblin Piker, the Example's creature that
--- "attacks if able", and Grizzly Bears, its creature with no abilities.
--- `theirs` is bob's side, which is where the Example's "an effect states" goes.
---
--- Named rather than inlined because both the Example and its no-Arbiter control
--- need it, and the two must differ in nothing else.
+-- Goblin creatures to attack, a Goblin Piker, and Grizzly Bears, its creature
+-- with no abilities. `theirs` is bob's side, where the Example's "an effect
+-- states" goes; its control must differ in nothing else.
 exampleBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -481,14 +448,10 @@ isPlaneswalkerTarget target = case target of
   AttackTarget.OfPlayer _ -> False
   AttackTarget.OfBattle _ -> False
 
--- Announce every attack at the first planeswalker offered, and answer everything
--- else aggressively. The counterpart of S.aggressiveAnswer, which takes the head
--- of the same list and so always attacks the defending player: the pair is what
--- makes CR 508.1b's announcement a REAL choice here rather than a prompt whose
--- answer the engine could have supplied itself.
---
--- Falls back to the head when no planeswalker is offered, which keeps it total
--- and makes it the same interpreter as S.aggressiveAnswer on a board without one.
+-- Announce every attack at the first planeswalker offered, and answer
+-- everything else aggressively: with S.aggressiveAnswer, which always attacks
+-- the defending player, this makes CR 508.1b's announcement a REAL choice here.
+-- Falls back to the head when no planeswalker is offered.
 attackThePlaneswalker :: Prompt.Prompt r -> r
 attackThePlaneswalker p = case p of
   Prompt.ChooseAttackTarget _ _ _ options -> case filter isPlaneswalkerTarget (NonEmpty.toList options) of
@@ -503,17 +466,13 @@ addForests forest n gs =
   let add (ids, g) _ = let (oid, g1) = S.addPermanent forest S.alice g in (ids <> [oid], g1)
    in Foldable.foldl' add ([], gs) [1 .. n]
 
--- A declare-attackers board with a real taxing permanent -- Ghostly Prison, or
--- Sphere of Safety -- under `who`'s control and `lands` untapped Forests under
--- alice's. `cursing`'s twin on the cost side of CR 508.1d: alice is active with
--- one creature per printing in `mine`, and the taxing permanent's controller is
--- the only thing that decides whether her attacks are taxed at all.
+-- A declare-attackers board with a real taxing permanent (Ghostly Prison, or
+-- Sphere of Safety) under `who`'s control and `lands` untapped Forests under
+-- alice's, who is active with one creature per printing in `mine`.
 --
--- The Forests are real Forests, so CR 305.6's intrinsic ability is what pays. A
--- fixture that seeded a mana pool instead would prove nothing about CR 508.1i's
--- window -- the whole of what that rule gives the player is the chance to make
--- the mana -- and would not survive the step boundary in the gameplay-level case
--- (CR 500.5). Their ids come back so a test can read the payment off the board.
+-- Real Forests rather than a seeded mana pool, which would prove nothing about
+-- CR 508.1i's window and would not survive the step boundary (CR 500.5). Their
+-- ids come back so a test can read the payment off the board.
 imprisoning :: Printing.Printing -> Printing.Printing -> PlayerId.PlayerId -> [Printing.Printing] -> Int -> (GameState.GameState, [ObjectId.ObjectId], [ObjectId.ObjectId])
 imprisoning prison forest who mine lands =
   let (gs, ours, _) = S.combatBoardOf mine []

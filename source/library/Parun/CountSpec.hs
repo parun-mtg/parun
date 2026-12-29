@@ -2,14 +2,11 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Count, Parun.Types.Count, Parun.Types.Scope, Parun.Types.PlayerRef,
--- Parun.Types.EventShape and Parun.Types.Aggregation. Unit-level: the fold is driven
--- against a stubbed ViewOf so the evaluator is tested apart from the projection
--- that supplies it (Parun.PowerToughnessSpec covers the wiring). Two exceptions,
--- each of which says so where it sits: the Aggregation.Greatest case that folds
--- a PROJECTED power, since a stub has no power to read; and the groups at the
--- foot of the module, which are gameplay level because what they prove is that
--- a count folds what the engine actually recorded.
+-- Unit-level: the fold is driven against a stubbed ViewOf, so the evaluator is
+-- tested apart from the projection that supplies it (Parun.PowerToughnessSpec
+-- covers the wiring). The exceptions say so where they sit: the
+-- Aggregation.Greatest case that folds a PROJECTED power, and the
+-- gameplay-level groups at the foot of the module.
 module Parun.CountSpec where
 
 import qualified Data.Foldable as Foldable
@@ -439,23 +436,13 @@ spec s registry = Spec.describe s "Parun.Engine.Count" $ do
   keeningStoneSpec s registry
   leftBattlefieldSpec s registry
 
--- CR 122.1 / CR 608.2i: the counters an object HAD, read off a look-back count's
--- snapshot. CR 122.2 destroyed them as it left the battlefield and CR 613.4c had
--- already consumed them into the projected power the snapshot records, so the
--- only surviving record is CR 608.2h's, which Count.snapshotView's Moved arm
--- reads. GAMEPLAY LEVEL, since a stub has no CR 608.2h record to read.
+-- CR 122.1 / CR 608.2i: the counters an object HAD, read off a look-back
+-- count's snapshot (Count.snapshotView's Moved arm), CR 122.2 having destroyed
+-- them as it left the battlefield. GAMEPLAY LEVEL, since a stub has no CR
+-- 608.2h record to read.
 --
--- Synthetic. Scryfall on 2026-08-27 finds no printing that counts the counters
--- on things that died: o:"died this turn" o:"counters on" returns eight cards,
--- every one of which PUTS counters, and o:"greatest number of counters" returns
--- none. Felisa, Fang of Silverquill and Angelic Sleuth read "the number of
--- counters it had on it" off the TRIGGER's own object, which reaches
--- Projection.viewWithLastKnownAnywhere through Binding.departedPermanent
--- instead -- a different question from this fold over the whole turn's deaths.
---
--- Synthetic Charnel Tally, {2}{B} Creature -- Zombie 2/2: "When this creature
--- dies, you gain X life, where X is the greatest number of counters among
--- creatures that died this turn."
+-- Synthetic: Scryfall on 2026-08-27 finds no printing that counts the counters
+-- on things that died.
 --
 -- THREE seats, and the biggest tally is on BOB's creature, so "creatures" and
 -- "creatures you control" are different sentences. Every reading of the fold is
@@ -535,29 +522,20 @@ findsWhatItCan p = case p of
   Prompt.Search _ _ matches cap -> List.genericTake cap matches
   _ -> S.identityAnswer p
 
--- CR 110.2 with a MARGIN: Oreskos Explorer's atom (data/scenarios/count/cr-110-2-*)
--- asked for "at least two more" rather than "more". GAMEPLAY LEVEL because the
--- atom is answered by a rewrite inside Parun.Engine.Count.bakePerspective rather
--- than by Parun.Engine.Filter.matches, so a unit-level match would read the
+-- CR 110.2 with a MARGIN: Oreskos Explorer's atom
+-- (data/scenarios/count/cr-110-2-*) asked for "at least two more" rather than
+-- "more". GAMEPLAY LEVEL because the atom is answered by a rewrite inside
+-- Parun.Engine.Count.bakePerspective, so a unit-level match would read the
 -- vacuous False and prove nothing.
 --
--- Surveyor's Scope, {2} Artifact: "{T}, Exile this artifact: Search your library
--- for up to X basic land cards, where X is the number of players who control at
--- least two more lands than you. Put those cards onto the battlefield, then
--- shuffle."
+-- Surveyor's Scope's X is the number of players who control at least two more
+-- lands than you. At alice 2, bob 4, carol 3 it is 1 where a strict "more"
+-- reads 2; with carol at 4 both read 2
+-- (data/scenarios/count/cr-110-2-two-seats-*).
 --
--- THREE SEATS: alice 2 lands, bob 4, carol 3 or 4, the pair of boards differing
--- in carol's fourth land alone:
---
---                              margin 2 (>=+2)   margin ignored (>)   nobody
---   alice 2, bob 4, carol 3          1                  2               0
---   alice 2, bob 4, carol 4          2                  2               0
---
--- Carol one ahead is the row that tells the margin from Oreskos's strict "more".
--- The second row is data/scenarios/count/cr-110-2-two-seats-*.
--- X is OBSERVED as the Forests alice controls afterwards: her library holds three
--- Forests and an Evolving Wilds, so the cap is never the library's, and the
--- nonbasic Wilds staying behind proves the basic filter still ran.
+-- X is OBSERVED as the Forests alice controls afterwards: her library holds
+-- three Forests and an Evolving Wilds, so the cap is never the library's, and
+-- the nonbasic Wilds staying behind proves the basic filter still ran.
 surveyorsScopeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 surveyorsScopeSpec s registry =
   let forestName = CardName.MkCardName (Text.pack "Forest")
@@ -598,32 +576,17 @@ surveyorsScopeSpec s registry =
               Spec.assertEqWith s "everything resolved" (TurnRegisters.stack (GameState.turn after)) []
 
 -- CR 113.7 / CR 608.2c: a count whose SCOPE names the player an ABILITY's slot
--- bound. Parun.Engine.Resolve.Slots.effectContext frames the resolution on the
--- ability's SOURCE, while its target is stamped on the ability object on the
--- stack, so Count.playersFor reading the source's own bindings found nothing
--- and the count came back unanswered -- a mill of nothing. A SPELL cannot show
--- it: its source and its stack object are one object. GAMEPLAY LEVEL, because
--- what is on trial is which object the resolution's slots are read off, which a
--- hand-built context would decide for the engine.
+-- bound, which is stamped on the ability object on the stack and not on its
+-- SOURCE. A SPELL cannot show it, its source and its stack object being one.
+-- GAMEPLAY LEVEL, because what is on trial is which object the resolution's
+-- slots are read off.
 --
--- Keening Stone, {6} Artifact: "{5}, {T}: Target player mills X cards, where X is
--- the number of cards in that player's graveyard." Nothing else on the card, so
--- the target's graveyard is the only thing a case can be reading.
---
--- THREE SEATS with THREE DIFFERENT graveyards, because "that player", "you" and
--- "each player" are three sentences a two-seat board or an equal graveyard
--- collapses onto one. alice activates and holds 2 cards in her graveyard, bob --
--- the target -- 3 and carol 1, so the mill reads:
---
---   bob, the target       X = 3   graveyard 3 -> 6, library 10 -> 7
---   alice, the activator  X = 2
---   carol                 X = 1
---   every player at once  X = 6
---   unanswered            X = 0   graveyard 3,      library 10
---
--- Both milled libraries are stocked past the deepest of those readings, so the
--- library assertion measures the mill rather than CR 701.17b's floor at "as many
--- as possible".
+-- Keening Stone: "Target player mills X cards, where X is the number of cards
+-- in that player's graveyard." THREE SEATS with THREE DIFFERENT graveyards tell
+-- the readings apart: bob, the target, 3; alice, the activator, 2; carol 1;
+-- every player 6; unanswered 0. Both milled libraries are stocked past the
+-- deepest of those, so the library assertion measures the mill rather than CR
+-- 701.17b's floor.
 keeningStoneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 keeningStoneSpec s registry =
   let inZone zone pid gs = Foldable.length (Game.zoneMembers zone pid gs)
@@ -670,22 +633,15 @@ aimedAtPlayer pid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> S.preferring (== Recipient.ToPlayer pid) sets
   _ -> S.identityAnswer p
 
--- CR 603.6c's origin with no destination: "left the battlefield this turn", read
--- over EventShape.MovedFrom. Every victim here goes to its owner's HAND, so a
--- shape that still named a graveyard destination would see none of them.
+-- CR 603.6c's origin with no destination: "left the battlefield this turn",
+-- read over EventShape.MovedFrom. Every victim here goes to its owner's HAND,
+-- so a shape that still named a graveyard destination would see none of them.
 --
--- Insatiable Skittermaw {2}{B} Creature -- Insect Horror 2/2 (Oracle text checked
--- on Scryfall, 2026-09-25): "Void -- At the beginning of your end step, if a
--- nonland permanent left the battlefield this turn or a spell was warped this
--- turn, put a +1/+1 counter on this creature." Parun.CastSpec's Warp group drives
--- the second disjunct. Its boards differ in which permanent leaves: bob's Hill
+-- Insatiable Skittermaw's boards differ in which permanent leaves: bob's Hill
 -- Giant or his Mountain, bounced, or carol's Hill Giant as carol concedes (CR
--- 800.4a, which is CR 603.6c's other road off the battlefield).
---
--- Minthara, Merciless Soul (Oracle text checked on Scryfall, 2026-09-25): "At the
--- beginning of your end step, if a permanent you controlled left the battlefield
--- this turn, you get an experience counter." Its pair differs in who CONTROLS
--- bob's Hill Giant as it is bounced, so an owner read answers neither case.
+-- 800.4a). Parun.CastSpec's Warp group drives its second disjunct. Minthara,
+-- Merciless Soul's pair differs in who CONTROLS bob's Hill Giant as it is
+-- bounced, so an owner read answers neither case.
 leftBattlefieldSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 leftBattlefieldSpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep

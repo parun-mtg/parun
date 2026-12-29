@@ -74,16 +74,13 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Timestamp as Timestamp
 
--- | `name` and `cardTypes` are the only required keys; every other field is
--- omitted when it is at its default. One populated fixture, with every
--- collection given at least one element and 'loyalty'/'characteristicPT' left
--- at Nothing, exercises the whole shape at once including those omissions;
--- `minimalCharacteristics` below is its counterpart with everything but the two
--- required keys defaulted.
+-- | `name` and `cardTypes` are the only required keys. This fixture gives every
+-- collection at least one element and leaves 'loyalty'/'characteristicPT' at
+-- Nothing; `minimalCharacteristics` below is its counterpart with everything
+-- but the two required keys defaulted.
 --
--- No registry here: like Parun.Codec.CardSpec, this layer sits above
--- Parun.Registry and cannot reach a real snapshot. Round trips over an
--- engine-built snapshot stay in Parun.CodecIntegrationSpec.
+-- This layer sits above Parun.Registry, so round trips over an engine-built
+-- snapshot are in Parun.CodecIntegrationSpec.
 
 -- | A synthetic snapshot, not any real card's projection: its supertype and
 -- subtype are chosen to exercise every collection field.

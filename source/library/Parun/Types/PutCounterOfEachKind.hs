@@ -9,14 +9,8 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's PutCounterOfEachKind arm (CR 122.1,
 -- 122.6): Exotic Pets' "for each kind of counter among creatures you control,
--- put a counter of that kind on either of those tokens", and Aragorn, Company
--- Leader's "one of each of those kinds of counters".
---
--- Not Parun.Types.PutCounters, whose one kind the card settles: here the kinds
--- are read off a group, its keywords or a trigger event
--- (Parun.Types.CounterKindsFrom). Not Parun.Types.PutCountersFrom either, which
--- copies one object's tally (CR 122.8), or a trigger event's, where this puts
--- ONE counter of each kind.
+-- put a counter of that kind on either of those tokens". One counter of each
+-- kind, where Parun.Types.PutCountersFrom copies a tally (CR 122.8).
 data PutCounterOfEachKind = MkPutCounterOfEachKind
   { -- | Where the kinds are read, each kind once however many members bear
     -- it.

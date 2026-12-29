@@ -8,12 +8,9 @@ import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.CostComponent's RemoveCountersFromThis and
 -- PutCountersOnThis arms: this many counters of one kind, taken off or put on
--- the permanent the cost is on (CR 118.1), or the one a slot names. Barkhide
--- Troll's +1\/+1 counter, Hickory Woodlot's depletion counter, Yisan, the
--- Wanderer Bard's verse counter and Warden of the Grove's endure X are
--- printings.
+-- the permanent the cost is on (CR 118.1), or the one a slot names.
 --
--- PARAMETRIC in the keyword for the CounterKind it carries, exactly as
+-- PARAMETRIC in the keyword for the CounterKind it carries, as
 -- Parun.Types.CostComponent is.
 data CountersOnThis keyword = MkCountersOnThis
   { kind :: CounterKind.CounterKind keyword,

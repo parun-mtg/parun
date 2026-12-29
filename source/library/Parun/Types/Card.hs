@@ -17,15 +17,10 @@ data Card = MkCard
     -- exactly one face.
     layout :: Layout.Layout,
     -- | CR 709.2 / 716.2c: one CARD, however many faces it prints. NonEmpty
-    -- rather than the Seq that Parun.Types.Modal uses for its own non-empty
-    -- invariant, because Parun.Engine.Card.combined must be TOTAL -- a Maybe
-    -- there would infect every characteristic read in the engine, where
-    -- Modal's by-index lookup is honestly partial.
+    -- because Parun.Engine.Card.combined must be TOTAL.
     --
-    -- Printed order. Several layouts have positional rules -- CR 709.5's left
-    -- and right halves, CR 710.1a's top half and CR 710.1b's bottom, CR 712.6a's
-    -- front face -- so the ORDER lives here even though a face is REFERRED to by
-    -- name.
+    -- Printed order, which positional rules read (CR 709.5, CR 710.1a, CR
+    -- 712.6a), though a face is REFERRED to by name.
     faces :: NonEmpty.NonEmpty (Face.Face Card),
     -- | A synthetic test card, which no printing carries (docs/design.md
     -- section 6) and so is outside the Oracle card reference

@@ -11,17 +11,9 @@ import qualified Numeric.Natural as Natural
 -- which Evolving Wilds needs, and most zones a Zone can name have no searching
 -- card behind them. This type names the WHOLE instruction, one arm per sentence.
 data SearchDestination
-  = -- | Nature's Lore's "put that card onto the battlefield", with no rider on
-    -- how it enters beyond the counters Parun.Types.Search.counters names.
-    --
-    -- The arm is named for the sentence rather than for the state it lands in:
-    -- the card says only where the found card goes, and CR 110.5b is what makes
-    -- it enter untapped, unflipped, face up and phased in. BattlefieldTapped
-    -- below is the same move with the card's own "unless a spell or ability says
-    -- otherwise" attached, which is why the two are separate arms rather than
-    -- this one carrying a Parun.Types.TapState -- a state field would invite a
-    -- card to name the three other statuses CR 110.5 lists, none of which a
-    -- search's destination says.
+  = -- | Nature's Lore's "put that card onto the battlefield", untapped,
+    -- unflipped, face up and phased in by CR 110.5b, with no rider beyond the
+    -- counters Parun.Types.Search.counters names.
     Battlefield
   | -- | Evolving Wilds' "put it onto the battlefield tapped".
     BattlefieldTapped
@@ -49,17 +41,11 @@ data SearchDestination
     -- library (CR 303.4i, Parun.Engine.Resolve.Common.putFound).
     -- Parun.AuraSpec's pair of Auratouched Mage cases proves both branches.
     BattlefieldAttachedOrHand
-  | -- | Sovereigns of Lost Alara's "put it onto the battlefield attached to that
-    -- creature", the arm above's first sentence with no "otherwise" printed
-    -- beside it; Curse of Misfortunes' "attached to that player" too.
-    --
-    -- A separate arm and not BattlefieldAttachedOrHand with a flag: this card
-    -- prints one sentence where that one prints two, and CR 609.3 is what decides
-    -- what happens when the host has gone -- the effect does only as much as
-    -- possible, which for a card that never names a second destination is
-    -- nothing, leaving the Aura in the library (CR 303.4i). Putting it into a hand
-    -- instead would be this engine printing a sentence the card does not. An
-    -- Equipment (Danitha, Benalia's Hope) enters unattached instead (CR 301.5e).
+  | -- | Sovereigns of Lost Alara's "put it onto the battlefield attached to
+    -- that creature", the arm above with no "otherwise" printed; Curse of
+    -- Misfortunes' "attached to that player" too. When the host has gone an
+    -- Aura stays in the library (CR 609.3, 303.4i), while an Equipment
+    -- (Danitha, Benalia's Hope) enters unattached (CR 301.5e).
     BattlefieldAttached
   | -- | Grim Reminder's "reveal it", the card staying where it was found (CR 701.20b).
     Reveal

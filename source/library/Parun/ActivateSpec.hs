@@ -301,14 +301,9 @@ aimAt who p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToPlayer who))) sets
   _ -> S.identityAnswer p
 
--- CR 702.29: cycling, the first activated ability in the pool that is activated
--- from a zone other than the battlefield. Barkhide Mauler is a {4}{G} 4/4 whose
--- only text is "Cycling {2}", so every test below isolates the keyword: the
--- creature half is never cast.
---
--- Alice holds it, two Forests pay the {2}, and her library has a card to draw --
--- otherwise CR 704.5b would end the game around the assertion rather than the
--- draw being observable.
+-- CR 702.29. Barkhide Mauler's only text is "Cycling {2}", which two Forests
+-- pay. Alice's library holds a card to draw, or CR 704.5b would end the game
+-- around the assertion.
 cyclingBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
 cyclingBoard s registry = do
   mauler <- S.printingOf s registry "Barkhide Mauler"
@@ -525,15 +520,9 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
       (Just revealed, Just moved) -> Spec.assertBool s (revealed < moved) "the reveal is logged before the move into the hand"
       indices -> Spec.assertFailure s ("expected both a reveal and a move into the hand, got " <> show indices)
 
-  -- CR 602.2a: "The player announces that they are activating the ability.
-  -- If an activated ability is being activated from a hidden zone, the card
-  -- that has that ability is revealed." CR 400.2 names the hidden zones:
-  -- "Library and hand are hidden zones."
-  --
-  -- The reveal is at ANNOUNCEMENT, which for cycling is before its own cost
-  -- discards the card -- so the log shows the Mauler being revealed and only
-  -- then moving to the graveyard. Both halves are asserted: an engine that
-  -- revealed at the wrong moment would still show the right card.
+  -- CR 602.2a: the reveal is at announcement, before cycling's own cost
+  -- discards the card, so both the reveal and its place ahead of the discard
+  -- are asserted.
   Spec.it s "CR 602.2a cycling from hand reveals the Mauler as the ability is announced" $ do
     (oid, gs) <- cyclingBoard s registry
     case Activatable.abilitiesFor oid gs of
@@ -565,15 +554,9 @@ cyclingSpec s registry = Spec.describe s "Cycling" $ do
     Spec.assertEqWith s "the ability is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn activated))) 1
     Spec.assertEqWith s "and the battlefield is public, so nothing was revealed" (S.revealsOf activated) []
 
-  -- CR 602.2a's reveal belongs to an activation that HAPPENED. parun's
-  -- reject-not-repair guard (an interpreter answering with an illegal mode
-  -- set) makes the whole activation a no-op, and the reveal has to go back
-  -- with it -- otherwise the log claims Alice showed her opponent a card
-  -- over an activation the engine refused.
-  --
-  -- The ability is hand-built because no card in the pool prints a MODAL
-  -- ability activatable from a hidden zone; the Mauler is a real card in a
-  -- real hand, which is the part under test.
+  -- CR 602.2a: rejecting an illegal mode set makes the whole activation a
+  -- no-op, its reveal included. The ability is hand-built because no card in
+  -- the pool prints a modal ability activatable from a hidden zone.
   Spec.it s "CR 602.2a a rejected activation reveals nothing" $ do
     mauler <- S.printingOf s registry "Barkhide Mauler"
     forest <- S.printingOf s registry "Forest"
@@ -622,32 +605,12 @@ aimAtOffered oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) (Just oid) . Recipient.objectOf) . snd) sets
   _ -> S.identityAnswer p
 
--- CR 702.6 equip, and the cost reducer that is the only thing in the pool able
--- to tell it from an ordinary printed ability.
+-- CR 702.6: Bureau Headmaster reduces equip abilities alone. The two boards
+-- differ only in the Headmaster.
 --
--- Bureau Headmaster ({R}{W} Creature -- Human Assassin 2/2, "Equipment spells
--- you cast cost {1} less to cast." / "Equip abilities you activate cost {1} less
--- to activate", checked against Scryfall on 2026-08-25) is the producer.
--- Fluctuator above is the same shape one keyword over; what this group adds is
--- the keyword itself, since an Equipment produces a byte-identical
--- ActivatedAbility whether the equip is printed or minted, and nothing else in
--- the pool asks which. Synthetic Duplicitous Warblade's case below is that collision built
--- on purpose.
---
--- alice's board: a Bonesplitter (equip {1}), a Goblin Piker to equip, a Withered
--- Wretch ("{1}: Exile target card from a graveyard"), a Goblin Piker in bob's
--- graveyard so the Wretch's slot is fillable, and NO MANA SOURCE OF ANY KIND.
--- Bureau Headmaster rides the Bool; the two boards differ in it and in nothing
--- else.
---
--- WHY THE WRETCH. Its printed {1} is the equip's printed cost exactly, so a
--- reduction that ignored `grantedBy` and reduced every activated ability offers
--- both permanents and one that honours it offers only the Equipment. With the
--- Bonesplitter alone the two readings produce the same board.
---
--- WHY NO MANA. With even one land in play both readings can equip, and what is
--- offered stops discriminating; on nothing at all the difference is offered
--- against not offered rather than two arithmetic answers that agree.
+-- Withered Wretch's printed {1} is the Bonesplitter's equip cost exactly, so a
+-- reduction that ignored `grantedBy` would offer both permanents. There is no
+-- mana source at all: with even one land both readings could equip.
 equipBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 equipBoard s registry withHeadmaster = do
   bonesplitter <- S.printingOf s registry "Bonesplitter"
@@ -678,15 +641,9 @@ equipBoard s registry withHeadmaster = do
 
 equipSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 equipSpec s registry = Spec.describe s "Equip" $ do
-  -- CR 702.6a: "Equip is an activated ability of Equipment cards. 'Equip [cost]'
-  -- means '[Cost]: Attach this permanent to target creature you control.
-  -- Activate only as a sorcery.'" The ability is MINTED from the keyword, so
-  -- Bonesplitter's card file declares Keyword.Equip and prints no activated
-  -- ability at all.
-  --
-  -- The single-ability match is the trap assertion: a conversion that added the
-  -- keyword and left the printed ability behind gives the permanent two equips,
-  -- and every gameplay case below passes anyway.
+  -- CR 702.6a: the ability is minted from the keyword. The single-ability match
+  -- is the trap assertion: a card that also printed the ability would have two
+  -- equips, and every gameplay case below would pass anyway.
   Spec.it s "CR 702.6a the equip ability is minted from the keyword, not printed" $ do
     bonesplitter <- S.printingOf s registry "Bonesplitter"
     (splitterId, _, _, gs) <- equipBoard s registry False
@@ -701,15 +658,9 @@ equipSpec s registry = Spec.describe s "Equip" $ do
         Spec.assertEqWith s "and CR 702.6a's 'activate only as a sorcery'" (ActivatedAbility.restrictions ability) [ActivationRestriction.SorcerySpeed]
       abilities -> Spec.assertFailure s ("expected exactly one equip ability, got " <> show (Foldable.length abilities))
 
-  -- CR 702.6a's "target creature YOU CONTROL", which is the RULE's phrase and
-  -- not the card's (CR 115.1e names equip by name for exactly this), and which
-  -- is part of target legality rather than decoration. TWO runs on one board
-  -- differing only
-  -- in which creature the slot is aimed at: bob's War Mammoth is not in the
-  -- offered set, so the activation finds no target and the Equipment never
-  -- moves, while alice's own Piker on that same board takes the +2/+0. A 3/3
-  -- Mammoth against a 2/1 Piker, so an equip that landed on the wrong one is
-  -- visible in the power either way.
+  -- CR 702.6a's "target creature you control". Bob's 3/3 War Mammoth is not
+  -- offered, so aiming at it moves nothing, while alice's 2/1 Piker on the same
+  -- board takes the +2/+0.
   Spec.it s "CR 702.6a equip cannot target a creature you do not control" $ do
     (splitterId, _, pikerId, gs) <- equipBoard s registry True
     mammoth <- S.printingOf s registry "War Mammoth"
@@ -737,26 +688,15 @@ equipSpec s registry = Spec.describe s "Equip" $ do
     Spec.assertEqWith s "while the equip on the same board is offered" (Foldable.length (activationsOf splitterId (Action.legalActions S.alice gs))) 1
     Spec.assertBool s (not (Foldable.null (Projection.abilitiesOf wretchId gs))) "and the Wretch has an ability to withhold"
 
-  -- CR 702.6a's ability against a card that PRINTS the same words, which is the
-  -- one pair value equality cannot tell apart. Synthetic Duplicitous Warblade
-  -- ({2} Artifact -- Equipment, "Equipped creature gets +1/+0", equip {1}, and
-  -- "{1}: Attach this permanent to target creature you control. Activate only as
-  -- a sorcery" printed underneath) is that pair on one permanent, so the board
-  -- differs in the ORIGIN of two abilities and in nothing else.
+  -- CR 702.6a's minted ability beside a printed twin of it, which value
+  -- equality cannot tell apart. Synthetic because no printing pairs a keyword
+  -- with a twin of what it mints (Scryfall o:"Attach this permanent to target
+  -- creature you control", 2026-09-05, no hit).
   --
-  -- SYNTHETIC because no printing pairs a keyword with a twin of what that
-  -- keyword mints. Scryfall o:"Attach this permanent to target creature you
-  -- control", 2026-09-05, no hit -- an Equipment's reminder text writes "Attach
-  -- to", so a real twin would be the one card matching rule 702.6a's own words.
-  -- Nothing in rule 702.6 forbids one.
-  --
-  -- The Headmaster board again, and for its reason: with no mana at all, "was
-  -- this classified as an equip ability" is offered against not offered. Rule
-  -- 702.6a's ability is reduced to {0} and offered; the printed twin's {1} is
-  -- not payable and is not. The second assertion is what keeps the first from
-  -- being vacuous -- the two abilities really are equal but for the stamp
-  -- Parun.Engine.Keyword.mintedBy puts on the minted one, so a classification by
-  -- SHAPE reduces both and offers two.
+  -- With no mana, the equip reduced to {0} is offered and the twin's {1} is
+  -- not. The second assertion keeps the first from being vacuous: the two
+  -- abilities are equal but for the stamp Parun.Engine.Keyword.mintedBy puts on
+  -- the minted one.
   Spec.it s "CR 118.7 a printed twin of rule 702.6a's ability is not an equip ability" $ do
     (_, _, _, gs) <- equipBoard s registry True
     warblade <- S.printingOf s registry "Synthetic Duplicitous Warblade"
@@ -795,17 +735,12 @@ isActivationOf oid a = case a of
   A.Activate o _ -> o == oid
   _ -> False
 
--- CR 307.5's phase-scoped rider, printed on a card about itself: Desert (Arabian
--- Nights) prints "{T}: This land deals 1 damage to target attacking creature.
--- Activate only during the end of combat step."
+-- CR 307.5's phase-scoped rider: Desert's "Activate only during the end of
+-- combat step." See Parun.Types.ActivationRestriction for why it does not share
+-- a type with a casting restriction.
 --
--- The mirror of Parun.CastSpec's printedCastingRestrictionSpec, and deliberately
--- not the same type -- see Parun.Types.ActivationRestriction for why the two gates
--- cannot share one, CR 307.5's last two sentences being the load-bearing part.
---
--- The fixture is alice attacking with one Goblin Piker (2/1) into a bob who
--- controls one Desert and nothing else. Every test declares the attack itself,
--- so the step each one then names is the only variable.
+-- Alice attacks with one Goblin Piker into bob's lone Desert. Every test
+-- declares the attack itself, so the step each names is the only variable.
 desertBoard :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 desertBoard piker desert =
   let (gs0, ours, _) = S.combatBoardOf [piker] []
@@ -869,34 +804,25 @@ printedActivationRestrictionSpec s registry = Spec.describe s "PrintedActivation
       1
     Spec.assertEqWith s "and not one phase later" (activationsOf desertId (Action.legalActions S.bob later)) []
 
--- CR 307.5's rider narrowed by TURN as well as by step: Llanowar Augur
--- (Future Sight) prints "Sacrifice this creature: Target creature gets +3/+3 and
--- gains trample until end of turn. Activate only during your upkeep."
+-- CR 307.5's rider narrowed by turn as well as by step: Llanowar Augur's
+-- "Activate only during your upkeep."
 --
--- Desert above carries the same arm with no turn clause, so between them the two
--- groups pin both axes: CR 500.1 breaks a turn into phases and steps and says
--- nothing about whose turn it is, and CR 102.1 ("The active player is the player
--- whose turn it is") makes that a second, independent fact.
---
--- alice controls both permanents: the Piker is added FIRST so it holds the lower
--- ObjectId, which is what makes S.aggressiveAnswer's `Set.lookupMin` over the
--- target set pick it rather than the Augur (itself a legal target: CR 602.2b
--- routes an activation through CR 601.2b-i, and CR 601.2c chooses targets before
--- CR 601.2h pays the sacrifice).
+-- The Piker is added first so it holds the lower ObjectId, which makes
+-- S.aggressiveAnswer's `Set.lookupMin` pick it rather than the Augur, itself a
+-- legal target since CR 601.2c chooses targets before CR 601.2h pays the
+-- sacrifice.
 augurBoard :: Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 augurBoard piker augur =
   let (pikerId, gs1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
       (augurId, gs2) = S.addPermanent augur S.alice gs1
    in (augurId, pikerId, gs2)
 
--- The upkeep step of `active`'s turn, with alice -- the Augur's controller --
--- holding priority either way. CR 117.3a gives the active player priority first,
--- but a nonactive player reaches an upkeep of someone else's turn all the same,
--- which is exactly the case the turn axis has to refuse.
+-- The upkeep step of `active`'s turn, with alice, the Augur's controller,
+-- holding priority either way.
 --
--- The schedule loses its head because Setup.emptyGame's `remaining` still begins
--- with the upkeep step; dropping it leaves the draw step next, so a runStep-driven
--- test advances out of the upkeep instead of back into it.
+-- The schedule loses its head because Setup.emptyGame's `remaining` still
+-- begins with the upkeep step, and a runStep-driven test would advance back
+-- into it.
 augurUpkeep :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 augurUpkeep active gs =
   gs
@@ -1062,25 +988,12 @@ answerAtBoundOffsetCounting offset who p = case p of
     pure (aimAt who p)
   _ -> pure (aimAt who p)
 
--- CR 602.2b: "The remainder of the process for activating an ability is identical
--- to the process for casting a spell listed in rules 601.2b-i. Those rules apply
--- to activating an ability just as they apply to casting a spell. An activated
--- ability's analog to a spell's mana cost (as referenced in rule 601.2f) is its
--- activation cost." So CR 601.2b's "If the spell has a variable cost that will be
--- paid as it's being cast (such as an {X} in its mana cost; see rule 107.3), the
--- player announces the value of that variable" reaches an ACTIVATION cost's {X}
--- exactly as it reaches a spell's.
+-- CR 602.2b / 601.2b: an activation cost's {X} is announced as a spell's is.
+-- Cinder Elemental both pays and reads its X.
 --
--- Cinder Elemental -- "{X}{R}, {T}, Sacrifice this creature: It deals X damage to
--- any target" -- is the pool's first card with one (#544), and it exercises both
--- halves at once: the X is paid AND read, so an engine that dropped it would
--- both undercharge and underdeal.
---
--- THE FALSIFIER for the whole group is the engine answering 0 on the player's
--- behalf. An unannounced ManaSymbol.Variable demands nothing at payment
--- (Mana.waysOf's Variable arm is [(Nothing, 0, 0)]), so a missing announcement is
--- not a missing question but a free {X}: Cinder Elemental would cost {R} and deal
--- nothing, and every mana assertion below would read 1 instead of n.
+-- An unannounced ManaSymbol.Variable demands nothing at payment (Mana.waysOf),
+-- so an engine that skipped the announcement would give a free {X}: the
+-- Elemental would cost {R} and deal nothing.
 variableActivationCostSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 variableActivationCostSpec s registry =
   let -- alice with a settled Synthetic Twin Capacitor, `energy` energy counters
@@ -1284,21 +1197,15 @@ soleProjectedAbility oid gs = case Projection.abilitiesOf oid gs of
 
 -- Which incarnation of the Warrior the Hack is aimed at.
 
--- The board the CR 612.1 case below builds on: alice controls `subject`, one
--- Forest and one Island (both TAPPED), and a Seat of the Synod, and holds a
--- Magical Hack. Returns the subject's id, the Forest's, the Island's, the Hack's,
+-- The board for the CR 612.1 case below: alice controls `subject`, a Forest and
+-- an Island (both tapped) and a Seat of the Synod, and holds a Magical Hack.
+-- Returns the ids of the subject, the Forest, the Island and the Hack, then the
+-- board.
 --
--- TWO distinct land types, and that is what makes either case discriminating: with
--- only a Forest on the board, "the Forest was hacked into an Island" and "the
--- filter was ignored" pick the same permanent.
---
--- Seat of the Synod ({T}: Add {U}, an Artifact Land with no land subtype at all,
--- checked against Scryfall) pays for the Hack rather than the Island. It is
--- neither a Forest nor an Island, so it can join neither the sacrifice candidates
--- nor the target set, and it leaves the two lands in the same state whether the
--- Hack was cast or not -- the hacked and unhacked runs are then a flip of one
--- fact rather than two different boards. It is also the ONLY untapped blue source,
--- so which permanent pays is not a coin toss.
+-- Two distinct land types, since with only a Forest "the Forest was hacked into
+-- an Island" and "the filter was ignored" pick the same permanent. The Seat,
+-- neither a Forest nor an Island, is the only untapped blue source, so paying
+-- for the Hack leaves the two lands as they were.
 textChangeBoard ::
   Printing.Printing ->
   Printing.Printing ->
@@ -1343,26 +1250,16 @@ activateSole s oid gs = case soleProjectedAbility oid gs of
     Spec.assertBool s (Activatable.activatable S.alice oid ability gs) "the ability is activatable"
     pure (S.runPure S.identityAnswer gs (do Activate.activateAbility S.alice oid ability; Stack.resolveTop))
 
--- CR 612.1 reaching a mode's TARGET SLOT, end to end.
+-- CR 612.1 reaching a mode's target slot (CR 601.2c / 602.2b): once Magical
+-- Hack changes Forest to Island, Arbor Elf's "{T}: Untap target Forest" can
+-- target only the Island.
 --
--- Arbor Elf {G} Creature -- Elf Druid 1/1, "{T}: Untap target Forest." (checked
--- against Scryfall). Magical Hack changes Forest to Island, and the ability must
--- then be able to target only the Island.
+-- CR 302.6 gates the Elf, and `activateSole`'s Activatable.activatable
+-- assertion is what checks it: Activate.activateAbility trusts its caller and
+-- re-checks nothing.
 --
--- CR 601.2c, imported for an activated ability by CR 602.2b, is the step whose
--- candidate set the target slot defines, and CR 602.2a puts the projected text on
--- the ability object that does the untapping.
---
--- Arbor Elf IS a creature and its cost IS the tap symbol, so CR 302.6 gates it,
--- and `activateSole`'s Activatable.activatable assertion is what keeps that gate
--- honest here. Measured, not assumed: landing the Elf Sickness.Sick leaves BOTH
--- cases below green once that one assertion is dropped, because
--- Activate.activateAbility trusts its caller and re-checks nothing (the gate lives
--- on the enumeration path, with `activatable`). So the tap states alone would not
--- have noticed a creature that could not legally have been activated at all.
---
--- Both lands start TAPPED, so "the ability never resolved" and "it untapped the
--- other land" are distinguishable board states.
+-- Both lands start tapped, so "the ability never resolved" and "it untapped the
+-- other land" are distinguishable.
 textChangedTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 textChangedTargetSpec s registry =
   let untapped oid gs = fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Untapped
@@ -1393,27 +1290,15 @@ textChangedTargetSpec s registry =
           Spec.assertBool s (untapped forestId after) "the Forest is untapped"
           Spec.assertBool s (not (untapped islandId after)) "the Island is still tapped"
 
--- CR 113.6m's "or effect" half: "an ability whose cost OR EFFECT specifies that
--- it moves the object it's on out of a particular zone functions only in that
--- zone."
---
--- Reassembling Skeleton {1}{B} Creature -- Skeleton Warrior 1/1, "{1}{B}: Return
--- this card from your graveyard to the battlefield tapped." (checked against
--- Scryfall). Its cost is mana and nothing else, so AbilityZone.costZones -- the
--- whole of parun's CR 113.6m reading before this -- names no zone for it, and
--- the graveyard is named only by what the ability DOES. Loxodon Surveyor proves
--- the cost half in Parun.SpeedSpec; this is the other half of the same sentence,
--- and the two cards divide it cleanly.
+-- CR 113.6m's "or effect" half: Reassembling Skeleton's cost is mana alone, so
+-- the graveyard is named only by what the ability does. Loxodon Surveyor proves
+-- the cost half in Parun.SpeedSpec.
 graveyardEffectZoneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardEffectZoneSpec s registry = Spec.describe s "GraveyardEffectZone" $ do
-  -- The same rule when the move names the card BESIDE another object (CR
-  -- 608.2f's one action on both). Sandman, Shifting Scoundrel {1}{G}{G}
-  -- Legendary Creature -- Sand Elemental Villain */*, "Sandman's power and
-  -- toughness are each equal to the number of lands you control. / Sandman
-  -- can't be blocked by creatures with power 2 or less. / {3}{G}{G}: Return
-  -- this card and target land card from your graveyard to the battlefield
-  -- tapped." (checked against Scryfall 2026-10-16). The pair differs only in
-  -- where Sandman is.
+  -- The same rule when the move names the card beside another object (CR
+  -- 608.2f): Sandman, Shifting Scoundrel's "{3}{G}{G}: Return this card and
+  -- target land card from your graveyard to the battlefield tapped." The pair
+  -- differs only in where Sandman is.
   let sandmanBoard inGraveyard = do
         sandman <- S.printingOf s registry "Sandman, Shifting Scoundrel"
         forest <- S.printingOf s registry "Forest"
@@ -1443,29 +1328,16 @@ graveyardEffectZoneSpec s registry = Spec.describe s "GraveyardEffectZone" $ do
         Spec.assertEqWith s "and Sandman and the land card are on the battlefield" (Foldable.length (Game.zoneMembers Zone.Battlefield S.alice after)) 7
       abilities -> Spec.assertEqWith s "exactly one ability from the graveyard" (Foldable.length abilities) 1
 
--- CR 602.1b: an activation instruction "may state which players can activate
--- that ability", which is what CR 602.2's "unless the object specifically says
--- otherwise" defers to. The pool's two producers both print it as "Any player
--- may activate this ability": Glittering Lion ({2}{W} Creature -- Cat 2/2,
--- "{3}: Until end of turn, this creature loses 'Prevent all damage that would be
--- dealt to this creature.'") and Aether Storm ({3}{U} Enchantment, "Pay 4 life:
--- Destroy this enchantment. It can't be regenerated.").
+-- CR 602.1b / 602.2: "Any player may activate this ability", on Glittering Lion
+-- and Aether Storm.
 --
--- The CONTROL is Withered Wretch ("{1}: Exile target card from a graveyard"),
--- which alice controls on the SAME board: same zone, same controller, a generic
--- activation cost bob's lands pay exactly as they pay the Lion's, and a target
--- that lives in a graveyard, so neither seat's offer turns on who could aim it.
--- The two abilities differ in the printed clause and in nothing else.
+-- The control is Withered Wretch, which alice controls on the same board, with
+-- an activation cost bob's lands can pay and a target in a graveyard. Alice is
+-- offered its ability, so bob's not being offered it is CR 602.2's default
+-- rather than a missing target or missing mana.
 --
--- Both seats are asked about both permanents, and that is what makes the
--- negative discriminate: alice is offered the Wretch's ability on this very
--- board, so bob's not being offered it is CR 602.2's default rather than a
--- missing target or missing mana.
---
--- The Aether Storm case drives the offer rather than reading it -- the
--- activation is taken from the menu, so an ability the gate withheld is one no
--- board below can activate -- and its assertions are where CR 602.1a is read:
--- the life comes out of the ACTIVATING player, not the controller.
+-- The Aether Storm case takes the activation from the menu, and reads CR
+-- 602.1a: the life comes out of the activating player, not the controller.
 anyPlayerActivationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 anyPlayerActivationSpec s registry = Spec.describe s "Any player may activate" $ do
   let offeredTo pid oid gs =
@@ -1509,13 +1381,10 @@ anyPlayerActivationSpec s registry = Spec.describe s "Any player may activate" $
 -- `n` copies of a printing on the battlefield under alice, in her precombat
 -- main phase.
 --
--- Never a vanilla creature: the printing has to carry an activated ability, or
--- the loop reads an empty list of PROJECTED activated abilities
--- (Activatable.abilitiesForGiven) and the per-object gates never run at all.
--- Prodigal Sorcerer's "{T}: deals 1 damage to any target" is not a mana ability
--- (CR 605.1a: it requires a target), so its enumeration runs every conjunct,
--- including the two that ask about OTHER objects -- which is what makes it the
--- fixture worth differencing.
+-- Never a vanilla creature: without an activated ability the per-object gates
+-- never run. Prodigal Sorcerer's is not a mana ability (CR 605.1a), so its
+-- enumeration runs every conjunct, including the two that ask about other
+-- objects.
 hoistBoardOf :: Printing.Printing -> Int -> GameState.GameState
 hoistBoardOf printing n =
   let addOne gs _ = snd (S.addPermanent printing S.alice gs)
@@ -1549,17 +1418,10 @@ threadedGate pid oid ability gs =
   let board = Snapshot.whole gs
    in Activatable.activatableGiven (Target.poolsOf board gs) (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) pid oid ability gs
 
--- Action.legalActions' two ACTIVATION lists rebuilt out of the plain per-call
--- wrappers, which hoist nothing: Activatable.activatable projects each object for
--- itself and builds a fresh base pool and a fresh mana-source sweep per ability,
--- and Mana.manaSources takes its own board. Same candidate objects in the same
--- order as the enumeration -- Activatable.activationSources, its plain half -- so
--- the two lists are comparable element for element and a hoist that reordered
--- the menu would show up here.
---
--- Only those two, because they are the only ones #716 and #1073 touched. The
--- other kinds of action in the menu are enumerated identically either way, so
--- the spec compares this against the enumeration's activation slice.
+-- Action.legalActions' two activation lists rebuilt from the plain per-call
+-- wrappers, which hoist nothing. Same candidates in the same order as the
+-- enumeration (Activatable.activationSources), so a hoist that reordered the
+-- menu shows up here.
 referenceActivations :: PlayerId.PlayerId -> GameState.GameState -> [A.Action]
 referenceActivations pid gs =
   let forObject oid = fmap (A.Activate oid) (filter (\ab -> Activatable.activatable pid oid ab gs) (Activatable.abilitiesFor oid gs))
@@ -1596,16 +1458,10 @@ activationsIn =
         A.PayLifeForMana _ _ -> False
    in filter isActivation
 
--- Action.legalActions threads ONE control-grant walk and ONE whole-board
--- projection through both halves of its loop, and #1073 hoisted two more
--- whole-board structures out of the per-ability loop -- the base target pools
--- and the mana-source sweep. A hoist that drops or reorders a legal action is a
--- RULES bug rather than a slow one, so these two pin the ANSWER: each reruns
--- the same question through the unhoisted path and demands the same reply.
---
--- These arrived with the allocation guard #578 built and outlived it: that
--- guard measured what the enumeration COST and was removed as compiler-specific,
--- while these measure what it ANSWERS and are ordinary rules assertions.
+-- Action.legalActions hoists its control-grant walk, whole-board projection,
+-- base target pools and mana-source sweep out of its loops. A hoist that drops
+-- or reorders a legal action is a rules bug, so each case reruns the question
+-- through the unhoisted path and demands the same reply.
 hoistDifferentialSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 hoistDifferentialSpec s registry = do
   -- Activatable.activatable passes Snapshot.onDemand, so the plain
@@ -1623,14 +1479,10 @@ hoistDifferentialSpec s registry = do
     Spec.assertEqWith s "the plain gate offers something to differ about" (fmap (Foldable.length . viaPlain) oids) (replicate 8 1)
     Spec.assertEqWith s "and the threaded gate agrees with it object for object" (fmap viaThreaded oids) (fmap viaPlain oids)
 
-  -- THE WHOLE MENU, not one gate.
-  --
-  -- A MIXED board, and that is what makes it discriminate. These four differ in
-  -- every conjunct the hoists reach -- a targeting activation (Prodigal
-  -- Sorcerer), a mana ability with no target (Llanowar Elves), a land whose mana
-  -- ability costs no {T} of a creature (Mountain), and a creature with no
-  -- activated ability at all (Hill Giant) -- so the reference and the
-  -- enumeration each answer a different action count per permanent.
+  -- The whole menu, on a board mixed so that each permanent reaches different
+  -- conjuncts: a targeting activation (Prodigal Sorcerer), a targetless mana
+  -- ability (Llanowar Elves), a land's (Mountain), and no activated ability
+  -- (Hill Giant).
   Spec.it s "the enumeration answers what the unhoisted wrappers answer" $ do
     printings <- traverse (S.printingOf s registry) ["Prodigal Sorcerer", "Llanowar Elves", "Mountain", "Hill Giant"]
     let board = hoistMixedBoard printings 6
@@ -1719,14 +1571,12 @@ craftExilingBoth first second p = case p of
   Prompt.ChooseMaterials _ _ _ candidates _ _ -> Set.fromList (filter (\c -> c == first || c == second) candidates)
   _ -> S.identityAnswer p
 
--- CR 613.1f's named removal aimed at a TRIGGERED ability. Synthetic Silenced
--- Sentinel {2}{W} 2/3: "Whenever this creature attacks, you gain 1 life. {W}:
--- This creature loses 'Whenever this creature attacks, you gain 1 life.'" No
--- printed card removes one of its own triggered abilities by name.
+-- CR 613.1f's named removal aimed at a triggered ability. No printed card
+-- removes one of its own triggered abilities by name.
 --
--- The same attack on two boards, one with the {W} resolved first. The trigger
--- is the gameplay difference; the surviving activated ability is what tells the
--- named removal from Humility's LoseAllAbilities.
+-- The same attack on two boards, one with the {W} resolved first. The surviving
+-- activated ability is what tells the named removal from Humility's
+-- LoseAllAbilities.
 silencedSentinelSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 silencedSentinelSpec s registry = Spec.describe s "Synthetic Silenced Sentinel (CR 613.1f)" $ do
   let sentinel = S.aliasRef "sentinel"
@@ -1891,21 +1741,17 @@ rememberedModesGateSpec s registry = Spec.describe s "Three Bowls of Porridge (C
             }
     Spec.assertEqWith s "offered with a mode left, and not with none" (fmap (Activatable.activatable S.alice srcId ability . remembering) [0, 2, 3]) [True, True, False]
 
--- CR 602.5c / 113.2c: Gliding Licid's "{U}, {T}: This creature loses this
--- ability and becomes an Aura enchantment with enchant creature. Attach it to
--- target creature. You may pay {U} to end this effect." (Oracle text checked
--- against Scryfall, 2026-10-02) is NAMED, for its own "loses this ability", so
--- two Licid materials give the Locus two identically worded abilities. Each is
--- its own to the Locus's once-each-turn rider, so with the first Licid ability
--- on the stack and the Locus untapped -- the board edit stands for an untap
--- effect such as Twiddle -- the second is still offered, and a third is not.
--- The negative is the same board with a Brothers of Fire for the second Licid,
--- so the Locus holds one copy and the offer goes after one spend. Once the
--- first resolves, attaching gives the Locus a new timestamp (CR 613.7e), so
--- its grant applies after the removal and both abilities stand: the grant and
--- the removal are independent (CR 613.9's first example). No material has a
--- mana ability, which the Locus would otherwise tap to pay the Licid's {U} and
--- so leave its {T} unpaid.
+-- CR 602.5c / 113.2c: Gliding Licid's ability is named, for its own "loses this
+-- ability", so two Licid materials give the Locus two identically worded
+-- abilities, each its own to the once-each-turn rider. With the first on the
+-- stack and the Locus untapped (the board edit stands for an effect such as
+-- Twiddle), the second is still offered and a third is not. The negative swaps
+-- the second Licid for a Brothers of Fire.
+--
+-- Once the first resolves, attaching gives the Locus a new timestamp (CR
+-- 613.7e), so its grant applies after the removal and both abilities stand (CR
+-- 613.9). No material has a mana ability, which the Locus would otherwise tap
+-- to pay the {U} and so leave the {T} unpaid.
 locusLicidSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 locusLicidSpec s registry =
   Spec.it s "CR 602.5c two Gliding Licids give the Locus two once-each-turn animate abilities" $ do
@@ -1957,17 +1803,15 @@ locusLicidSpec s registry =
     Spec.assertEqWith s "CR 613.7e / 613.9 the attached Locus's later grant gives back the ability the Licid's resolution removed" (Foldable.length (licidsOn resolved)) 2
     Spec.assertEqWith s "the resolution attached the Locus" (Foldable.length (filter (\o -> ((Object.attachedTo =<< Game.lookupObject o resolved) >>= Recipient.objectOf) == Just giantId) (locusIn resolved))) 1
 
--- CR 113.6 / 604.2: Villainous Ogre's "As long as you control a Demon, this
--- creature has '{B}: Regenerate this creature.'" is a static ability, so it
--- grants nothing off the battlefield (AbilityZone.grantFunctionsIn). Alice
--- controls a Renegade Demon on every board, so only the Ogre's ZONE differs.
+-- CR 113.6 / 604.2: Villainous Ogre's "As long as you control a Demon" grant is
+-- a static ability, so it grants nothing off the battlefield
+-- (AbilityZone.grantFunctionsIn). Alice controls a Renegade Demon on every
+-- board, so only the Ogre's zone differs.
 --
--- The craft pair: three real materials in alice's graveyard, and as the fourth
--- either the Ogre card (no activated ability there, so craft is unpayable, CR
--- 118.3) or another Brothers of Fire. The Locus board: the Ogre on the
--- battlefield, where it has the ability, is the fourth material; once exiled it
--- has none, so the Locus gains the other three materials' abilities and not
--- regenerate (CR 702.167c).
+-- In the craft pair the Ogre card is the fourth material, with no activated
+-- ability in the graveyard, so craft is unpayable (CR 118.3). On the Locus
+-- board the Ogre on the battlefield is a legal material, but once exiled it has
+-- no ability to give (CR 702.167c).
 craftGrantZoneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 craftGrantZoneSpec s registry = Spec.describe s "CR 113.6 an as-long-as grant off the battlefield" $ do
   let setup = do

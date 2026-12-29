@@ -4,36 +4,18 @@
 -- action -- a sacrifice (CR 701.21a), being turned face up (CR 708), phasing
 -- in (CR 702.26c), transforming (CR 701.27a), gaining a designation (CR
 -- 701.60a), being regenerated (CR 701.19c) or another player gaining control
--- of it (CR 613.1b).
--- One of the modules on the axis CR 613.11 reaches past the layer system
--- (alongside Parun.Engine.PlayerEffect, Parun.Engine.BlockRequirement,
--- Parun.Engine.AttackRequirement, Parun.Engine.CombatRestriction and
--- Parun.Engine.AttackCost). None is a layer, and no layer of
--- Parun.Engine.Projection rewrites them.
+-- of it (CR 613.1b). None is a layer.
 --
--- WHERE THE ANSWER IS ASKED is two kinds of place per action, and both are
--- needed. For a sacrifice, CR 101.2 makes the "can't" beat the "can", so a
--- prohibited permanent must
--- neither be OFFERED as a sacrifice (Parun.Engine.Replacement.sacrificeCandidates,
--- which is what CR 118.3's payability count and every sacrifice prompt read)
--- nor be sacrificed by an instruction that named it without asking
--- (Parun.Engine.Event.Core.sacrificeIn, the CR 701.21 funnel). Gating only the first
--- would leave every targeted sacrifice in the pool going through. For turning
--- face up, likewise: CR 116.2b's special action must not be offered
--- (Parun.Engine.FaceDown.canTurnFaceUp) and an effect must not turn the
--- permanent over (Parun.Engine.Event.Core.turnFaceUpByEffect). Gaining a designation
--- has one test, Parun.Engine.Resolve.Common.mayGainDesignation, which the
--- Effect.Designate arm, its "may" and the choice of what to mark all read.
--- Transforming is never
--- offered either; Parun.Engine.Event.Status.restrictsTransform gates every
--- instruction, and Parun.Engine.Daytime.dueToTurn the CR 702.145c/f sweep.
--- Regeneration is a replacement, not an offer, so its one place is the
--- destruction funnel's Parun.Engine.Event.Damage.strengthen, beside the
--- stored Prohibition.Regenerate. A control change is never offered as such:
--- its places are the three that install one, Resolve.Common.controllable
--- (installControl's narrowing and its "may"), Resolve.Common.exchangeSides
--- and the GainControl cost's pool
--- (Parun.Engine.Cost.controllablePoolGiven), through `uncontrollable`, and
+-- An action a player is offered needs the answer asked in two places: where it
+-- is OFFERED (Parun.Engine.Replacement.sacrificeCandidates,
+-- Parun.Engine.FaceDown.canTurnFaceUp) and where an instruction performs it
+-- without asking (Parun.Engine.Event.Core.sacrificeIn,
+-- Parun.Engine.Event.Core.turnFaceUpByEffect). Gating only the first would
+-- leave every targeted sacrifice going through.
+--
+-- A control change is asked about where one is installed
+-- (Resolve.Common.controllable, Resolve.Common.exchangeSides,
+-- Parun.Engine.Cost.controllablePoolGiven), through `uncontrollable`, and at
 -- layer 2's outcome (Projection.View.controllerOfGiven), through
 -- `barredGainers` as Parun.Engine.Event.Record.sampleControl stores it.
 module Parun.Engine.ObjectRestriction where
@@ -57,14 +39,9 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 101.2: which of `candidates` an effect in force right now says can't
--- undergo `action` -- Garland, Royal Kidnapper's "can't be sacrificed", Unable
--- to Scream's "can't be turned face up", Airtight Alibi's "can't become
--- suspected", Bound by Moonsilver's "can't ... transform".
---
--- A set of ids and not a per-candidate predicate, for the reason
--- Parun.Engine.CombatRestriction.restricted gives: a caller narrowing a whole
--- battlefield asks this once and tests against the answer, where a predicate
--- would re-walk the battlefield per candidate.
+-- undergo `action` (Garland, Royal Kidnapper's "can't be sacrificed"). A set
+-- of ids, for performance: a per-candidate predicate would re-walk the
+-- battlefield for each.
 restricted :: RestrictedAction.RestrictedAction -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 restricted action candidates gs = Set.fromList (fmap fst (restrictedWhere (\_ printed -> if printed == action then Just () else Nothing) candidates gs))
 

@@ -72,13 +72,13 @@ import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 
--- CR 514.2: during the cleanup step, all damage marked on permanents is removed.
+-- CR 514.2: during the cleanup step, all damage marked on permanents is
+-- removed.
 --
--- Every object, not just battlefield ones: the field exists on all of them, and
--- CR 514.2 covers phased-out permanents too. Being selective is how a stale mark
--- survives. The one exception is a RuleWaiver.CleanupDamage permission in force
--- (Ancient Adamantoise), asked of the battlefield, so a phased-out permanent
--- neither keeps its damage nor gives one (CR 702.26b). Scenario
+-- Every object, not just battlefield ones: CR 514.2 covers phased-out
+-- permanents too. The one exception is a RuleWaiver.CleanupDamage permission in
+-- force (Ancient Adamantoise), asked of the battlefield, so a phased-out
+-- permanent neither keeps its damage nor gives one (CR 702.26b). Scenario
 -- ancient-adamantoise-keeps-its-damage-through-cleanup proves it.
 removeAllDamage :: GameState.GameState -> GameState.GameState
 removeAllDamage gs =
@@ -86,18 +86,13 @@ removeAllDamage gs =
       clear oid obj = if Set.member oid kept then obj else Object.removeDamage obj
    in gs {GameState.objects = Map.mapWithKey clear (GameState.objects gs)}
 
--- CR 506.4: a permanent is removed from combat if it leaves the battlefield. The
--- liveness test every combat-damage read shares, because the combat record
--- outlives the objects it names. Two ways off the battlefield -- destroyed inside
--- CR 510.4's two-step window, or deleted outright when its owner left the game
--- (CR 800.4a's first clause) -- so the predicate is not mere existence:
+-- CR 506.4: the liveness test every combat-damage read shares, because the
+-- combat record outlives the objects it names. Not mere existence:
 -- Event.destroy leaves the object in the graveyard.
 --
--- Battlefield MEMBERSHIP and not Object.zone, which differ for exactly one thing:
--- CR 702.26b's phased-out permanents, which the game treats as not existing while
--- their zone still reads Zone.Battlefield (CR 702.26d). Rule 702.26b's own last
--- sentence puts such a permanent in the same position as one that left, so the
--- set is the reading CR 506.4 wants.
+-- Battlefield MEMBERSHIP and not Object.zone, which differ for CR 702.26b's
+-- phased-out permanents: they are treated as not existing while their zone
+-- still reads Zone.Battlefield (CR 702.26d).
 onBattlefield :: ObjectId.ObjectId -> GameState.GameState -> Bool
 onBattlefield oid gs = Set.member oid (GameState.battlefield gs)
 
@@ -111,14 +106,11 @@ wellFormedAssignment thresholds power answer =
   Foldable.sum (Map.elems answer) == power
     && Foldable.all (\r -> Map.member r thresholds) (Map.keys answer)
 
--- Which gate a recipient sits behind, read off which recipient it IS, because CR
--- 702.19b's own sentence is that case split: the blocking creatures, then "the
--- player, planeswalker, or battle the creature is attacking", then -- only under
--- CR 702.19c -- that planeswalker's controller.
+-- Which of CR 702.19b's gates a recipient sits behind: the blocking creatures,
+-- then what the creature is attacking, then -- only under CR 702.19c -- that
+-- planeswalker's controller.
 --
--- Recipient.ToObject shares the blockers' tier, i.e. is ungated: combat never
--- builds one (CR 510.1b-d name a creature, a player, a planeswalker or a battle),
--- so no assignment reaches here holding one.
+-- Recipient.ToObject is ungated: combat never builds one (CR 510.1b-d).
 tier :: Recipient.Recipient -> Int
 tier r = case r of
   Recipient.ToCreature _ -> 0
@@ -131,43 +123,32 @@ tier r = case r of
   -- replaces before a target is recorded, so no damage ever names one.
   Recipient.ToPile _ -> 0
 
--- CR 510.1e's other half: the gates the trample rules stack, as ORDERED TIERS
--- rather than one split:
+-- CR 510.1e's other half: the gates the trample rules stack, as ORDERED TIERS:
 --
---   * CR 702.19b: nothing may go past the blocking creatures until EVERY one of
---     them is at its lethal threshold. Not a per-blocker floor -- a blocker may
---     be under-assigned as long as nothing spills past it.
---   * CR 702.19c: the attacked planeswalker's CONTROLLER sits behind a second
---     gate, that planeswalker's own threshold (its loyalty).
+-- - CR 702.19b: nothing may go past the blocking creatures until EVERY one of
+--   them is at its lethal threshold. Not a per-blocker floor: a blocker may be
+--   under-assigned as long as nothing spills past it.
+-- - CR 702.19c: the attacked planeswalker's CONTROLLER sits behind a second
+--   gate, that planeswalker's own threshold (its loyalty).
 --
 -- Vacuous for every attacker but a trampler: attackerAssignment gives the
--- attacked permanent threshold 0 without trample over planeswalkers, and CR
--- 702.19f is why it never offers the defending player alongside a planeswalker at
--- all, so the middle tier is either empty or free and the answer turns on the
--- blockers alone.
+-- attacked permanent threshold 0 without trample over planeswalkers, and never
+-- offers the defending player beside a planeswalker (CR 702.19f).
 --
--- WHETHER a gate is cleared is asked of `assigned` -- what every attacking
--- creature is assigning in this combat damage step -- and not of this creature's
--- own answer, which is the last sentence of both CR 702.19b and CR 702.19c: "take
--- into account ... damage from other creatures that's being assigned during the
--- same combat damage step". The THRESHOLD stays this creature's own reading of
--- the bar (lethalFrom's lethalRemaining, the planeswalker's
--- loyalty), because that half of the same sentence -- "damage already marked on
--- the creature" -- is knowable when the division is offered, where the other
--- half is not settled until the whole step's assignment is announced.
+-- WHETHER a gate is cleared is asked of `assigned`, what every attacking
+-- creature is assigning in this combat damage step, as CR 702.19b and CR
+-- 702.19c say. The THRESHOLD stays this creature's own reading, since the
+-- damage already marked is knowable when the division is offered and the rest
+-- of the step's is not.
 --
--- `lethal` is CR 702.2c's other reading of the same totals: a creature that some
--- nonzero deathtouch assignment named is AT its bar whatever the number, since
--- that assignment "is considered to be lethal damage for the purposes of
--- determining if excess damage is being dealt". The rule is about the recipient
--- and not about who is spilling past it, so it clears the gate for every creature
--- assigning this step -- deathtouchedRecipients reads it off the step's events.
+-- `lethal` is CR 702.2c's: a creature that some nonzero deathtouch assignment
+-- named is AT its bar whatever the number, for every creature assigning this
+-- step.
 --
--- `assigned` and `lethal` are keyed by `thresholds`' own recipients (assignedTo,
--- deathtouchedRecipients), so a permanent that is both a blocker and the
--- attacked planeswalker has two bars and one total: damage assigned to it is
--- assigned to that planeswalker (CR 702.19c), whichever entry it is written
--- under. The scenario
+-- `assigned` and `lethal` are keyed by `thresholds`' own recipients
+-- (assignedTo, deathtouchedRecipients), so a permanent that is both a blocker
+-- and the attacked planeswalker has two bars and one total (CR 702.19c). The
+-- scenario
 -- cr-702-19c-a-planeswalker-blocking-its-own-attacker-is-owed-lethal-damage-and-loyalty-once
 -- proves it.
 tiersCleared :: Map.Map Recipient.Recipient Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural -> Set.Set Recipient.Recipient -> Map.Map Recipient.Recipient Natural.Type.Natural -> Bool
@@ -182,21 +163,17 @@ tiersCleared thresholds assigned lethal answer =
    in Foldable.all (\(r, n) -> n == 0 || earlierTiersMet (tier r)) (Map.toList answer)
 
 -- CR 702.2c: which blockers among `thresholds` these events have given lethal
--- damage by being made at all -- "any nonzero amount of combat damage assigned to
--- a creature by a source with deathtouch".
+-- damage by being made at all.
 --
--- A CREATURE only. The rule says so, and the bar CR 702.19c states over a
--- planeswalker is a count of loyalty counters (CR 306.5c) that deathtouch says
--- nothing about. A player and a battle carry threshold 0 and so gate nothing
--- either way, and combat builds no Recipient.ToObject at all (CR 510.1b-d). The
--- events are read by object, since a creature attacked as a planeswalker is a
--- creature assigned damage: the scenario
+-- A CREATURE only: a planeswalker's bar is a count of loyalty counters (CR
+-- 306.5c) that deathtouch says nothing about. The events are read by object,
+-- since a creature attacked as a planeswalker is a creature assigned damage:
+-- the scenario
 -- cr-702-2c-deathtouch-damage-to-an-attacked-planeswalker-is-lethal-to-it-as-a-blocker
 -- proves it.
 --
--- Read off the announced events rather than re-derived from the assigning
--- creature, so it uses the same DamageEvent.dealtByDeathtouch rider the CR 704.5h
--- SBA will (damageEvent captures it as the damage is dealt, per CR 702.2e).
+-- Read off the announced events, so it uses the same
+-- DamageEvent.dealtByDeathtouch rider the CR 704.5h SBA will.
 deathtouchedRecipients :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient a -> Set.Set Recipient.Recipient
 deathtouchedRecipients events thresholds = Set.fromList $ do
   event <- events
@@ -242,17 +219,15 @@ assignedTo events thresholds =
 totalsOf :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient Natural.Type.Natural
 totalsOf events = Map.fromListWith (+) (fmap (\ev -> (DamageEvent.target ev, DamageEvent.amount ev)) events)
 
--- CR 702.19b / 702.2c / 120.4a: what is lethal to this creature from this source:
--- lethalRemaining, but only 1 from a source with deathtouch (0 if
--- the creature is already at lethal: 702.19b and 120.4a take marked damage into
--- account, and their deathtouch sentences only add to what is lethal or excess).
--- Read through the projection, the same way the CR 704.5h SBA reads it.
+-- CR 702.19b / 702.2c / 120.4a: what is lethal to this creature from this
+-- source: lethalRemaining, but only 1 from a source with deathtouch (0 if the
+-- creature is already at lethal, marked damage counting).
 --
--- For a trampler, THIS attacker's own reading of the bar, which is what the
--- division is OFFERED at. Another creature's deathtouch damage clears the same
--- bar for everyone (CR 702.2c, in tiersCleared's `lethal`), but only once the
--- whole step has been announced; what is announced before the offer rides
--- beside it as paid (paidBy).
+-- For a trampler, THIS attacker's own reading of the bar, at which the division
+-- is OFFERED. Another creature's deathtouch damage clears the same bar for
+-- everyone (tiersCleared's `lethal`), but only once the whole step has been
+-- announced; what is announced before the offer rides beside it as paid
+-- (paidBy).
 lethalFrom :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Natural.Type.Natural
 lethalFrom gs source creature =
   let lethal = lethalRemaining gs creature
@@ -273,45 +248,30 @@ lethalRemaining gs oid =
         Nothing -> 0
         Just t -> max (if marked > 0 then 0 else 1) (Integer.toNaturalSaturating (t - toInteger marked))
 
--- CR 510.1b: what an attacking creature assigns its combat damage TO, or Nothing
--- when it is not currently attacking anything and so assigns none.
+-- CR 510.1b: what an attacking creature assigns its combat damage TO, or
+-- Nothing when it is not currently attacking anything and so assigns none.
 --
--- The two arms answer to different rules, which is why this is a case and not one
--- liveness test:
+-- The arms answer to different rules. A player who left is still being
+-- attacked, and the damage is what goes missing (CR 800.4e). A planeswalker is
+-- REMOVED FROM COMBAT (CR 506.4), so the creature keeps attacking nothing at
+-- all (CR 506.4c, Combat.stillAttacked).
 --
---   * a player leaving is CR 800.4e -- the creature is still attacking them, and
---     the damage is what goes missing.
---   * a planeswalker's is CR 506.4: it is REMOVED FROM COMBAT and stops being
---     attacked, so by CR 506.4c the creature keeps attacking nothing at all, and
---     CR 510.1b then gives it nothing to assign to. Combat.stillAttacked is that
---     rule.
---
--- CR 702.19e is the stated exception to that second arm, and it is why this asks
--- about the ATTACKER at all: a creature with trample over planeswalkers whose
--- planeswalker was removed from combat assigns to the defending player instead of
--- nothing. Rule 702.19e's own last sentence is why the answer is a recipient
--- rather than a rewritten attack target -- "it does not cause the creature to be
--- attacking that player" -- so Combat.attackers still names the planeswalker and
--- CR 506.4c's record is untouched.
+-- CR 702.19e is the exception to that second arm: a creature with trample over
+-- planeswalkers assigns to the defending player instead. A recipient and not a
+-- rewritten attack target, since the creature is not attacking that player, so
+-- Combat.attackers still names the planeswalker.
 --
 -- The defending player is Defender.playerOf's answer for the very target the
--- attacker is still recorded against, and never the head of
--- Defender.defendingPlayers: CR 802.2a resolves "a defending player" per
--- attacking creature from what that creature is attacking, which at three or more
--- seats is a different player from the group's first. CR 508.5's second sentence
--- is why it is still answerable once the planeswalker is gone -- the view
--- lookup is Projection.viewWithLastKnownAnywhere, CR 608.2h's last known
--- information, the same reader attackerAssignment's `defending` passes so the CR
--- 702.19c threshold map and this recipient cannot name different seats.
--- data/scenarios/planeswalker-combat/cr-802-2a-the-removed-planeswalker-* is the
--- three-seat board that proves it.
+-- attacker is recorded against, never the head of Defender.defendingPlayers (CR
+-- 802.2a, 508.5). Its view lookup is the one attackerAssignment's `defending`
+-- passes, so the CR 702.19c threshold map and this recipient cannot name
+-- different seats.
+-- data/scenarios/planeswalker-combat/cr-802-2a-the-removed-planeswalker-*
+-- proves it at three seats.
 --
--- Read at ASSIGNMENT and at every place assignment can name a recipient (the
--- unblocked/trample-through event and the CR 702.19b threshold map the prompt
--- offers), never as a filter over the finished batch: filtering afterwards would
--- let the attacker's controller legally assign trample excess to something that
--- cannot take it and then lose that damage, rather than never offering the
--- choice.
+-- Read at ASSIGNMENT and never as a filter over the finished batch, which would
+-- let the attacker's controller assign trample excess to something that cannot
+-- take it and then lose that damage.
 combatRecipient :: GameState.GameState -> ObjectId.ObjectId -> AttackTarget.AttackTarget -> Maybe Recipient.Recipient
 combatRecipient gs attacker target =
   let -- CR 800.4e: a player who has left the game is nobody to assign to.
@@ -339,14 +299,13 @@ combatRecipient gs attacker target =
           | Projection.hasKeyword Keyword.TrampleOverPlaneswalkers attacker gs ->
               stillPlaying =<< Defender.defenderOfAttack Projection.viewWithLastKnownAnywhere attacker target gs
           | otherwise -> Nothing
-        -- CR 310.5 / 506.4, the planeswalker arm's twin: a battle that has left the
-        -- battlefield is removed from combat and stops being attacked, so CR 510.1b
-        -- gives the creature nothing to assign to. No CR 702.19e for a battle: that
-        -- rule names a planeswalker only.
+        -- CR 310.5 / 506.4: a battle that has left the battlefield stops being
+        -- attacked, so CR 510.1b gives the creature nothing to assign to. CR
+        -- 702.19e names a planeswalker only.
         --
-        -- CR 506.4e: one that stopped being a battle but is still a planeswalker
-        -- is still being attacked, as a planeswalker, where Combat's
-        -- targetStillAttacked says.
+        -- CR 506.4e: one that stopped being a battle but is still a
+        -- planeswalker is still being attacked, as a planeswalker (Combat's
+        -- targetStillAttacked).
         AttackTarget.OfBattle oid
           | notNotedAsAttackingNothing,
             Combat.stillAttackedBattle oid gs ->
@@ -356,25 +315,20 @@ combatRecipient gs attacker target =
               Just (Recipient.ToPlaneswalker oid)
           | otherwise -> Nothing
 
--- What one attacking creature ANNOUNCES it assigns, as damage events carrying the
--- source, paired with the thresholds its CR 702.19b/702.19c gates are stated over.
--- CR 510.1a: a creature that would assign 0 or less assigns none, so events all
--- carry amount > 0.
+-- What one attacking creature ANNOUNCES it assigns, as damage events, paired
+-- with the thresholds its CR 702.19b/702.19c gates are stated over. A creature
+-- that would assign 0 or less assigns none (CR 510.1a).
 --
--- An announcement and not the finished assignment, because the gates are a
--- question about the whole step (tiersCleared) and this function sees one
--- creature: gatherCombatDamage asks them once every attacker has announced. The
--- thresholds are empty wherever the assignment was FORCED and no gate can bite --
--- an untrampled creature has nowhere to spill to.
+-- Not the finished assignment: the gates are a question about the whole step
+-- (tiersCleared), which gatherCombatDamage asks once every attacker has
+-- announced. The thresholds are empty wherever the assignment was FORCED and no
+-- gate can bite.
 --
--- `contested` is whether another creature assigning damage this step can reach one
--- of the recipients a threshold is stated over (contestedAssignment). It is what
--- keeps the two forced arms below sound now that the gates read the whole step: a
--- division this creature could not clear alone may be one the step clears between
--- them, so "the rules leave nothing to ask" holds only when no other creature can
--- pay any part of the same bar. Where one can, the question is asked -- and the
--- answer may turn out to have been forced after all, which is the direction CR
--- 510.1 itself takes by announcing the whole assignment at once.
+-- `contested` is whether another creature assigning damage this step can reach
+-- one of the recipients a threshold is stated over (contestedAssignment). The
+-- two forced arms below are sound only without one: a division this creature
+-- could not clear alone may be one the step clears between them, so then the
+-- question is asked.
 attackerAssignment :: GameState.GameState -> [DamageEvent.DamageEvent] -> Bool -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Game.Type.Game Assignment
 attackerAssignment gs announced contested (attacker, target) = case Projection.combatDamageAmountOf attacker gs of
   Nothing -> pure (Nothing, Right [], Map.empty)
@@ -412,18 +366,14 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
               AttackTarget.OfPlayer you
                 | Quantity.grantedToController (Projection.fullView gs) gs ControllerGrant.AssignsAttackersCombatDamage you -> you
               _ -> pid
-            -- CR 702.19b: the trample-through recipient is whatever the creature
-            -- is attacking, at threshold 0 -- there is no minimum to assign to it.
+            -- CR 702.19b: the trample-through recipient is whatever the
+            -- creature is attacking, at threshold 0.
             --
             -- CR 702.19c raises that threshold to the attacked planeswalker's
-            -- LOYALTY (CR 306.5c) and puts that planeswalker's controller behind
-            -- it at threshold 0. Both entries in one map is what makes
-            -- tiersCleared's second tier reachable, and CR 702.19f is what
-            -- keeps every other attacker from ever getting the player entry.
-            --
-            -- The threshold is this planeswalker's own loyalty, whatever other
-            -- creatures are assigning to it: rule 702.19c's last sentence is about
-            -- CHECKING the bar, which tiersCleared does against the whole step.
+            -- LOYALTY (CR 306.5c) and puts its controller behind it at
+            -- threshold 0. CR 702.19f keeps every other attacker from getting
+            -- the player entry. The threshold ignores what other creatures are
+            -- assigning, which tiersCleared counts when it CHECKS the bar.
             defenderEntries :: [(Recipient.Recipient, Natural.Type.Natural)]
             defenderEntries = case attacked of
               Just recipient@(Recipient.ToPlaneswalker oid)
@@ -431,28 +381,23 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
                     (recipient, Projection.loyaltyOn oid gs)
                       : fmap (\pid -> (Recipient.ToPlayer pid, 0)) (Maybe.maybeToList defending)
               _ -> fmap (\recipient -> (recipient, 0)) (Maybe.maybeToList attacked)
-        -- Whether it is BLOCKED and WHO is blocking it are two questions, and the
-        -- branch below asks each of the reader that answers it. CR 509.1h makes
-        -- blocked-ness a status the declaration confers (Combat.isBlocked, the
-        -- attacker's key in the map), which survives every blocker leaving; CR
-        -- 510.1c then gives damage only to the creatures CURRENTLY blocking. The
-        -- two answers come apart whichever way a blocker goes: destroyed
-        -- (Game.ceaseCombat) or regenerated (Game.removeFromCombat), it leaves
-        -- `recorded` while the key stays. Reading emptiness as unblocked lets the
-        -- attacker hit the defending player.
+        -- Whether it is BLOCKED and WHO is blocking it are two questions.
+        -- Blocked-ness is a status that survives every blocker leaving (CR
+        -- 509.1h, Combat.isBlocked, the attacker's key in the map); CR 510.1c
+        -- gives damage only to the creatures CURRENTLY blocking. Reading an
+        -- empty `recorded` as unblocked would let the attacker hit the
+        -- defending player.
         let recorded = Combat.blockersOf attacker gs
             allToAttacked :: [DamageEvent.DamageEvent]
             allToAttacked =
               fmap (\recipient -> Event.damageEvent gs DamageKind.Combat Nothing attacker recipient power) (Maybe.maybeToList attacked)
-            -- With no blocker left to gate, everything the creature assigns goes
-            -- to what it is attacking -- except under CR 702.19c, where the
-            -- attacked planeswalker's controller stands behind it and the split is
-            -- a real choice. So this is an action and not a list.
+            -- With no blocker left to gate, everything the creature assigns
+            -- goes to what it is attacking -- except under CR 702.19c, where
+            -- the attacked planeswalker's controller stands behind it and the
+            -- split is a real choice.
             --
-            -- Forced, and so not asked, in the two shapes where the rules leave
-            -- nothing to ask: one recipient, and a planeswalker whose loyalty (CR
-            -- 702.19c's threshold) is at least the creature's power, which absorbs
-            -- everything it could assign -- and, for that second shape, only while
+            -- Forced, and so not asked, with one recipient, and with a
+            -- planeswalker whose loyalty is at least the creature's power while
             -- nothing else this step can pay part of that loyalty.
             toDefender :: Game.Type.Game Assignment
             toDefender = case defenderEntries of
@@ -513,10 +458,8 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
               _ -> blocked
             -- Butcher Orgg: divided among its defending player and any number
             -- of creatures that player controls, blocked or not, but only where
-            -- the creature assigns at all (wouldAssign): a blocked one whose
-            -- blockers have all left assigns nothing and cannot use it (the
-            -- card's ruling) unless trample or an as-though-unblocked grant has
-            -- it assign, nor can one attacking nothing
+            -- the creature assigns at all (wouldAssign, the card's ruling), nor
+            -- for one attacking nothing
             -- (docs/decisions/whether-butcher-orgg-attacking-nothing-may-divide-its-damage.md).
             -- Not asked where the division's lone recipient, the defending
             -- player, is what it would assign everything to anyway. With a
@@ -563,23 +506,14 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
                 -- 510.1e's check are untouched, and the division may pass the
                 -- blockers; see
                 -- docs/decisions/who-sends-a-tramplers-excess-past-a-banding-blocker.md.
+                -- CR 702.22k's mirror is blockerChooser, below.
                 --
-                -- CR 702.22k is the mirror, moving the division of a BLOCKING
-                -- creature's damage to the active player. Its site is
-                -- blockerChooser, below.
-                --
-                -- The defending player falls back to the attacker's controller
-                -- rather than skipping the assignment. Unreachable: an attacker
-                -- with no target at all assigns nothing and never gets here, and
-                -- CR 702.19e's attacker -- which does get here, with its
-                -- planeswalker off the battlefield -- reads the combat record's
-                -- defending player, which CR 508.5's second sentence says is that
-                -- planeswalker's controller. An attacker whose BATTLE has left
-                -- reads that same record (CR 506.4c / 506.2), so the chooser is
-                -- CR 702.22j's defending player there too. What is left for the
-                -- fallback is a battle still on the battlefield designating
-                -- nobody: its protector left mid-combat, and CR 704.5x withholds
-                -- the repair while it is being attacked.
+                -- The fallback to the attacker's controller is for a battle
+                -- still on the battlefield designating nobody: its protector
+                -- left mid-combat, and CR 704.5x withholds the repair while it
+                -- is being attacked. An attacker whose planeswalker or battle
+                -- has left still reads its defending player off the combat
+                -- record (CR 508.5, 506.4c).
                 let chooser = if banded blockers then Maybe.fromMaybe pid defending else assignerFor pid
                     thresholdOf b = if trample then lethalFrom gs attacker b else 0
                     blockerEntries = fmap (\b -> (Recipient.ToCreature b, thresholdOf b)) blockers
@@ -588,24 +522,19 @@ attackerAssignment gs announced contested (attacker, target) = case Projection.c
 -- CR 702.22k: with a banding creature among the creatures it is blocking, or a
 -- [quality] creature with "bands with other [quality]" and another [quality]
 -- creature, the ACTIVE player rather than the blocking creature's controller
--- divides its damage. Stated as an exception to CR 510.1d alone, so it moves WHO
--- is asked and nothing else. CR 702.22j is the mirror, on the attacking side.
+-- divides its damage. An exception to CR 510.1d alone, so it moves WHO is asked
+-- and nothing else.
 --
 -- CR 805.9: under the shared team turns option "the active player" is one
--- active player, chosen by the banding ability's controller -- the controller
--- of the banding creature among them, asked through Game.chooseAmong among the
--- active players still playing and within the chooser's range (CR 801.5a).
--- Banding creatures with different controllers leave that choice to the team,
--- and CR 805.2 gives a team's unsettled choice to its primary player, cut to
--- the union of the controllers' ranges
+-- active player, chosen by the banding creature's controller among those still
+-- playing and within the chooser's range (CR 801.5a). Banding creatures with
+-- different controllers leave that choice to the team's primary player (CR
+-- 805.2), cut to the union of the controllers' ranges
 -- (docs/decisions/whose-range-of-influence-cuts-a-teams-choice.md; the range
 -- scenario "CR 801.5a / 805.9 banding creatures of two controllers offer an
 -- active player in either range" proves it). The team scenario "CR 805.9 the
--- banding creature's controller names the active player who divides" proves
--- both, its "a departed teammate is not offered" sibling the still-playing cut
--- (CR 800.4a), and the range-of-influence scenario "CR 801.5a / 805.9 the
--- banding creature's controller names an active player within range" the range
--- cut.
+-- banding creature's controller names the active player who divides" and its "a
+-- departed teammate is not offered" sibling prove the rest.
 blockerChooser :: GameState.GameState -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> Game.Type.Game PlayerId.PlayerId
 blockerChooser gs attackers controller =
   let banding = filter (\attacker -> Projection.hasKeyword Keyword.Banding attacker gs) attackers <> Combat.bandingWithOther attackers gs
@@ -621,26 +550,16 @@ blockerChooser gs attackers controller =
 -- CR 510.1d: a blocking creature assigns combat damage to the creatures it's
 -- blocking, and none at all if it isn't currently blocking any.
 --
--- That second sentence is the liveness filter on the ATTACKER, and it is the
--- mirror of the CR 510.1c filter attackerAssignment applies to the blockers: CR
--- 506.4 removes a permanent from combat when it leaves the battlefield.
--- Reachable two ways -- the attacker destroyed inside CR 510.4's two-step window,
--- and its owner leaving the game (CR 800.4a's first clause deletes the object).
+-- That second sentence is the liveness filter on the ATTACKER. It belongs HERE
+-- and not in Departure.objectsLeaveWith: Combat.blockers is keyed by the
+-- attacker, and its key IS the record of blocked-ness that CR 509.1h protects.
+-- Without the filter a blocker emits a DamageEvent addressed to an object off
+-- the battlefield, which enters the CR 608.2i history and runs its own CR 616.1
+-- loop, where it could spend a one-shot shield on damage never assigned.
 --
--- The filter belongs HERE and not in Departure.objectsLeaveWith, for the same
--- reason CR 510.1c's does: Combat.blockers is keyed by the attacker and its key
--- IS the record of blocked-ness that CR 509.1h protects, so pruning it would be
--- reading the rule backwards, and it would fix only the departure route. Without
--- the filter a blocker emits a DamageEvent addressed to an object that is not on
--- the battlefield: marking it is a no-op, but the event still enters the CR
--- 608.2i history and still runs its own CR 616.1 replacement loop, where it
--- could spend a one-shot shield on damage the rules say was never assigned.
---
--- Keyed by the BLOCKER and not by the attacker, which is what rule 510.1d's third
--- and fourth sentences need: one creature blocking two attackers assigns its
--- damage divided among them, so the unit of assignment is the blocker. An action
--- and not a list for that division alone -- with one attacker blocked the rule
--- forces the whole assignment and asks nothing.
+-- Keyed by the BLOCKER: one blocking two attackers divides its damage among
+-- them. With one attacker blocked the rule forces the whole assignment and asks
+-- nothing.
 blockerAssignment :: GameState.GameState -> (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Game.Type.Game Assignment
 blockerAssignment gs (blocker, attackers) = case Projection.combatDamageAmountOf blocker gs of
   Nothing -> pure (Nothing, Right [], Map.empty)
@@ -670,14 +589,9 @@ blockerAssignment gs (blocker, attackers) = case Projection.combatDamageAmountOf
 -- was not offered, comes back as itself (Left), for gatherCombatDamage's CR
 -- 510.1e check to ask again.
 --
--- Only wellFormedAssignment here. The trample gates are the other half of CR
--- 510.1e and cannot be asked of one creature's answer, so gatherCombatDamage asks
--- them of the whole step and this function hands back the thresholds they are
--- stated over.
---
--- Shared by both assignment sides, so an attacker dividing among its blockers and
--- a blocker dividing among the creatures it blocks cannot come to disagree about
--- what an illegal answer does.
+-- Only wellFormedAssignment here: the trample gates cannot be asked of one
+-- creature's answer, so this hands back the thresholds they are stated over and
+-- gatherCombatDamage asks them of the whole step.
 --
 -- `announced` is what the step's other attacking creatures have announced so
 -- far, offered as the part of each threshold it pays (paidBy). A blocking
@@ -718,17 +632,12 @@ divisionEvents = Either.fromRight []
 -- CR 510.2: gather all combat damage before applying any of it (simultaneity).
 --
 -- The blocking side is INVERTED out of Combat.blockers, which is keyed by
--- attacker: rule 510.1d assigns per blocking creature, and a blocker declared
--- against two attackers appears under both keys.
+-- attacker: CR 510.1d assigns per blocking creature.
 --
 -- CR 510.1e: the attacking creatures' announcements are gathered FIRST and then
--- checked TOGETHER -- "the total damage assignment (not solely the damage
--- assignment of any individual attacking or blocking creature) is checked". That
--- is what makes CR 702.19b's and CR 702.19c's "damage from other creatures that's
--- being assigned during the same combat damage step" reach a gate at all: two
--- attackers blocked by one Palace Guard between them owe it one lethal bar, not
--- two, and a creature attacking a planeswalker beside a trampler pays down the
--- loyalty the trampler would otherwise have to cover alone.
+-- checked TOGETHER, which is how CR 702.19b's and 702.19c's damage from other
+-- creatures reaches a gate: two attackers blocked by one Palace Guard owe it
+-- one lethal bar between them, not two.
 gatherCombatDamage :: (ObjectId.ObjectId -> Bool) -> Game.Type.Game [DamageEvent.DamageEvent]
 gatherCombatDamage assigns = do
   gs <- State.get
@@ -740,19 +649,14 @@ gatherCombatDamage assigns = do
           blocker <- Set.toList blockers
           Monad.guard (assigns blocker)
           pure (blocker, Set.singleton attacker)
-      -- CR 703.4k / CR 802.5: each player in APNAP order announces how each
-      -- attacking or blocking creature THEY CONTROL assigns its combat damage.
-      -- Partitioned by controller rather than by role: attackers-then-blockers
-      -- is APNAP order only while every blocker belongs to one nonactive
-      -- player, which is what CR 802.2's several defending players break.
+      -- CR 703.4k / CR 802.5: each player in APNAP order announces for the
+      -- attacking or blocking creatures THEY CONTROL. Partitioned by controller
+      -- rather than by role: attackers-then-blockers is APNAP order only while
+      -- every blocker belongs to one nonactive player (CR 802.2).
       --
-      -- Rule 703.4k gives no order WITHIN a player, so each seat's attackers
-      -- are asked before its blockers, which is the order the two lists were
-      -- already built in.
-      --
-      -- Anything whose controller is not a seat in the game is announced LAST
-      -- rather than dropped: the rule names players, and a creature CR 800.4a
-      -- has not removed still assigns its damage.
+      -- CR 703.4k gives no order WITHIN a player. Anything whose controller is
+      -- not a seat in the game is announced LAST rather than dropped: a
+      -- creature CR 800.4a has not removed still assigns its damage.
       seats = Game.apnapOrder gs
       controllerOfEntry entry = Projection.controllerOf (fst entry) gs
       order owned =
@@ -765,11 +669,9 @@ gatherCombatDamage assigns = do
       together a b =
         GameSettings.sharedTeamTurns (MatchScope.settings (GameState.match gs)) && Teams.sameTeam (Game.teams gs) a b
       groups = fmap (Foldable.concatMap snd) (List.groupBy (\(a, _) (b, _) -> Maybe.fromMaybe False (together <$> a <*> b)) (zip (fmap Just seats <> [Nothing]) waves))
-      -- Each creature's assignment reads the board as its turn to assign
-      -- comes, which differs from `gs` only where an earlier creature turned
-      -- face up as it assigned (turnUpToAssign): what that creature now is, its
-      -- banding (CR 702.22k) and its lethal damage (CR 702.19b) included, is
-      -- what a later assignment sees.
+      -- Each creature's assignment reads the board as its turn to assign comes,
+      -- which differs from `gs` only where an earlier creature turned face up
+      -- as it assigned (turnUpToAssign).
       --
       -- `others` is every other announcement standing as it is asked: an
       -- attacking creature's division is offered with what theirs pay
@@ -808,10 +710,9 @@ gatherCombatDamage assigns = do
       -- the game to before its chooser began, which asks them again. Nothing
       -- the asking wrote stands but CR 104.4b's stamp, so asking again IS the
       -- return. Only the chooser's own divisions are asked again, a banding
-      -- creature's (CR 702.22j-k) being the defending or active player's and
-      -- not its controller's. A repeated illegal answer is kept, as
-      -- Combat.attemptBlockDeclaration keeps a repeated declaration, and
-      -- settleAssignments drops what it must.
+      -- creature's (CR 702.22j-k) not being its controller's. A repeated
+      -- illegal answer is kept, as Combat.attemptBlockDeclaration keeps a
+      -- repeated declaration, and settleAssignments drops what it must.
       settle :: Set.Set ([PlayerId.PlayerId], [Division]) -> [(Assigning, Assignment)] -> Game.Type.Game (Set.Set ([PlayerId.PlayerId], [Division]), [(Assigning, Assignment)])
       settle rejected current =
         let answersOf group = do
@@ -857,14 +758,11 @@ gatherCombatDamage assigns = do
 -- CR 614.1a / Illusionary Mask: "would assign ... damage ..., instead it's
 -- turned face up and assigns ... damage". Asked as the creature's own
 -- assignment comes up, so the active player's attackers have announced against
--- a face-down blocker before it turns up to announce its own (CR 510.1's
--- order; a replacement applies as the event happens, CR 614.1): an attacker
+-- a face-down blocker before it turns up (CR 510.1's order): an attacker
 -- tramples over it at the 2\/2's lethal damage.
 --
 -- No ProposedEvent carries CR 510.1's assignment, because no other replacement
--- effect reaches it (Scryfall `o:"would assign"`, 2026-10-22, the Mask alone), so
--- CR 616.1 has one candidate and applying it here is that loop -- Event.tap's
--- reasoning for the tap, one event over.
+-- effect reaches it, so applying it here is CR 616.1's loop with one candidate.
 turnUpToAssign :: Assigning -> Game.Type.Game ()
 turnUpToAssign entry = do
   gs <- State.get
@@ -874,14 +772,12 @@ turnUpToAssign entry = do
     (Event.turnFaceUpByStatus creature)
 
 -- Would this creature assign any combat damage on this board? CR 510.1a's power
--- above 0, and a recipient: what attackerAssignment and blockerAssignment would
--- address, read the way each reads it. An attacker that is blocked by nothing
--- still there and lacks trample (CR 510.1c), and a blocker whose attackers have
--- all gone (CR 510.1d), assign none. An attacker that may or must assign as
--- though unblocked counts as one that would (Siege Behemoth grants a face-down creature
--- that). Cunning Giant's option counts too, a regression fence: a face-down
--- creature cannot have it (CR 708.2, 613.2b). Butcher Orgg's needs no clause:
--- attackerAssignment offers it only where this answers yes.
+-- above 0, and a recipient, read the way attackerAssignment and
+-- blockerAssignment read it (CR 510.1c-d). An attacker that may or must assign
+-- as though unblocked counts as one that would (Siege Behemoth grants a
+-- face-down creature that). Cunning Giant's option counts too, a regression
+-- fence: a face-down creature cannot have it (CR 708.2, 613.2b). Butcher Orgg's
+-- needs no clause: attackerAssignment offers it only where this answers yes.
 wouldAssign :: GameState.GameState -> Either (ObjectId.ObjectId, AttackTarget.AttackTarget) (ObjectId.ObjectId, Set.Set ObjectId.ObjectId) -> Bool
 wouldAssign gs entry =
   let creature = either fst fst entry
@@ -898,32 +794,28 @@ wouldAssign gs entry =
         Right (_, blocked) -> Foldable.any (\x -> onBattlefield x gs) blocked
 
 -- Can any OTHER attacking creature assigning damage this step pay part of a bar
--- this one is gated by? The ways CR 702.19b and CR 702.19c let that happen -- a
--- creature assigns only to what is blocking it and to what it is attacking (CR
--- 510.1b-c), unless an option sends it elsewhere:
+-- this one is gated by (CR 702.19b, 702.19c)? The ways it can:
 --
---   * a blocker they share, whose lethal damage either may put in (CR 702.19b),
---   * a blocker of either that the other is attacking, a creature that is also
---     the attacked planeswalker or battle being one recipient (assignedTo). The
---     scenarios
---     cr-702-19b-a-trampler-with-only-lethal-power-is-asked-when-another-attacks-its-blocker
---     and cr-702-19c-damage-to-a-blocking-planeswalker-counts-toward-the-loyalty-owed-it
---     prove each way round.
---   * the same attacked PLANESWALKER, whose loyalty either may pay down (CR
---     702.19c). Only a planeswalker: the other two attack targets carry threshold
---     0, so no share of them gates anything. A blocked creature that may or
---     must assign as though unblocked reaches it through this same test.
---   * any blocker of this one, for an unblocked creature that may assign to a
---     creature its defending player controls (Cunning Giant), or for any
---     creature that may divide among them (Butcher Orgg).
+-- - a blocker they share, whose lethal damage either may put in.
+-- - a blocker of either that the other is attacking, a creature that is also
+--   the attacked planeswalker or battle being one recipient (assignedTo). The
+--   scenarios
+--   cr-702-19b-a-trampler-with-only-lethal-power-is-asked-when-another-attacks-its-blocker
+--   and
+--   cr-702-19c-damage-to-a-blocking-planeswalker-counts-toward-the-loyalty-owed-it
+--   prove each way round.
+-- - the same attacked PLANESWALKER, whose loyalty either may pay down. The
+--   other two attack targets carry threshold 0. A blocked creature that may or
+--   must assign as though unblocked reaches it through this same test.
+-- - any blocker of this one, for an unblocked creature that may assign to a
+--   creature its defending player controls (Cunning Giant), or for any creature
+--   that may divide among them (Butcher Orgg).
 --
--- Power 0 or less is nobody's contribution (CR 510.1a), so such a creature leaves
--- the elision alone rather than turning a forced assignment into a prompt.
+-- Power 0 or less is nobody's contribution (CR 510.1a).
 --
--- An over-approximation, and deliberately: the creature it names may announce
--- nothing toward the shared bar after all, leaving a division that had one legal
--- answer. That is the safe direction -- CR 510.1 announces the whole assignment at
--- once, so the choice is the player's to make even when it turns out forced.
+-- Deliberately an over-approximation: the creature it names may announce
+-- nothing toward the shared bar after all. That is the safe direction, since it
+-- asks.
 contestedAssignment :: GameState.GameState -> [(ObjectId.ObjectId, AttackTarget.AttackTarget)] -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Bool
 contestedAssignment gs attackers (attacker, target) =
   let blockersFor oid = Set.filter (\b -> onBattlefield b gs) (Combat.blockersOf oid gs)
@@ -954,15 +846,11 @@ contestedAssignment gs attackers (attacker, target) =
 -- CR 510.1e: keep the attacking creatures' announcements whose CR 702.19b /
 -- 702.19c gates the whole step's damage clears.
 --
--- A FIXPOINT and not one pass, because dropping one announcement lowers the
--- totals the others were checked against: an attacker that spilled past a blocker
--- only another attacker's damage made lethal must lose its spill too if that
--- other announcement is itself thrown out. Monotone -- fewer announcements clear
--- no more gates -- so each round either drops something or is the answer.
---
--- gatherCombatDamage asks an illegal assignment again (CR 510.1e), so what this
--- drops is a repeated illegal answer the asking kept. The loop is a fence rather
--- than a proven behaviour, no test being able to distinguish it from one pass.
+-- A FIXPOINT, because dropping one announcement lowers the totals the others
+-- were checked against. Monotone, so each round either drops something or is
+-- the answer. The loop is a regression fence: gatherCombatDamage asks an
+-- illegal assignment again, so what this drops is only a repeated illegal
+-- answer.
 settleAssignments :: [([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural)] -> [DamageEvent.DamageEvent]
 settleAssignments = Foldable.concatMap (fst . snd) . settledAnnouncements . fmap ((,) ())
 
@@ -980,26 +868,22 @@ settledAnnouncements announced =
         then kept
         else settledAnnouncements kept
 
--- CR 120.1a: damage can't be dealt to an object that's not a battle, a creature,
--- or a planeswalker. Nothing is that "can't": no damage event is proposed, so
--- nothing downstream -- CR 616's replacement loop, CR 704.5h's deathtouch scan,
--- CR 608.2i's turn log -- sees an event that never happened.
+-- CR 120.1a: damage can't be dealt to an object that's not a battle, a
+-- creature, or a planeswalker. Nothing means no damage event is proposed, so
+-- nothing downstream sees an event that never happened.
 --
 -- Asked of every object as the damage is dealt, whatever tag it was chosen
 -- under: a prevention's additional effect (CR 615.5) and a delayed ability (CR
--- 603.7c) deal theirs to an object remembered from earlier, which may since have
--- changed its card types, left, or phased out (CR 702.26b). The scenarios
--- divine-deflection-marks-damage-on-a-planeswalker-that-became-a-creature,
--- divine-deflection-deals-nothing-to-a-target-that-died,
--- divine-deflection-deals-nothing-to-a-phased-out-target and
+-- 603.7c) name an object remembered from earlier, which may since have changed
+-- its card types, left, or phased out (CR 702.26b). The divine-deflection-*
+-- scenarios and
 -- quenchable-fire-marks-its-later-damage-on-a-planeswalker-that-became-a-creature
 -- prove it.
 --
--- Replacement.liveDestination settles only WHICH tag a permanent with more than
--- one of those card types is given, never what damage to it does:
--- Projection.damagedCardTypes reads the recipient's projected card types as the
--- damage is applied, so a permanent that is both a creature and a planeswalker
--- gets CR 120.3c and CR 120.3e whichever tag it has.
+-- Replacement.liveDestination settles only WHICH tag a permanent with several
+-- of those card types is given, never what damage does to it:
+-- Projection.damagedCardTypes reads its projected card types as the damage is
+-- applied.
 damageRecipient :: GameState.GameState -> Recipient.Recipient -> Maybe Recipient.Recipient
 damageRecipient gs recipient = case Recipient.objectOf recipient of
   Nothing -> recipient <$ Recipient.playerOf recipient
@@ -1016,36 +900,21 @@ watchedRecipient gs recipient = case Recipient.objectOf recipient of
   Just oid -> Recipient.referent recipient <$ Monad.guard (Set.member oid (GameState.battlefield gs))
 
 -- CR 120.4a: the bar a permanent's own characteristics set, below which none of
--- an effect's damage to it is EXCESS. One number per recipient, so redirectExcess
--- below is arithmetic on the event and never a second classification of the
--- permanent.
+-- an effect's damage to it is EXCESS. One entry per CR 120.1a card type the
+-- recipient HAS, read off Projection.damagedCardTypes so this and CR 120.3's
+-- results agree: a creature's lethal damage (lethalFrom), a planeswalker's
+-- loyalty counters (CR 306.5c), a battle's defense counters (CR 310.4c).
 --
--- One entry per CR 120.1a card type the recipient HAS, read off Projection.damagedCardTypes
--- so this and CR 120.3's results agree about what the permanent is:
+-- The MINIMUM of those, because the rule takes the greatest excess among them.
+-- data/scenarios/damage/'s CR 120.4a scenarios cast Flame Spill at a Jace
+-- Beleren that is several at once.
 --
---   * a creature's bar is CR 120.6's lethal damage, CR 120.4a's "taking into
---     account damage already marked", or 1 from a source with deathtouch
---     (lethalFrom).
---   * a planeswalker's is its loyalty, which is its loyalty counters (CR 306.5c).
---   * a battle's is its defense, which is its defense counters (CR 310.4c).
+-- Nothing when the recipient has none of them, a player or an object no longer
+-- there to project, and then the damage is dealt as the effect otherwise says.
 --
--- The MINIMUM of those, because the rule takes the maximum of the other side:
--- "if the first permanent has multiple card types ... the excess damage is the
--- greatest of the calculated amounts for each of the card types it has", and the
--- greatest excess is what the lowest bar leaves. Only reachable for a permanent
--- that is more than one of the three at once, which takes Liquimetal Coating and
--- March of the Machines to build (data/scenarios/damage/'s CR 120.4a scenarios
--- cast Flame Spill at that Jace Beleren); one card type is the ordinary case.
---
--- Nothing when the recipient has none of them: a player (CR 120.3a's business,
--- and not a permanent at all) or an object that is no longer there to project.
--- Nothing means no rewrite, which is the do-as-much-as-you-can reading -- the
--- damage is dealt as the effect otherwise says.
---
--- Unprinted: "damage from other sources that would be dealt at the same
--- time". An instruction stating excess has one dealer, Parun.Codec.DealDamage
--- refusing several, so every event in one of these batches comes from the
--- same source.
+-- Unprinted: "damage from other sources that would be dealt at the same time".
+-- An instruction stating excess has one dealer, Parun.Codec.DealDamage refusing
+-- several, so every event in one of these batches comes from the same source.
 excessThreshold :: GameState.GameState -> ObjectId.ObjectId -> Recipient.Recipient -> Maybe Natural.Type.Natural
 excessThreshold gs source recipient = do
   oid <- Recipient.objectOf recipient
@@ -1063,26 +932,14 @@ excessThreshold gs source recipient = do
   Monad.guard (not (Foldable.null bars))
   pure (Foldable.minimum bars)
 
--- CR 120.4a, the FIRST part of CR 120.4's four-part sequence: "if an effect
--- that's causing damage to be dealt states that excess damage that would be
--- dealt to a permanent is dealt to another permanent or player instead, the
--- damage event is modified accordingly".
+-- CR 120.4a: the damage events with the excess of each dealt to the stated
+-- destination instead. Ahead of applyDamage, so the CR 120.4b replacement and
+-- prevention loop sees the split events: a prevention effect protecting the
+-- redirected player applies to the redirected half alone.
 --
--- The events go in raw and come out rewritten, ahead of applyDamage -- so the CR
--- 120.4b replacement and prevention loop sees the split events rather than the
--- original one, which is what the ordering of those two rules says and is
--- observable: a prevention effect protecting the redirected player applies to
--- the redirected half alone.
---
--- Nothing -- the effect stated no destination -- means no rewrite at all, and the
--- whole amount stays where the effect aimed it. Combat never reaches here either:
--- CR 120.4a's subject is an effect, and Parun.Engine.Resolve's DealDamage arm is
--- the only caller.
---
--- The redirected half is built through damageEvent, the one place a damage event
--- is made, so it carries the same source and the same deal-time riders (CR
--- 702.2e, CR 702.15c): a lifelink source redirecting its excess to a player
--- still gains its controller that life.
+-- Nothing (the effect stated no destination) means no rewrite. The redirected
+-- half is built through damageEvent, so it carries the same source and the same
+-- deal-time riders (CR 702.2e, 702.15c).
 --
 -- Answers beside them how much excess it moved, which prevention has yet to
 -- touch: Megatron, Destructive Force's "if excess damage WOULD be dealt".
@@ -1098,16 +955,12 @@ redirectExcess gs destination events = case destination of
      in (Foldable.concatMap fst split, Foldable.sum (fmap snd split))
 
 -- One event, split into what the permanent can take and what its controller
--- takes instead, with how much that is. Unsplit -- the singleton -- whenever
--- any part of the rewrite has no answer: a recipient with no bar
--- (excessThreshold), no excess to move, or a permanent whose controller cannot
--- be read.
+-- takes instead, with how much that is. Unsplit whenever any part of the
+-- rewrite has no answer: a recipient with no bar (excessThreshold), no excess
+-- to move, or a permanent whose controller cannot be read.
 --
--- The permanent's half DROPS when its bar is 0, rather than being dealt as a 0:
--- CR 120.8, "if a source would deal 0 damage, it does not deal damage at all",
--- which the sibling reading in Resolve's DealDamage arm already takes for a
--- quantity that evaluates to 0. An already-lethal creature therefore sends the
--- whole amount on and takes no second event.
+-- The permanent's half DROPS when its bar is 0, rather than being dealt as a 0
+-- (CR 120.8).
 --
 -- Unprinted: an unpreventable instruction (CR 615.12) stating an excess
 -- destination, whose redirected half this builds without the flag.
@@ -1171,43 +1024,26 @@ settleExcess board events =
 -- and resolving effects alike.
 --
 -- CR 615 / 616: EACH event in the batch runs its OWN CR 616.1 loop (CR 614.5,
--- CR 615.10), and the survivors are applied together.
---
--- The whole batch goes through Event.resolveDamageBatch rather than through
--- resolveDamage one event at a time, and CR 615.7 is one reason: a
--- prevent-the-next-N shield (Mending Hands) is ONE resource allocated across
--- several simultaneous events, and the shielded side chooses which damage it
--- prevents.
---
--- CR 616.1's APNAP clause is the other: the batch is the only place two players
--- can owe a replacement choice at the same time, so the batch is where turn
--- order over those choices can be honoured.
---
--- The batch is also the unit CR 615.13 counts preventions in, which is the other
--- half of what resolveDamageBatch answers: one Prevention per prevention effect
--- that applied to this batch, carrying the total it prevented.
+-- 615.10), and the survivors are applied together. The whole batch goes through
+-- Event.resolveDamageBatch at once: a prevent-the-next-N shield is ONE resource
+-- allocated across simultaneous events (CR 615.7), two players can owe a choice
+-- at the same time (CR 616.1's APNAP clause), and CR 615.13 counts preventions
+-- per batch.
 --
 -- CR 120.4b and CR 120.4c only: redirectExcess above has already split any
 -- event whose effect stated where its excess goes (CR 120.4a).
--- data/scenarios/damage/'s CR 120.4a scenarios are the proof.
 --
 -- Two halves, so a caller that brackets the batch as one event can keep CR
--- 702.15e's separate life gain events OUT of the bracket: `processDamage` is the
--- batch, and `recordLifelinkGains` lands its gains after it. This is the
--- composition every noncombat caller wants: CR 608.2f processes one
--- instruction's damage simultaneously, so the batch is one Parun.Types.EventGroup,
--- dealWave's bracket for a CR 510.2 step. Horned Cheetah's "whenever this
--- creature deals damage" then fires once for Showstopping Surprise's damage to
--- each other creature, which
+-- 702.15e's separate life gain events OUT of the bracket: `processDamage` is
+-- the batch, and `recordLifelinkGains` lands its gains after it. This
+-- composition is every noncombat caller's: CR 608.2f makes one instruction's
+-- damage one Parun.Types.EventGroup, which
 -- data/scenarios/card-trigger/cr-608-2f-horned-cheetah-dealing-damage-to-each-other-creature-triggers-once.json
 -- proves.
 --
 -- Answers the events the batch actually DEALT (CR 120.4b), after prevention and
--- redirection, for an instruction that records their total or their recipients
--- (Parun.Types.DealDamage's `tally` and `damaged`).
---
--- `settle` is Event.drawSeries', for the draws Lich makes in place of a gain
--- the batch causes (CR 614.11a).
+-- redirection. `settle` is Event.drawSeries', for the draws Lich makes in place
+-- of a gain the batch causes (CR 614.11a).
 applyDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game [DamageEvent.DamageEvent]
 applyDamage settle events = Event.holdingDraws settle $ do
   (dealt, gains) <- Event.simultaneously (processDamage settle events)
@@ -1216,13 +1052,11 @@ applyDamage settle events = Event.holdingDraws settle $ do
 
 -- applyDamage minus lifelink's gain RECORDS, returning the events dealt and the
 -- SETTLED gains so the caller can record those where its own bracket does not
--- reach. The gain itself -- the life total -- is written here, since CR 120.4c
--- processes it with the damage's other results (see the note on `lost`).
+-- reach. The gain itself is written here, since CR 120.4c processes it with the
+-- damage's other results (see the note on `lost`).
 --
--- Settled and not the raw damage: each gain goes through Event.resolveLifeGain,
--- CR 614.1's funnel for the class, so a LifeGainR row resizes it -- and the
--- record has to name what the player actually gained, or a "whenever you gain
--- life" trigger would read the amount before the replacement.
+-- Settled and not the raw damage: a LifeGainR row resizes a gain, and the
+-- record has to name what the player actually gained.
 processDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [(PlayerId.PlayerId, Natural.Type.Natural)])
 processDamage settle events = do
   (resolved, prevented) <- Event.resolveDamageBatch events
@@ -1242,44 +1076,39 @@ processDamage settle events = do
         oid <- Recipient.objectOf (DamageEvent.target ev)
         Monad.guard (Set.member CardType.Creature (Projection.damagedCardTypes board (DamageEvent.target ev)))
         Projection.toughnessOf oid board
-      -- CR 120.3e: mark the damage. CR 120.3d's alternative -- the -1/-1 counters
-      -- a wither and/or infect source's damage causes instead -- is in
-      -- `counterResults` below rather than here, since it goes through
-      -- Event.putCountersTogether, CR 122.6's funnel, and this fold is pure.
+      -- CR 120.3e: mark the damage. CR 120.3d's -1/-1 counters are in
+      -- `counterResults` below, since they go through CR 122.6's funnel and
+      -- this fold is pure.
       --
-      -- The disjunction is CR 120.3d's "wither and/or infect" verbatim, and its
-      -- scope is this creature arm ALONE: CR 120.3a's life-loss exception names
-      -- infect and not wither, so markOne's ToPlayer arm below stays infect-only.
+      -- "Wither and/or infect" is this creature arm's ALONE: CR 120.3a's
+      -- life-loss exception names infect and not wither, so markOne's ToPlayer
+      -- arm below stays infect-only.
       markCreature ev oid g =
         if DamageEvent.dealtByInfect ev || DamageEvent.dealtByWither ev
           then g
           else
             let hurt obj = obj {Object.damage = Object.damage obj + DamageEvent.amount ev, Object.damageBySource = Map.insertWith (+) (DamageEvent.source ev) (DamageEvent.amount ev) (Object.damageBySource obj)}
              in g {GameState.objects = Map.adjust hurt oid (GameState.objects g)}
-      -- CR 306.8 / CR 120.3c and CR 310.6 / CR 120.3h: the loyalty or defense
-      -- counters the `counterLosses` pass below settled, removed. Floored at 0
-      -- rather than wrapped, because Object.counters is Natural while CR 306.5c
-      -- makes loyalty and CR 122.1g defense the COUNT of those counters, and
-      -- destroying nothing (CR 120.5): CR 704.5i and CR 704.5v are what read the 0.
+      -- CR 306.8 / 120.3c and CR 310.6 / 120.3h: the loyalty or defense
+      -- counters the `counterLosses` pass below settled, removed. Floored at 0,
+      -- because Object.counters is Natural, and destroying nothing (CR 120.5):
+      -- CR 704.5i and CR 704.5v are what read the 0.
       --
-      -- Modification.LoyaltyIsToughness's loyalty is toughness, so the loss lowers
-      -- that instead, Event.removeCountersPure's redirect.
+      -- Modification.LoyaltyIsToughness's loyalty is toughness, so the loss
+      -- lowers that instead, Event.removeCountersPure's redirect.
       removeCounters g (oid, kind, n)
         | n > 0 && Event.loyaltyAsToughness oid kind g = Event.moveToughness oid (negate (toInteger n)) g
         | otherwise =
             let have obj = Map.findWithDefault 0 kind (Object.counters obj)
                 strip obj = obj {Object.counters = Map.insert kind (Natural.minusSaturating (have obj) n) (Object.counters obj)}
              in g {GameState.objects = Map.adjust strip oid (GameState.objects g)}
-      -- CR 120.3e's mark, for a recipient Projection.damagedCardTypes calls a
-      -- creature. CR 120.3's other results for a permanent, CR 120.3c's and CR
-      -- 120.3h's counters, are `counterLosses` below, so a permanent that is
-      -- both a creature and a planeswalker takes the mark AND loses loyalty
-      -- counters from one event.
+      -- CR 120.3e's mark. CR 120.3c's and CR 120.3h's counters are
+      -- `counterLosses` below, so a permanent that is both a creature and a
+      -- planeswalker takes the mark AND loses loyalty counters from one event.
       --
-      -- `board` is the state the batch is applied AGAINST and not the accumulator,
-      -- so every event in one CR 120.4b batch classifies its recipient off the same
-      -- board -- CR 510.2's simultaneity, which an earlier event in the fold must
-      -- not disturb.
+      -- `board` is the state the batch is applied AGAINST and not the
+      -- accumulator, so every event in one batch classifies its recipient off
+      -- the same board (CR 510.2).
       onPermanent ev oid g =
         if Set.member CardType.Creature (damagedTypesOf ev) then markCreature ev oid g else g
       -- CR 120.3c and CR 120.3h: the card type that earns each counter result,
@@ -1303,13 +1132,10 @@ processDamage settle events = do
       damagedTypesOf = DamageEvent.recipientCardTypes
       markOne g ev = case DamageEvent.target ev of
         -- Every object-shaped recipient goes through one arm, INCLUDING
-        -- Recipient.ToObject: CR 120.1a's three card types are what decide the
-        -- results, and onPermanent asks the projection for them rather than
-        -- trusting the tag. Combat never builds a ToObject (CR 510.1b-d name a
-        -- creature, a player, a planeswalker or a battle) and the one producer that
-        -- can -- Resolve's DealDamage arm, naming a permanent generically -- runs
-        -- every recipient through damageRecipient above first, so this arm is
-        -- defensive; what it must not be is a silent drop.
+        -- Recipient.ToObject: onPermanent asks the projection for CR 120.1a's
+        -- card types rather than trusting the tag. The ToObject arm is
+        -- defensive, damageRecipient above having narrowed the tag first; what
+        -- it must not be is a silent drop.
         Recipient.ToCreature oid -> onPermanent ev oid g
         Recipient.ToPlaneswalker oid -> onPermanent ev oid g
         Recipient.ToBattle oid -> onPermanent ev oid g
@@ -1323,29 +1149,14 @@ processDamage settle events = do
         -- same reason.
         Recipient.ToPlayer _ -> g
       -- CR 903.10a: the running tally of COMBAT damage each commander has dealt
-      -- each player, kept under the commander itself (Player.commanderDamage) --
-      -- CR 702.124d counts a partner deck's two separately.
+      -- each player, kept under the commander itself (Player.commanderDamage),
+      -- since CR 702.124d counts a partner deck's two separately.
       --
-      -- A pass of its own rather than a line inside markOne, for the lifelink
-      -- gain pass's reason: the tally is not one of CR 120.3's results at all --
-      -- it is a record CR 903.10a keeps beside them -- so no arm of markOne can
-      -- turn it off.
-      --
-      -- Asked of `board`, the pre-batch state the rest of applyDamage classifies
-      -- against, so every event in one batch reads the same answer to "was the
-      -- source a commander" -- CR 510.2's simultaneity, which an earlier event in
-      -- the fold must not disturb.
-      --
-      -- Over `survivors`, so prevented and replaced damage never counts: rule
-      -- 903.10a counts damage DEALT.
-      --
-      -- COMBAT damage only, which is rule 903.10a's own word and why the kind is
-      -- tested rather than assumed: Parun.Engine.Resolve's DealDamage arm builds
-      -- Noncombat events from the very same sources.
-      --
-      -- Players only, so this is a walk of its own rather than a row in
-      -- onPermanent's `results` list: that list is keyed by CardType and a player
-      -- has none (Projection.damagedCardTypes answers empty for one).
+      -- A pass of its own rather than a line inside markOne: the tally is not
+      -- one of CR 120.3's results, so no arm of markOne may turn it off. Asked
+      -- of `board`, the pre-batch state, so every event in one batch reads the
+      -- same answer to "was the source a commander" (CR 510.2). Over
+      -- `survivors`, since the rule counts damage DEALT.
       tallyOne g ev = case DamageEvent.target ev of
         Recipient.ToPlayer pid
           | DamageEvent.kind ev == DamageKind.Combat ->
@@ -1359,26 +1170,17 @@ processDamage settle events = do
                in g {GameState.players = Map.adjust counted pid (GameState.players g)}
         _ -> g
       -- CR 119.2: damage dealt to a player CAUSES that player to lose that much
-      -- life, so the loss is recorded here and never by Parun.Engine.Resolve's
-      -- LoseLife arm, which no damage runs through.
+      -- life, so the loss is recorded here and never by Resolve's LoseLife arm.
       --
-      -- A separate pass rather than a line inside markOne, for the reason the
-      -- recording block below gives: markOne runs BEFORE either record is
-      -- appended, so a life loss written there would be logged ahead of the
-      -- damage that caused it, and CR 603.3a's control sample would be taken
-      -- before the cause it describes.
+      -- A separate pass because markOne runs BEFORE either record is appended:
+      -- a life loss written there would be logged ahead of the damage that
+      -- caused it, and CR 603.3a's control sample taken too early.
       --
-      -- Only where life was actually lost. CR 120.3b's infect diversion replaces
-      -- the life loss with poison counters, and a 0-damage event loses nothing --
-      -- neither is a life loss event for CR 702.179d to see. Only players: CR
-      -- 120.3c and CR 120.3d take a permanent's damage somewhere else entirely.
-      --
-      -- Infect and NOT wither, which is CR 120.3a's own wording. Pinned by
-      -- DamageSpec's Wither group, which asserts the recorded LifeLost event and
-      -- not merely the total.
-      -- The amount is the one the `lost` pass below settled and wrote, never the
-      -- damage: under Worship a player dealt 10 at 5 life loses 4, and the record
-      -- has to say so or a "whenever you lose life" clause reads the wrong number.
+      -- Only where life was actually lost: infect replaces the loss with poison
+      -- counters (CR 120.3b), and wither does not (CR 120.3a; DamageSpec's
+      -- Wither group). The amount is the one the `lost` pass below settled and
+      -- wrote, never the damage: under Worship a player dealt 10 at 5 life
+      -- loses 4.
       lifeLostBy ev losing = case DamageEvent.target ev of
         Recipient.ToPlayer pid
           | not (DamageEvent.dealtByInfect ev),
@@ -1386,35 +1188,21 @@ processDamage settle events = do
               [Event.lifeLost LifeLossCause.ByDamage pid losing]
         _ -> []
       -- CR 120.3h's and CR 120.3c's counter removals, recorded so a trigger
-      -- watching counters come off has an event to fire off: CR 310.12b's "when
-      -- the last defense counter is removed" for the battle half, and Chandra,
-      -- Fire Artisan's "whenever one or more loyalty counters are removed" for the
-      -- planeswalker half. BOTH kinds, because the two rules differ in nothing but
-      -- the counter kind -- the same reason `removeCounters` above is one function.
+      -- watching counters come off has an event to fire off (CR 310.12b,
+      -- Chandra, Fire Artisan).
       --
-      -- ONE record per PERMANENT per kind and not one per damage event, which is
-      -- CR 510.2's simultaneity taken seriously: two unblocked attackers that
-      -- between them take a defense-5 battle to 0 removed its last defense counter
-      -- ONCE, so the Siege ability triggers once, and two that take two loyalty
-      -- counters off a planeswalker fire Chandra's trigger once for two rather than
-      -- twice for one. A per-event record would also have neither event reach 0 and
-      -- the Siege trigger would never fire at all.
+      -- ONE record per PERMANENT per kind and not one per damage event (CR
+      -- 510.2): two attackers that between them take a defense-5 battle to 0
+      -- removed its last defense counter ONCE, and with a record each neither
+      -- would reach 0.
       --
-      -- Read as a BEFORE/AFTER pair off the two boards rather than summed out of
-      -- the events, so the record describes what actually came off: the floor in
-      -- removeCounters above means 4 damage to a defense-1 battle removes one counter,
-      -- not four. That is also why this is a DIFF rather than a call to
-      -- Event.removeCounters, CR 122's funnel: `markOne` is a pure fold and the
-      -- funnel is a Game action, so routing it would emit one event per damage
-      -- event and lose both properties above.
+      -- A BEFORE/AFTER pair off the two boards rather than summed out of the
+      -- events, so the record describes what actually came off past
+      -- removeCounters' floor. Not a call to Event.removeCounters, CR 122's
+      -- funnel, which would emit one event per damage event.
       --
-      -- Every PERMANENT a surviving event named, not only the ones tagged
-      -- ToBattle or ToPlaneswalker: whether a counter actually came off is what the
-      -- before/after pair below answers, so this need not classify the recipient a
-      -- second time -- and a permanent that is a battle or a planeswalker under
-      -- some other tag (CR 120.3h alongside CR 120.3e) is therefore not missed. A
-      -- permanent that is both yields two records, one per kind, which is what CR
-      -- 120.3's "one or more of the following results" says.
+      -- Every PERMANENT a surviving event named, whatever its tag: whether a
+      -- counter came off is what the pair answers.
       permanentHit ev = Recipient.objectOf (DamageEvent.target ev)
       -- Battle.defenseOn generalized over the kind, which is the whole change: it
       -- is that function's body with CounterKind.Defense taken as an argument.
@@ -1434,49 +1222,33 @@ processDamage settle events = do
           (\oid -> Foldable.concatMap (\kind -> removalOn kind before after oid) [CounterKind.Loyalty, CounterKind.Defense])
           (ListUtils.nubOrd (Maybe.mapMaybe permanentHit survivors))
       -- CR 120.3b / 702.90b, CR 120.3d / 702.90c / 702.80a and CR 120.3g /
-      -- 702.164c: the counters a damage event CAUSES, placed through
-      -- Event.putCountersTogether and Event.putPlayerCounters -- CR 122.6's two
-      -- funnels -- so a counter replacement reaches them (Vorinclex, Monstrous Raider). This
-      -- answers one event's shares, each under its recipient and cause;
-      -- `addedUp` below makes the batch's placements of them.
+      -- 702.164c: the counters a damage event CAUSES, placed through CR 122.6's
+      -- funnels so a counter replacement reaches them. One event's shares, each
+      -- under its recipient and cause; `addedUp` below makes the batch's
+      -- placements of them. Not an arm of markOne, because those funnels are
+      -- Game actions and the fold above is pure.
       --
-      -- Not an arm of markOne, because those funnels are Game actions and the fold
-      -- above is pure. That is the whole reason for the split: the three rules are
-      -- as much "the damage's results" as the mark and the life loss are.
+      -- The PUTTER is the damage SOURCE's controller, read through
+      -- controllerWithLastKnown since a source may have killed itself to deal
+      -- the damage (Ghitu Fire-Eater, CR 608.2h).
       --
-      -- The PUTTER is the damage SOURCE's controller, which all three rules name
-      -- outright: "that source's controller" in CR 120.3b and CR 120.3d, "that
-      -- creature's controller" in CR 120.3g, whose source is that creature. Read
-      -- through controllerWithLastKnown, the reader damageEvent's riders use, since
-      -- CR 608.2h's last known information is all that is left of a source that
-      -- killed itself to deal the damage (Ghitu Fire-Eater); Nothing survives only
-      -- for an id nothing was ever filed under, which no producer builds.
+      -- CounterCause.ByRule and not ByEffect: CR 120.3's results are dictated
+      -- by the rules, so a clause naming a player (Vorinclex) reaches these,
+      -- and CR 614.16's own subject (Doubling Season) does not.
       --
-      -- CounterCause.ByRule and not ByEffect: rule 120.3's results are dictated by
-      -- the rules, not by "the effect of a resolving spell or ability" nor by
-      -- "another replacement or prevention effect", which are CR 614.16's two
-      -- admitted causes. So a clause naming a player (Vorinclex) reaches these,
-      -- and rule 614.16's own subject (Doubling Season) does not -- the same split
-      -- CR 715.3c's lore counter falls on.
-      --
-      -- Read against `board` for both the putter and the recipient's card types,
-      -- so every event in the batch answers CR 510.2's questions off one state.
-      --
-      -- Parun.EntryReplacementSpec's "Counters damage causes" group is the
-      -- proof, on both axes: that a replacement reaches these at all, and that
-      -- it is the SOURCE's controller and not the recipient who is putting
-      -- them.
+      -- Read against `board`, so every event in the batch answers off one state
+      -- (CR 510.2). Parun.EntryReplacementSpec's "Counters damage causes" group
+      -- proves it.
       counterResults ev =
         let poison =
               -- CR 120.3b's poison REPLACES the life loss and CR 120.3g's is IN
               -- ADDITION to the damage's other results, so a source with both
-              -- gives the sum. Toxic is scoped to COMBAT damage, so a noncombat
-              -- event's captured value is ignored.
+              -- gives the sum. Toxic is scoped to COMBAT damage.
               --
               -- ONE placement and not two:
               -- docs/decisions/whether-infect-and-toxic-from-one-source-give-poison-once.md.
-              -- No printing has both keywords, but Tainted Strike gives
-              -- infect to a toxic creature (DamageSpec hand-builds the event).
+              -- No printing has both keywords, but Tainted Strike gives infect
+              -- to a toxic creature (DamageSpec hand-builds the event).
               (if DamageEvent.dealtByInfect ev then DamageEvent.amount ev else 0)
                 + case DamageEvent.kind ev of
                   DamageKind.Combat -> DamageEvent.dealtByToxic ev
@@ -1509,33 +1281,30 @@ processDamage settle events = do
       -- CR 510.2: the batch's counters on one recipient are one placement, by
       -- each putter's share, so a replacement applies to it once (CR 614.5;
       -- Vizier of Remedies' ruling of 2017-04-18). In first-appearance order.
-      -- Proved by the scenarios
+      -- The scenarios
       -- cr-510-2-vizier-of-remedies-saves-one-counter-from-two-infect-blockers and
-      -- cr-510-2-winding-constrictor-adds-one-poison-counter-for-two-infect-attackers,
-      -- and for two teammates' sources by their team pairs.
+      -- cr-510-2-winding-constrictor-adds-one-poison-counter-for-two-infect-attackers
+      -- prove it for a creature and for a player.
       --
-      -- A zero is dropped: CR 122.6 has no zero placement to replace, and raising
-      -- one would let a Uses.Once counter replacement be spent on an event that
-      -- never happened -- a fence, no printing in the pool having one to spend.
+      -- A zero is dropped: raising one would let a Uses.Once counter
+      -- replacement be spent on an event that never happened -- a regression
+      -- fence, no printing having one to spend.
       addedUp kind shares =
         let totals = fmap (Map.filter (> 0)) (Map.fromListWith (Map.unionWith (+)) shares)
          in Maybe.mapMaybe
               (\key -> (,) key . fmap (Map.singleton kind) <$> Monad.mfilter (not . Map.null) (Map.lookup key totals))
               (ListUtils.nubOrd (fmap fst shares))
   -- CR 120.3f: lifelink damage gains its source's controller that much life, IN
-  -- ADDITION to the damage's other results. A pass of its own over the same
-  -- survivors, deliberately not a branch inside `markOne`, so no edit to an arm
-  -- of CR 120.3 can turn it into "instead".
+  -- ADDITION to the damage's other results, whatever it was dealt to (CR
+  -- 702.15b). A pass of its own, so no edit to an arm of `markOne` can turn it
+  -- into "instead". Over `survivors`, so CR 615.6's prevented event gains
+  -- nobody anything.
   --
-  -- Every survivor, whatever it was dealt to: CR 702.15b hangs the gain off the
-  -- SOURCE. Over `survivors`, so CR 615.6's prevented event gains nobody
-  -- anything.
-  --
-  -- Performed HERE and not in the fold below, because CR 120.4c processes the
-  -- damage into ALL of its results as one event and the life-loss pass that
-  -- follows reads the resulting total off the live board (see the note on
-  -- `lost`). Writing the gain afterwards let a floor row (Worship) fire on a
-  -- drain a simultaneous gain covered; see #2563.
+  -- Performed HERE because CR 120.4c processes the damage into ALL of its
+  -- results as one event, and the life-loss pass that follows reads the
+  -- resulting total off the live board (see the note on `lost`). Gaining
+  -- afterwards would let a floor row (Worship) fire on a drain a simultaneous
+  -- gain covered.
   --
   -- The loss pass gathers its rows off `board`, so a row's condition reading a
   -- life total (Elderscale Wurm's) is judged before the event, not on this
@@ -1543,24 +1312,16 @@ processDamage settle events = do
   -- scenarios data/scenarios/life-replacement/cr-120-4c-elderscale-wurm-*.json
   -- prove both directions.
   --
-  -- Ahead of `markOne` and `tallyOne` too, which changes nothing they can see:
-  -- those write GameState.objects and Player.commanderDamage, and this writes
-  -- Player.life. The RECORD lands later still, in recordLifelinkGains, after
-  -- the damage that caused it.
-  --
-  -- Over `lifelinkGains` -- one proposal per (source, gainer) -- rather than
-  -- per damage event (CR 702.15e): one source dealing damage to several
-  -- recipients at once causes ONE life gain event, which a LifeGainR row is
-  -- spent on once under CR 614.5.
-  --
-  -- Through Event.resolveLifeGain, CR 614.1's funnel for the class, and the
-  -- SETTLED amount is what moves the total and what the record names.
+  -- One proposal per (source, gainer) rather than per damage event (CR
+  -- 702.15e), so a LifeGainR row is spent on it once (CR 614.5). The SETTLED
+  -- amount is what moves the total and what the record names.
   --
   -- Lich's draws in a gain's place wait for the rest of the event (CR 121.7,
   -- Event.holdingDraws), its own queued rewrites included. `settle` then runs
   -- between them (CR 614.11a). data/scenarios/replacement's
   -- cr-614-11a-forbidden-crypt-s-loss-meets-lich-s-mirror-between-lifelink-draws
-  -- and cr-120-4b-kill-suit-cultist-s-destruction-lands-before-lich-s-lifelink-draws
+  -- and
+  -- cr-120-4b-kill-suit-cultist-s-destruction-lands-before-lich-s-lifelink-draws
   -- prove both.
   gains <-
     Traversable.for (lifelinkGains survivors) $ \(pid, total) -> do
@@ -1651,28 +1412,17 @@ processDamage settle events = do
   -- CR 608.2i: each surviving event is RECORDED, not enqueued. Sba consumes by
   -- bumping TurnRegisters.damageScannedThrough; the record survives the check.
   --
-  -- CR 615.13's preventions are recorded FIRST, which is the order they happened
-  -- in: a prevention is applied inside the CR 616.1 loop, which settles what the
-  -- event will be BEFORE the surviving damage is dealt. Both records land inside
-  -- one CR 117.5 boundary, so the two kinds of trigger are gathered together
-  -- either way and CR 603.3b lets their controller order them; what this fixes is
-  -- the canonical order the prompt indexes into.
+  -- CR 615.13's preventions are recorded FIRST, the order they happened in. All
+  -- of it lands inside one CR 117.5 boundary, so this fixes only the canonical
+  -- order the CR 603.3b prompt indexes into.
   --
-  -- One record per APPLICATION, never per recipient: groupPreventions has already
-  -- collapsed the batch to CR 615.13's own unit, and the record carries the whole
-  -- per-source, per-recipient map so that a trigger scoped to one of them can
-  -- still read its share.
-  --
-  -- And only the applications that PREVENTED something are recorded, which is CR
-  -- 615.13's own condition: such an ability triggers each time a prevention
-  -- effect is applied to one or more simultaneous damage events "and prevents
-  -- some or all of that damage". CR 615.12's inert application is exactly the one
-  -- that prevents none of it, and it is on this list at an amount of 0 --
-  -- Replacement.preventionBy puts it there so that its CR 615.5 rider still
-  -- queues below, which is why the gate is here rather than on the list. The
-  -- proof is Phyrexian Vindicator's trigger staying silent against Spider-Punk's
-  -- unpreventable damage while Phantom Tiger's counter still comes off
-  -- (Parun.ReplacementSpec).
+  -- One record per APPLICATION, carrying the whole per-source, per-recipient
+  -- map so a trigger scoped to one of them can read its share. Only the
+  -- applications that PREVENTED something: Replacement.preventionBy lists CR
+  -- 615.12's inert one at an amount of 0 so that its CR 615.5 rider still
+  -- queues below, which is why the gate is here rather than on the list.
+  -- Phyrexian Vindicator's trigger staying silent against Spider-Punk's
+  -- unpreventable damage proves it (Parun.ReplacementSpec).
   State.modify'
     ( \gs ->
         let marked = Foldable.foldl' removeCounters (Foldable.foldl' markOne gs survivors) counterLosses
@@ -1680,56 +1430,39 @@ processDamage settle events = do
             noted = Foldable.foldl' (\g p -> tallyPrevention p (Event.recordEvent (GameEvent.DamagePrevented (DamagePrevented.MkDamagePrevented (Prevention.by p) (Prevention.amounts p))) g)) tallied (filter (\p -> Foldable.sum (fmap Foldable.sum (Prevention.amounts p)) > 0) prevented)
             dealt = Foldable.foldl' (\g ev -> Event.recordEvent (GameEvent.DamageDealt ev) g) noted survivors
          in -- CR 119.2's life loss is recorded AFTER the damage that caused it,
-            -- which is the same reasoning the prevention/damage order above
-            -- follows: both land inside one CR 117.5 boundary, so the triggers
-            -- are gathered together either way, and this fixes only the
-            -- canonical order. Processed from the damage under CR 120.4c, and
-            -- logged after it because a cause reads before its consequence.
+            -- CR 119.2's life loss, and CR 120.3c's and CR 310.6's counter
+            -- removals, are recorded AFTER the damage that caused them, a
+            -- canonical order alone.
             --
-            -- CR 120.3f's gain is NOT here: recordLifelinkGains lands it after
-            -- the whole batch, outside any bracket the caller put around it,
-            -- because CR 702.15e makes each source's gain an event of its own.
+            -- CR 120.3f's gain is NOT here: recordLifelinkGains lands it
+            -- outside any bracket the caller put around the batch, because CR
+            -- 702.15e makes each source's gain an event of its own.
             --
-            -- CR 120.3c's and CR 310.6's counter removals join the losses, after
-            -- the damage and for the same reason: they are a RESULT of it (CR
-            -- 120.3c, CR 120.3h), so the cause reads first. `marked` is the board
-            -- markOne left, which is what makes the pair the removal that
-            -- actually happened.
+            -- `marked` is the board markOne left, which is what makes the pair
+            -- the removal that actually happened.
             Foldable.foldl'
               (\g record -> Event.recordEvent (record g) g)
               dealt
               (Foldable.concatMap (uncurry lifeLostBy) (zip survivors lost) <> fmap const (removalsBetween board marked))
     )
-  -- CR 120.3's counter results, run AFTER the records above for `lifeLostBy`'s
-  -- reason: putCountersTogether records CR 122.6's own CountersPut, and a cause reads
-  -- before its consequence. Both land inside one CR 117.5 boundary, so what this
-  -- settles is the canonical order and not which triggers are gathered.
+  -- CR 120.3's counter results, run AFTER the records above:
+  -- putCountersTogether records CR 122.6's own CountersPut, and a cause reads
+  -- before its consequence.
   --
-  -- The placements are simultaneous with the damage under CR 120.3, so nothing may
-  -- observe the board between the fold above and this pass -- which is why it
-  -- reads `board` rather than the state it is running against.
+  -- The placements are simultaneous with the damage, so this reads `board`
+  -- rather than the state it is running against.
   let (onObjects, onPlayers) = Either.partitionEithers (Foldable.concatMap counterResults survivors)
   Monad.void (Event.putSharesTogether Nothing (addedUp CounterKind.MinusOneMinusOne onObjects))
   Event.putPlayerCounters (addedUp PlayerCounterKind.Poison onPlayers)
-  -- CR 615.5: "the rest of the effect takes place immediately afterward". This
-  -- module cannot run it -- Parun.Engine.Resolve depends on this one -- so the
-  -- applications that carry an additional effect are QUEUED and Resolve drains
-  -- them, which both of this function's callers do before anything else can
-  -- observe the board. Only the ones with a rider, so the queue is empty on
-  -- every board but the handful this rule reaches.
+  -- CR 615.5: "the rest of the effect takes place immediately afterward".
+  -- Parun.Engine.Resolve depends on this module, so the applications that carry
+  -- an additional effect are QUEUED and Resolve drains them, which both of this
+  -- function's callers do before anything else can observe the board.
   --
-  -- Appended AFTER the records above, which is the order the two happened in:
-  -- the CR 608.2i record is of the prevention itself and the rider is the "rest
-  -- of the effect". Nothing is inspected here; the rider is an opaque payload
-  -- copied from Prevention to the queue.
-  --
-  -- Filtered on the RIDER and not on the amount, which is the record above's
-  -- gate exactly reversed: CR 615.12 says an inapplicable prevention is still
-  -- applied and "any
-  -- additional effects they have will take place", so an application that
-  -- prevented 0 owes its rider just the same. One scaled by the damage "prevented
-  -- this way" then reads 0 through Binding.eventAmount (Test of Faith puts on no
-  -- counter), and one scaled by "that damage" reads the whole of it through
+  -- Filtered on the RIDER and not on the amount: an application that prevented
+  -- 0 owes its rider just the same (CR 615.12). One scaled by the damage
+  -- "prevented this way" then reads 0 through Binding.eventAmount (Test of
+  -- Faith), and one scaled by "that damage" reads the whole of it through
   -- Binding.offeredDamage (Polukranos, Unchained).
   State.modify' $ \gs ->
     gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingPreventionRiders = StoredEffects.pendingPreventionRiders (GameState.stored gs) <> Seq.fromList (filter (Maybe.isJust . Prevention.rider) prevented)}}
@@ -1744,56 +1477,21 @@ tallyPrevention p gs = case Replacement.printedBy (Prevention.by p) of
   Just printer -> gs {GameState.damagePreventedBy = Map.insertWith (+) printer (Foldable.sum (fmap Foldable.sum (Prevention.amounts p))) (GameState.damagePreventedBy gs)}
 
 -- CR 120.3f's gain, RECORDED -- processDamage performs it and hands back what
--- it settled -- so that "whenever you gain life" sees lifelink (CR 702.15b) and
--- not only an effect that says the words. The record lands here and the gain itself earlier, which
--- is the split `lifeLostBy` there already has.
+-- it settled -- so that "whenever you gain life" sees lifelink (CR 702.15b).
 --
--- A function of its own, run AFTER processDamage and so after any bracket a
--- caller puts around it, because CR 702.15e makes each lifelink source's gain a
--- life gain EVENT of its own: "if multiple sources with lifelink deal damage at
--- the same time, they cause separate life gain events". dealWave brackets a
--- combat damage step as one Parun.Types.EventGroup (CR 510.2), and a gain
--- recorded inside that bracket shares it, which fused two attackers' gains into
--- one trigger event for a OneOrMore TriggerCondition.LifeChanges. At depth 0 --
--- every caller today -- each record is a group of its own; a bracket an outer
--- caller left open would take them all, as it takes everything.
+-- Run AFTER processDamage and so after any bracket a caller puts around it,
+-- because CR 702.15e makes each lifelink source's gain a life gain EVENT of its
+-- own; inside dealWave's bracket two attackers' gains would fuse into one
+-- trigger event. A bracket an outer caller left open would take them all.
+--
+-- ONE record per SOURCE: two sources are two events, and one source dealing
+-- damage to several recipients at once is one. First-appearance order.
 -- data/scenarios/life-trigger's "CR 702.15e two lifelink attackers connecting
--- at once are two life gain events" is the proof.
+-- at once are two life gain events" and "CR 119.9 one lifelink source damaging
+-- two blockers at once is one life gain event" prove both directions.
 --
--- Logged after the damage, its loss and its counter results, which is the
--- order a cause reads before its consequence. All of it lands inside one CR
--- 117.5 boundary, so the triggers are gathered together either way and this
--- fixes only the canonical order.
---
--- ONE record per SOURCE, which is both directions of CR 702.15e at once: two
--- sources are two events, so summing them first would give a Pridemate one
--- counter where it is owed two; one source dealing damage to several recipients
--- at the same time is ONE event, so recording per damage event would give it two
--- where it is owed one. CR 119.9 reads the trigger as "whenever a source causes
--- [a player] to gain life", and the amount is that source's whole damage.
---
--- Keyed on the gainer as well as the source, which no board reaches today --
--- CR 702.15b resolves one source's lifelink to one player -- and is what the key
--- MEANS rather than a defence: the record names a player, so two players would
--- be two gains however few sources caused them.
---
--- First-appearance order, so the records read in the order the batch dealt its
--- damage. data/scenarios/life-trigger's "CR 702.15e two lifelink attackers
--- connecting at once are two life gain events" and "CR 119.9 one lifelink
--- source damaging two blockers at once is one life gain event" prove both
--- directions.
---
--- Whom the damage was dealt to is none of this function's business, exactly as
--- it is none of processDamage's gain pass's: CR 702.15b hangs the gain off the
--- SOURCE, so damage to a creature or a planeswalker gains life just as damage to
--- a player does.
--- `lifeLostBy` scopes to a player recipient because CR 120.3a does; this one
--- must not.
---
--- CR 119.9's zero guard, stated HERE rather than left to the callers, and the
--- same posture `lifeLostBy` takes. It is live rather than a restatement now that
--- the amounts are SETTLED: a rewrite that resized a gain to nothing would leave a
--- 0 here, and rule 119.9 says no life gain event has occurred.
+-- CR 119.9's zero guard is live: a rewrite that resized a gain to nothing
+-- leaves a 0 here.
 recordLifelinkGains :: [(PlayerId.PlayerId, Natural.Type.Natural)] -> Game.Type.Game ()
 recordLifelinkGains gains =
   State.modify' $ \gs ->
@@ -1817,16 +1515,14 @@ lifelinkGains survivors =
       totals = Map.fromListWith (+) keyed
    in fmap (\key -> (snd key, Map.findWithDefault 0 key totals)) (ListUtils.nubOrd (fmap fst keyed))
 
--- Deal one combat damage step, returning True iff this was the FIRST of two --
+-- Deal one combat damage step, returning True iff this was the FIRST of two,
 -- i.e. a second combat damage step must be spliced (CR 510.4).
 --
--- Which creatures assign is read LIVE off the projection at this boundary, never
--- precomputed. `struckFirst` both routes the wave and records CR 510.4's "had
--- first strike or double strike as the first step began" snapshot. Only
--- creatures still on the battlefield assign, so a striker killed in the first
--- step is gone for the second.
---
--- `settle` is applyDamage's.
+-- Which creatures assign is read LIVE off the projection at this boundary,
+-- never precomputed, and only creatures still on the battlefield assign.
+-- `struckFirst` both routes the wave and records CR 510.4's "had first strike
+-- or double strike as the first step began" snapshot. `settle` is
+-- applyDamage's.
 dealCombatDamage :: Settle.Settle -> Game.Type.Game Bool
 dealCombatDamage settle = do
   gs <- State.get
@@ -1866,24 +1562,18 @@ dealCombatDamage settle = do
 
 -- Gather this wave's damage under `assigns` and apply it.
 --
--- ONE Parun.Types.EventGroup for the whole wave's damage, which is CR 510.2 in
--- as many words: "all combat damage that's been assigned is dealt
--- simultaneously". CR 603.2c's batch conditions are what a board can read that
--- with -- TriggerCondition.PermanentsDealDamageToPlayer fires once per
--- damaged player or battle of the step where its per-damager twin fires once per event, and Parun.Engine.Event's
--- batchScoped is that fork. The life loss and counter removals processDamage
--- records ride inside the bracket too: CR 120.3's results of the damage,
--- simultaneous with it. Lifelink's gains do NOT: CR 702.15e makes each source's
--- gain a life gain event of its own, so recordLifelinkGains lands them once the
--- bracket has closed. Per WAVE and not per combat: CR 510.4's second combat
--- damage step is a second step, so a double striker that connects in both is
--- two occurrences.
+-- ONE Parun.Types.EventGroup for the whole wave's damage (CR 510.2), which CR
+-- 603.2c's batch conditions read, with the life loss and counter removals
+-- processDamage records inside it. Lifelink's gains land once the bracket has
+-- closed (CR 702.15e). Per WAVE and not per combat: a double striker that
+-- connects in both steps is two occurrences (CR 510.4).
 --
 -- A creature blocked by the planeswalker it attacks assigns it damage as each
 -- (CR 702.19b), which is one event, joined ahead of its replacements (CR 614.5;
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md).
--- Proved by the scenario
--- torbran-adds-to-a-trampler-s-damage-to-the-planeswalker-blocking-it-once.
+-- The scenario
+-- torbran-adds-to-a-trampler-s-damage-to-the-planeswalker-blocking-it-once
+-- proves it.
 dealWave :: Settle.Settle -> (ObjectId.ObjectId -> Bool) -> Game.Type.Game ()
 dealWave settle assigns = do
   assignment <- gatherCombatDamage assigns

@@ -188,16 +188,14 @@ castVerdict x gauges victim board verdictId =
 tapStateIn :: GameState.GameState -> ObjectId.ObjectId -> Maybe TapState.TapState
 tapStateIn gs oid = fmap Object.tapped (Game.lookupObject oid gs)
 
--- CR 607.2d: Pentarch Paladin's "{W}{W}, {T}: Destroy target permanent of the
--- chosen color" is linked to its "As this creature enters, choose a color", so
--- the slot reads the colour the Paladin chose (Oracle checked against Scryfall
--- on 2026-10-01). The choice is stamped rather than cast for; the entry road
--- that writes it is Painter's Servant's (Parun.ColorSpec).
+-- CR 607.2d: Pentarch Paladin's "destroy target permanent of the chosen color"
+-- reads the colour the Paladin chose as it entered. The choice is stamped
+-- rather than cast for; the entry road that writes it is Painter's Servant's
+-- (Parun.ColorSpec).
 --
--- bob holds a red Goblin Piker and a green Llanowar Elves, alice the Paladin
--- and two Plains, and the answerer PREFERS the Piker, falling back to whatever
--- else was offered. So each board shows what the engine offered by which
--- permanent dies.
+-- The answerer prefers bob's red Goblin Piker over his green Llanowar Elves,
+-- falling back to whatever else was offered, so which permanent dies shows what
+-- the engine offered.
 pentarchPaladinSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 pentarchPaladinSpec s registry = Spec.describe s "Pentarch Paladin" $ do
   let paladinBoard :: (Stack.HasCallStack) => Color.Color -> m (Maybe (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState))
@@ -299,9 +297,9 @@ vatsSpec s registry = Spec.describe s "V.A.T.S." $ do
 -- The Guildmage's ability is an illegal target for itself, so its lone legal
 -- target is kept unasked (Grip's ruling of 2004-10-04). A local answerer pins
 -- every draw to the offer's last candidate, where the Guildmage's later ability
--- would sit: a scenario's scheduled answer cannot name a prompt the rule elides.
--- Every candidate the Pyromancer's ability could be drawn onto shows a life or
--- damage change, so unchanged totals prove the counter.
+-- would sit: a scenario's scheduled answer cannot name a prompt the rule
+-- elides. Every candidate the Pyromancer's ability could be drawn onto shows a
+-- life or damage change, so unchanged totals prove the counter.
 gripOfChaosSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gripOfChaosSpec s registry = Spec.describe s "Grip of Chaos (CR 115.5)" $ do
   Spec.it s "CR 115.5 Grip of Chaos never redraws the Guildmage's ability onto itself, so the Pyromancer's ability is countered" $ do
@@ -408,27 +406,19 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
         Spec.assertBool s (not (Set.member (Recipient.ToPlayer S.bob) (casterless masked))) "CR 702.18a under Ivory Mask, bob is no casterless target"
         Spec.assertBool s (Set.member (Recipient.ToPlayer S.bob) (casterless warded)) "CR 702.11c under Leyline of Sanctity, he is"
 
-  -- data/scenarios/target's Dwell on the Past narrowing, on the FLOOR rather
-  -- than the ceiling, which is CR 601.2c's
-  -- other half: "In some cases, the number of targets will be defined by the
-  -- spell's text." A slot whose count is fixed at two has no announcement to
-  -- narrow -- the whole spell is illegal to cast when no coherent answer exists,
-  -- and CR 601.2e's reversal is a worse prompt than never offering the cast.
+  -- CR 601.2c on the floor rather than the ceiling: a slot whose count is fixed
+  -- at two has no announcement to narrow, so the whole spell is illegal to cast
+  -- when no coherent answer exists, and CR 601.2e's reversal is a worse prompt
+  -- than never offering the cast.
   --
-  -- Synthetic Exhume the Archive {1}{G} Sorcery (data/cards/synthetic-exhume-the-archive.json):
-  -- "Target player shuffles two target cards from their graveyard into their
-  -- library." SYNTHETIC because every printing whose target slot draws from
-  -- another slot's graveyard prints a minimum of zero -- Scryfall
-  -- o:"cards from their graveyard" -o:"up to" -o:"any number", 2026-08-31, no
-  -- hit with a targeted card slot; Dwell on the Past, Gaea's Blessing, Krosan
-  -- Reclamation, Memory's Journey, Quandrix Command, Rite of Renewal, Stream of
-  -- Consciousness and Witness the Future all say "up to", and Loaming Shaman says
-  -- "any number". Nothing in the CR forbids the card: rule 601.2c's own "the
-  -- number of targets will be defined by the spell's text" is exactly this shape.
+  -- Synthetic Exhume the Archive: "Target player shuffles two target cards from
+  -- their graveyard into their library." Synthetic because every printing whose
+  -- target slot draws from another slot's graveyard prints a minimum of zero
+  -- (Scryfall o:"cards from their graveyard" -o:"up to" -o:"any number",
+  -- 2026-08-31, no hit with a targeted card slot).
   --
-  -- TWO BOARDS differing in exactly one thing -- which graveyard the Bolt sits in
-  -- -- with the same two Forests paying the same {1}{G} and the Piker in bob's
-  -- graveyard both times.
+  -- Two boards differing in exactly one thing: which graveyard the Bolt sits
+  -- in.
   Spec.it s "CR 601.2c a spell demanding two cards from one graveyard is uncastable when no one graveyard holds two" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -441,22 +431,21 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
     Spec.assertBool s (S.castable S.alice togetherId together) "with both cards in bob's graveyard the spell has a coherent announcement"
     Spec.assertBool s (not (S.castable S.alice splitId split)) "split one apiece it has none, though the union still holds two"
 
-  -- CR 601.2c's offer for a bound that COUNTS a sibling slot at EQUALITY: the
-  -- only binding of the gauge slot that admits a candidate may name some but not
-  -- all of the gauge's candidates, so neither the union nor any one candidate
-  -- finds it.
+  -- CR 601.2c's offer for a bound that counts a sibling slot at equality: the
+  -- only binding of the gauge slot that admits a candidate may name some but
+  -- not all of the gauge's candidates, so neither the union nor any one
+  -- candidate finds it.
   --
-  -- Synthetic Counted Verdict {3}{B} Sorcery
-  -- (data/cards/synthetic-counted-verdict.json): "Tap up to three target
-  -- creatures you control, then destroy target creature with mana value equal to
-  -- the number of those creatures." SYNTHETIC: Scryfall o:"mana value equal to
-  -- the number of" o:target, 2026-10-08, finds no bound counting a sibling target.
+  -- Synthetic Counted Verdict: "Tap up to three target creatures you control,
+  -- then destroy target creature with mana value equal to the number of those
+  -- creatures." Synthetic: Scryfall o:"mana value equal to the number of"
+  -- o:target, 2026-10-08, finds no bound counting a sibling target.
   --
-  -- alice's four Typhoid Rats (mana value 1) are the gauge's candidates and bob's
-  -- Goblin Piker (mana value 2) the victim: against all four at once the bound is
-  -- 4, against each alone 1, and only two of them make it 2. bob's Hill Giant
-  -- (mana value 4) is what the union alone would admit, though no announcement of
-  -- at most three gauges can.
+  -- alice's four Typhoid Rats are the gauge's candidates and bob's Goblin Piker
+  -- (mana value 2) the victim: against all four at once the bound is 4, against
+  -- each alone 1, and only two of them make it 2. bob's Hill Giant (mana value
+  -- 4) is what the union alone would admit, though no announcement of at most
+  -- three gauges can.
   Spec.it s "CR 601.2c a bound counting a sibling slot is offered against every announcement that slot could make" $ do
     verdictBoard s registry 4 $ \verdict rats piker giant board verdictId -> do
       let victims = offeredVictims verdict board
@@ -489,13 +478,12 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   -- CR 601.2b: castability searches a gauge counted by X at every size, the X
   -- not yet being announced; the X=0 floor would refuse this cast.
   --
-  -- Synthetic Announced Verdict {X}{3}{B} Sorcery
-  -- (data/cards/synthetic-announced-verdict.json): "Tap X target creatures you
-  -- control, then destroy target creature with mana value equal to the number of
-  -- those creatures." SYNTHETIC for Counted Verdict's reason.
+  -- Synthetic Announced Verdict: "Tap X target creatures you control, then
+  -- destroy target creature with mana value equal to the number of those
+  -- creatures." Synthetic for Counted Verdict's reason.
   --
-  -- alice's Hill Giants (mana value 4) are the gauges, bob's Goblin Piker (mana
-  -- value 2) the victim. With one Giant no X reaches 2.
+  -- alice's Hill Giants are the gauges, bob's Goblin Piker (mana value 2) the
+  -- victim. With one Giant no X reaches 2.
   Spec.it s "CR 601.2b a sibling-count bound over X targets is searched at every X" $ do
     countedBoard s registry "Synthetic Announced Verdict" ["Hill Giant", "Hill Giant"] "Goblin Piker" $ \giants piker board verdictId -> do
       let after = castVerdict 2 giants piker board verdictId
@@ -507,13 +495,13 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   -- CR 601.2c's joint check over an "any number" gauge: a bare Members bound is
   -- answered exactly at any width, any other bound within Target.subsetBudget.
   --
-  -- Synthetic Wide Verdict {3}{B} Sorcery (data/cards/synthetic-wide-verdict.json):
-  -- "Tap any number of target creatures you control, then destroy target creature
-  -- an opponent controls with mana value equal to the number of those creatures
-  -- that are black." SYNTHETIC for Counted Verdict's reason.
+  -- Synthetic Wide Verdict: "Tap any number of target creatures you control,
+  -- then destroy target creature an opponent controls with mana value equal to
+  -- the number of those creatures that are black." Synthetic for Counted
+  -- Verdict's reason.
   --
-  -- Typhoid Rats are black, Goblin Pikers red. bob's Rats (mana value 1) need one
-  -- black gauge: five gauges are 32 announcements, all searched.
+  -- Typhoid Rats are black, Goblin Pikers red. bob's Rats (mana value 1) need
+  -- one black gauge: five gauges are 32 announcements, all searched.
   Spec.it s "CR 601.2c an any-number sibling-count mode with no legal announcement is not offered" $ do
     countedBoard s registry "Synthetic Wide Verdict" (replicate 4 "Goblin Piker" <> ["Typhoid Rats"]) "Typhoid Rats" $ \_ _ board verdictId ->
       Spec.assertBool s (verdictOffered verdictId board) "with one black gauge among five, the cast is offered"
@@ -546,11 +534,10 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
       let (_, paired) = S.addPermanent giant S.bob board
       Spec.assertBool s (verdictOffered verdictId paired) "against two Hill Giants the four Rats reach both, and the cast is offered"
 
-  -- Synthetic Total Verdict {3}{B} Sorcery
-  -- (data/cards/synthetic-total-verdict.json): "Tap any number of target
-  -- creatures you control, then destroy target creature an opponent controls with
-  -- mana value equal to the total power of those creatures." SYNTHETIC for
-  -- Counted Verdict's reason.
+  -- Synthetic Total Verdict: "Tap any number of target creatures you control,
+  -- then destroy target creature an opponent controls with mana value equal to
+  -- the total power of those creatures." Synthetic for Counted Verdict's
+  -- reason.
   --
   -- Unprinted: an exact answer past the cap for a Total bound, which
   -- Parun.AbilitySlotLintSpec's "no card writes a sibling bound only the capped
@@ -570,15 +557,14 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
       Spec.assertBool s (Foldable.elem verdictId (Game.zoneMembers Zone.Hand S.alice after)) "the Verdict is back in alice's hand"
       Spec.assertBool s (Foldable.all ((/= Just TapState.Tapped) . tapStateIn after) mine) "and no gauge is tapped"
 
-  -- Synthetic Divided Verdict {3}{B} Sorcery
-  -- (data/cards/synthetic-divided-verdict.json): "Synthetic Divided Verdict deals
-  -- 2 damage divided as you choose among any number of target creatures you
-  -- control, then destroy target creature an opponent controls with mana value
-  -- equal to the number of those creatures that are black." SYNTHETIC for
-  -- Counted Verdict's reason.
+  -- Synthetic Divided Verdict: "Synthetic Divided Verdict deals 2 damage
+  -- divided as you choose among any number of target creatures you control,
+  -- then destroy target creature an opponent controls with mana value equal to
+  -- the number of those creatures that are black." Synthetic for Counted
+  -- Verdict's reason.
   --
-  -- Each gauge takes at least one damage, so at most two: four Rats among thirty
-  -- gauges count two at most, never the Hill Giant's four.
+  -- Each gauge takes at least one damage, so at most two: four Rats among
+  -- thirty gauges count two at most, never the Hill Giant's four.
   Spec.it s "CR 601.2d a divided gauge's bound stops at the division" $ do
     verdict <- S.printingOf s registry "Synthetic Divided Verdict"
     countedBoard s registry "Synthetic Divided Verdict" (replicate 26 "Goblin Piker" <> replicate 4 "Typhoid Rats") "Goblin Piker" $ \mine piker board verdictId -> do
@@ -588,31 +574,20 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
       Spec.assertBool s (not (Set.member (Recipient.ToCreature giant) (offeredVictims verdict board))) "the offer excludes the Hill Giant"
       Spec.assertBool s (not (verdictOffered verdictId board)) "and the cast is not offered"
 
-  -- CR 122.1: "A counter is a marker placed on an object or player ...". Razorfin
-  -- Abolisher's slot asks whether the candidate has one AT ALL, with no kind to
-  -- look up -- Filter.HasCountersOfAnyKind, the kind-agnostic sibling of the
-  -- HasCounters atom Renegade Krasis writes.
+  -- CR 122.1: Razorfin Abolisher's "target creature with a counter on it" names
+  -- no kind, which is Filter.HasCountersOfAnyKind.
   --
-  -- Razorfin Abolisher {2}{U} Creature -- Merfolk Wizard (EVE), "{1}{U}, {T}:
-  -- Return target creature with a counter on it to its owner's hand." (name,
-  -- cost, type line, P/T and Oracle text checked against api.scryfall.com,
-  -- 2026-08-27). Nothing is omitted, so parun's card is neither stricter nor
-  -- weaker than printed.
+  -- Two candidates on bob's side:
   --
-  -- TWO candidates on bob's side, because one board cannot discriminate the atom
-  -- alone:
+  -- - a Hill Giant carrying a stun counter, the only legal target. The kind is
+  --   deliberately not +1/+1: a HasCounters PlusOnePlusOne written by mistake
+  --   admits nothing here, so the case would fail.
+  -- - a Goblin Piker carrying none, rejected by the atom alone. Without it the
+  --   legal set is a singleton whatever the filter says.
   --
-  --   * a Hill Giant carrying a STUN counter -- the only legal target. The kind is
-  --     deliberately not +1/+1: a HasCounters PlusOnePlusOne written by mistake
-  --     admits nothing here, so the case would fail rather than pass.
-  --   * a Goblin Piker carrying none -- rejected by the atom alone. Without it the
-  --     legal set is a singleton whatever the filter says, and "the Giant was
-  --     returned" would prove nothing about counters.
-  --
-  -- Different names and different P/T, so which creature moved is read off the
-  -- printed name in bob's hand. The Abolisher settles first: CR 302.6 makes its
-  -- {T} illegal otherwise, and it is itself a third counterless creature the
-  -- filter must keep out.
+  -- Which creature moved is read off the printed name in bob's hand. The
+  -- Abolisher settles first (CR 302.6), and is itself a third counterless
+  -- creature the filter must keep out.
   razorfinSpec s registry
   -- CR 202.3's bound read off the BOARD rather than off the card, which no Filter
   -- could state before Parun.Types.TargetSlot grew its `amount`; see #2538.
@@ -737,34 +712,28 @@ celestineGraveyard piker wolves bolt gained =
       (boltId, g3) = S.addGraveyardCard bolt S.alice g2
    in (pikerId, wolvesId, boltId, S.withEvents [GameEvent.LifeGained (LifeChange.MkLifeChange S.alice gained True Nothing Nothing)] g3)
 
--- Celestine, the Living Saint ({4}{W} Legendary Creature -- Human Warrior 3/4,
--- Oracle text verified against Scryfall): "Flying, lifelink / Healing Tears -- At
--- the beginning of your end step, return target creature card with mana value X
+-- Celestine, the Living Saint: "return target creature card with mana value X
 -- or less from your graveyard to the battlefield, where X is the amount of life
 -- you gained this turn."
 --
--- THE card the computed mana-value bound was waiting for. CR 601.2c chooses the
--- target and CR 608.2b re-reads it, both through
--- Parun.Engine.Target.admittedGiven, which is the one site that fills
--- Filter.Context.slotAmount -- off the slot's own Quantity.LifeChanged.
---
--- The bound is NOT a printed literal, and the two cases below are what say so: a
--- card out of range on one board is in range on another that differs only in how
--- much life was gained, and a board with no gain at all admits nothing.
+-- CR 601.2c chooses the target and CR 608.2b re-reads it, both through
+-- Parun.Engine.Target.admittedGiven, which fills Filter.Context.slotAmount off
+-- the slot's own Quantity.LifeChanged. The two cases below show the bound is no
+-- printed literal: a card out of range on one board is in range on another that
+-- differs only in how much life was gained.
 celestineSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 celestineSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)" $ do
-  -- CR 202.3's bound read off the ANNOUNCEMENT rather than off the board: a
-  -- Quantity naming a SLOT. CR 601.2c matches the slot as the ability is
-  -- announced -- CR 603.3d importing that rule for a trigger -- and slotContext
-  -- evaluates the bound against CR 113.7's source, a permanent that carries no
-  -- announcement binding, so the answer has to come from the environment the
-  -- caller hands over (Filter.Context's boundAmounts).
+  -- CR 202.3's bound read off the announcement rather than off the board: a
+  -- Quantity naming a slot. CR 601.2c matches the slot as the ability is
+  -- announced (CR 603.3d), and slotContext evaluates the bound against CR
+  -- 113.7's source, a permanent that carries no announcement binding, so the
+  -- answer has to come from the environment the caller hands over
+  -- (Filter.Context's boundAmounts).
   --
-  -- Three boards differing in exactly one thing, the seed on the SAME slot over
-  -- the SAME graveyard: an announcement of 2, one of 4, and one binding nothing.
-  -- "thatMuch" is Parun.Engine.Binding.eventAmount, the name a triggered ability's
-  -- own CR 603.2 event stamps -- the printed card, Venerable Warsinger, is the
-  -- scenario data/scenarios/target/cr-603-2-whole-card-the-bound-is-the-damage-the-event-carried.json.
+  -- Three boards differing only in the seed on the same slot: an announcement
+  -- of 2, one of 4, and one binding nothing. "thatMuch" is
+  -- Parun.Engine.Binding.eventAmount. The printed card, Venerable Warsinger, is
+  -- data/scenarios/target/cr-603-2-whole-card-the-bound-is-the-damage-the-event-carried.json.
   Spec.it s "CR 603.2 a bound naming a slot reads the announcement's amount" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     wolves <- S.printingOf s registry "Russet Wolves"
@@ -786,31 +755,25 @@ celestineSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)" $ do
         Spec.assertEqWith s "while an announcement binding no amount admits nothing" (offer Map.empty) Set.empty
         Spec.assertBool s (not (Set.member (Recipient.ToObject sourceId) (offer (announcing 4)))) "the source itself is on the battlefield, so the graveyard pool leaves it out"
 
--- Stir the Grave ({X}{B} Sorcery, BOK, paper, Oracle text fetched from Scryfall
--- this session and transcribed whole): "Return target creature card with mana
--- value X or less from your graveyard to the battlefield."
+-- Stir the Grave ({X}{B}): "Return target creature card with mana value X or
+-- less from your graveyard to the battlefield."
 --
--- The SPELL half of the announcement-read bound, where the Venerable Warsinger scenario is the
--- trigger half. The number is CR 601.2b's announced X rather than CR 603.2's event
--- amount, and the two roads differ in more than which slot the bound names:
+-- The spell half of the announcement-read bound, whose number is CR 601.2b's
+-- announced X:
 --
---   * CR 601.2b names X one step BEFORE CR 601.2c chooses the target, so the
---     value exists when the offer is computed and Parun.Engine.Cast.castProposed
---     hands it over as the seed. That is the second case here.
---   * CR 700.2a's fillability gate runs EARLIER STILL -- before the mode choice
---     rule 601.2b lists first, and so before any X exists at all. A bound read
---     there states nothing, because rule 601.2b puts no ceiling on the value the
---     caster may name; the gate refuses the spell for what the announcement
---     cannot change and for nothing else. That is the first case, built as a PAIR
---     of graveyards differing in one card.
+-- - CR 700.2a's fillability gate runs before any X exists, so it refuses the
+--   spell only for what the announcement cannot change. That is the first case,
+--   a pair of graveyards differing in one card.
+-- - CR 601.2b names X before CR 601.2c chooses the target, so
+--   Parun.Engine.Cast.castProposed hands the value over as the seed. That is
+--   the second case.
 --
--- The gameplay case is Warsinger's board one rule over: alice's graveyard holds a
--- creature card at each of mana value 2, 3 and 4 plus a Lightning Bolt UNDER every
--- bound among them, and the answerer PREFERS every card the announced X excludes,
--- so a widened bound is observable as a different permanent arriving rather than as
--- nothing happening. The Bolt is what makes a filter that had stopped narrowing by
--- card type visible, since the fallback takes the smallest legal recipient either
--- way.
+-- In the gameplay case alice's graveyard holds a creature card at each of mana
+-- value 2, 3 and 4 plus a Lightning Bolt under every bound among them, and the
+-- answerer prefers every card the announced X excludes, so a widened bound
+-- shows as a different permanent arriving. The Bolt makes a filter that had
+-- stopped narrowing by card type visible, since the fallback takes the smallest
+-- legal recipient either way.
 stirTheGraveSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 stirTheGraveSpec s registry =
   let boardOf graveyard swamps = do
@@ -821,46 +784,34 @@ stirTheGraveSpec s registry =
             (ids, gs1) = Foldable.foldl' (\(acc, g) c -> let (oid, g2) = S.addGraveyardCard c S.alice g in (acc <> [oid], g2)) ([], gs0) cards
         pure (stirId, ids, gs1)
    in Spec.describe s "EnclosingAmount (CR 202.3)" $ do
-        -- CR 700.2a asked before CR 601.2b exists, as a pair of boards differing in
-        -- their one graveyard card: the same five Swamps either way, enough for X =
-        -- 4 (CR 601.2e: a gate also asks the cost at that X), a mana value 4
-        -- CREATURE card on one and an instant on the other. A gate that read the
-        -- unannounced bound as a bound would refuse BOTH -- mana value 4 is not "4
-        -- or less" of an X nobody has named -- and a gate that had stopped narrowing
-        -- altogether would offer both. The negative half is carried by the slot's
-        -- card-type conjunct rather than by the bound, which is the point: the
-        -- permissive floor drops the bound and leaves everything else standing.
+        -- CR 700.2a asked before CR 601.2b exists: the same five Swamps, enough
+        -- for X = 4 (CR 601.2e: a gate also asks the cost at that X), and a
+        -- mana value 4 creature card on one board, an instant on the other. A
+        -- gate that read the unannounced bound as a bound would refuse both,
+        -- and one that had stopped narrowing altogether would offer both.
         Spec.it s "CR 601.2b the castability gate states no bound the announcement has not made" $ do
           (creatureBoard, _, withCreature) <- boardOf ["Russet Wolves"] 5
           (instantBoard, _, withInstant) <- boardOf ["Lightning Bolt"] 5
           Spec.assertBool s (S.castable S.alice creatureBoard withCreature) "the mana value 4 creature card is reachable by some X, so the cast is offered"
           Spec.assertBool s (not (S.castable S.alice instantBoard withInstant)) "and no X reaches an instant, so it is not"
 
--- Synthetic Borrowed Exhumation ({X}{B} Sorcery,
--- data/cards/synthetic-borrowed-exhumation.json): "Return target creature card
--- with mana value X or less from target player's graveyard to the battlefield."
+-- Synthetic Borrowed Exhumation ({X}{B}): "Return target creature card with
+-- mana value X or less from target player's graveyard to the battlefield."
 --
--- SYNTHETIC: Scryfall, 2026-08-31, o:"mana value X or less" (95 printings),
+-- Synthetic: Scryfall, 2026-08-31, o:"mana value X or less" (95 printings),
 -- o:"power X or less" (8) and o:/X or less/ minus those two (7), every one
--- read, find no X-bounded target slot whose pool another slot names. Stir the
--- Grave is the bound alone, Dwell on the Past the sibling-slot pool alone.
+-- read, find no X-bounded target slot whose pool another slot names.
 --
--- Those two halves on ONE slot are the whole point: the card slot is jointly
--- judged (Target.jointlyJudged, because its pool is CR 400.1's graveyard scoped
--- to whatever the player slot names) AND its CR 202.3 computed bound reads CR
--- 601.2b's announced X. The offer is computed against the seed carrying that X;
--- the joint check re-derives the same slot, and it is handed the same seed.
--- Given the chosen targets alone the bound reads no number, the EnclosingAmount
--- comparison is vacuously False, the card the caster was OFFERED is not in the
--- re-derived set, and CR 601.2e reverses a casting rule 601.2c allows; see
--- #2676.
+-- The card slot is jointly judged (Target.jointlyJudged, its pool being the
+-- graveyard of whatever the player slot names) and its CR 202.3 bound reads CR
+-- 601.2b's announced X. The joint check must be handed the same seed the offer
+-- was computed against: given the chosen targets alone the bound reads no
+-- number, the card the caster was offered is not in the re-derived set, and CR
+-- 601.2e reverses a legal casting; see #2676.
 --
--- THREE SEATS for Dwell on the Past's reason: with alice and bob alone, "bob's
--- graveyard" and "not the caster's graveyard" pick out the same cards.
---
--- The two runs differ in EXACTLY ONE thing: which graveyard the mana value 2
--- creature card sits in. Both announce X = 2, both name bob in the player slot,
--- both pay the same {2}{B} off the same three Swamps, off one board.
+-- Three seats: with alice and bob alone, "bob's graveyard" and "not the
+-- caster's graveyard" pick out the same cards. The two runs differ only in
+-- which graveyard the mana value 2 creature card sits in.
 borrowedExhumationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 borrowedExhumationSpec s registry = Spec.describe s "EnclosingAmount (CR 202.3)" $ do
   Spec.it s "CR 601.2c the joint check re-derives a jointly judged slot against the announced X" $ do
@@ -939,30 +890,27 @@ aimingExhumation x oid p = case p of
       asked
   _ -> S.identityAnswer p
 
--- CR 603.3d: "The remainder of the process for putting a triggered ability on the
--- stack is identical to the process for casting a spell listed in rules
--- 601.2c-d." Rules 601.2c-d and no further, so CR 601.2e's return to before the
--- proposal is not a trigger's remedy: an announcement CR 601.2c refuses is asked
--- again, which data/scenarios/target's Itzquinth scenarios prove, and the
+-- CR 603.3d imports CR 601.2c-d and no further, so CR 601.2e's return to before
+-- the proposal is not a trigger's remedy: an announcement CR 601.2c refuses is
+-- asked again, which data/scenarios/target's Itzquinth scenarios prove, and the
 -- rule's own removal is reserved for the board where "no legal choices can be
 -- made" at all.
 --
--- Itzquinth, Firstborn of Gishath (data/cards/itzquinth-firstborn-of-gishath.json),
--- whose reflexive ability's dealer and victim slots are jointly judged. The case
--- below is what a scenario cannot say: it needs an interpreter whose answers
--- outside the offer are fresh each time, and the scenario runner refuses a
--- target the prompt did not offer before the engine sees it.
+-- Itzquinth's reflexive ability's dealer and victim slots are jointly judged.
+-- The case below is what a scenario cannot say: it needs an interpreter whose
+-- answers outside the offer are fresh each time, and the scenario runner
+-- refuses a target the prompt did not offer before the engine sees it.
 itzquinthSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 itzquinthSpec s registry = Spec.describe s "Announcing a trigger's targets (CR 603.3d)" $ do
-  -- The same board, and an interpreter that answers OUTSIDE the offer with a value
-  -- it has never used before. Recipient is unbounded and Target.chooseTargets does
-  -- not validate its answer, so keying the refused announcements on the raw answer
-  -- would re-ask forever; Engine.placeBorne keys on the answer narrowed to the
-  -- offer, which is drawn from a finite set.
+  -- The same board, and an interpreter that answers outside the offer with a
+  -- value it has never used before. Recipient is unbounded and
+  -- Target.chooseTargets does not validate its answer, so keying the refused
+  -- announcements on the raw answer would re-ask forever; Engine.placeBorne
+  -- keys on the answer narrowed to the offer, which is drawn from a finite set.
   --
-  -- The Wall is still there, so a coherent announcement EXISTS on this board: the
-  -- removal below is the decider's refusal to make one and not CR 603.3d's own
-  -- "no legal choices can be made", which the case above already covers.
+  -- The Wall is still there, so a coherent announcement exists on this board:
+  -- the removal below is the decider's refusal to make one, not CR 603.3d's own
+  -- "no legal choices can be made".
   Spec.it s "CR 603.3d an announcement outside the offer, made afresh each time, is refused rather than asked forever" $ do
     mountain <- S.printingOf s registry "Mountain"
     wall <- S.printingOf s registry "Wall of Stone"
@@ -998,28 +946,18 @@ answeringItzquinthAfresh dealer p = case p of
     pure (Map.mapWithKey answer asked)
   _ -> pure (S.identityAnswer p)
 
--- CR 603.3d imports rules 601.2c-d WHOLE, and rule 601.2c's first act is the
--- NUMBER: "if the spell has a variable number of targets, the player announces
--- how many targets they will choose before they announce those targets. In some
--- cases, the number of targets will be defined by the spell's text." A count the
--- slot's text refuses is therefore an illegal announcement on this road exactly
--- as it is on a cast's, and Engine.placeBorne asks Target.selectionLegal whole
--- rather than its joint conjunct alone.
+-- CR 603.3d imports CR 601.2c whole, the announced number of targets included,
+-- so a count the slot's text refuses is an illegal announcement on this road
+-- too, and Engine.placeBorne asks Target.selectionLegal whole rather than its
+-- joint conjunct alone.
 --
--- Only an interpreter that ignores the offer can produce one: Target.chooseTargets
--- clamps the count it OFFERS into the slot's own range, so a decider answering
--- the prompt as posed never announces a number to refuse. That is what makes this
--- assertion an engine-level one -- no card in data/cards/ can force the
--- divergence, the announcement being the engine's own prompt in every printing.
+-- Only an interpreter that ignores the offer can produce one:
+-- Target.chooseTargets clamps the count it offers into the slot's own range, so
+-- no card in data/cards/ can force the divergence.
 --
--- Ravenous Rats {1}{B} Creature -- Rat 1/1 (data/cards/ravenous-rats.json): "When
--- this creature enters, target opponent discards a card." (name, cost, type line,
--- P/T and Oracle text checked against api.scryfall.com, 2026-09-13.) Nothing is
--- omitted, so parun's card is neither stricter nor weaker than printed.
---
--- THREE SEATS, which is what makes two opponents an over-count rather than the
--- one answer the slot allows; each of them holds exactly one card, so the discard
--- is visible as an empty hand and the two seats are told apart.
+-- Ravenous Rats: "When this creature enters, target opponent discards a card."
+-- Three seats, which makes two opponents an over-count; each holds exactly one
+-- card, so the discard is visible as an empty hand.
 ravenousRatsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ravenousRatsSpec s registry = Spec.describe s "A trigger's announced count (CR 603.3d)" $ do
   Spec.it s "CR 601.2c through CR 603.3d announcing two targets for a one-target slot is asked again" $ do

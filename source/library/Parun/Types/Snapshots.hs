@@ -61,9 +61,7 @@ data Snapshots state = MkSnapshots
     -- controller or saw a player leave, keyed by group, the board a look-back
     -- ability reads; each entry's own copy of this field, of `boardAfterEvent`
     -- and of `boardAtControlSample` is empty. Written by
-    -- Parun.Engine.Event.Record.fileBoardBefore, for Parun.Engine.Event.Record.sampleControl,
-    -- Parun.Engine.Event.Caused.unattach, Parun.Engine.Phasing.phaseOutSet and
-    -- Parun.Engine.Departure.leaveAll too, cleared with
+    -- Parun.Engine.Event.Record.fileBoardBefore, cleared with
     -- `battlefieldWhenTriggered`.
     boardBeforeEvent :: !(Map.Map EventGroup.EventGroup state),
     -- | Who controlled each permanent the last time
@@ -92,11 +90,8 @@ data Snapshots state = MkSnapshots
     -- spell's id on it, so that reading answers what its text says when it is
     -- read (CR 612.1) of the board its caster cast it on. Keyed by the spell's
     -- id, then by the permanent's it became (CR 400.7d,
-    -- Parun.Engine.Event.Carry.recast). Written by
-    -- Parun.Engine.Cast.fileCastBoard, dropped where no text reads it by
-    -- Parun.Engine.Event.Carry.forgetCastBoard, and read through
-    -- Parun.Engine.Projection's framing; each entry's own copy of this field
-    -- and of the other filed boards is empty. Grows for the whole game, as
+    -- Parun.Engine.Event.Carry.recast). Each entry's own copy of this field and
+    -- of the other filed boards is empty. Grows for the whole game, as
     -- `lastKnown` does.
     boardAsCast :: !(Map.Map ObjectId.ObjectId (ObjectId.ObjectId, state)),
     -- | CR 614.6 / 608.2f: the destruction whose replacement's queued effects

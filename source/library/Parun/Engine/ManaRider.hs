@@ -38,23 +38,13 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StoredEffects as StoredEffects
 
 -- | CR 106.6 through CR 101.2: does a rider on the mana that PAID for this
--- object stop it from being countered (Boseiju, Who Shelters All, Delighted
--- Halfling)?
+-- object stop it from being countered (Boseiju, Who Shelters All)? ANY unit
+-- suffices (CR 106.6a).
 --
--- Read off CR 400.7d's record -- Parun.Types.Object.manaSpent, "what mana was
--- spent to pay those costs" -- rather than off a stored continuous effect. CR
--- 106.6a says such an effect "is created once for each mana produced", so the
--- eager reading would mint one per unit at payment time; the lazy one answers
--- the same at every moment anything can ask, because CR 701.6a's question is
--- only ever asked at Parun.Engine.Event.Counterspell.counterOne and CR 601.2h's payment
--- writes the record before CR 601.2i makes the spell cast. That equivalence
--- rests on this arm having no other observer, which is what tells it from
--- `granted` below: a payload with an independently observable existence takes
--- the eager road instead.
---
--- ANY unit suffices, which is CR 106.6a again: each mana carries the clause in
--- its own right, so one Boseiju colourless among five unrestricted mana is
--- still "that mana ... spent on" the spell.
+-- Read off CR 400.7d's record (Parun.Types.Object.manaSpent) rather than a
+-- stored effect per unit, as `granted` below does. The two agree because this
+-- rider has no observer but Parun.Engine.Event.Counterspell.counterOne, and CR
+-- 601.2h's payment writes the record before the spell becomes cast.
 uncounterable :: ObjectId.ObjectId -> GameState.GameState -> Bool
 uncounterable oid gs = case Game.lookupObject oid gs of
   Nothing -> False
@@ -65,36 +55,23 @@ uncounterable oid gs = case Game.lookupObject oid gs of
           ManaRiderEffect.EntersWithCounters {} -> False
      in Foldable.any (maybe False stops . ManaUnit.rider) (Mana.unwrap (Object.manaSpent object))
 
--- | CR 106.6a's eager road, and the one CR 611.2 effect in the engine that no
--- resolution mints: "if the spell or ability creates a continuous effect ... if
--- the mana is spent, a separate effect is created once for each mana produced".
--- An EntersWithCounters rider takes the same road as a CR 614.1d replacement
--- row instead, one per unit too: two Guildmages' Forum mana give two counters.
--- Called by Parun.Engine.Cost.recordPayment, for the caster's payment and an
--- assisting player's alike, on the same state CR 400.7d's record is written to.
---
--- ONE effect per matching UNIT rather than one over the payment, which is that
--- rule's own last clause; each takes its own timestamp, and CR 613.7 orders
--- them. Generator Servant's two colourless are the printing.
+-- | CR 106.6a: the CR 611.2 effects that spending mana creates, one per
+-- matching UNIT and each with its own timestamp (CR 613.7). An
+-- EntersWithCounters rider takes the same road as a CR 614.1d replacement row
+-- instead: two Guildmages' Forum mana give two counters.
 --
 -- The effect names the paid-for object as CR 611.2c's fixed set of one and
 -- rides CR 400.7a onto the permanent that spell becomes
--- (Parun.Engine.Event.Carry.carryOver), or CR 702.140f onto the permanent a mutating
--- spell merges with (Parun.Engine.Event.Carry.referTo). That crossing is the whole of
--- what makes the grant observable: haste on a spell is nothing, and
--- the Generator Servant scenario under data/scenarios/mana-source/ and
--- the one under data/scenarios/mutate/ read the attack rather than the stored
--- row.
+-- (Parun.Engine.Event.Carry.carryOver), or CR 702.140f onto the permanent a
+-- mutating spell merges with (Parun.Engine.Event.Carry.referTo). The Generator
+-- Servant scenarios under data/scenarios/mana-source/ and
+-- data/scenarios/mutate/ prove both.
 --
 -- `source` is the object being paid for and not the mana's own source, which
--- Parun.Types.ManaUnit deliberately does not carry -- mana outlives its source
--- and CR 400.7 mints a fresh id on every zone change, so there is no id left to
--- name. Nothing here reads it: an AtCleanup or Never expiry consults no source
--- (Parun.Engine.Expiry's sweep), and an Affected.TheseObjects set names its
--- objects without one (Parun.Engine.Projection.affectsGiven).
+-- Parun.Types.ManaUnit does not carry. Nothing here reads it: an AtCleanup or
+-- Never expiry consults no source, nor does an Affected.TheseObjects set.
 --
--- CantBeCountered is the arm that does NOT come this way; `uncounterable` above
--- says why.
+-- CantBeCountered does NOT come this way; `uncounterable` above says why.
 granted :: ObjectId.ObjectId -> Mana.Mana -> GameState.GameState -> GameState.GameState
 granted oid spent gs =
   let grantOf unit = do
@@ -146,10 +123,9 @@ matchesCondition oid gs rider = spentOnMatches (Projection.controllerOf oid gs) 
 -- | Does a clause about the object mana was spent on hold of it -- a rider's
 -- condition, or the spells a Parun.Types.SpendTrigger watches?
 --
--- Matched against the object's own view under `you`'s perspective: a rider's is
--- the object's CONTROLLER -- the context Parun.Engine.Mana.admitsUnder builds
--- for a restriction's filter -- and a spend trigger's its controller (CR
--- 603.7e). The clause names no source and binds no slot. Framed by that
+-- Matched against the object's own view under `you`'s perspective: the object's
+-- CONTROLLER for a rider, the spend trigger's controller for a spend trigger
+-- (CR 603.7e). The clause names no source and binds no slot. Framed by that
 -- player's commanders (Path of Ancestry), on the board the caller hands over: a
 -- rider's as the payment is recorded (CR 601.2h), a spend trigger's as the
 -- spell becomes cast (CR 601.2i).

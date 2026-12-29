@@ -23,12 +23,9 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 -- | CR 607.1 / 607.5 / 608.2h: can `source`, live or gone, read what its own
 -- effects linked to objects -- the counters they moved
 -- (Filter.CounterLinkedToSource) or the permanents they put onto the
--- battlefield (Filter.EnteredWithSource)? Asked of the cards representing it,
--- its projection (CR 613.1: a copy effect, a full text, a grant), else its
--- last known characteristics and copiable values, the delayed triggers it
--- made (CR 603.7), and its abilities on the stack, which keep what they are
--- after the source changes (CR 113.7a, 607.5). Erring towards yes, the safe
--- direction.
+-- battlefield (Filter.EnteredWithSource)? Asked of everything `readsOwn`
+-- gathers, its abilities on the stack included, which keep what they are after
+-- the source changes (CR 113.7a). Erring towards yes, the safe direction.
 -- data/scenarios/tetravus-copied-by-a-clone-turned-into-a-frog-in-response-still-exiles-the-tokens-it-made.json
 -- proves the stack clause.
 readsOwnLinks :: GameState.GameState -> ObjectId.ObjectId -> Bool
@@ -41,17 +38,12 @@ readsOwnLinks = readsOwn Mentions.readsSourceLinks
 readsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwnExiles = readsOwn Mentions.readsExilePile
 
--- | CR 607.2a: does `source` read the cards it has ever exiled, their number
--- (Quantity.CardsExiledWithSource), the last (Filter.IsLastExiledWithSource),
--- their keywords (KeywordHolders.EverExiledWithSource) or the cards themselves
--- (EachCardInExiledPile.departed)?
--- readsOwnLinks' search, for reads a card that has left exile is still part of.
--- Asked of a link's source alone: a copy of the spell it was (ExileLink.copies)
--- has its text, so it reads nothing the source does not.
--- Parun.FragmentedSpec's departed-link case, the scenario
--- colfenor-s-urn-counts-a-card-that-has-left-exile,
--- soulflayer-keeps-the-flying-of-a-card-that-has-left-exile and
--- Parun.Engine.Production.lastExiledWith's prove it.
+-- | CR 607.2a: does `source` read the cards it has ever exiled, their number,
+-- the last, their keywords or the cards themselves? readsOwnLinks' search, for
+-- reads a card that has left exile is still part of. Asked of a link's source
+-- alone: a copy of the spell it was (ExileLink.copies) has its text, so it
+-- reads nothing the source does not. The scenario
+-- colfenor-s-urn-counts-a-card-that-has-left-exile proves it.
 countsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
 countsOwnExiles = readsOwn Mentions.readsExileTally
 

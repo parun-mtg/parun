@@ -13,16 +13,11 @@ import qualified Parun.Types.SlotName as SlotName
 -- | CR 608.2g: offer a player the cast of the objects a reference names, or of
 -- the cards they own outside the game, under CR 310.12b's riders.
 data OfferCast = MkOfferCast
-  { -- | WHICH cards are on offer. An ObjectRef and not a SlotName because CR
-    -- 601.3's offer ranges over a SET as often as over one card -- Shell of the
-    -- Last Kappa's "a spell from among cards exiled with Shell of the Last
-    -- Kappa" is ObjectRef.EachCardInExiledPile, CR 607.2a's linked set,
-    -- where Tinybones, the Pickpocket's one target is ObjectRef.InSlot.
-    --
-    -- Several cards is a CHOICE first: Parun.Engine.Resolve.Effect's offerCast puts
-    -- the whole set to the caster as one Prompt.ChooseOfferedCastSpell, and the
-    -- `repetition` field below says whether that choice is asked once or over
-    -- again.
+  { -- | WHICH cards are on offer. CR 601.3's offer ranges over a SET as often
+    -- as over one card (Shell of the Last Kappa's
+    -- ObjectRef.EachCardInExiledPile, CR 607.2a). Several cards is a CHOICE
+    -- first, one Prompt.ChooseOfferedCastSpell, and `repetition` below says
+    -- whether it is asked once or over again.
     --
     -- Nothing where the offer names no object in the game, which only
     -- `outsideTheGame` below makes an offer of anything.
@@ -37,16 +32,14 @@ data OfferCast = MkOfferCast
     -- enchantment's controller. Defaulted to the resolving controller, which is
     -- what CR 310.12b's and CR 702.94a's offers mean.
     caster :: PlayerRef.PlayerRef,
-    -- | Whether the cast is CR 608.2g's "instructs" or its "allows" -- the rule
-    -- carries both postures in one sentence. Wild Evocation's "the player casts
-    -- it ... if able" is the mandatory one, as is Word of Command's "the player
-    -- plays that card if able".
+    -- | Whether the cast is CR 608.2g's "instructs" or its "allows" (Wild
+    -- Evocation's "if able" is the mandatory one).
     --
-    -- Mandatory does NOT mean the cast always happens: rule 601.3's prohibitions
-    -- and an unpayable cost still stop it, which is what "if able" says out
-    -- loud. Nor does it always remove the question -- CR 118.8c hands it back
-    -- where the mandatory additional cost names cards of a stated quality in a
-    -- hidden zone, which Parun.Engine.Cost.statesHiddenQuality classifies.
+    -- Mandatory does NOT mean the cast always happens: CR 601.3's prohibitions
+    -- and an unpayable cost still stop it. Nor does it always remove the
+    -- question -- CR 118.8c hands it back where the mandatory additional cost
+    -- names cards of a stated quality in a hidden zone
+    -- (Parun.Engine.Cost.statesHiddenQuality).
     optionality :: CastObligation.CastObligation,
     -- | CR 601.1a: whether the offer is to cast the card, or to PLAY it -- cast
     -- it, or play it as a land under CR 305.2a (Word of Command, Windbrisk
@@ -60,23 +53,14 @@ data OfferCast = MkOfferCast
     -- cast any number of spells from among those nonland cards" writes both: a
     -- may, repeated.
     repetition :: CastRepetition.CastRepetition,
-    -- | CR 707.12: whether what is offered is a COPY of each object `ref` names,
-    -- created in the zone that object is in, rather than the object itself.
-    -- Mizzix's Mastery's "copy it, and you may cast the copy" sets it, as do
-    -- Elite Arcanist's activation, each of Chandra, Pyromaster's three -7
-    -- offers, God-Eternal Kefnet's trigger and the ones Parun.Engine.Keyword
-    -- mints for cipher and paradigm.
+    -- | CR 707.12: whether what is offered is a COPY of each object `ref`
+    -- names, created in the zone that object is in, rather than the object
+    -- itself (Mizzix's Mastery).
     --
-    -- A field of THIS type and not of CastOffer, whose riders all describe the
-    -- cast -- which face, what it costs, how mana may be spent toward it. This
-    -- one changes WHICH OBJECTS the offer ranges over, which is `ref`'s axis, so
-    -- Parun.Engine.Resolve.Effect's offerCast mints the copies before CR 601.3's
-    -- choice rather than inside the per-face proposal CastOffer feeds.
-    --
-    -- CR 707.12a is why one copy is minted per named object and `repetition`
-    -- above then asks per copy: "an effect that creates multiple copies and says
-    -- a player 'may cast' those objects allows that player to choose
-    -- individually, for each of those objects, whether or not to cast it".
+    -- A field of THIS type and not of CastOffer because it changes WHICH
+    -- OBJECTS the offer ranges over: Parun.Engine.Resolve.Effect's offerCast
+    -- mints the copies before CR 601.3's choice, and `repetition` above then
+    -- asks per copy (CR 707.12a).
     copied :: Bool,
     -- | CR 724.2: the resolving controller controls the caster while the spell
     -- this offer casts resolves (Word of Command).

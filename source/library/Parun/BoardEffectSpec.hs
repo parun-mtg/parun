@@ -90,13 +90,10 @@ import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
--- Ill-Gotten Gains {2}{B}{B} Sorcery -- "Exile Ill-Gotten Gains. Each player
--- discards their hand, then returns up to three cards from their graveyard to
--- their hand." (checked against api.scryfall.com).
---
--- Each player chooses in APNAP order (CR 101.4) out of their own graveyard,
--- which by then holds the hand they discarded (CR 608.2c), and knows what the
--- earlier players took (CR 101.4b). Three seats, so the third is told two
+-- Ill-Gotten Gains: each player discards their hand, then returns up to three
+-- cards from their graveyard. Chosen in APNAP order (CR 101.4) out of a
+-- graveyard that by then holds the discarded hand (CR 608.2c), each knowing
+-- the earlier picks (CR 101.4b). Three seats, so the third is told two
 -- earlier picks.
 illGottenGainsSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 illGottenGainsSpec s registry =
@@ -190,28 +187,17 @@ illGottenGainsSpec s registry =
             (hands (run (answer sentryId) spell gs))
             [[], []]
 
--- CR 401.2's ordered pile named by POSITION rather than by characteristics:
--- ObjectRef.TopOfLibrary, the arm no Filter could stand in for.
+-- ObjectRef.TopOfLibrary: CR 401.2's ordered pile named by position. Count on
+-- Luck exiles the top card of your library each upkeep and lets you play it
+-- this turn.
 --
--- Count on Luck {R}{R}{R} Enchantment -- "At the beginning of your upkeep, exile
--- the top card of your library. You may play that card this turn." (name, cost,
--- type line and Oracle text checked against api.scryfall.com). Its whole text is
--- the one trigger, so nothing else on the card can be what these assertions read.
+-- alice's library holds three distinct cards, so the bottom or an arbitrary
+-- member names a different one. bob's is stocked with a printing absent from
+-- alice's and must be untouched. The enchantment is the only permanent, and it
+-- stays.
 --
--- The board is built so that three readings of "the top card of your library"
--- are told apart, since a board that cannot distinguish them proves nothing:
---
---   * TOP versus any other card. alice's library holds three distinct cards, so
---     an arm reading the bottom or an arbitrary member names a different one.
---   * YOUR library versus each player's. bob's library is stocked too, with a
---     printing that appears nowhere in alice's, and it must be untouched -- which
---     also covers the "target opponent's" reading.
---   * A LIBRARY read at all versus a battlefield sweep. The enchantment itself
---     and nothing else is on the battlefield, and it stays there.
---
--- The permission the second sentence grants is asserted only as far as CR 400.7's
--- binding goes: the exiled card carries one, which is what proves the MoveToZone's
--- slot bound the incarnation this arm minted rather than some other object.
+-- The play permission is asserted only as far as the exiled card carrying one,
+-- which proves the MoveToZone's slot bound the new incarnation (CR 400.7).
 countOnLuckSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 countOnLuckSpec s registry =
   let -- alice controls Count on Luck and her library holds `stock`, DEEPEST
@@ -265,25 +251,16 @@ countOnLuckSpec s registry =
             (fmap Maybe.isJust (permissionsIn S.alice after))
             [True]
 
--- CR 611.2a: a duration that names a WINDOW rather than a deadline, on the PLAY
--- PERMISSION carrier -- Galvanic Relay {2}{R} Sorcery, "Exile the top card of
--- your library. During your next turn, you may play that card. / Storm" (name,
--- cost, type line and Oracle text checked against api.scryfall.com 2026-09-22).
--- Storm is printed and works; with no spell cast before it the trigger makes no
--- copy, so nothing on the card but those two sentences reaches these assertions.
+-- CR 611.2a: a duration that names a WINDOW rather than a deadline, on a play
+-- permission. Galvanic Relay's "During your next turn, you may play that
+-- card" lands on Object.playPermissions under Expiry.DuringTurnOf, and
+-- Parun.Engine.Expiry.openPermissions keeps it inert until that turn.
 --
--- The permission lands on Object.playPermissions under Expiry.DuringTurnOf and
--- Parun.Engine.Expiry.openPermissions is the gate that keeps it inert until
--- that turn -- the second carrier to ask Parun.Engine.Expiry.begun.
---
--- THE PAIR is Commune with Lava {X}{R}{R} Instant, announced at X = 1: the same
--- one card off the same library under a permission for the same player, differing
--- only in that its duration states an END and no beginning (Duration.UntilEndOfYourNextTurn).
--- A leg that is green because the exiled card was unaffordable, uncastable by
--- timing or never exiled at all would take the pair down with it.
---
--- EIGHT Mountains, so the exiled Goblin Piker's {2}{R} is payable on every turn
--- asked about, the turn the Relay itself was cast included (cast-gate vacuity).
+-- The pair is Commune with Lava at X = 1, the same card and player under
+-- Duration.UntilEndOfYourNextTurn, so a leg green because the card was
+-- unaffordable, uncastable by timing or never exiled takes the pair down with
+-- it. Eight Mountains keep Goblin Piker's {2}{R} payable on every turn asked
+-- about.
 galvanicRelaySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 galvanicRelaySpec s registry =
   let -- The active player's precombat main phase with priority, which is where a
@@ -346,28 +323,13 @@ relayBoard s registry name = do
     [exiled] -> pure (exiled, after)
     _ -> pure (ObjectId.MkObjectId 0, after)
 
--- A COMPUTED depth on ObjectRef.TopOfLibrary: CR 601.2b's announced X, read as
--- how deep into a library a move reaches. Act on Impulse's literal three
--- (data/scenarios/board-effect) cannot tell "the depth is a number" from "the
--- depth is a number the card computed"; Commune with Lava's X is the first
--- printing that can.
+-- A COMPUTED depth on ObjectRef.TopOfLibrary: Commune with Lava's announced X
+-- (CR 601.2b).
 --
--- Commune with Lava {X}{R}{R} Instant -- "Exile the top X cards of your library.
--- Until the end of your next turn, you may play those cards." (name, cost, type
--- line and Oracle text checked against api.scryfall.com). Its whole printed text
--- is those two sentences.
---
--- The board tells the readings apart:
---
---   * The ANNOUNCED X versus any fixed number. Two legs on the same library and
---     the same six Mountains announce X = 1 and X = 3 and must exile one card and
---     three; a depth read as a literal, or as zero because nothing saw the X,
---     gives both legs the same answer.
---   * SIX Mountains on both legs, so the X = 3 leg is not proving something about
---     affordability (cast-gate vacuity): X = 1 leaves four Mountains unspent.
---   * YOUR library versus each player's. bob's library holds a printing alice
---     never has, and it must be untouched.
---   * CR 609.3: X = 3 against a two-card library exiles two rather than failing.
+-- X = 1 and X = 3 on the same board must exile one card and three, which a
+-- literal or zero depth would not. Six Mountains on both legs, so X = 3 proves
+-- nothing about affordability. bob's library holds a printing alice never has
+-- and must be untouched. CR 609.3: X = 3 against a two-card library exiles two.
 communeWithLavaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 communeWithLavaSpec s registry =
   let -- alice holds Commune with Lava over six Mountains, her library stocked with
@@ -425,15 +387,11 @@ communeWithLavaSpec s registry =
             "every exiled card carries the play permission on both legs, so the move bound the whole group"
             (permissionsIn S.alice one, permissionsIn S.alice three)
             ([True], [True, True, True])
-        -- The STATIC-ANALYSIS half, planted rather than read off a card, because no
-        -- printing puts a TARGET slot in a library's depth and the gameplay cases
-        -- above pass whatever these two answer. Both are the seam a nested Quantity
-        -- slips through: objectRefSlots and hasRead reach it only via
-        -- objectRefQuantities, and Effect.Reveal is the cheapest of the
-        -- ObjectRef-taking opcodes to plant it under. A damage clause's ref is the
-        -- same seam and answers the same way, which the last assertion pins:
-        -- CR 120.1a admits no card in a library as a damage recipient, so nothing
-        -- printed can reach it and only a planted effect can.
+        -- The static-analysis half, planted because no printing puts a TARGET
+        -- slot in a library's depth. objectRefSlots and hasRead reach a
+        -- nested Quantity only via objectRefQuantities. A damage clause's ref
+        -- is the same seam, and CR 120.1a admits no library card as a
+        -- recipient, so only a planted effect reaches it.
         Spec.it s "CR 603.3b a depth nested in an ObjectRef is a slot read and an X read" $ do
           let slot = SlotName.MkSlotName (Text.pack "victim")
               -- A slotless reveal: the planted Quantity is in the ref's depth,
@@ -493,14 +451,10 @@ communeWithLavaSpec s registry =
               Resolve.slotsAreExhaustive (damageDepthOf (Quantity.LifeTotal (PlayerRef.InSlot slot)))
             )
             (Map.singleton slot SlotArity.Amount, True, False)
-          -- And the same three off CR 122.5's GIVER, which is the seam's newest
-          -- reader: `from` was a bare SlotName until it was widened to a whole
-          -- ObjectRef, and two of the three arms above kept compiling while
-          -- reading only the moved kinds' count -- so a depth nested in the giver
-          -- was invisible to both (#2729). The moved kinds are EveryOfKind, which
-          -- writes no count of its own, so every answer here is the ref's depth.
-          -- The destination reports SlotArity.Many beside it, both sides being
-          -- ObjectRefs since the second one was widened to a group too.
+          -- The same three off CR 122.5's GIVER. The moved kinds are
+          -- EveryOfKind, which writes no count of its own, so every answer
+          -- here is the ref's depth. The destination reports SlotArity.Many
+          -- beside it.
           let giverDepthOf q =
                 Effect.MoveCounters
                   ( MoveCounters.MkMoveCounters
@@ -533,27 +487,17 @@ affectedSets :: GameState.GameState -> [Affected.Affected]
 affectedSets = fmap ContinuousEffect.affected . (StoredEffects.continuousEffects . GameState.stored)
 
 -- ObjectRef.ChosenPermanents under Effect.MoveToZone: the CR 608.2d subset a
--- MOVE names, where Tovolar's is the subset a CR 701.27a turn names.
+-- move names. Glorious Protector exiles any number of your non-Angel
+-- creatures "until this creature leaves the battlefield".
 --
--- Glorious Protector {2}{W}{W} Creature -- Angel Cleric 3/4 (flash, flying,
--- foretell {2}{W}) is the producer: "when this creature enters, you may exile any
--- number of non-Angel creatures you control until this creature leaves the
--- battlefield".
+-- CR 610.3: that is one one-shot effect with an end, so the exile is declined
+-- once the Protector has gone (CR 610.3b) and the return is not an ability
+-- anybody can respond to, unlike Savior of Ollenbock's printed pair
+-- (Parun.KeywordTriggerSpec).
 --
--- TWO things are new here. The gather is one. The other is CR 610.3's duration:
--- the printed "until" makes this one one-shot effect with an end, so the exile is
--- declined outright once the Protector has gone (CR 610.3b) and the return is a
--- one-shot effect rather than an ability anybody can respond to. NOT the printed
--- pair Savior of Ollenbock has (Parun.KeywordTriggerSpec) -- that card really does
--- print a second triggered ability, and its Oracle text says so.
---
--- The board makes every conjunct of the ref's Filter load-bearing, and each is a
--- different way a wrong gather would over-reach: three non-Angel creatures alice
--- controls are the candidates, of which the chooser names ONE, so "the chosen
--- ones" and "all of them" differ; alice's Angel of Finality is a creature she
--- controls that the printed "non-Angel" excludes; bob's Hill Giant is a non-Angel
--- creature that "you control" excludes; and the Protector itself is an Angel, so
--- the card never sweeps itself up without needing a printed "other".
+-- Each conjunct of the Filter is load-bearing: alice has three candidates and
+-- names ONE, her Angel of Finality is excluded by "non-Angel", and bob's Hill
+-- Giant by "you control".
 gloriousProtectorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 gloriousProtectorSpec s registry =
   let exiledNames gs = List.sort (MassEffectSpec.namesIn Zone.Exile S.alice gs <> MassEffectSpec.namesIn Zone.Exile S.bob gs)
@@ -612,32 +556,17 @@ gloriousProtectorSpec s registry =
           Spec.assertBool s (wasAsked responses) "the subset was put to the controller"
           Spec.assertEqWith s "and nothing left the battlefield" (exiledNames after) []
 
--- The Oblivion Ring family's opponent-facing half, which Glorious Protector above
--- structurally cannot reach: its gather is "creatures YOU control", so every card
--- it exiles is one alice both owns and controls, and CR 610.3c -- "an object
--- returned to the battlefield this way returns under its owner's control" -- says
--- nothing observable on that board.
+-- CR 610.3c, the return under its owner's control, which Glorious Protector
+-- cannot observe. Banisher Priest exiles a target creature an opponent
+-- controls until it leaves.
 --
--- Banisher Priest {1}{W}{W} Creature -- Human Cleric 2/2 is the producer: "when
--- this creature enters, exile target creature an opponent controls until this
--- creature leaves the battlefield". It is the corpus's first TARGETED move
--- carrying a CR 610.3 duration, and the first whose victim belongs to another
--- seat.
+-- Three seats: bob's Hill Giant is the target, and carol's Goblin Piker is an
+-- opponent's creature not named, so "the target" and "every opponent's
+-- creature" differ and the announcement is a real choice.
 --
--- Three seats, because "an opponent" and "the other player" are one player on
--- two: bob's Hill Giant is the target, and carol's Goblin Piker is a creature an
--- opponent controls that was not named, so "the target" and "every opponent's
--- creature" differ. Two candidates also make the announcement a real choice
--- rather than a short-circuit.
---
--- CR 610.3c is a REGRESSION FENCE here and not a proof: the return runs through
--- the zone-change door that names no controller, so CR 110.2a's default makes it
--- the owner by construction and no mutation of Parun.Engine.MoveDuration can spell
--- the other reading -- the watch remembers the source and the zone, and the
--- exiling ability's controller is not recorded. What the leg does separate is
--- "returns to whoever exiled it", which is what the OUTBOUND move does (Resolve's
--- MoveToZone arm hands the funnel `Just controller`): an engine reusing that on
--- the way back puts the Giant on alice's battlefield.
+-- CR 610.3c is a REGRESSION FENCE here: the return names no controller, so CR
+-- 110.2a's default makes it the owner. The leg does separate "returns to
+-- whoever exiled it", which is what the OUTBOUND move does.
 banisherPriestSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 banisherPriestSpec s registry =
   let named = CardName.MkCardName . Text.pack
@@ -697,29 +626,18 @@ banisherPriestSpec s registry =
               Spec.assertEqWith s "bob's Giant, and only it, is in exile" (exiledNames exiled) [Just (named "Hill Giant")]
               Spec.assertEqWith s "and carol's Piker, an opponent's creature that was not named, stays put" (controlledNames S.carol exiled) [Just (named "Goblin Piker")]
 
--- ObjectRef.EachCardInHiddenZone over a library under Effect.MoveToZone: CR 400.12's
--- whole-zone instruction over CR 400.1's other hidden per-player zone, where
--- Ignorant Bliss' EachCardInYourHand takes the first.
+-- ObjectRef.EachCardInHiddenZone over a library under Effect.MoveToZone (CR
+-- 400.12): Leveler exiles all cards from your library.
 --
--- Leveler {5} Artifact Creature -- Juggernaut 10/10 is the producer: "when this
--- creature enters, exile all cards from your library". One ability, one clause,
--- no shuffle and no reveal, so the sweep is the whole of what it does.
+-- NOT A SEARCH (CR 701.23a): no description to match, so no CR 701.23b choice,
+-- no CR 701.23f search trigger and no CR 701.24 shuffle. The third leg reads
+-- the recorded responses for those, since a board cannot tell "swept" from
+-- "searched and found everything".
 --
--- NOT A SEARCH, which is the rules question the arm rests on. CR 701.23a's
--- search FINDS a card matching a description; Leveler states no description and
--- offers no choice, so CR 701.23b's "isn't required to find" has nothing to
--- reach and CR 701.23f's search triggers do not fire. Nor does anything shuffle:
--- CR 701.24 gives a merely-swept library no shuffle. The third leg below reads
--- the recorded responses for exactly those two, since a board cannot otherwise
--- tell "swept" from "searched and found everything".
---
--- The board makes each reading of the sweep distinguishable: alice's library
--- holds THREE distinct cards, so "all of them", "one of them" and "none of them"
--- are three different exiles; bob's library holds two more, so "your library"
--- and "each library" differ; and a Plains sits in alice's hand, so the other
--- hidden zone would show if the arm reached the wrong one. CR 704.5b is the
--- consequence Leveler is printed for, and the last pair below is the same draw
--- on two boards differing only in whether the Leveler was cast.
+-- alice's library holds three distinct cards, bob's two more, and a Plains sits
+-- in alice's hand to show a sweep of the wrong hidden zone. The last pair is
+-- the same CR 704.5b draw on two boards differing only in whether the Leveler
+-- was cast.
 levelerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 levelerSpec s registry =
   let sortedNames zone pid gs = List.sort (MassEffectSpec.namesIn zone pid gs)
@@ -792,34 +710,19 @@ calderaBreakerAnswer angel giant p = case p of
       sets
   _ -> S.identityAnswer p
 
--- ObjectRef.EachCardInHiddenZone over a library with a STATED filter, the sweep levelerSpec
--- above takes bare: CR 109.2a's "card" beside the name of a zone, where the bare
--- form is CR 400.12's instruction to the zone itself.
+-- ObjectRef.EachCardInHiddenZone over a library with a STATED filter (CR
+-- 109.2a). Caldera Breaker exiles all Mountain cards from your library, and
+-- when you do, deals that much damage to an opponent's creature or
+-- planeswalker. Still not a search (CR 701.23a), and nothing shuffles.
 --
--- Caldera Breaker {3}{R}{R}{R} Artifact Creature -- Golem 6/6 (Alchemy: Ixalan,
--- Oracle text fetched from Scryfall 2026-09-02) is the producer: "When Caldera
--- Breaker enters, exile all Mountain cards from your library. When you do,
--- Caldera Breaker deals that much damage to target creature or planeswalker an
--- opponent controls."
+-- alice's library INTERLEAVES three Mountains with three distinct nonland
+-- cards, so matches, whole zone and prefix differ and a shuffle would show in
+-- the survivors' order. A Mountain in her hand and two in bob's library show a
+-- sweep of the wrong zone or seat. bob controls two creatures, so the
+-- reflexive's target slot cannot short-circuit.
 --
--- NOT A SEARCH, which is the rules question this arm rests on and which a stated
--- characteristic does not change. CR 701.23a's search LOOKS AT a zone and FINDS
--- cards matching a description; this text says neither word, so CR 701.23b's
--- "isn't required to find" governs nobody here -- that rule is about a player who
--- is searching -- CR 701.23f's search triggers do not fire, and CR 701.24
--- shuffles nothing.
---
--- The board tells the readings apart. alice's library INTERLEAVES three Mountains
--- with three distinct nonland cards, so "the matches", "the whole zone" and "a
--- prefix" are three different exiles and the survivors' ORDER is readable -- which
--- is what a shuffle would destroy. A Mountain sits in her hand and two more in
--- bob's library, so a sweep that reached the other hidden zone or another seat
--- would show. bob controls two creatures, so the reflexive's target slot has more
--- candidates than its count and cannot short-circuit.
---
--- "That much" is CR 400.7j: exile is a public zone (CR 400.2), so a later part of
--- the same effect can find the cards it put there, and the count is read off the
--- slot the move bound rather than off the library that no longer holds them.
+-- "That much" is read off the slot the move bound (CR 400.7j), not off the
+-- library that no longer holds the cards.
 calderaBreakerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 calderaBreakerSpec s registry =
   let named = CardName.MkCardName . Text.pack
@@ -911,23 +814,16 @@ calderaBreakerSpec s registry =
             (MassEffectSpec.namesIn Zone.Library S.alice after)
             (fmap (Just . named) ["Goblin Piker", "Bird Maiden", "Ogre Sentry"])
 
--- Aura Thief ({3}{U} 2/2 Creature -- Illusion, "Flying / When this creature
--- dies, you gain control of all enchantments") is the CONTROL-side twin of
--- Trumpet Blast, and the other half of what CR 611.2c names: that rule fixes the
--- affected set of a resolution effect that "modifies the characteristics OR
--- CHANGES THE CONTROLLER of any objects". The layer differs (CR 613.1b's layer 2
--- rather than 613.4c's 7c) and the opcode differs, but the freeze is the same
--- one, and these tests are the proof that GainControl performs it too.
+-- Aura Thief gains control of all enchantments when it dies: the
+-- control-changing half of CR 611.2c's frozen affected set (layer 2, CR
+-- 613.1b), where Trumpet Blast is the characteristics half.
 --
--- The trigger is a dies trigger, so the whole card runs the way Doomed
--- Traveler's does in Parun.TriggerSpec: a Lightning Bolt kills the 2/2, CR
--- 704.5g's state-based action puts it in the graveyard, the CR 603.10a look-back
--- trigger reaches the stack in that same settle, and resolving it is what
--- steals the enchantments. Nothing here hand-builds a continuous effect.
+-- The whole card runs: a Lightning Bolt kills the 2/2, CR 704.5g puts it in the
+-- graveyard, and the CR 603.10a look-back trigger reaches the stack in the same
+-- settle.
 --
--- The printed reminder "(You don't get to move Auras.)" is not a rule this
--- opcode has to implement: nothing in GainControl moves an attachment, and CR
--- 701.3 is the only thing that does.
+-- The printed "(You don't get to move Auras.)" needs no implementing: nothing
+-- in GainControl moves an attachment.
 auraThiefSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraThiefSpec s registry =
   let -- alice: one Mountain (the Bolt's {R}), an Aura Thief, and a Greed of her
@@ -982,29 +878,17 @@ auraThiefSpec s registry =
           Spec.assertEqWith s "bob's, taken from him, start their clock over" (fmap sicknessOf theirs) (fmap (const (Just Sickness.Sick)) theirs)
           Spec.assertEqWith s "alice's own was never interrupted" (fmap sicknessOf hers) (fmap (const (Just (Sickness.Settled S.alice))) hers)
 
--- Phyrexian Rebirth {4}{W}{W} Sorcery: "Destroy all creatures, then create an
--- X/X colorless Phyrexian Horror artifact creature token, where X is the number
--- of creatures destroyed this way." Oracle text checked against
--- api.scryfall.com, 2026-09-06.
---
--- Rampage of the Clans' sweep with Destroy's COUNT rider instead of its
--- permanents one, read where no card had read it before: inside the token's own
--- printed box. CR 111.3 makes the value the creating effect defines part of the
--- token's TEXT, which is why Resolve.bakeTokenCharacteristics stamps it as a
--- literal at the mint rather than leaving a board-reading box on a permanent.
+-- Phyrexian Rebirth: destroy all creatures, then create an X/X token where X
+-- is the number destroyed. Destroy's COUNT rider read inside a token's
+-- printed box. CR 111.3 makes the defined value part of the token's text, so
+-- bakeTokenCharacteristics stamps it as a literal at the mint.
 phyrexianRebirthSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 phyrexianRebirthSpec s registry = Spec.describe s "PhyrexianRebirth" $ do
-  -- The STATIC-ANALYSIS half. The gameplay cases above pass whatever the walkers
-  -- answer, because Parun.Engine.Resolve.Common.bakeTokenCharacteristics evaluates
-  -- the box whether or not anything reported it -- so only this case says that
-  -- CR 603.3b's dataflow lint can SEE the read, which is what stops a token box
-  -- from naming a slot nothing binds.
-  --
-  -- Off the printed card and not a planted effect: the whole face's reads are
-  -- asserted, so the entry can only have come from the token's box. The
-  -- Destroy that binds it reports nothing here -- a bind is a definition, and
-  -- boundSlots is what reports those -- which is why the two halves of the
-  -- lint's subtraction are asserted together.
+  -- The static-analysis half: bakeTokenCharacteristics evaluates the box
+  -- whether or not anything reported it, so only this case says that CR
+  -- 603.3b's dataflow lint can SEE the read. The Destroy that binds the slot
+  -- reports nothing here (boundSlots does), so both halves of the lint's
+  -- subtraction are asserted together.
   Spec.it s "CR 111.3 the token's printed box reports its slot read, and the Destroy defines it" $ do
     rebirth <- S.cardOf s registry "Phyrexian Rebirth"
     let face = NonEmpty.head (Card.Type.faces rebirth)
@@ -1031,15 +915,13 @@ phyrexianRebirthSpec s registry = Spec.describe s "PhyrexianRebirth" $ do
       (Foldable.all Resolve.slotsAreExhaustive (Card.allEffects face))
       "CR 603.3b nothing this face reads is a slot the walkers cannot report"
 
--- Archfiend of Depravity {3}{B}{B} Creature -- Demon 5/4: "Flying / At the
--- beginning of each opponent's end step, that player chooses up to two creatures
--- they control, then sacrifices the rest." (Oracle text checked against
--- api.scryfall.com 2026-09-30.) CR 608.2d's plural choice made by a seat other
--- than the ability's controller: Effect.ChoosePermanents.
+-- Archfiend of Depravity: at each opponent's end step, that player keeps up
+-- to two creatures and sacrifices the rest. CR 608.2d's plural choice made by
+-- a seat other than the ability's controller: Effect.ChoosePermanents.
 --
--- Three seats, so "that player" is not merely "an opponent": alice controls the
--- Archfiend, it is bob's end step, and carol's three creatures are neither
--- offered nor sacrificed. Bob has three, one more than the ceiling.
+-- Three seats, so "that player" is not merely "an opponent": carol's three
+-- creatures are neither offered nor sacrificed at bob's end step. Bob has
+-- three, one more than the ceiling.
 archfiendOfDepravitySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 archfiendOfDepravitySpec s registry =
   let endStep = Phase.Ending EndingStep.EndStep
@@ -1082,14 +964,13 @@ archfiendOfDepravitySpec s registry =
             [True, False, True, True, True, True, True]
           Spec.assertEqWith s "bob alone was asked, offered his three, at most two" asked [(S.bob, bobs, Just 2)]
 
--- Covetous Elegy {4}{W}{B} Sorcery: "Each player chooses up to two creatures
--- they control, then sacrifices the rest. Then you create a tapped Treasure token
--- for each creature your opponents control." (Oracle text checked against
--- api.scryfall.com 2026-09-30.) Effect.ChoosePermanents in an Effect.ForEach
--- over the players, the loop's union of the picks then spared by one Sacrifice.
+-- Covetous Elegy: each player keeps up to two creatures and sacrifices the
+-- rest, then you create a Treasure per creature your opponents control.
+-- Effect.ChoosePermanents in an Effect.ForEach over the players, the union of
+-- the picks then spared by one Sacrifice.
 --
--- Three seats, each answering with every candidate but the second: alice's lone
--- creature is kept, bob and carol each lose their second of three.
+-- Each seat answers with every candidate but the second: alice's lone creature
+-- is kept, bob and carol each lose their second of three.
 covetousElegySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 covetousElegySpec s registry =
   let -- Records each seat's candidates and what its prompt says the earlier
@@ -1133,15 +1014,14 @@ covetousElegySpec s registry =
             (fmap (\x -> S.onBattlefield x after) (alices <> bobs <> carols), fmap (\(who, offered, _) -> (who, offered)) asked, tappedTokens after)
             ([True, True, False, True, True, False, True], [(S.alice, alices), (S.bob, bobs), (S.carol, carols)], 4)
 
--- Summon: Valefor {4}{U} Enchantment Creature -- Saga Drake 5/4, chapter I:
--- "Each opponent chooses a creature with the greatest mana value among creatures
--- they control. Return those creatures to their owners' hands." (Oracle text
--- checked against api.scryfall.com 2026-11-03.) Effect.ChoosePermanents asking
--- Prompt.ChoosePermanent in an Effect.ForEach over the opponents.
+-- Summon: Valefor, chapter I: each opponent chooses a creature with the
+-- greatest mana value among theirs, and those are returned.
+-- Effect.ChoosePermanents asking Prompt.ChoosePermanent in an Effect.ForEach
+-- over the opponents.
 --
--- bob's Air Elemental is his lone greatest over a Grizzly Bears, so he is not
--- asked; carol's Air Elemental and Serra Angel tie at mana value 5, so she is,
--- and answers with the second offered.
+-- bob's Air Elemental is his lone greatest, so he is not asked; carol's Air
+-- Elemental and Serra Angel tie, so she is, and answers with the second
+-- offered.
 summonValeforSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 summonValeforSpec s registry =
   let told :: Prompt.Prompt r -> State.State [(PlayerId.PlayerId, [ObjectId.ObjectId], [(PlayerId.PlayerId, Set.Set ObjectId.ObjectId)])] r
@@ -1178,10 +1058,8 @@ summonValeforSpec s registry =
             [(S.carol, carols, [(S.bob, Set.fromList (take 1 bobs))])]
           Spec.assertEqWith s "and bob's Air Elemental and carol's Angel went back to hand" (fmap (\x -> S.onBattlefield x after) (bobs <> carols)) [False, True, True, False]
 
--- Stand or Fall {3}{R} Enchantment: "At the beginning of combat on your turn,
--- for each defending player, separate all creatures that player controls into
--- two piles and that player chooses one. Only creatures in the chosen piles can
--- block this turn." (Oracle text checked against api.scryfall.com 2026-11-03.)
+-- Stand or Fall: for each defending player, separate their creatures into two
+-- piles; that player chooses one, and only it can block.
 -- Effect.ChoosePermanents with a pile chooser in an Effect.ForEach over the
 -- defending players, each take asked as Prompt.ChoosePile.
 --
@@ -1226,16 +1104,14 @@ standOrFallSpec s registry =
             asked
             [(S.bob, bobTook, []), (S.carol, Set.fromList (drop 1 carols), [(S.bob, bobTook)])]
 
--- Whims of the Fates {5}{R} Sorcery: "Starting with you, each player separates
--- all permanents they control into three piles. Then each player chooses one of
--- their piles at random and sacrifices those permanents. (Piles can be empty.)"
--- (Oracle text checked against api.scryfall.com 2026-12-06.) A scenario's
--- entries are keyed per player, so only a recording answerer sees the order
--- across players: every separation comes before the first draw.
+-- Whims of the Fates: each player separates their permanents into three
+-- piles, then sacrifices one at random. A scenario's entries are keyed per
+-- player, so only a recording answerer sees that every separation comes
+-- before the first draw.
 --
 -- alice's six Mountains and bob's two creatures each go one to the first pile,
 -- one to the second and the rest to the third, and each draw names the third.
--- carol controls nothing, so her piles are alike and her draw is not asked.
+-- carol controls nothing, so her draw is not asked.
 whimsOfTheFatesSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 whimsOfTheFatesSpec s registry =
   let told :: Prompt.Prompt r -> State.State [Maybe PlayerId.PlayerId] r
@@ -1265,15 +1141,13 @@ whimsOfTheFatesSpec s registry =
           Spec.assertEqWith s "alice sacrifices her third pile of four" (Foldable.length alicesLeft) 2
           Spec.assertEqWith s "bob's third pile is empty" (fmap (\x -> S.onBattlefield x after) [bobGiant, bobBears]) [True, True]
 
--- Plague of Vermin {6}{B} Sorcery: "Starting with you, each player may pay any
--- amount of life. Repeat this process until no one pays life. ..." (Oracle text
--- checked against api.scryfall.com 2026-12-09.) A scenario's entries are keyed
--- per player, so only a recording answerer sees the order across players.
+-- Plague of Vermin: starting with you, each player may pay life, repeated
+-- until no one does. A scenario's entries are keyed per player, so only a
+-- recording answerer sees the order across players.
 --
 -- bob is the active player and alice casts it, so "starting with you" (alice,
--- bob, carol) differs from turn order from the active player (bob, carol,
--- alice). The first payer asked pays 1 and every other answer is 0, so a second
--- round is asked, and it starts with alice again.
+-- bob, carol) differs from APNAP. The first payer asked pays 1 and every other
+-- answer is 0, so a second round is asked, and it starts with alice again.
 plagueOfVerminSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 plagueOfVerminSpec s registry =
   let told :: Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
@@ -1293,16 +1167,12 @@ plagueOfVerminSpec s registry =
               asked = State.execState (Engine.runGame told gs (S.cast S.alice spell >> Engine.priorityLoop)) []
           Spec.assertEqWith s "alice, bob, carol, then alice, bob, carol again" asked [S.alice, S.bob, S.carol, S.alice, S.bob, S.carol]
 
--- Hostile Negotiations {3}{B} (The Brothers' War; Oracle checked against
--- Scryfall 2026-11-19): "Exile the top three cards of your library in a
--- face-down pile, then exile the top three cards of your library in another
--- face-down pile. Look at the cards in each pile, then turn a pile of your
--- choice face up. An opponent chooses one of those piles. Put that pile into
--- your hand and the other into your graveyard. You lose 3 life."
+-- Hostile Negotiations: exile two face-down piles of three, turn one face up,
+-- and an opponent chooses which goes to your hand.
 --
--- alice turns the second pile (Hill Giants) face up; bob, asked which pile,
--- sees those three and not the face-down Grizzly Bears (CR 406.3), while
--- alice, who looked, sees all six. bob takes the face-down pile.
+-- alice turns the second pile (Hill Giants) face up; bob sees those three and
+-- not the face-down Grizzly Bears (CR 406.3), while alice, who looked, sees all
+-- six. bob takes the face-down pile.
 hostileNegotiationsSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 hostileNegotiationsSpec s registry =
   Spec.describe s "HostileNegotiations"

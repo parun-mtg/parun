@@ -7,27 +7,15 @@ import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Timestamp as Timestamp
 
--- | CR 603.7a: WHICH TURNS a stored delayed triggered ability may fire on, as the
--- game remembers it. The runtime counterpart of the printed Parun.Types.Onset,
--- the same way Expiry is Duration's and ActiveReplacement is
--- ReplacementEffect's: a card can say "on your next turn", but it cannot name the
--- turn that turns out to be -- and neither can the moment the ability is armed.
+-- | CR 603.7a: WHICH TURNS a stored delayed triggered ability may fire on. The
+-- runtime counterpart of the printed Parun.Types.Onset, which cannot name the
+-- turn that turns out to be; only Parun.Engine.Event.Delayed.armOnset makes
+-- one, and it never appears in card JSON.
 --
--- Never appears in card JSON: a card writes an Onset, and only
--- Parun.Engine.Event.Delayed.armOnset makes one of these. It does have a runtime codec,
--- whose one caller is a DelayedTrigger's, since a stored entry has to survive the
--- trip.
---
--- The arms are one LIFE CYCLE rather than independent choices, and it only
--- ever narrows: AnyTurn stands still, an onset-gated entry goes
--- NextTurnOf or OnExtraTurn -> OnTurn n -> gone or InCombatPhase -> gone, and
--- either live window goes
--- Lapsed -> gone as CR 514.2 ends a stated duration. Parun.Engine.Event.Core is
--- the only engine module that may case on this type, the standing
--- Parun.Engine.Expiry has over Expiry, save Expiry.dropAtCleanup's lapse;
--- Parun.Engine.Engine.beginTurn asks it for the transitions at the one moment
--- they can happen, and Parun.Engine.Engine.enterStep for InCombatPhase's as a
--- combat phase is reached.
+-- The arms are one LIFE CYCLE that only ever narrows: AnyTurn stands still, an
+-- onset-gated entry goes NextTurnOf or OnExtraTurn -> OnTurn n -> gone or
+-- InCombatPhase -> gone, and either live window goes Lapsed -> gone as CR 514.2
+-- ends a stated duration.
 data TurnWindow
   = -- | Onset.Immediately: no turn restriction at all, which is CR 603.7a's floor
     -- and the common case. The
@@ -36,16 +24,10 @@ data TurnWindow
   | -- | Onset.FromNextTurnOf, before that player's next turn has arrived: the
     -- entry watches for nothing yet, whatever its condition matches. The player
     -- is read once, at arming; Nothing waits for the next turn to begin,
-    -- whoever's it is. This is the exact mirror of Expiry.AtTurnOf,
-    -- which ENDS a stored effect at the boundary this one OPENS a delayed
-    -- ability at.
+    -- whoever's it is.
     --
-    -- No turn number of its own, and that is the point: the number of that
-    -- player's next turn is not knowable when the ability is armed. An
-    -- intervening turn and an extra turn (CR 500.7) each move it, and a seat
-    -- whose turn never begins at all (CR 800.4k) does not supply it -- so the
-    -- only honest thing to store is the boundary, and the number when the turn
-    -- arrives.
+    -- No turn number: an extra turn (CR 500.7) moves it, and a seat whose turn
+    -- never begins (CR 800.4k) does not supply it.
     NextTurnOf (Maybe PlayerId.PlayerId)
   | -- | The same onset once that turn has begun: the number
     -- Parun.Engine.Event.Delayed.settleOnsets read off TurnRegisters.turnNumber

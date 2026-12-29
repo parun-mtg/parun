@@ -2,15 +2,12 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 809's Emperor variant -- Parun.Engine.Emperor's setUp (CR 809.3,
--- 809.6a; its seating refusal is Parun.SeatingSpec's), Parun.Engine.Setup.randomEmperorFirst (CR 809.4) and fallsWith (CR 809.5b, 809.5c, read by Parun.Engine.Departure's
--- departTogether), Parun.Engine.Combat's attackableOpponents under
--- AttackOption.Adjacent (CR 809.3c) over Parun.Engine.Game.neighbours, and
--- Parun.Engine.Departure's outcomeAfterLeaving for a team (CR 104.2c).
+-- Covers: CR 809's Emperor variant (its seating refusal is
+-- Parun.SeatingSpec's).
 --
 -- SIX SEATS, turn order [alice, bob, carol, dave, erin, frank]: alice, bob and
 -- carol are one team with bob its emperor, dave, erin and frank the other with
--- erin its emperor. Each emperor sits between two generals of their own.
+-- erin its emperor.
 module Parun.EmperorSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State

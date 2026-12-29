@@ -1,15 +1,10 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 509.1a / 613.11: the continuous effects that let a creature block MORE
--- than the one creature CR 509.1a gives it. The fourth module on the axis CR
--- 613.11 reaches past the layer system, alongside Parun.Engine.PlayerEffect,
--- Parun.Engine.CombatRestriction and the two requirement modules. None is a
--- layer, and no layer of Parun.Engine.Projection rewrites them.
---
--- The only reader of Parun.Types.BlockPermission, and of the stored
--- RuleWaiver.BlockLimit beside it. Parun.Engine.Combat asks for a
--- NUMBER per creature -- or for no bound at all -- and never learns which card
--- produced it.
+-- than the one creature CR 509.1a gives it, applied after the layer system.
+-- Reads the printed Parun.Types.BlockPermission and the stored
+-- RuleWaiver.BlockLimit. Parun.Engine.Combat asks for a NUMBER per creature, or
+-- for no bound at all, and never learns which card produced it.
 module Parun.Engine.BlockPermission where
 
 import qualified Control.Monad as Monad
@@ -34,21 +29,13 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 -- CR 509.1a: how many creatures BEYOND the first each of `candidates` may block
 -- right now. Absent from the map is the ordinary creature, which blocks one.
 --
--- SUMMED and not intersected, which is what separates this from
--- Parun.Engine.CombatRestriction.bounded: two permissions are two additional
--- creatures, since each says "an additional" about the same blocker. That is the
--- whole reason Parun.Types.BlockPermission is not an arm of
--- Parun.Types.CombatRestriction.
+-- SUMMED and not intersected, unlike Parun.Engine.CombatRestriction.bounded:
+-- two permissions are two additional creatures. Nothing is a card's "any number
+-- of creatures" (Palace Guard), and it ABSORBS in the sum, which is what `(+)
+-- <$> _ <*> _` does.
 --
--- Nothing is a card's "any number of creatures" (Palace Guard) -- no bound at
--- all rather than a large one -- and it ABSORBS in the sum, which is what
--- `(+) <$> _ <*> _` does: a creature that may block any number still may after a
--- High Ground adds one.
---
--- A map and not a per-creature predicate, for the reason
--- Parun.Engine.CombatRestriction.restricted gives: the caller asks once per
--- declaration pass and tests against the answer, where a function would walk the
--- battlefield per candidate (#200).
+-- A map and not a per-creature predicate, so the battlefield is walked once per
+-- declaration pass rather than per candidate (#200).
 additionalBlocks :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Maybe Natural.Natural)
 additionalBlocks candidates gs =
   let -- Hoisted out of the walk exactly as CombatRestriction.inForce hoists them,
@@ -82,19 +69,13 @@ additionalBlocks candidates gs =
             source
             (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
       -- CR 509.1a's number, which the card may COUNT rather than print (Kemba's
-      -- Legion). Nothing stays "any number of creatures" untouched; a quantity is
-      -- evaluated against the SOURCE, which is the "this creature" a counted
-      -- printing names, and re-evaluated on every call so an Equipment moving away
-      -- lowers the arity at once.
+      -- Legion). A quantity is evaluated against the SOURCE, and re-evaluated
+      -- on every call so an Equipment moving away lowers the arity at once.
       --
-      -- An UNANSWERABLE quantity grants nothing rather than an unbounded arity: 0
-      -- is the strict direction, and Nothing here would read as Palace Guard's
-      -- sentence. CR 107.1b supplies the other clamp -- a calculation yielding a
-      -- negative number uses zero instead -- which is Integer.toNaturalSaturating.
-      --
-      -- Both clamps are regression FENCES rather than proven behaviour: the pool's
-      -- one counted permission counts objects in a zone, which is always answerable
-      -- and never negative, so no test can distinguish either from the alternative.
+      -- An UNANSWERABLE quantity grants 0, since Nothing here would read as
+      -- Palace Guard's "any number"; a negative one is zero too (CR 107.1b).
+      -- Both clamps are regression FENCES: the pool's one counted permission
+      -- counts objects in a zone.
       amount source changes permission = case BlockPermission.additional permission of
         Nothing -> Nothing
         Just quantity ->

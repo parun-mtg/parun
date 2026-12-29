@@ -8,20 +8,16 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.TurnScope as TurnScope
 
--- | The payload of Parun.Types.PlayerEffect's AlternativeKeywordCost arm:
--- Kíli the Resourceful's "you may pay {0} rather than pay the equip cost of the
--- first equip ability you activate each turn", New Perspectives' "pay {0} rather
--- than pay cycling costs", Heart of Kiran's "remove a loyalty counter from a
--- planeswalker you control rather than pay Heart of Kiran's crew cost". CR
--- 118.9 through CR 602.2b: the player may announce this cost at CR 601.2b in
--- place of the [cost] the keyword states, keeping the components its rule adds
--- (CR 702.29a's discard), and CR 118.9d then applies increases and reductions
--- to it.
+-- | The payload of Parun.Types.PlayerEffect's AlternativeKeywordCost arm: New
+-- Perspectives' "pay {0} rather than pay cycling costs". CR 118.9 through CR
+-- 602.2b: the player may announce this cost at CR 601.2b in place of the
+-- [cost] the keyword states, keeping the components its rule adds (CR
+-- 702.29a's discard), and CR 118.9d then applies increases and reductions to
+-- it.
 --
--- A keyword whose ability TRIGGERS states its cost in the CR 118.12 offer the
--- ability makes as it resolves: Thick-Skinned Goblin's "you may pay {0} rather
--- than pay the echo cost for permanents you control" (CR 702.30a), offered
--- beside that cost by Parun.Engine.Resolve.Common.gateOptionsFor.
+-- A keyword whose ability triggers states its cost in the CR 118.12 offer the
+-- ability makes as it resolves: Thick-Skinned Goblin's echo cost (CR 702.30a),
+-- offered beside that cost by Parun.Engine.Resolve.Common.gateOptionsFor.
 data AlternativeKeywordCost = MkAlternativeKeywordCost
   { -- | The rule 702 keyword whose ability it replaces the cost of -- "the
     -- EQUIP cost", compared through Parun.Types.ActivatedAbility.keyword.
@@ -30,7 +26,7 @@ data AlternativeKeywordCost = MkAlternativeKeywordCost
     -- Filter.IsSource: Heart of Kiran's "HEART OF KIRAN'S crew cost". And []
     -- is any.
     criterion :: Filter.Filter Keyword.Keyword,
-    -- | "Of the FIRST equip ability you activate each turn", read exactly as
+    -- | "Of the first equip ability you activate each turn", read as
     -- Parun.Types.CostModifier.onlyNth's first is. Nothing is every matching
     -- activation.
     --

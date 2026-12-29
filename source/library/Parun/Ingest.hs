@@ -1,13 +1,11 @@
 {-# LANGUAGE Safe #-}
 
--- Building a card from one record of script/ingest/candidates.jq's reduction
--- of MTGJSON (#9), for a card of a single face whose text is keywords alone;
--- and reading any card's printed characteristics, which `parun read` takes with
--- what its text says (Parun.Ingest.Reading).
--- Everything here reads a field MTGJSON carries as structured data (CR 202.1,
--- CR 205) or a keyword 'Parun.Oracle.Keyword' lists, bare or with a number or
--- a mana cost; a word it does not know disqualifies the card rather than
--- being guessed at.
+-- Building a card from one record of script/ingest/candidates.jq's reduction of
+-- MTGJSON (#9), for a card of a single face whose text is keywords alone; and
+-- reading any card's printed characteristics, for `parun read`. Everything here
+-- reads a field MTGJSON carries as structured data (CR 202.1, CR 205) or a
+-- keyword 'Parun.Oracle.Keyword' lists; a word it does not know disqualifies
+-- the card rather than being guessed at.
 module Parun.Ingest where
 
 import qualified Control.Monad as Monad
@@ -138,13 +136,13 @@ melded :: Value.Value -> Either Text.Text (Maybe (Face.Face Card.Card, Maybe Tex
 melded value = Common.asObject value >>= traverse printed . Common.optionalField "melded"
 
 -- | Every face's Oracle text from the reduction's @texts@, keyed by card name
--- (faces joined by " // ", as MTGJSON names a card) and face name; and, for a
--- face name only one text goes with, by face name alone, for a card the pool
--- joins differently. A spell face reprinting a card (Replenish on Eiganjo
--- Dynastorian) is that card, but MTGJSON can drop its reminder text there;
--- Saw is a face of Smelt // Herd // Saw and a different card of its own. A
--- card and face name keeps every text it carries: 'stamp' fails on two
--- rather than picking one (Very Cryptic Command's joke printings).
+-- (faces joined by " // ") and face name; and, for a face name only one text
+-- goes with, by face name alone, for a card the pool joins differently. A
+-- spell face reprinting a card (Replenish on Eiganjo Dynastorian) is that
+-- card, but MTGJSON can drop its reminder text there; Saw is a face of Smelt
+-- // Herd // Saw and a different card of its own. A card and face name keeps
+-- every text it carries: 'stamp' fails on two rather than picking one (Very
+-- Cryptic Command).
 texts :: Value.Value -> Either Text.Text (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text)
 texts value =
   let entry v = do

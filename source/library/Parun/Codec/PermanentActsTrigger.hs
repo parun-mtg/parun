@@ -21,11 +21,11 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction.Type
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 
--- | A bare object holding the action, the permanent, the revealed card's Filter,
--- the payer's relation and the exert paragraph's name beside the batching; no
--- Filter, no payer, no name and EachOccurrence write no key.
+-- | A bare object keyed by the record's field names; no Filter, no payer, no
+-- name and EachOccurrence write no key.
 --
--- Refuses TurnFaceUp, which Parun.Types.TriggerCondition's TurnedFaceUp watches.
+-- Refuses TurnFaceUp, which Parun.Types.TriggerCondition's TurnedFaceUp
+-- watches.
 --
 -- Unprinted: a payer beside an action nobody pays for, which no event would
 -- match.

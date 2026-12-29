@@ -43,17 +43,14 @@ data NextDamageInstance effect = MkNextDamageInstance
     -- Parun.Types.PreventAllDamage's field of the same name. DealtTo for every
     -- shield but the by-direction ones, so the key is elided.
     direction :: DamageDirection.DamageDirection,
-    -- | CR 609.7a's "a source of your choice", as the PROPERTIES the chosen
-    -- source must have, as Parun.Types.PreventAllDamage's field of the same
-    -- name. Deflecting Palm says only "a source", so its Filter is the trivial
-    -- `And []` -- "any source of your choice" is still a choice. Nothing asks no
+    -- | CR 609.7a's "a source of your choice", as the properties the chosen
+    -- source must have; the trivial `And []` is still a choice. Nothing asks no
     -- one: a shield whose source is CR 601.2c's target (DealtBy) or CR 609.7b's
     -- description (@whatSource@). Not read beside DealtBy.
     --
-    -- BOTH halves of CR 615.9, exactly as the sibling shields carry it: it
-    -- narrows the candidates offered, and it is written into
-    -- Parun.Types.DamagePattern.whatSource so CR 609.7b's recheck happens at the
-    -- damage event rather than at the choice.
+    -- CR 615.9: it narrows the candidates offered, and it is written into
+    -- Parun.Types.DamagePattern.whatSource so CR 609.7b's recheck happens at
+    -- the damage event rather than at the choice.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 609.7b's property-named source, which nobody chooses -- Circle of
     -- Solace's "a creature of the chosen type" -- as

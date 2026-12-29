@@ -17,16 +17,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CostDirection as CostDirection.Type
 import qualified Parun.Types.CostReduction as CostReduction
 
--- | A bare object keyed by the record's field names, the shape
--- Parun.Codec.AppliedReduction takes.
---
--- 'amount' and 'perEach' are REQUIRED: Ertai's Scorn's fixed reduction spells
--- its Literal 1 'perEach' out rather than leaning on a default. An absent
--- 'condition' is Nothing, the unconditional reduction Thrasta prints; an absent
--- 'whichTargets' names no target, an absent 'noneTargeted' asks that one
--- target match it, and an absent 'direction' is Less, the
--- sentence every card but a "costs more" one prints. An absent 'components'
--- adds nothing but mana.
+-- | 'amount' and 'perEach' are REQUIRED; every other key defaults. An absent
+-- 'whichTargets' names no target, an absent 'noneTargeted' asks that one target
+-- match it, and an absent 'direction' is Less.
 --
 -- Unprinted: a self reduction taking off a non-mana component, refused here and
 -- proved by Parun.Codec.CostReductionSpec's "refuses components on a reduction".

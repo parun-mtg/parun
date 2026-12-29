@@ -93,15 +93,14 @@ data StoredEffects = MkStoredEffects
     -- Parun.Engine.Engine.startStep as that step begins.
     pendingSkipEffects :: Seq.Seq PendingSkipEffect.PendingSkipEffect,
     -- | CR 614.1c: as-enters rewrites whose effects, or CR 508.4 entry into
-    -- combat, have not run yet. An EntryRun.AsEnters rewrite's effects drain as
-    -- it applies (Parun.Engine.Event.Entry.runEntryEffectNow, CR 616.1f), and the
-    -- rest here: after each member of a batch moving
-    -- onto the battlefield (Settle.entryEffects, CR 616.1g's Voice of All
-    -- example) for EntryRun.AsEnters and once no event is open for the rest,
-    -- as the instruction that entered the permanent finishes
-    -- (Parun.Engine.Resolve.Effect.applyEffectWith), and first thing in
-    -- Parun.Engine.Engine.performSettle for every other road; either way the entry's
-    -- CR 603.10 sample is retaken after them. Empty at every priority window.
+    -- combat, have not run yet. An EntryRun.AsEnters rewrite's effects drain
+    -- as it applies (Parun.Engine.Event.Entry.runEntryEffectNow, CR 616.1f),
+    -- or after each member of a batch moving onto the battlefield
+    -- (Settle.entryEffects, CR 616.1g); the rest once no event is open, as
+    -- the instruction that entered the permanent finishes
+    -- (Parun.Engine.Resolve.Effect.applyEffectWith), or first thing in
+    -- Parun.Engine.Engine.performSettle for every other road. The entry's CR
+    -- 603.10 sample is retaken after them. Empty at every priority window.
     pendingEntryEffects :: Seq.Seq PendingEntryEffect.PendingEntryEffect
   }
   deriving (Eq, Ord, Show)

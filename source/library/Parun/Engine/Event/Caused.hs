@@ -62,15 +62,15 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.Zone as Zone
 
--- CR 614.6 / 608.2f / 704.3: run what a replacement put in place of a
--- destruction as part of that destruction's one event, or a loop's action as the
--- one event it is (Resolve.Common.onOneBoard), or an offer's payments and what
--- follows from not paying (Resolve.Common.joinsPayments) as theirs
--- (Resolve.Effect.payRehearsed), whose board is `board`
--- (Snapshots.enclosingEvent): a destruction, a sacrifice or a loss of life among
--- it (an entry or damage too, once noteDeparted has run) reads its replacements off `board`, so CR 614.4's effects that existed before the
--- event apply though the event has since removed their source, and a
--- destruction among it takes `cause`. Parun.ScenarioSpec's two
+-- CR 614.6 / 608.2f / 704.3: run `act` as part of the one event whose board is
+-- `board` (Snapshots.enclosingEvent): what a replacement put in place of a
+-- destruction, a loop's action (Resolve.Common.onOneBoard), or an offer's
+-- payments and what follows from not paying (Resolve.Common.joinsPayments,
+-- Resolve.Effect.payRehearsed). A destruction, a sacrifice or a loss of life
+-- among it (an entry or damage too, once noteDeparted has run) reads its
+-- replacements off `board`, so CR 614.4's effects that existed before the event
+-- apply though the event has since removed their source, and a destruction
+-- among it takes `cause`. Parun.ScenarioSpec's two
 -- beside-an-animated-rest-in-peace scenarios and
 -- cr-614-6-hyena-umbra-destroyed-in-lich-s-mirror-s-check-is-exiled prove the
 -- board, cr-122-1c-a-shield-counter-on-hyena-umbra-* the cause.
@@ -105,31 +105,26 @@ destructible oid gs = not (Projection.hasKeyword Keyword.Type.Indestructible oid
 -- CR 602.2b's and CR 603.3d's announcements, a copy's settled targets (CR
 -- 707.10c) and a re-target (CR 115.7d).
 --
--- Players are kept (CR 115.1). The KIND is passed in: only the caller knows it,
--- and the matcher that reads it has no GameState to ask.
+-- The KIND is passed in: only the caller knows it, and the matcher that reads
+-- it has no GameState to ask.
 --
--- CALLED AFTER THE ANNOUNCEMENT SUCCEEDS rather than at rule 601.2c's own
--- position in the sequence. The rule puts the trigger before the costs are paid
--- but holds the ability off the stack "until the spell has finished being cast",
--- and CR 601.2 rewinds the whole announcement if it does not.
+-- CALLED AFTER THE ANNOUNCEMENT SUCCEEDS rather than at CR 601.2c's own
+-- position: the ability waits "until the spell has finished being cast", and CR
+-- 601.2 rewinds the whole announcement if it does not.
 --
--- `announced` is the state rule 601.2c left, before any cost was paid, and the
--- group's CR 603.10 sample is taken off it rather than off the state the events
--- are appended to: an activation whose cost removes the creature it also targeted
--- -- Rune-Brand Juggler sacrificing the suspected creature its own ability names
--- -- still made that creature a target while it stood. Proved by
+-- `announced` is the state before any cost was paid, and the group's CR 603.10
+-- sample is taken off it: an activation whose cost removes the creature it also
+-- targeted still made that creature a target. Proved by
 -- data/scenarios/leaves-trigger's "Professor Hojo sees a target its own cost
--- sacrificed". It is filed as the group's whole game too (`fileBoardAfter`),
--- which Match.bearerTriggers reads, so Nowhere to Run sacrificed to pay still
--- silences the ward of what it saw become a target. Proved by data/scenarios's
+-- sacrificed". It is filed as the group's whole game too (`fileBoardAfter`), so
+-- Nowhere to Run sacrificed to pay still silences ward. Proved by
+-- data/scenarios's
 -- nowhere-to-run-sacrificed-to-pay-still-keeps-ward-from-triggering.
 --
--- BRACKETED: rule 601.2c makes the chosen objects targets in one announcement,
--- so its events share one Parun.Types.EventGroup and Event.Trigger.oncePerBatch
--- can collapse a batch condition to one firing (CR 603.2c). Per-occurrence
--- siblings are unaffected, so ward on two creatures still fires twice. An outer
--- bracket can hold several announcements (Hive Mind's copies);
--- Event.Binding.batchPartition splits those by targeting object.
+-- BRACKETED: one announcement's events share one Parun.Types.EventGroup, so
+-- Event.Trigger.oncePerBatch can collapse a batch condition to one firing (CR
+-- 603.2c). An outer bracket can hold several announcements (Hive Mind's
+-- copies); Event.Binding.batchPartition splits those by targeting object.
 --
 -- ONE EVENT PER OBJECT OR PLAYER, however many of rule 601.2c's "target" words
 -- named it: it becomes a target once. Unsettled Mariner's ruling (2019-06-14),
@@ -178,14 +173,11 @@ discardedBy selection pid discarded =
 
 -- CR 702.72c / 702.165a: the family of a keyword the source of stack object
 -- `oid` has whose expansion mints the triggered ability `oid` is -- a champion
--- or backup ability. A CLASSIFICATION of the ability, never of an instruction.
--- Read off the source as it stands, or its last known information once it
--- has left (CR 113.7a): a backup creature an SBA killed before its trigger
--- was put on the stack still aims a backup ability, proved by data/scenarios's
--- mirror-shield-hoplite-copies-a-backup-ability-whose-creature-already-died.
--- An ACTIVATED ability carries the keyword that minted it (CR 702.29a's
--- cycling), stamped by Keyword.mintedBy, so it is read off the ability itself.
--- Nothing for a spell or a non-keyword ability.
+-- or backup ability. Read off the source as it stands, or its last known
+-- information once it has left (CR 113.7a), proved by data/scenarios's
+-- mirror-shield-hoplite-copies-a-backup-ability-whose-creature-already-died. An
+-- ACTIVATED ability carries the keyword that minted it (CR 702.29a's cycling),
+-- stamped by Keyword.mintedBy. Nothing for a spell or a non-keyword ability.
 keywordOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe KeywordFamily.KeywordFamily
 keywordOf oid gs = case fmap Object.source (Game.lookupObject oid gs) of
   Just (Source.OfAbility minted) -> Keyword.familyOf =<< ActivatedAbility.keyword (ActivatedAbilitySource.ability minted)
@@ -222,24 +214,18 @@ committedCrime announced source criminal chosen =
         . Record.recordEvent
         $ GameEvent.CommittedCrime CommittedCrime.MkCommittedCrime {CommittedCrime.player = criminal, CommittedCrime.object = source}
 
--- CR 701.3d: record that `subject` BECAME UNATTACHED from `host`. The funnel every
--- route rule 701.3d lists goes through but an attachment leaving the game
--- (Leave.leavingUnattachment): `Core.attach` for a move to another host, `detachIn` below for a detach that
--- leaves the permanent on the battlefield, and Core's zone-change funnel for the
--- attachment leaving the battlefield. The HOST leaving its zone reaches a bestowed
--- Aura through `unbestowFrom` below; any other attachment, and CR 800.4a's
--- departing player, waits for the state-based check, an Aura following its host
--- into the graveyard under CR 704.5m and an Equipment detaching under CR 704.5n's
--- dead-host reading.
+-- CR 701.3d: record that `subject` BECAME UNATTACHED from `host`. Every route
+-- CR 701.3d lists goes through here but an attachment leaving the game
+-- (Leave.leavingUnattachment). The HOST leaving its zone reaches a bestowed
+-- Aura through `unbestowFrom` below; any other attachment waits for the
+-- state-based check (CR 704.5m, 704.5n).
 --
--- Records only; the WRITE to Object.attachedTo stays at each site, because the
--- three do different things with it -- one overwrites it, one clears it, one lets
--- CR 400.7 take the whole object away.
+-- Records only; the WRITE to Object.attachedTo stays at each site.
 --
--- Not called by Parun.Engine.Phasing, which is CR 702.26j.
+-- Not called by Parun.Engine.Phasing (CR 702.26j).
 --
--- CR 603.10c: `before`, the board ahead of the site's write, is filed as the one
--- the event looks back to (fileBoardBefore), which is what CR 603.2d's
+-- CR 603.10c: `before`, the board ahead of the site's write, is filed as the
+-- one the event looks back to (fileBoardBefore), which is what CR 603.2d's
 -- additional triggers read. data/scenarios/cloud-midgar-mercenary proves the
 -- move, `detach` and CR 704.5n routes; a departure files the same board.
 unattach :: GameState.GameState -> ObjectId.ObjectId -> Recipient.Recipient -> Game.Type.Game ()
@@ -266,11 +252,8 @@ detach subject = do
 -- permanent the same event already unattached records nothing twice.
 --
 -- CR 702.103f: a bestowed Aura that becomes unattached ceases to be bestowed,
--- in the same write, and whatever it is by then:
--- docs/decisions/whether-a-bestowed-permanent-that-is-no-aura-as-it-comes-off-its-host-stays-bestowed.md.
--- That ends CR 702.103b's three modifications, which the projection mints from
--- the field (Projection.bestowGathered). One way: CR 702.103a's choice is made
--- only while casting.
+-- in the same write, and whatever it is by then
+-- (docs/decisions/whether-a-bestowed-permanent-that-is-no-aura-as-it-comes-off-its-host-stays-bestowed.md).
 detachIn :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
 detachIn before subject = do
   gs <- State.get
@@ -279,48 +262,37 @@ detachIn before subject = do
 
 -- CR 701.3d / 702.103f: `host` is leaving its zone, so each bestowed Aura on it
 -- becomes unattached and is a creature at once, for the rest of the resolution
--- to see (CR 608.2c). An Aura leaving in the same event still leaves as one: its
--- last known information is the event's board's. The scenarios
+-- to see (CR 608.2c). An Aura leaving in the same event still leaves as one:
+-- its last known information is the event's board's. The scenarios
 -- aura/cr-702-103f-a-bestowed-aura-is-a-creature-for-the-rest-of-the-spell-that-destroyed-its-host
 -- and aura/cr-704-8-a-bestowed-aura-destroyed-with-its-host-dies-as-no-creature
 -- prove both.
 --
 -- Every other attachment's unattachment waits for the state-based check that
--- acts on it (Parun.Engine.Sba), since it stays what it was until then.
+-- acts on it (Parun.Engine.Sba).
 unbestowFrom :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
 unbestowFrom before host = do
   gs <- State.get
   Foldable.for_ (Game.attachments host gs) $ \oid ->
     Monad.when (Foldable.any Object.bestowed (Game.lookupObject oid gs)) (detachIn before oid)
 
--- CR 611.1 / 613.11: does a rules-modifying continuous effect stop this spell or
--- ability from being countered (Spider-Punk, Prowling Serpopard)? The victim's
--- controller is the player the effect is anchored against -- CR 113.8 for an
--- ability on the stack, CR 601.2a for a spell -- and an object with no
--- controller is protected by nothing. The victim's own id rides along too, since
--- a narrowed effect names the victim's characteristics ("creature spells you
--- control can't be countered") and not only its controller.
+-- CR 611.1 / 613.11: does a rules-modifying continuous effect stop this spell
+-- or ability from being countered? The victim's controller anchors the effect
+-- (CR 113.8, 601.2a), and an object with no controller is protected by nothing.
+-- Its own id rides along, since a narrowed effect names the victim's
+-- characteristics ("creature spells you control can't be countered").
 --
--- A row on the spells its controller CAST (Thryx, the Sudden Storm) reaches every
--- player and names the caster in its filter instead (Holder.Caster).
---
--- The typed question, so this module never sees a PlayerEffect constructor;
--- Parun.Engine.PlayerEffect.cantBeCountered is where the casing lives.
---
--- Projection.controllerOf, which is what every other reader of an affected
--- object's controller already asks (PlayerEffect.matchesObject, and
--- Replacement.chooserOf for CR 616.1's chooser). For a
--- SPELL that reads the caster CR 405.4 names, off Object.enteredUnder.
+-- A row on the spells its controller CAST (Thryx, the Sudden Storm) reaches
+-- every player and names the caster in its filter instead (Holder.Caster).
 protectedFromCountering :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 protectedFromCountering counterer oid gs =
   maybe False (\pid -> PlayerEffect.cantBeCountered pid counterer oid gs) (Projection.controllerOf oid gs)
 
 -- CR 121.8's window: run `body` as the casting of a spell or the activation of
--- an ability (Parun.Engine.Cast.castSpellWith, Parun.Engine.Activate), so a card
--- drawn during it is kept face down. `turnUpKeptDraws` ends the window when the
--- spell becomes cast or the ability activated; one still open when `body`
--- returns was reversed (CR 734.1), and its cards are simply turned up -- the
--- rule defers a reveal to "after the spell becomes cast", which never came.
+-- an ability (Parun.Engine.Cast.castSpellWith, Parun.Engine.Activate), so a
+-- card drawn during it is kept face down. `turnUpKeptDraws` ends the window
+-- when the spell becomes cast or the ability activated; one still open when
+-- `body` returns was reversed (CR 734.1), and its cards are simply turned up.
 --
 -- A window already open is left to its owner: a card drawn in a nested one is
 -- drawn while the outer spell is still being cast.
@@ -355,8 +327,8 @@ activating body = do
 -- The casts under way as it began are restored when `body` returns, whether or
 -- not the spell became cast: one reversed (CR 734.1) was still under way while
 -- it lasted
--- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md).
--- A cast an effect instructs (CR 608.2g) is noted as one for the same span
+-- (docs/decisions/whether-a-reversed-craft-activation-fires-market-gnome.md). A
+-- cast an effect instructs (CR 608.2g) is noted as one for the same span
 -- (Scratch.mustCast).
 casting :: CastObligation.CastObligation -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
 casting obligation pid sid body = do
@@ -485,17 +457,14 @@ exileProhibited live gs oid =
   Foldable.any (\causing -> causedActProhibited CausedAct.Exile (Cause.controller causing) live gs oid) (Scratch.causing (GameState.scratch live))
 
 -- CR 616.1 / 702.35a: which of the card's madness abilities was the replacement
--- that exiled it, and so which trigger fires -- Falkenrath Gorger's ruling,
--- "you'll choose which madness ability exiles it". The discarding player is the
--- card's owner (CR 701.9a), CR 616.1's chooser for a card in a hand.
+-- that exiled it, and so which trigger fires (Falkenrath Gorger's ruling). The
+-- discarding player is the card's owner (CR 701.9a), CR 616.1's chooser for a
+-- card in a hand.
 --
--- Asked AFTER the move rather than inside the CR 616.1 loop: every madness row
--- makes the same redirect (Keyword.handReplacementsOf mints one), so the loop
--- has nothing to tell them apart by, and nothing happens between the redirect
--- and this question. The options are the SETTLED costs, since two madness
--- abilities alike in cost are indistinguishable answers (Asylum Visitor's
--- {1}{B} beside the Gorger's), and the prompt is raised only where two differ.
--- data/scenarios/cast's cr-616-1-bloodmad-vampire-* pair proves it.
+-- Asked AFTER the move rather than inside the CR 616.1 loop, whose rows all
+-- make the same redirect. The options are the SETTLED costs, and the prompt is
+-- raised only where two differ. data/scenarios/cast's
+-- cr-616-1-bloodmad-vampire-* pair proves it.
 --
 -- Unprinted: a card with two madness abilities and two faces to cast, whose
 -- options would differ by face.

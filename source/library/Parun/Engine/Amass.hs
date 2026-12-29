@@ -1,15 +1,9 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 701.47, "amass [subtype] N", and CR 701.71, "empower Jace N": the tokens
--- the rules print, and the whole of both keyword actions, which share one shape.
---
--- Parun.Engine.Ring's sibling, and standing on the same ground: rule 701 is a
--- keyword-action rule exactly as rule 702 is a keyword rule, so minting the token
--- from CR 701.47a or 701.71a here is Parun.Engine.Keyword's standing to mint an
--- ability from a Keyword. The closed\/open invariant forbids the rules core casing
--- on an EFFECT's identity, and nothing here does: Parun.Engine.Resolve's
--- Effect.Amass arm calls `amass` and asks nothing about which effect it came from;
--- casing on the AmassKind is casing on the rulebook's keyword action.
+-- the rules print, and the whole of both keyword actions, which share one
+-- shape. Casing on the AmassKind is casing on the rulebook's keyword action,
+-- never on an EFFECT's identity.
 module Parun.Engine.Amass where
 
 import qualified Control.Monad as Monad
@@ -75,23 +69,21 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TypeLine as TypeLine
 
--- | CR 701.47a's token: a 0\/0 black [subtype] Army creature. Minted here rather
--- than carried in card data, on Parun.Engine.Keyword's terms -- its characteristics
--- are printed in the comprehensive rules, not on Relentless Advance.
+-- | CR 701.47a's token: a 0\/0 black [subtype] Army creature, minted here
+-- because its characteristics are printed in the comprehensive rules, not on a
+-- card.
 --
--- CR 111.4 supplies the name, rule 701.47a naming none: the subtypes plus the word
--- "Token", so a Zombie Army token is named "Zombie Army Token" -- the Servo token's
--- shape. The subtype's word comes from Parun.Types.Subtype.creatureTypeWord, the
--- same list CR 205.3m holds, so a text-changed amass (CR 612.2a) mints a token named
--- for the NEW word -- Parun.Engine.Projection.Rewrite.rewriteEffect has already swapped the
--- subtype by the time this is called. Nothing there means card data wrote a subtype
--- of another family, which no printing does; the name is "Army Token" in that case
--- rather than this being partial.
+-- CR 111.4 supplies the name, the subtypes plus the word "Token". The subtype's
+-- word comes from Parun.Types.Subtype.creatureTypeWord, and
+-- Parun.Engine.Projection.Rewrite.rewriteEffect has already swapped the subtype
+-- by the time this is called, so a text-changed amass (CR 612.2a) names the
+-- token for the NEW word. Nothing there means card data wrote a subtype of
+-- another family, which no printing does; the name is then "Army Token" rather
+-- than this being partial.
 --
--- Black is a colorIndicator (CR 202.2e), the Servo token's shape with a colour in
--- it. The 0\/0 is exactly what rule 701.47a prints: the counters land before any
--- state-based action is checked (CR 704.3), so an amass of one or more leaves a
--- creature that survives.
+-- Black is a colorIndicator (CR 202.2e). The 0\/0 survives an amass of one or
+-- more because the counters land before any state-based action is checked (CR
+-- 704.3).
 armyToken :: Subtype.Type.Subtype -> Card.Card
 armyToken subtype =
   Card.MkCard
@@ -260,33 +252,25 @@ armiesOf pid gs =
         (Projection.controls pid gs)
     )
 
--- | CR 701.47a or 701.71a: a player amasses [subtype] N or empowers Jace N. The
--- whole keyword action, in the order both rules fix -- the token BEFORE the
--- choice, so a player who controlled none is choosing among the one they now do.
+-- | CR 701.47a or 701.71a: a player amasses [subtype] N or empowers Jace N, in
+-- the order both rules fix -- the token BEFORE the choice, so a player who
+-- controlled none is choosing among the one they now do.
 --
--- Runs to the end whatever happens in the middle, which is CR 701.47b: a player
--- "amassed" once these actions are complete, "even if some or all of those actions
--- were impossible". Nothing here stops early, and the empty pool is a no-op rather
--- than a failure.
+-- Never stops early (CR 701.47b): an empty pool is a no-op, not a failure.
 --
--- The four instructions in order:
---
--- 1. The condition is on controlling a CANDIDATE (candidatesOf), not on having
---    performed the action before, so a player whose Army died gets a second token.
+-- 1. The condition is on controlling a CANDIDATE (candidatesOf), so a player
+--   whose Army died gets a second token.
 -- 2. The choice, via Prompt.ChooseAmass through Game.chooseAmong.
--- 3. The counters, through Event.putCounters -- the single funnel (CR 122.6), so
---    CR 614.1's counter replacements (Hardened Scales, Doubling Season) get their
---    opportunity.
--- 4. Amass only: CR 205.1b's type addition, as an ordinary timestamped layer-4
---    continuous effect with Expiry.Never: rule 701.47a states no duration, so
---    nothing ends it. Skipped when the Army already has the subtype, which is the
---    rule's own "if it isn't a [subtype]" and not an optimisation -- the projected
---    types are what that reads.
+-- 3. The counters, through Event.putCounters (CR 122.6), so CR 614.1's counter
+--   replacements get their opportunity.
+-- 4. Amass only: CR 205.1b's type addition, a timestamped layer-4 continuous
+--   effect with Expiry.Never, rule 701.47a stating no duration. Skipped when
+--   the Army's projected types already have the subtype, which is the rule's
+--   own "if it isn't a [subtype]" and not an optimisation.
 --
--- ANSWERS the object chosen, which is CR 701.47c's "the amassed Army" -- the
--- caller binds it under the effect's slot for a later clause of the same
--- resolution to read (Surrounded by Orcs). Nothing is rule 701.47b's impossible
--- choice, the empty pool below, and not a failed amass.
+-- ANSWERS the object chosen, CR 701.47c's "the amassed Army", which the caller
+-- binds under the effect's slot for a later clause to read (Surrounded by
+-- Orcs). Nothing is the empty pool.
 amass :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> AmassKind.AmassKind -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
 amass settle pid source resolving kind n = do
   gs0 <- State.get

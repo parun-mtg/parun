@@ -3,32 +3,24 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 702.184 station -- Parun.Types.Keyword's Station arm and the ability
--- Parun.Engine.Keyword.station mints from it, offered through the same
--- Parun.Engine.Projection.abilitiesGiven route crew takes; and CR 722, the station
+-- Covers: CR 702.184 station -- Parun.Types.Keyword's Station arm and the
+-- ability Parun.Engine.Keyword.station mints from it; and CR 722, the station
 -- card, whose striations are ordinary conditional static abilities on the card
 -- (CR 722.2a-b) and whose power and toughness live nowhere else (CR 722.2c).
 --
--- Gameplay-level throughout. Lumen-Class Frigate is the fixture: a {1}{W} Artifact
--- -- Spacecraft whose whole printed text is station, a 2+ anthem and a 12+
--- striation carrying flying, lifelink and a 3/5 box.
+-- Lumen-Class Frigate is the fixture: station, a 2+ anthem and a 12+ striation
+-- carrying flying, lifelink and a 3/5 box.
 --
--- The arithmetic is deliberately non-degenerate. Blind-Spot Giant is 4/3 and Hill
--- Giant is 3/3, so a single station off the Blind-Spot loads 4 counters -- which is
--- not 1 (how many creatures were tapped), not 2 (the anthem's threshold), not 3
--- (its own toughness, the other giant's power, and the Frigate's), not 5 and not
--- 12. The two striation thresholds are read as PAIRS of boards differing in
--- exactly one thing: one charge counter against two, and eleven against twelve.
+-- The numbers are chosen apart. A single station off Blind-Spot Giant (4/3)
+-- loads 4 counters, which is not 1 (creatures tapped), 2 (the anthem's
+-- threshold), 3 (its toughness, Hill Giant's power and the Frigate's), 5 or 12.
+-- The two thresholds are read as PAIRS of boards one counter apart.
 --
--- THREE SEATS, not two. CR 722.2a's "other creatures you control" is a real
--- narrowing, and on a two-seat board "an opponent" and "the other player"
--- coincide.
+-- THREE SEATS, because on two "an opponent" and "the other player" coincide.
 --
--- data/scenarios/station covers CR 702.184c's substitution. Tapestry Warden's own
--- ruling is what its three cases prove: the check is made as the station
--- ability RESOLVES (against the tapped creature's toughness, not the
--- stationing permanent's), not as it is activated, and only when that
--- toughness is greater.
+-- data/scenarios/station covers CR 702.184c's substitution: Tapestry Warden's
+-- ruling makes the check as the station ability RESOLVES, against the tapped
+-- creature's toughness, and only when that toughness is greater.
 module Parun.StationSpec where
 
 import qualified Data.Set as Set

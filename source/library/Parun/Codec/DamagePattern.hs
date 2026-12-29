@@ -23,20 +23,14 @@ import qualified Parun.Types.Keyword as Keyword
 defaultWhatSource :: Filter.Filter Keyword.Keyword
 defaultWhatSource = Filter.And []
 
--- | `whichRecipient` is runtime-only -- the permanent or player a shield covers
--- (CR 615.7's, and CR 615.3's unbounded one) is baked by Resolve's prevention
--- arms, never authored on a card -- but
--- this codec is structural over the record and so accepts one from card JSON.
--- A corpus lint keeps the pool honest instead, as for PhasePattern's
--- Among. `whichSource` is runtime-only for the same reason and swept by
--- the same lint -- the source a shield watches is chosen (CR 609.7a) or targeted
--- (CR 601.2c) when the shield is created.
--- `whatRecipient` and `whoRecipient` beside them are the authored halves and
--- need no such lint: they DESCRIBE the recipient -- by characteristic, or by a
--- ControllerRelation -- rather than naming one.
--- `boundRecipient` is authored too, and is the one way a card reaches
--- `whichRecipient` at all: it names a SLOT (CR 601.2c), which Resolve bakes into
--- the recipient that slot was filled with.
+-- | `whichRecipient` and `whichSource` are runtime-only, baked as a shield is
+-- created (CR 615.7, 609.7a), but this codec is structural over the record and
+-- so accepts them from card JSON. A corpus lint keeps the pool honest instead,
+-- as for PhasePattern's Among.
+--
+-- `whatRecipient` and `whoRecipient` are authored and need no such lint: they
+-- DESCRIBE the recipient rather than naming one. `boundRecipient` is authored
+-- too: it names a SLOT (CR 601.2c), which Resolve bakes into `whichRecipient`.
 codec :: Codec.Codec DamagePattern.DamagePattern
 codec =
   Fields.object $

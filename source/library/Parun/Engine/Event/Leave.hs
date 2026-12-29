@@ -56,44 +56,31 @@ import qualified Parun.Types.Zone as Zone
 -- CR 604.2 ends a static ability's continuous effect as its permanent leaves
 -- the battlefield. One whose text overrides that (Titania's Song's "this effect
 -- continues until end of turn") must become a STORED effect (CR 611.2), so the
--- abilities this permanent prints with a StaticAbility.lingers duration are
--- handed over here.
+-- abilities printed with a StaticAbility.lingers duration are handed over here.
 --
--- Everything is read from `gs`, the board the permanent is still on and still
--- projecting from, so what is handed over is the effect that was actually
--- applying. Its set is then fixed for good
--- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md):
--- the noncreature artifacts Titania's Song names at THIS instant, never the
--- live filter -- an artifact that enters after the Song is gone is not
--- animated. The scenario
+-- Everything is read from `gs`, the board the permanent is still on, and the
+-- set is then fixed for good
+-- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md).
+-- The scenario
 -- expiry/cr-611-2a-whole-card-the-animation-outlives-titania-s-song-and-ends-at-cleanup
--- proves both halves, and its Humility sibling
+-- proves it, and its Humility sibling
 -- expiry/cr-604-2-an-ordinary-static-ability-does-not-linger-past-its-permanent
--- is the control for the gate: an ability with no such clause hands over
--- nothing and ends at once.
+-- is the control.
 --
--- The timestamp is the departing permanent's own, the one CR 613.7a already
--- gave this effect, rather than a fresh one: the same effect continues, and
--- nothing resolved to give it CR 613.7b's.
+-- The timestamp is the departing permanent's own (CR 613.7a), the same effect
+-- continuing. ONE stored effect per PART, since a stored effect carries a
+-- single modification; frozenStaticParts freezes every part to the same objects
+-- (CR 613.6). `lastController` is CR 109.5's "you" for the arming.
 --
--- ONE stored effect per PART, since a stored effect carries a single
--- modification. CR 613.6's one set survives the split: frozenStaticParts
--- freezes every part of an ability to the same objects.
+-- Each caller has already decided the permanent is leaving. A phased-out
+-- permanent generated no effect to continue (CR 702.26b).
 --
--- `lastController` is CR 109.5's "you" for the arming, read from the same
--- pre-departure board.
---
--- No gate is written here: each caller has already decided the permanent is
--- leaving. A phased-out permanent generated no effect to continue (CR 702.26b).
---
--- Short-circuited on the cheap COPIABLE read (Projection.staticAbilitiesOf,
--- which is projection-free), so an ordinary zone change -- every one in the pool
--- but this card's -- never pays for the projection frozenStaticParts spends.
---
--- That read and not the printed face, because `n` is CR 613.6's index into the
--- list Projection.permanentParts tagged, and that walk reads the copiable list
--- (CR 707.2a). Indexing a different list here would join the wrong ability's
--- duration onto the frozen part, with no type error to say so.
+-- Short-circuited on the cheap COPIABLE read (Projection.staticAbilitiesOf), so
+-- an ordinary zone change never pays for the projection frozenStaticParts
+-- spends. That read and not the printed face, because `n` is an index into the
+-- list Projection.permanentParts tagged, which is the copiable list (CR
+-- 707.2a): indexing a different one would join the wrong ability's duration
+-- onto the frozen part, with no type error to say so.
 lingeringHandover :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 lingeringHandover oid lastController gs =
   let lingering :: [(Natural.Type.Natural, Duration.Duration)]
@@ -121,21 +108,16 @@ lingeringHandover oid lastController gs =
 
 -- CR 611.3d, with CR 400.7h / 400.7i to find the object: the effects `src`'s
 -- Affected.PlayedThisWay abilities store against `played`, the card its play
--- permission was just used for -- Serra Paragon's "if you do, it gains". Asked
--- of `gs`, the board the permission was offered on, so a source that a cost of
--- the same cast took off the battlefield still hands its rider over.
+-- permission was just used for (Serra Paragon). Asked of `gs`, the board the
+-- permission was offered on, so a source that a cost of the same cast took off
+-- the battlefield still hands its rider over.
 --
--- STORED rather than derived, which is CR 611.3d's own exception to CR 611.3a:
--- the ability lasts as long as the rider says, or to the end of the game, and
--- neither the source leaving nor the spell becoming a permanent ends it. The
--- spell-to-permanent half is carryOver's re-keying of a TheseObjects row (CR
--- 400.7b).
+-- STORED rather than derived, CR 611.3d's exception to CR 611.3a: neither the
+-- source leaving nor the spell becoming a permanent ends it (carryOver re-keys
+-- it, CR 400.7b).
 --
--- The timestamp is the source's, lingeringHandover's reason: CR 613.7a gave this
--- effect that timestamp, and nothing resolved to give it a fresh one.
---
--- Short-circuited on the copiable read for lingeringHandover's reason, and
--- indexed through it for the same one.
+-- The source's timestamp, the copiable short-circuit and the index are all
+-- lingeringHandover's, for its reasons.
 permissionRiders :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 permissionRiders src gs played =
   let riders :: [(Natural.Type.Natural, Duration.Duration)]
@@ -163,16 +145,14 @@ permissionRiders src gs played =
               }
 
 -- CR 607.2h / 611.3d: does a play of `oid` by `pid` under `src`'s permission
--- give what one under another object's does not -- a rider (permissionRiders), or
--- a trigger of `src`'s that watches its own permission and admits the card? Asked
--- of `gs`, the board the play is proposed on, the card read as its player's.
+-- give what one under another object's does not -- a rider (permissionRiders),
+-- or a trigger of `src`'s that watches its own permission and admits the card?
 --
 -- Of the trigger, the Filter alone: a zone, a turn or a "while" that will not
--- hold is not asked, so the player may be offered a choice that changes nothing,
--- never denied one that does. The scenario
+-- hold is not asked, so the player may be offered a choice that changes
+-- nothing, never denied one that does. The scenario
 -- cr-607-2h-an-equipment-cast-under-galea-attaches-itself-beside-an-older-future-sight
--- proves the cast; the land arm is a regression fence, every land permission
--- in data/cards/ with such a trigger being budgeted.
+-- proves the cast; the land arm is a regression fence.
 permissionLinked :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 permissionLinked pid src gs oid =
   let admits = Filter.matches (Projection.sourceContext gs (Projection.controllerOf src gs) src) (Projection.viewOfSpell pid oid gs)
@@ -188,14 +168,12 @@ permissionLinked pid src gs oid =
 
 -- CR 400.7b: what other objects' static abilities are granting `spell` right
 -- now, one stored row per part (Projection.staticPartsOn), each at the granting
--- ability's timestamp (CR 613.7a). Expiry.Never is CR 611.3d's "if no duration
--- is stated, it lasts until the end of the game".
+-- ability's timestamp (CR 613.7a). Expiry.Never is CR 611.3d's.
 --
 -- A keyword granted at the spell's own mana cost is priced at the cost it has
--- HERE, the cost Object.castUsing records if it is paid: CR 702.152b's "that
--- blitz ability" is the instance paid for, so a permanent that becomes a copy
--- of something else keeps Henzie "Toolbox" Torre's blitz as paid. Parun.CastSpec's
--- "Henzie" group proves it with a Clone.
+-- HERE: CR 702.152b's "that blitz ability" is the instance paid for, so a
+-- permanent that becomes a copy of something else keeps it as paid.
+-- Parun.CastSpec's "Henzie" group proves it with a Clone.
 staticGrantsTo :: ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 staticGrantsTo spell gs =
   let priced modification = case modification of
@@ -214,18 +192,16 @@ staticGrantsTo spell gs =
 
 -- CR 611.3d: the row for the keyword `castFor` that `spell` is being cast for,
 -- where a static ability grants it and part of it functions on the battlefield:
--- that part lasts past the granter, so it is stored as the spell is cast.
--- Ashling, the Limitless's ruling (2025-11-17) states it for evoke. One row,
--- one alternative cost being paid (CR 601.2b): of two equal grants, the one
--- `instanced` names (Object.castInstance). An additional cost allows no
--- cast, so its keyword is not stored
+-- that part lasts past the granter (Ashling, the Limitless's ruling,
+-- 2025-11-17). One row, one alternative cost being paid (CR 601.2b): of two
+-- equal grants, the one `instanced` names (Object.castInstance). An additional
+-- cost allows no cast, so its keyword is not stored
 -- (docs/decisions/whether-a-granted-offspring-outlives-its-granter.md).
 --
 -- While the granter stays, the spell has the keyword from this row and from the
--- live ability both; nothing on the stack reads the second, and
--- Parun.Engine.Stack.carryGrants stores no second row for the permanent.
--- Parun.Engine.Stack.armBecame, asking what the spell itself still has, reads
--- past this row (withoutCastForGrant).
+-- live ability both; Parun.Engine.Stack.carryGrants stores no second row for
+-- the permanent, and Parun.Engine.Stack.armBecame reads past this one
+-- (withoutCastForGrant).
 castForGrant :: Maybe Keyword.Type.Keyword -> Maybe KeywordInstance.KeywordInstance -> ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 castForGrant castFor instanced spell gs =
   let paidFor row = case instanced of
@@ -256,16 +232,12 @@ withoutCastForGrant castFor spell gs = case castFor of
         stored = GameState.stored gs
      in gs {GameState.stored = stored {StoredEffects.continuousEffects = filter (not . isCastForGrant) (StoredEffects.continuousEffects stored)}}
 
--- Stop being an object at all, the CR 701.42a half of melding that
--- Game.removeFromZones alone does not do: the id leaves its zone AND the object
--- table, so nothing can look it up afterwards. Unknown ids are left alone.
+-- Stop being an object at all, the CR 701.42a half of melding: the id leaves
+-- its zone AND the object table. Unknown ids are left alone.
 --
--- CR 608.2h's record is filed in the same write, from the same pre-removal board,
--- for changeZoneAttaching's reason: this is the last moment the object's
--- information is known, and the id it is filed under is the id an ability on the
--- stack still carries as its source (CR 113.7). Every field is read exactly as
--- that funnel reads them, off `obj` rather than off any incarnation, since nothing
--- survives this write to read them from.
+-- CR 608.2h's record is filed in the same write, from the pre-removal board:
+-- this is the last moment the object's information is known, and an ability on
+-- the stack still carries the id as its source (CR 113.7).
 forgetObject :: GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 forgetObject gs oid = case lastKnownRecord gs oid of
   Nothing -> gs
@@ -289,13 +261,9 @@ turnFaceDownToBottom kind holder oid gs = case Game.lookupObject oid gs of
           }
 
 -- | CR 608.2h: what an object was, read off one board -- the record filed as it
--- ceases, under the id it had while it existed. Nothing for an id that board
--- does not hold.
---
--- The ONE builder of a LastKnown: the zone-change funnel, forgetObject,
--- leaveTheGame and counterOne's countered ability all file what this answers,
--- so no road out of a zone, off the stack or out of the game can come to
--- remember an object differently.
+-- ceases, under the id it had while it existed. The ONE builder of a LastKnown,
+-- so no road out of a zone, off the stack or out of the game can remember an
+-- object differently.
 lastKnownRecord :: GameState.GameState -> ObjectId.ObjectId -> Maybe LastKnown.LastKnown
 lastKnownRecord gs oid = fmap (lastKnownFrom gs oid) (Game.lookupObject oid gs)
 
@@ -410,36 +378,22 @@ lastKnownFrom gs oid obj =
 
 -- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
 -- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,
--- applied to the running state `g`. The one step both roads share: CR 608.2h's
--- record and CR 604.2's handover are read off `asOf`, then the object is deleted
--- from `g` with everything keyed on it.
+-- applied to the running state `g`. CR 608.2h's record and CR 604.2's handover
+-- are read off `asOf`, then the object is deleted from `g` with everything
+-- keyed on it (Game.ceaseCombat keeps CR 508.5's defending player), but
+-- GameState.exiledWith where the link's source counts it
+-- (LinkReaders.countsOwnExiles).
 --
--- What goes with it, each keyed on the departing id:
+-- Only an entry whose KEY is the departing object goes. One whose VALUE names
+-- it stays: a source-leaves watch returns its object once the event is over (CR
+-- 610.3), CR 702.55b keeps naming a haunted object after it is gone, and CR
+-- 607.2a's link keeps naming the object whose ability exiled a card (Hoarding
+-- Dragon).
 --
---   * its combat entries -- CR 506.4 removes a permanent from combat as it
---     leaves the battlefield, and Game.ceaseCombat keeps CR 508.5's defending
---     player for it;
---   * GameState.movedUntil (CR 610.3), GameState.haunting (CR 702.55b),
---     GameState.encoded (CR 702.99b), GameState.exiledWith (CR 607.2a)
---     but where the link's source counts it (LinkReaders.countsOwnExiles),
---     GameState.exilePiles (CR 406.4) and GameState.exiledBeforeGame (CR
---     607.2n).
+-- The handover is gated on GameState.battlefield membership rather than
+-- Object.zone: a phased-out permanent was generating no effect (CR 702.26b).
 --
--- Only an entry whose KEY is the departing object goes. One whose VALUE names it
--- stays: a source-leaves watch then returns its object once the event is over, which
--- is what rule 610.3 asks for; rule 702.55b keeps naming the object a haunt
--- ability targeted after it is gone; CR 702.99c's encoding is checked where it
--- is read; and CR 607.2a's link keeps naming the object whose ability exiled a
--- card, which is the whole of what Hoarding Dragon's dies trigger reads.
---
--- CR 604.2: a permanent leaving the game has left the battlefield, so a card
--- whose text says its effect continues anyway -- Titania's Song -- hands that
--- effect over as it goes. Gated on GameState.battlefield membership rather than
--- Object.zone, which is CR 702.26b: a phased-out permanent was generating no
--- effect there is anything to continue.
---
--- Records no event: when each departure's events are recorded, and which zones
--- they name, is the caller's (leavingReveals is the CR 708.9 one,
+-- Records no event: that is the caller's (leavingReveals is the CR 708.9 one,
 -- leavingUnattachment CR 701.3d's).
 leaveTheGame :: GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 leaveTheGame asOf g oid = case lastKnownRecord asOf oid of

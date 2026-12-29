@@ -117,25 +117,20 @@ stealing wanted p = case p of
   Prompt.OfferedCast {} -> OptionalDecision.Exercises
   _ -> S.attackTo S.bob p
 
--- CR 601.2a's caster and CR 400.3's zone owner on DIFFERENT seats: the board
--- Parun.Engine.Quantity's WasCastFrom arm needed and parun could not build until
--- Tinybones, the Pickpocket landed. alice's Tinybones deals combat damage to bob
--- and casts an Archfiend's Vessel out of BOB's graveyard, so the spell's caster
--- is alice and the graveyard -- and by CR 400.3 the card -- is bob's.
+-- CR 601.2a's caster and CR 400.3's zone owner on DIFFERENT seats: alice's
+-- Tinybones, the Pickpocket deals combat damage to bob and casts an Archfiend's
+-- Vessel out of BOB's graveyard.
 --
 -- TWO READERS ON ONE BOARD, answering opposite ways off that one cast:
 --
---   * Breathless Knight's "you cast it from A graveyard" is caster You over
---     PlayerRef.Relative AnyPlayer's graveyards, and it holds -- the Knight takes its
---     +1/+1 counter.
---   * The Vessel's own "you cast it from YOUR graveyard" is caster You over your
---     own graveyard, and it does not -- no Demon token.
+-- - Breathless Knight's "you cast it from A graveyard" is caster You over
+--   PlayerRef.Relative AnyPlayer's graveyards, and it holds -- the Knight takes
+--   its +1/+1 counter.
+-- - The Vessel's own "you cast it from YOUR graveyard" is caster You over
+--   your own graveyard, and it does not -- no Demon token.
 --
--- One reference could not have told them apart: naming alice it would have made
--- both false, naming the table both true, and the pair is what makes a fix that
--- merely widens the reference visible. The EnteredFrom disjunct each card carries
--- beside its WasCastFrom one is false either way: a permanent spell enters the
--- battlefield out of the STACK (CR 608.3), not out of any graveyard.
+-- The EnteredFrom disjunct each card carries beside its WasCastFrom one is
+-- false either way: a permanent spell enters out of the STACK (CR 608.3).
 foreignGraveyardCastSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 foreignGraveyardCastSpec s registry =
   Spec.describe s "ForeignGraveyardCast"
@@ -260,24 +255,16 @@ spec s registry = Spec.describe s "Parun.Engine.Condition" $ do
 -- turn, which Quantity.TimesHappened folds off
 -- GameEvent.ActivatedAbilityResolved.
 --
--- Ashling the Pilgrim ({1}{R} Legendary Creature -- Elemental Shaman 1/1,
--- "{1}{R}: Put a +1/+1 counter on Ashling. If this is the third time this
--- ability has resolved this turn, remove all +1/+1 counters from Ashling, and it
--- deals that much damage to each creature and each player.") is the fixture:
--- the clause is a printed "if" over CR 602.2a's "this ability", read through
--- Binding.thisAbility. rumorGathererSpec and omnathSpec below are the triggered
--- twin.
+-- Ashling the Pilgrim: "{1}{R}: Put a +1/+1 counter on Ashling. If this is the
+-- third time this ability has resolved this turn, remove all +1/+1 counters
+-- from Ashling, and it deals that much damage to each creature and each
+-- player." rumorGathererSpec and omnathSpec below are the triggered twin.
 --
--- THE BOARD SHAPE that makes the cases discriminating. bob's Blind-Spot Giant is
--- 4/3 and his Palace Guard 1/4, so 3 damage takes exactly one of them and the
--- survivor is the proof the amount was 3 rather than "enough" -- and Ashling
--- itself is 1/1 once its counters come off, so it dies to its own sweep, which is
--- what CR 608.2c's printed order means and a damage-before-removal reading would
--- not show. alice holds SIX Mountains, two per activation, so the third
--- activation in the reset case below is paid for out of what turn one left.
---
--- Asserted on the BOARD rather than on the log: the counts, the life totals and
--- who is left standing are what the card prints.
+-- bob's Blind-Spot Giant is 4/3 and his Palace Guard 1/4, so 3 damage takes
+-- exactly one of them, and Ashling, 1/1 once its counters come off, dies to its
+-- own sweep, proving CR 608.2c's printed order. alice holds SIX Mountains, two
+-- per activation, so the third activation in the reset case below is paid for
+-- out of what turn one left.
 ashlingSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ashlingSpec s registry = Spec.describe s "Ashling the Pilgrim (CR 608.2n)" $ do
   let giantName = CardName.MkCardName (Text.pack "Blind-Spot Giant")
@@ -326,14 +313,11 @@ activateAshling ashlingId pump gs =
 -- thisAbility slot Parun.Engine.Engine.placeBorne stamps and filed by
 -- GameEvent.TriggeredAbilityResolved.
 --
--- Rumor Gatherer ({1}{W}{W} Creature -- Elf Wizard 2/1, "Alliance -- Whenever
--- another creature you control enters, scry 1. If this is the second time this
--- ability has resolved this turn, draw a card instead.", Oracle text verified
--- Scryfall 2026-09-27). Three Goblin Pikers enter from alice's hand one at a
--- time, each trigger resolving before the next enters. The hand and the scry
--- log part company on each resolution: the first and third scry and draw
--- nothing, the second draws and does not scry -- so an engine that counted
--- nothing, or counted every trigger as the first, leaves a readable wrong board.
+-- Rumor Gatherer: "Whenever another creature you control enters, scry 1. If
+-- this is the second time this ability has resolved this turn, draw a card
+-- instead." Three Goblin Pikers enter one at a time, each trigger resolving
+-- before the next enters: the first and third scry and draw nothing, the second
+-- draws and does not scry.
 rumorGathererSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 rumorGathererSpec s registry = Spec.describe s "Rumor Gatherer (CR 608.2n)"
   . Spec.it s "CR 608.2n the second resolution this turn draws instead of scrying, and the first and third scry"
@@ -356,15 +340,13 @@ rumorGathererSpec s registry = Spec.describe s "Rumor Gatherer (CR 608.2n)"
     Spec.assertEqWith s "the first resolution scried" (scriesBy S.alice once) 1
     Spec.assertEqWith s "and drew nothing" (S.handSize S.alice once) 2
 
--- Omnath, Locus of Creation ({R}{G}{W}{U} Legendary Creature -- Elemental 4/4,
--- "When Omnath enters, draw a card." and "Landfall -- Whenever a land you
--- control enters, you gain 4 life if this is the first time this ability has
--- resolved this turn. If it's the second time, add {R}{G}{W}{U}. If it's the
--- third time, Omnath deals 4 damage to each opponent and each planeswalker you
--- don't control.", Oracle text verified Scryfall 2026-09-27). Four Forests enter
--- from alice's hand in turn: each of the first three resolutions does one thing
--- and only that, and the fourth does nothing. Ajani Steadfast under each seat
--- tells "you don't control" from "each planeswalker".
+-- Omnath, Locus of Creation's landfall: "you gain 4 life if this is the first
+-- time this ability has resolved this turn. If it's the second time, add
+-- {R}{G}{W}{U}. If it's the third time, Omnath deals 4 damage to each opponent
+-- and each planeswalker you don't control." Four Forests enter from alice's
+-- hand in turn: each of the first three resolutions does one thing and only
+-- that, and the fourth does nothing. Ajani Steadfast under each seat tells "you
+-- don't control" from "each planeswalker".
 omnathSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 omnathSpec s registry = Spec.describe s "Omnath, Locus of Creation (CR 608.2n)"
   . Spec.it s "CR 608.2n each landfall resolution this turn does what its count names"
@@ -389,14 +371,11 @@ omnathSpec s registry = Spec.describe s "Omnath, Locus of Creation (CR 608.2n)"
         Spec.assertEqWith s "the fourth resolution did nothing at all" (S.lifeOf S.alice fourth, S.lifeOf S.bob fourth, poolSize S.alice fourth) (Just 24, Just 16, 4)
       _ -> Spec.assertFailure s "four Forests should have entered"
 
--- CR 201.2b through a condition: The Necrobloom ({1}{W}{B}{G} Legendary
--- Creature -- Plant 2/7, "Landfall -- Whenever a land you control enters,
--- create a 0/1 green Plant creature token. If you control seven or more lands
--- with different names, create a 2/2 black Zombie creature token instead.",
--- Oracle text verified Scryfall 2026-09-30). alice controls six lands with six
--- names; a pair of boards differing only in the seventh land to enter -- a
--- Snow-Covered Forest, a seventh name, or a second Forest, seven lands with six
--- names.
+-- CR 201.2b through a condition: The Necrobloom's "If you control seven or more
+-- lands with different names, create a 2/2 black Zombie creature token
+-- instead." alice controls six lands with six names; a pair of boards differing
+-- only in the seventh land to enter -- a Snow-Covered Forest, a seventh name,
+-- or a second Forest, seven lands with six names.
 necrobloomSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 necrobloomSpec s registry = Spec.describe s "The Necrobloom (CR 201.2b)"
   . Spec.it s "CR 201.2b seven lands make a Zombie only when they have seven names"
@@ -443,28 +422,20 @@ scriesBy pid gs =
 -- position in a graveyard so that a Filter over it TESTS that card rather than
 -- sweeping the pile.
 --
--- Guiding Spirit {1}{W}{U} Creature -- Angel Spirit 1/2 -- "Flying. {T}: If the
--- top card of target player's graveyard is a creature card, put that card on top
--- of that player's library." (name, cost, type line, power, toughness and Oracle
--- text checked against api.scryfall.com, 2026-09-21). The flying is inert here;
--- the one activated ability is what these assertions read.
+-- Guiding Spirit: "{T}: If the top card of target player's graveyard is a
+-- creature card, put that card on top of that player's library."
 --
--- The board is built so that the readings of the clause are told apart, since a
--- board that cannot distinguish them proves nothing:
+-- The board tells apart the readings of the clause:
 --
---   * THE TOP CARD versus ANY card. bob's graveyard is stocked with a creature
---     card UNDER a noncreature one in the second case, so a Count over the whole
---     zone filtered to creature cards holds where this one must not -- and the
---     effect would then move the noncreature card, which nothing about the
---     printed sentence permits.
---   * THE TOP CARD versus the OLDEST. A graveyard's top is its LAST member (CR
---     404.1), so each pile is asserted in its stored order and the card that
---     moved is named.
---   * TARGET PLAYER'S versus YOUR own. alice's own graveyard is topped by a
---     creature card and must be untouched -- Soldevi Digger's self-scoped read
---     of the same position is what this one is not.
---   * The TOP of the library versus its bottom. bob's library already holds a
---     card, so the two ends are different positions.
+-- - THE TOP CARD versus ANY card. In the second case bob's graveyard has a
+--   creature card UNDER a noncreature one.
+-- - THE TOP CARD versus the OLDEST. A graveyard's top is its LAST member (CR
+--   404.1), so each pile is asserted in its stored order and the card that
+--   moved is named.
+-- - TARGET PLAYER'S versus YOUR own. alice's own graveyard is topped by a
+--   creature card and must be untouched.
+-- - The TOP of the library versus its bottom. bob's library already holds a
+--   card, so the two ends are different positions.
 guidingSpiritSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 guidingSpiritSpec s registry =
   let -- alice's Guiding Spirit, settled so CR 302.6 leaves its {T} payable, with

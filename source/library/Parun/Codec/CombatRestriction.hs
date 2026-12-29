@@ -13,21 +13,8 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 
--- | TAGGED, where each arm's payload is an object with named keys: this type is
--- a sum over which declaration the restriction forbids and in what shape.
---
--- The tag's payload is an OBJECT rather than the Affected itself, because every
--- arm carries at least two things and the last is CR 508.1c's "unless" gate.
--- Named keys and not a positional array, for Parun.Codec.Condition's reason:
--- "affected" and "unless" cannot be swapped by accident. The subject-carrying
--- arms share one record, the two "alone" arms adding "alongside", the two SIZE-BOUNDING ones have a record each, both
--- spelling their first key "limit" instead of "affected", and the two CR 509.1b
--- PAIRWISE ones have one each, adding "blockers" or "attackers" -- so the tag plus the key set is the whole
--- of what distinguishes them. The attacking bound is the one with a second key,
--- CR 802.3a's "defenders".
---
--- The attacking PAIRWISE arm has a fourth payload, which adds "defenders": the
--- players the restricted creatures may not attack (CR 508.1b).
+-- | TAGGED, each arm's payload an object with named keys, so "affected" and
+-- "unless" (CR 508.1c) cannot be swapped by accident.
 codec :: Codec.Codec CombatRestriction.CombatRestriction
 codec =
   Arm.tagged

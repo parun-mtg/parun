@@ -50,38 +50,25 @@ import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.TurnScope as TurnScope
 
 -- | CR 611.1's third clause: a continuous effect affecting players or the rules
--- of the game rather than the characteristics of an object. The player analogue
--- of Parun.Types.Modification, and NOT a member of it: CR 613.1's layers compute
--- an OBJECT's characteristics, while CR 613.10 and 613.11 apply these AFTER that
--- machine has run. There is no Layer constructor here.
+-- of the game rather than the characteristics of an object, applied after CR
+-- 613.1's layers (CR 613.10, 613.11).
 --
--- Open-half card data. Parun.Engine.PlayerEffect is the only module that may case
--- on it to ask what an effect MEANS, save one arm: Parun.Engine.Devotion reads
+-- Open-half card data. Only Parun.Engine.PlayerEffect may case on it to ask
+-- what an effect means, save one arm: Parun.Engine.Devotion reads
 -- IncreaseDevotion, below every module that could import this one's reader, for
--- CR 700.5a's count. Parun.Engine.Children.playerEffectChildren
--- cases on it too and reads nothing -- the structural walks' traversal, which
--- reconstructs every arm, the same standing effectChildren has over
--- Parun.Types.Effect.
+-- CR 700.5a's count.
 data PlayerEffect
   = -- | CR 601.3 / Silence: this player can't cast spells at all.
     CantCastSpells
-  | -- | CR 602.5 / Sen Triplets: this player can't activate abilities at all.
+  | -- | CR 602.5 / Sen Triplets: this player can't activate abilities at all, a
+    -- mana ability included, so Parun.Engine.Cost.manaActivationsGiven reads it
+    -- for CR 605.3a's windows.
     --
-    -- The player-axis twin of CR 701.35a's detain, which stamps one OBJECT
-    -- (Parun.Types.Object.detainedUntil), and of Parun.Types.ActivationProhibition,
-    -- which is the printed sentence aimed at one: this names nobody's permanent
-    -- and refuses every activation the player would make. A MANA ABILITY too,
-    -- which is why detain is the twin rather than split second (CR 702.61b):
-    -- the sentence carves nothing out, so
-    -- Parun.Engine.Cost.manaActivationsGiven reads it beside detain for CR
-    -- 605.3a's windows.
-    --
-    -- The Filter names the abilities' SOURCES, Grand Abolisher's "abilities of
-    -- artifacts, creatures, or enchantments"; the empty And is every source.
-    -- The criteria narrow it to some of their abilities: Kang the Conqueror's
-    -- "power-up abilities" (grantedBy), Yuriko, Blade of the Mighty's "abilities
-    -- that aren't mana abilities" (whichKind), The Immortal Sun's "loyalty
-    -- abilities" (whichLoyalty, CR 606.2).
+    -- The Filter names the abilities' sources (Grand Abolisher); the empty And
+    -- is every source. The criteria narrow it to some of their abilities: Kang
+    -- the Conqueror's "power-up abilities" (grantedBy), Yuriko, Blade of the
+    -- Mighty's "abilities that aren't mana abilities" (whichKind), The Immortal
+    -- Sun's "loyalty abilities" (whichLoyalty, CR 606.2).
     CantActivateAbilities (Filter.Filter Keyword.Keyword) (ActivationCriteria.ActivationCriteria Keyword.Keyword)
   | -- | CR 601.3 / Rule of Law, Phyrexian Censor, Irencrag Feat: this player
     -- can't cast more than this many matching spells among the casts counted;
@@ -184,12 +171,10 @@ data PlayerEffect
     TargetPastHexproof HexproofExemption.HexproofExemption
   | -- | CR 615.12 / 613.11 / Spider-Punk: damage matching the pattern can't be
     -- prevented. Parun.ReplacementSpec's questingBeastSpec proves the pattern's
-    -- source and kind limbs against each other. Parun.CardSpec lints the pool
-    -- for a narrowed PlayerScope, which is what makes
+    -- source and kind limbs against each other, and data/scenarios/prevention's
+    -- CR 615.12 Whippoorwill scenario its recipient. Parun.CardSpec lints the
+    -- pool for a narrowed PlayerScope, which is what makes
     -- Parun.Engine.PlayerEffect.unpreventable's board-wide fold exact.
-    -- Whippoorwill's "that creature" aims the pattern at the recipient its own
-    -- resolution chose, which data/scenarios/prevention's CR 615.12 Whippoorwill
-    -- scenario proves is narrower than the board.
     DamageCantBePrevented DamagePattern.DamagePattern
   | -- | CR 614.17 / 613.11 / Lava Burst: damage matching the pattern can't be dealt
     -- instead to another permanent or player -- the redirection twin of the arm
@@ -277,19 +262,13 @@ data PlayerEffect
     -- matching the Filter, which Damping Engine's unrestricted sentence writes as
     -- @And []@.
     CantPlayLands (Filter.Filter Keyword.Keyword)
-  | -- | CR 601.3 / Yawgmoth's Will, Garruk's Horde, Sen Triplets: this player may
-    -- cast a matching card from the zone the payload names.
+  | -- | CR 601.3 / Yawgmoth's Will, Garruk's Horde, Sen Triplets: this player
+    -- may cast a matching card from the zone the payload names. The narrowing
+    -- to a library's top card is Parun.Engine.Cast.pileCandidates' and never a
+    -- Filter's.
     --
-    -- ONE arm for every zone a CR 601.3 permission can open, the zone and its
-    -- owner being the payload's (Parun.Types.CastFromZone). The graveyard and the
-    -- top of a library had an arm each, and the second was the first with a
-    -- different zone written into its name: the narrowing to the TOP card is
-    -- Parun.Engine.Cast.pileCandidates' and never a Filter's, so nothing but the
-    -- zone told the two apart.
-    --
-    -- Read as a DISJUNCTION (Parun.Engine.PlayerEffect.mayCastFrom): one
-    -- applicable permission is enough, so CR 613.11's timestamp order has nothing
-    -- to order.
+    -- Read as a disjunction (Parun.Engine.PlayerEffect.mayCastFrom): one
+    -- applicable permission is enough.
     CastFrom CastFromZone.CastFromZone
   | -- | CR 305.1 / Crucible of Worlds: this player may play lands from the zone the
     -- reference names -- the play half of CastFrom above, since a land is played

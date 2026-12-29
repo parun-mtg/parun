@@ -12,19 +12,11 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Comparison as Comparison.Type
 import qualified Parun.Types.LimitUnless as LimitUnless
 
--- | The bare object the enclosing tag already carried, now with a record behind
--- it to name. "limit" and not "affected", because a bound names no blocker: the
--- key set is what tells a reader of the card file which shape it is looking at
--- without consulting the tag.
+-- | "limit" and not "affected", because a bound names no blocker: the key set
+-- tells a reader of the card file which shape it is without the tag.
 --
--- "comparison" defaults to AtMost, the "no more than" every bound wrote before
--- Phyrexian Colossus' "three or more".
---
--- "attackers" defaults to absent, which is the WHOLE declaration: Silent
--- Arbiter writes no such key, and Charging Rhino does.
---
--- "counting" defaults to absent, every creature blocking: only Tromokratis
--- writes it.
+-- "comparison" defaults to AtMost, "attackers" to absent, the WHOLE
+-- declaration, and "counting" to absent, every creature blocking.
 codec :: Codec.Codec LimitUnless.LimitUnless
 codec =
   Fields.object $

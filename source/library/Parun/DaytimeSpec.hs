@@ -67,20 +67,15 @@ spec s registry = Spec.describe s "Parun.Engine.Daytime" $ do
   untapCheckSpec s registry
   entrySpec s registry
 
--- alice controls Tovolar and five Forests, with Infestation Expert in hand.
--- `spells` is what the previous turn's active player cast, which is the whole of
--- what decides the designation the spell will enter under: the settle makes it
--- day (CR 702.145d), and CR 502.2's untap check then turns it to night on
--- nothing, or leaves it day on one.
+-- alice controls Tovolar and five Forests, exactly Infestation Expert's {4}{G},
+-- with the Expert in hand. `spells` is what the previous turn's active player
+-- cast, which decides the designation the spell will enter under: the settle
+-- makes it day (CR 702.145d, which needs Tovolar's daybound), and CR 502.2's
+-- untap check then turns it to night on nothing, or leaves it day on one.
 --
--- S.handOne leaves the board in a main phase with alice holding priority, and
+-- S.handOne leaves the board in a main phase with alice holding priority;
 -- `untapStep` takes the phase it runs CR 502.2 for as an argument rather than
--- moving the board to it, so that stands. Nothing here is about timing anyway:
--- S.cast drives Parun.Engine.Cast directly.
---
--- Tovolar is on the board only to give it a designation at all -- CR 702.145d
--- needs a permanent with daybound -- and five Forests is exactly Infestation
--- Expert's {4}{G}, so the cast can be paid without a decision.
+-- moving the board to it.
 expertBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Natural -> (ObjectId.ObjectId, GameState.GameState)
 expertBoard tovolar forest expert spells =
   let (_, withTovolar) = S.addPermanent tovolar S.alice (S.landsInPlay forest 5)

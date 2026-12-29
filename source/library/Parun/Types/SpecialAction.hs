@@ -7,23 +7,15 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Keyword as Keyword
 
--- | CR 116.2: a special action a face's printed text grants -- something a
--- player may do with priority that does not use the stack. WHICH player is the
--- constructor's own question: CR 116.2e's is the card's holder; an ignore's is
--- whoever its printed sentence names, CR 116.2d saying only "a player".
+-- | CR 116.2: a special action a face's printed text grants, something a player
+-- may do with priority that does not use the stack. Named for the operation and
+-- never for the card, so the engine cases on no identity.
 --
--- Named for the OPERATION and never for the card. CR 116.2e is one card by name,
--- but the engine must not learn that name: Parun.Engine.Action reads this
--- permission off the card data and Parun.Types.Action carries the rulebook's own
--- vocabulary, so neither half cases on an identity.
---
--- The carrier for the rows of CR 116.2 a card grants IN PROSE. The rules grant
--- CR 116.2a's land play to every player, so it needs no printed permission; CR
--- 116.2f, CR 116.2g, CR 116.2h and CR 116.2k are granted by KEYWORDS (suspend,
--- companion, foretell, plot), so they belong to Parun.Types.Keyword rather than
--- here; and CR 116.2c's permission is created by a
--- RESOLUTION rather than printed, so it rides the stored effect it ends (Parun.Types.Expiry's WhenPaid)
--- or its own stored row (Parun.Types.LaterPayment) rather than a face's text; see #875.
+-- The carrier for the rows of CR 116.2 a card grants in prose. CR 116.2a's land
+-- play is every player's; CR 116.2f, 116.2g, 116.2h and 116.2k are granted by
+-- keywords; and CR 116.2c's permission is created by a resolution, so it rides
+-- the stored effect it ends (Parun.Types.Expiry's WhenPaid) or its own stored
+-- row (Parun.Types.LaterPayment); see #875.
 --
 -- Parametric in the effect for Parun.Types.LaterPayment's reason.
 data SpecialAction effect

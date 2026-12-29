@@ -11,21 +11,16 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 509.1b / 611.2c: a stored, resolution-generated restriction that the
--- attackers 'affected' describes can't be blocked by the creatures 'blockers'
--- describes, held in StoredEffects.evasions. Veiling Oddity's "creatures can't be
--- blocked this turn", Space Beleren's +1 and The Black Gate are the producers.
+-- attackers 'affected' describes can't be blocked by the creatures
+-- 'blockers' describes, held in StoredEffects.evasions (Veiling Oddity).
 --
--- Read at Parun.Engine.CombatRestriction.storedEvasions, which `barredBlocks`
--- unions beside the printed Parun.Types.CantBeBlockedBy rows, so
--- Parun.Engine.Combat never learns which road a restriction took. 'affected' is
--- re-read against the live board at each declaration, as
--- Parun.Types.ActiveAttackProhibition's Matching arm is.
+-- Read at Parun.Engine.CombatRestriction.storedEvasions, 'affected' re-read
+-- against the live board at each declaration. OUTSIDE the layer system (CR
+-- 613.11), and `controller` is STORED, both for ActiveAttackProhibition's
+-- reasons. `timestamp` is unobserved.
 --
--- OUTSIDE the layer system (CR 613.11), and `controller` is STORED, both for
--- ActiveAttackProhibition's reasons. `timestamp` is stored for
--- ActiveObjectProhibition's reason, and nothing observes it.
---
--- Runtime-only: card data writes Parun.Types.ForbidBeingBlocked, never one of these.
+-- Runtime-only: card data writes Parun.Types.ForbidBeingBlocked, never one of
+-- these.
 data ActiveEvasion = MkActiveEvasion
   { source :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId,

@@ -54,26 +54,21 @@ import qualified Parun.Types.TurnUpEvent as TurnUpEvent
 import qualified Parun.Types.TypeLine as TypeLine
 
 -- | CR 701.27a, recorded: one GameEvent.Transformed per permanent that turned
--- over. The ONE writer of that event, shared by the two roads that turn a
--- permanent over -- Parun.Engine.Resolve's CR 701.27a opcode and
--- Parun.Engine.Daytime's CR 702.145c/f sweep, which reaches it as a function
--- argument because this module already imports that one.
+-- over. The ONE writer of that event; Parun.Engine.Daytime reaches it as a
+-- function argument because this module already imports that one.
 --
--- Called with the ids that ACTUALLY turned (Parun.Engine.Game.facesTurned), never
--- with the instruction's victims: CR 701.27d/d/f and CR 702.145b each leave an
--- instruction doing nothing, and CR 603.2 has no event to fire on then.
+-- Called with the ids that ACTUALLY turned (Parun.Engine.Game.facesTurned),
+-- never with the instruction's victims (CR 701.27d/f, CR 702.145b).
 --
--- AFTER the write, which is what makes CR 701.27f's "immediately after it does
--- so" fall out twice over: the characteristics sampled here are the turned
--- permanent's, and recordEvent's own sample of the battlefield sees the back
--- face's abilities, so a trigger printed on the face just turned to is among the
--- candidates that fire.
+-- AFTER the write (CR 701.27f), so the characteristics sampled here are the
+-- turned permanent's, and recordEvent's own sample of the battlefield sees the
+-- back face's abilities.
 --
--- ONE event group for the whole set (CR 608.2f): Moonmist transforms every Human
--- at once, and CR 603.10a must not be able to tell two of them apart.
--- CR 701.27i: the as-transforms abilities of what turned are applied first
--- (`transformed`), but one that runs effects is only queued there, so its drain
--- samples the event again (resampleTransformed).
+-- ONE event group for the whole set (CR 608.2f): Moonmist transforms every
+-- Human at once, and CR 603.10a must not tell two of them apart. CR 701.27i:
+-- the as-transforms abilities of what turned are applied first (`transformed`),
+-- but one that runs effects is only queued there, so its drain samples the
+-- event again (resampleTransformed).
 recordTransformed :: [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 recordTransformed oids gs = case oids of
   [] -> gs
@@ -147,19 +142,15 @@ resampleTransformed oid gs =
                   }
 
 -- CR 603.10's "what the objects involved in the event look like", sampled off
--- the board the turn has just been written to: the projected characteristics, and
--- beside them the two axes CR 109.3 keeps out of them -- who controls the
--- permanent, and what is attached to it.
+-- the board the turn has just been written to: the projected characteristics,
+-- who controls the permanent, and what is attached to it.
 --
--- Both would otherwise be answered at the CR 117.5 scan, which runs AFTER
--- state-based actions: CR 704.5n unattaches an Equipment from a permanent that
--- has just turned into a noncreature, so Neglected Heirloom's "when equipped
--- creature transforms" would find nothing attached and never fire. The printed
--- ruling says it does fire and only then becomes unattached.
+-- The CR 117.5 scan runs AFTER state-based actions, too late for the last two:
+-- CR 704.5n unattaches an Equipment from a permanent that has just turned into
+-- a noncreature, so Neglected Heirloom would never fire, and its ruling says it
+-- does.
 --
--- The attachers' IDS, not their views -- Parun.Types.Transformed says why -- and
--- Game.attachments rather than a projection read, the link living on the attached
--- permanent.
+-- The attachers' IDS, not their views; Parun.Types.Transformed says why.
 transformedAt :: ObjectId.ObjectId -> GameState.GameState -> Transformed.Transformed
 transformedAt oid gs =
   let characteristics = Projection.project oid gs
@@ -171,20 +162,14 @@ transformedAt oid gs =
           Transformed.lapsedGrants = Projection.lapsedGrantsOf (Projection.fullView gs) characteristics oid gs
         }
 
--- CR 110.5b: stamp a tap status onto an entering permanent, the write shared
--- by EntryRewrite.EntersTapState (CR 614.1d), by the declining half of
--- EntryRewrite.OrTapped (CR 614.1c), and
--- by the taking half of EntryRewrite.AsCopy's `tapped` (Vesuva) -- which is why
--- it is one function: those sentences differ in what they charge and not in what
--- they leave on the board.
+-- CR 110.5b: stamp a tap status onto an entering permanent (CR 614.1c,
+-- 614.1d).
 --
--- ENTERS TAPPED, not "enters, then is tapped". The status goes straight onto the
--- object rather than through `Core.tap`, so the permanent never transitions from
--- untapped to tapped and nothing watching for that can fire. That is CR 603.2e in
--- as many words: an ability that triggers when a permanent "becomes tapped"
--- doesn't trigger if the permanent enters the battlefield in that state. See the
--- arms in `apply` for why stamping the already-materialized incarnation is
--- observationally the same as minting it tapped.
+-- ENTERS TAPPED, not "enters, then is tapped": the status goes straight onto
+-- the object rather than through `Core.tap`, so nothing watching for a
+-- permanent becoming tapped fires (CR 603.2e). See the arms in `apply` for why
+-- stamping the already-materialized incarnation is observationally the same as
+-- minting it tapped.
 enterTapState :: TapState.TapState -> ObjectId.ObjectId -> Game.Type.Game ()
 enterTapState status oid =
   State.modify' $ \gs ->
@@ -192,20 +177,19 @@ enterTapState status oid =
      in gs {GameState.objects = Map.adjust stamp oid (GameState.objects gs)}
 
 -- CR 701.40b / 701.40g and CR 701.58b / 701.58g: the card representing a
--- face-down permanent -- its face and its card types -- which is what those
--- rules show, price and reveal. Copy effects do not change the card: Soul
--- Summons' ruling turns a manifested creature face up "revealing that it's a
--- creature card (ignoring any copy effects or type-changing effects that might
--- be applying to it) and paying its mana cost". A conjured duplicate's values
--- (Object.duplicate) are the card's own, so those do count. Parun.FaceDownSpec's
--- "CR 701.40b a manifested creature under a copy is priced at its own card's
--- mana cost" proves a stored copy is ignored. The face is the printed card's
--- own (Game.resolveFace), never Game.faceUpFaceOf, whose Room and copied-half
--- arms read a copy STAMP: the scenario
+-- face-down permanent, its face and its card types, which is what those rules
+-- show, price and reveal. Copy effects do not change the card (Soul Summons'
+-- ruling), but a conjured duplicate's values (Object.duplicate) are the
+-- card's own. Parun.FaceDownSpec's "CR 701.40b a manifested creature under a
+-- copy is priced at its own card's mana cost" proves a stored copy is
+-- ignored.
+--
+-- The face is the printed card's own (Game.resolveFace), never
+-- Game.faceUpFaceOf, whose Room and copied-half arms read a copy STAMP: the
+-- scenario
 -- data/scenarios/face-down/cr-701-40b-a-manifested-creature-stamped-a-copy-of-a-room-is-priced-at-its-own-card-s-mana.json
--- proves that. The printing is a
--- meld's result and a merged permanent's top component (Game.printingOfObject).
--- The duplicate arm is a regression fence: no test manifests a duplicate.
+-- proves that. The printing is a meld's result and a merged permanent's top
+-- component (Game.printingOfObject). The duplicate arm is a regression fence.
 representingCardOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card, Set.Set CardType.CardType)
 representingCardOf oid gs = do
   object <- Game.lookupObject oid gs
@@ -215,26 +199,21 @@ representingCardOf oid gs = do
     Nothing -> (face, TypeLine.types (Face.typeLine face))
     Just values -> (face {Face.manaCost = PC.manaCost values}, PC.cardTypes values)
 
--- CR 701.40g and CR 701.58g, one sentence each and the same sentence: "if a
--- manifested [cloaked] permanent that's represented by an instant or sorcery
--- card would turn face up, its controller reveals it and leaves it face down".
+-- CR 701.40g and CR 701.58g: a manifested or cloaked permanent represented by
+-- an instant or sorcery card is revealed and left face down instead of
+-- turning face up. performTurnFaceUp performs the reveal, by the permanent's
+-- controller.
 --
--- TWO conjuncts and both are the rules' own words. MANIFESTED OR CLOAKED, so the
--- reason on the status is asked (CR 708.6) and a morph-cast permanent is not
--- covered; and the CARD it is REPRESENTED BY is an instant or a sorcery, so the
--- read is representingCardOf's, the one CR 701.40b's guard takes.
+-- The reason on the status is asked (CR 708.6), since a morph-cast permanent is
+-- not covered; the card is representingCardOf's.
 --
--- performTurnFaceUp performs the reveal, by the permanent's controller, and
--- leaves the permanent face down.
---
--- EnteredFaceDown joins them on Magar of the Magic Strings' ruling (2022-10-07),
--- which gives its face-down instant or sorcery card the same treatment. Yedora,
--- Grave Gardener's EnteredFaceDown returns whatever card died, so a manifested
--- Divination it brings back stays face down by the same reading.
+-- EnteredFaceDown joins them on Magar of the Magic Strings' ruling
+-- (2022-10-07). Yedora, Grave Gardener's is also EnteredFaceDown, so an instant
+-- or sorcery card it brings back stays face down by the same reading.
 --
 -- CR 731.2g is the same replacement for a face-down MERGED permanent, asked of
 -- every card component (Game.componentsOf) with no reason at all, and read off
--- each card's own characteristics (Card.combined) rather than the permanent's.
+-- each card's own characteristics (Card.combined).
 revealsInsteadOfTurningUp :: ObjectId.ObjectId -> GameState.GameState -> Bool
 revealsInsteadOfTurningUp oid gs =
   let instantOrSorcery = Set.fromList [CardType.Instant, CardType.Sorcery]
@@ -329,20 +308,11 @@ unlockHalves actor oid halves = do
             State.modify' (Record.recordEvent (GameEvent.HalfUnlocked (HalfUnlocked.MkHalfUnlocked oid actor half (fully && Set.lookupMax given == Just position))))
     _ -> pure ()
 
--- CR 709.5g: take one unlocked designation back away -- "that permanent loses
--- the appropriate unlocked designation". unlockHalves's inverse and the single
--- door every lock goes through, so the two writers of Object.unlockedHalves that
--- ADD a designation have exactly one that removes one.
+-- CR 709.5g: take one unlocked designation back away. unlockHalves's inverse
+-- and the single door every lock goes through.
 --
--- NO EVENT, unlike unlockHalves: rules 709.5h and 709.5i are the only rules that
--- ask a trigger about an unlocked designation and both ask about GAINING one, so
--- there is nothing for a lock to fire. GameEvent.HalfUnlocked's own comment
--- carries that argument for the type.
---
--- Unguarded, where unlockHalves guards: the deletion is idempotent on its own, and
--- with no event to suppress there is no transition to detect. CR 709.5g's own
--- "chooses an unlocked half" is what keeps a caller from reaching this with a
--- door already shut.
+-- NO EVENT, unlike unlockHalves: CR 709.5h and 709.5i ask only about GAINING a
+-- designation. So unguarded too, the deletion being idempotent.
 lockHalf :: ObjectId.ObjectId -> CardName.CardName -> Game.Type.Game ()
 lockHalf oid half =
   State.modify' $ \g -> case Game.halvesOf oid g >>= Card.halfPositionOf half of

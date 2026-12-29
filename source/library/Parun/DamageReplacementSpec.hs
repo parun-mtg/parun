@@ -52,33 +52,24 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
--- CR 615.10's static shield with an amount, which is the shape neither Fog's
--- blanket prevention nor CR 615.7's countdown can reach: Temple Altisaur ({4}{W}
--- Creature -- Dinosaur 3/4) prints "If a source would deal damage to another
--- Dinosaur you control, prevent all but 1 of that damage" (name, cost, type
--- line, P/T and Oracle text checked against api.scryfall.com 2026-08-29). Its
--- whole text is that one ability, so nothing else on the card can be what these
--- assertions read.
+-- CR 615.10's static shield with an amount: Temple Altisaur ({4}{W} 3/4), "If a
+-- source would deal damage to another Dinosaur you control, prevent all but 1
+-- of that damage".
 --
--- The rewrite is a FLOOR on what survives rather than a ceiling on what is
--- stopped, and each case below moves exactly one thing off one board:
+-- The rewrite is a FLOOR on what survives, and each case moves one thing off
+-- one board:
 --
---   * the RECIPIENT, across the printed clause's three narrowings -- "another"
---     (the Altisaur's own damage lands whole), "Dinosaur" (the Goblin Piker's
---     does), and "you control" (bob's Dinosaur's does);
---   * the AMOUNT, an event already at the floor passing through untouched;
---   * the BATCH SIZE, CR 615.10's last sentence -- two simultaneous events each
---     keep their own 1, and nobody is asked which the shield covers;
---   * the SOURCE, over CR 615.12's "can't be prevented", which is what proves
---     the rewrite is a PREVENTION effect (CR 615.1a) rather than an
---     instead-amount that happens to shrink the event: an instead-amount would
---     still cut the Excruciator's 3 to 1, where a prevention prevents none of
---     it.
+-- - the RECIPIENT, across "another", "Dinosaur" and "you control";
+-- - the AMOUNT, an event already at the floor passing through untouched;
+-- - the BATCH SIZE: two simultaneous events each keep their own 1, and nobody
+--   is asked;
+-- - the SOURCE, over CR 615.12's "can't be prevented", which proves this is a
+--   PREVENTION effect (CR 615.1a): an instead-amount would still cut the
+--   Excruciator's 3 to 1.
 --
--- Numbers all distinct: the floor is 1, the ordinary hit is 5, the unpreventable
--- one is 3, and the shielded Dinosaur is a 4/4. Damage is settled through
--- Damage.applyDamage rather than a resolution, so nothing has taken priority to
--- run CR 704.3's check and a 4/4 with 5 marked on it is marked rather than dead.
+-- Damage is settled through Damage.applyDamage rather than a resolution, so CR
+-- 704.3's check never runs and a 4/4 with 5 marked on it is marked rather than
+-- dead.
 templeAltisaurSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ do
   let hit src recipient n =
@@ -134,31 +125,19 @@ templeAltisaurSpec s registry = Spec.describe s "Temple Altisaur (CR 615.10)" $ 
         (not (PreventionSpec.wasAskedToAllocateDamage (PreventionSpec.answersFor S.identityAnswer board (Damage.applyDamage Settle.none batch))))
         "no AllocateDamage was raised: a static shield allocates nothing across a batch"
 
--- CR 702.64 absorb, which is CR 615.10's static shield read from the other end:
--- rule 702.64a's "prevent N of that damage" is a CEILING on what is stopped where
--- Temple Altisaur's is a FLOOR on what survives.
+-- CR 702.64 absorb: rule 702.64a's "prevent N of that damage" is a CEILING on
+-- what is stopped where Temple Altisaur's is a FLOOR on what survives.
 --
--- Lymph Sliver {4}{W} Creature -- Sliver 3/3 prints "All Sliver creatures have
--- absorb 1." and nothing else (name, cost, type line, P\/T and Oracle text
--- checked against api.scryfall.com 2026-09-17), so nothing else on the card can
--- be what these assertions read. It is the only paper printing of the keyword,
--- which makes absorb a GRANTED ability here in every case: the row is minted off
--- Parun.Engine.Projection's characteristics rather than off a printed keyword, and
--- "All Sliver creatures" reaches the Lymph Sliver itself.
+-- Lymph Sliver prints "All Sliver creatures have absorb 1", so absorb is
+-- GRANTED here in every case, the Lymph Sliver itself included, and minted off
+-- Parun.Engine.Projection's characteristics.
 --
--- Each case below moves exactly one thing off one board:
+-- Each case moves one thing off one board: the RECIPIENT (the Goblin Piker is
+-- no Sliver); the AMOUNT, an event at the ceiling being prevented whole (CR
+-- 615.6); and the SOURCE (CR 702.64b), a second source's event being cut by the
+-- full 1 again.
 --
---   * the RECIPIENT, over the grant's quality -- the Goblin Piker is no Sliver
---     and its damage lands whole;
---   * the AMOUNT, an event at or under the ceiling being prevented whole (CR
---     615.6) rather than shrunk;
---   * the SOURCE, CR 702.64b's "it will apply separately to damage from other
---     sources" -- a second source's event is cut by the full 1 again, where a CR
---     615.7 countdown of 1 would have been spent by the first.
---
--- Numbers all distinct: the ceiling is 1, the first hit 3, the second 4, and both
--- Slivers are 3/3, so damage is settled through Damage.applyDamage with no
--- priority in between and CR 704.3 never runs.
+-- Damage is settled through Damage.applyDamage, so CR 704.3 never runs.
 absorbSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
   let hit src recipient n =
@@ -194,15 +173,10 @@ absorbSpec s registry = Spec.describe s "Absorb (CR 702.64)" $ do
       let after = PreventionSpec.settleDamage S.identityAnswer board [hit source (Recipient.ToCreature venser) 1]
       Spec.assertEqWith s "nothing is marked" (S.damageOf venser after) (Just 0)
       Spec.assertEqWith s "and no damage event happened at all" (fmap DamageEvent.amount (S.damageEventsOf after)) []
-  -- CR 702.64b's own sentence -- "it will apply separately to damage from other
-  -- sources" -- read over two events one after the other in the same turn: the
-  -- second source's 4 loses the full 1 again.
-  --
-  -- What this case does NOT tell apart is the CR 615.7 reading: a keyword's row is
-  -- re-minted off the projection for each application, so a countdown would be
-  -- whole again by the second settlement and cut it to 3 as well. The case below,
-  -- where both events are in ONE batch, is the one that discriminates, and the
-  -- mutation to PreventNext reddens it alone.
+  -- CR 702.64b over two events one after the other in the same turn. This does
+  -- not rule out the CR 615.7 countdown reading, a keyword's row being
+  -- re-minted for each application; the case below, with both events in ONE
+  -- batch, does.
   Spec.it s "CR 702.64b a second source in the same turn is cut by the full 1 again"
     . withBoard
     $ \_ venser _ source other board -> do
@@ -237,14 +211,11 @@ spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
         DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
       amounts gs = fmap DamageEvent.amount (S.damageEventsOf gs)
       -- alice's Piker is shielded by a Mending Hands she really casts on it;
-      -- bob's TWO Pikers are the sources of the hand-built events. Two of them
-      -- rather than one because CR 615.7's choice clause is conditioned on
-      -- "damage ... by two or more applicable sources at the same time", which
-      -- one source repeated does not satisfy on the rule's letter.
+      -- bob's TWO Pikers are the sources of the hand-built events, since CR
+      -- 615.7's choice clause wants two or more sources at the same time.
       --
-      -- The Spider-Punks ride out as a LIST -- singleton or empty -- so both
-      -- boards can be driven by one script, and destroying "the Punks" is a
-      -- no-op on the control.
+      -- The Spider-Punks ride out as a LIST, singleton or empty, so one script
+      -- drives both boards.
       withBoard act = do
         plains <- S.printingOf s registry "Plains"
         pikerPrinting <- S.printingOf s registry "Goblin Piker"
@@ -273,14 +244,10 @@ spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
       Spec.assertEqWith s "the whole 3 is marked on the shielded creature" (S.damageOf victim after) (Just 3)
       Spec.assertEqWith s "and the event happened, at its full amount" (amounts after) [3]
       Spec.assertEqWith s "the shield still holds all 4" (PreventionSpec.shieldsLeft after) [4]
-  -- The ELISION half, and the CR 615.7 prompt's other gate: two applicable
-  -- sources deal damage to the shielded creature at the same time, and the rule
-  -- gives its controller the choice of which the shield prevents -- but only
-  -- when that choice can change the board. It cannot here, since an
-  -- unpreventable batch costs THIS shield nothing in any order (CR 615.12's last
-  -- sentence), so nothing is asked and the whole 8 lands either way. A CR 122.1c
-  -- shield counter is the opposite and is asked about, since the rule's middle
-  -- clause spends it either way -- shieldCounterSpec's CR 101.4c pair.
+  -- CR 615.7's prompt is elided where the choice cannot change the board: an
+  -- unpreventable batch costs THIS shield nothing in any order (CR 615.12's
+  -- last sentence). A CR 122.1c shield counter is spent either way and so is
+  -- asked about, in shieldCounterSpec's CR 101.4c pair.
   Spec.it s "CR 615.12 / 615.7 an unpreventable batch asks the shielded creature's controller nothing"
     . withBoard
     $ \build -> do
@@ -301,25 +268,16 @@ spiderPunkSpec s registry = Spec.describe s "Spider-Punk (CR 615.12)" $ do
       Spec.assertEqWith s "the whole 8 is marked" (S.damageOf victim after) (Just 8)
       Spec.assertEqWith s "and the shield is untouched" (PreventionSpec.shieldsLeft after) [4]
 
--- CR 615.12 NARROWED, whose producer is Excruciator ({6}{R}{R} Creature --
--- Avatar 7/7, Ravnica: City of Guilds 121, "Damage that would be dealt by this
--- creature can't be prevented"). Spider-Punk's sentence names no quality of the
--- damage and this one names its SOURCE -- CR 120.1's "an object that deals
--- damage is the source of that damage", which is Parun.Types.DamagePattern's
--- `whatSource`.
+-- CR 615.12 NARROWED to its SOURCE: Excruciator, "Damage that would be dealt by
+-- this creature can't be prevented".
 --
 -- alice's Goblin Piker is shielded by a Mending Hands she really casts on it,
--- and bob controls Excruciator AND a Goblin Piker. The case sends the
--- Excruciator's 3 into that one shield, and it lands whole and costs the shield
--- nothing; the scenario
--- cr-615-7-the-shield-still-prevents-a-non-excruciator-source-s-3-whole is its
--- control, another source's 3 prevented whole beside the same Excruciator. The
--- one-batch case is the scenario
--- cr-615-12-one-batch-the-excruciator-s-7-lands-and-the-piker-s-2-is-prevented.
+-- and bob controls Excruciator AND a Goblin Piker. The control, another
+-- source's 3 prevented whole beside the same Excruciator, is the scenario
+-- cr-615-7-the-shield-still-prevents-a-non-excruciator-source-s-3-whole.
 --
--- The DAMAGE BATCH is hand-built and the SPELL is not, for spiderPunkSpec's
--- reason: the shield's remaining 4 is read straight off the store, which no
--- scenario check (no `View` of a shield's amount) can state.
+-- The DAMAGE BATCH is hand-built because no scenario check can state the
+-- shield's remaining 4.
 excruciatorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 excruciatorSpec s registry = Spec.describe s "Excruciator (CR 615.12)" $ do
   let hit src recipient n =
@@ -348,31 +306,21 @@ excruciatorSpec s registry = Spec.describe s "Excruciator (CR 615.12)" $ do
       Spec.assertEqWith s "and the event happened, at its full amount" (amounts after) [3]
       Spec.assertEqWith s "the shield still holds all 4" (PreventionSpec.shieldsLeft after) [4]
 
--- CR 615.12 narrowed on TWO axes at once, whose producer is Questing Beast
--- ({2}{G}{G} Legendary Creature -- Beast 4/4, Throne of Eldraine 171, "Combat
--- damage that would be dealt by creatures you control can't be prevented").
--- Excruciator's clause above names ONE object (Filter.IsSource) and says nothing
--- about the kind; this one names a SET by characteristic and pins CR 120.1's
--- source to CR 510.2's combat damage, so it is the pool's one statement of CR
--- 615.12 where both `whichKind` and a characteristic `whatSource` have to be
--- read -- Excruciator's and Malignus' write IsSource and Spider-Punk's writes
--- neither field.
+-- CR 615.12 narrowed on TWO axes: Questing Beast, "Combat damage that would be
+-- dealt by creatures you control can't be prevented", a SET of sources by
+-- characteristic and CR 510.2's combat damage. The "you" (CR 109.5) is the
+-- ABILITY'S SOURCE's controller, bob, which
+-- Parun.Engine.PlayerEffect.unpreventable threads out beside each pattern.
 --
--- CR 109.5: the "you" inside whatSource is the ABILITY'S SOURCE's controller,
--- which is the Maybe ObjectId Parun.Engine.PlayerEffect.unpreventable threads out
--- beside each pattern -- bob's, and not the shielded creature's controller.
---
--- ONE board carries both cases, excruciatorSpec's design and for its reason:
 -- alice's Goblin Piker is shielded by a Mending Hands she really casts on it,
--- alice controls a SECOND Piker, and bob controls a Piker and the Beast. The two
--- controls -- another controller's creature's combat damage, and the same
--- creature's noncombat damage, both prevented -- are the scenarios
+-- alice controls a SECOND Piker, and bob controls a Piker and the Beast. The
+-- two controls are the scenarios
 -- cr-615-7-combat-damage-from-a-creature-the-beast-s-controller-does-not-control-is-prevented
--- and cr-615-7-noncombat-damage-from-a-creature-the-beast-s-controller-controls-is-prevented.
+-- and
+-- cr-615-7-noncombat-damage-from-a-creature-the-beast-s-controller-controls-is-prevented.
 --
--- The DAMAGE BATCHES are hand-built and the SPELL is not, for spiderPunkSpec's
--- reason: that is what lets a case name DamageKind.Combat without driving a
--- whole combat phase to produce a fixture these assertions read straight off.
+-- The DAMAGE BATCHES are hand-built, so a case names DamageKind.Combat without
+-- driving a whole combat phase.
 questingBeastSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
   let hit kind src recipient n =
@@ -419,33 +367,18 @@ questingBeastSpec s registry = Spec.describe s "Questing Beast (CR 615.12)" $ do
       Spec.assertEqWith s "so only its 3 is marked" (S.damageOf victim after) (Just 3)
       Spec.assertEqWith s "and only alice's Piker's 2 came off the shield" (PreventionSpec.shieldsLeft after) [2]
 
--- CR 615.1 / 609.7b again, on two axes at once: a shield that names its source
--- by CHARACTERISTIC and narrows by DAMAGE KIND: Moonmist's "Prevent all combat
--- damage that would be dealt this turn by creatures other than Werewolves and
--- Wolves".
+-- CR 615.1 / 609.7b: a shield that names its source by CHARACTERISTIC and
+-- narrows by DAMAGE KIND: Moonmist's "Prevent all combat damage that would be
+-- dealt this turn by creatures other than Werewolves and Wolves".
 --
--- THE VACUITY TRAP is that "prevented" and "prevents everything" leave the same
--- board when every source matches or none does, so the batch carries THREE
--- sources whose readings all differ: a Wolf (Russet Wolves), a Werewolf (Tovolar,
--- Dire Overlord) and neither (Goblin Piker). The discriminating assertion is on
--- the SURVIVING EVENTS' SOURCE IDS rather than on alice's life, because the Wolf
--- and the Werewolf deal the same 3: a life total cannot tell "Werewolf dropped
--- from the Or" from "Wolf dropped from the Or", and would pass under either.
+-- The batch carries three sources whose readings differ: a Wolf (Russet
+-- Wolves), a Werewolf (Tovolar, Dire Overlord) and neither (Goblin Piker). The
+-- assertion is on the surviving events' SOURCE IDS because the Wolf and the
+-- Werewolf deal the same 3, so a life total cannot tell which was dropped. Both
+-- of Tovolar's faces are Werewolves, so whether he transforms does not matter.
 --
--- Tovolar's front face is a Human Werewolf, so Moonmist's OWN first sentence
--- names him -- and CR 702.145b's third static ability refuses it
--- (data/scenarios/daytime is the proof). Nothing here rests on which way that
--- goes: the damage amounts are hand-built rather than read off power, and both
--- of his faces are Werewolves.
---
--- The DAMAGE BATCH is hand-built and the SPELL is cast, as in spiderPunkSpec.
---
--- The card's `HasCardType Creature` conjunct ("by CREATURES other than ...") is a
--- REGRESSION FENCE here rather than a proved behaviour: deleting it leaves the
--- whole suite green, because CR 510.1a makes attacking and blocking creatures the
--- only assigners of combat damage, so no rules-legal board separates the two
--- readings. It is written because a hand-built batch like this one can name a
--- Forest as a Combat source, and the card file should say what the card says.
+-- The card's `HasCardType Creature` conjunct is a regression fence here: only
+-- creatures assign combat damage (CR 510.1a).
 moonmistSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
   let hit kind src n = DamageEvent.MkDamageEvent src (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing kind False
@@ -484,18 +417,11 @@ moonmistSpec s registry = Spec.describe s "Moonmist (CR 615.1, CR 609.7b)" $ do
       Spec.assertEqWith s "the event happened" (sources after) [piker]
       Spec.assertEqWith s "and alice took it" (S.lifeOf S.alice after) (Just 18)
 
--- CR 615.13's trigger read BLIND to which prevention applied: Selfless Squire
--- ({3}{W} Creature -- Human Soldier 1/1, Flash, "When this creature enters, prevent all
--- damage that would be dealt to you this turn. Whenever damage that would be
--- dealt to you is prevented, put that many +1/+1 counters on this creature").
---
--- Four properties, and between them they are the rule: a prevention that
--- prevents something fires the ability, the ability is handed HOW MUCH was
--- prevented, one prevention effect across several SIMULTANEOUS events fires it
--- ONCE, and damage prevented to a permanent is not damage prevented to a player.
--- The first four are scenarios (data/scenarios/damage-replacement/cr-615-13-*,
--- from "whole card" through "someone else's prevention"); the case left here
--- is the shield spanning two players (CR 109.5, #3079), not part of that move.
+-- CR 615.13's trigger read BLIND to which prevention applied: Selfless Squire,
+-- "Whenever damage that would be dealt to you is prevented, put that many +1/+1
+-- counters on this creature". Its other cases are scenarios
+-- (data/scenarios/damage-replacement/cr-615-13-*); the case left here is the
+-- shield spanning two players (CR 109.5, #3079).
 selflessSquireSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ do
   let hit src recipient n =
@@ -506,23 +432,19 @@ selflessSquireSpec s registry = Spec.describe s "Selfless Squire (CR 615.13)" $ 
       strikeAndSettle gs batch =
         let dealt = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none batch >> Engine.settleForPriority)
          in (dealt, S.runPure S.identityAnswer dealt Stack.resolveTop)
-  -- CR 109.5's relation, read alongside CR 615.13's amount: Selfless Squire's
-  -- condition says "damage that would be dealt to YOU", and alice is its only
-  -- "you" -- so a shield admitting MORE than alice must bind only her share,
-  -- never the total it stopped for everyone it covers.
+  -- CR 109.5's relation beside CR 615.13's amount: a shield admitting MORE than
+  -- alice must bind only her share.
   --
   -- Synthetic Impartial Ward ({1}{W} Instant, "Prevent the next 10 damage that
   -- would be dealt to any player this turn") is the producer: no card in
-  -- data/cards/ writes a PreventNextDamage/PreventAllDamage shield whose player
-  -- half admits more than one player -- every whoRecipient in the pool is You
-  -- (divine-deflection, comeuppance, synthetic-communal-bulwark,
-  -- synthetic-parting-ward, ajani-steadfast, pariah), and Scryfall o:"prevent" o:"any player"
-  -- o:"this turn" and o:"damage that would be dealt to an opponent",
-  -- 2026-09-03, neither hit a shield of this shape (#3079).
+  -- data/cards/ writes a prevention shield whose player half admits more than
+  -- one player, and Scryfall o:"prevent" o:"any player" o:"this turn" and
+  -- o:"damage that would be dealt to an opponent", 2026-09-03, hit none
+  -- (#3079).
   --
-  -- Distinct shares -- alice's 2, bob's 4 -- so a sum (6) cannot be mistaken
-  -- for her own (2), and the Squire is put on directly so only the Ward's
-  -- shield is in play.
+  -- Distinct shares, alice's 2 and bob's 4, so a sum cannot be mistaken for her
+  -- own, and the Squire is put on directly so only the Ward's shield is in
+  -- play.
   Spec.it s "CR 109.5 a shield spanning two players binds only the relation's own share, not their sum (#3079)" $ do
     plains <- S.printingOf s registry "Plains"
     pikerPrinting <- S.printingOf s registry "Goblin Piker"
@@ -577,15 +499,10 @@ orderedBy wanted p = case p of
     S.allocateInOrder (\e -> Maybe.fromMaybe (Foldable.length wanted) (List.elemIndex (DamageEvent.target e) wanted)) events share
   _ -> S.identityAnswer p
 
--- CR 614.9's redirection between two TARGETED players with a counted X, whose
--- producer is Captain's Maneuver ({X}{R}{W} Instant: "The next X damage that
--- would be dealt to target creature, planeswalker, or player this turn is dealt
--- to another target creature, planeswalker, or player instead."; name, cost,
--- type line and Oracle text checked against api.scryfall.com 2026-09-30).
---
--- Three seats, so bob can leave the game without ending it; carol's Piker is
--- the source, so bob's leaving takes nothing of the board with him. alice casts
--- it at X=2, from herself to bob.
+-- CR 614.9's redirection between two TARGETED players with a counted X:
+-- Captain's Maneuver. Three seats, so bob can leave the game without ending it;
+-- carol's Piker is the source, so bob's leaving takes nothing of the board with
+-- him. alice casts it at X=2, from herself to bob.
 captainsManeuverSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 captainsManeuverSpec s registry = Spec.describe s "Captain's Maneuver (CR 614.9, CR 615.7)" $ do
   let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False
@@ -626,19 +543,14 @@ aimAliceToBobAtTwo p = case p of
   _ -> S.identityAnswer p
 
 -- CR 614.9's redirection over a DESCRIBED recipient side with CR 615.7's
--- countdown and CR 609.7a's chosen source, whose producer is Harm's Way ({W}
--- Instant: "The next 2 damage that a source of your choice would deal to you
--- and/or permanents you control this turn is dealt to any target instead.";
--- name, cost, type line and Oracle text checked against api.scryfall.com
--- 2026-09-03).
+-- countdown and CR 609.7a's chosen source: Harm's Way, "The next 2 damage that
+-- a source of your choice would deal to you and/or permanents you control this
+-- turn is dealt to any target instead."
 --
--- Divine Deflection's recipient side on a redirection: ONE row and one
--- countdown over alice and everything she controls, read live at each damage
--- event, rather than a row per recipient. The destination is bob himself, so the
--- moved damage is read off a life total.
---
--- The chosen source is omega, deliberately not the first candidate offered, so
--- an engine that took the head would watch the wrong source.
+-- ONE row and one countdown over alice and everything she controls, read live
+-- at each damage event. The destination is bob himself, so the moved damage is
+-- read off a life total. The chosen source is omega, deliberately not the first
+-- candidate offered.
 harmsWaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 harmsWaySpec s registry = Spec.describe s "Harm's Way (CR 614.9, CR 615.7, CR 609.7a)" $ do
   let hit src recipient n = DamageEvent.MkDamageEvent src recipient n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False

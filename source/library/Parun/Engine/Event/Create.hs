@@ -240,33 +240,27 @@ createTokens settle controller shapes die tapped entering attached marks = do
           -- them, which a face-down permanent's 2/2 may be. Proved by the four
           -- scenarios entry-restriction/cr-111-5-*-instant-card*.
           copiesSpellCard lot = Foldable.any (Keyword.isSpellCard . PC.cardTypes . TokenCopy.values) (TokenLot.copy lot)
-      -- CR 111.5: "if a spell or ability would create a token, but a rule or
-      -- effect states that a permanent with one or more of that token's
-      -- characteristics can't enter the battlefield, the token is not created."
-      -- The same prohibition changeZoneAttaching asks of a move, asked here
-      -- because a token takes no move -- it is minted straight onto the
-      -- battlefield -- so the funnel's gate cannot see it.
+      -- CR 111.5: a token a prohibition would keep off the battlefield is not
+      -- created. changeZoneAttaching's gate cannot see one, a token being
+      -- minted straight onto the battlefield.
       --
       -- Each ORIGINAL lot is judged BEFORE resolveTokens: a creation that can't
       -- happen can be replaced only by a self-replacement effect (CR 614.17c),
       -- so no row is offered, nothing is appended and no CR 614.3 use is spent.
       -- Refusing every lot takes the whole event, Queen Allenal's Soldier
-      -- included. data/scenarios/entry-restriction's Dryad Arbor scenario is the proof.
+      -- included. data/scenarios/entry-restriction's Dryad Arbor scenario is
+      -- the proof.
       --
-      -- MINTED AND ROLLED BACK rather than asked of a hypothetical, because the
-      -- question is about characteristics the projection answers and
-      -- Parun.Engine.Projection reads an object that exists. Nothing observes the
-      -- interval: placeObject writes only GameState.objects and the zone index,
-      -- and the rollback restores the state as it was.
+      -- MINTED AND ROLLED BACK rather than asked of a hypothetical, because
+      -- Parun.Engine.Projection reads an object that exists. Nothing observes
+      -- the interval: placeObject writes only GameState.objects and the zone
+      -- index.
       --
-      -- Zone.Battlefield is the ORIGIN passed, which is the field's own reading
-      -- (Parun.Types.EntryRestriction.origins: the zone the object is in when the
-      -- move is judged) and not a sentinel. It also decides which printings reach
-      -- a token, correctly: a prohibition that NAMES zones names off-battlefield
-      -- ones -- Grafdigger's Cage's graveyard and library -- so it cannot reach a
-      -- token, while one that names no zone carries the full set and does. Worms
-      -- of the Earth's "lands can't enter the battlefield" is the pool's second
-      -- kind.
+      -- Zone.Battlefield is the ORIGIN passed,
+      -- Parun.Types.EntryRestriction.origins' own reading and not a sentinel.
+      -- So a prohibition that names off-battlefield zones (Grafdigger's Cage)
+      -- cannot reach a token, while one that names no zone (Worms of the Earth)
+      -- does.
       unjudged <- State.get
       creatable <- flip Monad.filterM (NonEmpty.toList originals) $ \original -> do
         judged <- mintLot controller controller original
@@ -302,21 +296,15 @@ createTokens settle controller shapes die tapped entering attached marks = do
               State.put unminted
               pure []
             else do
-              -- CR 122.6a: the counters the EFFECT says these tokens enter with, gathered
-              -- into the pending map -- so CR 614.16 applies inside each token's own entry
-              -- loop and Vorinclex sees them -- exactly as changeZoneEntering's door does
-              -- for the move that carries the same rider.
+              -- CR 122.6a: the counters the EFFECT says these tokens enter
+              -- with, gathered into the pending map, so CR 614.16 applies
+              -- inside each token's own entry loop and Vorinclex sees them.
               --
-              -- The WHOLE BATCH is dressed before any token runs its entry loop, rather
-              -- than each token being dressed and then entered. That order buys CR 614.12
-              -- nothing any more and is kept only because it costs nothing: what the
-              -- rule's "characteristics of the permanent as it would exist on the
-              -- battlefield" reads is the OBJECTS, and these counters are no longer on
-              -- them -- Parun.Engine.Projection cannot see Scratch.enteringCounters, and
-              -- the map is per-object, so no sibling's loop reads another's pending
-              -- counters whenever they were written. What CR 614.12 does rest on is
-              -- `Mint.placeObject` having materialized every token first, which is what
-              -- enterLots' `siblingsOf` then hands each entry loop.
+              -- Dressing the WHOLE BATCH first is not load-bearing:
+              -- Parun.Engine.Projection cannot see Scratch.enteringCounters,
+              -- and the map is per-object. What CR 614.12 rests on is
+              -- `Mint.placeObject` having materialized every token first, for
+              -- enterLots' `siblingsOf`.
               Foldable.traverse_ (\x -> Monad.void (Counters.placeRiderCounters x entering)) kept
               let keptLots = filter (not . Foldable.null) (fmap (filter (\x -> Foldable.elem x kept)) byLot)
               enterOrDefer settle (Bookkeeping.nextTimestamp (GameState.bookkeeping unminted)) keptLots
@@ -326,38 +314,33 @@ createTokens settle controller shapes die tapped entering attached marks = do
       Monad.when (Foldable.any ((> 0) . TokenLot.count) originals) (Record.noteWouldCreate controller)
       pure made
 
--- CR 303.4i, and CR 303.4g's last sentence with it: what the effect named as
--- the host of each permanent of one lot, minted but not entered, judged as rule
--- 701.3a judges every attachment (Attach.attachmentFor), which is also what
+-- CR 303.4g / 303.4i: write the host the effect named onto each permanent of
+-- one lot, minted but not entered, judged by Attach.attachmentFor, which also
 -- re-tags the recipient into the one the permanent's OWN enchant slot offers --
--- the pair Sba.stillLegalEnchant compares against later -- and written onto it.
--- False where one is an Aura with no legal host, and then nothing is written
--- and the caller rolls the lot back: a token "isn't created" (createTokens), and
--- a conjured card, which was in no zone to remain in
--- (docs/decisions/whether-conjuring-a-card-is-a-zone-change.md), is not conjured
--- (conjureOntoBattlefield). The scenario
+-- the pair Sba.stillLegalEnchant compares against later. False where one is an
+-- Aura with no legal host, and then nothing is written and the caller rolls the
+-- lot back: a token "isn't created" (createTokens), and a conjured card, which
+-- was in no zone to remain in
+-- (docs/decisions/whether-conjuring-a-card-is-a-zone-change.md), is not
+-- conjured (conjureOntoBattlefield). The scenario
 -- conjure/cr-303-4i-perforator-crocodile-conjures-nothing-for-a-creature-with-protection-from-black
 -- proves the second.
 --
 -- ASKED OF THE MINTED OBJECT, since Parun.Engine.Projection answers for an
--- object that is on the board. Only the original lot's token can be an Aura,
--- and then the event can't happen, so an unhostable one refuses all of it.
+-- object that is on the board.
 --
--- THE AURA TEST is the rule's own scope and not a card-identity read: CR 303.4i
--- refuses the Aura, while CR 301.5e says an Equipment in the same position
--- enters unattached. The scenario
--- cr-301-5e-arna-copies-an-equipment-unattached-once-the-attacker-dies proves it.
+-- THE AURA TEST is CR 303.4i's own scope: an Equipment in the same position
+-- enters unattached (CR 301.5e), proved by the scenario
+-- cr-301-5e-arna-copies-an-equipment-unattached-once-the-attacker-dies.
 --
--- SEVERAL named is Dunbarrow Revivalist's "attached to one of them": CR 608.2d
--- offers only the hosts this permanent could legally enchant, so the legality
--- reading comes first and `controller` picks among what is left, through
--- Attach.chooseHost (elided at one, filtered rather than trusted).
+-- SEVERAL named (Dunbarrow Revivalist's "attached to one of them"): CR 608.2d
+-- offers only the hosts this permanent could legally enchant, and `controller`
+-- picks among them through Attach.chooseHost.
 --
 -- CR 303.4: an Aura ENTERS attached, so the host is written before the entry
--- loop and before the minted entry, with no fresh timestamp, which is rule
--- 701.3c's for a permanent that MOVES onto a host. settleMinted records that it
--- became attached. The move funnel's own door (changeZoneEntering's entrySeed)
--- writes the same field the same way, one incarnation earlier.
+-- loop and before the minted entry, with no fresh timestamp (CR 701.3c's is for
+-- a permanent that MOVES onto a host). settleMinted records that it became
+-- attached.
 seatSpecified :: PlayerId.PlayerId -> Maybe [Recipient.Recipient] -> [ObjectId.ObjectId] -> Game.Type.Game Bool
 seatSpecified controller attached kept = case attached of
   Nothing -> pure True
@@ -394,15 +377,14 @@ enterOrDefer settle start lots = do
       pure (Foldable.concat lots)
     Nothing -> enterLots settle start lots
 
--- CR 614.12: run the entry loops of lots of tokens or conjured cards minted onto
--- the battlefield together, answering those that entered; enterOrDefer's, and
--- enteringAtOnce's over an action's creations. Every lot's tokens are each
--- loop's siblings, which is what lets none copy another (CR 614.12's "as it
--- would exist").
+-- CR 614.12: run the entry loops of lots of tokens or conjured cards minted
+-- onto the battlefield together, answering those that entered. Every lot's
+-- tokens are each loop's siblings, which is what lets none copy another (CR
+-- 614.12's "as it would exist").
 --
--- CR 616.1 / 101.4c: the lots apply their tokens' as-enters replacements in
--- the order their seats choose (orderEntries), each lot asked about through
--- its first token: one lot's tokens are copies of one shape, whose orders are
+-- CR 616.1 / 101.4c: the lots apply their tokens' as-enters replacements in the
+-- order their seats choose (orderEntries), each lot asked about through its
+-- first token: one lot's tokens are copies of one shape, whose orders are
 -- indistinguishable (CR 616.1g's Voice of All example).
 enterLots :: Settle.Settle -> Timestamp.Timestamp -> [[ObjectId.ObjectId]] -> Game.Type.Game [ObjectId.ObjectId]
 enterLots settle start lots = do
@@ -436,12 +418,11 @@ enterLots settle start lots = do
 -- CR 616.1 / 608.2f: run `body`, one action that may create tokens or conjure
 -- cards in several calls -- a ForEach's iterations -- and enter every lot they
 -- mint at once as it ends, so one CR 616.1 order (enterLots) covers them all.
--- `afterEntry` is then handed each lot, in creation order, with its tokens
--- that entered: a CR 508.4 / 509.4 rider puts them into combat
--- (deferringRiders). Answers the tokens minted that did not enter, for the
--- caller to drop from what the body bound. The OUTERMOST scope wins,
--- `together`'s posture; open it inside `together`, which settles what enters
--- here.
+-- `afterEntry` is then handed each lot, in creation order, with its tokens that
+-- entered: a CR 508.4 / 509.4 rider puts them into combat (deferringRiders).
+-- Answers the tokens minted that did not enter, for the caller to drop from
+-- what the body bound. The OUTERMOST scope wins, `together`'s posture; open it
+-- inside `together`, which settles what enters here.
 enteringAtOnce :: Settle.Settle -> (DeferredLot.DeferredLot -> [ObjectId.ObjectId] -> Game.Type.Game ()) -> Game.Type.Game a -> Game.Type.Game (a, Set.Set ObjectId.ObjectId)
 enteringAtOnce settle afterEntry body = do
   before <- State.get

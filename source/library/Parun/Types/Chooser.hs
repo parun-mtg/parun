@@ -4,20 +4,13 @@ module Parun.Types.Chooser where
 
 import qualified Parun.Types.SlotName as SlotName
 
--- | WHO announces a choice an effect offers as it is applied (CR 608.2d), for
--- Parun.Types.ObjectRef's ChosenCardInGraveyard.
+-- | Who announces a choice an effect offers as it is applied (CR 608.2d), for
+-- Parun.Types.ObjectRef's ChosenCardInGraveyard: the resolving controller by
+-- default (CR 608.2c), or the player the instruction names.
 --
--- CR 608.2c makes the controller of the spell or ability the player who follows
--- its instructions, so the default needs no spelling at all; this type exists
--- because a sentence can hand the instruction to somebody else, and then the
--- player who announces the choice is the player the instruction names.
---
--- It also decides WHO MAKES how many choices, which is not a second axis: one
--- instruction addressed to one player is that player's to answer, and the same
--- instruction addressed to each player in a scope is answered by each of them
--- (CR 608.2e, whose choices are made in APNAP order -- CR 101.4 -- before the
--- actions are processed). HOW MANY CARDS each of them picks is the ref's own
--- count, not this type's.
+-- It also decides who makes how many choices: the same instruction addressed to
+-- each player in a scope is answered by each of them, in APNAP order (CR
+-- 608.2e, CR 101.4). How many cards each of them picks is the ref's own count.
 data Chooser
   = -- | CR 608.2c \/ 608.2d's default: the resolving controller, choosing once
     -- across every graveyard the scope names rather than once per graveyard --

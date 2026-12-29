@@ -12,14 +12,9 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
 
--- | A bare object keyed by the record's field names. The tag that picks it is
--- written by Parun.Codec.Effect's RemoveCountersAmong arm. The tally slot is
--- elided when absent, Parun.Codec.RemoveCounters' posture.
---
--- Every count is accepted for counters of one kind or any: an exact one (Spinal
--- Parasite), "any number" (Eventide's Shadow), "up to" a count (Mabel, Bitter
--- Recluse) and "all" (Suncleanser; Oblivion Stone's one kind over every
--- permanent).
+-- | A bare object keyed by the record's field names; Parun.Codec.Effect's
+-- RemoveCountersAmong arm writes the tag. The tally slot is elided when
+-- absent. Every count is accepted for counters of one kind or any.
 codec :: Codec.Codec RemoveCountersAmong.RemoveCountersAmong
 codec =
   Fields.object $

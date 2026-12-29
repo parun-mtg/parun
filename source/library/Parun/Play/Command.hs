@@ -239,19 +239,18 @@ play send options prior registry settings decks = do
   TextIO.hPutStrLn IO.stderr (Text.pack "Seed " <> Key.toHex seed <> Text.pack ".")
 
 -- | A game played with `client` among the decks, seat 1's first, who plays
--- first told through `report` (Game.starter) and logged (Driver.match), under
--- `settings`' options and format, the one 'settle' names (CR 800.2, 100.2),
--- from the generator keyed by `seed`, its scenario's description naming both: its result and final state,
--- or why it stopped first (Game.run), the end of input before a seat chose
--- who plays first among them; and the scenario it replays as, up to where it
--- stopped. With --json, each line protocol request goes out through
--- `send` and its reply comes back: over standard input and output in `parun
--- play` ('exchange'), as values in the web client. Each bot seat deals what
--- it cannot see by `prior`, and its answer is taken from `stored` while it
--- has one, and otherwise given to `kept` ('answerer'), its search waiting
--- on `breathe` at each step and timed by 'timed' at the think limit.
--- `watchers` see every prompt too. `playing` reads the options as they
--- stand, whose bots alone may change during the game ('answerer').
+-- first told through `report` and logged, under `settings`' options and
+-- format (CR 800.2, 100.2), from the generator keyed by `seed`: its result
+-- and final state, or why it stopped first (Game.run), and the scenario it
+-- replays as, up to where it stopped.
+--
+-- With --json, each line protocol request goes out through `send` and its reply
+-- comes back. Each bot seat deals what it cannot see by `prior`, and its answer
+-- is taken from `stored` while it has one, and otherwise given to `kept`
+-- ('answerer'), its search waiting on `breathe` at each step and timed by
+-- 'timed' at the think limit. `watchers` see every prompt too. `playing` reads
+-- the options as they stand, whose bots alone may change during the game
+-- ('answerer').
 game :: (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
 game report client send stored kept watchers breathe playing prior registry settings decks seed = do
   options <- playing
@@ -360,15 +359,14 @@ asking asked =
     }
 
 -- | Who answers seat `n`, read from `playing`, the options as they stand, at
--- each prompt: the search bot at its seat's budget and weights,
--- dealing what it cannot see by `prior`, remembering what its seat's memory
--- in `memories` holds (Search.remembering), keeping its line in `aim`, if
--- it is a bot's, its search waiting on `breathe` at each step and timed by
--- `clock` (Search.search), its answers taken from `stored` and given to
--- `kept` (Game.remembered); the goldfish, if it is the goldfish's
--- (Game.goldfish), its answers kept and taken likewise; otherwise `send`, a prompt pending as the seat becomes a
--- bot's ('untilBots') answered by the bot. RemoteSeatSpec's seat handed over
--- is the proof.
+-- each prompt. The search bot, if it is a bot's: at its seat's budget and
+-- weights, dealing what it cannot see by `prior`, remembering what its seat's
+-- memory in `memories` holds, keeping its line in `aim`, waiting on `breathe`
+-- at each step and timed by `clock` (Search.search), its answers taken from
+-- `stored` and given to `kept` (Game.remembered). The goldfish, if it is the
+-- goldfish's, its answers kept likewise. Otherwise `send`, a prompt pending
+-- as the seat becomes a bot's ('untilBots') answered by the bot, which
+-- RemoteSeatSpec's seat handed over proves.
 answerer :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> m (Maybe R.Reply) -> (R.Reply -> m ()) -> m (Map.Map PlayerId.PlayerId Search.Memory) -> Search.Aim m -> m () -> Search.Clock m -> m PlayOptions.PlayOptions -> Search.Prior -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 answerer registry send stored kept memories aim breathe clock playing prior n =
   let searching (budget, weights) = Game.remembered stored kept (Search.search registry budget weights prior (pure []) (Game.underneath (fmap (Map.findWithDefault Search.blank (idOf n)) memories)) aim (Game.underneath breathe) clock)

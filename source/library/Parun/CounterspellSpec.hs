@@ -89,27 +89,19 @@ isPayResponse response = case response of
   Response.ChoseToPay _ -> True
   _ -> False
 
--- CR 118.12's MANDATORY limb: "the 'If [a player] [does, doesn't, or can't]'
--- clause checks whether the player chose to pay an optional cost or STARTED TO
--- PAY a mandatory cost". A mandatory cost leaves its payer nothing to choose, so
--- Prompt.ChooseToPay is not raised at all.
+-- CR 118.12's MANDATORY limb: "If you do" checks whether the player STARTED TO
+-- PAY a mandatory cost, so Prompt.ChooseToPay is not raised at all. Standstill,
+-- {1}{U} Enchantment: "When a player casts a spell, sacrifice this enchantment.
+-- If you do, each of that player's opponents draws three cards."
 --
--- Standstill, {1}{U} Enchantment: "When a player casts a spell, sacrifice this
--- enchantment. If you do, each of that player's opponents draws three cards."
--- No "may" anywhere, unlike Mana Leak (CR 118.12a supplies one) and Merfolk Seer
--- (which prints one). Written as an optional gate its controller could decline
--- and keep the enchantment -- weaker than printed, in their own favour.
+-- THREE SEATS: at two, "each of that player's opponents" and "you" name the
+-- same person, so the board cannot tell PlayerRef.RelativeToBound from a wrong
+-- PlayerRef.Relative You. bob casts; alice and carol draw. The team case is the
+-- scenario cr-102-3-standstill-skips-the-casters-teammate.
 --
--- THREE SEATS. At two players "each of that player's opponents" and "you" name
--- the same person, so a two-handed board cannot tell PlayerRef.RelativeToBound
--- Opponent thatPlayer from a wrong PlayerRef.Relative You. bob casts; alice and
--- carol are the two who draw. The team case, where a teammate draws nothing, is
--- the scenario cr-102-3-standstill-skips-the-casters-teammate.
---
--- THE INTERPRETER DECLINES EVERYTHING (S.identityAnswer), which is what makes
--- this discriminating: an optional gate would be declined, Standstill would
--- survive and nobody would draw. Boil is bob's spell because it targets nothing
--- and nobody here controls an Island.
+-- THE INTERPRETER DECLINES EVERYTHING (S.identityAnswer): an optional gate
+-- would be declined, Standstill would survive and nobody would draw. Boil is
+-- bob's spell because it targets nothing and nobody here controls an Island.
 standstillSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 standstillSpec s registry =
   Spec.describe
@@ -223,14 +215,10 @@ hackAt oid from to p = case p of
   _ -> S.identityAnswer p
 
 -- CR 611.2b's duration read through CR 612.1. alice casts Synthetic Conditional
--- Theft -- "Gain control of target creature for as long as you control a Swamp",
--- data/cards/synthetic-conditional-theft.json -- at bob's Goblin Piker, over
--- `islands` Islands and `swamps` Swamps. Returns the Piker's id and the final
--- state.
+-- Theft at bob's Goblin Piker, over `islands` Islands and `swamps` Swamps.
+-- Returns the Piker's id and the final state.
 --
--- alice's own Blade Instructor is there so the Theft's target is a real choice
--- rather than the pool's only member; being hers, it also cannot be confused
--- with the Piker by a controller assertion.
+-- alice's own Blade Instructor is there so the Theft's target is a real choice.
 theftChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Int -> Int -> m (ObjectId.ObjectId, GameState.GameState)
 theftChain s registry islands swamps = do
   island <- S.printingOf s registry "Island"
@@ -246,25 +234,15 @@ theftChain s registry islands swamps = do
       after = S.runPure S.identityAnswer onStack Stack.resolveTop
   pure (pikerId, after)
 
--- SYNTHETIC. "Synthetic Conditional Theft" {1}{U} Sorcery: "Gain control of
--- target creature for as long as you control a Swamp." CR 611.2b's duration
--- naming a word CR 612.2 can swap, which no printing reaches: the Scryfall
--- sweep o:"for as long as", 2026-08-18, returns 223 cards, and in every one the
--- duration names its own source -- by card name (Dragonlord Silumgar, Merieke Ri
--- Berit), as "this creature"/"this Saga"/"this Equipment", or by a counter on a
--- land. Where a creature type or a land type does appear beside such a duration
--- it sits in the TARGET filter, which rewriteTargetSlot already rewrites --
--- Olivia Voldaren's "target Vampire", Hivis of the Scale's "target Dragon",
--- Seasinger's "whose controller controls an Island". CR 612.2's closing sentence
--- forbids a subtype swap changing a card name, so a duration naming its source
--- by name is unreachable by construction. Nothing in the CR forbids the card, so
--- it is legitimate and only unprinted; Olivia Voldaren gaining a Vampire-naming
--- DURATION is what would refute the claim.
+-- "Synthetic Conditional Theft" {1}{U} Sorcery: "Gain control of target
+-- creature for as long as you control a Swamp." SYNTHETIC because in every
+-- printed "for as long as" the duration names its own source or a counter,
+-- never a word CR 612.2 can swap (Scryfall o:"for as long as", 2026-08-18).
 --
--- CR 612.1 reaching a stored effect's DURATION, which is printed text like any
--- other. The case below pins that the Theft works at all; the scenarios under
--- data/scenarios/counterspell/ pin that its "for as long as" duration gates on
--- the printed word (CR 611.2b) and that a Hack rewrites it.
+-- CR 612.1 reaches a stored effect's DURATION, printed text like any other. The
+-- case below pins that the Theft works at all; the scenarios under
+-- data/scenarios/counterspell/ pin that its duration gates on the printed word
+-- (CR 611.2b) and that a Hack rewrites it.
 magicalHackDurationSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 magicalHackDurationSpec s registry = Spec.describe s "MagicalHackDuration" $ do
   Spec.it s "CR 611.2b a satisfied duration starts, and the theft takes hold" $ do
@@ -425,9 +403,7 @@ bitterblossomChain s registry swap = do
 -- has an Artificial Evolution resolved at the CHARM ON THE STACK, and then the
 -- charm resolves. Returns the Instructor, the Piker and the final state.
 --
--- A Plains and an Island, one each: the charm is {W} and the Evolution {U}, so
--- neither payment can strand the other.
---
+-- A Plains and an Island, one each, so neither payment can strand the other.
 -- The target set is FILTERED rather than rebuilt, so the recipient shape the
 -- engine offered is the one CR 608.2b re-reads.
 pietyCharmChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -465,18 +441,13 @@ charmAt oid p = case p of
   _ -> S.identityAnswer p
 
 -- CR 612.3 over afterlife: alice controls `host`, optionally resolves an
--- Artificial Evolution at it, then resolves an Afterlife Insurance ({1}{W/B}
--- Instant -- "Creatures you control gain afterlife 1 until end of turn. Draw a
--- card.", checked against Scryfall) and Murders the host. Returns the host's id,
--- the state while it lived, the tokens and the final state.
+-- Artificial Evolution at it, then resolves an Afterlife Insurance ("Creatures
+-- you control gain afterlife 1 until end of turn. Draw a card.") and Murders
+-- the host. Returns the host's id, the state while it lived, the tokens and the
+-- final state.
 --
--- The Insurance is cast AFTER the Evolution, but the order is not what settles
--- this: CR 613.1c/613.1f put the text change in layer 3 and the grant in layer 6
--- whichever timestamp is older, so the granted afterlife always arrives after the
--- swap has run.
---
--- Six Swamps and an Island, which is one Swamp more than the chain spends: the
--- Evolution's {U} is the Island's, and {1}{W/B} plus {1}{B}{B} is five.
+-- The casting order does not settle this: CR 613.1c/613.1f put the text change
+-- in layer 3 and the grant in layer 6 whichever timestamp is older.
 insuredChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId], GameState.GameState)
 insuredChain s registry hostName swap = do
   swamp <- S.printingOf s registry "Swamp"
@@ -532,18 +503,15 @@ tokenNames :: [ObjectId.ObjectId] -> GameState.GameState -> [[CardName.CardName]
 tokenNames tokens gs = List.sort (fmap (\oid -> Set.toList (Projection.namesOf oid gs)) tokens)
 
 -- CR 612.2 reaching the ObjectRef INSIDE an effect: alice controls Agent Phil
--- Coulson ({1}{W} Legendary Creature -- Human Spy Hero 2/2, "Vigilance / {T}:
--- Put a +1/+1 counter on each other Hero you control", checked against
--- Scryfall), a Spider-Punk (Legendary Creature -- Spider Human Hero) and a
--- Goblin Piker (Creature -- Goblin Warrior); optionally an Artificial Evolution
--- is resolved at the Coulson, and then she activates his ability. Returns the
--- Spider-Punk, the Piker and the final state.
+-- Coulson ("{T}: Put a +1/+1 counter on each other Hero you control"), a
+-- Spider-Punk (Spider Human Hero) and a Goblin Piker; optionally an Artificial
+-- Evolution is resolved at the Coulson, and then she activates his ability.
+-- Returns the Spider-Punk, the Piker and the final state.
 --
 -- The two other creatures are the referents of the printed word and of the new
--- one, so the two readings of the rule disagree in opposite directions on the
--- same board. Spider-Punk's riot never fires: S.addPermanent writes the object
--- straight onto the battlefield with no counters and no entry, so both its
--- +1/+1 counts start at zero.
+-- one, so the two readings disagree in opposite directions on the same board.
+-- Spider-Punk's riot never fires, S.addPermanent making no entry, so both +1/+1
+-- counts start at zero.
 --
 -- The ability is taken from Projection.abilitiesOf and NOT from the printed
 -- face, which is the mechanism under test.
@@ -572,11 +540,8 @@ coulsonChain s registry swap = do
 -- alice controls two Goblin Pikers and four Glistener Elves; she casts Goblin
 -- War Strike at bob, optionally has an Artificial Evolution resolved at the
 -- STRIKE ON THE STACK first, and then the Strike resolves. Returns the final
--- state.
---
--- The two counts are deliberately unequal, and neither equals the number of
--- creatures on the board: a Strike that counted everything, or that counted
--- nothing, is a different life total from either reading.
+-- state. The two counts are unequal, and neither equals the number of creatures
+-- on the board.
 goblinWarStrikeChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m GameState.GameState
 goblinWarStrikeChain s registry swap = do
   mountain <- S.printingOf s registry "Mountain"
@@ -604,30 +569,20 @@ goblinWarStrikeChain s registry swap = do
             Stack.resolveTop
   pure (S.runPure S.identityAnswer evolved Stack.resolveTop)
 
--- CR 612.1 into the SHIELD a resolving spell installs, which is the CR 614.3
--- floating carrier rather than the permanent's static row
--- Projection.rewritePrintedReplacement already descends: Moonmist {1}{G}
--- Instant -- "Transform all Humans. Prevent all combat
--- damage that would be dealt this turn by creatures other than Werewolves and
--- Wolves." (checked against Scryfall). alice casts it, optionally has an
--- Artificial Evolution resolved at the MOONMIST ON THE STACK first, and then the
--- Moonmist resolves; a hand-built combat batch from bob's three creatures is
--- settled against the shield it left behind. Returns the Wolf, the Werewolf, the
--- Piker, the shielded state and the state after the damage.
+-- CR 612.1 into the SHIELD a resolving spell installs, CR 614.3's floating
+-- carrier: Moonmist ("Transform all Humans. Prevent all combat damage that
+-- would be dealt this turn by creatures other than Werewolves and Wolves.").
+-- alice casts it, optionally has an Artificial Evolution resolved at the
+-- MOONMIST ON THE STACK first, and then it resolves; a hand-built combat batch
+-- from bob's three creatures is settled against the shield. Returns the Wolf,
+-- the Werewolf, the Piker, the shielded state and the state after the damage.
 --
--- Three sources whose readings all differ, Parun.ReplacementSpec's moonmistSpec
--- reason: Russet Wolves (Creature -- Wolf), Tovolar, Dire Overlord (Creature --
--- Human Werewolf) and Goblin Piker (Creature -- Goblin Warrior). Swapping
--- Werewolf for Goblin moves the Piker out of the exclusion and the Werewolf into
--- it, so the two readings of the rule disagree in opposite directions on one
--- board and neither an all-prevented nor an all-dealt board can pass either.
+-- The three sources are Russet Wolves (Wolf), Tovolar, Dire Overlord (Human
+-- Werewolf) and Goblin Piker (Goblin Warrior). Swapping Werewolf for Goblin
+-- moves the Piker out of prevention and the Werewolf into it, so neither an
+-- all-prevented nor an all-dealt board can pass either case. Whether Moonmist
+-- transforms Tovolar does not matter: both his faces are Werewolves.
 --
--- Moonmist's OWN first sentence names Human, which the swap does not touch, and
--- CR 702.145b's daybound refuses Tovolar the transform anyway
--- (data/scenarios/daytime is the proof) -- and both of his faces are
--- Werewolves, so nothing here rests on which way that goes.
---
--- The DAMAGE BATCH is hand-built and the SPELL is not, moonmistSpec's reason.
 -- Five lands so the {1} of the Moonmist cannot strand the {U} of the Evolution.
 moonmistShieldChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, GameState.GameState)
 moonmistShieldChain s registry swap = do
@@ -659,33 +614,24 @@ moonmistShieldChain s registry swap = do
       after = S.runPure S.identityAnswer shielded (Damage.applyDamage Settle.none [hit wolf 3, hit werewolf 3, hit piker 2])
   pure (wolf, werewolf, piker, shielded, after)
 
--- CR 612.1 through a quoted ability handed over by a RESOLUTION rather than by
--- a static ability.
--- Presence of Gond (Parun.ActivateSpec) is the static half; this is the half that
--- goes through Projection.rewriteEffect's descent into an Effect.ModifyTarget.
+-- CR 612.1 through a quoted ability handed over by a RESOLUTION,
+-- Projection.rewriteEffect's descent into an Effect.ModifyTarget. Presence of
+-- Gond (Parun.ActivateSpec) is the static half.
 --
--- Clavileño, First of the Blessed {1}{W}{B} Legendary Creature -- Vampire Cleric
--- 2/2, "Whenever you attack, target attacking Vampire that isn't a Demon becomes
--- a Demon in addition to its other types. It gains 'When this creature dies,
--- draw a card and create a tapped 4/3 white and black Vampire Demon creature
--- token with flying.'" (checked against Scryfall). The word Demon rides two
--- positions of that one ability -- a layer-4 Modification.CreatureSubtype InAddition,
--- and the token defined INSIDE the quoted ability -- and only the token answers
--- for the descent, the subtype add being a sibling arm of rewriteModification
--- that the same walk reaches without ever entering the quoted ability.
+-- Clavileño, First of the Blessed: "Whenever you attack, target attacking
+-- Vampire that isn't a Demon becomes a Demon in addition to its other types. It
+-- gains 'When this creature dies, draw a card and create a tapped 4/3 white and
+-- black Vampire Demon creature token with flying.'" The word Demon rides two
+-- positions of that ability, and only the token defined INSIDE the quoted
+-- ability answers for the descent.
 --
--- alice attacks with the Clavileño and a Bloodrage Vampire ({2}{B} Creature --
--- Vampire 3/1, checked against Scryfall); the attack trigger targets the
--- Vampire, and a Murder then kills it so the granted dies trigger mints the
--- token. Returns the Clavileño's id, the victim's, the state in which the victim
--- was still alive, the tokens and the final state.
+-- alice attacks with the Clavileño and a Bloodrage Vampire, both legal targets;
+-- the trigger targets the Vampire, and a Murder then kills it so the granted
+-- dies trigger mints the token. Returns the Clavileño's id, the victim's, the
+-- state in which the victim was still alive, the tokens and the final state.
 --
--- BOTH attackers match "attacking Vampire that isn't a Demon", so the trigger's
--- target is a real choice rather than one the board forces.
---
--- An Island for the Evolution's {U} and three Swamps for the Murder's {1}{B}{B},
--- plus a library card, since the granted trigger draws and CR 104.3c would
--- otherwise take the game from alice before the token existed.
+-- A library card, since the granted trigger draws and CR 104.3c would otherwise
+-- take the game from alice before the token existed.
 clavilenoChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId], GameState.GameState)
 clavilenoChain s registry swap = do
   swamp <- S.printingOf s registry "Swamp"
@@ -741,15 +687,11 @@ aimAtCreature oid p = case p of
   _ -> S.identityAnswer p
 
 -- CR 612.2's OTHER half, end to end through the real engine: "a creature type
--- word used as a creature type".
---
--- Artificial Evolution {U} Instant -- "Change the text of target spell or
--- permanent by replacing all instances of one creature type with another. The
--- new creature type can't be Wall." (checked against Scryfall) -- is the card
--- that makes the difference observable, and Turn to Frog {1}{U} ("target
+-- word used as a creature type". Artificial Evolution {U}: "Change the text of
+-- target spell or permanent by replacing all instances of one creature type
+-- with another. The new creature type can't be Wall." Turn to Frog ("target
 -- creature ... becomes a blue Frog with base power and toughness 1/1") is the
--- spell it rewrites: its CreatureSubtype Replace names the Frog, so an Evolution
--- resolved at the spell on the stack has to make the target something else.
+-- spell it rewrites on the stack.
 artificialEvolutionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- The control: with no Evolution the printed word stands, so this cannot pass
@@ -771,15 +713,11 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Faerie Rogue" (Projection.subtypesOf oid after) (Set.fromList [Subtype.Faerie, Subtype.Rogue])) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Faerie Rogue Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Faerie Rogue Token")))) tokens
 
-  -- CR 612.2's limit on the same rule: a text-changing effect changes only words
-  -- "used in the correct way". Synthetic Ursine Rite ({1}{G} Sorcery, "Create a
-  -- 2/2 green Bear creature token named Bearer of the Wilds") names its token
-  -- itself, so "Bear" sits inside "Bearer", where it is not being used as a
-  -- creature type. Synthetic because no printing meets rewriteFace's joint
-  -- condition -- a card-authored token name holding one of that token's own
-  -- subtypes inside a longer word: Scryfall is:token t:creature, 2026-08-14, the
-  -- only two names holding their own subtype in a longer word are Kobolds of Kher
-  -- Keep and Pheres-Band Revelers, each the plural of that subtype.
+  -- CR 612.2's limit: a text-changing effect changes only words "used in the
+  -- correct way". Synthetic Ursine Rite ("Create a 2/2 green Bear creature
+  -- token named Bearer of the Wilds") puts "Bear" inside "Bearer", where it is
+  -- not a creature type. Synthetic because no printed card names a token so,
+  -- plurals of the subtype aside (Scryfall is:token t:creature, 2026-08-14).
   --
   -- The control first, so the pair cannot pass on a chain that minted nothing.
   Spec.it s "CR 111.4 an unevolved Ursine Rite mints a Bear named Bearer of the Wilds" $ do
@@ -799,14 +737,11 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Time Lord Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Time Lord Token")))) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Time Lord" (Projection.subtypesOf oid after) (Set.singleton Subtype.TimeLord)) tokens
 
-  -- CR 612.2a through a keyword's own word: Into the Flood Maw ({U} Instant,
-  -- "Gift a tapped Fish ... Return target creature an opponent controls to its
-  -- owner's hand. If the gift was promised, instead return target nonland
-  -- permanent an opponent controls to its owner's hand", Scryfall 2026-10-22)
-  -- prints the gift's creature type, so an Evolution at the spell after the
-  -- promise turns bob's Fish into an Elf. The promise and the payment were filed
-  -- under the printed gift (Keyword.paymentKey), so the evolved spell still
-  -- finds them and the gift is still given.
+  -- CR 612.2a through a keyword's own word: Into the Flood Maw prints the
+  -- gift's creature type ("Gift a tapped Fish"), so an Evolution at the spell
+  -- after the promise turns bob's Fish into an Elf. The promise and the payment
+  -- were filed under the printed gift (Keyword.paymentKey), so the evolved
+  -- spell still finds them.
   --
   -- The control first, so the pair cannot pass on a chain that minted nothing.
   Spec.it s "CR 702.174f an unevolved promised Into the Flood Maw gives bob a tapped Fish Token" $ do
@@ -823,10 +758,9 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "blue" (Projection.colorsOf oid after) (Set.singleton Color.Blue)) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "1/1" (Projection.powerOf oid after, Projection.toughnessOf oid after) (Just 1, Just 1)) tokens
 
-  -- CR 612.3's boundary on afterlife: "any abilities that are granted to an
-  -- object can't be modified by text-changing effects that affect that object".
-  -- Afterlife Insurance grants afterlife 1 at CR 613.1f layer 6, after the
-  -- Evolution's layer-3 swap, so rule 702.135a's Spirit survives.
+  -- CR 612.3's boundary on afterlife: Afterlife Insurance grants it at CR
+  -- 613.1f layer 6, after the Evolution's layer-3 swap, so rule 702.135a's
+  -- Spirit survives.
   --
   -- The control first, so the pair below cannot pass on a chain that granted
   -- nothing. A Goblin Piker prints neither afterlife nor Spirit, so every token
@@ -838,21 +772,18 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     Spec.assertBool s (Projection.hasKeyword (Keyword.Afterlife 1) pikerId alive) "the grant reached the Piker"
     Spec.assertEqWith s "Goblin Warrior while it lived" (Projection.subtypesOf pikerId alive) (Set.fromList [Subtype.Goblin, Subtype.Warrior])
 
-  -- CR 608.2b names this case in as many words: a target stops being legal when
-  -- "an effect may have changed the text of the spell". Piety Charm {W} Instant,
-  -- second mode "Target Soldier creature gets +2/+2 until end of turn" (checked
-  -- against Scryfall); the target is legal when chosen at CR 601.2c, an
+  -- CR 608.2b: a target stops being legal when "an effect may have changed the
+  -- text of the spell". Piety Charm's second mode, "Target Soldier creature
+  -- gets +2/+2 until end of turn", finds its target legal at CR 601.2c, an
   -- Evolution then rewrites the clause to say Goblin, and the re-check at
-  -- resolution finds a Soldier where the clause now asks for a Goblin.
+  -- resolution finds a Soldier.
   --
-  -- THREE BOARDS DIFFERING IN ONE THING, since "the spell fizzled" is the
-  -- repository's most reliable false pass -- a mis-set-up board fizzles too. The
-  -- unevolved case and the irrelevant-swap case both resolve and apply the
-  -- +2/+2, off the same board and the same two casts.
+  -- THREE BOARDS DIFFERING IN ONE THING, since a mis-set-up board fizzles too:
+  -- the unevolved case and the irrelevant-swap case both resolve and apply the
+  -- +2/+2.
   --
-  -- Blade Instructor is a 3/1 Human Soldier and the Goblin Piker beside it a
-  -- 2/1: no assertion here can be met by the wrong creature, and 5/3 is a number
-  -- neither prints.
+  -- Blade Instructor is a 3/1 and the Goblin Piker beside it a 2/1, so 5/3 is a
+  -- number neither prints.
   Spec.it s "CR 608.2b an unevolved Piety Charm resolves and the Soldier is 5/3" $ do
     (soldierId, gobId, after) <- pietyCharmChain s registry Nothing
     Spec.assertEqWith s "the stack emptied" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
@@ -868,15 +799,12 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     Spec.assertEqWith s "the Spider-Punk got the counter" (S.counterOf CounterKind.PlusOnePlusOne punkId after) 1
     Spec.assertEqWith s "the Goblin Piker got none" (S.counterOf CounterKind.PlusOnePlusOne pikerId after) 0
 
-  -- CR 612.1's "any words or symbols printed on that object" reaches a word held
-  -- inside a NUMBER the effect computes, not only the ones naming an object.
-  -- Goblin War Strike {R} Sorcery -- "Goblin War Strike deals damage to target
-  -- player or planeswalker equal to the number of Goblins you control" (checked
-  -- against Scryfall) -- puts the changeable word inside its damage clause's own
-  -- Count, where every other case in this group puts it in a filter or a subtype.
+  -- CR 612.1 reaches a word held inside a NUMBER the effect computes. Goblin
+  -- War Strike deals damage "equal to the number of Goblins you control", so
+  -- the changeable word sits inside its damage clause's own Count.
   --
-  -- The chain aims the Strike at a player; Pool.PlayersAndPlaneswalkers is the
-  -- slot's own pool, and Parun.PlaneswalkerSpec proves the planeswalker half.
+  -- The chain aims the Strike at a player; Parun.PlaneswalkerSpec proves the
+  -- planeswalker half.
   --
   -- The control for
   -- data/scenarios/counterspell/cr-612-1-an-evolved-goblin-war-strike-counts-elves-instead.json,
@@ -901,11 +829,9 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     Spec.assertEqWith s "the victim was a Vampire Demon while it lived" (Projection.subtypesOf victimId alive) (Set.fromList [Subtype.Vampire, Subtype.Demon])
     Spec.assertEqWith s "and the Clavileño's own type line prints no Demon" (Projection.subtypesOf clavilenoId alive) (Set.fromList [Subtype.Vampire, Subtype.Cleric])
 
-  -- CR 612.1 reaching a FLOATING replacement effect (CR 614.3), which no case
-  -- above installs: the other chains here rewrite what the resolution itself
-  -- does, while a Moonmist leaves a shield behind that is asked again at every
-  -- later damage event (CR 609.7b). The words that decide what it spares are
-  -- printed on the spell, so the swap has to land before the shield is built.
+  -- CR 612.1 reaching a FLOATING replacement effect (CR 614.3): a Moonmist
+  -- leaves a shield behind that is asked again at every later damage event (CR
+  -- 609.7b), so the swap has to land before the shield is built.
   --
   -- The control first, so the pair cannot pass on a chain whose Moonmist never
   -- resolved.
@@ -940,21 +866,11 @@ counterKindWard subtype = CounterKind.Keyword (Keyword.Hexproof (Just (Filter.Ty
 -- May bob's Tarfire target `oid`? 'Nothing' when the card declares no target
 -- slot at all, so a False below is never a spell that could target nothing.
 --
--- Tarfire ({R} Kindred Instant -- Goblin, "Tarfire deals 2 damage to any
--- target", oracle checked against Scryfall 2026-09-08) is the READER these
--- groups need: CR 702.11d stops "[quality] spells your opponents control", so
--- telling a hexproof from Goblins counter from a hexproof from Zombies one needs
--- a spell that is a Goblin and not a Zombie. The other Kindred instants in
--- data/cards/ -- Wings of Velis Vel and Nameless Inversion -- both have
--- changeling and so are both at once.
---
--- CR 702.11d's other half -- an ability from a [quality] source -- would do as
--- well, and Kill-Suit Cultist is the pool's Goblin permanent with a targeted
--- ability; what its ability grants is a replacement effect, so a spell is the
--- reader a board can read straight off.
---
--- bob casts it, so CR 702.11d's "your opponents control" is satisfied against
--- alice's creature rather than being the reason for a negative.
+-- Tarfire (Kindred Instant -- Goblin, "Tarfire deals 2 damage to any target")
+-- because CR 702.11d stops "[quality] spells your opponents control": telling
+-- hexproof from Goblins from hexproof from Zombies needs a spell that is one
+-- and not the other. bob casts it, so "your opponents control" is satisfied
+-- against alice's creature rather than being the reason for a negative.
 tarfireReaches :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> ObjectId.ObjectId -> GameState.GameState -> m (Maybe Bool)
 tarfireReaches s registry oid gs = do
   tarfire <- S.printingOf s registry "Tarfire"
@@ -972,28 +888,18 @@ aimAtObject oid p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (Set.filter ((==) (Just oid) . Recipient.objectOf) . snd) sets
   _ -> S.identityAnswer p
 
--- Synthetic Warded Homecoming {2}{W} Sorcery, whole text: "Return target
--- creature card from your graveyard to the battlefield. It enters with a
--- hexproof from Zombies counter on it." SYNTHETIC because no printing puts a
--- counter naming a swappable word on an entering permanent: Scryfall
--- @o:/hexproof from [a-z]+ counter/@ and @o:"hexproof from" o:counter@,
--- 2026-09-08, return nothing and Veil of Summer respectively, and Veil names no
--- counter. Nothing in the CR forbids the card -- rule 122.1b admits hexproof's
--- variants as counters and rule 122.6 covers an object given counters as it enters, which
--- Perennation already does with a plain hexproof counter.
+-- Synthetic Warded Homecoming {2}{W} Sorcery: "Return target creature card from
+-- your graveyard to the battlefield. It enters with a hexproof from Zombies
+-- counter on it." SYNTHETIC because no printing puts a counter naming a
+-- swappable word on an entering permanent (Scryfall, 2026-09-08).
 --
--- The rider's KEY is what this drives: Projection's rewriteEntryRiders, which
--- Effect.MoveToZone, Effect.Create and Effect.CreateCopy all route through.
+-- The rider's KEY is what this drives, through Projection's rewriteEntryRiders.
 --
--- Synthetic Twinward Homecoming is the same card with a second rider -- one
--- hexproof from Zombies counter and TWO hexproof from Skeletons ones -- for the
--- collision half of the same rewrite. THE COUNTS ARE UNEQUAL, so an arbitrary
--- survivor is caught whichever row it kept: the merged tally is three and
--- neither printed count is. Parun.EntryReplacementSpec's Synthetic Warding Beacon
--- is the same case over rewriteWithCounters.
---
--- Three Plains and an Island: {2}{W} and the Evolution's {U}, so neither payment
--- can strand the other.
+-- Synthetic Twinward Homecoming adds a second rider, TWO hexproof from
+-- Skeletons counters, for the collision half of the same rewrite. THE COUNTS
+-- ARE UNEQUAL, so the merged tally of three is neither printed count, whichever
+-- row survived. Parun.EntryReplacementSpec's Synthetic Warding Beacon is the
+-- same case over rewriteWithCounters.
 homecomingChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (Maybe ObjectId.ObjectId, GameState.GameState)
 homecomingChain s registry cardName swap = do
   plains <- S.printingOf s registry "Plains"
@@ -1028,16 +934,12 @@ wardingSigilChain s registry swap = do
       onStack = S.runPure (aimAtCreature pikerId) g4 (S.cast S.alice sigilId)
   pure (pikerId, resolveHacked swap onStack evolutionId)
 
--- Synthetic Erode the Warding {U} Instant, whole text: "Remove a hexproof from
--- Zombies counter from target creature." Effect.RemoveCounters' kind. Synthetic
--- for Warded Homecoming's reason and by the same queries; #1840's body drafted
--- an islandwalk counter instead, which CR 122.1b's enumeration does not admit.
+-- Synthetic Erode the Warding {U} Instant: "Remove a hexproof from Zombies
+-- counter from target creature." Effect.RemoveCounters' kind. Synthetic for
+-- Warded Homecoming's reason.
 --
 -- The Piker already bears a hexproof from GOBLINS counter, so the hacked spell
--- removes it and the unhacked one names a kind the creature does not have. The
--- two boards differ in the swap alone.
---
--- Two Islands: {U} and the Evolution's {U}.
+-- removes it and the unhacked one names a kind the creature does not have.
 erodeTheWardingChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
 erodeTheWardingChain s registry swap = do
   island <- S.printingOf s registry "Island"
@@ -1108,25 +1010,16 @@ counterKindTextChangeSpec s registry = Spec.describe s "CounterKindTextChange" $
     Spec.assertEqWith s "CR 702.11d bob's Goblin Tarfire still may NOT target it" reaches (Just False)
     Spec.assertEqWith s "the hexproof from Goblins counter is still there" (S.counterOf (counterKindWard Subtype.Goblin) pikerId after) 1
 
--- THE PROVING TEST for CR 202.3a's 0 on an ability on the stack. Synthetic Weigh
--- the Trigger ({1}{U} Instant, "Counter target activated or triggered ability
--- with mana value 2 or less", data/cards/synthetic-weigh-the-trigger.json) is
--- Stifle's Pool.Abilities slot with a mana value bound on it and nothing
--- else, so the bound is the only thing standing between the spell and its
--- target. Synthetic because no printing bounds the mana value of an ability on
--- the stack: Scryfall o:"ability with mana value" and o:"ability with converted
--- mana cost" return nothing, and every hit of o:/abilit.*mana value/
--- (2026-09-06) bounds a card or a permanent instead.
+-- THE PROVING TEST for CR 202.3a's 0 on an ability on the stack (an object, CR
+-- 109.1). Synthetic Weigh the Trigger ({1}{U} Instant, "Counter target
+-- activated or triggered ability with mana value 2 or less") is Stifle with a
+-- bound. Synthetic because no printing bounds the mana value of an ability on
+-- the stack (Scryfall o:/abilit.*mana value/, 2026-09-06).
 --
--- CR 109.1 makes the ability an object; CR 202.3a gives an object with no mana
--- cost a mana value of 0. Aether Flash's own {2}{R}{R} is the discriminating
--- pair: an implementation reading the SOURCE permanent's mana value answers 4
--- and refuses the target, and one reading no mana value at all -- what
--- Parun.Engine.Projection.View.baseCharacteristics answered before -- refuses it
--- too.
---
--- The Piker surviving undamaged is rule 701.6a's "none of its effects occur":
--- Aether Flash's 2 damage would kill the 2/1.
+-- Aether Flash costs {2}{R}{R}: an implementation reading the SOURCE
+-- permanent's mana value answers 4 and refuses the target, and one reading no
+-- mana value at all refuses it too. The Piker survives because rule 701.6a
+-- stops Aether Flash's 2 damage.
 weighTheTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 weighTheTriggerSpec s registry = Spec.describe s "Synthetic Weigh the Trigger" $ do
   Spec.it s "CR 202.3a a triggered ability has mana value 0, so 'mana value 2 or less' counters it" $ do

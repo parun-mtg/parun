@@ -79,15 +79,13 @@ withInvalidUtf8Corpus label action = do
     (Directory.removeDirectoryRecursive dir)
     (Registry.fileRegistry dir >>= action dir)
 
--- An IO action that must fail with a specific exception VALUE. The `expected`
--- argument fixes Exception.try's type, so no ScopedTypeVariables is needed.
--- Building a registry throws only for a missing root (MissingRoot), and this
--- checks its exact value, since MissingRoot carries only the one path. A broken
--- pool answers InvalidCorpus from a lookup instead, asserted on via problemsOf.
+-- An IO action that must fail with a specific exception VALUE. Building a
+-- registry throws only for a missing root (MissingRoot); a broken pool answers
+-- InvalidCorpus from a lookup instead, asserted on via problemsOf.
 --
 -- Takes the build itself rather than any IO action: fileRegistry's result is
--- polymorphic in the lookup monad, and a case that only ever throws never
--- settles it, so naming Registry IO here is what makes these calls unambiguous.
+-- polymorphic in the lookup monad, so naming Registry IO here is what makes
+-- these calls unambiguous.
 expectException :: (Stack.HasCallStack, Exception.Exception e, Eq e) => Spec.Spec IO n -> String -> e -> IO (Registry.Registry IO) -> IO ()
 expectException s label expected action = do
   result <- Exception.try action
@@ -301,18 +299,14 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
       Spec.assertBool s (Foldable.any (List.isInfixOf "wax is claimed by") problems) ("names the repeated name: " <> show problems)
       Spec.assertBool s (Foldable.any (List.isInfixOf "its own faces") problems) ("says it is a self-repeat, not a collision: " <> show problems)
 
-  -- CR 400.1: "each player has their own library, hand, and graveyard. The
-  -- other zones are shared by all players." A count scoped to one player's
-  -- share of a shared zone therefore asks a question the rules do not have,
-  -- and it is refused where card data enters the engine rather than only by
-  -- Parun.CardSpec's sweep of the committed pool.
+  -- CR 400.1: a count scoped to one player's share of a shared zone asks a
+  -- question the rules do not have, and it is refused where card data enters
+  -- the engine.
   --
-  -- The two corpora below differ in exactly one thing: Nightmare's own scope,
-  -- with Relative AnyPlayer narrowed to Relative You. The unmodified file
-  -- loading is what makes the rejection attributable to that swap rather than
-  -- to anything else about the card, and the assertion that the two texts
-  -- differ is what keeps the case from passing vacuously if the file's
-  -- formatting changes under it.
+  -- The two corpora differ only in Nightmare's own scope. The unmodified file
+  -- loading makes the rejection attributable to that swap, and the assertion
+  -- that the two texts differ keeps the case from passing vacuously if the
+  -- file's formatting changes.
   Spec.it s "CR 400.1 a lookup reaching a card dividing a shared zone between players fails" $ do
     nightmare <- S.nightmareJson dataRoot
     let divided :: Text.Text

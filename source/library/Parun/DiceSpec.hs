@@ -150,15 +150,11 @@ resultsTableSpec s registry = Spec.describe s "ResultsTable" $ do
         Spec.assertEqWith s "CR 706.3a: a roll of 10 is in 10-19, so scry 2" (Maybe.listToMaybe (tableLibrary (runTable 10 board))) (Just third)
         -- 1-9, the other closed range: scry 1, so the second card is on top.
         Spec.assertEqWith s "CR 706.3a: a roll of 9 is in 1-9, so scry 1" (Maybe.listToMaybe (tableLibrary (runTable 9 board))) (Just second)
-        -- The single number: scry 3, so the fourth card is on top. A REGRESSION
-        -- FENCE on this striation's own shape rather than a proof of it: 20 is a
-        -- d20's top face, so a `20+` reading agrees with the printed `20` on
-        -- every outcome, and swapping the card's Exactly for an AtLeast leaves
-        -- this assertion green. Windseer's own instruction prints no modifier;
-        -- the exact form is proved under Night Shift of the Living Dead's 21 and
-        -- the single-endpoint form on Diviner's Portent, both in
-        -- data/scenarios/dice. What the assertion DOES prove is that 20 selects this striation
-        -- and not the 10-19 band above it.
+        -- The single number: scry 3, so the fourth card is on top. This proves
+        -- that 20 selects this striation and not the 10-19 band. It is only a
+        -- regression fence on the exact form, since a `20+` reading agrees on
+        -- every d20 outcome; the exact form is proved under Night Shift of the
+        -- Living Dead's 21 in data/scenarios/dice.
         Spec.assertEqWith s "CR 706.3a: a roll of 20 is the 20 striation, so scry 3" (Maybe.listToMaybe (tableLibrary (runTable 20 board))) (Just fourth)
       _ -> Spec.assertFailure s "expected six library cards"
   -- Both endpoints of a printed N1-N2 belong to it (CR 706.3a). 9 and 10 above
@@ -182,14 +178,13 @@ resultsTableSpec s registry = Spec.describe s "ResultsTable" $ do
     Spec.assertEqWith s "CR 706.3b: one ability on the stack, not one per striation" (Foldable.length (TurnRegisters.stack (GameState.turn (placeTable 9 board)))) 1
     Spec.assertEqWith s "and it is gone after one resolution" (Foldable.length (TurnRegisters.stack (GameState.turn (runTable 9 board)))) 0
 
--- alice holds Valiant Endeavor with six untapped Plains, and BOB controls the
--- two creatures the destruction judges: Bird Maiden (power 1) and Barkhide
--- Mauler (power 4). The two powers straddle every result the cases below choose,
--- so which creature survives IS the number the roller chose.
+-- alice holds Valiant Endeavor with six untapped Plains, and BOB controls Bird
+-- Maiden (power 1) and Barkhide Mauler (power 4). The two powers straddle every
+-- result the cases choose, so which creature survives IS the number the roller
+-- chose.
 --
--- Under bob so that the Knight tokens, which arrive under alice (CR 111.2), are
--- the only things she owns on the battlefield -- S.countOnBattlefieldByName
--- indexes by owner, so a victim of hers would be counted while it lived.
+-- Under bob because S.countOnBattlefieldByName indexes by owner, and the Knight
+-- tokens arrive under alice (CR 111.2).
 endeavorBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 endeavorBoard s registry = do
   endeavor <- S.printingOf s registry "Valiant Endeavor"
@@ -201,23 +196,16 @@ endeavorBoard s registry = do
       (strong, withBoth) = S.addPermanent mauler S.bob withWeak
   pure (spell, weak, strong, withBoth)
 
--- CR 706.2's third sentence, "Modifiers may also come from other sources", in
--- rule 706.2b's SECOND bucket: Night Shift of the Living Dead ("After you roll a
--- die, you may pay 1 life. If you do, increase or decrease the result by 1. Do
--- this only once each turn. / Whenever you roll a 6, create a 2/2 black Zombie
--- Employee creature token."). Its first ability is the modifier, with CR
--- 706.2a's optional cost; its second reads the RESULT, which CR 706.2's last
--- sentence makes the number after every modifier -- so a 5 shifted up mints a
--- Zombie and a 6 shifted down does not.
+-- CR 706.2b's second bucket: Night Shift of the Living Dead's first ability is
+-- a modifier with CR 706.2a's optional cost, and its second reads the RESULT,
+-- the number after every modifier (CR 706.2) -- so a 5 shifted up mints a
+-- Zombie Employee and a 6 shifted down does not.
 --
--- THE SAME ENDEAVOR FIXTURE as the reroll scenarios: two d6, the roller
--- picks the destroying result and "the other result" counts Knights. Two
--- readings, then: the Knights say which number the unchosen die ended on, and
--- the Zombie Employee tokens say whether a 6 was among the final results.
+-- The Knights say which number the unchosen die ended on, and the Zombie
+-- Employee tokens say whether a 6 was among the final results.
 --
--- CR 603.3 is why nightShiftRun drains the stack after the Endeavor resolves:
--- "whenever you roll a 6" triggers during that resolution and reaches the stack
--- only at the next placement.
+-- nightShiftRun drains the stack after the Endeavor resolves because "whenever
+-- you roll a 6" reaches the stack only at the next placement (CR 603.3).
 nightShiftSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 nightShiftSpec s registry = Spec.describe s "IncreaseOrDecrease" $ do
   -- CR 701.67a reaches a waterbend cost wherever it is paid, so CR 118.13's
@@ -290,12 +278,9 @@ nightShiftRun rolls rerolls shifts index spell board =
       ((_, after), (_, _, _, shown)) = State.runState (Engine.runGame (nightShiftAnswer index) board script) (rolls, rerolls, shifts, [])
    in (after, reverse shown)
 
--- CR 706.3c on Delina, Wild Mage {3}{R} 3/2, "Whenever Delina attacks, choose
--- target creature you control, then roll a d20. / 1-14 | Create a tapped and
--- attacking token that's a copy of that creature, except it's not legendary and
--- it has "At end of combat, exile this token." / 15-20 | Create one of those
--- tokens. You may roll again." Delina attacks bob alone, so she is her own
--- target, and her tokens surviving CR 704.5j beside her is the "not legendary".
+-- CR 706.3c on Delina, Wild Mage ("You may roll again"). Delina attacks bob
+-- alone, so she is her own target, and her tokens surviving CR 704.5j beside
+-- her is the "not legendary".
 --
 -- `rolls` answers the d20s in order, and `again` every ask while a roll is left
 -- to answer; past the script alice declines, so a missing gate costs one extra

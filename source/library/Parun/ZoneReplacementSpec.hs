@@ -42,19 +42,16 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
     Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice (binned inGraveyard))) 0
     Spec.assertEqWith s "CR 113.6's default: the same enchantment on the battlefield exiles it instead" (Foldable.length (Game.zoneMembers Zone.Exile S.alice (binned onBattlefield))) 1
     Spec.assertEqWith s "so that graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice (binned onBattlefield))) 0
-  -- The other half of that default, as a pair of boards differing in one thing:
-  -- CR 113.6's first sentence reaches an INSTANT OR SORCERY spell, and a
-  -- permanent spell's abilities are left functioning on the battlefield. Read off
-  -- the card types, which is the classification Parun.Engine.Projection.fromSpell
-  -- already reads for a static ability.
+  -- The other half of that default: CR 113.6's first sentence reaches an
+  -- INSTANT OR SORCERY spell, and a permanent spell's abilities are left
+  -- functioning on the battlefield.
   --
-  -- Anafenza, the Foremost ({W}{B}{G} Legendary Creature -- Human Soldier, "If a
-  -- nontoken creature an opponent owns would die or a creature card not on the
-  -- battlefield would be put into an opponent's graveyard, exile that card
-  -- instead" -- checked against Scryfall, 2026-09-01) states no zone, so the
-  -- board that gathers her row and the board that does not are the same card in
-  -- two zones. bob's Piker is the victim on both, since her row is scoped to an
-  -- opponent's graveyard.
+  -- Anafenza, the Foremost ("If a nontoken creature an opponent owns would die
+  -- or a creature card not on the battlefield would be put into an opponent's
+  -- graveyard, exile that card instead") states no zone, so the board that
+  -- gathers her row and the board that does not are the same card in two zones.
+  -- bob's Piker is the victim on both, since her row is scoped to an opponent's
+  -- graveyard.
   Spec.it s "CR 113.6 a creature spell's row stating no zone does not function from the stack" $ do
     anafenza <- S.printingOf s registry "Anafenza, the Foremost"
     piker <- S.printingOf s registry "Goblin Piker"

@@ -110,23 +110,13 @@ spec s registry = Spec.describe s "Parun.Engine.PowerToughness" $ do
         gs = S.withHumility humility board
     Spec.assertEqWith s "no CDA survives layer 6" (PC.characteristicPT (Projection.project goyfId gs)) Nothing
   Spec.it s "CR 611.2 the freeze does NOT reach a static ability's continuous effect" $ do
-    -- Opalescence's SetBasePowerToughness carries ManaValue, and CR 611.2 scopes
-    -- the freeze to effects created by a spell's RESOLUTION. A static ability's
-    -- effect is regenerated from the permanent every projection and evaluated
-    -- per AFFECTED object. Were ManaValue frozen against the wrong object, this
-    -- would evaluate against Opalescence itself (mana value 4, from {2}{W}{W}),
-    -- not Bad Moon's own (mana value 2, from {1}{B}).
+    -- CR 611.2 scopes the freeze to effects created by a RESOLUTION; a static
+    -- ability's is evaluated per AFFECTED object every projection. Opalescence
+    -- (mana value 4) sets Bad Moon's base to Bad Moon's own mana value, 2/2.
     --
-    -- The expected 3/3, not the naively-expected 2/2: Opalescence's layer 7b
-    -- sets Bad Moon's base to 2/2 (its own mana value), but layer 4 also makes
-    -- Bad Moon itself a black creature -- and Bad Moon's own oracle text,
-    -- "Black creatures get +1/+1", carries no "other" exclusion (unlike a lord
-    -- effect), so its layer 7c ModifyPowerToughness applies to ITSELF too.
-    -- Verified directly (not from recall): data/comprehensive-rules.txt has no
-    -- CR 613 clause excluding a source from its own static ability. 3/3 is
-    -- still nowhere near the 5/5 a ManaValue-against-Opalescence leak would
-    -- produce (4/4 base + Bad Moon's own +1/+1), so the falsifier still
-    -- distinguishes.
+    -- The expected 3/3, not 2/2: layer 4 also makes Bad Moon a black creature,
+    -- and its "Black creatures get +1/+1" carries no "other", so it applies to
+    -- ITSELF too. A ManaValue-against-Opalescence leak would read 5/5.
     opalescence <- S.printingOf s registry "Opalescence"
     badMoon <- S.printingOf s registry "Bad Moon"
     let gs0 = Setup.emptyGame S.bothPlayers
@@ -135,17 +125,10 @@ spec s registry = Spec.describe s "Parun.Engine.PowerToughness" $ do
     Spec.assertEqWith s "Bad Moon's own mana value (2) plus its own +1/+1, not Opalescence's mana value (4)" (Projection.powerOf moonId gs) (Just 3)
     Spec.assertEqWith s "and its toughness is 3" (Projection.toughnessOf moonId gs) (Just 3)
   Spec.it s "CR 613.4d 2021-03-19 the switch applies last regardless of WHEN it began" $ do
-    -- Gatherer ruling on Twisted Image (WotC, 2021-03-19): "Effects that switch
-    -- a creature's power and toughness apply after all other effects,
-    -- REGARDLESS OF WHEN THOSE EFFECTS BEGAN TO APPLY. For instance, if you
-    -- target a 1/2 creature then give it +2/+0 later in the turn, it's a 2/3
-    -- creature, not a 4/1 creature."
-    --
-    -- The switch is installed FIRST (earlier timestamp) and the pump SECOND, so
-    -- a timestamp-ordered implementation would switch then pump. Layer order
-    -- (CR 613.4c before 613.4d) must beat timestamp order. The pump is +2/+0 --
-    -- ASYMMETRIC, per the ruling's own example, because a symmetric one cannot
-    -- tell the two orders apart.
+    -- Gatherer ruling on Twisted Image (WotC, 2021-03-19). The switch is
+    -- installed FIRST and the pump SECOND, so layer order (CR 613.4c before
+    -- 613.4d) must beat timestamp order. The pump is +2/+0, ASYMMETRIC because
+    -- a symmetric one cannot tell the two orders apart.
     --
     -- Goblin Piker is 2/1. Correct: 7c gives 4/1, 7d switches to 1/4.
     -- Timestamp-ordered: switch gives 1/2, then the pump gives 3/2.
@@ -217,17 +200,14 @@ witheringComparisonSpec s registry = Spec.describe s "CR 208.5 inside the layer 
     Spec.assertEqWith s "CR 208.5 Ashaya is a 0/0" (S.powerToughnessOf ashayaId resolved) (Just (0, 0))
     Spec.assertEqWith s "alice's own Giant is not an opponent's creature" (S.powerToughnessOf giantId resolved) (Just (3, 3))
 
--- alice, with three untapped Mountains, Ashaya, a Hill Giant (3/3, vanilla) and
--- Synthetic Withering Comparison on the battlefield, and Blood Moon in hand; bob
--- with a Goblin Piker (2/1, vanilla). Mountains rather than Forests for
--- Ashaya's own Forest sentence -- they pay Blood Moon's {2}{R} and are the basic half
--- Blood Moon does not touch.
+-- alice, with three untapped Mountains, Ashaya, a Hill Giant (3/3) and
+-- Synthetic Withering Comparison on the battlefield, and Blood Moon in hand;
+-- bob with a Goblin Piker (2/1). Mountains, which pay Blood Moon's {2}{R} and
+-- which it does not touch.
 --
--- Three seats are not wanted here: the roles the count tells apart are the
--- ability's own controller ("you") and its opponents, and one opponent settles
--- both. The Giant rather than a second Piker so the greatest power (3) is not
--- also bob's creature's power (2), and the shrunk toughness (-2) is not any
--- printed number on the board.
+-- The Giant rather than a second Piker so the greatest power (3) is not also
+-- bob's creature's power (2), and the shrunk toughness (-2) is not any printed
+-- number on the board.
 --
 -- Returns Blood Moon, Ashaya, the Giant, bob's Piker and the board.
 witheringBoard ::
@@ -249,29 +229,22 @@ witheringBoard s registry = do
       (gs, bloodMoonId) = S.handOne bloodMoon g4
   pure (bloodMoonId, ashayaId, giantId, pikerId, gs)
 
--- The two units above composed: CR 613.4c's anthem and a same-layer count that
--- reads the creature the anthem pumps. The count is taken MID-FOLD, off the
--- running board's picture of the OTHER objects, so it exercises
--- projectDeciding's `snapshot` rather than the `seeded` accumulator the case
--- above proves.
+-- CR 613.4c's anthem and a same-layer count that reads the creature the anthem
+-- pumps. The count is taken MID-FOLD, off the running board's picture of the
+-- OTHER objects, so it exercises projectDeciding's `snapshot` rather than the
+-- `seeded` accumulator the case above proves.
 --
--- witheringBoard's cards minus the Hill Giant, plus Glorious Anthem. Dropping
--- the Giant is what makes the board discriminate: Ashaya has to BE the maximum
--- the count reads, since with the Giant present its 3 dominates whatever Ashaya
--- is read as and both readings agree.
+-- witheringBoard's cards minus the Hill Giant, plus Glorious Anthem. Without
+-- the Giant Ashaya IS the maximum the count reads.
 --
 -- CR 305.7 strips Ashaya's characteristic-defining ability, CR 208.5 makes her
--- power 0, and CR 613.4c's anthem adds 1 -- on the count's picture of her as
--- much as on her own, since rule 613 gives the two no different state. She is
--- the only Mountain creature alice controls, so Synthetic Withering Comparison
--- writes -1/-1, bob's Piker is a 1/0, and CR 704.5f buries it. Reading her as
--- "no value" through layer 7c discards the anthem there and substitutes 0 only
--- on the way out, which writes -0/-0 and leaves the Piker standing at 2/1 --
--- the board difference this case exists to falsify.
+-- power 0, and the anthem adds 1, so Synthetic Withering Comparison writes
+-- -1/-1, bob's Piker is a 1/0, and CR 704.5f buries it. Reading her as "no
+-- value" through layer 7c discards the anthem there, writes -0/-0 and leaves
+-- the Piker standing at 2/1.
 --
--- CR 613.8a clause (b) is what orders the two: applying the anthem changes what
--- the comparison does to the Piker, so the anthem goes first and the comparison
--- reads her pumped power.
+-- CR 613.8a clause (b) orders the two: applying the anthem changes what the
+-- comparison does to the Piker, so the anthem goes first.
 witheringAnthemSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 witheringAnthemSpec s registry = Spec.describe s "CR 208.5 mid-fold under an anthem" $ do
   -- The fixture's live half. Alice's four lands (three Mountains and Ashaya
@@ -317,18 +290,10 @@ witheringAnthemBoard s registry = do
       (gs, bloodMoonId) = S.handOne bloodMoon g4
   pure (bloodMoonId, ashayaId, pikerId, gs)
 
--- Wood Elemental ({3}{G} Creature -- Elemental, printed */*), whole text: "As
--- this creature enters, sacrifice any number of untapped Forests." / "Wood
--- Elemental's power and toughness are each equal to the number of Forests
--- sacrificed as it entered." Oracle text verified against Scryfall.
---
--- Its CDA counts the Forests among the permanents the entry replacement
--- (EntryRewrite.ActOnPermanents) stamped on the permanent it made, so an
--- incarnation that never entered has nothing to count: CR 208.2a's 0, which the
--- scenario named below proves.
---
--- It is also the first card whose Filter reads CR 110.5's tap status
--- (Filter.IsTapped, spelled `Not IsTapped` for "untapped").
+-- Wood Elemental's CDA counts the Forests among the permanents the entry
+-- replacement (EntryRewrite.ActOnPermanents) stamped on the permanent it made,
+-- so an incarnation that never entered has nothing to count: CR 208.2a's 0,
+-- which the scenario named below proves.
 --
 -- The counter half of the same entry rewrite is Shimatsu the Bloodcloaked's, in
 -- data/scenarios/replacement/.
@@ -348,14 +313,10 @@ woodElementalSpec s registry = Spec.describe s "Wood Elemental" $ do
 sacrificedForests :: Quantity.Type.Quantity
 sacrificedForests = Quantity.Type.Count (Count.Type.MkCount (Scope.OverBound BoundReading.AsBound (SlotName.MkSlotName (Text.pack "thatSacrificedAsEntered"))) (Filter.Type.HasSubtype Subtype.Forest) Aggregation.Members)
 
--- Brightspear Zealot ({2}{W} Creature -- Human Soldier, printed 2/4): "Vigilance
--- / This creature gets +2/+0 as long as you've cast two or more spells this
--- turn." Oracle text checked 2026-09-11.
---
--- Kird Ape's clause over CR 601.2i's cast log rather than the battlefield: a
--- Count over Scope.InHistory SpellCast, read live by CR 604.2. bob's cast is on
--- the log beside alice's first, so an engine counting every caster's spells
--- reads 4/4 before alice's second.
+-- Brightspear Zealot's "+2/+0 as long as you've cast two or more spells this
+-- turn": a Count over Scope.InHistory SpellCast, read live by CR 604.2. bob's
+-- cast is on the log beside alice's first, so an engine counting every caster's
+-- spells reads 4/4 before alice's second.
 brightspearZealotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 brightspearZealotSpec s registry =
   Spec.describe s "Brightspear Zealot" . Spec.it s "CR 604.2 +2/+0 once YOU have cast two spells this turn, and an opponent's cast is not one" $ do
@@ -387,16 +348,8 @@ brightspearZealotSpec s registry =
     Spec.assertEqWith s "alice's one cast and bob's one: still 2/4" (S.powerToughnessOf zealotId oneEach) (Just (2, 4))
     Spec.assertEqWith s "alice's second cast: 4/4" (S.powerToughnessOf zealotId twoOfAlices) (Just (4, 4))
 
--- Serra Avatar ({4}{W}{W}{W} Creature -- Avatar, printed */*), first line: "Serra
--- Avatar's power and toughness are each equal to your life total." Oracle text
--- verified against Scryfall.
---
--- CR 604.3 layer 7a, like Tarmogoyf's and Nightmare's above and unlike Omnath's:
--- the printed box is a star, so the pair comes from a characteristic-defining
--- ability rather than from a CR 613.4c modification. What is new is WHAT it
--- reads -- Quantity.LifeTotal, CR 119.1's scalar attached to a PLAYER, which is
--- neither a population over a zone (Count) nor a mana pool (ManaCount).
---
+-- Serra Avatar's first line, a characteristic-defining ability (CR 604.3, layer
+-- 7a) that reads Quantity.LifeTotal, CR 119.1's scalar attached to a PLAYER.
 -- The card's second line, the CR 603.6 from-anywhere graveyard trigger, is
 -- Parun.TriggerSpec's half.
 serraAvatarSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -409,29 +362,16 @@ serraAvatarSpec s registry = Spec.describe s "Serra Avatar" $ do
         yourLife = Quantity.Type.LifeTotal (PlayerRef.Relative PlayerRelation.You)
     Spec.assertEqWith s "both boxes are the same quantity" (PC.characteristicPT (Projection.baseCharacteristics (Game.faceOf avatarId gs) avatarId gs)) (Just (CharacteristicPT.MkCharacteristicPT yourLife yourLife))
 
--- Malignus ({3}{R}{R} Creature -- Elemental Spirit, printed */*), first line:
--- "Malignus's power and toughness are each equal to half the highest life total
--- among your opponents, rounded up." Oracle text verified against
--- api.scryfall.com.
---
--- Its second line -- "Damage that would be dealt by this creature can't be
--- prevented" (CR 615.12) -- is on the card verbatim, written with the same
--- PlayerEffect.DamageCantBePrevented carrier Excruciator prints and covered by
--- that card's own group; nothing is omitted from the transcription.
---
--- Two capabilities in one CDA (CR 604.3, layer 7a): CR 107.1a's rounding, and an
--- Aggregation.Greatest folding a per-PLAYER quantity over Scope.OverPlayers --
--- the maximum reads each candidate's own life through
--- Parun.Types.PlayerRef.Candidate. That reference is written by several cards in
--- data/cards/ -- Arbiter of Knollridge folds the same Greatest over the whole
--- table, and Jungle Wayfinder writes it in a search's owner -- but no other one
--- puts it under a CDA.
+-- Malignus's first line: "power and toughness are each equal to half the
+-- highest life total among your opponents, rounded up." Two capabilities in one
+-- CDA (CR 604.3, layer 7a): CR 107.1a's rounding, and an Aggregation.Greatest
+-- folding a per-PLAYER quantity over Scope.OverPlayers, each candidate's own
+-- life read through Parun.Types.PlayerRef.Candidate.
 --
 -- Three seats with DISTINCT life totals, alice's highest of all: 39 for alice,
--- 13 for bob and 21 for carol. Every wrong reading lands on a different number
--- -- all players rather than the opponents gives 20, the least rather than the
--- greatest gives 7, a sum gives 17, and rounding down gives 10 where the card
--- gives 11.
+-- 13 for bob and 21 for carol. Every wrong reading lands on a different number:
+-- all players gives 20, the least 7, a sum 17, and rounding down 10 where the
+-- card gives 11.
 malignusSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 malignusSpec s registry = Spec.describe s "Malignus" $ do
   -- CR 707.2a, the Tarmogoyf and Serra Avatar seed tests' reason: what the seed
@@ -476,26 +416,17 @@ atLife pid n gs = gs {GameState.players = Map.adjust (\p -> p {Player.life = n})
 boxesOfNamed :: String -> GameState.GameState -> [Maybe (Integer, Integer)]
 boxesOfNamed name gs = fmap (\x -> S.powerToughnessOf x gs) (Scenario.namedObjects Existence.Live (CardName.MkCardName (Text.pack name)) gs)
 
--- Unleash Fury ({1}{R} Instant -- "Double the power of target creature until end
--- of turn", Oracle text verified against Scryfall 2026-09-10).
+-- Unleash Fury. CR 701.10b DEFINES doubling a power as "+X\/+0, where X is that
+-- creature's power as the spell or ability ... resolves", so it needs no
+-- opcode: it is Effect.ModifyTarget carrying a layer-7c
+-- Modification.ModifyPowerToughness (CR 613.4c), frozen at resolution by CR
+-- 611.2d. It MODIFIES and does not set (CR 701.10a), which keeps it out of
+-- layer 7b.
 --
--- CR 701.10b DEFINES the instruction rather than adding a game action to it:
--- "that creature gets +X\/+0, where X is that creature's power as the spell or
--- ability that doubles its power resolves". So doubling needs no opcode of its
--- own. It is Effect.ModifyTarget carrying CR 613.4c's layer-7c
--- Modification.ModifyPowerToughness, with the power leg Quantity.AgainstSlot of
--- Quantity.Measure Power and the toughness leg a literal 0 -- Rush of Blood's
--- pair without its CR 107.1b floor -- and CR 611.2d's freeze at resolution is
--- exactly what "as the spell resolves" means. CR 701.10a is the same sentence read as a
--- classification: the effect MODIFIES and does not set, which is what keeps it
--- out of layer 7b.
---
--- CR 701.10c needs no second shape either: X there is the difference between 0
--- and a negative power, which is that power, and Quantity's Integer already
--- carries the sign (CR 107.1b). The power-toughness scenario
+-- CR 701.10c needs no second shape, since Quantity's Integer carries the sign
+-- (CR 107.1b). The power-toughness scenario
 -- cr-701-10c-107-1b-doubling-a-power-below-zero-modifies-it-downwards is that
--- branch, and cr-107-1b-plus-x-where-x-is-a-power-below-zero-adds-zero the
--- floored X beside it.
+-- branch.
 unleashFurySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 unleashFurySpec s registry = Spec.describe s "Unleash Fury" $ do
   -- THE PROVING CASE, and the reason an anthem is on the board: the power

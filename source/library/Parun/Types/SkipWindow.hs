@@ -10,10 +10,8 @@ import qualified Parun.Types.TurnKind as TurnKind
 -- EQUALITY on this type, but that a skip of any turn takes an extra one too
 -- (Parun.Engine.Replacement's PhaseR arm).
 --
--- A type of its own rather than a fourth PhaseSelector arm: a PhaseSelector
--- also names an activation window and an expiry, where a whole turn is no
--- window, and an extra turn's own skips (Parun.Types.TakeExtraTurn) can't name
--- the turn itself.
+-- Not a fourth PhaseSelector arm: a PhaseSelector also names an activation
+-- window and an expiry, where a whole turn is no window.
 data SkipWindow
   = -- | A step or phase of the turn (CR 500.1).
     PartOfTurn PhaseSelector.PhaseSelector

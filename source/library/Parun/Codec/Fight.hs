@@ -24,14 +24,12 @@ codec =
       <*> Fields.defaulted "excessTally" Nothing (Common.maybe SlotName.codec) Fight.excessTally
       <*> Fields.defaulted "paired" False Common.boolean Fight.paired
 
--- Unprinted: a paired fight tallying excess damage, whose second creature is
--- several, and one slot named as both beside a hop, a pairing or a tally, none
--- of which says which of its two creatures it means. Refused, and
--- Parun.Codec.FightSpec's "rejects a paired tally" and "rejects one slot's
--- pair beside a hop" prove it. One slot as both on anything but a plural
--- target slot is unprinted too, which only the card around it shows:
--- Parun.EffectLintSpec's "no card fights one slot as both creatures but a
--- plural target slot" fences it.
+-- Unprinted: a paired fight tallying excess damage, and one slot named as both
+-- beside a hop, a pairing or a tally, none of which says which creature it
+-- means. Refused here (Parun.Codec.FightSpec's "rejects a paired tally" and
+-- "rejects one slot's pair beside a hop"). One slot as both on anything but a
+-- plural target slot is unprinted too, fenced by Parun.EffectLintSpec's "no
+-- card fights one slot as both creatures but a plural target slot".
 printedShape :: Fight.Fight -> Either Text.Text Fight.Fight
 printedShape fight
   | Fight.paired fight && Maybe.isJust (Fight.excessTally fight) = Left (Text.pack "Fight: paired beside excessTally is unprinted and not supported")

@@ -10,14 +10,9 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 
--- | An object with named keys, the shape Parun.Codec.AttackRequirement has and
--- for its reason: Parun.Types.ObjectRestriction is a record, so there is no sum
--- for a tag to discriminate. Parun.Codec.CombatRestriction is tagged because
--- that type has six arms.
---
--- The key is "affected" and not "subject": CR 101.2's prohibition names the
--- permanents it restricts, which is the word CombatRestriction's payload spells,
--- where a requirement's "subject" is opposed to an object it acts on.
+-- | An object with named keys, untagged, since Parun.Types.ObjectRestriction is
+-- a record. The key is "affected", CombatRestriction's word for the permanents
+-- a prohibition restricts (CR 101.2), and not a requirement's "subject".
 codec :: Codec.Codec ObjectRestriction.ObjectRestriction
 codec =
   Fields.object $

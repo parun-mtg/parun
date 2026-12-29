@@ -1,20 +1,10 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 701.70, recruit: "draw a card, then discard a card", plus the token the
--- rule prints, and the whole of the keyword action.
+-- rule prints, which live here because CR 701 is rulebook.
 --
--- Parun.Engine.Populate's sibling, and standing on the same ground: rule 701 is a
--- keyword-action rule exactly as rule 702 is a keyword rule, so both the
--- procedure and the token CR 701.70a prints live in the engine rather than in
--- card data. The closed\/open invariant forbids the rules core casing on an
--- EFFECT's identity, and nothing here does -- Parun.Engine.Resolve.Effect's
--- Effect.Recruit arm calls in without saying which effect it is.
---
--- Rule 701.70 has no second clause, so there is no "whenever a player recruits",
--- no GameEvent and no trigger condition to hang one on -- Parun.Engine.Forage
--- records its PlayerAction.Forage only because Corpseberry Cultivator watches it.
--- Scryfall @o:"recruits"@, 2026-09-18, returns no card; a printing worded that
--- way is what would need one.
+-- The rule has no second clause, so nothing is recorded for a trigger to hang
+-- on. A printing worded "whenever a player recruits" would need a GameEvent.
 module Parun.Engine.Recruit where
 
 import qualified Control.Monad as Monad
@@ -58,13 +48,9 @@ import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
--- | CR 701.70a's token: a 1\/1 white Human Soldier creature. Minted here rather
--- than carried in card data, Parun.Engine.Amass.armyToken's terms -- its
--- characteristics are printed in the comprehensive rules, not on Long Lake
--- Nuisance.
---
--- CR 111.4 supplies the name, rule 701.70a naming none: the subtypes plus the
--- word "Token", so the token is named "Human Soldier Token".
+-- | CR 701.70a's token: a 1\/1 white Human Soldier creature, printed in the
+-- comprehensive rules and not on a card. CR 111.4 names it "Human Soldier
+-- Token".
 --
 -- White is a colorIndicator (CR 202.2e), since CR 105.2 makes a token with no
 -- mana cost colorless without one.
@@ -148,30 +134,23 @@ soldierToken =
             }
     }
 
--- | CR 701.70a: this player recruits. The whole keyword action, in the order
--- rule 701.70a fixes -- the draw first, so the card just drawn is among the
--- cards the discard may choose.
+-- | CR 701.70a: this player recruits, the draw first, so the card just drawn is
+-- among the cards the discard may choose.
 --
--- Parun.Engine.Resolve.Common.conniveOne's body one clause at a time, CR 701.50d
--- being the same two sentences with N of one and a counter where this has a
--- token:
+-- 1. The draw goes through CR 121.2a's replacement funnel.
 --
--- 1. The draw goes through CR 121.2a's replacement funnel, so a replacement on
---    the draw gets its opportunity.
--- 2. CR 701.9b: the discarding player chooses which card, and only where they
---    hold more than one -- a one-card hand leaves nothing to ask, and CR 609.3
---    discards nothing out of an empty one.
--- 3. "Nonland" is asked of the card the discard funnel MINTED, through its CR 613
---    projection: the hand incarnation is gone by then, and a double-faced card in
---    a graveyard has only its front face's characteristics (CR 712.6a). One
---    discarded unrevealed into a hidden zone has no type to answer with (CR
---    701.9c; docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md).
+-- 2. CR 701.9b: the discarding player chooses which card, asked only where they
+-- hold more than one.
 --
--- CR 609.3 rather than CR 608.2d: an empty library or an empty hand makes a
--- step do as much as possible rather than stopping the action, so
--- Parun.Engine.Resolve.Common.effectIsImpossible never refuses this arm.
+-- 3. "Nonland" is asked of the card the discard funnel MINTED, through its CR
+-- 613 projection: a double-faced card in a graveyard has only its front face's
+-- characteristics (CR 712.6a). One discarded unrevealed into a hidden zone has
+-- no type to answer with (CR 701.9c;
+-- docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md).
 --
--- `settle` is Event.drawSeries' (CR 614.11a).
+-- CR 609.3 rather than CR 608.2d: an empty library or hand makes a step do as
+-- much as possible, so Parun.Engine.Resolve.Common.effectIsImpossible never
+-- refuses this arm. `settle` is Event.drawSeries' (CR 614.11a).
 recruit :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()
 recruit settle pid = do
   -- CR 121.2a: the one-card draw is one replaceable instruction.

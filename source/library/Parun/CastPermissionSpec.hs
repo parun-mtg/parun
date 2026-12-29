@@ -203,14 +203,12 @@ searchIsUntimedSpec s registry =
           gs <- board "Forest" "Protean Hydra" "Synthetic Untimely Aluren"
           Spec.assertEqWith s "the Hydra is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (castThere 2 gs)))) 1
 
--- ONE board for Yawgmoth's Will, built once and branched. alice has six untapped
--- Swamps -- three for the Will's {2}{B} and three left over, so no assertion
--- below can turn on mana -- the Will in hand, and a Sign in Blood ({B}{B}, no
--- flashback and no casting permission of its own) in her graveyard. bob holds
--- exactly the same six Swamps and the same card in HIS graveyard, which is what
--- makes the CR 109.5 scope observable: the two seats differ in the grant and in
--- nothing else. Both libraries are stocked, since Sign in Blood draws and CR
--- 104.3c would otherwise decide the game before an assertion ran.
+-- alice has six untapped Swamps -- three for the Will's {2}{B} and three left
+-- over, so no assertion below can turn on mana -- the Will in hand, and a Sign
+-- in Blood ({B}{B}, no casting permission of its own) in her graveyard. bob
+-- holds the same six Swamps and the same card in HIS graveyard, which makes
+-- the CR 109.5 scope observable. Both libraries are stocked, since Sign in
+-- Blood draws and CR 104.3c would otherwise decide the game.
 --
 -- Returns the Will, alice's graveyard card, bob's, and the board.
 willBoard :: Printing.Printing -> Printing.Printing -> Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -238,16 +236,10 @@ willBoard swamp will signInBlood =
 -- lands and cast spells from your graveyard. If a card would be put into your
 -- graveyard from anywhere this turn, exile that card instead."
 --
--- The PLAYER-scoped half of CR 601.3's allow clause, where flashback (CastSpec's
--- Firebolt group) is the object-scoped half: the card that becomes castable
--- carries no permission of its own and never learns one.
---
--- BOTH halves of the first sentence are declared, as two arms of one clause: a
--- land is played and never cast (CR 305.1), so the play half is
--- PlayerEffect.PlayLandsFrom and the cast half is PlayerEffect.CastFrom, each
--- naming the caster's own graveyard. The last case here is the play half; the
--- unrestricted producer of that arm is Crucible of Worlds, in its own group
--- below.
+-- The PLAYER-scoped half of CR 601.3's allow clause: the card that becomes
+-- castable carries no permission of its own. A land is played and never cast
+-- (CR 305.1), so the sentence is two arms, PlayerEffect.PlayLandsFrom and
+-- PlayerEffect.CastFrom.
 yawgmothsWillSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 yawgmothsWillSpec s registry =
   let board = do
@@ -264,19 +256,14 @@ yawgmothsWillSpec s registry =
           Spec.assertBool s (not (S.castable S.alice hers gs)) "but the card in the graveyard is not"
           Spec.assertBool s (not (Foldable.any (S.isCastOf hers) (Action.legalActions S.alice gs))) "and not offered"
 
--- THREE SEATS, each with a Mountain in hand and a Swamp in their own graveyard,
--- and `present` says whether alice also controls a Crucible of Worlds. It is
--- alice's precombat main phase and nobody has played a land yet.
+-- THREE SEATS, each with a Mountain in hand and a Swamp in their own
+-- graveyard, and `present` says whether alice also controls a Crucible of
+-- Worlds. It is alice's precombat main phase and nobody has played a land yet.
 --
--- The Mountain in hand is what keeps every negative below from passing
--- vacuously: on its own turn each seat is offered that Mountain whatever the
--- Crucible does, so an assertion that the graveyard Swamp is absent is read off
--- a list that is never empty for want of a window. Two different basic land
--- types, so the two offers can never be mistaken for each other.
+-- The Mountain in hand keeps every negative below from passing vacuously: on
+-- its own turn each seat is offered it whatever the Crucible does.
 --
--- Prodigal Sorcerer sits in alice's graveyard as the nonland control: the
--- Crucible's sentence is about lands, and a permission read as "play anything
--- from your graveyard" would offer it.
+-- Prodigal Sorcerer sits in alice's graveyard as the nonland control.
 --
 -- Returns alice's Swamp, bob's, carol's, alice's Mountain, bob's, the Sorcerer
 -- and the board.
@@ -419,15 +406,13 @@ hordeBoard forest horde elves rampant top present =
       )
 
 -- Garruk's Horde {5}{G}{G} Creature -- Beast 7/7: "Trample / Play with the top
--- card of your library revealed. / You may cast creature spells from the top of
--- your library."
+-- card of your library revealed. / You may cast creature spells from the top
+-- of your library."
 --
--- A producer of PlayerEffect.CastFrom naming a library, and the LIBRARY's entry in
--- Parun.Engine.Cast.castZones: a CR 601.3 permission naming a zone the rules give
--- nobody, where Yawgmoth's Will above names the graveyard. The narrowing to the
--- TOP card is Cast.pileCandidates' and not the Filter's, so these cases prove
--- the two halves separately -- the second creature one card down is the one that
--- can tell them apart.
+-- A producer of PlayerEffect.CastFrom naming a library, and the LIBRARY's
+-- entry in Parun.Engine.Cast.castZones. The narrowing to the TOP card is
+-- Cast.pileCandidates' and not the Filter's, so the second creature one card
+-- down tells the two halves apart.
 --
 -- "Play with the top card of your library revealed" is proven by
 -- data/scenarios/visibility/cr-401-5-standing-grant-garruk-s-horde-shows-its-controller-s-top-card-to-everyone.json.
@@ -600,12 +585,12 @@ castAnyOf wanted p = case p of
 -- alice, bob and carol each have three Forests; alice's library holds TWO Fogs
 -- on top of two Forests, so the second Fog is on top the moment the first is
 -- cast and CR 104.3c cannot deck her. `granting` is the permanent put onto her
--- battlefield -- Johann for the budgeted permission, Future Sight for the
--- unlimited one -- so a pair of boards differs in that and in nothing else.
+-- battlefield: Johann for the budgeted permission, Future Sight for the
+-- unlimited one.
 --
--- `TurnRegisters.remaining` is emptied so the priority loop stops at the end of this
--- main phase: the offers below are read DURING alice's turn, where a loop that
--- ran on into bob's would have reset the very budget under test.
+-- `TurnRegisters.remaining` is emptied so the priority loop stops at the end
+-- of this main phase: one that ran on into bob's turn would have reset the
+-- very budget under test.
 johannBoard :: Printing.Printing -> Printing.Printing -> Maybe Printing.Printing -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
 johannBoard forest fog granting =
   let lands = S.landsFor forest S.carol 3 (S.landsFor forest S.bob 3 (S.landsFor forest S.alice 3 S.threePlayerGame))
@@ -664,21 +649,17 @@ johannSpec s registry =
           Spec.assertBool s (not (Foldable.any (S.isCastOf top) (Action.legalActions S.alice bare))) "the top card is not offered"
           Spec.assertBool s (not (PlayerEffect.mayCastFrom VariableChoice.Announced S.alice Zone.Library top bare)) "and the typed question says no"
 
--- Jared Carthalion, True Heir {R}{G}{W} Legendary Creature -- Human Warrior 3/3
--- (Commander Legends, 281): "When Jared Carthalion enters, target opponent
--- becomes the monarch. You can't become the monarch this turn." One trigger
--- carrying both sentences, which is how the card prints them.
+-- Jared Carthalion, True Heir {R}{G}{W} Legendary Creature -- Human Warrior
+-- 3/3 (Commander Legends, 281): "When Jared Carthalion enters, target opponent
+-- becomes the monarch. You can't become the monarch this turn."
 --
--- The card is in the pool for the second sentence, and it is the ONLY printing
--- that restricts who may be crowned -- which makes it the sole producer of CR
--- 726.4's "the next player in turn order who can become the monarch". CR 726.1
--- and CR 726.3 gate nobody, so on the ordinary route it is CR 101.2 that makes
--- the "can't" win.
+-- The ONLY printing that restricts who may be crowned, which makes it the sole
+-- producer of CR 726.4's "the next player in turn order who can become the
+-- monarch". On the ordinary route CR 101.2 makes the "can't" win.
 --
--- Every case runs on one board (alice's Jared, her Palace Jailer and her Goblin
--- Piker, nobody crowned) and differs only in which enters event is fed to the
--- trigger gatherer. The Jailer is MonarchTarget.TheController, Jared's own clause
--- InSlot and CR 726.2's steal ControllerOfSource: three routes, one gate.
+-- Every case runs on one board (alice's Jared, her Palace Jailer and her
+-- Goblin Piker, nobody crowned) and differs only in which enters event is fed
+-- to the trigger gatherer: three routes to the crown, one gate.
 jaredBoard ::
   Printing.Printing ->
   Printing.Printing ->
@@ -769,21 +750,15 @@ jaredSpec s registry =
           Spec.assertEqWith s "bob was crowned by Jared's own trigger" (S.monarchOf restricted) (Just S.bob)
           Spec.assertEqWith s "and keeps the crown through alice's combat damage" (S.monarchOf (damageToTheMonarch pikerId restricted)) (Just S.bob)
 
--- CR 601.3a / Void Winnower {9} Creature -- Eldrazi: "Your opponents can't cast
--- spells with even mana values. (Zero is even.)"
+-- CR 601.3a / Void Winnower {9} Creature -- Eldrazi: "Your opponents can't
+-- cast spells with even mana values. (Zero is even.)"
 --
--- ONE board, built twice, and `extra` is the only thing the two ever differ by.
--- alice and bob each have nine untapped Mountains, so mana is never why a cast is
--- missing, and each holds a Goblin Piker ({1}{R}, mana value 2 -- EVEN). bob also
--- holds a Lightning Bolt ({R}, mana value 1 -- ODD) and a Molten Disaster
--- ({X}{R}{R}), whose mana value is 2 in his hand by CR 202.3e and either parity
--- once X is chosen.
---
--- The three cards bob holds are the discriminating set: the Bolt differs from the
--- Piker in PARITY alone, and the Disaster differs from the Piker in the VARIABLE
--- alone -- same seat, same mana, same moment, same even mana value. alice's own
--- Piker is the SCOPE control, since no AnyPlayer reading of the ability could
--- leave it castable.
+-- ONE board, built twice, differing only by `extra`. alice and bob each have
+-- nine untapped Mountains, so mana is never why a cast is missing, and each
+-- holds a Goblin Piker (mana value 2). bob also holds a Lightning Bolt (mana
+-- value 1), differing from the Piker in PARITY alone, and a Molten Disaster
+-- ({X}{R}{R}), whose mana value is 2 in his hand by CR 202.3e and either
+-- parity once X is chosen. alice's own Piker is the SCOPE control.
 --
 -- Returns (alice's Piker, bob's Piker, bob's Bolt, bob's Disaster, board).
 voidWinnowerBoard ::
@@ -922,14 +897,13 @@ paragonBoard forest buried held paragon =
         }
 
 -- Serra Paragon {2}{W}{W} Creature -- Angel 3/4: "Flying / Once during each of
--- your turns, you may play a land from your graveyard or cast a permanent spell
--- with mana value 3 or less from your graveyard. If you do, it gains 'When this
--- permanent is put into a graveyard from the battlefield, exile it and you gain
--- 2 life.'"
+-- your turns, you may play a land from your graveyard or cast a permanent
+-- spell with mana value 3 or less from your graveyard. If you do, it gains
+-- 'When this permanent is put into a graveyard from the battlefield, exile it
+-- and you gain 2 life.'"
 --
 -- The producer of PermissionVerb.Play and PermissionLimit.OnceEachOfYourTurns,
--- and of CR 611.3d's rider through Affected.PlayedThisWay. Llanowar Elves is the
--- permanent spell and a Forest the land, both under the mana value.
+-- and of CR 611.3d's rider through Affected.PlayedThisWay.
 serraParagonSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 serraParagonSpec s registry =
   let board buried held withParagon = do
@@ -1019,20 +993,20 @@ spec s registry = Spec.describe s "Parun.Engine.PlayerEffect" $ do
   dawnhandSpec s registry
   uriangerSpec s registry
 
--- Dawnhand Dissident {B} Creature -- Elf Warlock 1/2 (Oracle text checked against
--- Scryfall 2026-09-29): "During your turn, you may cast creature spells from among
--- cards you own exiled with this creature by removing three counters from among
--- creatures you control in addition to paying their other costs."
+-- Dawnhand Dissident {B} Creature -- Elf Warlock 1/2 (Oracle text checked
+-- against Scryfall 2026-09-29): "During your turn, you may cast creature
+-- spells from among cards you own exiled with this creature by removing three
+-- counters from among creatures you control in addition to paying their other
+-- costs."
 --
 -- The producer for PermissionPool.InExiledPile (CR 607.2a) and for a
--- CastFromZone's additionalCosts (CR 118.8 / 601.2f); "during your turn" is the
--- PlayerStaticAbility condition Paladin Class writes.
+-- CastFromZone's additionalCosts (CR 118.8 / 601.2f).
 --
--- THE BOARD: alice controls the Dissident, three Forests, a Goblin Piker carrying
--- a vigilance and a +1/+1 counter and a Hill Giant carrying the given count of
--- +1/+1 counters. Exiled: her Pouncing Cheetah (flash) linked to the Dissident,
--- her second Cheetah linked to nothing, and bob's Cheetah linked to the
--- Dissident. Her hand holds a third Cheetah.
+-- THE BOARD: alice controls the Dissident, three Forests, a Goblin Piker
+-- carrying a vigilance and a +1/+1 counter and a Hill Giant carrying the given
+-- count of +1/+1 counters. Exiled: her Pouncing Cheetah (flash) linked to the
+-- Dissident, her second Cheetah linked to nothing, and bob's Cheetah linked to
+-- the Dissident. Her hand holds a third Cheetah.
 dawnhandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 dawnhandSpec s registry =
   Spec.describe s "DawnhandDissident" $ do
@@ -1097,20 +1071,18 @@ dawnhandBoard s registry giantPlusOne active = do
     )
 
 -- Urianger Augurelt {W}{U} Legendary Creature -- Elf Advisor 1/3 (Oracle text
--- checked against Scryfall 2026-10-07): "Draw Arcanum -- {T}: Look at the top card
--- of your library. You may exile it face down. / Play Arcanum -- {T}: Until end of
--- turn, you may play cards exiled with Urianger Augurelt."
+-- checked against Scryfall 2026-10-07): "Draw Arcanum -- {T}: Look at the top
+-- card of your library. You may exile it face down. / Play Arcanum -- {T}:
+-- Until end of turn, you may play cards exiled with Urianger Augurelt."
 --
--- The producer for CR 601.3f: the look Draw Arcanum gives stays with the player
--- who looked (CR 406.3), while Play Arcanum's permission goes to whoever controls
--- Urianger when it is activated. Act of Treason {2}{R} -- "Gain control of target
--- creature until end of turn. Untap that creature. It gains haste until end of
--- turn." -- is both the steal and the untap, so the PAIR differs only in who
--- casts it.
+-- The producer for CR 601.3f: the look Draw Arcanum gives stays with the
+-- player who looked (CR 406.3), while Play Arcanum's permission goes to
+-- whoever controls Urianger when it is activated. Act of Treason is both the
+-- steal and the untap.
 --
 -- THE BOARD: alice's Urianger, an Ornithopter on top of her library, and her
--- Memnite exiled FACE UP and linked to Urianger, which is the control: it shows
--- the permission reached the caster, so a refusal of the hidden card is the look.
+-- Memnite exiled FACE UP and linked to Urianger, the control: it shows the
+-- permission reached the caster, so a refusal of the hidden card is the look.
 uriangerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 uriangerSpec s registry =
   Spec.describe s "UriangerAugurelt" $ do

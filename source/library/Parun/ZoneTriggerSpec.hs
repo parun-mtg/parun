@@ -294,18 +294,9 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 gathered :: GameState.GameState -> [PendingTrigger.PendingTrigger]
 gathered gs = fst (fst (S.runPureWith S.identityAnswer gs (Event.gatherTriggers Nothing (Event.unscannedGrouped gs) gs)))
 
--- CR 113.6k: "A trigger condition that can't trigger from the battlefield
--- functions in all zones it can trigger from." Narcomoeba's "When this card is
--- put into your graveyard from your library" is such a condition -- the bearer
--- is in a graveyard when it fires, never on the battlefield -- so the scan has
--- to look somewhere other than the battlefield to find it.
---
--- The two Narcomoeba proving pairs, Tome Scour's live boundary scan and Corpse
--- Churn's CR 608.2h last known information (Event.eventTriggers'
--- `leftZone`), are the scenarios under data/scenarios/zone-trigger/.
---
--- The Narcomoeba negatives (from a hand, from the battlefield, another card
--- milled beside it) and Bloodghast's haste are scenarios there too.
+-- CR 113.6k: a trigger condition that can't trigger from the battlefield
+-- functions in all zones it can trigger from. Narcomoeba's cases, and
+-- Bloodghast's haste, are scenarios under data/scenarios/zone-trigger/.
 graveyardTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardTriggerSpec s registry =
   let namesIn zone pid gs =
@@ -331,15 +322,9 @@ graveyardTriggerSpec s registry =
           Spec.assertEqWith s "and a creature entering fires nothing" (fmap PendingTrigger.source (gathered entered)) []
 
 -- Drought's FIRST sentence, "At the beginning of your upkeep, sacrifice this
--- enchantment unless you pay {W}{W}" (Oracle text checked against Scryfall) --
--- CR 118.12a's gate over a MANA cost, where Circling Vultures' is over a
--- component. The other two sentences are data/scenarios/cast-restriction's and
+-- enchantment unless you pay {W}{W}": CR 118.12a's gate over a MANA cost. The
+-- other two sentences are data/scenarios/cast-restriction's and
 -- data/scenarios/activate's.
---
--- THREE boards, and the third is what makes the gate a real choice: an
--- implementation that sacrificed unconditionally passes the first, one that
--- never sacrificed passes the second, and only declining a payment alice could
--- have made tells "she was asked" from "she was charged".
 droughtUpkeepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 droughtUpkeepSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
@@ -442,18 +427,15 @@ graveyardEffectZoneTriggerSpec s registry =
           Spec.assertBool s (not (Set.member squeeName (namesIn Zone.Hand S.alice after))) "and not in hand"
 
 -- CR 113.6m's exemption and CR 113.6k's second sentence, per trigger condition:
--- data/cards/synthetic-homing-nabob.json, "When this creature dies or at the
--- beginning of your upkeep, return this card from your graveyard to your hand."
--- Synthetic: Scryfall `o:"dies or" o:"from your graveyard"`, 2026-09-23, finds
--- only Kaya the Inexorable, whose "return it" names no origin; a printing of
--- that shape with an origin would replace this card.
+-- Synthetic Homing Nabob, "When this creature dies or at the beginning of your
+-- upkeep, return this card from your graveyard to your hand." Synthetic:
+-- Scryfall `o:"dies or" o:"from your graveyard"`, 2026-09-23, finds no such
+-- trigger naming an origin.
 --
 -- The dies half names the graveyard card through `became` and the upkeep half
--- through the source slot, so the payload moves it under either.
---
--- The dies half is exempted to the battlefield; the upkeep half is not, and
--- functions only in the graveyard. The graveyard leg is the one an
--- ability-wide exemption loses.
+-- through the source slot, so the payload moves it under either. The dies half
+-- is exempted to the battlefield; the upkeep half functions only in the
+-- graveyard, the leg an ability-wide exemption loses.
 anyOfEffectZoneTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 anyOfEffectZoneTriggerSpec s registry =
   let nabobName = CardName.MkCardName (Text.pack "Synthetic Homing Nabob")
@@ -502,24 +484,13 @@ anyOfEffectZoneTriggerSpec s registry =
           Spec.assertBool s (Set.member nabobName (namesIn Zone.Hand S.alice after)) "the Nabob is in alice's hand"
           Spec.assertEqWith s "the creature really died first" (Game.lookupObject victim placed) Nothing
 
--- CR 114.4: "abilities of emblems function in the command zone" -- the third zone
--- Parun.Engine.Event.Trigger.eventTriggers scans, and the only one whose membership is
--- decided by the OBJECT rather than by the trigger condition (CR 113.6p).
+-- CR 114.4: emblems' abilities function in the command zone, the one zone whose
+-- membership Parun.Engine.Event.Trigger.eventTriggers decides by the OBJECT
+-- rather than by the trigger condition (CR 113.6p).
 --
--- Ajani, Adversary of Tyrants {2}{W}{W} Legendary Planeswalker -- Ajani, loyalty
--- 4. "-7: You get an emblem with \"At the beginning of your end step, create three
--- 1/1 white Cat creature tokens with lifelink.\"" (Name, cost, type line, loyalty
--- and oracle text checked against Scryfall.) The pool's first emblem with a
--- triggered ability, so before this the ability was authorable and inert.
---
--- The board holds the vacuity traps down:
---
---   * The emblem is the ONLY bearer, and CR 114.1 keeps it in the command zone
---     for its whole existence -- there is no battlefield reading of this ability
---     for the assertion to be passing on instead.
---
--- The trigger's gathering and resolution, and the other seat's end step, are
--- scenarios under data/scenarios/zone-trigger.
+-- Ajani, Adversary of Tyrants' emblem is the only bearer. The trigger's
+-- gathering and resolution, and the other seat's end step, are scenarios under
+-- data/scenarios/zone-trigger.
 commandZoneTriggerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 commandZoneTriggerSpec s registry =
   let catName = CardName.MkCardName (Text.pack "Cat Token")
@@ -545,19 +516,18 @@ commandZoneTriggerSpec s registry =
           Spec.assertEqWith s "one emblem" (Foldable.length emblems) 1
           Spec.assertEqWith s "no Cats yet" (cats gs) 0
 
--- CR 603.8 on an emblem: a STATE trigger, which Parun.Engine.Event.Trigger.stateTriggers
--- gathers rather than eventTriggers, from the command zone CR 114.4 names.
+-- CR 603.8 on an emblem: a STATE trigger, which
+-- Parun.Engine.Event.Trigger.stateTriggers gathers rather than eventTriggers,
+-- from the command zone CR 114.4 names.
 --
--- Synthetic Empty Hand Idol {2} Artifact. "{T}: You get an emblem with \"When you
--- have no cards in hand, each opponent loses 3 life.\"" Synthetic because no
--- printing reaches it: MTGJSON's 2026-08-23 dump, every emblem text and every
--- Emblem, Vanguard, Conspiracy, Dungeon, Plane and Scheme card scanned for a line
--- opening "When " that is not an event, finds only the plane Aretopolis ("When
--- Aretopolis has ten or more scroll counters on it, planeswalk."), which needs
--- counters on a plane (#5203).
+-- Synthetic Empty Hand Idol {2} Artifact. "{T}: You get an emblem with \"When
+-- you have no cards in hand, each opponent loses 3 life.\"" Synthetic because
+-- MTGJSON's 2026-08-23 dump holds no emblem state trigger, and only the plane
+-- Aretopolis in the command zone, which needs counters on a plane (#5203).
 --
 -- Three seats, and only alice's hand decides: bob's and carol's are empty on
--- both boards, so a scan reading "you" as any player would fire on the negative.
+-- both boards, so a scan reading "you" as any player would fire on the
+-- negative.
 emblemStateTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 emblemStateTriggerSpec s registry =
   let settle gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
@@ -583,30 +553,14 @@ emblemStateTriggerSpec s registry =
           (_, gs) <- emblemBoard False
           Spec.assertEqWith s "one instance" (Foldable.length (TurnRegisters.stack (GameState.turn (settle (settle gs))))) 1
 
--- Serra Avatar ({4}{W}{W}{W} Creature -- Avatar, printed */*), second line: "When
--- Serra Avatar is put into a graveyard from anywhere, shuffle it into its
--- owner's library." Oracle text verified against Scryfall. Its first line, the
--- CR 604.3 life-total P/T, is Parun.PowerToughnessSpec's half.
+-- Serra Avatar's second line: "When Serra Avatar is put into a graveyard from
+-- anywhere, shuffle it into its owner's library." Its first line, the CR 604.3
+-- life-total P/T, is Parun.PowerToughnessSpec's half.
 --
--- CR 603.6c's LAST sentence is the whole reason this is a condition of its own:
--- "An ability that triggers when a card is put into a certain zone 'from
--- anywhere' is never treated as a leaves-the-battlefield ability, even if an
--- object is put into that zone from the battlefield." Two things follow that
--- a self death gets the other way round, and the tests below are built to tell them
--- apart:
---
---   * a NON-battlefield origin fires it. A discarded or milled Serra Avatar
---     never left the battlefield, and encoding this trigger as a death would
---     leave it in the graveyard.
---   * no CR 603.10a look-back. Not being a leaves-the-battlefield ability, this
---     condition is absent from that rule's list of exceptions, so CR 603.10's
---     normal reading applies and the bearer is the CR 400.7 incarnation that
---     ARRIVED in the graveyard -- which is also the card the shuffle has to move,
---     so "self" names it directly and no `became` slot is needed.
---
--- CR 113.6k puts the ability in the graveyard, exactly as it does Narcomoeba's
--- above, and for a nearer reason: this condition can never trigger with its
--- bearer on the battlefield, however the card got to the graveyard.
+-- Never a leaves-the-battlefield ability (CR 603.6c's last sentence), so a
+-- non-battlefield origin fires it, and there is no CR 603.10a look-back: the
+-- bearer is the CR 400.7 incarnation that ARRIVED in the graveyard, and no
+-- `became` slot is needed. CR 113.6k puts the ability in the graveyard.
 serraAvatarSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 serraAvatarSpec s registry =
   let avatarName = CardName.MkCardName (Text.pack "Serra Avatar")
@@ -651,17 +605,13 @@ serraAvatarSpec s registry =
               (placed, after) = fireTrigger milled
           Spec.assertEqWith s "the trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
           Spec.assertBool s (Set.member avatarName (namesIn Zone.Library S.alice after)) "it is back in its owner's library"
-        -- The DESTINATION is the whole condition, so it has to be load-bearing:
-        -- an Avatar exiled off the battlefield left the battlefield just as
-        -- surely and reached no graveyard, so this must stay silent where
+        -- The DESTINATION is the whole condition: an exiled Avatar left the
+        -- battlefield and reached no graveyard, so this must stay silent where
         -- a self Leaves would fire.
         --
-        -- Asserted against Event.matchesTrigger DIRECTLY, and deliberately not
-        -- through a gathered scan: an exiled card is not among the graveyard
-        -- candidates eventTriggers offers, so a scan-level assertion would pass
-        -- whether or not this condition reads the destination at all. Both
-        -- destinations are asserted from the one event shape, so the True side is
-        -- what makes the False side mean something.
+        -- Asserted against Event.matchesTrigger DIRECTLY: an exiled card is not
+        -- among the graveyard candidates eventTriggers offers, so a scan-level
+        -- assertion would pass whether or not the destination is read.
         Spec.it s "CR 603.6 only a GRAVEYARD destination matches: exile does not" $ do
           (creature, gs) <- cardIn S.addPermanent
           let moveTo to = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange creature creature Zone.Battlefield to) S.emptyCharacteristics)
@@ -670,23 +620,13 @@ serraAvatarSpec s registry =
           Spec.assertBool s (not (matches (moveTo Zone.Exile))) "an exile-bound move does not"
 
 -- Planar Void ({B} Enchantment): "Whenever another card is put into a graveyard
--- from anywhere, exile that card." Oracle text verified against Scryfall
--- 2026-09-02. The bystander reading of the condition Serra Avatar prints
--- self-scoped above, and the pool's producer for CR 713.8's Example, whose meld
--- board is Parun.MeldSpec's.
+-- from anywhere, exile that card." The bystander reading of the condition Serra
+-- Avatar prints self-scoped above.
 --
--- Three things separate it from the conditions on either side of it, one test
--- each below:
---
---   * the ARRIVING card is what the payload acts on -- "exile that card" reads
---     CR 400.7e's `became` slot, and the departed id CR 400.7 deleted would move
---     nothing.
---   * a NON-battlefield origin fires it, CR 603.6c's last sentence again, so
---     a bystander's death would leave the discarded card in the graveyard.
---   * "another" excludes the Void's own arrival, and by CR 603.10's first
---     sentence rather than by the Filter: a permanent put into a graveyard is
---     not among the objects that exist immediately after the event that put it
---     there.
+-- - the ARRIVING card is what the payload acts on, CR 400.7e's `became` slot;
+-- - a NON-battlefield origin fires it (CR 603.6c's last sentence);
+-- - "another" excludes the Void's own arrival, by CR 603.10's first sentence
+--   rather than by the Filter.
 planarVoidSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 planarVoidSpec s registry =
   let namesIn zone pid gs =
@@ -757,19 +697,11 @@ planarVoidSpec s registry =
           Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered died)) []
           Spec.assertEqWith s "and nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 0
 
--- CR 603.6c: leaves-the-battlefield abilities "trigger when a permanent moves
--- from the battlefield to another zone ... written as, but aren't limited to,
--- 'When [this object] leaves the battlefield, . . .' or 'Whenever [something]
--- is put into a graveyard from the battlefield, . . . .'" Doomed Traveler
--- prints the second of those in its abbreviated form: CR 700.4 says "the term
--- dies means 'is put into a graveyard from the battlefield.'"
---
--- CR 603.10a is what makes it more than a tenth condition: "Some zone-change
--- triggers look back in time. These are leaves-the-battlefield abilities ...",
--- so the match is against the game as it was IMMEDIATELY BEFORE the event. By
--- the time the scan runs, the Traveler is a card in a graveyard with a fresh id
--- (CR 400.7) and nothing is on the battlefield to find -- which is what makes
--- the token appearing at all the discriminating assertion here.
+-- CR 603.6c's second written form, "is put into a graveyard from the
+-- battlefield", as CR 700.4's "dies": Doomed Traveler. CR 603.10a looks back,
+-- since by the time the scan runs the Traveler is a card in a graveyard with a
+-- fresh id (CR 400.7), so the token appearing at all is the discriminating
+-- assertion.
 diesTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 diesTriggerSpec s registry =
   let -- alice: one Mountain (Lightning Bolt's {R}), a Doomed Traveler in play,
@@ -803,33 +735,18 @@ diesTriggerSpec s registry =
               died = S.runPure S.identityAnswer gs (Event.changeZone Settle.none pikerId Zone.Graveyard)
           Spec.assertEqWith s "nothing triggered" (fmap PendingTrigger.source (gathered died)) []
 
--- CR 603.6c's SECOND written form with a BYSTANDER bearer -- "Whenever
--- [something] is put into a graveyard from the battlefield", narrowed by CR
--- 700.4's "dies" -- and Meren of Clan Nel Toth {2}{B}{G} Legendary Creature --
--- Human Shaman 3/4, "Whenever another creature you control dies, you get an
--- experience counter", the card that proves it.
+-- The same form with a BYSTANDER bearer: Meren of Clan Nel Toth, "Whenever
+-- another creature you control dies, you get an experience counter".
 --
--- diesTriggerSpec above is the SELF-scoped half of the same rule: there the
--- bearer IS the permanent that died. Here the bearer watches, so the three
--- printed words that narrow the watching are three arms of the condition's own
--- Filter, exactly as Soul Warden's "another" is (#163) -- "creature" is
--- HasCardType, "you control" is HeldBy Controller You read against CR 109.5's you
--- (the ability's controller, CR 603.3a), and "another" is Not IsSource. Each
--- gets a falsifier below, because a condition that ignored any one of them
--- would still pass the whole-card case.
+-- The three printed words that narrow the watching are arms of the condition's
+-- own Filter: "creature" is HasCardType, "you control" is HeldBy Controller You
+-- (CR 109.5, CR 603.3a), and "another" is Not IsSource (#163). A condition that
+-- ignored any one of them would still pass the whole-card case, so each gets a
+-- falsifier.
 --
--- The dying permanent is read from CR 608.2h last known information, as CR
--- 603.10a has it. A matcher reading the graveyard card instead would get its
--- OWNER (CR 108.4a), crediting a stolen creature back to the player who no
--- longer had it: the Control Magic case at the end.
---
--- Two cases here kill the bearer and another creature in one batch, and they are
--- a PAIR: CR 704.3 makes Day of Judgment's deaths one event, so Meren sees the
--- Piker that died alongside her, while a Salt Road Skirmish that destroys her and
--- then buries two tokens later in the same batch is a sequence, and she sees
--- neither. Both are needed -- admitting the whole batch passes the first and
--- answers the second 2 -- and the first is asserted for BOTH object-id orders,
--- since that is what makes it a test of the rule rather than of the id minting.
+-- The dying permanent is read from CR 608.2h last known information (CR
+-- 603.10a): a matcher reading the graveyard card would get its OWNER (CR
+-- 108.4a), crediting a stolen creature back to the player who no longer had it.
 permanentDiesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 permanentDiesSpec s registry =
   let anotherCreatureYouControl =
@@ -1132,31 +1049,16 @@ merenEndStepSpec s registry =
             [[Set.fromList [Recipient.ToObject pikerId, Recipient.ToObject thragtuskId]]]
           Spec.assertBool s (Foldable.elem theirs (Game.zoneMembers Zone.Graveyard S.bob gs)) "bob's identical Piker was in his graveyard to be excluded (CR 400.1)"
 
--- CR 603.6c's FIRST written form, and the whole of its first clause:
--- "Leaves-the-battlefield abilities trigger when a permanent moves from the
--- battlefield to another zone ... written as, but aren't limited to, 'When
--- [this object] leaves the battlefield, . . . .'" ANY other zone -- which is the
--- whole of what separates it from the SECOND written form, the one CR 700.4
--- abbreviates as "dies" and diesTriggerSpec above covers.
+-- CR 603.6c's FIRST written form: "leaves the battlefield", to ANY other zone.
+-- Thragtusk's own cases are scenarios under data/scenarios/zone-trigger.
 --
--- Thragtusk, {4}{G} Creature -- Beast 5/3: "When this creature enters, you gain
--- 5 life. When this creature leaves the battlefield, create a 3/3 green Beast
--- creature token." That the enters trigger alone sees its arrival is
--- data/scenarios/zone-trigger/cr-603-6a-whole-card-casting-thragtusk-gains-5-life-and-its-leaves-trigger-stays-silent-on-the.json.
+-- Unsummon tests CR 400.7e's public-zone proviso: a bounced Synthetic
+-- Persistent Roaches, whose "return it" reads that slot, HAS left the
+-- battlefield, so the ability triggers, but a hand is a hidden zone (CR 400.2),
+-- so Parun.Engine.Binding.became is withheld.
 --
--- Unsummon is what makes CR 400.7e's public-zone proviso a real test rather
--- than one satisfied by construction, which is all it could be while a death
--- was the only look-back condition: a bounced Synthetic Persistent Roaches, whose
--- "return it" reads that slot (CR 609.7a), HAS left the
--- battlefield, so the ability triggers, but it went to a hand, which CR 400.2
--- makes a hidden zone -- so "can find the new object that it became in the zone
--- it moved to when the ability triggered, IF THAT ZONE IS A PUBLIC ZONE"
--- withholds Parun.Engine.Binding.became.
---
--- Doomed Traveler bounced is the regression guard on the other side: the two
--- conditions must not be conflated, so the card that prints "dies" must stay
--- silent for exactly the event that fires the card that prints "leaves the
--- battlefield".
+-- Doomed Traveler bounced is the guard on the other side: the card that prints
+-- "dies" must stay silent for that same event.
 leavesBattlefieldSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 leavesBattlefieldSpec s registry =
   let -- alice: one Mountain (Lightning Bolt's {R}), the creature the caller
@@ -1195,15 +1097,10 @@ leavesBattlefieldSpec s registry =
       stackSlots gs =
         Foldable.concatMap (Map.toList . Binding.oneBySlot . Binding.targetsOf . maybe Map.empty Object.bindings . flip Game.lookupObject gs) (TurnRegisters.stack (GameState.turn gs))
    in Spec.describe s "LeavesTheBattlefield" $ do
-        -- CR 400.7e's proviso, which is the new plumbing this condition needed:
-        -- "can find the new object that it became in the zone it moved to when
-        -- the ability triggered, IF THAT ZONE IS A PUBLIC ZONE." A hand is not
-        -- one (CR 400.2), so the slot must be ABSENT -- naming the card in hand
-        -- would hand the ability an object the rule does not let it find.
-        --
-        -- CR 113.7a's source slot is still stamped, and is asserted here so
-        -- that the absence above is read as a decision about `became` rather
-        -- than as a trigger that was placed with no bindings at all.
+        -- CR 400.7e's proviso: a hand is not a public zone (CR 400.2), so the
+        -- slot must be ABSENT. CR 113.7a's source slot is still stamped,
+        -- asserted here so that the absence is not a trigger placed with no
+        -- bindings at all.
         Spec.it s "CR 400.7e a bounce to a HIDDEN zone binds no became slot, though the source slot is still stamped" $ do
           (victim, board) <- bounceBoard roaches
           let (settled, _) = castIt board
@@ -1264,41 +1161,6 @@ leavesBattlefieldSpec s registry =
           Spec.assertBool s (not (matches entry)) "a token's own entry is not a departure"
           Spec.assertBool s (matches gone) "but the same token being exiled is"
 
--- The events a trigger condition GENUINELY fires on (Event.matchesTrigger's own
--- arms are the spec), so eventBindings is exercised through its matching arm
--- rather than through its `_ -> Map.empty` fallthrough. A pair that did not
--- match would pin nothing: both sides would read empty for every condition.
---
--- The INHERENT conditions are the exception: CR 726.2's and CR 702.179d's
--- abilities hang on no card, so Event.matchesTrigger answers False for them
--- whatever the event, and their matchers are in Parun.Engine.Monarch and
--- Parun.Engine.Speed. Their arms below name the event the RULE names, so the
--- pin still fails if either grows a binding arm without eventBindingSlots being
--- told.
---
--- A NON-EMPTY LIST rather than one event, because Event.eventBindingSlots
--- answers the guaranteed FLOOR -- the slots bound for every event a condition
--- admits -- and a condition that binds a slot for some of its events and not
--- others cannot be pinned by any single one of them. Most conditions are
--- represented by a one-element list, for which the floor is that event's exact
--- keyset. The exceptions are a Leaves naming no destination, whose destinations
--- differ because CR 400.7e binds `became` for the public one and withholds it
--- for the hidden one (CR 400.2); PermanentSacrificed, whose two rows differ over
--- the ARRIVAL TABLE rather than over the event (see below); IsDealtDamage,
--- which admits both of CR 120.3's damage kinds; and SelfBecomesBlockedByOneOrMore
--- and CreatureBecomesBlockedByAtLeast, which each admit rule 509.3e's two
--- producers under two different event constructors.
---
--- EACH ROW CARRIES ITS OWN ARRIVAL TABLE, Event.eventBindings' CR 400.7e
--- argument, because one condition's floor turns on that rather than on the event:
--- CR 603.10a records a sacrifice BEFORE the move, so the arrival is nowhere on
--- GameEvent.PermanentSacrificed and a CR 614.1 replacement can leave the table
--- without the row. Empty for every other row, none of whose arms reads it.
---
--- Exhaustive with no wildcard, which is half of what keeps the pin honest -- a
--- new TriggerCondition fails to compile here. The other half, the list below, is
--- hand-kept and cannot be forced; add the new constructor there too.
---
 -- The departing id every Moved event here carries, shared with the pin so that
 -- the state it hands Event.eventBindings can file CR 608.2h's record under it.
 -- Nothing is ever stocked under the ARRIVING id, deliberately: see the pin.
@@ -1339,6 +1201,28 @@ causedByBob event =
         GameEvent.PlayerActed a -> GameEvent.PlayerActed a {PlayerActed.causedBy = cause}
         _ -> event
 
+-- The events a trigger condition GENUINELY fires on, so eventBindings is
+-- exercised through its matching arm rather than its `_ -> Map.empty`
+-- fallthrough. A pair that did not match would pin nothing.
+--
+-- The INHERENT conditions are the exception: CR 726.2's and CR 702.179d's
+-- abilities hang on no card, so Event.matchesTrigger answers False for them
+-- (their matchers are in Parun.Engine.Monarch and Parun.Engine.Speed). Their
+-- arms below name the event the RULE names, so the pin still fails if either
+-- grows a binding arm without eventBindingSlots being told.
+--
+-- A NON-EMPTY LIST rather than one event, because Event.eventBindingSlots
+-- answers the guaranteed FLOOR, the slots bound for every event a condition
+-- admits, and a condition that binds a slot for only some of its events cannot
+-- be pinned by any single one of them.
+--
+-- Each row carries its own ARRIVAL TABLE, Event.eventBindings' CR 400.7e
+-- argument: CR 603.10a records a sacrifice BEFORE the move, so a CR 614.1
+-- replacement can leave the table without the row. Empty for every other row.
+--
+-- Exhaustive with no wildcard, so a new TriggerCondition fails to compile here.
+-- The list of conditions the pin walks is hand-kept and cannot be forced; add
+-- the new constructor there too.
 representativeEvents :: TriggerCondition.TriggerCondition -> NonEmpty.NonEmpty (Map.Map ObjectId.ObjectId (Seq.Seq ObjectId.ObjectId), GameEvent.GameEvent)
 representativeEvents cond =
   let departed = representativeDeparted
@@ -1450,13 +1334,11 @@ representativeEvents cond =
         -- admits; an Ordinary reveal would pin nothing.
         TriggerCondition.SelfRevealedForMiracle -> one (GameEvent.Revealed (Revealed.MkRevealed S.alice departed (RevealCause.ForMiracle (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) S.emptyCharacteristics))
         TriggerCondition.RevealedThisWay _ -> one (GameEvent.Revealed (Revealed.MkRevealed S.alice departed (RevealCause.AsDrawnUnder (DrawnUnder.MkDrawnUnder departed RevealTiming.AsDrawn)) S.emptyCharacteristics))
-        -- Each way gets the events it genuinely admits, an event it rejected
-        -- pinning nothing (eventBindings is consulted only for a match): BOTH
-        -- causes for AnyDiscard, since CR 702.29a makes cycling a discard; the
-        -- cycling cause alone for Cycled; and for ExiledForMadness the madness
-        -- set NON-EMPTY, the cause being irrelevant to it. A OneOrMore batch
-        -- binds its one card as its amount. Each way's discard paying a cost
-        -- that announced X (CR 107.3e; reinforce X's for madness) beside one
+        -- Each way gets the events it genuinely admits: BOTH causes for
+        -- AnyDiscard, since CR 702.29a makes cycling a discard; the cycling
+        -- cause alone for Cycled; and for ExiledForMadness the madness set
+        -- NON-EMPTY. A OneOrMore batch binds its one card as its amount. Each
+        -- way's discard paying a cost that announced X (CR 107.3e) beside one
         -- with none, the X a Self trigger binds only sometimes.
         TriggerCondition.Discards discardTrigger ->
           let discarded cause madness announcedX = GameEvent.Discarded (Discarded.MkDiscarded S.alice departed cause madness Nothing announcedX)
@@ -1540,16 +1422,13 @@ representativeEvents cond =
               let origin = maybe Zone.Hand fst (Set.minView (PutIntoZoneTrigger.from t))
                   to = PutIntoZoneTrigger.to t
                in noTable (moved origin to) :| [noTable (GameEvent.CardArrived (ZoneChange.MkZoneChange departed arrived Zone.Battlefield to))]
-        -- CR 603.6c: one departure for each destination the trigger names, the
-        -- floor having to hold for every one. With none named, two public and a
-        -- hidden destination and CR 800.4a's departure from the game, the roads
-        -- it has to survive: CR 400.7e withholds the arrival for the last two. The two ids are distinct, so an arm binding the arrival where the
-        -- departed permanent was meant (or, for an Attached subject, the
-        -- bearer's own CR 400.7f arrival) would not agree by coincidence. The
-        -- same events for a OneOrMore batch: Event.matchesTrigger answers alike,
-        -- CR 603.2c's scoping living in Event.eventTriggers instead. An
-        -- excluded zone's departure is dropped, the trigger refusing it, so a
-        -- second public destination stands in for a refused graveyard.
+        -- CR 603.6c: one departure for each destination the trigger names. With
+        -- none named, two public and a hidden destination and CR 800.4a's
+        -- departure from the game: CR 400.7e withholds the arrival for the last
+        -- two. The two ids are distinct, so an arm binding the wrong one would
+        -- not agree by coincidence. An excluded zone's departure is dropped,
+        -- the trigger refusing it, so a second public destination stands in for
+        -- a refused graveyard.
         TriggerCondition.Leaves t -> case NonEmpty.nonEmpty (fmap (noTable . moved Zone.Battlefield . OwnedZone.zone) (Set.toList (LeavesTrigger.destinations t))) of
           Just events -> events
           Nothing ->
@@ -1589,12 +1468,10 @@ representativeEvents cond =
         -- floor. A batch admits the same event: the two differ in
         -- Event.batchScoped, never in the matcher.
         TriggerCondition.LifeChanges lifeTrigger -> one (Event.lifeChangeEvent (LifeTrigger.direction lifeTrigger) (LifeChange.MkLifeChange S.bob 2 True (LifeTrigger.whichCause lifeTrigger) Nothing))
-        -- CR 122's own event on `departed`, the id Event.matchesTrigger is asked
-        -- about below as both the bearer and the trivially filtered holder, the
-        -- way the counters moved and with counts crossing any threshold, so the
-        -- event really matches. With no threshold the removal does NOT reach
-        -- zero, so a matcher that had read `after` anyway would find nothing
-        -- and the eventBindingSlots pin below would see nothing stamped.
+        -- CR 122's own event on `departed`, the way the counters moved and with
+        -- counts crossing any threshold, so the event really matches. With no
+        -- threshold the removal does NOT reach zero, so a matcher that had read
+        -- `after` anyway would find nothing.
         --
         -- A holder admitting players adds a placement on bob, which a kind-free
         -- placement alone reaches.
@@ -1644,22 +1521,16 @@ representativeEvents cond =
                  noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived))
                ]
         -- CR 601.2c's event. Under a Self subject, the bearer is the targeted
-        -- object and alice the targeting object's controller -- an event BOTH
-        -- relations admit, since matchesTrigger reads `you` from the bearer's
-        -- side and this list pins the binding rather than the match.
+        -- object and alice the targeting object's controller.
         --
-        -- Under a Matching subject, the kind is taken FROM the condition so each
-        -- inhabitant listed below gets an event it genuinely admits: Professor
-        -- Hojo's Just ActivatedAbility. A batch binds only the targeting player,
-        -- CR 603.2c's batch naming no one permanent, and the floor below pins
-        -- that. With "you" included, alice herself is a recipient too, so the
-        -- floor is read on the path where no permanent is named as well.
+        -- Under a Matching subject, the kind is taken FROM the condition so
+        -- each inhabitant listed below gets an event it admits. A batch binds
+        -- only the targeting player, CR 603.2c's batch naming no one permanent.
+        -- With "you" included, alice herself is a recipient too, so the floor
+        -- is read on the path where no permanent is named as well.
         --
-        -- Under a Player subject, a targeted PLAYER and nothing else, the kind
-        -- taken from the condition for the same reason -- Dormant Gomazoa's Spell
-        -- and Amulet of Safekeeping's every kind, for which Spell is as
-        -- representative as Ability. The controller is bob, an opponent of the
-        -- targeted alice.
+        -- Under a Player subject, a targeted PLAYER and nothing else. The
+        -- controller is bob, an opponent of the targeted alice.
         TriggerCondition.BecomesTargeted c -> case BecomesTargetedTrigger.subject c of
           TargetedSubject.Permanent ActingPermanent.Self -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToObject departed) arrived StackObjectKind.ActivatedAbility S.alice (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
           TargetedSubject.PlayerOrPermanent _ ActingPermanent.Self -> one (GameEvent.BecameTarget (BecameTarget.MkBecameTarget (Recipient.ToObject departed) arrived StackObjectKind.ActivatedAbility S.alice (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
@@ -1754,42 +1625,34 @@ representativeEvents cond =
           CrewRole.Crewer KeywordFamily.Saddle -> GameEvent.Saddled (Saddling.MkSaddling departed (Set.singleton departed))
           CrewRole.Crewer _ -> GameEvent.Crewed (Crewing.MkCrewing departed (Set.singleton departed))
           CrewRole.Enlister -> GameEvent.Enlisted (Enlisted.MkEnlisted departed departed)
-        -- CR 701.21a's own event, and the only one this condition admits. The
-        -- pair need not actually match -- `departed` is no artifact on the empty
-        -- board -- which is fine for what this pins: the arm binds the event's
-        -- player under every relation the condition admits, so the floor is the
-        -- same either way.
+        -- CR 701.21a's own event. The pair need not match, `departed` being no
+        -- artifact on the empty board: the arm binds the event's player under
+        -- every relation the condition admits.
         --
-        -- TWO ROWS OFF ONE EVENT, the only arm here whose pair differs in the
-        -- ARRIVAL TABLE rather than in the event. CR 400.7e's new object is not
-        -- on this event at all -- CR 603.10a records the sacrifice before the
-        -- move -- so the second row is the CR 614.1 case (Rest in Peace redirects
-        -- it, or delayedPending scans no batch) and the floor has to hold for it
-        -- as well as for the ordinary burial.
+        -- TWO ROWS OFF ONE EVENT, differing in the ARRIVAL TABLE: CR 603.10a
+        -- records the sacrifice before the move, so the second row is the CR
+        -- 614.1 case (Rest in Peace redirects it, or delayedPending scans no
+        -- batch).
         --
-        -- The event carries the cause the condition narrows to, so a devour row
-        -- (Kresh the Bloodbraided Avatar) is offered a sacrifice it admits, and
-        -- the cast a cast-keyword row names (Foul Emissary).
+        -- The event carries the cause the condition narrows to, and the cast a
+        -- cast-keyword row names.
         TriggerCondition.PermanentSacrificed t ->
           let underWay = case SacrificeTrigger.whileCasting t of
                 Just (KeywordDesignator.OfKeyword keyword) -> [CastUnderWay.MkCastUnderWay S.alice (Set.singleton keyword)]
                 _ -> []
               sacrificed = GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed S.alice departed (Maybe.fromMaybe SacrificeCause.Ordinary (SacrificeTrigger.cause t)) underWay)
            in (buried, sacrificed) :| [noTable sacrificed]
-        -- CR 603.3b's own event, and the only one this condition admits. The
-        -- pair does NOT actually match here -- `departed` projects as no Saga on
-        -- the empty board Event.matchesTrigger is asked about -- which is fine
-        -- for what this pins: eventBindings reads CR 113.7's source and CR
-        -- 603.3a's controller straight off the record, and the record carries
-        -- both whatever the projection says. The source is TriggerSource.OfObject
-        -- deliberately, that being the only shape matchesTrigger accepts; a
-        -- Sourceless one would pin the empty floor and say nothing.
+        -- CR 603.3b's own event. The pair does NOT match here, `departed` being
+        -- no Saga on the empty board, but eventBindings reads CR 113.7's source
+        -- and CR 603.3a's controller straight off the record. The source is
+        -- TriggerSource.OfObject deliberately, the only shape matchesTrigger
+        -- accepts.
+        --
         -- CR 608.2n's end of the resolution carries the same record, for the
-        -- Resolves moment.
-        -- A watcher of the TRIGGERING reads the id Engine.reactions reserved,
-        -- which every record that function mints carries; CR 608.2n's names
-        -- none. The source is among the attackers, the one shape
-        -- CausedByOwnAttack accepts, and among the entrants, CausedByEntry's.
+        -- Resolves moment. A watcher of the TRIGGERING reads the id
+        -- Engine.reactions reserved; CR 608.2n's names none. The source is
+        -- among the attackers, the one shape CausedByOwnAttack accepts, and
+        -- among the entrants, CausedByEntry's.
         TriggerCondition.AbilityWatch watcher ->
           let record =
                 AbilityTriggered.MkAbilityTriggered
@@ -1890,17 +1753,14 @@ representativeEvents cond =
         -- does not match, which pins the floor for a matching pair too, this
         -- condition binding nothing either way.
         TriggerCondition.SelfBecomesPlotted -> one (GameEvent.Plotted departed)
-        -- CR 701.3a's own event, and the only one this condition admits. The HOST
-        -- is `departed`, the bearer position, so the pair really matches; the
-        -- attachment is `arrived`, and the Filter this condition is instantiated
-        -- with below is the trivial one, which admits whatever that id resolves
-        -- to.
+        -- CR 701.3a's own event. The HOST is `departed`, the bearer position,
+        -- so the pair really matches; the attachment is `arrived`, which the
+        -- trivial Filter admits.
         --
         -- An Attachment end reads the same event from the other end: there
-        -- `departed` is the ATTACHMENT, the bearer position, and `arrived` is the
-        -- host the slot names. CR 701.3d's own event is the mirror for Unattaches.
-        -- A Neither end compares no id, so the Host end's pair serves, both
-        -- trivial Filters admitting it.
+        -- `departed` is the ATTACHMENT. CR 701.3d's own event is the mirror for
+        -- Unattaches. A Neither end compares no id, so the Host end's pair
+        -- serves.
         TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger end direction _) ->
           let (attachment, host) = case end of
                 AttachmentEnd.Host -> (arrived, departed)

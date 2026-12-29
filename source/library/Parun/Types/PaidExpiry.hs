@@ -10,15 +10,14 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- | CR 116.2c's pay-to-end offer, as the game remembers it: the price, the player
 -- who may pay it, and the resolution that made it.
 
--- The PlayerId is the printed payer, BAKED at arming time (Parun.Engine.Expiry.arm)
--- for Parun.Types.While's reason and one of its own: a Licid's clause belongs to
--- an ACTIVATED ability, so rule 109.5 makes its "you" the player who activated
--- it, and a Licid whose control changes afterwards must not carry the offer over
--- to its new controller.
+-- The PlayerId is the printed payer, BAKED at arming time
+-- (Parun.Engine.Expiry.arm): a Licid's clause belongs to an ACTIVATED ability,
+-- so rule 109.5 makes its "you" the player who activated it, whoever controls
+-- the Licid afterwards.
 --
 -- `resolution` is what a payment ends: every effect that one spell or ability
--- stored and nothing else from the same source, so Gliding Licid's one sentence
--- ends whole and each of Nafs Asp's hits stays its own debt.
+-- stored and nothing else from the same source, so each of Nafs Asp's hits
+-- stays its own debt.
 data PaidExpiry = MkPaidExpiry
   { player :: PlayerId.PlayerId,
     cost :: Cost.Cost Keyword.Keyword,

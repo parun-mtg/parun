@@ -23,11 +23,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Teams as Teams
 
--- | CR 809.3: an Emperor game's options over this game's seating
--- (GameState.seating), its teams and each team's emperor -- CR 809.3a's
--- ranges, CR 809.3b's deploy creatures option and CR 809.3c's attack option --
--- or Nothing over a seating Parun.Engine.Seating.misseated refuses (CR 809.2,
--- 809.6a).
+-- | CR 809.3: an Emperor game's options over this game's seating, its teams and
+-- each team's emperor, or Nothing over a seating Parun.Engine.Seating.misseated
+-- refuses (CR 809.2, 809.6a).
 --
 -- The ranges are CR 809.6a's minima, which at three players a team are CR
 -- 809.3a's 1 for a general and 2 for an emperor. CR 809.4's starting emperor is

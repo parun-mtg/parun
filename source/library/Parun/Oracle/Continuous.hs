@@ -172,13 +172,11 @@ data Trailing = MkTrailing Text.Text Text.Text
 
 -- | A change to power and toughness, "+3/+3", and the clause defining an X it
 -- uses. A change that counts reads "+1/+1 for each card in your hand" or
--- "+X/+X, where X is the number of cards in your hand" (CR 107.3), and one
--- that subtracts it "-0/-X" (Monoist Circuit-Feeder), or counts the
--- creatures blocking it, "+2/+2 for each creature blocking it" (Gang of
--- Elk). Free: "for
--- each" (Empyrial Armor) or "where X is" (Inner Calm, Outer Strength). A
--- measure reads "where X is" only floored (CR 107.1b, Rush of Blood); bare,
--- it is doubling (CR 701.10b-c), which no change here reads as.
+-- "+X/+X, where X is the number of cards in your hand" (CR 107.3), both
+-- spellings being Free, and one that subtracts it "-0/-X" (Monoist
+-- Circuit-Feeder). A measure reads "where X is" only floored (CR 107.1b, Rush
+-- of Blood); bare, it is doubling (CR 701.10b-c), which no change here reads
+-- as.
 powerToughness :: Target.Context -> Quantity.Quantity -> Quantity.Quantity -> [(Text.Text, Trailing)]
 powerToughness context power toughness =
   let -- How much one counted object changes it by, and the count, if any.
@@ -536,14 +534,11 @@ defining context power toughness pt = do
   let alternative = Text.Extra.replace ('a' :| "rtifacts and enchantments") (Text.pack "artifacts and/or enchantments") sentence
   sentence : (Monad.guard (alternative /= sentence) *> [alternative])
 
--- | Static abilities restricting how permanents attack and block (CR
--- 508.1c, CR 509.1b): "This creature can't block.", "Creatures can't
--- attack.", "This creature can't be blocked by Walls.", one ability each,
--- except that a permanent's "can't attack" and "can't block" are one ability,
--- "can't attack or block" (Pacifism), as are its "can't block" and "can't be
--- blocked" (Tormented Soul). A
--- restriction with an "unless" or a name, or any other restriction, is not
--- spelled out here.
+-- | Static abilities restricting how permanents attack and block (CR 508.1c,
+-- CR 509.1b), one ability each, except that a permanent's "can't attack" and
+-- "can't block" are one ability, "can't attack or block" (Pacifism), as are its
+-- "can't block" and "can't be blocked" (Tormented Soul). A restriction with an
+-- "unless" or a name, or any other restriction, is not spelled out here.
 combatRestrictions :: Target.Context -> Maybe Text.Text -> [TargetSlot.TargetSlot] -> [CombatRestriction.CombatRestriction] -> [[Text.Text]]
 combatRestrictions context attached enchants rs =
   let one r = case r of

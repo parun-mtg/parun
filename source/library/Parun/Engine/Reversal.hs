@@ -1,20 +1,15 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 734.1's partition, built as a state rather than asked as a question:
--- the state a player ends in who reverses an illegal play but KEEPS the legal
--- mana abilities they activated while making it.
+-- | CR 734.1's partition, built as a state: the state a player ends in who
+-- reverses an illegal play but KEEPS the legal mana abilities they activated
+-- while making it.
 --
--- Three states go in -- where the undone stretch began, where it ended, and
--- where the payment's mana window closed -- and one comes out, holding the
--- writes after the stretch and none of the stretch's own. The stretch is the
--- announcement, with any mana abilities the payer reversed. It is one-directional: the announcement's own
--- `before -> entry` diff is undone on top of `closed`, rather than the window
--- being replayed onto `before`. Replaying is not exact, and Crypt of Agadeem is
--- why -- a mana ability that counts the graveyard counts it with the
--- announcement's spell already gone from it, and CR 734.1 keeps the ability as
--- it HAPPENED.
---
--- Parun.Engine.Cost.composeReversal is the caller.
+-- The stretch undone is the announcement, with any mana abilities the payer
+-- reversed. It is one-directional: the announcement's own `before -> entry`
+-- diff is undone on top of `closed`, rather than the window being replayed onto
+-- `before`. Replaying is not exact: Crypt of Agadeem counts the graveyard with
+-- the announcement's spell already gone from it, and CR 734.1 keeps the ability
+-- as it HAPPENED.
 module Parun.Engine.Reversal where
 
 import qualified Data.Foldable as Foldable
@@ -53,32 +48,25 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- CR 734.1: `closed` with the announcement undone -- "the entire action is
--- reversed and any payments already made are canceled", while the mana
--- abilities the payer activated stand. The arguments are where the action
--- began, where the payment's mana window opened, the states the window passed
--- through on the way (its stretches' ends), and where it closed.
+-- CR 734.1: `closed` with the announcement undone, while the mana abilities the
+-- payer activated stand. The arguments are where the action began, where the
+-- payment's mana window opened, the states the window passed through on the way
+-- (its stretches' ends), and where it closed.
 --
--- Nothing where some leaf was written by BOTH sides to two different values,
--- which is a state this function declines to invent -- except a pool, a life
--- total, a count of counters and a count of activations, whose two changes add
--- up (`pools`, `playerWith`, `tally`, `nestedTally`), and a tap status, whose
--- window write came last (`objectWith`). Any other Nothing is
--- CONSERVATIVE rather than a claim of impossibility: Parun.Engine.Cost then
--- leaves the activation standing, or reverses the whole action unasked, so the
--- worst it can cost is the question.
+-- Nothing where some leaf was written by BOTH sides to two different values --
+-- except a pool, a life total, a count of counters and a count of activations,
+-- whose two changes add up (`pools`, `playerWith`, `tally`, `nestedTally`), and
+-- a tap status, whose window write came last (`objectWith`). Any other Nothing
+-- is CONSERVATIVE rather than a claim of impossibility: Parun.Engine.Cost then
+-- leaves the activation standing, or reverses the whole action unasked.
 --
 -- Unprinted: any other leaf two sides write to two different values, which
 -- would need its own rule, as `combatWith` has. The one such shape card data
 -- could write, an exert, Parun.CardSpec lints out (`objectWith`).
 --
--- A TOTAL record construction, one bind per field, never a record update: a new
--- GameState field is then a `-Wmissing-fields` error here rather than a leaf
--- that silently keeps the announcement's value.
---
--- `objects` descends into each Object's fields, an id the window deleted
--- staying deleted (`objectsWith`), and `combat` into its fields
--- (`combatWith`).
+-- A TOTAL record construction, never a record update: a new GameState field is
+-- then a `-Wmissing-fields` error here rather than a leaf that silently keeps
+-- the announcement's value.
 withoutAnnouncement :: GameState.GameState -> GameState.GameState -> [GameState.GameState] -> GameState.GameState -> Maybe GameState.GameState
 withoutAnnouncement before entry between closed =
   let -- A whole value, compared as one leaf.
@@ -132,20 +120,20 @@ withoutAnnouncement before entry between closed =
               let (next, idle) = Ledger.tapStep held (LoggedEvent.event logged)
                in (next, if idle then out else out |> logged)
          in earlier <> snd (Foldable.foldl' step (Ledger.statuses before, Seq.empty) kept)
-      -- CR 734.1: "no abilities trigger and no effects apply as a result of an
-      -- undone action", so the announcement's own segment of the log goes and the
-      -- window's stands. The log only grows, so that segment is the one between
-      -- the two lengths. A kept life gain or loss can become its player's first by
-      -- the cut, so `withoutAnnouncement` restamps what this keeps, and a kept
-      -- counter change saw the undone side's counts, so it rebases them
+      -- CR 734.1: nothing triggers on an undone action, so the announcement's
+      -- own segment of the log goes and the window's stands. The log only
+      -- grows, so that segment is the one between the two lengths. A kept life
+      -- gain or loss can become its player's first by the cut, so
+      -- `withoutAnnouncement` restamps what this keeps, and a kept counter
+      -- change saw the undone side's counts, so it rebases them
       -- (`rebaseCounters`).
       --
-      -- TurnRegisters.scannedThrough and TurnRegisters.damageScannedThrough are the two
-      -- fields that index this log by position, and both sit at or before
-      -- `before`'s length: the CR 117.5 scan moves them at a priority boundary and
-      -- during a resolution, and Parun.Engine.Cost.applyManaTriggers deliberately
-      -- leaves the watermark where it found it. So the dropped segment is past
-      -- both, and `one` answers them unchanged.
+      -- TurnRegisters.scannedThrough and TurnRegisters.damageScannedThrough
+      -- index this log by position, and both sit at or before `before`'s
+      -- length: the CR 117.5 scan moves them only at a priority boundary and
+      -- during a resolution, and Parun.Engine.Cost.applyManaTriggers
+      -- deliberately leaves the watermark where it found it. So `one` answers
+      -- them unchanged.
       eventsOf :: (GameState.GameState -> Seq.Seq a) -> Maybe (Seq.Seq a)
       eventsOf field = Just (Seq.take (Seq.length (field before)) (field closed) <> Seq.drop (Seq.length (field entry)) (field closed))
       logLength = Seq.length . TurnRegisters.events . GameState.turn
@@ -623,21 +611,17 @@ objectsWith before entry between =
     entry
 
 -- `leaf` reached through an Object's fields, so a permanent both sides wrote
--- keeps each side's own field: CR 508.1f taps or CR 508.1g exerts an attacker,
--- and the toll's window may tap that same creature for mana (Springleaf Drum's
--- "Tap an untapped creature you control"). data/scenarios/combat-cost's "CR
--- 734.1 the exert goes back with the declaration and the Drum's tap stands" is
--- the proof. Each field is a whole-value leaf, and each of `Object.chosen`'s
--- fields is one too.
+-- keeps each side's own field: CR 508.1g exerts an attacker, and the toll's
+-- window may tap that same creature for mana (Springleaf Drum).
+-- data/scenarios/combat-cost's "CR 734.1 the exert goes back with the
+-- declaration and the Drum's tap stands" is the proof. Each field is a
+-- whole-value leaf, and each of `Object.chosen`'s fields is one too.
 --
 -- `tapped` is a leaf the window's stretches are read for too: where both sides
 -- changed it, the window's kept tap or untap came after the undone side's, so
 -- the status is the window's last (CR 701.26), even where the window ended on
--- the value the undone side left: Pili-Pala's {Q} untapping it after the first
--- Drum's cost tapped it, then the second Drum tapping it again. CR 734.1 bars
--- reversing that Drum only for spent mana, not for a kept cost paid on its
--- tap. A kept write left changing nothing leaves the log (`withoutIdleTaps`).
--- The scenarios
+-- the value the undone side left. A kept write left changing nothing leaves the
+-- log (`withoutIdleTaps`). The scenarios
 -- combat-cost/cr-734-1-the-drum-whose-tap-pili-pala-untapped-is-offered-back
 -- and its -and-the-second-drum-redid- sibling are the proof.
 --
@@ -646,8 +630,7 @@ objectsWith before entry between =
 -- Parun.CardSpec's "CR 734.1 no card writes an attack exert beside a mana
 -- ability that exerts" keeps it out of card data.
 --
--- A TOTAL record construction for `withoutAnnouncement`'s reason: a new Object
--- field is a `-Wmissing-fields` error here.
+-- A TOTAL record construction for `withoutAnnouncement`'s reason.
 objectWith :: Object.Object -> Object.Object -> [Object.Object] -> Object.Object -> Maybe Object.Object
 objectWith before entry between closed =
   let field :: (Eq a) => (Object.Object -> a) -> Maybe a
@@ -831,19 +814,17 @@ objectWith before entry between closed =
               Object.duplicate = duplicate
             }
 
--- `leaf` reached through a Combat's fields, a map per key and a set per
--- member, so two sides that each removed a different creature from combat (CR
--- 506.4) keep each other's removal: Ashnod's Altar sacrificing two attackers to
--- pay for an illegal cast, one activation reversed. The reversed side's removal
--- is undone, so its creature is attacking again, its sacrifice not having
--- happened (CR 734.1); CR 400.7 is about an object that moved, which this one
--- has not. Every writer of a field adds or deletes keys or members, none a
--- count, so no field sums. The scenario
+-- `leaf` reached through a Combat's fields, a map per key and a set per member,
+-- so two sides that each removed a different creature from combat (CR 506.4)
+-- keep each other's removal: Ashnod's Altar sacrificing two attackers to pay
+-- for an illegal cast, one activation reversed. The reversed side's creature is
+-- attacking again, its sacrifice not having happened (CR 734.1). Every writer
+-- of a field adds or deletes keys or members, none a count, so no field sums.
+-- The scenario
 -- cost/cr-734-1-two-altar-sacrifices-of-attackers-are-offered-back-one-at-a-time
 -- is the proof.
 --
--- A TOTAL record construction for `withoutAnnouncement`'s reason: a new Combat
--- field is a `-Wmissing-fields` error here.
+-- A TOTAL record construction for `withoutAnnouncement`'s reason.
 combatWith :: Combat.Combat -> Combat.Combat -> Combat.Combat -> Maybe Combat.Combat
 combatWith before entry closed =
   let field :: (Eq a) => (Combat.Combat -> a) -> Maybe a

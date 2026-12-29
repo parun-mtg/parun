@@ -7,15 +7,11 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | CR 502.3: how an untap rule bears on the untap step's untap of the
--- permanents it names -- an effect's "can't" (CR 101.2), the active player's
--- own determination of "which permanents they control will untap", a card type
--- they choose, or an untap in a step that is not their controller's. Never
--- alone reaches past the untap step, to every untap (CR 701.26b).
---
--- Not Parun.Types.Optionality: that names WHO a printed "may" asks, and CR
--- 502.3 has already fixed who determines the untap, so a seat here could only
--- disagree with the rule.
+-- | CR 502.3: how an untap rule bears on the untap step's untap of the permanents
+-- it names: an effect's "can't" (CR 101.2), the active player's own
+-- determination, a card type they choose, or an untap in a step that is not
+-- their controller's. Never alone reaches past the untap step, to every untap
+-- (CR 701.26b).
 data UntapHold
   = -- | It doesn't untap: "doesn't untap during its controller's untap step"
     -- (CR 101.2, CR 502.3).

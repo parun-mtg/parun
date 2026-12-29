@@ -376,15 +376,12 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"type\":\"RandomCard\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"}} ") >>= Codec.decode ObjectRef.codec))
       "a bare player reference is rejected"
-  -- The one Arm.tagged risk this file exists for -- a tag its tag function names
-  -- with no arm beside it: a MISSING codec arm would compile and only these
-  -- cases would notice. The distinct-tag case below is what catches the other
-  -- half -- an arm copying EachMatching's tag, which would turn Tovolar's choice
-  -- into a sweep of every match.
+  -- A tag its tag function names with no arm beside it would compile, and only
+  -- these cases would notice. The distinct-tag case below catches the other
+  -- half: an arm copying EachMatching's tag.
   --
   -- @chooser@ and @count@ are defaulted, so one permanent chosen by CR 608.2c's
-  -- resolving controller writes the filter alone; the cases after it are what
-  -- prove another seat and "any number" survive the round trip.
+  -- resolving controller writes the filter alone.
   Spec.it s "ChosenPermanents" $
     CommonSpec.assertCodec
       s
@@ -497,16 +494,10 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       ObjectRef.codec
       (ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "self")) (Filter.HasSubtype Subtype.Equipment) Zone.Battlefield)))
       " {\"type\":\"OneChosenAmong\",\"value\":{\"type\":\"AttachedToBound\",\"value\":{\"slot\":\"self\",\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}}}} "
-  -- Guards against a decoder that read every payload as one arm. The arms are
-  -- all objects, so only the tag separates them, and a duplicated tag would
-  -- collapse two of these. The two graveyard arms are the pair it really
-  -- guards: they carry the SAME payload, so a copied tag would quietly turn one
-  -- card's chosen return into a mass one. The two HAND arms are a second such
-  -- pair now -- a chosen card and a random one over the same zone -- and a
-  -- copied tag there would turn randomness into a player's decision.
-  -- The two PLAYER arms are a third such pair: a sweep of every seat and the one
-  -- seat the source chose, so a copied tag would spray Stuffy Doll's damage over
-  -- the table.
+  -- Guards against a duplicated tag collapsing two arms. Three pairs carry the
+  -- SAME payload, so only the tag separates them: a graveyard's chosen card and
+  -- all of them, a hand's chosen card and a random one, and every seat and the
+  -- one the source chose.
   Spec.it s "every arm carries a distinct tag" $
     Spec.assertEqWith
       s

@@ -1,14 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.57, discover: the whole of the keyword action, written once.
---
--- Rule 701 is a keyword-action rule exactly as rule 702 is a keyword rule, so
--- the process lives here rather than spelled out on each card, and CR 701.57b's
--- "has discovered" is one event however a card asks for it. The process is
--- built from the effect DSL's own instructions, Parun.Engine.Keyword's
--- warpExile posture: rule 701.57a is four of them in written order, and the
--- arm that runs them (Parun.Engine.Resolve.Arms.Zones.discover) never learns
--- which.
+-- | CR 701.57, discover: the whole of the keyword action, built from the effect
+-- DSL's own instructions and run by Parun.Engine.Resolve.Arms.Zones.discover.
 module Parun.Engine.Discover where
 
 import qualified Data.Sequence as Seq
@@ -42,21 +35,18 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 import qualified Parun.Types.Zone as Zone
 
--- | CR 701.57a for this N, in written order, is walk then afterWalk: exile
--- until a nonland card with mana value N or less; offer its cast without paying
--- its mana cost, the resulting spell's mana value N or less; put it into the
--- hand if it is still in exile; put the rest on the bottom in a random order.
--- Two pieces so the arm can bind CR 701.57c's discovered card between them,
--- while every card the walk exiled is still where it arrived.
+-- | CR 701.57a for this N, in written order, is walk then afterWalk. Two pieces
+-- so the arm can bind CR 701.57c's discovered card between them, while every
+-- card the walk exiled is still where it arrived.
 --
--- The OFFER and the HAND move read only a card the walk STOPPED on, so a walk
+-- The offer and the hand move read only a card the walk stopped on, so a walk
 -- that ran the library out (CR 701.57b's "impossible") offers nothing and puts
 -- nothing into the hand. The data\/scenarios\/investigate discover scenarios
 -- prove the offer, the hand and the bottom.
 --
--- The walk binds every card it exiled at Binding.discoveredCards. The player
--- is the discovering one, whose library the walk reads and who is offered the
--- cast (CR 701.57a); the Zoyowa's Justice scenarios prove both.
+-- The walk binds every card it exiled at Binding.discoveredCards. The player is
+-- the discovering one, whose library the walk reads and who is offered the
+-- cast; the Zoyowa's Justice scenarios prove both.
 walk :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 walk discoverer n =
   let exiling = TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = discoverer, TopOfLibraryUntil.filter = stopsOn n, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing}

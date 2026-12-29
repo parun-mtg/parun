@@ -10,24 +10,16 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 509.1c / 613.11: a stored, resolution-generated BLOCKING REQUIREMENT,
--- held in StoredEffects.blockRequirements. The block-axis analogue of
--- ActivePlayerEffect: the printed carrier (Parun.Types.BlockRequirement) is
--- re-derived live from the battlefield, while these are stored because the
--- object that made them may be long gone. CR 702.39a's provoke and Alluring
--- Scent are producers.
+-- held in StoredEffects.blockRequirements. Stored because the object that made
+-- it may be gone; the printed carrier (Parun.Types.BlockRequirement) is
+-- re-derived live.
 --
 -- The subject and attacker axes are Parun.Types.ActiveAttackRequirement's: a
--- Named id the resolution froze (provoke TARGETS its creature, CR 115.1), or a
--- Matching class CR 611.2c keeps dynamic (Alluring Scent's "all creatures able
--- to block", Joraga Invocation's "each creature you control ... must be
--- blocked").
+-- Named id the resolution froze (provoke, CR 702.39a), or a Matching class CR
+-- 611.2c keeps dynamic (Alluring Scent).
 --
--- `expiry` decides when a Parun.Engine.Expiry sweep drops it (CR 514.2, 611.2a,
--- 611.2b); provoke's "this combat" arms Expiry.AtEndOf CombatPhase.
---
--- `timestamp` is stored for ActivePlayerEffect's reason, CR 613.11 ordering by
--- timestamp (CR 613.7), and it also names the RESOLUTION a row came from: the
--- rows one AnySubject requirement stored are one group
+-- `timestamp` orders (CR 613.7, 613.11) and also names the RESOLUTION a row
+-- came from: the rows one AnySubject requirement stored are one group
 -- (Parun.Engine.BlockRequirement's storedGroups).
 --
 -- Runtime-only: card data writes the printed carrier, never one of these.

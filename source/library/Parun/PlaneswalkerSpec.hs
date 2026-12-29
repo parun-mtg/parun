@@ -3,30 +3,16 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers CR 306, the planeswalker card type, across the seven modules it reaches:
--- Parun.Engine.Projection's intrinsic CR 306.5b enters-with replacement and
--- Parun.Engine.Replacement's EntryR arm that carries it out, Parun.Engine.Cost's
--- two CR 606.4 loyalty cost components and CR 606.5's combining of them,
--- Parun.Engine.Activate's CR 606.3 gate,
--- Parun.Engine.Sba's CR 704.5i zero-loyalty state-based action, Parun.Engine.Target's
--- CR 115.4 "any target" and CR 115.2 "player or planeswalker" pools -- the two
--- pools that offer a planeswalker at all -- and Parun.Engine.Damage's CR 306.8 / CR 120.3c
--- loyalty removal -- which Parun.Engine.Event.Core records as a GameEvent.CountersRemoved
--- alongside Parun.Engine.Cost's.
+-- Covers CR 306, the planeswalker card type, and the CR 606 loyalty abilities.
 --
--- CR 306.6 -- "Planeswalkers can be attacked" -- is covered elsewhere: it is
--- combat's, so it lives in Parun.CombatEffectSpec's AttackingAPlaneswalker group,
--- on Jace. CR 510.2's one counter-removal record for a batch of combat damage
--- (Chandra, Fire Artisan), CR 107.3m's X loyalty (Nissa, Steward of Elements),
--- Grist, the Hunger Tide's loyalty abilities and Tamiyo, Compleated Sage's -7
--- are scenarios in data/scenarios/planeswalker.
+-- CR 306.6's attacking is Parun.CombatEffectSpec's AttackingAPlaneswalker
+-- group. More is in data/scenarios/planeswalker.
 --
--- Jace Beleren is the rest: {1}{U}{U} Legendary Planeswalker -- Jace, with
--- printed loyalty 3 and three loyalty abilities (+2, -1, -10). Its -10 is what
--- makes CR 606.6 observable at 3 loyalty, and three -1s across three of alice's
--- turns are what drive it to 0 for CR 704.5i. Lightning Bolt's 3 and Firebolt's 2
--- are the burn half: the first takes exactly the printed loyalty (CR 704.5i
--- follows), the second takes less (it does not).
+-- Jace Beleren (loyalty 3; +2, -1, -10) is the main subject: its -10 makes CR
+-- 606.6 observable at 3 loyalty, and three -1s across three of alice's turns
+-- drive it to 0 for CR 704.5i. Lightning Bolt's 3 and Firebolt's 2 are the burn
+-- half: the first takes exactly the printed loyalty (CR 704.5i follows), the
+-- second takes less (it does not).
 module Parun.PlaneswalkerSpec where
 
 import qualified Control.Monad as Monad
@@ -283,15 +269,14 @@ tamiyoMinusXSpec s registry = Spec.describe s "TamiyoMinusX" $ do
     let bounds = State.execState (Engine.runGame answerAtBoundX board (Foldable.traverse_ (Activate.activateAbility S.alice tamiyoId) (abilityAt 1 tamiyo))) []
     Spec.assertEqWith s "five loyalty bounds X at 5" bounds [5]
 
--- The Wandering Emperor {2}{W}{W}, loyalty 3: "Flash. As long as The Wandering
--- Emperor entered this turn, you may activate her loyalty abilities any time
--- you could cast an instant. ... -2: Exile target tapped creature. You gain 2
--- life." Her play: flashed in after bob declares an attacker, then the -2 on it
--- in the same step -- bob's turn, a combat step and a stack that just held her,
--- each outside CR 606.3's window.
+-- The Wandering Emperor: "Flash. As long as The Wandering Emperor entered this
+-- turn, you may activate her loyalty abilities any time you could cast an
+-- instant." She is flashed in after bob declares an attacker, then the -2
+-- exiles it in the same step: bob's turn, a combat step and a stack that just
+-- held her, each outside CR 606.3's window.
 --
--- The pair differs in whether she entered this turn: the refusal's board has her
--- on the battlefield already, with her loyalty and the same four Plains.
+-- The pair differs in whether she entered this turn: the refusal's board has
+-- her on the battlefield already, with her loyalty and the same four Plains.
 wanderingEmperorSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 wanderingEmperorSpec s registry = Spec.describe s "WanderingEmperor" $ do
   let giant = S.aliasRef "giant"

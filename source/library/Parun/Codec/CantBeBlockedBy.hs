@@ -15,16 +15,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame.Type
 
--- | The bare object the enclosing tag already carried, now with a record behind
--- it to name.
---
--- "blockers" and not a second "affected": the two creature-naming keys are not
--- interchangeable, and naming them is what stops a card file barring the
--- attackers from themselves.
---
--- "frame" defaults to Counterpart, the reading of every printing but Champion of
--- Lambholt's. "name" and "amount" default to Nothing, Parun.Codec.AffectedUnless's
--- reason.
+-- | "blockers" and not a second "affected": naming the two creature keys apart
+-- stops a card file barring the attackers from themselves.
 codec :: Codec.Codec CantBeBlockedBy.CantBeBlockedBy
 codec =
   Fields.object $

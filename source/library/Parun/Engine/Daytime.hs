@@ -1,33 +1,20 @@
 {-# LANGUAGE Safe #-}
 
 -- | CR 732, "Day and Night": the game's day/night designation, and the daybound
--- and nightbound keyword abilities (CR 702.145) that both read it and change it.
+-- and nightbound keyword abilities (CR 702.145) that both read it and change
+-- it.
 --
--- Parun.Engine.Monarch's sibling, and for the same reason: rule 732 gives the GAME
--- a designation that rides no card's text, so the rules core holds it. Casing on
--- Keyword.Daybound here is casing on the RULEBOOK, which Parun.Types.Keyword's own
--- comment licenses -- rule 702 is as much a part of the comprehensive rules as
--- rule 502 is. Nothing here asks which EFFECT anything came from, which is the
--- invariant that matters: Parun.Engine.Resolve's Effect.ItBecomes arm calls
--- `becomes` and this module never learns what asked.
+-- The designation is the game's (CR 732.1), so it is a GameState field. Three
+-- moments can change it:
 --
--- WHERE the designation lives follows CR 732.1's own words, "designations that
--- THE GAME ITSELF can have", so it is a GameState field exactly as CR 726.1's
--- monarch is -- and not a permanent's, which is what CR 701.54b makes the
--- Ring-bearer and why that one rides Object.ringBearerFor. Parun.Engine.Ring's
--- haddock is the worked precedent for choosing between the two.
+-- - an effect saying so (CR 732.1), through `becomes`
+-- - the untap step's turn-based action (CR 502.2 / 732.2), through `untapCheck`
+-- - a player controlling a daybound or nightbound permanent while it is neither
+--   day nor night (CR 702.145d / 702.145g), through `settle`
 --
--- Three separate moments can change it, and all three are here:
---
---   * an effect saying so (CR 732.1), through `becomes`
---   * the untap step's turn-based action (CR 502.2 / 732.2), through `untapCheck`
---   * a player merely CONTROLLING a daybound or nightbound permanent while it is
---     neither day nor night (CR 702.145d / 702.145g), through `settle`
---
--- CR 702.145b's and CR 702.145e's last static ability points the other way -- it
--- changes nothing here and instead forbids a transform elsewhere -- so it is
--- `restrictsTransform`, a predicate Parun.Engine.Resolve reads rather than
--- anything this module performs.
+-- CR 702.145b's and CR 702.145e's last static ability instead forbids a
+-- transform elsewhere, so it is `restrictsTransform`, a predicate
+-- Parun.Engine.Resolve reads.
 module Parun.Engine.Daytime where
 
 import qualified Control.Monad as Monad
@@ -52,39 +39,27 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 
 -- | CR 702.145: does this permanent have daybound, or nightbound, as the layer
--- fold leaves it?
---
--- The PROJECTED keywords, never the printed ones, because the layer system grants
--- and removes abilities -- a daybound creature under Humility (CR 613.1f) has no
--- daybound ability left to turn it over, and an effect that GRANTED one would be
--- found here. Parun.Engine.Speed's CR 704.5aa read has the same posture.
---
--- MEMBERSHIP, not a count: both rules ask whether a permanent HAS the keyword, so
--- a second instance turns nothing over twice.
+-- fold leaves it? The projected keywords, never the printed ones: a daybound
+-- creature under Humility (CR 613.1f) has no daybound ability left to turn it
+-- over. Membership, not a count: a second instance turns nothing over twice.
 hasKeyword :: Keyword.Keyword -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> Bool
 hasKeyword kw pcs oid = case Map.lookup oid pcs of
   Nothing -> False
   Just pc -> Map.member kw (PC.keywords pc)
 
--- | CR 702.145c and CR 702.145f: the permanents that must turn over right now,
--- given the designation the game has.
+-- | CR 702.145c and CR 702.145f: the permanents that must turn over right now:
+-- a front-face-up daybound permanent while it is night, and a back-face-up
+-- nightbound permanent while it is day.
 --
---   * CR 702.145c -- "any time a player controls a permanent that is front face
---     up with daybound and it's night, that player transforms that permanent"
---   * CR 702.145f -- the mirror, a back-face-up nightbound permanent while it is
---     day
+-- Which face is up stops this sweeping the same permanent back and forth: after
+-- the turn the other keyword is the one it has, and that one is satisfied.
 --
--- Which face is up is the whole difference between the two, and it is why this
--- cannot be written as one rule about "the wrong designation": a permanent has
--- daybound on its front face and nightbound on its back, so after the turn the
--- OTHER keyword is the one it has, and that one is satisfied. That is what stops
--- this sweeping the same permanent back and forth.
+-- Neither day nor night turns nothing over; CR 702.145d/g handle that state
+-- (`settle` below).
 --
--- Neither day nor night turns nothing over -- both rules name a designation, and
--- CR 702.145d/g handle that state instead (`settle` below).
---
--- Ascending, so the answer is deterministic; `turnDue` below re-orders it into CR
--- 613.7m's before anything is written. `pcs` is `gs`'s whole-board projection.
+-- Ascending, so the answer is deterministic; `turnDue` below re-orders it into
+-- CR 613.7m's before anything is written. `pcs` is `gs`'s whole-board
+-- projection.
 dueToTurn :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId]
 dueToTurn pcs gs = case GameState.daytime gs of
   Nothing -> []
@@ -165,27 +140,21 @@ turnDue pcs = do
       Event.transformed (Game.facesTurned (GameState.objects g1) (GameState.objects g2) ordered)
       pure True
 
--- | CR 732.1: "it becomes day" / "it becomes night" -- the game gains that
--- designation. CR 732.1a's "day becomes night" is the same act stated from the
--- other side, the game losing the first designation and gaining the second, which
--- is one assignment because CR 732.1 allows exactly one designation at a time.
+-- | CR 732.1: "it becomes day" / "it becomes night": the game gains that
+-- designation and, by CR 732.1a, loses the other.
 --
--- Gaining a designation the game ALREADY has is not a change: rule 732.1a
--- describes becoming the other one, and nothing in rule 732 says a game that is
--- already night becomes night again. So this is idempotent, which is what lets
--- CR 702.145d's "any time" check below call it on every settle without the CR
--- 702.145c sweep firing on every settle too.
+-- Gaining a designation the game already has is not a change, so this is
+-- idempotent, which lets CR 702.145d's "any time" check below call it on every
+-- settle without the CR 702.145c sweep firing on every settle too.
 --
--- The transform is part of THIS act, not of a later check: CR 702.145c and CR
+-- The transform is part of this act, not of a later check: CR 702.145c and CR
 -- 702.145f both say it "happens immediately and isn't a state-based action", so
--- an effect that goes on to do something else after saying "it becomes night"
--- (Tovolar, Dire Overlord's upkeep trigger) sees the turned permanent.
+-- an effect that goes on to do something else (Tovolar, Dire Overlord's upkeep
+-- trigger) sees the turned permanent.
 --
--- CR 732.1a's event is recorded here, the road every designation change
--- takes, and only when the game HAD the other designation: the game's first designation is
--- not "day becomes night" (Firmament Sage's ruling of 2021-09-24).
--- data/scenarios/firmament-sage-draws-when-day-becomes-night-not-when-it-first-becomes-day.json
--- proves both halves.
+-- CR 732.1a's event is recorded here, and only when the game had the other
+-- designation (Firmament Sage's ruling of 2021-09-24), proved by
+-- data/scenarios/firmament-sage-draws-when-day-becomes-night-not-when-it-first-becomes-day.json.
 becomes :: Daytime.Daytime -> Game.Type.Game Bool
 becomes designation = do
   gs <- State.get
@@ -199,29 +168,18 @@ becomes designation = do
 
 -- | CR 702.145d and CR 702.145g, the two rules that get a game to a designation
 -- in the first place, plus the CR 702.145c/f sweep they and any other change
--- leave owing. Reports whether it changed anything, so the CR 117.5 settle loop
--- knows to run again.
+-- leave owing. Reports whether it changed anything, so the CR 117.5 settle
+-- loop knows to run again.
 --
---   * CR 702.145d -- "any time a player controls a permanent with daybound, if
---     it's neither day nor night, it becomes day"
---   * CR 702.145g -- "any time a player controls a permanent with nightbound, if
---     it's neither day nor night AND THERE ARE NO PERMANENTS WITH DAYBOUND on the
---     battlefield, it becomes night"
+-- Daybound wins outright where both are on the battlefield (CR 702.145g's own
+-- clause), checked over the whole battlefield, not over one player's
+-- permanents. The pair fires at most once per game, since CR 732.1 makes
+-- "neither day nor night" unreachable afterwards.
 --
--- Daybound wins outright where both are on the battlefield, which is CR 702.145g's
--- own extra clause rather than an ordering choice -- and it is checked over the
--- WHOLE battlefield, not over one player's permanents, because that is the
--- clause's own wording.
---
--- Both rules are dead once the game HAS a designation: each names "neither day
--- nor night", and CR 732.1's last sentence makes that state unreachable
--- afterwards. So the pair fires at most once per game.
---
--- CR 702.145g's own arm has no test yet. CR 702.145a puts daybound and nightbound
--- on opposite faces, so a nightbound permanent has usually made it day already on
--- its way up, but not always: a daybound Human under Humility has no daybound for
--- CR 702.145d to read, Moonmist turns it, and when Humility leaves it has
--- nightbound alone.
+-- CR 702.145g's own arm has no test yet. A nightbound permanent has usually
+-- made it day already on its way up, but not always: a daybound Human under
+-- Humility has no daybound for CR 702.145d to read, Moonmist turns it, and when
+-- Humility leaves it has nightbound alone.
 --
 -- Run after every action of a resolution and after the untap step's phasing
 -- (Resolve.Common.observeAction), and in Engine.performSettle for everything
@@ -229,15 +187,9 @@ becomes designation = do
 -- data/scenarios/daytime scenarios cr-702-145d-flash-* and cr-702-145c-* prove
 -- the two.
 --
--- `pcs` is the current state's whole-board projection. The designation is
--- asked FIRST, and the two branches are exclusive.
---
--- That projection is read on every pass of every game, werewolves or not,
--- which is the price of reading the keyword off the LAYER FOLD rather than off
--- the printed card. The alternative -- scanning printed keywords first and
--- projecting only if one is found -- would be exact today only because nothing
--- in the pool grants daybound, and that is a claim about the card pool rather
--- than about the rules.
+-- `pcs` is the current state's whole-board projection, read on every pass of
+-- every game: scanning printed keywords first would miss a granted daybound.
+-- The designation is asked first, and the two branches are exclusive.
 settle :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Game.Type.Game Bool
 settle pcs = do
   gs <- State.get
@@ -252,26 +204,16 @@ settle pcs = do
                 then becomes Daytime.Night
                 else pure False
 
--- | CR 502.2 (stated again as CR 732.2): as the second part of the untap step,
--- the game checks the turn just ended and may change the designation.
+-- | CR 502.2 / 732.2: as the second part of the untap step, the game checks the
+-- turn just ended. Day becomes night where the previous turn's active player
+-- cast no spells during it, night becomes day where that player cast two or
+-- more, and neither is not checked at all.
 --
---   * CR 502.2's first sentence -- day, and the previous turn's active player
---     cast no spells during it, becomes night
---   * its second -- night, and that player cast two or more, becomes day
---   * its third -- neither, and the check doesn't happen at all
---
--- The count is Game.spellsCastLastTurn, off the finished turn the handoff
--- filed (History.pastTurns) and the players stamped on it: rule 732.2 names
--- exactly one player where a card's Game.turnLog WhichTurn.LastTurn tally asks
--- about every player. Both fold the same log with the same
--- Game.castsPerPlayer, so they agree about the one seat this rule is about.
---
--- A TURN-BASED ACTION that does not use the stack, so it is performed inline by
--- Parun.Engine.Engine's untap arm and nothing is put anywhere.
+-- The count is Game.spellsCastLastTurn, off the finished turn the handoff filed
+-- (History.pastTurns) and the players stamped on it.
 --
 -- CR 502.2a's reading for the shared team turns option needs no arm here: the
--- count is the most any one player on the previous active team cast, which
--- answers "none of them" and "any of them two or more" alike.
+-- count is the most any one player on the previous active team cast.
 untapCheck :: Game.Type.Game Bool
 untapCheck = do
   gs <- State.get

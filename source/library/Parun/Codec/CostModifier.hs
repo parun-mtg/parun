@@ -30,41 +30,38 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 
--- | A bare object keyed by the record's field names. The four Maybe criteria
--- are DEFAULTED to Nothing, a sentence that names no target, no "for each"
--- and no "first" or "second", so a card file writes only the ones it prints;
--- `countedAgainst` to the change's source, and refused beside no `perEach`;
--- `leastTargets` to one, and refused at none, or past one beside no `whichTargets`.
+-- | A bare object keyed by the record's field names, each defaulted field
+-- elided. `countedAgainst` is refused beside no `perEach`; `leastTargets` at
+-- none, or past one beside no `whichTargets`.
 --
--- Refused ('Fields.objectWith''s check): `onlyNth` beside `whichLoyalty`, which no card
--- exercises -- Scryfall o:"first" o:"loyalty abilit" o:"cost", 2026-10-10,
--- finds no printing combining them; an ordinal past the first on an
--- activation -- Scryfall o:"second" o:"abilit" o:"costs" o:"less",
--- 2026-11-14, finds spells only; and a target criterion on an
--- addition to an activation, whose components Parun.Engine.Activate measures
--- before CR 601.2c announces the targets -- Scryfall o:"abilities"
--- o:"activate that target" o:"additional", 2026-10-10, no printing; and a
--- target criterion or an ordinal on an unlock, which CR 709.5e gives neither
--- (Inquisitive Glimmer is the one printing, MTGJSON 2026-11-15); and an
--- optional addition other than to a spell or beside a target criterion or a
--- `perEach`, which Parun.Engine.Cost.withOptionalAdditions offers at CR 601.2b
--- unrepeated -- none of its printings (the five Defilers, Chorus of the
--- Conclave; MTGJSON 2026-11-19) names a target, a count or an activation;
--- and a floor other than on a spell, or beside a target criterion, an ordinal,
--- a target count or a `perEach` -- Trinisphere, a floor on every spell, is the
--- one printing (MTGJSON atomic text "costs? less than", 2026-12-12);
--- and `leastTargets` past one beside `onlyNth`, whose earlier casts and
--- activations Parun.Engine.PlayerEffect.aimedAtSome asks for one target -- Wayta,
--- Trainer Prodigy is the one printing counting them (MTGJSON atomic text "if
--- (it|this spell|that spell|this ability) targets? (two|three|four)", 2026-12-25).
+-- Also refused ('Fields.objectWith''s check), no printing combining them:
+--
+-- - `onlyNth` beside `whichLoyalty` (Scryfall o:"first" o:"loyalty abilit"
+--   o:"cost", 2026-10-10);
+-- - an ordinal past the first on an activation (Scryfall o:"second" o:"abilit"
+--   o:"costs" o:"less", 2026-11-14);
+-- - a target criterion on an addition to an activation, whose components
+--   Parun.Engine.Activate measures before CR 601.2c announces the targets
+--   (Scryfall o:"abilities" o:"activate that target" o:"additional",
+--   2026-10-10);
+-- - a target criterion or an ordinal on an unlock (CR 709.5e; MTGJSON
+--   2026-11-15);
+-- - an optional addition other than to a spell, or beside a target criterion or
+--   a `perEach`, which Parun.Engine.Cost.withOptionalAdditions offers at CR
+--   601.2b unrepeated (MTGJSON 2026-11-19);
+-- - a floor other than on a spell, or beside a target criterion, an ordinal, a
+--   target count or a `perEach` (MTGJSON atomic text "costs? less than",
+--   2026-12-12);
+-- - `leastTargets` past one beside `onlyNth`, whose earlier casts and
+--   activations Parun.Engine.PlayerEffect.aimedAtSome asks for one target
+--   (MTGJSON atomic text "if (it|this spell|that spell|this ability) targets?
+--   (two|three|four)", 2026-12-25).
 --
 -- Unprinted: a keyword's cost changed other than by generic mana with no floor
 -- or confinement, or only for some objects, or reading a target or an ordinal,
--- or of a keyword besides those listed. Scryfall o:/costs( you pay| your
--- opponents pay)? cost/, 2026-12-23, finds Memory Crystal, Catalyst Stone,
--- Warbringer, Henzie "Toolbox" Torre, Auriok Steelshaper and two un-cards worded
--- as it is; Exiled Doomsayer's morph and Inquisitive Glimmer's unlock costs are
--- SpecialActions.
+-- or of a keyword besides those listed (Scryfall o:/costs( you pay| your
+-- opponents pay)? cost/, 2026-12-23). Exiled Doomsayer's morph and Inquisitive
+-- Glimmer's unlock costs are SpecialActions.
 codec :: Codec.Codec CostModifier.CostModifier
 codec =
   let check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of

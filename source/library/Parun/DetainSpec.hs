@@ -47,15 +47,14 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
--- Aim the Arrester's one target slot at this permanent, PINNED rather than
--- searched: an answerer that picked whatever was legal would find the other twin
--- after a mutation and keep the case green.
+-- Aim the Arrester's one target slot at this permanent, pinned rather than
+-- searched: an answerer that picked whatever was legal would find the other
+-- twin after a mutation and keep the case green.
 --
--- FILTERED out of the offered set rather than built from the id, which is not
--- hygiene here: CR 115.1's pool of creatures offers Recipient.ToCreature, and a
--- hand-built Recipient.ToObject of the same permanent is a DIFFERENT recipient
--- that CR 608.2b's re-read at resolution drops -- silently, as a resolution that
--- names nobody.
+-- Filtered out of the offered set rather than built from the id: CR 115.1's
+-- pool of creatures offers Recipient.ToCreature, and a hand-built
+-- Recipient.ToObject of the same permanent is a different recipient that CR
+-- 608.2b's re-read silently drops.
 detainAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
 detainAt victim p = case p of
   Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, offered) -> Set.filter ((== Just victim) . Recipient.objectOf) offered) sets

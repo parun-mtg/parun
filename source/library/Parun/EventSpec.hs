@@ -148,15 +148,13 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     Spec.assertEqWith s "bob's two tokens exist" (Game.objectCount after) (before + 2)
     Spec.assertEqWith s "both on the battlefield" (Set.size (GameState.battlefield after)) 2
 
-  -- The other creation funnel, one rule over. CR 800.4d: "If an object that
-  -- would be owned by a player who has left the game would be created in any
-  -- zone, it isn't created." A conjured card is owned by the conjuring player,
-  -- so neither road creates one for a departed seat -- and the rule is CR 800.4d
-  -- rather than the token case's CR 800.4b, whose remedy is that the object
-  -- remains in its current zone: a conjured card is in no zone to remain in.
+  -- CR 800.4d: a conjured card is owned by the conjuring player, so neither
+  -- creation road makes one for a departed seat. Not the token case's CR
+  -- 800.4b, whose remedy is that the object remains in its current zone: a
+  -- conjured card is in none.
   --
-  -- Both roads on ONE departed board, because the guard is one read of one
-  -- parameter and the two funnels differ only in what they do after it.
+  -- Both roads on one departed board, because the guard is one read and the two
+  -- funnels differ only in what they do after it.
   Spec.it s "CR 800.4d no card is conjured under a player who has left the game" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let goblinCard = Printing.card piker
@@ -244,22 +242,16 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
           [Zone.Battlefield]
       _ -> Spec.assertFailure s "expected exactly one token"
 
-  -- CR 614.1a: Anafenza, the Foremost -- "If a nontoken creature an opponent
-  -- owns would die or a creature card not on the battlefield would be put into
-  -- an opponent's graveyard, exile that card instead." The first redirect in the
-  -- pool that narrows by WHAT the moving object is, which is what
-  -- ZoneChangePattern.whatObject carries.
+  -- CR 614.1a: Anafenza, the Foremost's redirect narrows by what the moving
+  -- object is (ZoneChangePattern.whatObject).
   --
-  -- Anafenza is ALICE's throughout, so `whoseObject = Opponents` reads bob. Every
-  -- case below moves an object to a graveyard the same way, and they differ only
-  -- in whether the Filter admits it -- which is what makes the negative cases
-  -- controls rather than decoration: a redirect that fired for every zone change
-  -- would pass the first case and fail all three of the last.
+  -- Anafenza is alice's throughout, so `whoseObject = Opponents` reads bob.
+  -- Every case below moves an object to a graveyard the same way and differs
+  -- only in whether the Filter admits it.
   --
-  -- Nothing here needs CR 608.2h. Parun.Engine.Event.Core proposes the move BEFORE it
-  -- performs one, so a creature that "would die" is still on the battlefield when
-  -- Replacement.matchesFiltered reads it, which is CR 400.7's "as it last
-  -- existed" reached structurally rather than through last known information.
+  -- Nothing here needs CR 608.2h: Parun.Engine.Event.Core proposes the move
+  -- before it performs one, so a creature that "would die" is still on the
+  -- battlefield when Replacement.matchesFiltered reads it.
   Spec.it s "CR 614.1a Anafenza exiles an opponent's dying nontoken creature" $ do
     anafenza <- S.printingOf s registry "Anafenza, the Foremost"
     piker <- S.printingOf s registry "Goblin Piker"

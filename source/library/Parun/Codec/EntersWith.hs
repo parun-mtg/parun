@@ -17,14 +17,12 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.Subtype as Subtype.Type
 
--- | A bare object keyed by the record's field names, Parun.Codec.AsCopy's shape,
--- carrying that module's @Maybe WithCounters@ wire form for the same payload.
--- Every field is defaulted: a clause omits the half it does not print.
+-- | A bare object keyed by the record's field names. Every field is defaulted:
+-- a clause omits the half it does not print.
 --
--- That the clause grants SOMETHING is 'Fields.objectWith''s check rather than a
--- field's, Parun.Codec.Modal's posture: it is a rule about which arm a card must
--- write -- a clause granting nothing is EntryRewrite.WithCounters -- and has no
--- schema representation.
+-- That the clause grants SOMETHING is 'Fields.objectWith''s check, having no
+-- schema representation: a clause granting nothing is
+-- EntryRewrite.WithCounters.
 --
 -- The ability codec is a PARAMETER for Parun.Codec.CopyException's reason.
 codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (EntersWith.EntersWith ability)

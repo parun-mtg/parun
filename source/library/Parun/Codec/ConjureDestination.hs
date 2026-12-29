@@ -10,14 +10,11 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
 
--- | @Library@ is 'Arm.optionalPayload' so a conjure naming no place (Toralf\'s
--- Disciple) writes the bare tag.
---
--- @Battlefield@ is 'Arm.optionalPayload' rather than 'Arm.payload' for
--- Parun.Codec.Conjure's reason: "onto the battlefield" states nothing about the
--- arrival, so it writes the bare tag and only a stated rider writes a value. An explicit default still decodes, and encodes back to the bare tag,
--- which is the canonical spelling Parun.CardSpec's corpus round trip holds every
--- card file to.
+-- | @Library@ and @Battlefield@ are 'Arm.optionalPayload': a conjure naming no
+-- place in the library (Toralf\'s Disciple), or stating nothing about the
+-- arrival, writes the bare tag. An explicit default still decodes, and
+-- encodes back to the bare tag, the canonical spelling Parun.CardSpec's
+-- corpus round trip holds every card file to.
 codec :: Codec.Codec ConjureDestination.ConjureDestination
 codec =
   Arm.tagged

@@ -133,45 +133,35 @@ casting wanted action = case action of
   Action.Type.ActivateManaAbility _ -> False
 
 -- Pays CR 116.2d's cost by sacrificing the NAMED permanent, and answers every
--- other prompt as the identity does.
+-- other prompt as the identity does, which DECLINES a sacrifice.
 --
--- The victim is PINNED, and that is load-bearing rather than tidy. All four of
--- alice's permanents are legal sacrifices, the Engine among them, so an answerer
--- that took the first candidate could pay by sacrificing the Engine itself --
--- which lifts the prohibition through CR 604.2 instead of through CR 116.2d and
--- leaves every assertion below passing for the wrong reason.
---
--- S.identityAnswer DECLINES a sacrifice, so this arm is also what makes the
--- payment happen at all: without it Cost.pay reports Unpaid and Ignore.ignore
--- restores the board.
+-- The victim is PINNED: an answerer that took the first candidate could pay by
+-- sacrificing the Engine itself, which lifts the prohibition through CR 604.2
+-- instead and leaves every assertion below passing for the wrong reason.
 sacrificing :: ObjectId.ObjectId -> (forall r. Prompt.Prompt r -> r)
 sacrificing victim prompt = case prompt of
   Prompt.ChooseSacrifices {} -> Set.singleton victim
   _ -> S.identityAnswer prompt
 
--- Synthetic Warden of Divided Edicts on bob's precombat main. alice controls the
--- Warden and three Forests; bob controls four and holds a Forest, a Woodland
--- Changeling and a Rampant Growth.
+-- Synthetic Warden of Divided Edicts on bob's precombat main. alice controls
+-- the Warden and three Forests; bob controls four and holds a Forest, a
+-- Woodland Changeling and a Rampant Growth.
 --
 -- WHAT MAKES THE TWO READINGS DISAGREE: the Warden prints two unrelated player
--- abilities and grants the ignore on ONE of them by name -- "your opponents
--- can't cast creature spells" carries the name, "players can't play lands" does
--- not. So alice is reached by the permanent but not by the named ability, and a
--- payment that lifted the permanent would lift a land ban the deal never
--- mentioned.
+-- abilities and grants the ignore on ONE of them by name, "your opponents can't
+-- cast creature spells" and not "players can't play lands". A payment that
+-- lifted the permanent would lift the land ban too.
 --
--- THE SEATS ARE ASYMMETRIC on purpose: the named ability's scope is Opponents, so
--- alice (its controller) is outside it while bob is inside, and every seat
--- controls a permanent so the sacrifice is payable at both -- which leaves CR
--- 116.2d's own WHO as the only conjunct that can separate them.
+-- THE SEATS ARE ASYMMETRIC: the named ability's scope is Opponents, so alice is
+-- outside it while bob is inside, and every seat controls a permanent so the
+-- sacrifice is payable at both.
 --
--- The Growth is the cost control and shares the Changeling's exact {1}{G} off the
--- same Forests: the Warden stops creature spells only, so a sorcery must stay
--- castable on every board here.
+-- The Growth is the cost control, sharing the Changeling's exact {1}{G}: the
+-- Warden stops creature spells only, so it must stay castable on every board
+-- here.
 --
--- Taking the permanent to place as an argument is what gives the land-play
--- assertions their pair: passing a vanilla creature builds the same board with
--- nothing prohibiting anything.
+-- The permanent to place is an argument for the land-play assertions' pair: a
+-- vanilla creature builds the same board with nothing prohibiting anything.
 wardenBoard ::
   Printing.Printing ->
   Printing.Printing ->

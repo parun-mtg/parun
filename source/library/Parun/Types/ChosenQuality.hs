@@ -18,13 +18,12 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
 -- | What a choice of a quality has its chooser pick, written to the object it
--- is made for: as it enters (CR 614.1c, EntryRewrite.ChooseQuality), as it
--- becomes attached (CR 607.2d, AttachRewrite.ChooseQuality), as it resolves
--- (CR 608.2d, Effect.ChooseQuality) or as its cost is paid (CR 601.2h,
--- CostComponent.ChooseQuality). A chosen card is written to its link to that
--- object instead.
+-- is made for: as it enters (CR 614.1c), becomes attached (CR 607.2d) or
+-- resolves (CR 608.2d), or as its cost is paid (CR 601.2h). A chosen card is
+-- written to its link to that object instead.
 --
--- PARAMETRIC in the keyword for the Filter it carries, Parun.Types.CostComponent's reason.
+-- PARAMETRIC in the keyword for the Filter it carries,
+-- Parun.Types.CostComponent's reason.
 data ChosenQuality keyword
   = -- | CR 105.4 / 105.2c: between least and most different colours, of the list's where the card lists them, the chooser picking how many, or colorless where offered, written to ObjectChoices.colors and ObjectChoices.colorless (Painter's Servant, Scuttlemutt, Angelic Intervention, Mangara's Equity).
     Colors ChooseBetween.ChooseBetween ColorlessOption.ColorlessOption (Maybe (NonEmpty.NonEmpty Color.Color))

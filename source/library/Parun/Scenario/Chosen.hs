@@ -46,12 +46,11 @@ import qualified Parun.Types.Response as Response
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.XDecision as XDecision
 
--- | An answer, its objects spelled by `thing`: a player as a recipient, an
--- amount beside what it is for, and a decision or a word as its prompt's reply.
--- Nothing where `thing` spells none of an object it names; for a card outside
--- the game, which its owner alone may see (CR 400.11); for an index, told by
--- its pick (Parun.Types.ShortcutPick); and for what no repeat holds: a look, a
--- random result, or an answer given before the game's first turn.
+-- | An answer, its objects spelled by `thing`. Nothing where `thing` spells
+-- none of an object it names; for a card outside the game, which its owner
+-- alone may see (CR 400.11); for an index, told by its pick
+-- (Parun.Types.ShortcutPick); and for what no repeat holds: a look, a random
+-- result, or an answer given before the game's first turn.
 --
 -- Unprinted: a loop asking which event triggers a delayed ability (CR 603.7b)
 -- would need that event in words.

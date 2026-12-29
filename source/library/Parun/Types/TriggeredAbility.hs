@@ -35,18 +35,11 @@ data TriggeredAbility card ability = MkTriggeredAbility
     -- by CR 613.1f's Modification.LoseNamedAbility.
     name :: Maybe AbilityName.AbilityName,
     -- | Whispering Wizard's "This ability triggers only once each turn",
-    -- Acrobatic Cheerleader's "This ability triggers only once" and Baron
-    -- Strucker, HYDRA Overlord's "Do this only once each turn". A rider on the
-    -- ABILITY rather than a narrowing of the event, which is why it sits here and
-    -- not in the TriggerCondition beside it: the condition still matches every
-    -- occurrence, and the rider says the ability declines all but the first, or
-    -- the first two under Nadu, Winged Wisdom's "only twice each turn".
-    -- Unlimited for every ability that prints no such rider.
-    --
-    -- Enforced at Parun.Engine.Event.Limit.withinTriggerLimit, off the turn-scoped log
-    -- for the per-turn rider, off Parun.Types.History.triggeredThisGame for
-    -- the per-game one and off TurnRegisters.instructionsTakenThisTurn for CR
-    -- 603.2h's.
+    -- Acrobatic Cheerleader's "only once" and Baron Strucker, HYDRA
+    -- Overlord's "Do this only once each turn" (CR 603.2h). A rider on the
+    -- ability: the condition still matches every occurrence, and the ability
+    -- declines all but the first. Unlimited for every ability that prints no
+    -- such rider. Enforced at Parun.Engine.Event.Limit.withinTriggerLimit.
     limit :: TriggerLimit.TriggerLimit,
     -- | CR 113.6b: the zones this ability states it functions in, overriding
     -- every condition's own classification (Summitfest Closing Ceremony's
