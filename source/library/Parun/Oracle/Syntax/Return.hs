@@ -190,7 +190,9 @@ fromHand :: Grammar Taken
 fromHand =
   let chosen (n, f) = ObjectRef.ChosenCardInHand ChosenCardInHand.MkChosenCardInHand {ChosenCardInHand.player = Reference.you, ChosenCardInHand.filter = f, ChosenCardInHand.count = n, ChosenCardInHand.onePer = Nothing}
       held n = Grammar.embed chosen (\r -> case r of ObjectRef.ChosenCardInHand c -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing) (Grammar.after (picked n) " from your hand")
-   in Reference.forgetting (Grammar.choice (fmap (\n -> taking n True Nothing (held n)) numbers))
+      -- "Put ~ from your hand onto the battlefield", of an ability that functions there.
+      itself = taking Oracle.Filter.Singular True (Just Zone.Hand) (Reference.inSlot (Grammar.after Reference.source " from your hand"))
+   in Reference.forgetting (Grammar.choice (itself : fmap (\n -> taking n True Nothing (held n)) numbers))
 
 -- | How a card enters the battlefield, after the word: "tapped under its owner's
 -- control with a +1/+1 counter on it" (CR 110.2a, CR 122.6a, CR 508.4).
@@ -240,8 +242,9 @@ riding mine_ number_ =
         Oracle.Filter.Plural -> [" on each of them", " on them"]
       tallies = Grammar.listed "and" (Grammar.choice [Cost.tallied, Cost.further])
       countered = Grammar.choice (Grammar.exactly "" [] : fmap (Grammar.before " with " . Grammar.after tallies) on)
-      -- CR 303.4i, CR 301.5: what an Aura or an Equipment enters attached to.
-      attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))]
+      -- CR 303.4i, CR 301.5: what an Aura or an Equipment enters attached to, which
+      -- the card a creature became is not.
+      attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Grammar.admitting (\s slot -> Maybe.isNothing (Scope.departed s) || Foldable.notElem slot Reference.arrivals) Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))]
    in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both status controlled) countered) attached)
 
 moving :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Riders -> Effect
@@ -336,10 +339,33 @@ move manner =
             Grammar.before "return " (from fromExile returned),
             Grammar.before "put " (from fromExile restored),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
+            Scope.rarely foremost,
+            -- A card chosen in your graveyard, or the source where its ability
+            -- functions there.
+            Grammar.before "return " (from chosen returned),
+            Scope.rarely (Grammar.before "put " (from chosen put)),
             Grammar.exactly "put your commander into your hand from the command zone" (moving commander Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue),
             Grammar.exactly "exile all graveyards" Effect.ExileAllGraveyards,
             Grammar.exactly "exile all cards from all graveyards" Effect.ExileAllGraveyards
           ]
+      interred s slot = Scope.interred s == Just (slot, True) && Scope.adrift s /= Just slot && Maybe.isNothing (Scope.exiled s)
+      said n literals = taking n True Nothing (Reference.inSlot (Grammar.admitting interred (Grammar.choice (fmap (Reference.anaphor n) literals))))
+      chosen =
+        Grammar.choice
+          [ said Oracle.Filter.Singular ["it", "that card"],
+            said Oracle.Filter.Plural ["them", "those cards"],
+            Scope.rarely (said Oracle.Filter.Plural ["the chosen cards"]),
+            Scope.rarely (taking Oracle.Filter.Singular True Nothing (Reference.inSlot (Grammar.after (Grammar.admitting interred (Reference.pronoun "that card")) " from your graveyard"))),
+            taking Oracle.Filter.Singular True (Just Zone.Graveyard) (Reference.inSlot (Grammar.admitting (\s _ -> Foldable.all Maybe.isNothing [Scope.departed s, Scope.adrift s, fmap fst (Scope.exiled s)]) Reference.source))
+          ]
+      -- "Return to your hand all creature cards in your graveyard that were put
+      -- there this turn", saying first where they go.
+      foremost =
+        Reference.forgetting . Grammar.choice $
+          foldMap (\n -> [first "return to your hand " Zone.Hand (mine n), first "return to the battlefield " Zone.Battlefield (mine n), first "put onto the battlefield under your control " Zone.Battlefield (anyones n)]) numbers
+      first literal zone r = Grammar.embed (\x -> moving (MkTaken Oracle.Filter.Plural True Nothing x) zone LibraryPlacement.defaultValue EntryRiders.defaultValue) (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before literal r)
+      mine n = Grammar.choice [all_ (related PlayerRelation.You) " in your graveyard" n, Reference.inSlot (Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" n)]
+      anyones n = Grammar.choice [all_ (related PlayerRelation.AnyPlayer) " in all graveyards" n, all_ (related PlayerRelation.Opponent) " in your opponents' graveyards" n]
       -- "You may put up to two" is a choice of how many.
       counted wanted = Grammar.admitting (const ((== wanted) . bounded)) moves
    in case manner of

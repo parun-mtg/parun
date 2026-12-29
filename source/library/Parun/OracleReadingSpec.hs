@@ -3200,6 +3200,63 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           [Maybe.isJust (PrintedReplacement.condition r)]
     Spec.assertEqWith s "escapes" escapes [True]
 
+  Spec.it s "reads cards returned to a hand or the battlefield" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        rare scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        aura = permanent {Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura], Scope.host = [Text.pack "enchanted creature"]}
+    Foldable.traverse_
+      (inWording permanent)
+      [ "Return target creature you own to your hand.",
+        "Return one or two target creatures you own to your hand.",
+        "You may return a nonland permanent you own to your hand.",
+        "{T}: Return two target cards from an opponent's graveyard to their hand.",
+        "When ~ dies, return ~ to your hand.",
+        "Whenever you surveil, if ~ is in your graveyard, return ~ to your hand.",
+        "When ~ leaves the battlefield, return the exiled card to its owner's hand.",
+        "When ~ leaves the battlefield, return the exiled cards to their owner's graveyard.",
+        "Whenever ~ attacks, you may put a creature card from your hand onto the battlefield tapped and attacking. Return that creature to your hand at the beginning of the next end step.",
+        "{4}: Put ~ from your hand onto the battlefield.",
+        "Return target creature card from your graveyard to your hand. If you gained life this turn, return that card to the battlefield instead."
+      ]
+    inWording aura "When enchanted creature dies, return ~ to the battlefield at the beginning of the next end step."
+    rare aura "When enchanted creature dies, return that card to the battlefield under its owner's control. Return ~ to the battlefield attached to that creature at the beginning of the next end step."
+    Foldable.traverse_
+      (rare permanent)
+      [ "Return to your hand all creature cards in your graveyard that were put there from the battlefield this turn.",
+        "Return to the battlefield target creature card in your graveyard that was put there from the battlefield this turn.",
+        "Put onto the battlefield under your control all creature cards in all graveyards that were put there from the battlefield this turn.",
+        "Return to their owners' hands all creatures.",
+        "Choose target permanent card in your graveyard that was put there from the battlefield this turn. Return it to your hand.",
+        "Choose up to four target creature cards in your graveyard. Return them to the battlefield.",
+        "Choose target creature card in your graveyard. If that card's mana value is less than or equal to the number of experience counters you have, return it to the battlefield. Otherwise, put it into your hand.",
+        "Return target creature card from your graveyard to your hand. Return that card from your graveyard to the battlefield instead if there are seven or more cards in your graveyard.",
+        "Whenever a creature an opponent controls dies, you may put that card onto the battlefield under your control.",
+        "{T}, Reveal a blue card in your hand: Draw a card.",
+        "{1}: Put ~ onto the battlefield from the command zone."
+      ]
+    let slot = SlotName.MkSlotName . Text.pack
+        moves scope text = do
+          Ability.Triggered t <- Ability.parse scope (Text.pack text)
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          clause <- Foldable.toList (Mode.clauses mode)
+          Effect.MoveToZone m <- Foldable.toList (Clause.effects clause)
+          pure m
+    -- CR 400.7: the card it became, or the one in the graveyard whose ability it
+    -- is.
+    Spec.assertEqWith s "died" (fmap MoveToZone.ref (moves permanent "when ~ dies, return ~ to your hand.")) [ObjectRef.InSlot (slot "became")]
+    Spec.assertEqWith s "an Aura's host died" (fmap MoveToZone.ref (moves aura "when enchanted creature dies, return ~ to the battlefield.")) [ObjectRef.InSlot (slot "became")]
+    Spec.assertEqWith
+      s
+      "in the graveyard"
+      (fmap (\m -> (MoveToZone.ref m, MoveToZone.origin m)) (moves permanent "whenever you surveil, if ~ is in your graveyard, return ~ to your hand."))
+      [(ObjectRef.InSlot (slot "self"), Just Zone.Graveyard)]
+    let unread scope text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse scope (Text.pack text))) 0
+    -- What another player may own goes to its owner's hand (CR 400.3).
+    unread permanent "return target creature you control to your hand."
+    unread permanent "return target creature card from a graveyard to its owner's hand. if you gained life this turn, put that card into your hand instead."
+    -- What a token's creator exiled, which another pile holds.
+    unread permanent {Scope.quoted = True} "when ~ leaves the battlefield, return the exiled card to its owner's graveyard."
+
   Spec.it s "reads what objects share, and different names" $ do
     let rare text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         aura = Scope.empty {Scope.host = [Text.pack "enchanted creature"], Scope.permanent = True}

@@ -10,12 +10,14 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
@@ -110,6 +112,11 @@ move =
       itself = Grammar.admitting (\s _ -> Scope.permanent s && not (gone s) && not (Reference.widowed s) && not (Set.member (Filter.HasSubtype Subtype.Aura) (Scope.kinds s) && Foldable.null (Scope.host s))) Reference.source
       one = Reference.inSlot (Grammar.choice [Reference.remains, became, Reference.again itself (Reference.pronoun "it"), Grammar.admitting (\s _ -> Maybe.isJust (Scope.departed s)) (Reference.pronoun "that card"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular])
       picks = Grammar.choice [Picking.one, Picking.several]
+      -- The card something became as it left, or the permanent a card has become.
+      followed = Grammar.admitting (\s slot -> Foldable.elem slot Reference.arrivals && Maybe.isJust (Scope.departed s) || Scope.risen s == Just slot || Scope.arrived s == Just slot) (Grammar.choice [Reference.pronoun "it", Reference.pronoun "that card", Reference.that])
+      mine r = case r of
+        ObjectRef.ChosenPermanents c -> Foldable.elem (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts (ChosenPermanents.filter c))
+        _ -> False
       those = Grammar.choice [Reference.pronouns "them", Reference.pronouns "those creatures", Reference.thoseTokens]
       many = Grammar.choice [Reference.targetsJoined, Reference.namesakes, Reference.inSlot (Grammar.choice [Reference.targetPermanent Oracle.Filter.Plural, those]), Reference.elected, Reference.every "all " Oracle.Filter.Plural]
    in Grammar.choice
@@ -136,6 +143,25 @@ move =
           put Zone.Hand (between "return " (Reference.every "each " Oracle.Filter.Singular) " to its owner's hand"),
           put Zone.Hand (between "return " (Reference.inSlot (Reference.targetCard PlayerRelation.Opponent Oracle.Filter.Singular)) " to their hand"),
           put Zone.Hand (between "return " pair " from your graveyard to your hand"),
+          -- What is yours goes to your hand: the card the source or another object
+          -- became, or a permanent you own.
+          put Zone.Hand (between "return " (Reference.inSlot (Grammar.choice [became, Reference.remains, followed, Reference.owned Oracle.Filter.Singular, Reference.owned Oracle.Filter.Plural])) " to your hand"),
+          put Zone.Hand (between "return " (Grammar.admitting (const mine) (Grammar.choice [Picking.one, Picking.several])) " to your hand"),
+          put Zone.Hand (between "return " (Reference.inSlot (Reference.targetCard PlayerRelation.Opponent Oracle.Filter.Plural)) " to their hand"),
+          Scope.rarely (put Zone.Hand (Grammar.before "return to their owners' hands " (Reference.every "all " Oracle.Filter.Plural))),
+          Scope.rarely (put Zone.Hand (Grammar.before "return to its owner's hand " (Reference.every "each " Oracle.Filter.Singular))),
+          to Zone.Battlefield (Just Zone.Command) LibraryPlacement.defaultValue (between "put " (Reference.inSlot Reference.source) " onto the battlefield from the command zone"),
+          -- What another ability of the source exiled (CR 607.2a).
+          Reference.forgetting . Grammar.choice $
+            fmap
+              (\(zone, cards, whose) -> put zone (between "return " (apiece cards) whose))
+              [ (Zone.Hand, "the exiled card", " to its owner's hand"),
+                (Zone.Hand, "the exiled cards", " to their owner's hand"),
+                (Zone.Hand, "the exiled cards", " to their owners' hands"),
+                (Zone.Graveyard, "the exiled card", " to its owner's graveyard"),
+                (Zone.Graveyard, "the exiled cards", " to their owner's graveyard"),
+                (Zone.Graveyard, "the exiled cards", " to their owners' graveyards")
+              ],
           to Zone.Hand (Just Zone.Graveyard) LibraryPlacement.defaultValue (between "return " buried " from your graveyard to your hand"),
           -- CR 712.11a.
           Reference.forgetting $
@@ -160,6 +186,13 @@ detaining ref = case moving Zone.Exile Nothing LibraryPlacement.defaultValue ref
   Effect.MoveToZone m -> Effect.MoveToZone m {MoveToZone.duration = Just (MoveDuration.UntilLeavesTheBattlefield Nothing)}
   e -> e
 
+-- | The cards the source's own abilities exiled, said as it leaves (CR 607.2a).
+-- What a token's granted ability says is of its creator's.
+apiece :: String -> Grammar ObjectRef.ObjectRef
+apiece literal =
+  let linked = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
+   in Grammar.admitting (\s _ -> Scope.permanent s && not (Scope.quoted s) && Scope.departed s == Just Target.selfSlot) (Grammar.exactly literal linked)
+
 -- | "Return that card to the battlefield under its owner's control": what was
 -- exiled before it, what has died, or what another ability of the source exiled
 -- (CR 607.2a).
@@ -171,11 +204,9 @@ returning =
       match e = case e of
         Effect.MoveToZone m -> Just (MoveToZone.ref m, MoveToZone.riders m)
         _ -> Nothing
-      returned number g = Grammar.both (Grammar.before "return " (Grammar.after g " to the battlefield")) (Return.riding False number)
+      returned number g = Grammar.choice [Grammar.both (Grammar.before "return " (Grammar.after g " to the battlefield")) (Return.riding False number), Scope.rarely (Grammar.both (Grammar.before "put " (Grammar.after g " onto the battlefield")) (Return.riding False number))]
       -- What left the battlefield is the card it became.
       gone = Grammar.admitting (\s slot -> Foldable.elem slot Reference.arrivals && Maybe.isJust (Scope.departed s)) (Grammar.choice [Reference.pronoun "it", Reference.pronoun "that card"])
-      linked = ObjectRef.EachCardInExiledPile EachCardInExiledPile.MkEachCardInExiledPile {EachCardInExiledPile.pile = ExiledPile.OwnAbilities, EachCardInExiledPile.filter = Nothing, EachCardInExiledPile.top = False, EachCardInExiledPile.departed = False}
-      apiece literal = Grammar.admitting (\s _ -> Scope.permanent s && Scope.departed s == Just Target.selfSlot) (Grammar.exactly literal linked)
    in Reference.forgetting . Grammar.embed make match $
         Grammar.choice
           [ returned Oracle.Filter.Singular (Reference.inSlot (Reference.banished False ["it", "that card"])),
@@ -186,6 +217,8 @@ returning =
             -- The source by name, which it exiled.
             Scope.rarely (returned Oracle.Filter.Singular (Reference.inSlot (Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Reference.banished False [Reference.self])))),
             returned Oracle.Filter.Singular (Reference.inSlot gone),
+            -- The card the source became, by its name.
+            returned Oracle.Filter.Singular (Reference.inSlot (Grammar.choice [Reference.remains, Grammar.admitting (\s _ -> Scope.departed s == Just Target.selfSlot) (Grammar.exactly Reference.self Target.becameSlot)])),
             returned Oracle.Filter.Singular (apiece "the exiled card"),
             returned Oracle.Filter.Plural (apiece "the exiled cards")
           ]

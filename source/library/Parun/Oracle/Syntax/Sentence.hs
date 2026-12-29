@@ -189,7 +189,7 @@ against first second =
 -- where the cards looked at are is as before it.
 undone :: Grammar a -> Grammar b -> Grammar (a, b)
 undone first second =
-  let before_ s after = after {Scope.pile = Scope.pile s, Scope.exiled = Scope.exiled s, Scope.adrift = Scope.adrift s, Scope.antecedent = if Foldable.null (Scope.antecedent s) then Scope.antecedent after else Scope.antecedent s, Scope.called = if Foldable.null (Scope.antecedent s) then Scope.called after else Scope.called s, Scope.plural = if Foldable.null (Scope.antecedent s) then Scope.plural after else Scope.plural s}
+  let before_ s after = after {Scope.pile = Scope.pile s, Scope.exiled = Scope.exiled s, Scope.adrift = Scope.adrift s, Scope.risen = Scope.risen s, Scope.antecedent = if Foldable.null (Scope.antecedent s) then Scope.antecedent after else Scope.antecedent s, Scope.called = if Foldable.null (Scope.antecedent s) then Scope.called after else Scope.called s, Scope.plural = if Foldable.null (Scope.antecedent s) then Scope.plural after else Scope.plural s}
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens first,
           Grammar.parse = \s t -> do
@@ -469,7 +469,7 @@ choosingTwo g =
 
 choosingOne :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
 choosingOne g =
-  let chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular])) joints))
+  let chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Plural])) joints))
       target = chosenBefore [". ", ", then "]
       worked n = case n of
         SlotCount.Computed _ -> True

@@ -639,6 +639,16 @@ targetCard relation number =
       distinct = Monad.guard (relation == PlayerRelation.You && number == Oracle.Filter.Plural) *> [targetCardFrom relation (Just (Together.Differing DifferentIn.Names)) (" with different names" <> place) number]
    in Grammar.choice (targetCardFrom relation together place number : distinct)
 
+-- | "Target creature you own", which goes to your hand.
+owned :: Oracle.Filter.Number -> Grammar SlotName.SlotName
+owned number =
+  let g = targetPermanent number
+      yours s slot = Foldable.any (Foldable.elem (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)) . foldMap Noun.conjuncts . TargetSlot.filter) (Map.lookup slot (Scope.slots s))
+   in g
+        { Grammar.parse = \s t -> Attempt.among (filter (\(slot, after, _) -> yours after slot)) (Grammar.parse g s t),
+          Grammar.render = \s slot -> Monad.guard (yours s slot) *> Grammar.render g s slot
+        }
+
 -- | A target card in such graveyards, with the words saying where.
 targetCardFrom :: PlayerRelation.PlayerRelation -> Maybe Together.Together -> String -> Oracle.Filter.Number -> Grammar SlotName.SlotName
 targetCardFrom relation = targetCardIn (ZoneScope.Scoped (PlayerScope.Related relation))
@@ -657,7 +667,7 @@ targetCardIn graveyards together place number =
       capped g = Grammar.embed (\(t, cap) -> t {TargetSlot.total = cap}) (\t -> Just (t {TargetSlot.total = Nothing}, TargetSlot.total t)) (Grammar.both g (if number == Oracle.Filter.Plural then totalled else Grammar.exactly "" Nothing))
       arrived = Grammar.embed (\(t, f) -> t {TargetSlot.filter = fmap Noun.conjunction (Noun.arriving (foldMap Noun.conjuncts (TargetSlot.filter t)) f)}) (\t -> fmap (\(fs, f) -> (t {TargetSlot.filter = if Foldable.null fs then Nothing else Just (Noun.conjunction fs)}, f)) (Noun.arrived (foldMap Noun.conjuncts (TargetSlot.filter t))))
       described g = arrived (Grammar.both (Grammar.after (capped (single (Grammar.partials [pooled (Pool.CardsInGraveyard graveyards) []] g))) place) (Noun.putThere number))
-   in noting (\slot s -> s {Scope.called = [Text.pack "card"], Scope.interred = Just slot}) . naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ countedSlot number (described phrase) (described (otherwise_ True phrase))
+   in noting (\slot s -> s {Scope.called = [Text.pack "card"], Scope.interred = Just (slot, graveyards == ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You))}) . naming number . announced . Grammar.embed (\t -> t {TargetSlot.together = together}) grouped $ countedSlot number (described phrase) (described (otherwise_ True phrase))
 
 -- | A target card exiled by another ability of the source, " exiled with ~"
 -- (CR 607.2a).

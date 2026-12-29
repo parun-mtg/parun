@@ -88,34 +88,30 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "origin": "Graveyard",
                           "ref": {
-                            "type": "EachCard",
+                            "type": "EachCardInGraveyard",
                             "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "EnteredThisTurn",
-                                  "value": {
-                                    "to": "Graveyard"
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "EnteredThisTurn",
+                                    "value": {
+                                      "to": "Graveyard"
+                                    }
                                   }
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Owner",
-                                    "relation": "You"
-                                  }
-                                },
-                                {
-                                  "type": "IsInZone",
-                                  "value": "Graveyard"
+                                ]
+                              },
+                              "graveyards": {
+                                "type": "Scoped",
+                                "value": {
+                                  "type": "You"
                                 }
-                              ]
+                              }
                             }
                           },
                           "zone": "Hand"
