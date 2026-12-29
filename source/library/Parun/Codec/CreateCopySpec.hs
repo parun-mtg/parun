@@ -24,9 +24,8 @@ import qualified Parun.Types.TapState as TapState
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CreateCopy" $ do
-  -- A count of one is the default, so every card that mints a single copy
-  -- writes the original alone. Before #1305 that was a second payload SHAPE rather
-  -- than an omitted key.
+  -- A count of one is the default, so a card that mints a single copy writes
+  -- the original alone.
   Spec.it s "MkCreateCopy, a single copy: the count is omitted" $
     CommonSpec.assertCodec
       s

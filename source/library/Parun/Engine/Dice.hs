@@ -216,41 +216,19 @@ spendLimit stated modifier gs = case stated of
           }
   _ -> gs
 
--- | CR 706.6: throw away the `n` lowest of these rolls, so that what comes back
--- is the rolls the instruction may still read. Rule 706.6 makes an ignored roll
--- one that HAPPENED -- the die was thrown and its face asked for -- and is then
--- treated as never having happened, so this runs on the results rather than on
--- the count of dice, and the caller has already asked for every face. `value` is
--- the number a roll is compared by: a die's result, or the 1 or 20 a coin stands
--- for (Pokey, the Scallywagg). The planar die has none (CR 901.3a), so its
--- caller gives every roll one value and keys each by its face: "ignore one"
--- (Ichor Elixir) is then the roller's choice among them all.
+-- | CR 706.6: throw away the `n` lowest of these rolls. An ignored roll HAPPENED,
+-- so the caller has already asked for every face. `value` is the number a roll is
+-- compared by: a die's result, or the 1 or 20 a coin stands for; the planar die
+-- has none (CR 901.3a), so its caller gives every roll one value.
 --
--- ONE AT A TIME, re-finding the minimum after each, because CR 706.6's sentence
--- is "the lowest roll" singular and two rows each ignore their own: over [1,1,5]
--- a single ignore leaves [1,5] and a second leaves [5], where a pass that took
--- every copy of the minimum at once would leave [5] for both.
+-- ONE AT A TIME, re-finding the minimum after each: over [1,1,5] a single ignore
+-- leaves [1,5] and a second [5].
 --
--- A TIE is asked about only where the board can tell the tied rolls apart.
--- Rule 706.6's third sentence gives the roller the choice "if multiple results
--- are tied for the lowest". Tied rolls are equal NUMBERS, so where nothing else
--- separates them dropping either leaves the instruction the same results, and
--- where the rules leave nothing to ask, don't prompt -- the first is taken, so a
--- transcript replays. `key` is what else a roll carries: the player who threw it
--- (Pippa, Duchess of Dice's ruling gives a reroll to its thrower's "whenever you
--- roll"), or the outcome of the call a coin standing for a die was flipped
--- against, or inside a reroll the face it was thrown with before a reroll of
--- it, which the reroll's own event reads, or the rerolls it carries and the
--- board each came up on. Where the tied rolls differ in it, the roller chooses
--- which is ignored, through Prompt.ChooseDieResult, offered one roll per
--- distinct key, earliest first, each as `shownOf` shows it, which the caller
--- keeps apart wherever the keys differ. FILTERED, NOT TRUSTED: an index past
--- the end ignores the first.
---
--- Ignoring more rolls than were made leaves none rather than failing; the
--- instruction then binds nothing and reads an unbound slot. Unreachable from card
--- data -- every ignore comes from a row that added the die it ignores -- and so
--- defensive.
+-- A TIE is asked about only where `key`, what else a roll carries, tells the tied
+-- rolls apart; otherwise the first is taken. The roller chooses through
+-- Prompt.ChooseDieResult, offered one roll per distinct key, each as `shownOf`
+-- shows it; an index past the end ignores the first. Ignoring more rolls than
+-- were made leaves none.
 ignoreLowest :: (Ord k) => PlayerId.PlayerId -> (a -> Integer) -> (a -> k) -> (a -> (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural])) -> Natural.Natural -> [a] -> Game.Type.Game [a]
 ignoreLowest roller valueOf keyOf shownOf n rolls = case NonEmpty.nonEmpty rolls of
   Just held | n > 0 -> do

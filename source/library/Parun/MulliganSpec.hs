@@ -268,10 +268,9 @@ takeOpeningAt picks p = case p of
 -- Takes the first offered CR 103.6 action for the first `k` offers, declines the
 -- next, and keeps; every offer's candidate list is recorded.
 --
--- takeThenDecline's shape on the other channel, and bounded by the ANSWERER for
--- that helper's reason. `k` greater than one is how the CR 103.6b cap becomes
--- observable: an interpreter that WOULD take the action twice can only do so if
--- the window offers it twice.
+-- `k` greater than one is how the CR 103.6b cap becomes observable: an
+-- interpreter that WOULD take the action twice can only do so if the window
+-- offers it twice.
 takeOpeningThenDecline :: Int -> Prompt.Prompt r -> State.State [[(ObjectId.ObjectId, HandActionIndex.HandActionIndex)]] r
 takeOpeningThenDecline k p = case p of
   Prompt.OpeningHandAction _ _ candidates -> do
@@ -374,9 +373,6 @@ bottomInventing p = case mulliganingTwice p of
     Prompt.Bottom {} -> [ObjectId.MkObjectId 9998, ObjectId.MkObjectId 9999]
     _ -> S.identityAnswer p
 
--- #222: an answer that is not a permutation of the library must not become the
--- library. CR 701.24a defines a shuffle as randomising the order of the cards
--- that are there -- not as replacing them.
 -- Answers Prompt.Shuffle with a fixed list, whatever was offered -- the lying
 -- interpreter #222 is about. Top-level so it stays polymorphic in the prompt's
 -- result type; a `let` binding would not.

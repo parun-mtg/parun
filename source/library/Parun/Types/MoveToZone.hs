@@ -11,44 +11,27 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Zone as Zone
 
--- | The payload of Parun.Types.Effect's MoveToZone arm (#1305).
---
--- Six of the eight fields are optional in the sense that a card stating nothing
--- about them writes nothing: the riders when they are CR 110.5b's default, the
--- bound slot when nothing looks back at the move, the origin zone when the
--- effect names none (CR 113.6m), the placement when it is the default end (CR
--- 401.2), the duration when the move is CR 610.1's plain one, which is every
--- move but the handful rule 610.3 covers, and the piling when the objects
--- are no pile (CR 700.3). On the wire those are absent KEYS. Before #1305 they were a
--- variable-length array tail, and which element was which had to be recovered
--- from each one's JSON type.
+-- | The payload of Parun.Types.Effect's MoveToZone arm.
 --
 -- The origin zone is what CR 113.6m's "out of a particular zone" reads, a
--- CLASSIFICATION of the effect (Parun.Engine.EffectZone), and the resolver moves
--- only what is in it.
+-- CLASSIFICATION of the effect (Parun.Engine.EffectZone), and the resolver
+-- moves only what is in it.
 --
--- The LibraryPlacement is the END a LIBRARY destination arrives at (CR 401.2's
--- order), either stated -- Griptide's "on top of its owner's library", against
--- Unsummon's silence -- or left to a player, each moved object's OWNER in
--- Aetherspouts. Its third reading states the end and takes CR 401.4's
--- arrangement away from the owner, making the batch random: Endurance's "on the
--- bottom of their library in a random order". Inert for every other destination,
--- so a card that states one on a non-library move states something nothing
--- reads; a CardSpec lint additionally forbids EndChosenBy there, since that one
--- would ask a player a question with no board behind it.
+-- The LibraryPlacement is the END a LIBRARY destination arrives at (CR 401.2),
+-- either stated (Griptide), or left to each moved object's OWNER
+-- (Aetherspouts), or stated with a random order in place of CR 401.4's
+-- arrangement (Endurance). Inert for every other destination; a CardSpec lint
+-- forbids EndChosenBy there, which would ask a player a question with no board
+-- behind it.
 --
--- The MoveDuration is CR 610.3's "until", which makes the move one half of a
--- pair: the resolver declines it outright when the event has already happened
--- (CR 610.3a, CR 610.3b) and registers what did move in GameState.movedUntil,
--- whose sweep performs rule 610.3's second one-shot effect. Nothing on a card
--- returns the object, and nothing may: writing the return as a second triggered
--- ability puts it on the stack, where rule 610.3 gives nobody a window to
--- respond -- see #2626. UntilLeavesTheBattlefield with no slot names the SOURCE
--- leaving the battlefield, so it belongs on a permanent's ability; a card stating
--- it on an instant's or sorcery's effect states an event that has already
--- happened when the spell resolves (CR 608.1 puts the source on the stack), and
--- every such move is declined. Nothing lints that, as nothing lints the
--- placement one paragraph up.
+-- The MoveDuration is CR 610.3's "until": the resolver declines the move
+-- outright when the event has already happened (CR 610.3a, CR 610.3b) and
+-- registers what did move in GameState.movedUntil, whose sweep performs rule
+-- 610.3's second one-shot effect. Card data must not write the return as a
+-- second triggered ability, which would use the stack and give players a window
+-- to respond (see #2626). UntilLeavesTheBattlefield with no slot names the
+-- SOURCE, so it belongs on a permanent's ability: on an instant's or sorcery's
+-- effect every such move is declined, and nothing lints that.
 data MoveToZone ability = MkMoveToZone
   { ref :: ObjectRef.ObjectRef,
     zone :: Zone.Zone,

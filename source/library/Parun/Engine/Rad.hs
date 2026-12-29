@@ -21,10 +21,11 @@
 -- for a KEYWORD ACTION (CR 701.54) and wrong here, rule 729.1 naming no action
 -- of its own.
 --
--- CR 729.1a's "life loss from radiation" is the one thing rule 729.1 states that
--- ordinary vocabulary cannot: the loss below carries
+-- CR 729.1a's "life loss from radiation" is the one thing rule 729.1 states
+-- that ordinary vocabulary cannot: the loss below carries
 -- LifeLossCause.ByRadiation, which is what Strong, the Brutish Thespian's
--- replacement narrows by. Parun.RadSpec's Strong group proves it.
+-- replacement narrows by. data/scenarios/rad's
+-- cr-729-1a-the-loss-from-radiation-becomes-a-gain-and-damage-on proves it.
 module Parun.Engine.Rad where
 
 import qualified Data.Sequence as Seq
@@ -133,11 +134,10 @@ ability =
           -- loses 1 life" -- one life per card, which is the count
           -- itself.
           --
-          -- CR 729.1a's cause, the one field of this ability that no
-          -- card could have written: rule 729.1a makes "life loss
-          -- from radiation" mean a loss this very ability caused, so
-          -- the loss says so and Parun.Engine.Replacement.applies
-          -- narrows by it.
+          -- CR 729.1a's cause, the one field of this ability that no card could
+          -- have written: rule 729.1a makes "life loss from radiation" mean a
+          -- loss this very ability caused, so the loss says so and
+          -- Parun.Engine.Replacement.applies narrows by it.
           Effect.LoseLife
             ( LifeLoss.MkLifeLoss
                 (PlayerRef.Relative PlayerRelation.You)

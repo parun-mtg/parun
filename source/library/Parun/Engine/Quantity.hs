@@ -268,21 +268,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         pure zc
    in case quantity of
         Quantity.Literal n -> Just n
-        -- CR 202.3 / 208.1 read through the injected view, so this arm never
-        -- learns whether it is looking at a live projection or a CR 608.2h snapshot
-        -- -- the caller decides that by which ViewOf it supplies
-        -- (Projection.fullView vs. Projection.viewWithLastKnown). Mana value too,
-        -- since CR 707.2 makes mana cost copiable: a Clone entering as a copy of
-        -- Darksteel Myr has mana value 3 and not the 4 its own printed {3}{U} would
-        -- give. Which face the printed cost came off (CR 712.6d, CR 708.2a) is
-        -- settled at the projection's seed.
-        --
-        -- Nothing when the view cannot say: no object to ask, no power or toughness
-        -- (not a creature, CR 208.3), or gone with no last known information kept.
-        -- An ability on the stack answers CR 202.3a's 0 like any other object
-        -- (Projection.View.baseCharacteristics), and the CR 613 projection
-        -- (Projection.fullView, Projection.viewUpTo) projects an object in any
-        -- zone, so answers CR 202.3 off the battlefield too.
+        -- CR 202.3 / 208.1 read through the injected view, so this arm
+        -- never learns whether it is a live projection or a CR 608.2h
+        -- snapshot. Mana value too, since CR 707.2 makes mana cost
+        -- copiable. Nothing when the view cannot say: no object, no power
+        -- or toughness (CR 208.3), or gone with nothing kept.
         --
         -- Under Filter.zeroMissingPowerToughness an OBJECT lacking power or
         -- toughness reads CR 107.2's 0 instead (One with the Stars' ruling of
@@ -372,22 +362,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 601.2d: the recipient's part of the slot's announced division, which
         -- the caller applying the effect to that recipient hands over.
         Quantity.Share slot -> fmap toInteger (Map.lookup slot (Filter.shares context))
-        -- CR 701.4b: was the action taken at all? The BINDING alone answers it,
-        -- read out of the announcement's context rather than off the board, which
-        -- is what the rule's "regardless of whether or not the revealed card or
-        -- chosen permanent still has that quality" asks for -- the object may
-        -- have changed zones, lost the quality, or ceased to exist since the
-        -- payment, and none of that is this phrase's question. The cost's own
-        -- Filter settled the quality when the slot was bound.
-        --
-        -- Never Nothing: an unbound slot is an honest 0 (the payer did not take
-        -- the action) rather than a hole, which is InSlot's answer above turned
-        -- around -- that arm asks for a number a slot HOLDS, this one for whether
-        -- the slot is there.
-        --
-        -- A slot holding an AMOUNT is there too: rule 701.67a's waterbend
-        -- payment may tap nothing, so Binding.waterbendCost records the amount
-        -- paid rather than an object (Spirit Water Revival).
+        -- CR 701.4b: was the action taken at all? The BINDING alone
+        -- answers it, never the board: the object may have changed since
+        -- the payment. An unbound slot is an honest 0, not Nothing as
+        -- InSlot's is. A slot holding an AMOUNT is there too: CR
+        -- 701.67a's waterbend payment may tap nothing
+        -- (Binding.waterbendCost).
         Quantity.WasBound slot ->
           Just (if Set.null (Map.findWithDefault Set.empty slot (Filter.slotObjects context)) && Map.notMember slot (Filter.boundAmounts context) then 0 else 1)
         -- WasBound's count rather than its yes-or-no, off the binding for the
@@ -456,21 +436,15 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- determine the value of a variable, the sum of the answers is used". One
         -- exiled card, the ordinary case, sums to itself.
         --
-        -- The membership test is the relation and not a zone sweep, so a card
-        -- exiled by a second copy of the same printing is not counted. Parun.PowerToughnessSpec's "CR
-        -- 607.2a/613.4c the static ability reads the card its own trigger exiled" is
-        -- what proves that half: it leaves an unlinked card sitting in exile, which a
-        -- zone sweep would add in.
+        -- The membership test is the relation, not a zone sweep:
+        -- data/scenarios/power-toughness's "CR 607.2a/613.4c Phyrexian Ingester
+        -- gets +X/+Y of the card its own imprint trigger exiled" proves it.
+        -- Game.linkedPile's GameState.exile intersection is a REGRESSION FENCE:
+        -- the pile is the cards in exile now, and CR 400.7 mints a new object as
+        -- one leaves.
         --
-        -- Game.linkedPile's GameState.exile intersection is a REGRESSION FENCE rather than
-        -- proven behaviour. Dropping it leaves the suite green, because CR 400.7 mints
-        -- a new object as the card leaves exile and the stale key then projects
-        -- nothing -- so both readings answer the same. It is kept because CR 400.7 is
-        -- what the sentence means: the pile is the cards that are in exile now.
-        --
-        -- An empty pile is 0 and not Nothing, which is the sum of no answers; a member
-        -- that cannot answer (an exiled card with no power) makes the whole read
-        -- Nothing, which is Plus' posture.
+        -- An empty pile is 0; a member that cannot answer makes the whole
+        -- read Nothing, Plus' posture.
         --
         -- `Filter.source` and not `mOid`, since rule 607.2a links two abilities of one
         -- OBJECT and the object this quantity is aimed at need not be the ability's
@@ -1241,24 +1215,15 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- has resolved during the turns named, activated or triggered, folded off
         -- their log (Game.turnLog).
         --
-        -- Keyed on the object's SOURCE (Game.sameAbility) and not on its id, which is the whole of CR
-        -- 707.10b's third sentence: a copy of an ability carries the original's
-        -- Source (Resolve.Effect.copyOnStackOf), so the two resolutions land on one
-        -- key. Keying on the id would file them apart, and CR 400.7 would file two
-        -- activations or firings of one permanent's ability apart as well.
+        -- Keyed on the object's SOURCE (Game.sameAbility), not its id, so
+        -- a copy's resolutions land on the original's key (CR 707.10b).
+        -- The LIVE object first: it is still on the stack while its own
+        -- clauses run. Snapshots.stackArchive behind it is a REGRESSION
+        -- FENCE.
         --
-        -- The LIVE object first, which is the ordinary read: rule 608.2n ceases the
-        -- ability at the END of its resolution, so it is still on the stack while its own
-        -- clauses run. Snapshots.stackArchive behind it is a REGRESSION FENCE rather than
-        -- a proved line: the object asked is the one resolving, still live, and an
-        -- ability Game.cease filed there would answer under its own Source, the same
-        -- key.
-        --
-        -- Always a number where the aim has a source, never Nothing: an ability that has
-        -- resolved no times is 0, which is an answered question. Nothing only where the
-        -- evaluation is aimed at no object at all, or at an id naming nothing --
-        -- EnteredThisTurn's posture. An object that is not an ability reads 0, no other
-        -- Source being a key in this log.
+        -- An ability that has resolved no times is 0; Nothing only where
+        -- the aim is at no object, or an id naming nothing. An object
+        -- that is not an ability reads 0.
         --
         -- A COPY of the ability answers off its OWN id, CR 707.10's last sentence making
         -- it an ability of its own: Resolve.Effect's CopyStackObject arm re-stamps CR
@@ -1461,19 +1426,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 400.7 / 400.3 read as a 0/1: did the object this evaluation is aimed at
         -- enter the battlefield out of the named player's copy of the named zone?
         --
-        -- EnteredThisTurn's arm with the origin zone tested as well, so its whole
-        -- haddock carries over -- the live read off TurnRegisters.events, the log's own
-        -- extent standing in for "this turn", and the keying on ZoneChange.object.
-        --
-        -- WHOSE copy is the entrant's OWNER: CR 400.3 sends a card to its owner's copy
-        -- of a per-player zone, so the graveyard it left was its owner's. That is read
-        -- through the INJECTED VIEW rather than off the board: CR 603.4 re-checks an
-        -- intervening "if" on resolution, by which time the entrant may be gone, and
-        -- Event.interveningHolds and Stack's re-check both inject
-        -- Projection.viewWithLastKnownAnywhere so CR 608.2h still answers. A view that
-        -- cannot describe the object at all is Nothing, which Condition.holds collapses
-        -- to False. That view has to answer the OWNER as well as the characteristics,
-        -- which is what LastKnown.owner is for.
+        -- EnteredThisTurn's arm with the origin zone tested as well.
+        -- WHOSE copy is the entrant's OWNER (CR 400.3), read through the
+        -- INJECTED VIEW rather than off the board, since CR 603.4
+        -- re-checks an intervening "if" when the entrant may be gone (CR
+        -- 608.2h).
         --
         -- CR 608.2i is why the log read is the rule and not a convenience: an entry is a
         -- completed action, and a check needing information about one finds its object
@@ -1482,71 +1439,27 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- differently from the first, and what a board can observe is that it reads the
         -- LOG. Breathless Knight proves it in Parun.ConditionSpec: kill the entrant with
         -- the trigger on the stack and the +1/+1 counter still lands.
-        --
-        -- The clause is a printed FAMILY, not a card or two: Scryfall
-        -- o:/(was|were) cast from|you cast it from/ o:entered, unique=cards,
-        -- 2026-08-31, nine printings, of which eight state it as an intervening "if"
-        -- (Fblthp, the Lost is the ninth, whose "if" opens a second sentence and so is
-        -- ordinary English by CR 603.4's own parenthetical; nothing prints the older
-        -- "entered the battlefield from" wording). The narrower o:"entered from"
-        -- returns eight and misses Twilight Diviner, whose clause reads "entered or
-        -- were cast from a graveyard".
-        --
-        -- Archfiend's Vessel is the one member whose clause and whose effect name the
-        -- SAME object, which is exactly why it cannot observe this: a Vessel that left
-        -- the battlefield fails CR 603.6's find and makes no Demon whichever way the
-        -- re-check answered. Every other member reads the ENTRANT and acts elsewhere --
-        -- Grist, Voracious Larva transforms Grist, Kotis, Sibsig Champion and
-        -- Breathless Knight put counters on themselves, Celes, Rune Knight puts one on
-        -- each creature you control, Extraordinary Journey draws you a card, Twilight
-        -- Diviner copies one of the entrants, Prized Amalgam returns its own card -- so
-        -- killing the entrant between the two checks tells a log read from a live-board
-        -- one.
         Quantity.EnteredFrom inZone -> do
           oid <- mOid
           pids <- playersOf (InZone.player inZone)
           owner <- Filter.owner =<< viewOf oid
           let entered = Foldable.any (\zc -> ZoneChange.from zc == InZone.zone inZone) (entriesOf oid)
           pure (if Foldable.elem owner pids && entered then 1 else 0)
-        -- CR 601.2a / 400.3 read as a 0/1: was the object this evaluation is aimed at
-        -- cast, by a player the payload's `caster` names, out of a copy of the zone its
-        -- `from` names, if it names one?
-        --
-        -- Two hops rather than one, because CR 400.7 puts a whole object between the
-        -- cast and the entry: the spell the card became is ZoneChange.departed of the
-        -- stack-to-battlefield entry, and GameEvent.SpellCast files the zone under that
-        -- id (Parun.Types.SpellWasCast.zone). Nothing else records it -- the permanent
-        -- has no memory of the spell's origin.
-        --
-        -- THREE questions the rules distinguish, answered off TWO references: whose
-        -- copy of the zone, who owns the card, and who cast the spell. The first two
-        -- are one question by CR 400.3, which puts a card only in its OWNER's library,
-        -- hand or graveyard, and CR 400.1's shared zones can only take
-        -- PlayerRef.Relative AnyPlayer (Parun.Codec.InZone.undividedShared) where both conjuncts
-        -- go vacuous; that pair is `from`, read exactly as EnteredFrom reads its own.
-        -- CR 601.2a's caster is `caster`, and it really does come apart from the other
-        -- two: Tinybones, the Pickpocket casts a nonland permanent card out of the
-        -- graveyard of the player it damaged, so Breathless Knight's "you cast it from
-        -- A graveyard" is Relative You over Relative AnyPlayer's graveyards and its two halves
-        -- disagree on that board. Fblthp, the Lost's agentless "was cast from your
-        -- library" constrains them the other way round.
-        --
-        -- All three conjuncts are PROVED there rather than fenced, which is what one
-        -- reference could not do: Parun.ConditionSpec's ForeignGraveyardCast reads one
-        -- such cast with three cards at once, and each conjunct is the only thing
-        -- answering for one of them -- the Knight's counter for the zone, the Vessel's
-        -- absent Demon for the owner, and bob's Prized Amalgam arming nothing for the
-        -- caster.
-        --
-        -- An object that reached the battlefield any OTHER way answers 0 rather than
-        -- Nothing, `spells` coming up empty: a permanent put there by an effect was not
-        -- cast at all, which is an answered question and the disjunct's other half
-        -- (EnteredFrom) is what covers it.
         -- CR 601.2i: read on the board the source spell became cast on
         -- (Projection.withCastBoard frames it). An object never cast, a spell
         -- copy included, answers 0: Draconic Roar's ruling of 2015-02-25 has a
         -- copy's caster get no bonus for controlling a Dragon.
         Quantity.AsCast inner -> Filter.asCast context inner
+        -- CR 601.2a / 400.3, a 0/1: was the object this evaluation is aimed at
+        -- cast, by a player `caster` names, out of a copy of the zone `from`
+        -- names, if it names one?
+        --
+        -- Two hops, because CR 400.7 puts a new object between the cast and the
+        -- entry: the spell is ZoneChange.departed of the stack-to-battlefield
+        -- entry, and GameEvent.SpellCast files the zone under that id. `caster`
+        -- and `from` come apart (Tinybones, the Pickpocket);
+        -- Parun.ConditionSpec's ForeignGraveyardCast proves every conjunct. An
+        -- object that arrived any OTHER way answers 0, not Nothing.
         Quantity.WasCastFrom castFrom -> do
           oid <- mOid
           -- An absent zone constrains neither the zone nor its owner (CR 603.4).
@@ -2298,16 +2211,6 @@ partySizeOf viewOf pid gs =
           (Set.toList (Set.powerSet types))
    in toInteger (Foldable.foldr (max . Set.size) 0 (filter fillable (Set.toList (Set.powerSet partyTypes))))
 
--- CR 702.30a's clock for one object, live or remembered: Object.controlClock
--- while the permanent is on the battlefield, and CR 608.2h's
--- Parun.Types.LastKnown.controlClock once CR 400.7 has deleted the incarnation
--- that carried it. Empty for an id naming neither, which reads as "no window",
--- Parun.Types.ControlClock's own spelling of that.
---
--- The live read FIRST, Parun.Engine.Target.lastKnownAdmits' ordering turned round:
--- a permanent still on the battlefield has a clock that is still moving, and its
--- record would be a stale one from an earlier incarnation of the same id.
-
 -- | CR 110.2 / 608.2i: did this player come to control this object this turn?
 -- A GameEvent.ControlChanged to them, or an entry this turn under them, the
 -- ruling's other way to come under control. An entrant's first controller is
@@ -2385,6 +2288,8 @@ landPlayedOf event = case event of
   GameEvent.LandPlayed played -> Just played
   _ -> Nothing
 
+-- CR 702.30a's clock for one object, live or by last known information (CR
+-- 608.2h); empty for an id naming neither, which reads as "no window".
 controlClockOf :: GameState.GameState -> ObjectId.ObjectId -> Map.Map PlayerId.PlayerId ControlClock.ControlClock
 controlClockOf gs oid = Maybe.fromMaybe Map.empty (Game.liveOrLastKnown Object.controlClock LastKnown.controlClock oid gs)
 

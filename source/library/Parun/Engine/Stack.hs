@@ -130,7 +130,7 @@ beginResolutionControl oid gs =
 -- the turn -- a Word of Command cast at a Mindslavered player hands that player
 -- back to the Mindslaver's controller, not to themselves; see #3351. Rule
 -- 724.1's own expiry stays Parun.Engine.Engine.beginTurnOf's, and
--- Parun.GameSpec's "CR 724.1a gameplay: Word of Command over a Mindslaver hands
+-- data/scenarios/game's "CR 724.1a gameplay: Word of Command over a Mindslaver hands
 -- bob back to alice, not to himself" is what proves the hand-back.
 --
 -- A WhileResolving row outlives the resolution only while its spell is still on
@@ -537,8 +537,8 @@ resolveCardBacked runSubgame oid rest printingId = do
           -- effect CarryOver.Carried re-keys onto it (below), not through
           -- this field; data/scenarios/special-action/cr-702-62a-the-baloth-*.json observe it.
           --
-          -- PROVED by Parun.CastRestrictionSpec's HostageTaker group: alice casts
-          -- bob's Goblin Piker out of the Taker's exile and the permanent
+          -- PROVED by data/scenarios/cast-restriction's Hostage Taker: alice
+          -- casts bob's Goblin Piker out of the Taker's exile and the permanent
           -- answers to alice, so Object.owner here goes red.
           controller = Projection.defaultControllerOf obj
           -- CR 702.140c: is this still a mutating creature spell with a legal

@@ -11,8 +11,6 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.Untargetable as Untargetable.Type
 
--- | A bare object keyed by the record's field names, as every other
--- Parun.Types.PlayerEffect payload is (#1464).
 codec :: Codec.Codec HexproofExemption.HexproofExemption
 codec =
   Fields.object $

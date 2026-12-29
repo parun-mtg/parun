@@ -4,7 +4,7 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over zone changes: the graveyard, exile and command
+-- Parun.Engine.Event.Trigger over zone changes: the graveyard, exile and command
 -- zones, entering and leaving the battlefield, and CR 603.10a's look-back at
 -- the game state the leaving object left behind. The machinery is
 -- Parun.TriggerSpec.
@@ -330,28 +330,6 @@ graveyardTriggerSpec s registry =
           Spec.assertBool s (Set.member (CardName.MkCardName $ Text.pack "Soul Warden") (namesIn Zone.Graveyard S.alice entered)) "the Warden is in the graveyard"
           Spec.assertEqWith s "and a creature entering fires nothing" (fmap PendingTrigger.source (gathered entered)) []
 
--- CR 113.6m for a TRIGGERED ability: "an ability whose cost or effect specifies
--- that it moves the object it's on out of a particular zone functions only in
--- that zone". The rule says "an ability", not "an activated ability", and
--- Parun.ActivateSpec's Reassembling Skeleton is the same sentence read off an
--- activated one.
---
--- Squee, Goblin Nabob {2}{R} Legendary Creature -- Goblin 1/1, "At the beginning
--- of your upkeep, you may return this card from your graveyard to your hand."
--- (name, cost, type line, P/T and oracle text checked against Scryfall.) The
--- printing that makes the rule bite, because CR 113.6k cannot reach it: "at the
--- beginning of your upkeep" is a condition that triggers perfectly well from the
--- battlefield, so the only thing that says "graveyard" is the effect's own
--- words.
---
--- The controls are built to leave the zone derivation as the sole difference:
---
---   * Bitterblossom sits in the SAME graveyard, with the SAME condition, and its
---     effect names no zone. CR 113.6's default keeps it on the battlefield, so
---     the upkeep that fires Squee must pass it over. Without it, a scan that
---     simply offered every graveyard card's every ability would pass.
---   * Squee ON the battlefield at the same upkeep fires nothing, which is the
---     "functions ONLY in that zone" half.
 -- Drought's FIRST sentence, "At the beginning of your upkeep, sacrifice this
 -- enchantment unless you pay {W}{W}" (Oracle text checked against Scryfall) --
 -- CR 118.12a's gate over a MANA cost, where Circling Vultures' is over a
@@ -400,6 +378,11 @@ droughtUpkeepSpec s registry =
           Spec.assertEqWith s "both Plains paid for it" (S.tappedCount S.alice after) 2
           Spec.assertEqWith s "and nothing reached her graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
+-- CR 113.6m for a TRIGGERED ability: Squee, Goblin Nabob, whose condition fires
+-- from the battlefield too (CR 113.6k), so only the effect's own words say
+-- "graveyard". Bitterblossom in the SAME graveyard with the same condition is
+-- the control: a scan that offered every graveyard card's abilities would fire
+-- it.
 graveyardEffectZoneTriggerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 graveyardEffectZoneTriggerSpec s registry =
   let squeeName = CardName.MkCardName (Text.pack "Squee, Goblin Nabob")
@@ -835,21 +818,10 @@ diesTriggerSpec s registry =
 -- gets a falsifier below, because a condition that ignored any one of them
 -- would still pass the whole-card case.
 --
--- The dying permanent is read from CR 608.2h last known information, which is
--- not an implementation convenience but CR 603.10a ("some zone-change triggers
--- look back in time. These are leaves-the-battlefield abilities ...") read
--- through CR 603.10's own definition of looking back: "using the existence of
--- those abilities and the appearance of objects immediately prior to the
--- event." By the CR 117.5 boundary the creature is a card in a graveyard,
--- CR 108.4 says "a card doesn't have a controller unless that card represents a
--- permanent or spell", and CR 108.4a would hand a matcher reading the graveyard
--- card its OWNER instead -- so a creature its controller had stolen would be
--- credited back to the player who no longer had it. The Control Magic case at
--- the end is that falsifier.
---
--- Meren's SECOND ability -- the end-step reanimation -- is `merenEndStepSpec`
--- below; the last assertion in this group is what keeps the two from drifting
--- onto different cards.
+-- The dying permanent is read from CR 608.2h last known information, as CR
+-- 603.10a has it. A matcher reading the graveyard card instead would get its
+-- OWNER (CR 108.4a), crediting a stolen creature back to the player who no
+-- longer had it: the Control Magic case at the end.
 --
 -- Two cases here kill the bearer and another creature in one batch, and they are
 -- a PAIR: CR 704.3 makes Day of Judgment's deaths one event, so Meren sees the
@@ -910,47 +882,28 @@ permanentDiesSpec s registry =
               TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You)))
             ]
 
--- CR 603.2c's two sentences, and the fork they force on the written form
--- permanentDiesSpec above proves the other side of. Vengeful Townsfolk's
--- "whenever ONE OR MORE other creatures you control die" names the whole CR 704.3
--- batch as its trigger event, so a state-based-action pass that buries three
--- creatures contains ONE occurrence of it -- where Meren's "whenever another
--- creature you control dies" names each death, and the rule's own Example fires
--- that once per member.
+-- CR 603.2c's batch reading, permanentDiesSpec's other side: Vengeful Townsfolk's
+-- "whenever ONE OR MORE other creatures you control die" fires once per CR 704.3
+-- batch, where Meren's fires once per member.
 --
--- Three boards prove the arity, and all three are load-bearing:
+-- Three boards prove the arity:
 --
---   * one batch of three, answering ONE counter. TWO of alice's rather than one,
---     because a lone death makes the two readings agree and the board could not
---     discriminate at all; bob's third, because without a creature dying under
---     another controller in the same batch the Filter's "you control" half cannot
---     be observed false.
---   * a SECOND batch later, answering a second counter. Without it an
---     implementation that fired once per TURN passes the first board.
---   * two death GROUPS inside ONE CR 117.5 scan, answering two counters:
+--   * one batch of three, ONE counter. Two are alice's, since a lone death makes
+--     the readings agree; bob's third lets "you control" be observed false.
+--   * a SECOND batch later, a second counter, or firing once per TURN would pass.
+--   * two death GROUPS inside ONE CR 117.5 scan, two counters:
 --     data/scenarios/zone-trigger/cr-704-3-two-death-groups-in-one-trigger-scan-are-two-trigger-events.json.
 --
--- The same arity over a swept Effect.MoveToZone, one instruction one event
--- however many it takes and two instructions two, is
--- data/scenarios/zone-trigger/cr-608-2f-four-goblins-swept-into-graveyards-give-the-townsfolk-one-counter.json
--- and its CR 608.2c pair, both with Synthetic Twofold Interment.
+-- A sweep of Effect.MoveToZone is one event likewise:
+-- data/scenarios/zone-trigger/cr-608-2f-four-goblins-swept-into-graveyards-give-the-townsfolk-one-counter.json.
 --
--- Lethal damage settled through Engine.settleForPriority rather than a sweeper on
--- the two boards here: a sweeper kills the bearer too, and this card's payload
--- acts on itself, so there would be nothing left to read the counter off. The
--- deaths are one event either way -- Sba.performStateBasedActions is one
--- Event.simultaneously bracket.
---
--- Three more boards follow, on the Filter and on CR 603.10a: the arity boards
--- cannot see either half of "other creatures YOU CONTROL", since once the batch is
--- deduped to one trigger, admitting an extra dying creature changes no counter.
--- Each is the first board with exactly one thing changed.
+-- Lethal damage rather than a sweeper, which would kill the bearer the counter is
+-- read off. The Filter and CR 603.10a boards below each change one thing.
 permanentsDieSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 permanentsDieSpec s registry =
   let -- The distinct EventGroups the log's battlefield-to-graveyard moves carry.
-      -- The precondition every case below rests on: were the deaths not one group,
-      -- "once for the batch" and "once per turn" would be the same claim, and the
-      -- gameplay assertion would prove the weaker one.
+      -- The precondition every case rests on: were the deaths not one group, "once
+      -- for the batch" and "once per turn" would be the same claim.
       deathGroups gs =
         Set.fromList
           ( Maybe.mapMaybe
@@ -1019,12 +972,8 @@ permanentsDieSpec s registry =
           Spec.assertEqWith s "it was a 4/4 after the first" (S.powerToughnessOf bearer after) (Just (4, 4))
           Spec.assertEqWith s "the third Piker died in a group of its own" (Set.size (deathGroups again)) 2
           Spec.assertEqWith s "and one more trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn again))) 1
-        -- "YOU CONTROL", the HeldBy Controller arm (CR 109.5 against the ability's
-        -- controller, CR 603.3a). The pair to the first board, differing in exactly
-        -- one thing: the same fixture, the same settle, and only bob's Piker
-        -- damaged. Its own board cannot prove this and the first board cannot
-        -- either -- once the batch is deduped to one trigger, admitting bob's
-        -- creature alongside alice's two changes no counter.
+        -- "YOU CONTROL" (CR 109.5): only bob's Piker is damaged, the first board's
+        -- one difference.
         Spec.it s "CR 109.5 you control: a batch holding only an opponent's creature fires nothing" $ do
           (bearer, _, _, _, bobs, board) <- townsfolkBoard
           let settled = S.runPure S.identityAnswer (S.markDamage bobs lethal board) Engine.settleForPriority
@@ -1036,9 +985,8 @@ permanentsDieSpec s registry =
         -- the Townsfolk's own death IS a creature alice controls dying, so the
         -- silence has to come from the exclusion.
         --
-        -- The stack rather than a counter, here and below, for the same reason: this
-        -- card's payload acts on itself and the bearer is gone, so "the ability
-        -- triggered" is the whole of what a board can show.
+        -- The stack rather than a counter, here and below: the payload acts on the
+        -- bearer, which is gone.
         Spec.it s "CR 603.6c other: the Townsfolk dying alone fires nothing" $ do
           (bearer, _, _, _, _, board) <- townsfolkBoard
           let settled = S.runPure S.identityAnswer (S.markDamage bearer 3 board) Engine.settleForPriority
@@ -1049,9 +997,6 @@ permanentsDieSpec s registry =
         -- reads "the appearance of objects immediately prior to the event" and both
         -- were standing then. One damaged Piker apart from the board above, so the
         -- two differ in exactly one thing.
-        --
-        -- The stack rather than a counter, and necessarily: this card's payload acts
-        -- on itself, and there is no permanent left to carry one.
         Spec.it s "CR 603.10a the Townsfolk dying in the batch still sees the Piker beside it" $ do
           (bearer, aliceFirst, _, _, _, board) <- townsfolkBoard
           let settled = S.runPure S.identityAnswer (S.markDamage bearer 3 (S.markDamage aliceFirst lethal board)) Engine.settleForPriority
@@ -1073,54 +1018,25 @@ permanentsDieSpec s registry =
                   }
             ]
 
--- Meren of Clan Nel Toth's SECOND ability, the half permanentDiesSpec above does
--- not cover: "At the beginning of your end step, choose target
--- creature card in your graveyard. If that card's mana value is less than or
--- equal to the number of experience counters you have, return it to the
--- battlefield. Otherwise, put it into your hand."
+-- Meren of Clan Nel Toth's SECOND ability: a CR 603.2b end-step trigger targeting
+-- a graveyard card, whose destination depends on a comparison. Two clauses of one
+-- mode share the slot, each gated by one half of it, read as its own clause is
+-- applied (CR 608.2c) and never up front.
 --
--- A CR 603.2b step trigger on CR 513's end step, a CR 115.2 clause (a) target in
--- a graveyard (Raise Dead's pool), and a destination that depends on a
--- comparison. That last part is the reason this card sat half-transcribed: the
--- ISA has no branch, and #614 proposed a purpose-built two-destination opcode
--- for it. It needs no such opcode. CR 608.2e's clause is already the unit a condition
--- rides (Parun.Types.Clause.condition), so the printed sentence is TWO clauses of
--- one mode sharing one target slot, each gated by one half of the comparison --
--- and Resolve.gateHolds reads each gate as its own clause is applied (CR
--- 608.2c's written order), never once up front.
+-- The second gate's "+ 1" is UNOBSERVABLE: on an equal count the first clause has
+-- already moved the card, and the slot names an id CR 400.7 retired. Dropping it
+-- leaves this group green.
 --
--- The two gates are exclusive by ARITHMETIC rather than by negation: CR 202.3's
--- mana value and a counter tally are whole numbers, so "greater than n" is
--- "at least n + 1", which is how Parun.Engine.Keyword.evolve spells rule 702.100a's
--- own strict comparison. Parun.Types.Condition has no Not, and wanting one here
--- would be the wrong instinct anyway: Condition.holds reads an unanswerable
--- quantity as False, so a negated gate would fire on the very board where the
--- first clause had already moved the card out from under it.
---
--- That same ordering makes the "+ 1" itself UNOBSERVABLE, and no case below
--- proves it: on the one board where strict and non-strict differ -- an equal
--- mana value and count -- the first clause has already moved the card, so the
--- second clause's slot names an id CR 400.7 retired and the move is a no-op
--- either way. Dropping the "+ 1" leaves this whole group green. It is written
--- strictly because that is what the card says, not because a case fences it.
---
--- The cases below vary ONE thing, the experience-counter count -- 3, then 1, then
--- 2 -- over one board and one target of mana value 2, and the branches land the
--- card in different ZONES, so no arithmetic slip can make one read as the other.
--- On the count-of-3 board every other number differs from it: Meren's own mana
--- value is 4, the Thragtusk beside the target in the graveyard is 5, the Bonded
--- Construct on the battlefield is 1, and alice controls 2 creatures -- so a gate
--- reading the SOURCE's mana value, the wrong slot's, or the board's population
--- rather than the counters lands in a zone that case does not accept. The
--- count-of-1 board is the otherwise branch and the count-of-2 board the printed
--- boundary.
+-- The cases vary only the experience count, 3, 1 and 2, against a target of mana
+-- value 2, and the branches land it in different ZONES. On the count-of-3 board
+-- every other number differs from 3 (Meren 4, Thragtusk 5, Bonded Construct 1, 2
+-- creatures), so a gate reading the wrong one misses.
 merenEndStepSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 merenEndStepSpec s registry =
   let experienceOf = S.playerCounterOf PlayerCounterKind.Experience
       pikerName = CardName.MkCardName (Text.pack "Goblin Piker")
-      -- alice's end step, staged directly as Parun.EventTriggerSpec's
-      -- ezuriExperienceSpec stages its beginning of combat: Engine.runStep is what writes the CR 603.2b
-      -- StepBegan record this trigger matches.
+      -- alice's end step, staged directly: Engine.runStep is what writes the CR
+      -- 603.2b StepBegan record this trigger matches.
       atEndStep pid gs =
         gs
           { GameState.turn =
@@ -1157,11 +1073,8 @@ merenEndStepSpec s registry =
         let gs = S.addPlayerCounter PlayerCounterKind.Experience n S.alice base
         pure (pikerId, thragtuskId, gs, S.runPure (aimAt pikerId) (atEndStep S.alice gs) (Engine.runStep >> Engine.priorityLoop))
    in Spec.describe s "Meren of Clan Nel Toth's end step" $ do
-        -- The mana value is AT MOST the count, so the first clause's gate holds
-        -- and the card is reanimated. The second clause's gate -- 2 at least 4 --
-        -- is then false, and the hand stays empty. That assertion is about the
-        -- BOARD rather than about the gate: per the note above, a second gate that
-        -- held would no-op anyway on the id the first clause retired.
+        -- The mana value is AT MOST the count, so the first clause's gate holds and
+        -- the card is reanimated.
         Spec.it s "CR 603.2b mana value 2 against three experience counters returns the card to the battlefield" $ do
           (pikerId, thragtuskId, before, after) <- withExperience 3
           Spec.assertEqWith s "alice has three experience counters as the step begins" (experienceOf S.alice before) 3
@@ -1338,12 +1251,11 @@ leavesBattlefieldSpec s registry =
           Spec.assertEqWith s "CR 400.2 Game.isHiddenZone calls the ante public" (Game.isHiddenZone Zone.Ante) False
           Spec.assertEqWith s "a hand is hidden" (leftFor Zone.Hand) Map.empty
           Spec.assertEqWith s "a library is hidden" (leftFor Zone.Library) Map.empty
-        -- CR 603.6c's "to ANOTHER zone", which is the one destination this
-        -- condition rejects. Parun.Engine.Event.recordTokenEntry files a
+        -- CR 603.6c's "to ANOTHER zone", the one destination this condition
+        -- rejects. Parun.Engine.Event.Record's recordMintedArrival files a
         -- battlefield-to-battlefield pseudo-move whose departed id is the new
-        -- token's own, so a token bearing this ability would fire on its own
-        -- creation if the guard were dropped -- and no card in the pool makes
-        -- such a token, which is exactly why the guard needs a test of its own.
+        -- token's own, so without the guard a token bearing this ability would fire
+        -- on its own creation. No card in the pool makes such a token.
         Spec.it s "CR 603.6c a battlefield-to-battlefield pseudo-move is not a departure" $ do
           let token = ObjectId.MkObjectId 1
               entry = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange token token Zone.Battlefield Zone.Battlefield) S.emptyCharacteristics)
@@ -1357,14 +1269,12 @@ leavesBattlefieldSpec s registry =
 -- rather than through its `_ -> Map.empty` fallthrough. A pair that did not
 -- match would pin nothing: both sides would read empty for every condition.
 --
--- The INHERENT conditions are the exception, and it is the rules' rather than an
--- oversight: CR 726.2's and CR 702.179d's abilities hang on no card, so
--- Event.matchesTrigger answers False for them whatever the event and their real
--- matchers live in Parun.Engine.Monarch and Parun.Engine.Speed. Their arms below
--- name the event the RULE names anyway. What the pin says of those two is
--- therefore weaker but not vacuous -- that neither claims a slot the log could
--- never bind -- and it is what fails if either grows a binding arm here without
--- eventBindingSlots being told.
+-- The INHERENT conditions are the exception: CR 726.2's and CR 702.179d's
+-- abilities hang on no card, so Event.matchesTrigger answers False for them
+-- whatever the event, and their matchers are in Parun.Engine.Monarch and
+-- Parun.Engine.Speed. Their arms below name the event the RULE names, so the
+-- pin still fails if either grows a binding arm without eventBindingSlots being
+-- told.
 --
 -- A NON-EMPTY LIST rather than one event, because Event.eventBindingSlots
 -- answers the guaranteed FLOOR -- the slots bound for every event a condition
@@ -2426,29 +2336,6 @@ everyTriggerCondition =
       batching <- [minBound .. maxBound]
       pure (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action subject Nothing () Nothing Nothing) batching))
 
--- CR 702.46 soulshift N, the first minted keyword ability that TARGETS A CARD IN
--- A GRAVEYARD -- CR 115.2's clause (a) pool, which until now only card data
--- (Raise Dead) reached. Its dies condition is afterlife's and its optional
--- targeted clause is provoke's; what is new is the pool and the filter.
---
--- Kami of Empty Graves, {3}{B} Creature -- Spirit 4/1, whose entire text box is
--- "Soulshift 3". Murder does the killing, modularSpec's reason.
---
--- Alice's graveyard is seeded so that every way the minted filter could be wrong
--- picks a DIFFERENT card, and each wrong card has a SMALLER ObjectId than the
--- right one -- S.identityAnswer takes the least legal recipient, so a widened
--- filter is not merely permitted to go wrong, it is made to:
---
---   * Goblin Piker -- in the graveyard, not a Spirit. Drops out on the subtype.
---   * Shimatsu the Bloodcloaked -- a Spirit, mana value 4. Drops out on rule
---     702.46a's "N or less", which here is 3.
---   * bob's own Disowned Ancestor -- a Spirit of mana value 1 in the WRONG
---     graveyard (CR 400.1), which is what makes PlayerScope.Related You load-bearing.
---
--- leaving alice's Disowned Ancestor ({B} Creature -- Spirit Warrior) as the only
--- legal target. The dead Kami's own graveyard incarnation is a Spirit too and is
--- excluded by its mana value of 4 rather than by an "another" the rule does not
--- print.
 -- Pays wherever `who` is offered a resolution cost, and answers everything else
 -- as S.identityAnswer does -- so a transcript with no ChooseToPay in it says the
 -- prompt was never raised rather than that the offer was refused. The Decider is
@@ -2509,7 +2396,7 @@ selfPutFromBattlefieldIntoSpec s registry =
           Spec.assertEqWith s "CR 700.4 so is the one that died" (depthOf "God-Eternal Oketra" S.alice died) (Just 2)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   graveyardTriggerSpec s registry
   graveyardEffectZoneTriggerSpec s registry
   anyOfEffectZoneTriggerSpec s registry

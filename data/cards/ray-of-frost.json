@@ -44,48 +44,12 @@
                   "value": {
                     "type": "IsSource"
                   }
+                },
+                {
+                  "type": "HasColor",
+                  "value": "Red"
                 }
               ]
-            }
-          },
-          "condition": {
-            "type": "Compares",
-            "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "Count",
-                "value": {
-                  "aggregation": {
-                    "type": "Members"
-                  },
-                  "filter": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "IsHostOfSource"
-                      },
-                      {
-                        "type": "HasColor",
-                        "value": "Red"
-                      }
-                    ]
-                  },
-                  "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Battlefield"
-                    }
-                  }
-                }
-              },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
-              }
             }
           },
           "modifications": [

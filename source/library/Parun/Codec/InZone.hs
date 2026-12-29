@@ -32,8 +32,6 @@ undividedShared inZone
       Left (Text.pack ("InZone: CR 400.1 makes " <> show (InZone.zone inZone) <> " shared by all players, so it cannot be scoped to " <> show (InZone.player inZone)))
   | otherwise = Right inZone
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464).
 codec :: Codec.Codec InZone.InZone
 codec =
   Fields.objectWith undividedShared $

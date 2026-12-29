@@ -82,6 +82,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.CostReduction as CostReduction
@@ -115,6 +116,8 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -170,6 +173,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -281,52 +285,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
             pure (slug card)
       Spec.assertEq s silent []
 
-  -- A card built from its printed face alone (Parun.Ingest.Reading): one mode per
-  -- kind of mana, a star, a static ability, tokens, an Aura, a land that may enter
-  -- tapped, a cost paid as an ability resolves, a preparation card, a power
-  -- below zero, a spell that can't be countered, counters it enters with, a
-  -- creature that must attack, a rule for players, an Aura that keeps its host
-  -- tapped, a counter for each color of mana spent, energy, rad counters, the
-  -- monarch, the initiative and who has it, and keywords with a quality, a
-  -- number and a cost, or both: suspend, ninjutsu, affinity, backup below
-  -- another keyword, splice, typecycling, emerge, impending, champion, offering,
-  -- equip, devour and protection; and additional costs: a sacrifice whose power
-  -- is read, an X with and without {X} in the mana cost, one of two costs, mana,
-  -- a card revealed, and one on a creature; tokens the rules define, one of them
-  -- tapped; and what CR 701 names: investigating twice, exploring, conniving,
-  -- incubating, amassing, discovering, adapting, monstrosity, bolstering,
-  -- earthbending, manifesting dread, detaining, populating, proliferating for a
-  -- cost, learning, time traveling, recruiting, venturing, Attractions and the
-  -- Ring; and an extra turn and a won game; and what a permanent chose as it
-  -- entered: a color, a subtype, a card type, a card name or a player, and an
-  -- Aura that stops activated abilities; and an ability a payment triggers, one
-  -- exerting does, and damage dealt in the amount of an event; and costs that
-  -- change: a spell's own for what it targets, by a total, a party and what was
-  -- cast, other spells' in colored mana alone or the first of a turn, and
-  -- abilities'; and a hand looked at, and the top cards of a library: one put
-  -- onto the battlefield, one revealed, all put back, one exiled, one put into
-  -- a graveyard, and one asked about; and planeswalkers, one making an emblem and
-  -- one of two loyalty costs apart in size, levels, station symbols with the box
-  -- beside the first, the second or none, and chapters; and hands: a card
-  -- chosen from one, one discarded whole, one searched and a card revealed at
-  -- random; a clash, a coin and dice, by a table and by the result; a color, a
-  -- creature type and a land type chosen as a spell or ability resolves, and
-  -- mana of a color chosen; and a price for entering untapped and words that
-  -- name abilities; and an exile that lasts while the source does, by either
-  -- way of writing it; and each layout of more than one face, a meld card, and
-  -- what only their faces say; and other costs to cast for, when and from where
-  -- a spell may be cast, one with the delayed ability its permission names;
-  -- keywords and max speed heading an ability; mana for some spells alone, a
-  -- loyalty ability's among it; and what players may cast or play, or activate;
-  -- and a prototype card and a mutating creature; and what an effect makes of
-  -- an object: an artifact creature, one that's still a land, one that loses
-  -- its abilities, one of a chosen color or land type or protected from one,
-  -- its power and toughness set, switched or counted, and who controls it; and
-  -- prices for each card in a hand and of a defined X, a life total no less
-  -- than zero, a size of one and a star, cards of its own name, life lost and
-  -- counters removed "this way" and as many cards as discarded, a tax on
-  -- attackers, counters and power doubled, half a life total, mana in the
-  -- amount of a power, and a life total set.
+  -- A card built from its printed face alone (Parun.Ingest.Reading): one card
+  -- per kind of thing the reading builds.
   Spec.it s "reads a card in full from what is printed on it" $ do
     let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef", "Aya of Alexandria", "Desynchronization", "Vraska, Golgari Queen", "Ob Nixilis Reignited", "Garruk, Cursed Huntsman", "Student of Warfare", "Zulaport Enforcer", "Lighthouse Chronologist", "Uthros Research Craft", "Dawnsire, Sunstar Dreadnought", "U.S.S. Prometheus, Prototype", "Kavaron, Memorial World", "History of Benalia", "Summon: Primal Garuda", "Banisher Priest", "Journey to Nowhere", "Reckless Waif // Merciless Predator", "Baithook Angler // Hook-Haunt Drifter", "Captive Weird // Compleated Conjurer", "Ulrich of the Krallenhorde // Ulrich, Uncontested Alpha", "Befriending the Moths // Imperial Moth", "Garland, Knight of Cornelia // Chaos, the Endless", "Jecht, Reluctant Guardian // Braska's Final Aeon", "Oteclan Landmark // Oteclan Levitator", "Arlinn Kord // Arlinn, Embraced by the Moon", "Pinnacle Monk // Mystic Peak", "Barkchannel Pathway // Tidechannel Pathway", "Assault // Battery", "Claim // Fame", "Bottomless Pool // Locker Room", "Glassworks // Shattered Yard", "Orochi Eggwatcher // Shidako, Broodmistress", "Aquatic Alchemist // Bubble Up", "Sagu Wildling // Roost Seek", "Midnight Scavengers", "Stingerquill Voxmancer // Vicious Verse", "Extravagant Spirit", "In the Eye of Chaos", "Death's Shadow", "Gaea's Avenger", "Accumulated Knowledge", "Exsanguinate", "Mage-Ring Network", "Cavalier of Flame", "Propaganda", "Big Mother Mouser", "Bulk Up", "Quietus Spike", "Rainveil Rejuvenator", "Blessed Wind", "Blitz Automaton", "Boneyard Lurker", "Azorius Keyrune", "Stalking Stones", "Ovinize", "Distorting Lens", "Dream Thrush", "Stave Off", "Act of Treason", "Threads of Disloyalty", "Humility", "Inside Out", "Calming Licid", "Vastwood Animist", "Nightsnare", "Raphael's Technique", "Test of Talents", "Hired Torturer", "Oaken Brawler", "Goblin Archaeologist", "Earth-Cult Elemental", "Ancient Copper Dragon", "Brave the Elements", "Kindred Dominance", "Tribal Unity", "Terraformer", "Astral Cornucopia", "Blood Crypt", "Rustic Clachan", "Palace Siege", "Cave-In", "Massacre", "Blazing Shoal", "Assassin's Blade", "Skyshroud Condor", "Armor of Thorns", "Rout", "Gravecrawler", "Skaab Ruinator", "Scourge of Nel Toth", "Boommobile", "Brave Brawler", "Piercing Rays", "Aether Syphon", "Avishkar Raceway", "Mishra's Workshop", "Future Sight", "Scandalmonger", "Nakaya Shade", "Explore", "Lone Wolf", "Doran, the Siege Tower", "Hightide Hermit", "Fist of Suns", "Crucible of Worlds", "Emergence Zone", "Vedalken Orrery"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
@@ -1695,8 +1655,6 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "{t}: ^ deals 1 damage to any target.",
         -- Whom the words outside the quotation name is no one in it.
         "target player loses 2 life. until end of turn, lands you control gain \"{t}: that player draws a card.\"",
-        -- Other than each creature that gets it, which is not other than the source.
-        "all slivers get +1/+1 for each other sliver on the battlefield.",
         "enchanted creature has \"{t}: draw a card.",
         "enchanted creature has \"win a coin toss.\""
       ]
@@ -2966,6 +2924,121 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "when you do" duties [PayObligation.Mandatory]
     -- Fiery Annihilation's ruling: not where that creature is an illegal target.
     Spec.assertEqWith s "attached to another target" (Foldable.length (Ability.parse Scope.empty (Text.pack "~ deals 5 damage to target creature. exile up to one target equipment attached to that creature."))) 0
+
+  -- CR 303.4b: what an Aura says of its host, and "enchanted" as a
+  -- description of another.
+  Spec.it s "reads what an Aura says of what it enchants, and what else is enchanted" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        aura = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura], Scope.bearer = Set.singleton (Filter.HasCardType CardType.Creature), Scope.host = [Text.pack "enchanted creature"]}
+        curse = Scope.empty {Scope.permanent = True, Scope.kinds = Set.fromList [Filter.HasCardType CardType.Enchantment, Filter.HasSubtype Subtype.Aura]}
+        enchanted = Filter.HasAttached (Filter.HasSubtype Subtype.Aura)
+        kinds = Filter.HasCardType
+    Foldable.for_
+      [ "Destroy target enchanted permanent.",
+        "Destroy target enchanted creature or enchantment creature.",
+        "Destroy target creature that isn't enchanted.",
+        "Counter target spell unless its controller pays {2}. If they do, surveil 2."
+      ]
+      (wanting Scope.empty)
+    Foldable.for_
+      [ "Whenever an enchanted creature dies, draw a card.",
+        "Creatures you control that are enchanted get +1/+1 and have first strike.",
+        "Creature tokens you control that are enchanted or equipped get +1/+1.",
+        "Whenever a creature you control that's enchanted by an Aura you control attacks, draw a card.",
+        "~ can't be blocked by enchanted creatures or enchantment creatures."
+      ]
+      (wanting standing)
+    Foldable.for_
+      [ "At the beginning of the end step, if enchanted creature's power is 4 or greater, destroy ~.",
+        "When ~ enters, if enchanted creature is red, tap it.",
+        "When ~ enters, if enchanted creature has toxic, that creature gains hexproof until end of turn.",
+        "As long as enchanted creature isn't legendary, it gets +2/+2.",
+        "As long as enchanted creature is face down, it can't be turned face up.",
+        "Enchanted creature can't be enchanted by other Auras.",
+        "Enchanted creature can't be sacrificed.",
+        "Enchanted creature can't transform.",
+        "Enchanted creature can't become untapped and can't have counters put on it.",
+        "Enchanted creature can't attack, block, or crew Vehicles.",
+        "Enchanted creature can't attack or block unless its controller pays {3}.",
+        "Whenever enchanted creature attacks or blocks, its controller loses 3 life.",
+        "Sacrifice enchanted creature: Draw a card.",
+        "{U}{U}: Shuffle enchanted creature into its owner's library.",
+        "When ~ enters, suspect enchanted creature."
+      ]
+      (wanting aura)
+    Foldable.for_
+      [ "Whenever enchanted player draws a card, they lose 2 life and you gain 2 life.",
+        "Whenever a creature deals combat damage to enchanted player, put a +1/+1 counter on that creature.",
+        "Creatures attacking enchanted player have trample."
+      ]
+      (wanting curse)
+    -- Each half is a creature, not a creature that is one or the other twice over.
+    let aimed text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          mode <- Foldable.toList (Modal.modes m)
+          foldMap (pure . TargetSlot.filter) (Mode.targetSlots mode)
+    Spec.assertEqWith s "enchanted or an enchantment" (aimed "destroy target enchanted creature or enchantment creature.") [Just (Filter.Or [Filter.And [enchanted, kinds CardType.Creature], Filter.And [kinds CardType.Enchantment, kinds CardType.Creature]])]
+    -- Other than what gets it, and other than the source where that is one.
+    let counted scope text = do
+          Ability.Static x <- Ability.parse scope (Text.pack text)
+          Modification.ModifyPowerToughness m <- foldMap (Foldable.toList . StaticAbility.modifications) (Static.changes x)
+          Quantity.Count n <- [ModifyPowerToughness.power m]
+          case Count.Type.filter n of
+            Filter.And fs -> filter (\f -> case f of Filter.Not _ -> True; _ -> False) fs
+            _ -> []
+    Spec.assertEqWith s "each other Sliver" (counted standing "all slivers get +1/+1 for each other sliver on the battlefield.") [Filter.Not Filter.IsEvaluated]
+    Spec.assertEqWith s "each other creature" (counted aura "enchanted creature gets +1/+1 for each other creature you control.") [Filter.Not Filter.IsEvaluated]
+    Spec.assertEqWith s "each other enchantment" (counted aura "enchanted creature gets +1/+1 for each other enchantment you control.") [Filter.Not Filter.IsSource]
+    -- Whichever of the two it did, one of them binds it.
+    let losers = do
+          Ability.Triggered t <- Ability.parse aura (Text.pack "whenever enchanted creature attacks or blocks, its controller loses 3 life.")
+          Effect.LoseLife l <- Foldable.concatMap (Foldable.toList . Mode.allEffects) (Modal.modes (TriggeredAbility.modal t))
+          [LifeLoss.player l]
+    Spec.assertEqWith s "its controller" losers [PlayerRef.HoldersOfBound Holder.Controller Hop.Itself (fmap (SlotName.MkSlotName . Text.pack) ("thatAttackingCreature" NonEmpty.:| ["thatBlocker"]))]
+    -- One offer, which both sentences ask about (CR 118.12a).
+    let offers = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack "counter target spell unless its controller pays {2}. if they do, surveil 2.")
+          Foldable.concatMap (fmap (fmap PayGate.offeredAt . Clause.payGate) . Foldable.toList . Mode.clauses) (Modal.modes m)
+    Spec.assertEqWith s "paid once" offers [Just Nothing, Just (Just (ClauseIndex.MkClauseIndex 0))]
+    -- Who is meant, where another player or permanent is nearer.
+    let said scope text = do
+          Ability.Triggered t <- Ability.parse scope (Text.pack text)
+          Foldable.concatMap (Foldable.toList . Mode.allEffects) (Modal.modes (TriggeredAbility.modal t))
+        drawers = do
+          Effect.Draw d <- said standing "whenever a creature deals combat damage to one of your opponents, its controller may pay 1 life. if they do, they draw a card."
+          [Draw.player d]
+    Spec.assertEqWith s "they who paid draw" drawers [PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "thatDamager"))]
+    -- CR 701.24d: the library is its owner's though the Aura is gone.
+    let libraries = do
+          Effect.ShuffleIntoLibrary l <- said aura "when ~ enters, shuffle enchanted creature into its owner's library."
+          [ShuffleIntoLibrary.library l]
+    Spec.assertEqWith s "the host's owner's library" libraries [Just (PlayerRef.HolderOfBound Holder.Owner Hop.Host Target.selfSlot)]
+    -- CR 608.2h: the host it had is copied.
+    let copied = do
+          Effect.CreateCopy c <- said aura "when ~ enters, create a token that's a copy of enchanted creature."
+          [CreateCopy.original c]
+    Spec.assertEqWith s "a copy of the host" copied [CopyOriginal.OfObject (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing False))]
+    -- What an instruction says of the host's controller it does not know of a
+    -- host that has left, so it is not read.
+    Spec.assertEqWith s "the host's controller" (Foldable.length (said aura "when ~ enters, ~ deals 2 damage to enchanted creature's controller.")) 0
+    -- Targets are chosen before the slot dealing the damage is filled (CR 601.2c).
+    let others = do
+          Ability.Triggered t <- Ability.parse aura (Text.pack "when ~ enters, enchanted creature deals damage equal to its power to any other target.")
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          foldMap (pure . TargetSlot.filter) (Mode.targetSlots mode)
+    Spec.assertEqWith s "any other target" others [Just (Filter.Not (Filter.HasAttached Filter.IsSource))]
+    -- Doubled, it is several tokens (CR 614.1a).
+    let suspected = do
+          Effect.ForEach f <- said standing "when ~ enters, create a 2/1 black skeleton creature token and suspect it."
+          Foldable.toList (ForEach.body f)
+    Spec.assertEqWith s "each token is suspected" (Foldable.length suspected) 1
+    -- A price reckoned from the permanent, which is no fixed one.
+    let bases = do
+          Ability.Triggered t <- Ability.parse standing (Text.pack "at the beginning of your upkeep, sacrifice ~ unless you pay its mana cost.")
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          fmap (fmap CostBasis.slot . (PayGate.basis Monad.<=< Clause.payGate)) (Foldable.toList (Mode.clauses mode))
+    Spec.assertEqWith s "its mana cost" bases [Just Target.selfSlot]
 
   Spec.it s "reads numbers a player chooses, and two targets named together" $ do
     let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text

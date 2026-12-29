@@ -128,74 +128,29 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- fence.
 --
 -- CR 115.5 is subtracted HERE and not in admittedGiven because it is a TARGETING
--- rule, exactly as rule 702's restrictions are: what an enchant slot admits (CR
--- 303.4c, Sba.stillLegalEnchant) asks no targeting question at all. Both of CR
--- 115's moments honour it, since both route through this function -- CR 601.2c's
--- choosing and CR 608.2b's re-validation.
+-- rule: what an enchant slot admits (CR 303.4c, Sba.stillLegalEnchant) asks none.
+-- Its gate is "on the stack": a permanent's activated ability passes the source
+-- PERMANENT, so Prodigal Sorcerer may still ping itself.
 --
--- ITS GATE IS THE RULE'S OWN WORDS, "on the stack": `source` is the object on the
--- stack only for a SPELL. A permanent's activated ability passes the source
--- PERMANENT, so this subtracts nothing there -- the right answer rather than a
--- happy accident, since the ability and not the permanent is the object CR 115.5
--- speaks of, so Prodigal Sorcerer may still ping itself.
---
--- An ability targeting ITSELF is excluded EARLIER, and not by declining to ask:
--- Activate.activateAbility and Engine.placeBorne mint the ability onto the stack
--- and then choose its targets against the snapshot they bound BEFORE minting it,
--- so the ability is absent from the state abilityRecipients draws the pool from.
--- CR 602.2a and CR 603.3d put the ability on the stack first, so that snapshot is
--- not the state those rules describe; the two differ by exactly the ability
--- object, which this rule would subtract anyway, so no board tells them apart.
---
--- THOSE TWO FACTS ARE COUPLED, and the coupling is why the snapshot must not be
--- "tidied" on its own. This function's gate reads `source`, which on the ability
--- path is the permanent and never on the stack -- so a caller moved to the
--- post-mint state without also being given the ability's own id would offer the
--- ability itself, which is a real CR 115.5 violation where the snapshot is only a
--- harmless deviation. Correcting it means a second frame here (the object ON THE
--- STACK, distinct from the object targeting is relative to) threaded through
--- legalSets, selectionLegal, chooseTargets, fillableModes and Resolve's CR 608.2b
--- re-check. Resolve.Common's re-aims (CR 115.7, 707.10c) are post-mint callers
--- holding that id, so they subtract it themselves (withoutItself).
+-- An ability targeting ITSELF is excluded EARLIER: Activate.activateAbility and
+-- Engine.placeBorne choose its targets against the snapshot bound BEFORE minting
+-- it. Do not "tidy" that snapshot on its own: `source` here is the permanent, so
+-- a post-mint caller would offer the ability itself. Resolve.Common's re-aims (CR
+-- 115.7, 707.10c) are post-mint and subtract it themselves (withoutItself).
 -- data/scenarios/target's "CR 602.2a/115.5 Adric's ability is not offered its
 -- own object among the abilities it may counter" fences the half-way state.
 --
--- The two frames are SEPARATE, and keeping them apart is the whole point:
+-- Two SEPARATE frames. `source` is the object the targeting is relative to, the
+-- spell at cast and the source permanent for an ability; it frames the printed
+-- "another" through Not IsSource (#163). `perspective` is CR 109.5's "you"
+-- (#168), the ability's CONTROLLER even where somebody else announces the slot
+-- (TargetSlot.chooser; CR 702.11b). It is supplied, not derived from `source`,
+-- whose controller is Nothing once it leaves, which would fizzle its ability at
+-- CR 608.2b's re-check. Nothing leaves a player-referencing filter vacuously
+-- False.
 --
---   * `source` is the object the targeting is relative to -- the spell object at
---     cast, the source permanent for an ability. It frames only the printed
---     "another", carried as the Filter's own Not IsSource (#163), so that drops
---     whichever tag the Pool produced and re-validation sees the same rule
---     selection did.
---   * `perspective` is CR 109.5's "you", supplied by the caller. "A creature an
---     opponent controls" is a HeldBy Controller Opponent filter, and a player
---     candidate is narrowed by the same fold through the IsPlayer atom (#168).
---     It is the ability's CONTROLLER even where somebody else announces the
---     slot (TargetSlot.chooser, Cuombajj Witches): hexproof asks who controls
---     the ability (CR 702.11b), not who points it, so only chooseTargets'
---     prompt moves.
---
--- Deriving the perspective here as `Projection.controllerOf source` instead
--- returns Nothing once the source leaves the battlefield, making HeldBy Controller
--- vacuously False and the whole set empty -- so CR 608.2b's re-check would fizzle
--- an ability whose source was merely killed in response, when that rule says to
--- use last known information. The controller is knowable when the source is not,
--- because an ability is its own object on the stack: resolution-path callers read
--- it from that object's stamped owner (CR 113.8), and cast/activate-path callers
--- already hold the acting player.
---
--- Maybe, not PlayerId, matching Filter.MkContext's own field: Nothing is a
--- genuinely absent perspective, which leaves a player-referencing filter
--- vacuously False.
---
--- NO SLOT BINDINGS, which is what makes this the wrapper rather than the
--- primitive: a ZoneScope.InSlot pool asks what another slot holds, and this
--- entry point answers that it holds nothing. Empty is the honest answer for a
--- slot map that was never supplied, and it is the vacuous posture every
--- player-referencing question here takes. legalSets below is where the bindings
--- come from at CR 601.2c, and Parun.Engine.Resolve's stillLegalAmong calls are where
--- they come from at CR 608.2b; a caller with a slot-scoped pool and neither must
--- use legalRecipientsGiven directly.
+-- NO SLOT BINDINGS: a caller with a slot-scoped pool (ZoneScope.InSlot) must use
+-- legalRecipientsGiven directly.
 --
 -- The slot stands for every target requirement the spell or ability has
 -- (requirementsOf).
@@ -211,18 +166,10 @@ legalRecipients kind perspective source slot gs =
 requirementsOf :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Modal.Modal card ability -> [TargetSlot.TargetSlot]
 requirementsOf extra modal = Map.elems extra <> Foldable.concatMap (Map.elems . Mode.targetSlots) (Modal.modes modal)
 
--- The same set given the Pools of a board the CALLER has already walked:
--- threading them in is what makes the whole ENUMERATION take one projection,
--- one control-grant walk (#716) and one set of base pools (#1073) rather than
--- one per slot per ability per permanent. The wrapper above hoists per CALL, and
--- Action.legalActions' mode-fillability gate calls it once per permanent.
---
--- It changes no answer, for the reason at Projection.projectGiven: the board is
--- a snapshot of one GameState, and both this and its caller are pure functions
--- of the same one.
---
--- Every field stays a THUNK here. `pcs` the caller has usually already forced,
--- but `sourceView` below must not become strict -- see its own note.
+-- The same set given the Pools of a board the CALLER has already walked, so an
+-- ENUMERATION takes one projection, one control-grant walk (#716) and one set of
+-- base pools (#1073). Every field stays a THUNK: `sourceView` below must not
+-- become strict.
 --
 -- `bindings` is the ANNOUNCEMENT's whole binding environment -- what its other
 -- slots hold, which a ZoneScope.InSlot pool is resolved against (see
@@ -235,13 +182,9 @@ requirementsOf extra modal = Map.elems extra <> Foldable.concatMap (Map.elems . 
 -- announcement, and the only thing it changes is that a computed bound reading a
 -- number the seed cannot supply states no bound rather than an unmeetable one
 -- (Filter.boundUnannounced), as does a filter reading an X the seed does not
--- hold (Filter.xUnannounced). True at the call sites that ask AHEAD of the
--- announcement -- fillableModesGiven's, which is where the argument for it lives,
--- and Parun.Engine.Activate's two pre-X maps (candidateSlotsGiven and
--- activateAbility's lookahead), plus Parun.Engine.Cast.castAimable, which is the
--- cast road's twin of those; False everywhere else, which leaves such a bound
--- vacuously False. That is right at CR 601.2c and CR 608.2b, where the
--- announcement is made and answers it.
+-- hold (Filter.xUnannounced). True only ahead of the announcement; False at CR
+-- 601.2c and CR 608.2b, where the announcement answers it and such a bound is
+-- vacuously False.
 legalRecipientsGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> Set.Set Recipient.Recipient
 legalRecipientsGiven kind reader requirements pools perspective unannounced bindings acquisition source slot gs =
   Set.fromDistinctAscList (legalRecipientListGiven kind reader requirements pools perspective unannounced bindings acquisition source slot gs)
@@ -657,33 +600,15 @@ lastKnownAdmits perspective source slot host gs =
         && Maybe.maybe False admits (Projection.viewWithLastKnownAnywhere gs host)
 
 -- Which pools could have held an object that no longer exists, judged from its
--- last known card types. The POOL half of lastKnownAdmits above, and it is not
--- optional: an enchant ability keeps its "creature" in the POOL rather than in
--- the Filter (Unholy Strength's slot is Pool.Creatures with no filter at all),
--- so a last-known check that matched only the filter would let a departed LAND
--- be enchanted by "enchant creature".
+-- last known card types (CR 110.4). Not optional: an enchant ability keeps its
+-- "creature" in the POOL, so matching only the filter would let a departed LAND
+-- be enchanted by "enchant creature". No wildcard: a new Pool must answer here.
 --
--- A total case for basePoolGiven's reason: a new Pool constructor must break the
--- build here rather than default to an answer.
---
--- Every battlefield pool reads the last known CARD TYPES, since CR 110.4 makes
--- which objects can be permanents a fact about their types. The record carries no zone
--- of its own, so what is read is what the object WAS rather than where it was;
--- the caller only ever asks about an ability's source, which was a permanent
--- while it existed.
---
--- A REGRESSION FENCE in one direction only. Answering False for every pool
--- reddens Parun.AuraSpec's "the Aura the dead Mage could have hosted is in
--- alice's hand", so the creature test is paid for; answering True for every pool
--- reddens nothing, because the one card that asks this question is a CREATURE
--- and Pool.Creatures is what its Aura's slot names. A card searching for an Aura
--- from a noncreature source would be the observer.
---
--- The other pools answer False. CR 400.7 makes an object that changed zones a
--- new object, so the id this is asked about names nothing in a graveyard, in
--- exile or on the stack -- and Pool.Players is not even asked, its candidates
--- being players, which have no last known information and are looked up by
--- PlayerId rather than by ObjectId.
+-- A REGRESSION FENCE in one direction only: answering False for every pool
+-- reddens data/scenarios/aura's "CR 608.2h whole card: an Auratouched Mage
+-- killed in response still finds the Aura and reveals it to hand"; answering
+-- True reddens nothing. The other pools answer False, the id naming nothing in
+-- another zone (CR 400.7).
 poolHeldLastKnown :: Pool.Pool -> Filter.View -> Bool
 poolHeldLastKnown pool view =
   let types = Filter.cardTypes view
@@ -716,84 +641,32 @@ poolHeldLastKnown pool view =
           GraveyardPartner.ExiledCards -> False
           GraveyardPartner.SpellsAndPermanents -> Foldable.any Card.isPermanentType (Set.toList types)
 
--- CR 702.18a (shroud), CR 702.11b/702.11d (hexproof) and CR 702.16b
--- (protection): THE targeting-restriction gate, the one every restriction rule
--- 702 states lands in. It is asked of a candidate the slot has already admitted,
--- and it answers with CR 101.2's "can't": what it rejects is gone, so no Filter
--- can put it back.
--- Both of CR 115's moments route through legalRecipients, so neither needs a
--- clause of its own here.
+-- CR 702.18a (shroud), CR 702.11b/702.11d (hexproof) and CR 702.16b (protection):
+-- THE targeting-restriction gate, asked of a candidate the slot has already
+-- admitted (CR 101.2).
 --
--- The three restrictions differ in the two things this function reads that
--- Filter.matches does not, which is the whole reason they are separate keywords
--- rather than one keyword with a field:
+-- `perspective` is who is AIMING: hexproof compares it with the CANDIDATE's
+-- controller (opponentOf); shroud and protection name no player and stop the
+-- candidate's own controller too. `sourceView` is WHAT is aiming, matched against
+-- a quality with the CANDIDATE's controller as "you" (CR 109.5), and `kind`
+-- answers "from activated and triggered abilities".
 --
---   * WHO IS AIMING. Shroud names no player, so it stops the permanent's own
---     controller as readily as anyone else, while hexproof's "your opponents
---     control" makes the answer depend on the targeting player. `perspective` is
---     that player -- CR 109.5's "you" -- and CR 702.11b's "your" is the
---     CANDIDATE's controller, which CR 109.5 fixes for a static ability.
---     opponentOf below is that comparison, and both of rule 702.11's permanent
---     clauses carry it. Protection does NOT: rule 702.16b names no player at
---     all, so it stops the candidate's own controller as shroud does.
---   * WHAT IS AIMING. CR 702.11d's variant adds a quality the SOURCE must have
---     -- "[quality] spells your opponents control or abilities your opponents
---     control from [quality] sources" -- which `sourceView` answers and plain
---     hexproof never asks, but for "from activated and triggered abilities",
---     which `kind` answers (`stops` below). Rule 702.16b asks that question of
---     the same view, in the same two halves ("spells with the stated quality" and
---     "abilities from a source with the stated quality"), and asks nothing else.
+-- MEMBERSHIP OF EACH KEY, never the per-keyword count (CR 702.18b, 702.11h,
+-- 702.16m): the quality rides the constructor, so a single-key lookup gets rule
+-- 702.11f's card wrong. The POST-layer keywords, so a Humility'd Slippery Bogle
+-- is targetable.
 --
--- The quality is matched against the source with the CANDIDATE's controller as
--- the Context's perspective, not the targeting player's: rule 702.11d's ability,
--- and rule 702.16b's, is a static ability of the candidate, so CR 109.5 fixes its
--- "you" as the candidate's controller, whether or not a printed quality reads a
--- perspective (CR 702.16a: "any characteristic value or information").
+-- The battlefield conjunct is CR 113.6 and load-bearing: Pool.Spells tags a stack
+-- object ToObject, whose projection still carries the card's printed shroud.
 --
--- MEMBERSHIP, never the projection's per-keyword count, which CR 702.18b, CR
--- 702.11h and CR 702.16m all say outright. Membership OF EACH KEY rather than of
--- one key, for hexproof and protection alike: the quality rides the constructor,
--- so a permanent's hexproof abilities are however many keys of its keyword map
--- happen to be Hexproof, and CR 702.11h's "the same hexproof ability" is per key.
--- Rule 702.11f's card, which prints two, is exactly the one a single-key lookup
--- would get wrong; CR 702.16g says the same of protection.
+-- The player halves ride the CR 613.10/613.11 player axis instead
+-- (PlayerEffect.protectedFromTargeting, protectedFromGiven). `rowsOf` is the
+-- caller's per-player gather, so the walk is taken once per player:
+-- PlayerEffect.applying forces a whole-board gather whenever any permanent
+-- carries a player ability.
 --
--- The POST-layer keywords, like every other keyword reader, so a hexproof granted
--- at layer 6 restricts and a Humility'd Slippery Bogle does not -- and, by CR
--- 702.11e, so does a "hexproof from black", which needs no clause of its own here
--- because it is not a separate keyword to strip.
---
--- The battlefield conjunct is CR 113.6. Shroud is printed on a creature card, so
--- a Blurred Mongoose SPELL has none and Cancel may target it. That is
--- load-bearing rather than defensive: Pool.Spells tags a stack object ToObject,
--- and its projection still carries the card's printed keywords. (It also
--- short-circuits `pcs` for a slot whose candidates are all off the battlefield.)
---
--- The restrictions after these three widen this function and nothing else.
---
--- CR 702.18a's "or player" half, CR 702.11c's and CR 702.16b's come in through a
--- DIFFERENT reader. A player has no keywords: rule 702's keywords live on objects
--- and are folded by the CR 613.1-613.7 layers, so the player halves ride the CR
--- 613.10/613.11 player axis: PlayerEffect.CantBeTargetedBy for shroud and
--- hexproof (Ivory Mask, Leyline of Sanctity, Veil of Summer) and
--- PlayerEffect.HasProtectionFrom for rule 702.16b (Runed Halo, The Stasis Coffin).
--- PlayerEffect.protectedFromTargeting and PlayerEffect.protectedFromGiven are
--- the typed questions; this module never sees either constructor, and hands both
--- one gathered row list so that a player candidate is walked once. The two halves are
--- separate readers because they read different things -- post-layer KEYWORDS,
--- which `pcs` holds, versus the CR 613.10/613.11 tier, which the layer machine
--- does not compute at all -- and neither could serve the other.
---
--- NOT because the player half is cheap: PlayerEffect.applying forces
--- Projection.abilityRemoval, a whole-board gather, the moment any permanent
--- carries a player ability. `rowsOf` is the caller's per-player gather of those
--- rows -- Snapshot.playerRows for an enumeration, so the walk is taken once per
--- player rather than once per player candidate per slot.
---
--- EXHAUSTIVE over Recipient rather than routed through Recipient.objectOf: with
--- the player arm split out, an objectOf-shaped match would leave a Nothing branch
--- no input reaches and would silently swallow a new constructor -- a new one must
--- break this build rather than default to targetable.
+-- EXHAUSTIVE over Recipient, so a new constructor breaks this build rather than
+-- default to targetable.
 targetable :: StackObjectKind.StackObjectKind -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> (PlayerId.PlayerId -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]) -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.View -> GameState.GameState -> Recipient.Recipient -> Bool
 targetable kind pcs rowsOf perspective source sourceView gs recipient =
   let -- CR 702.11e / 702.18a: the AIMING player's exemptions (Detection Tower,
@@ -821,20 +694,9 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
             stops quality = case quality of
               Nothing -> True
               Just f -> Filter.matches (Filter.contextIn gs controller (Just source)) sourceView {Filter.ability = kind /= StackObjectKind.Spell} f
-            -- CR 702.16b's qualities, read off the same keys for hexproof's
-            -- reason: CR 702.16g makes "protection from [A] and from [B]" two
-            -- abilities, so a permanent's protection abilities are however many
-            -- keys of its keyword map happen to be Protection, and CR 702.16m's
-            -- redundancy is per key.
-            --
-            -- Rule 702.16b is the SHORTER sentence: it names no player at all,
-            -- so this disjunct carries no opponentOf -- a black spell its own
-            -- controller casts cannot target their own creature with protection
-            -- from black, where hexproof from black would have let it through.
-            -- What it asks OF THE SOURCE is `stops (Just f)` above but for
-            -- IsAbility, down to the Context: rule 702.16b's ability is the
-            -- CANDIDATE's, so CR 109.5 fixes its "you" as the candidate's
-            -- controller too.
+            -- CR 702.16b's qualities, read off the same keys. No opponentOf:
+            -- protection from black stops its own controller's black spell.
+            -- Otherwise `stops (Just f)` but for IsAbility.
             --
             -- CR 123.6's carrier stickers are the CANDIDATE's, and so do not go
             -- in `source`: rule 702.16b's quality is matched against the aiming
@@ -845,7 +707,7 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
             -- OR ABILITY as well as the source object's, so `perspective` --
             -- CR 109.5's "you" for the thing being aimed, which CR 113.8 fixes
             -- as the player who activated it -- goes in beside the quality.
-            -- Parun.TargetSpec's "CR 702.16k / 702.16b a Saltfield Recluse the
+            -- data/scenarios/target's "CR 702.16k / 702.16b a Saltfield Recluse the
             -- chosen player steals in response no longer weakens the Nemesis"
             -- proves the source half still answers.
             protects =
@@ -2392,10 +2254,10 @@ slotCapacities counting x slots sets gs =
 -- what a CR 115.1 chooser prompt hangs on. `source` is CR 113.7's source of the
 -- ability -- the object that generated it -- which is the object a computed
 -- count's Quantity is evaluated against, and the same id the caller's
--- selectionLegal is handed, so the offer and the check cannot disagree about one
--- number -- Parun.TargetSpec's "CR 113.7 an activated ability's computed count
--- reads the source's counters, not the ability's" is the proof. For a SPELL the
--- two are one object (CR 113.7's first sentence).
+-- selectionLegal is handed, so the offer and the check cannot disagree about
+-- one number -- data/scenarios/target's "CR 113.7 an activated ability's
+-- computed count reads the source's counters, not the ability's" is the proof.
+-- For a SPELL the two are one object (CR 113.7's first sentence).
 --
 -- `seed` is the announcement's own bindings, the map the caller's legalSets and
 -- selectionLegal are handed, so a computed count reads the same environment at
@@ -2439,13 +2301,12 @@ chooseTargets reader pid oid source seed x slots sets = do
 --
 -- A relation's offer is Players.chooserOffer rather than Players.named, for CR
 -- 801.5c alone: a seat outside the controller's range (CR 801.5a) chooses only
--- where nobody in the relation is in range. A seat that has left (CR
--- 104.3a) never chooses: a relation passes it over, and one a reference names
--- is replaced (CR 800.4g, Players.standIns), proved by the scenario
--- cr-800-4g-pandemonium-s-target-and-may-pass-to-another-opponent. The
--- range is Plane.rangePerspective of `source` (CR 113.7's, not the stack object
--- `oid`), so a planar source's reaches the whole table (CR 801.18), proved by
--- data/scenarios/planechase/grand-ossuary-a-seat-outside-the-planar-controller-s-range-chooses-and-divides.json.
+-- where nobody in the relation is in range. A seat that has left (CR 104.3a)
+-- never chooses: a relation passes it over, and one a reference names is
+-- replaced (CR 800.4g, Players.standIns), proved by the scenario
+-- cr-800-4g-pandemonium-s-target-and-may-pass-to-another-opponent. The range is
+-- Plane.rangePerspective of `source` (CR 113.7's, not the stack object `oid`),
+-- so a planar source's reaches the whole table (CR 801.18).
 chooserOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe (PlayerRef.PlayerRef, SlotName.SlotName) -> Game.Type.Game (Maybe PlayerId.PlayerId)
 chooserOf controller oid source seed chooser = do
   gs <- State.get
@@ -2609,7 +2470,7 @@ drewTargets slots seats chosen =
 -- targets are fixed, every target getting at least one. Asked of the seat that
 -- chose the slot's targets (`seats`, from chooseTargets; the controller where
 -- it names none): Grand Ossuary's "its controller distributes", proved by
--- data/scenarios/planechase/grand-ossuary-a-seat-outside-the-planar-controller-s-range-chooses-and-divides.json.
+-- data/scenarios/grand-ossuary-s-counters-are-put-by-the-dead-creature-s-controller.json.
 -- The total still counts from the controller's perspective (CR 109.5). Not
 -- raised where only one division exists -- a total equal to the targets, or one
 -- target of a slot dividing all its total -- the options being
@@ -2673,19 +2534,15 @@ divisionCap :: (Quantity.Type.Quantity -> Natural.Type.Natural) -> TargetSlot.Ta
 divisionCap counting = fmap counting . TargetSlot.divided
 
 -- CR 406.4's second half, taken over one slot's legal set as a prompt is built:
--- a candidate this chooser may not name specifically -- a card exiled face down
--- that they are not allowed to look at -- is replaced by the PILE it sits in,
--- "otherwise, they may choose a pile of face-down exiled cards".
+-- a card exiled face down that this chooser is not allowed to look at is
+-- replaced by the PILE it sits in.
 --
--- A SUBSTITUTION rather than an addition, which is the rule's "otherwise": the
--- pile is what the chooser gets INSTEAD of the card. Each pile is offered once
--- per card the slot may draw out of it -- the fewer of the pile's size and the
--- slot's most (`most`, Nothing for no maximum) -- so a slot wanting two exiled
--- cards can name one pile twice, CR 115.3 restricting the card each draw names
--- rather than the pile. A single-target slot is offered each pile once, so the
--- copies of a pile are never an indistinguishable choice there. Parun.ExileSpec's
--- "CR 406.4 a slot wanting two cards names one pile twice" and "CR 707.10c a
--- copy wanting two cards names one pile twice" are the proofs.
+-- Each pile is offered once per card the slot may draw out of it -- the fewer
+-- of the pile's size and the slot's most (`most`, Nothing for no maximum) -- so
+-- a slot wanting two exiled cards can name one pile twice, CR 115.3 restricting
+-- the card each draw names rather than the pile. Parun.ExileSpec's "CR 406.4 a
+-- slot wanting two cards names one pile twice" and "CR 707.10c a copy wanting
+-- two cards names one pile twice" are the proofs.
 --
 -- Taken here rather than in the pool, because the two halves of rule 406.4 are
 -- about different moments: legality is the card's (basePoolGiven's exile arm),
@@ -2695,14 +2552,11 @@ divisionCap counting = fmap counting . TargetSlot.divided
 -- by name what the rule says may not be named.
 --
 -- Applied to the set the slot's Filter already narrowed, so a pile reaches the
--- offer only where at least one of its cards is a legal target. That is CR
--- 601.2c rather than a narrowing of rule 406.4: a pile no card of which the slot
--- admits is an announcement that cannot be legal however the draw falls, and
--- Riftsweeper's "target face-up exiled card" is the case in the pool --
--- Parun.ExileSpec's "Riftsweeper's printed face-up qualifier refuses the foretold
--- card even to alice, offering no pile in its place". What the pile stands FOR is
--- not narrowed: drawFromPiles draws over the whole pile, and CR 601.2e judges the
--- card it drew.
+-- offer only where at least one of its cards is a legal target (CR 601.2c).
+-- Parun.ExileSpec's "Riftsweeper's printed face-up qualifier refuses the
+-- foretold card even to alice, offering no pile in its place" proves it. What
+-- the pile stands FOR is not narrowed: drawFromPiles draws over the whole pile,
+-- and CR 601.2e judges the card it drew.
 --
 -- The gate reads only what its chooser may see, CR 406.3a being the reason: a
 -- face-down card has no characteristics, so the only filters that can admit one
@@ -2728,16 +2582,14 @@ piledOffer most perspective gs recipients =
               [1 .. maybe size (min size) most]
    in Set.union named (Set.fromList (Foldable.concatMap draws (Set.toList piles)))
 
--- CR 406.4: "and then a card is chosen at random from within that pile" -- every
--- pile an announcement named, replaced by the card the draw picked out of it, so
--- what CR 601.2c records as a target is a card and nothing downstream of this
--- ever meets a pile. A pile named twice is drawn from twice, the second draw
--- over the cards the first left.
+-- CR 406.4: every pile an announcement named, replaced by the card a random
+-- draw picked out of it, so what CR 601.2c records as a target is a card and
+-- nothing downstream ever meets a pile. A pile named twice is drawn from twice,
+-- the second draw over the cards the first left.
 --
--- Prompt.RandomObject is the draw, which is the engine asking rather than
--- rolling, and Game.ask rather than Game.choose: randomness is not CR 104.4b's
--- optional action, so a loop containing a draw out of a pile stays a loop of
--- mandatory actions.
+-- Game.ask rather than Game.choose: randomness is not CR 104.4b's optional
+-- action, so a loop containing a draw out of a pile stays a loop of mandatory
+-- actions.
 --
 -- THE WHOLE PILE, and not the slot's legal set: rule 406.4 draws first and the
 -- announcement is judged after, so a slot whose Filter refuses the card the draw
@@ -2754,16 +2606,11 @@ piledOffer most perspective gs recipients =
 -- re-asks. Riftsweeper is the pool's one triggered exile slot and its "face-up
 -- exiled card" is offered no pile, so no card reaches it.
 --
--- Elided at one member and skipped at none, the posture the three randomness
--- prompts over a candidate list take (Parun.Engine.Resolve's RandomObject and
--- RandomPlayer, Parun.Engine.Engine's RandomFirstPlayer): a one-card pile
--- leaves nothing to draw, and CR 702.143e makes every foretold card such a
--- pile. Filtered rather than trusted, so an answer naming a card outside the
--- pile falls back to the first of them: an interpreter's answer is not a
--- player's choice, and the gates below judge what the draw named rather than
--- which pile it came out of -- so a card smuggled in from another pile passes
--- them wherever the slot is unqualified, rule 406.4 keeping every exiled card
--- legal for one.
+-- Elided at one member and skipped at none, the posture the other randomness
+-- prompts over a candidate list take; CR 702.143e makes every foretold card a
+-- pile of one. An answer naming a card outside the pile falls back to the first
+-- of them: an interpreter's answer is not a player's choice, and the gates
+-- below would pass a card smuggled in from another pile.
 --
 -- A draw out of a pile whose members have gone is DROPPED rather than kept: an
 -- answer holding it is short by one target, which selectionLegal then refuses
@@ -2910,7 +2757,7 @@ selectionAdmitted kind reader requirements perspective seed source x slots sets 
             -- announcedRange narrowed to. Where it is CR 601.2b's X, that gate ran
             -- before the value existed and read every count, so this is the only
             -- place an X announced above what the board can supply is caught --
-            -- Parun.CombatSpec's "CR 601.2c announcing more X than there are
+            -- data/scenarios/combat's "CR 601.2c announcing more X than there are
             -- creatures reverses the whole activation" proves it.
             demanded = TargetCount.least (SlotCount.at counting x (TargetSlot.count targetSlot))
             size = Natural.length picked
@@ -3171,14 +3018,12 @@ zoneHolding gs recipient = do
 -- ZoneScope.InSlot slot to what one coherent answer could reach, and the caller
 -- measures against that.
 --
--- TWO WAYS a slot reads a sibling reach this search, and they are the two
--- legalSetsGiven's second pass answers against the union of everything the
--- named slot could take at once and so OVERSTATES: the FILTER's ("another"), and
--- the CR 202.3 computed BOUND's --
--- Synthetic Measured Refrain's victim slot measured against three creatures its
--- "up to two" gauge slot can never all hold. Without the bound half a mode with
--- no legal announcement is offered and every announcement reverses at CR 601.2e,
--- which is what CR 700.2a forbids.
+-- Two ways a slot reads a sibling reach this search, and legalSetsGiven's
+-- second pass OVERSTATES both by answering against the union of everything the
+-- named slot could take: the FILTER's ("another") and the CR 202.3 computed
+-- BOUND's. Without the bound half a mode with no legal announcement is offered
+-- and every announcement reverses at CR 601.2e, which is what CR 700.2a
+-- forbids.
 --
 -- A SEARCH rather than a number: the slots a reader names are assigned every
 -- subset of every size their own count could be announced at, and an assignment
@@ -3187,17 +3032,11 @@ zoneHolding gs recipient = do
 -- nothing is left out of the enumeration, its own set already being exact.
 --
 -- EVERY SIZE rather than just the minimum, because the two halves need opposite
--- ends of the range: "another" is narrowest at the maximum, and a bound counting
--- the named slot's members is widest there. The range is announcedRange's, the
--- one chooseTargets would offer, so an assignment this search accepts is one a
--- caster could really announce. Every slot a sibling FILTER names in
--- `data/cards/` is counted exactly one -- Bioshift's, Fate Transfer's and
--- Resourceful Defense's `from`, Fall of the Hammer's and Itzquinth's `dealer`,
--- and Synthetic Hammer Refrain's `dealer` per occurrence -- so for those the
--- range is one size and the product is a handful of re-derivations. Of the
--- slots a sibling's BOUND names, Spawnbroker's `yours` is counted one, Measured
--- Refrain's gauge "up to two", Synthetic Counted Verdict's "up to three",
--- Synthetic Wide Verdict's "any number" and Synthetic Announced Verdict's X.
+-- ends of the range: "another" is narrowest at the maximum, and a bound
+-- counting the named slot's members is widest there. The range is
+-- announcedRange's, the one chooseTargets would offer. Every slot a sibling
+-- FILTER names in `data/cards/` is counted exactly one, so there the product is
+-- a handful of re-derivations.
 --
 -- A slot counted by CR 601.2b's X is searched at
 -- every size before the X is announced, since the announcement could make any
@@ -3393,15 +3232,16 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
       -- cannot answer is judged fillable here and then admits nothing at CR
       -- 603.3d.
       --
-      -- No card can write one, and the pairing rather than the constructor
-      -- is why: Parun.CardSpec's "every slot a triggered ability reads is
-      -- bound for its condition" subtracts Event.eventBindingSlots from the
-      -- read side, and Resolve.modeSlots reports a slot's `amount` reads into
-      -- it -- the ones a PlayerRef buried in the number names included -- so
-      -- a bound naming a slot the condition does not supply fails "no
-      -- dangling triggered-ability slot" before it can reach a board.
-      -- Venerable Warsinger is the pool's one such bound, and its condition's
-      -- arm supplies Binding.eventAmount unconditionally.
+      -- No card can write one, and the pairing rather than the constructor is
+      -- why: Parun.AbilitySlotLintSpec's "every slot a triggered ability reads
+      -- is bound for its condition, and every slot it declares is read"
+      -- subtracts Event.eventBindingSlots from the read side, and
+      -- Resolve.modeSlots reports a slot's `amount` reads into it -- the ones a
+      -- PlayerRef buried in the number names included -- so a bound naming a
+      -- slot the condition does not supply fails "no dangling triggered-ability
+      -- slot" before it can reach a board. Venerable Warsinger is the pool's
+      -- one such bound, and its condition's arm supplies Binding.eventAmount
+      -- unconditionally.
       sets = legalSetsGiven kind reader requirements pools perspective True seed source slots gs
       declared = Map.keysSet slots
       -- A slot judged against no sibling (jointlyJudged) is answered by its

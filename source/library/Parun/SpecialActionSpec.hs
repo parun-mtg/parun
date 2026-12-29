@@ -3,54 +3,24 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers CR 116.2e and CR 116.2d end to end, on BOTH axes an ability can be
--- aimed on -- a player (Leonin Arbiter, Damping Engine) and an object (Volrath's
--- Curse): Parun.Types.SpecialAction and the
--- Parun.Types.Face.specialActions field that carries both, Parun.Engine.Action's
--- discardableCards and Parun.Engine.Ignore's ignorable with the actions they
--- offer, and Parun.Engine.Engine's arms for them. CR 116.3 -- "if a player takes
--- a special action, that player receives priority afterward" -- is asserted here
--- ONCE for the whole family, see #875; the CR 116.2b, CR 116.2d and CR 116.2m arms
--- retain priority the same way and are not separately re-asserted.
+-- Covers CR 116.2's special actions end to end: CR 116.2e's discard (Circling
+-- Vultures, the one card the rule names), CR 116.2d's ignoring of an effect on
+-- a player (Leonin Arbiter, Damping Engine) and on an object (Volrath's Curse),
+-- CR 116.2k's plot, CR 116.2h's foretell and CR 116.2f's suspend, each with its
+-- own window; and CR 702.170c's plotting by an effect (Kellan Joins Up), which
+-- meets CR 116.2k's at Parun.Engine.Plot.becomePlotted.
 --
--- CR 116.2k's plot (Djinn of Fool's Fall, and from a library under CR 702.170f
--- with Fblthp, Lost on the Range) and CR 116.2h's foretell (Augury Raven) are
--- covered here too, each with its own board: the three windows rule
--- 116.2 states -- any priority, the owner's own turn, and sorcery speed -- are
--- what the groups' offer cases tell apart.
+-- CR 116.3's priority afterward is asserted here ONCE for the whole family, see
+-- #875. The Vultures' upkeep ability is Parun.CostSpec's.
 --
--- CR 116.2f's suspend (Rift Bolt) is here too, on its own board: its window is a
--- FOURTH shape -- the card's own castability, which is what CR 116.2f states
--- instead of a phase -- and CR 702.62's other two abilities ride the same board,
--- since the countdown and the free play are what the exile was for. Rule
--- 702.62a's last sentence -- the haste -- is a second suspend board (Durkwood
--- Baloth), because what it needs is a creature and a combat rather than a
--- countdown.
+-- What makes the discard's offer case discriminating: alice holds the Vultures,
+-- a Doomed Traveler and a Mountain on BOB's turn with a spell on the stack. The
+-- Traveler fails an implementation offering the discard for every hand card,
+-- the Mountain one that copied CR 116.2a's sorcery-speed gate onto CR 116.2e.
 --
--- CR 702.170c's OTHER route to a plotted card -- an effect rather than the
--- special action (Kellan Joins Up, Parun.Types.Effect's MakePlotted) -- is here
--- for the same reason: it lands on Parun.Engine.Plot.becomePlotted beside CR
--- 116.2k's, and the two are asserted against the same rule 702.170d readings.
---
--- Circling Vultures (WTH 64) is the fixture and the only producer there can be:
--- CR 116.2e names it, so the row is closed at one card. Its upkeep ability is
--- not here -- that clause is CR 406.2's cost component, whose gate-card cases
--- live beside the other components in Parun.CostSpec.
---
--- THE BOARD SHAPE that makes the offer case discriminating: alice holds three
--- cards -- the Vultures, a Doomed Traveler and a Mountain -- on BOB's turn with
--- a spell on the stack. The Traveler is the negative control (a hand card with
--- no special action of its own, so an implementation that offered the discard
--- for every hand card fails), and the Mountain is the timing control (CR
--- 116.2a's land play is refused in this window, so an implementation that
--- copied CR 116.2a's or CR 116.2m's sorcery-speed gate onto CR 116.2e fails
--- while the Traveler case still passes).
---
--- WHAT MAKES CR 116.3 discriminating: CR 117.3a gives the ACTIVE player
--- priority at the loop's entry, so bob is asked first and passes before alice
--- acts. That standing pass is why the arm's `passes = 0` is
--- observable at all -- without it the reset would be a no-op and the assertion
--- would hold whether or not the arm restarted the count.
+-- What makes CR 116.3 discriminating: CR 117.3a gives the ACTIVE player priority
+-- first, so bob passes before alice acts. Without that standing pass the arm's
+-- `passes = 0` would be a no-op.
 module Parun.SpecialActionSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State

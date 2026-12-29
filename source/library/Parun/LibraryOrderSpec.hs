@@ -921,9 +921,6 @@ kinshipSpec s registry = Spec.describe s "Kinship" $ do
     Spec.assertEqWith s "the Human Warrior was revealed" (revealedNames after) ["Mardu Skullhunter"]
     Spec.assertEqWith s "the Clone entered as a 1/1 copy" (Projection.powerOf copy board) (Just 1)
 
--- The elision half: CR 608.2a's gate is asked BEFORE CR 603.5's "may", so a top
--- card that is not a land is never a question. Counts the optional prompts one
--- upkeep raises.
 -- CR 401.4: "if an effect puts two or more cards in a specific position in a
 -- library at the same time, the owner of those cards may arrange them in any
 -- order."

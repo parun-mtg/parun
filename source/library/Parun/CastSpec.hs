@@ -920,7 +920,7 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
 
 -- CR 303.4a/601.2c: an Aura spell's target is its enchant slot, defined by the
 -- card, not by a mode -- Unholy Strength (the Auras gate card) has one empty
--- mode and a Face.enchant of "target creature" (CardSpec's auraCardSpec).
+-- mode and a Face.enchant of "target creature".
 -- allTargetSlots/modesTargetSlots hold Card.enchantSlotMap, and
 -- Target.fillableModes takes the slots a card declares outside its modes, so
 -- castability sees the enchant slot too -- without either function
@@ -1004,26 +1004,6 @@ fireboltSpec s registry = Spec.describe s "Firebolt" $ do
     Spec.assertBool s (not (S.castable S.alice inGraveyard gs)) "not castable from the graveyard"
     Spec.assertBool s (not (Foldable.any (S.isCastOf inGraveyard) (Action.legalActions S.alice gs))) "and not offered"
 
--- CR 702.34a's conditional: "You may cast this card from your graveyard IF THE
--- RESULTING SPELL IS AN INSTANT OR SORCERY SPELL by paying [cost] rather than
--- paying its mana cost." The clause is a real condition on the CR 601.3
--- permission, not a restatement of where flashback is printed, and it is the one
--- half of rule 702.34a no printing can reach.
---
--- The proving card is a LABELED SYNTHETIC: "Synthetic Flashback Creature", a
--- {R} 2/1 creature with "Flashback {4}{R}". Nothing in the CR forbids the
--- printing -- rule 702.34a's "appears on some instants and sorceries" describes
--- the pool rather than restricting it, and the clause would be dead text if the
--- restriction were structural. No real card reaches it: every printed card with
--- flashback is an instant or a sorcery, every printed effect that GRANTS
--- flashback restricts itself to instant and sorcery cards (Snapcaster Mage), and
--- no effect in this pool changes a card's types while it sits in a graveyard.
---
--- What makes the negative discriminating is that its costs are Firebolt's
--- exactly, {R} with flashback {4}{R}, on Firebolt's own six-Mountain board. So
--- the two directions below differ in the type line and in nothing else, and the
--- from-hand case rules out mana, timing and the card itself as the reason the
--- graveyard cast is missing.
 -- CR 702.34a's flashback GRANTED rather than printed, which is the whole of what
 -- separates this group from Firebolt's above: the permission and the cost are
 -- both read through the CR 613 projection of the card as it lies in the
@@ -1039,15 +1019,10 @@ fireboltSpec s registry = Spec.describe s "Firebolt" $ do
 -- second static ability on the spell, and only Parun.Types.Object.castGrants can
 -- leave the spell the KEYWORD (the Altar of the Lost case below).
 --
--- Viral Spawning {2}{G} Sorcery is the producer: "Create a 3/3 green Phyrexian
--- Beast creature token with toxic 1." plus "Corrupted -- As long as an opponent
--- has three or more poison counters and this card is in your graveyard, it has
--- flashback {2}{G}." Its static ability functions in the graveyard by CR 113.6b,
--- which the card's own text states ("this card is in your graveyard") and its
--- functionsFrom carries; CR 113.6f would put the same ability there anyway,
--- since the keyword it grants is one that says which zone the card may be cast
--- from, but CR 113.6b's "only" is what also keeps it OFF the stack while the
--- card is a spell.
+-- Viral Spawning is the producer: "Corrupted -- As long as an opponent has
+-- three or more poison counters and this card is in your graveyard, it has
+-- flashback {2}{G}." CR 113.6b's "only" is what keeps that static ability OFF
+-- the stack while the card is a spell.
 --
 -- The pair of boards differs in ONE number, the opponent's poison count, so the
 -- branch cannot flip on mana, timing, the stack or the card. Three poison
@@ -1358,6 +1333,11 @@ anyTypeSpec s registry = Spec.describe s "PickpocketAnyType" $ do
     -- affordability and not a trigger that never happened.
     Spec.assertEqWith s "off the combat damage the trigger watches for" (S.lifeOf S.bob after) (fmap (subtract 1) (S.lifeOf S.bob board))
 
+-- CR 702.34a's condition on the RESULTING SPELL's type, which no printing
+-- reaches: every printed flashback card, and every card granted flashback, is
+-- an instant or a sorcery. The synthetic's costs are Firebolt's, so the cases
+-- differ from its in the type line alone, and the from-hand case rules out
+-- mana, timing and the card.
 flashbackCardTypeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 flashbackCardTypeSpec s registry = Spec.describe s "FlashbackCardType" $ do
   Spec.it s "CR 702.34a a creature card with flashback is not castable from the graveyard" $ do
@@ -1969,13 +1949,6 @@ sharedEnumerationSpec s registry = Spec.describe s "SharedEnumeration" $ do
     Spec.assertEqWith s "and the enumeration offers what the plain one does" (Cast.castableSpells S.alice corrupted) (plain corrupted)
     Spec.assertBool s (Foldable.any (\(oid, _, _) -> Foldable.elem oid spawningIds) (plain corrupted)) "Viral Spawning's flashback is offered"
 
--- CR 121.8: a card drawn while a spell is being cast or an ability activated is
--- kept face down until the spell becomes cast or the ability activated, and a
--- reveal it is offered "as it's being drawn" waits until then. Synthetic
--- Wellspring Growth draws mid-payment: its CR 605.1b triggered mana ability
--- resolves as the enchanted land is tapped in CR 601.2g's window, before CR
--- 601.2h pays the rest. Magmatic Insight's land half is
--- data/scenarios/cost's cr-121-8 pair.
 -- CR 401.5, the ruling on Conspicuous Snoop: while a spell is being cast, Snoop
 -- has nothing of a card that became the top card. Skirk Prospector's mana ability
 -- is the only thing that could tell: Snoop pays if offered, so the Piker's payment
@@ -2048,6 +2021,11 @@ announcedTopSpec s registry = Spec.describe s "CR 401.5" $ do
     Spec.assertEqWith s "the Bears became cast" (fmap (\oid -> Game.namesOf oid after) (TurnRegisters.stack (GameState.turn after))) [Set.singleton (CardName.MkCardName (Text.pack "Grizzly Bears"))]
     Spec.assertEqWith s "and once it was cast Nocturnus reads the Duress" (Projection.powerOf nocturnus after) (Just 5)
 
+-- CR 121.8: a card drawn while a spell is being cast or an ability activated is
+-- kept face down until it is done. Synthetic Wellspring Growth draws
+-- mid-payment: its CR 605.1b mana ability resolves in CR 601.2g's window,
+-- before CR 601.2h pays. Magmatic Insight's land half is data/scenarios/cost's
+-- cr-121-8 pair.
 keptFaceDownSpec :: forall m n. (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 keptFaceDownSpec s registry = Spec.describe s "KeptFaceDown" $ do
   let label = Label.MkLabel . Text.pack

@@ -125,10 +125,7 @@
                     "type": "And",
                     "value": [
                       {
-                        "type": "HasAttached",
-                        "value": {
-                          "type": "IsSource"
-                        }
+                        "type": "IsHostOfSource"
                       },
                       {
                         "type": "Measures",

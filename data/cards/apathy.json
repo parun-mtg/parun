@@ -48,35 +48,6 @@
                   {
                     "effects": [
                       {
-                        "type": "Discard",
-                        "value": {
-                          "type": "These",
-                          "value": {
-                            "cards": {
-                              "type": "RandomCard",
-                              "value": {
-                                "player": {
-                                  "type": "InSlot",
-                                  "value": "thatPlayer"
-                                },
-                                "zone": "Hand"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ],
-                    "optionality": {
-                      "type": "Optional",
-                      "value": {
-                        "type": "InSlot",
-                        "value": "thatPlayer"
-                      }
-                    }
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "Untap",
                         "value": {
                           "type": "InSlot",
@@ -84,11 +55,31 @@
                         }
                       }
                     ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "DiscardCards",
+                            "value": {
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
+                              },
+                              "selection": "AtRandom",
+                              "whichCards": {
+                                "type": "And",
+                                "value": []
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "thatPlayer"
+                      }
                     }
                   }
                 ]

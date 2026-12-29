@@ -59,10 +59,7 @@ import qualified Parun.Types.Counterability as Counterability.Type
 import qualified Parun.Types.Face as Face.Type
 import qualified Parun.Types.ProjectedCharacteristics as PC
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
---
--- RECURSIVE through `flipped`, Parun.Codec.Card's knot and for its reason.
+-- | RECURSIVE through `flipped`, Parun.Codec.Card's knot and for its reason.
 codec :: Codec.Codec PC.ProjectedCharacteristics
 codec =
   Fields.object $

@@ -40,8 +40,7 @@ spec s = Spec.describe s "Parun.Codec.ModeSelection" $ do
       (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 3))
       " {\"type\":\"ChooseExactlyWithRepeats\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
 
-  -- CR 700.2's "Choose one or both --" (data/cards/vandalize.json). Named fields
-  -- rather than a two-element list, so the bound a card means is written down.
+  -- CR 700.2's "Choose one or both --" (data/cards/vandalize.json).
   Spec.it s "ChooseBetween" $
     CommonSpec.assertCodec
       s

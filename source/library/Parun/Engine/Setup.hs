@@ -1446,12 +1446,14 @@ subgameStateFrom starter parent =
       -- entries it hands one level further out.
       --
       -- This reach is deliberately NOT scoped away from the parent's STACK: a
-      -- wish can name the very spell that is resolving it, which CR 730.4 offers
-      -- and CR 730.5 then finishes resolving "even if it was created by a spell
-      -- card that's no longer on the stack". Parun.Engine.Resolve.liveBindings is
-      -- what makes that resumption read the slots the resolution had filled,
-      -- proved by Parun.OutsideTheGameSpec's "a wish that takes the resolving
-      -- Shahrazad itself still finishes resolving with the winner it bound".
+      -- wish can name the very spell that is resolving it, which CR 730.4
+      -- offers and CR 730.5 then finishes resolving "even if it was created by
+      -- a spell card that's no longer on the stack".
+      -- Parun.Engine.Resolve.liveBindings is what makes that resumption read
+      -- the slots the resolution had filled, proved by
+      -- data/scenarios/outside-the-game's "CR 730.5 gameplay: a wish that takes
+      -- the resolving Shahrazad itself still finishes resolving with the winner
+      -- it bound".
       --
       -- CR 407.3: the nine ante cards are the only ones that remove a card from
       -- the ante, and a subgame's road out of the main game is not one of them,
@@ -1528,25 +1530,17 @@ subgameStateFrom starter parent =
         }
 
 -- CR 730.4a: the cards the subgame brought in have left the main game, so the
--- main game loses them. Applied HERE, once the subgame has ended, and that is
--- exact rather than late: the main game was discontinued for the whole subgame
--- (CR 730.1a), so no state-based action, no priority and no continuous-effect
--- recomputation could have read the board in between, so replaying
--- GameState.broughtIn in crossing order NOW -- as the running fold below, not as
--- one batch -- produces the same events, the same CR 608.2h last known
--- information and the same trigger order as applying each at the instant it
--- crossed. Rule 730.5's last sentence says the abilities that
--- triggered wait for the main game to resume anyway, so nothing is owed earlier.
+-- main game loses them. Applying them once the subgame has ended is exact
+-- rather than late: the main game was discontinued throughout (CR 730.1a), so
+-- replaying GameState.broughtIn in crossing order produces the same events,
+-- last known information (CR 608.2h) and trigger order, and CR 730.5 holds the
+-- triggered abilities until the main game resumes anyway.
 --
--- Shared with Parun.Engine.Departure.objectsLeaveWith, CR 800.4a's departure and
--- the tree's other road out of the game that reaches no zone: Event.leaveTheGame
--- files CR 608.2h last known information and deletes the object, and a
--- GameEvent.LeftTheGame is recorded. What is NOT shared is that function's shape. Rule
--- 800.4a's objects leave at ONE INSTANT, which is why it may read one board for
--- the whole batch and wrap the events in Event.simultaneouslyPure; these crossed
--- at different moments of the subgame, so this is a RUNNING fold instead -- one
--- iteration per crossing, in order, each reading the state the crossings before
--- it left behind.
+-- Event.leaveTheGame is shared with Parun.Engine.Departure.objectsLeaveWith,
+-- but not that function's shape. Rule 800.4a's objects leave at ONE INSTANT,
+-- read off one board in one event; these crossed at different moments of the
+-- subgame, so this is a RUNNING fold, each crossing reading the state the ones
+-- before it left behind.
 --
 -- That running board is load-bearing twice over, and both readings are
 -- gameplay-visible:
@@ -1568,14 +1562,11 @@ subgameStateFrom starter parent =
 -- So no Event.simultaneouslyPure: each crossing takes its own event group and CR
 -- 603.10a's look-back triggers read them as a sequence rather than as one event.
 --
--- An id that is not one of this game's own objects came from further out: CR
--- 730.6 makes a subgame's own parent the main game of a subgame below it, so
+-- An id that is not one of this game's own objects came from further out:
 -- subgameStateFrom hands a subgame its parent's outsideObjects along with the
--- parent's objects, and a wish two levels down can reach a card two games out.
--- Such an id is dropped from THIS game's outsideObjects and appended to THIS
--- game's broughtIn, so the frame one level out applies it. One level per frame,
--- never a reach past a parent -- rule 730.1a keeps a game from touching the state
--- of the game holding it, and this frame is the only one that holds both.
+-- parent's objects (CR 730.6), so a wish two levels down can reach a card two
+-- games out. Such an id is dropped from THIS game's outsideObjects and appended
+-- to THIS game's broughtIn, so the frame one level out applies it.
 applyCrossings :: GameState.GameState -> GameState.GameState -> GameState.GameState
 applyCrossings finalSub parent =
   let crossed = Foldable.toList (GameState.broughtIn finalSub)
@@ -1640,25 +1631,20 @@ followHome before after =
         arrivals -> Carry.perpetuated oid arrivals gs
    in Map.foldlWithKey' follow after gone
 
--- CR 730.5: at the end of a subgame, each player takes all traditional cards
--- (Source.OfCard) they own in the subgame other than those in the subgame
--- command zone into their main-game library and reshuffles (the reshuffle is
--- playSubgame's Prompt.Shuffle step). Every other zone is in scope, which covers
--- rule 730.5's second sentence -- "including phased-out permanents" -- for free:
--- `returned` filters GameState.objects, and CR 702.26d leaves a phased-out
--- permanent in that map with its zone unchanged, so nothing here has to know
--- phasing exists. The command zone is the rule's own exclusion, and CR 730.5c
--- moves the commanders sitting in it back to the main-game command zone; all
--- other subgame objects and zones simply are not carried over. The parent's
--- objects are untouched except for the ones CR 730.2 / 730.2c moved into the
--- subgame -- the main game continues from where it was discontinued -- and those
--- are dropped and refunded from what the subgame ended with. `oldLibIds` and
--- `oldCmdIds` span the parent's full seating roster, matching
--- subgameStateFrom's `libIds` and `cmdIds`; see there for why the two sides must
--- stay identical. Returned cards keep their subgame ids, all above the parent
--- supply, so Map.union cannot collide; the supplies advance to the subgame
--- high-water mark, and past it for each card a melded permanent's split minted
--- (CR 713.8).
+-- CR 730.5: at the end of a subgame, each player takes the traditional cards
+-- (Source.OfCard) they own in the subgame, in every zone but its command zone,
+-- into their main-game library and reshuffles (playSubgame's Prompt.Shuffle
+-- step). Phased-out permanents are included for free: CR 702.26d leaves one in
+-- GameState.objects with its zone unchanged. CR 730.5c moves commanders in the
+-- command zone back to the main-game one.
+--
+-- The parent's objects are untouched except for the ones CR 730.2 / 730.2c
+-- moved into the subgame, which are dropped and refunded from what the subgame
+-- ended with. `oldLibIds` and `oldCmdIds` span the parent's full seating roster
+-- and must stay identical to subgameStateFrom's `libIds` and `cmdIds`; see
+-- there. Returned cards keep their subgame ids, all above the parent supply, so
+-- Map.union cannot collide; the supplies advance to the subgame high-water
+-- mark, and past it for each card a melded permanent's split minted (CR 713.8).
 --
 -- A subgame that began with more than two players is CR 800.1 multiplayer even
 -- when its departing player has only two opponents in the PARENT, so a
@@ -1668,26 +1654,19 @@ followHome before after =
 -- exactly that set from the parent's pre-subgame copies.
 --
 -- The guard is on the card's OWNER, not on the id merely being missing from
--- `finalSub`: CR 400.7 mints a fresh id on every zone change, including the
--- opening-hand draws, so a missing `movedIds` id is the ordinary case for a
--- card that is alive under a new id. Nothing but objectsLeaveWith deletes a
--- real card's object outright (Sba's CR 704.5d/e pass reaches only a Source the
--- rules say is not a card -- a token under CR 704.5d, a copy of a spell under CR
--- 704.5e),
--- so its firing is the only thing that can need recovering.
+-- `finalSub`: CR 400.7 mints a fresh id on every zone change, so a missing
+-- `movedIds` id is the ordinary case for a card that is alive under a new id.
+-- Nothing but objectsLeaveWith deletes a real card's object outright, so its
+-- firing is the only thing that can need recovering.
 --
--- Owner-absence rather than `Departure.continuesAfterDeparture finalSub`, which
--- was tried and rejected: that reads seating at the END of the subgame while
--- objectsLeaveWith's gate was decided at departure time, and an in-subgame
--- restart rewrites seating to the still-playing seats, so the two disagree. A
+-- Owner-absence rather than `Departure.continuesAfterDeparture finalSub`: that
+-- reads seating at the END of the subgame, which an in-subgame restart
+-- rewrites, while objectsLeaveWith's gate was decided at departure time. A
 -- departed owner stays absent from `finalSub`'s objects through any number of
--- restarts, since a restart rebuilds from the pool that already exists and can
--- never resurrect what objectsLeaveWith deleted. It stays correctly False for a
--- player who merely decks out in a subgame that never reaches multiplayer:
--- objectsLeaveWith never fires there, so their cards are still in `finalSub`
--- and `returned` has them. An owner moves only by CR 407.3's ownership
--- changers, so outside them an absent owner implies this `oid` is missing -- no
--- separate id check is needed. CR 800.4n's ante cards are the exception:
+-- restarts, and a player who merely decks out in a two-player subgame is not
+-- absent, objectsLeaveWith never firing there. An owner moves only by CR
+-- 407.3's ownership changers, so outside them an absent owner implies this
+-- `oid` is missing. CR 800.4n's ante cards are the exception:
 -- `ownersPresentInSub` skips them, and a card that survived is returned from
 -- the subgame rather than rebuilt (`survived`).
 funnelBack :: GameState.GameState -> GameState.GameState -> GameState.GameState
@@ -1821,45 +1800,29 @@ funnelBack finalSub parent =
       -- calls it), so what the subgame hands back differs from the parent's by
       -- exactly the cards it spent, and `conspiraciesBack` refunds the latter's.
       --
-      -- A player who DEPARTED inside the subgame keeps the parent's pool instead,
-      -- less what survived it (below).
-      -- CR 400.11b's second clause is the rule half: a card brought in remains in
-      -- the game "until the game ends, their owner leaves the game, or a rule or
-      -- effect removes them", so CR 800.4a's departure took every card they had
-      -- wished in back OUT of the game. Where it goes then is parun's model choice
-      -- and not the rule's words -- the CR says only that it is no longer in the
-      -- game -- and putting it back in the pool it came from is the choice made
-      -- here, because that pool is exactly parun's "outside the game" for a card
-      -- with an owner (CR 400.11a) and the alternative loses the card: the
-      -- objects are gone (Departure.objectsLeaveWith deleted them), so `returned`
-      -- has nothing to put in their library either.
+      -- A player who DEPARTED inside the subgame keeps the parent's pool
+      -- instead, less what survived it (below): CR 800.4a's departure took
+      -- every card they had wished in back OUT of the game (CR 400.11b). Where
+      -- it goes then the CR does not say. The pool it came from is parun's
+      -- choice, being exactly "outside the game" for a card with an owner (CR
+      -- 400.11a); Departure.objectsLeaveWith deleted the objects, so `returned`
+      -- has nothing to put in their library.
       --
-      -- This arm restores only what the sideboard road spent (CR 400.11a and
-      -- CR 400.11c). A card the same player took from the MAIN GAME instead
-      -- (Event.bringInFrom)
-      -- comes back nowhere: applyCrossings deleted the main game's copy, and
-      -- objectsLeaveWith deleted the subgame's, so nothing represents it in
-      -- either game. That is the two rules read together rather than an oversight
-      -- -- CR 730.4a took it out of the main game and CR 800.4a took it out of
-      -- the subgame -- and Parun.SetupSpec pins it. CR 800.4n's ante cards are
-      -- the exception: they stay in the subgame and come home in `returned`,
-      -- so the pool gives up each one the subgame brought in from it
-      -- (`keptInSub`).
-      -- For every other card, CR 730.5's funnel offers no
-      -- third answer: it takes "cards they own that are in the subgame", and
-      -- CR 800.4a removed this one before the subgame ended, so the rule's
-      -- Example never reaches it. Nor is the card lost -- CR 400.11 makes
-      -- outside the game a non-zone, which is a coherent terminal state.
+      -- This arm restores only what the sideboard road spent (CR 400.11a, CR
+      -- 400.11c). A card the same player took from the MAIN GAME instead
+      -- (Event.bringInFrom) comes back nowhere: CR 730.4a took it out of the
+      -- main game and CR 800.4a out of the subgame before CR 730.5's funnel
+      -- ran, and Parun.SetupSpec pins it. CR 800.4n's ante cards are the
+      -- exception: they stay in the subgame and come home in `returned`, so the
+      -- pool gives up each one the subgame brought in from it (`keptInSub`).
       --
-      -- The two arms of the same road end differently because they must. This
-      -- one returns a SIDEBOARD card to where CR 400.11a says it lives; pooling
-      -- a maindeck card there would make it fetchable by a later MAIN-GAME wish
-      -- and corrupt CR 100.4a's combined deck-and-sideboard accounting.
+      -- Pooling a maindeck card here would make it fetchable by a later
+      -- MAIN-GAME wish and corrupt CR 100.4a's combined deck-and-sideboard
+      -- accounting.
       --
-      -- A player absent from the subgame's roster keeps the parent's pool too.
-      -- The lookup cannot miss today -- subgameStateFrom rebuilds the players map
-      -- from the parent's, departed seats included -- so that arm is the total
-      -- reading of a partial map rather than a case with a rule behind it.
+      -- A player absent from the subgame's roster keeps the parent's pool too,
+      -- though the lookup cannot miss: subgameStateFrom rebuilds the players
+      -- map from the parent's, departed seats included.
       carriedPools = Map.mapWithKey carryPool (GameState.players parent)
       -- CR 400.11a / 730.5: a card this player brought in from their pool
       -- during the subgame (minted above the parent's id supply, so with a

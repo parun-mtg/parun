@@ -2,37 +2,25 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 101.2 / CR 400.4a's ENTRY PROHIBITION -- Parun.Types.EntryRestriction,
--- the Bool Parun.Engine.EntryRestriction answers, and the two places it is asked
--- (Parun.Engine.Event.Core.changeZoneAttaching, the funnel every battlefield MOVE
--- reaches, and Event.createTokens, which CR 111.5 gives its own gate because a
--- token takes no move). Also CR 608.3e, whose refused permanent spell goes to its
--- owner's graveyard rather than staying where it was, and CR 701.40f, whose "that
--- card isn't manifested ... it remains in its previous zone. If it was face up, it
--- remains face up" is the manifest case below.
+-- Covers: CR 101.2 / CR 400.4a's ENTRY PROHIBITION --
+-- Parun.Types.EntryRestriction and the two places Parun.Engine.EntryRestriction
+-- is asked: Parun.Engine.Event.Core.changeZoneAttaching, which every
+-- battlefield MOVE reaches, and Event.createTokens, gated apart because a token
+-- takes no move (CR 111.5). Also CR 608.3e, whose refused permanent spell goes
+-- to its owner's graveyard, and CR 701.40f's refused manifest.
 --
--- Grafdigger's Cage is the first group's fixture: "Creature cards in graveyards
--- and libraries can't enter the battlefield." Its second sentence ("players can't cast spells
--- from graveyards or libraries") is on the card too, as a player ability; nothing
--- here reads it, and Parun.CastSpec's Grafdigger's Cage group is where it is
--- proved.
+-- Grafdigger's Cage is the first group's fixture; its second sentence is
+-- Parun.CastSpec's. What makes these cases discriminating:
 --
--- THE BOARD SHAPE that makes these cases discriminating:
---
---   * TWO GRAVEYARDS, not one. The prohibition is symmetric and names no
---     controller, so a one-seat board would leave "does it reach the opponent's
---     graveyard" untested.
---   * A HARDCAST CREATURE SPELL beside the graveyard cards. An implementation
---     that spelled the Cage as Affected.MatchingOffBattlefield alone would also
---     match a creature spell on the STACK and refuse an ordinary hardcast. That
---     is what EntryRestriction.origins exists for, and the hardcast leg is the
---     only thing that proves it.
---   * A CREATURE card on top of the library for the manifest case. The Cage's
---     filter is HasCardType Creature, so a noncreature top card would make a
---     working implementation and a broken one agree.
---   * A PAIRED BOARD without the Cage for each negative, differing in that one
---     permanent, since an absence passes for free on a board where the move never
---     happened at all.
+-- \* TWO GRAVEYARDS: the prohibition is symmetric and names no controller.
+-- \* A HARDCAST CREATURE SPELL. Spelling the Cage as
+--   Affected.MatchingOffBattlefield alone would match a creature spell on the
+--   STACK too; EntryRestriction.origins exists for that, and only this leg
+--   proves it.
+-- \* A CREATURE card on top of the library for the manifest case, since the
+--   Cage's filter ignores any other.
+-- \* A PAIRED BOARD without the Cage for each negative, since an absence passes
+--   for free where the move never happened.
 module Parun.EntryRestrictionSpec where
 
 import qualified Data.Foldable as Foldable

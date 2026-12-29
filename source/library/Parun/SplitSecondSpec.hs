@@ -11,34 +11,19 @@
 -- Gameplay-level throughout, off Parun.Engine.Action.legalActions: what the rule
 -- takes away is the MENU, so that is what every case reads.
 --
--- Sudden Shock ({1}{R} Instant, "Split second. Sudden Shock deals 2 damage to any
--- target.") is the fixture, and Lightning Bolt is its CONTROL. Every negative
--- below is a pair of boards built by the same function from the same hands, the
--- same eight Mountains a seat and the same one spell on the stack -- so the only
--- thing between the two answers is the keyword on the spell that is already
--- there, and no case can pass for want of mana, for timing, or because the
--- action was never offered at all.
+-- Sudden Shock is the fixture and Lightning Bolt its CONTROL: every negative is
+-- a pair of boards with the same hands, the same Mountains and one spell on the
+-- stack, so only the keyword on that spell differs, and no case can pass for
+-- want of mana or timing.
 --
--- Two seats are enough and three would prove nothing more: CR 702.61a names no
--- player, so the cases that matter are the split-second spell's own controller
--- and somebody else, which is exactly alice and bob.
+-- What the restriction must let through: Monastery Swiftspear's trigger (CR
+-- 702.61b), Circling Vultures' special action and bob's Mountains' mana
+-- abilities. Prodigal Sorcerer is the activated ability CR 702.61a does stop.
 --
--- Monastery Swiftspear brings CR 702.61b's second sentence in -- prowess is a
--- trigger that watches a noncreature cast, so casting Sudden Shock arms it and
--- the restriction has to let it onto the stack. Circling Vultures brings the
--- special-action half, and bob's Mountains the mana-ability half. Prodigal
--- Sorcerer is the non-mana activated ability CR 702.61a does stop.
---
--- Molten Disaster ({X}{R}{R} Sorcery, "Kicker {R}. If this spell was kicked, it
--- has split second. Molten Disaster deals X damage to each creature without
--- flying and each player.") is the SELF-GRANTED half: Sudden Shock prints the
--- keyword, so no board built on it can tell a printed reading of the stack from
--- a projected one. Its pair of boards differ in the CR 702.33a kicker answer and
--- in nothing else.
---
--- Shadow the Hedgehog is the grant from OUTSIDE the spell, and the two are what
--- the pool holds: Scryfall o:"split second" -kw:"split second", 2026-09-14,
--- returns these two printings and no third.
+-- Molten Disaster GRANTS ITSELF split second when kicked (CR 702.33a), which
+-- tells a printed reading of the stack from a projected one. Shadow the
+-- Hedgehog is the grant from outside the spell. Scryfall o:"split second"
+-- -kw:"split second", 2026-09-14, returns these two and no third.
 module Parun.SplitSecondSpec where
 
 import qualified Data.Foldable as Foldable

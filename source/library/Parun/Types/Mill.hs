@@ -7,7 +7,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's Mill arm (#1305).
+-- | The payload of Parun.Types.Effect's Mill arm.
 --
 -- The MillTally is "and remember how many of them counted", for a later effect
 -- of the same resolution to read as Quantity.InSlot -- CR 729.1's "for each

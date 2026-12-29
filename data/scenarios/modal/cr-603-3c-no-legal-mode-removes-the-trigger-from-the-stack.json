@@ -5,18 +5,26 @@
       {
         "battlefield": [
           {
-            "card": "Mountain",
-            "label": "mountain-1"
+            "card": "Forest",
+            "label": "forest-1"
           },
           {
-            "card": "Mountain",
-            "label": "mountain-2"
+            "card": "Forest",
+            "label": "forest-2"
+          },
+          {
+            "card": "Forest",
+            "label": "forest-3"
+          },
+          {
+            "card": "Forest",
+            "label": "forest-4"
           }
         ],
         "hand": [
           {
-            "card": "Synthetic Modal Trigger",
-            "label": "smt"
+            "card": "Damage Control Crew",
+            "label": "crew"
           }
         ],
         "name": "alice"
@@ -28,16 +36,18 @@
     "step": "PrecombatMain"
   },
   "description": "CR 603.3c no legal mode removes the trigger from the stack",
-  "note": "Synthetic Modal Trigger's enters ability is choose one of two modes, each targeting another nonland permanent. Alone on the battlefield beside two lands, it leaves neither mode fillable, so the trigger is removed rather than forced or prompted: no mode prompt is asked (an unscheduled one fails the run), the stack is empty once the creature spell resolves, and nothing was bounced or exiled. Its own creature body would fill a 'target creature' mode, which is why the modes say another nonland permanent.",
+  "note": "Damage Control Crew's enters ability is choose one of two modes, one targeting a card with mana value 4 or greater in alice's graveyard, the other an artifact or enchantment. Alone beside four lands, with no graveyard, it leaves neither mode fillable, so the trigger is removed rather than forced or prompted: no mode prompt is asked (an unscheduled one fails the run) and the stack is empty once the creature spell resolves.",
   "timeline": [
     {
       "do": {
         "Cast": {
           "mana": [
-            "$mountain-1",
-            "$mountain-2"
+            "$forest-1",
+            "$forest-2",
+            "$forest-3",
+            "$forest-4"
           ],
-          "object": "$smt"
+          "object": "$crew"
         }
       },
       "player": "alice",
@@ -64,7 +74,7 @@
     {
       "check": {
         "Count": {
-          "card": "Synthetic Modal Trigger",
+          "card": "Damage Control Crew",
           "count": 1,
           "player": "alice",
           "zone": "Battlefield"

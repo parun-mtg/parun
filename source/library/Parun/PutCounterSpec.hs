@@ -153,17 +153,9 @@ putCountersFromSpec s registry = Spec.describe s "CR 122.8 putting the counters 
     Spec.assertEqWith s "the Piker is a 5/4 that does NOT fly" (bodyOf takerId after) (Just 5, Just 4, False)
     Spec.assertEqWith s "and holds only the kind the Apprentice had" (pairOn takerId after) (Map.singleton CounterKind.PlusOnePlusOne 3)
 
--- Resourceful Defense {2}{W} Enchantment (Edge of Eternities Commander; name,
--- cost, type line and oracle text checked against Scryfall 2026-08-31),
--- data/cards/resourceful-defense.json:
---
---   Whenever a permanent you control leaves the battlefield, if it had counters
---   on it, put those counters on target permanent you control.
---   {4}{W}: Move any number of counters from target permanent you control onto
---   a second target permanent you control.
---
--- The first line is this group's subject; the second is Parun.MoveCounterSpec's,
--- and CR 122.8's own first sentence is what keeps the two apart.
+-- Resourceful Defense: "Whenever a permanent you control leaves the
+-- battlefield, if it had counters on it, put those counters on target permanent
+-- you control." Its second line is Parun.MoveCounterSpec's.
 --
 -- The SAME opcode the Apprentice proves above, aimed at a different object: the
 -- permanent whose counters cross is a BYSTANDER here, so it is neither CR

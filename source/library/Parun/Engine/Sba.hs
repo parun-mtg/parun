@@ -260,16 +260,12 @@ destroyedBySba gs pc oid =
 -- CR 704.5n: an Equipment or Fortification attached to an illegal permanent or to
 -- a player becomes unattached and remains on the battlefield.
 --
--- The shape difference from CR 704.5m, which is why this is a separate
--- classification rather than another clause of fallsOff: an Aura DIES, an
--- Equipment merely DETACHES and stays (CR 301.5c says the same from the card
--- type's side).
+-- Separate from fallsOff because an Aura DIES where an Equipment merely
+-- DETACHES and stays (CR 301.5c).
 --
--- "Illegal" is CR 301.5 for an Equipment and CR 301.6 for a Fortification: the
--- one may be attached only to a creature, the other only to a land. So a host
--- that is gone, or that is not of the card type its attacher's subtype demands,
--- is illegal -- and `pcs` answers both at once, since an object no longer on the
--- battlefield has no entry in it.
+-- "Illegal" is CR 301.5 for an Equipment (only a creature) and CR 301.6 for a
+-- Fortification (only a land). `pcs` answers a host that is gone too, an object
+-- no longer on the battlefield having no entry in it.
 --
 -- A permanent carrying BOTH subtypes must satisfy BOTH: rule 301.5 and rule
 -- 301.6 each state their own "can't legally be attached", and CR 101.2 makes
@@ -286,18 +282,12 @@ destroyedBySba gs pc oid =
 -- or a Fortification while attached stops matching here; cannotBeAttached below
 -- is the CR 704.5p branch that detaches it instead.
 --
--- CR 702.16d's second sentence is the other disjunct -- "such Equipment or
--- Fortifications become unattached from that permanent as a state-based action,
--- but remain on the battlefield" -- and it is the SAME action, so it is a clause
--- here rather than a classification of its own. It asks
--- Parun.Engine.AttachRestriction, the answer Attach.attachmentFor would have
--- refused the equip or the fortify by, which is what makes this the Equipment and
--- Fortification mirror of CR 704.5m's clause in fallsOff below: an Equipment or a
--- Fortification that was attached legally and whose host LATER gained protection
--- from its quality detaches on this pass.
--- Rule 704.5n's own "illegal permanent" is the conjunct above it, and the two
--- are kept apart because they read different things -- CR 301.5's and CR 301.6's
--- card type, and CR 613.11's continuous effect.
+-- CR 702.16d's second sentence is the other disjunct, and it is the SAME
+-- action, so it is a clause here. It asks Parun.Engine.AttachRestriction, the
+-- answer Attach.attachmentFor would have refused the equip or the fortify by,
+-- so an Equipment or Fortification whose host LATER gained protection from its
+-- quality detaches on this pass. Kept apart from the conjunct above it, which
+-- reads a card type and not CR 613.11's continuous effect.
 --
 -- CR 801.9 is the third: a host outside the attached permanent's controller's
 -- range of influence (outOfReach below).
@@ -343,7 +333,7 @@ outOfReach grants gs oid host
 -- creature is the case only this one catches (CR 301.5c). That rule's reconfigure
 -- exception costs nothing here: CR 702.151b makes a reconfigure Equipment stop
 -- being a creature until it becomes unattached, so it never reaches this branch
--- -- which Parun.AuraSpec's "CR 702.151b an attached Rabbit Battery is not a
+-- -- which data/scenarios/aura's "CR 702.151b an attached Rabbit Battery is not a
 -- creature and stays attached" proves rather than asserts. The two share an
 -- ACTION -- detach,
 -- stay on the battlefield -- so performStateBasedActions ORs them into one list.
@@ -403,34 +393,15 @@ isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 -- "as defined by its enchant ability AND OTHER APPLICABLE EFFECTS", whose second
 -- half is Parun.Engine.AttachRestriction.
 --
--- ABILITIES, plural, where CR 702.5c applies: Card.foldEnchant is the conjunction
--- of every instance, so the third clause fires when the host stops matching ANY of
--- them. Nothing here has to know how many there were.
+-- Card.foldEnchant is the conjunction of every enchant instance (CR 702.5c), read
+-- off the shared `pcs` pre-pass: CR 704.3's simultaneity, and the only list that
+-- holds a GRANTED enchant (CR 613.1f). data/scenarios/aura's "CR 704.5m:
+-- Cloudform is buried with the creature its granted enchant ability let it hold"
+-- discriminates the two reads. A player who has left is out of the pool's
+-- candidates, so CR 702.5d's Auras need no branch.
 --
--- The instances come off the shared `pcs` pre-pass and not from Game.faceOf, for
--- two reasons at once. The pre-pass is CR 704.3's simultaneity, the same read
--- cannotBeAttached above takes. And the PROJECTED list is the only one that holds
--- a GRANTED enchant (CR 613.1f, Modification.GainEnchant): reading the
--- printed face instead would leave a permanent that became an Aura by effect
--- permanently exempt from this rule, since its own card declares no enchant at
--- all. data/scenarios/aura's "CR 704.5m: Cloudform is buried with the creature
--- its granted enchant ability let it hold" is what discriminates the two reads.
---
--- CR 303.4c's own wording splits that last clause differently, and both halves
--- land in the SAME place here because a pool's candidate list already excludes
--- them: Target.creatureRecipientsGiven scans the battlefield of players still in the
--- game, and Target.playerRecipients IS Game.stillPlaying. So an enchant-player
--- Aura (CR 702.5d) whose player has left is illegal by the same test that judges
--- every other Aura, with no player-only branch.
---
--- The third clause goes through stillLegalEnchant below rather than calling
--- Target.stillAdmitted directly, so that the common enchant slot is answered by a
--- Map.lookup on `pcs` -- the SAME pre-pass Projection.projectAll
--- performStateBasedActions computed once for every other CR 704.3 classification
--- -- rather than by building a slot's whole candidate set. A slot carrying a
--- Filter does reach stillAdmitted, by that function's fallthrough, and reads the
--- same pre-pass board there: what neither path may do is `gather` PER Aura, which
--- is O(permanents^3).
+-- The third clause goes through stillLegalEnchant below, never `gather` PER Aura,
+-- which is O(permanents^3).
 --
 -- CR 303.4d's first clause -- an Aura can't enchant itself -- is the `oid == self`
 -- arm. Unreachable in this pool, written anyway because it costs one comparison.
@@ -445,7 +416,8 @@ isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 -- An AURA only, read off the projected subtypes: a permanent that keeps an
 -- enchant ability after a text change took its Aura subtype (CR 612.1) is CR
 -- 704.5p's, detached by cannotBeAttached and left on the battlefield.
--- Parun.AuraSpec's "CR 612.1 an Aura swap changed to Background" is the proof.
+-- Parun.AuraSpec's "CR 612.2 an Aura swap on Wings changed to Background still
+-- offers the Auras" is the proof.
 --
 -- CR 702.103f is the one EXCEPTION the rule itself names, and
 -- performStateBasedActions subtracts it rather than this predicate: a bestowed
@@ -470,97 +442,34 @@ fallsOff pools gs oid =
               Just recipient ->
                 Recipient.objectOf recipient == Just oid
                   || not (stillLegalEnchant pools gs oid slot recipient)
-                  -- CR 303.4c's "and other applicable effects", which the enchant
-                  -- slot above cannot see: the HOST's own prohibition on what may
-                  -- enchant it (CR 303.4's last sentence, CR 101.2), read through
-                  -- Parun.Engine.AttachRestriction -- the same answer
-                  -- Attach.attachmentFor refuses a move by. Consecrate Land's Gatherer
-                  -- ruling is this clause: an Aura already on the land goes to its
-                  -- owner's graveyard when Consecrate Land arrives.
-                  --
-                  -- CR 702.16c's SECOND sentence rides the same clause and needs no
-                  -- branch of its own -- "such Auras attached to the permanent or
-                  -- player with protection will be put into their owners' graveyards
-                  -- as a state-based action" -- because the prohibition it states is
-                  -- minted into that same AttachRestriction
-                  -- (Parun.Engine.Keyword.mintedAttachRestrictionsFor, its `spares`
-                  -- narrowing it by rule 702.16n's exception).
-                  -- CR 704.5n's becomesUnattached carries rule 702.16d's sentence for
-                  -- the same reason, off the same answer.
+                  -- CR 303.4c's "and other applicable effects":
+                  -- the HOST's own prohibition on what may
+                  -- enchant it, the answer Attach.attachmentFor
+                  -- refuses a move by (Consecrate Land's
+                  -- ruling). CR 702.16c's protection rides the
+                  -- same clause, minted into AttachRestriction
+                  -- (Parun.Engine.Keyword.mintedAttachRestrictionsFor).
                   || Maybe.maybe False (\host -> AttachRestriction.removesGiven pcs oid host gs) (Recipient.objectOf recipient)
-                  -- CR 702.16c's second sentence again, for a PLAYER host. The clause
-                  -- above cannot carry it: a player has no keywords for
-                  -- Parun.Engine.Keyword to mint an AttachRestriction row from, so the
-                  -- prohibition rides the CR 613.10 player axis instead
-                  -- (Parun.Types.PlayerEffect.HasProtectionFrom). Rule
-                  -- 702.16d has no player half, so becomesUnattached above needs no
-                  -- twin of this.
-                  --
-                  -- No `pcs` to read it off: Parun.Engine.PlayerEffect.applying gathers
-                  -- the CR 613.10 axis from the board rather than from the layer
-                  -- machine, so the pre-pass map holds nothing this asks for. Paid
-                  -- only by an Aura attached to a player, which is no Aura at all on
-                  -- almost every board.
+                  -- CR 702.16c for a PLAYER host, off the CR 613.10 player
+                  -- axis, a player having no keywords. Asked only of an Aura
+                  -- attached to a player, since PlayerEffect.applying gathers
+                  -- from the board rather than `pcs`.
                   || Maybe.maybe False (\pid -> PlayerEffect.protectedFrom oid pid gs) (Recipient.playerOf recipient)
                   -- CR 801.8: an object or player outside the Aura's controller's
                   -- range of influence.
                   || outOfReach grants gs oid recipient
 
--- CR 303.4c: is `recipient` still one the enchanting Aura `source`'s enchant
--- slot ADMITS?
--- Answered off `pcs` -- the pre-pass projection every other classification in
--- performStateBasedActions shares (CR 704.3 simultaneity) -- for the one slot
--- shape that reduces to a lookup, and by the general Target.stillAdmitted for
--- every other.
+-- CR 303.4c: is `recipient` still one the enchanting Aura `source`'s enchant slot
+-- ADMITS? Admission, NOT target legality: shroud and hexproof do not detach, and
+-- protection does so by its own clause (CR 702.16c, fallsOff above).
 --
--- Admission, NOT target legality: CR 303.4c asks about an illegal object or
--- player as defined by the enchant ability, which rule 702's TARGETING
--- restrictions do not speak to. Protection would bury this Aura, but by its own
--- separate clause (CR 702.16c), which fallsOff above answers through
--- Parun.Engine.AttachRestriction and Parun.Engine.PlayerEffect.protectedFrom
--- rather than here, while shroud (CR 702.18) and
--- hexproof (CR 702.11) restrict targeting and nothing else -- so an Aura stays
--- attached to a host that gains either. See Target.admittedRecipients.
---
--- Pool.Creatures with no Filter is the shape MOST folded enchant slots in this
--- pool carry (Unholy Strength), and the shape a granted "enchant creature" takes
--- as well -- Card.foldEnchant leaves a lone
--- unfiltered instance exactly as printed, which is what keeps this arm reachable at all. Target.creatureRecipientsGiven tags every candidate
--- ToCreature, drawn from the battlefield objects owned by a still-playing player,
--- so with no Filter to narrow that set "still legal" reduces EXACTLY to "still a
--- creature, on the battlefield, owned by a player still in the game" -- a
--- Map.lookup on `pcs` plus one owner check. Not an approximation: `pcs Map.!
--- target`, when it exists, IS `Projection.project target gs`, and a missing key
--- means what creatureRecipients' own battlefield scan would have missed it for.
---
--- Any OTHER shape falls through to the general Target.stillAdmitted, which
--- reuses the SAME pool and Filter Cast/Resolve already judge, rather than
--- assuming the Creatures-with-no-Filter shape holds regardless. Two producers
--- need it: Setessan Training's "Enchant creature you control" carries a Filter
--- whose HeldBy Controller You conjunct the lookup above cannot answer -- CR 109.5
--- makes that "you" the AURA's controller (CR 702.5a), so the answer changes when
--- an opponent steals the enchanted creature -- and CR 702.5d's enchant-player
--- Auras carry a Pool.Players slot. A CR 702.5c conjunction of several instances
--- is a third: Filter.And is a Filter, so it lands here too.
---
--- The fallthrough is answered against the pass's OWN `pcs`, control grants and
--- base pools, not against three it rebuilds: same answer, because caller and
--- callee are pure functions of one GameState (Projection.projectGiven), and one
--- gather for the pass instead of one per filtered Aura. Parun.AuraSpec's "CR
--- 704.5m whole cards: Control Magic steals the enchanted creature" is what
--- proves the shared board still sees the control change.
---
--- That fallback is general in its recipient TAG as well as in its pool and
--- filter, which is the whole reason Object.attachedTo stores a Recipient: the tag
--- is the one the Aura's own pool produced when it attached, with nothing here to
--- keep in step. So the fast arm is matched on the PAIR, not on the slot alone --
--- it reduces Pool.Creatures' candidate list specifically, and a recipient of any
--- other shape falls through rather than being read as an object id it is not.
---
--- The slot's `amount` is matched as Nothing for the Filter's reason: a slot
--- naming CR 202.3's computed bound is one whose Filter reads it, and this arm is
--- the no-Filter shape. Nothing prints such an enchant ability, so the arm is
--- matched rather than widened.
+-- Pool.Creatures with no Filter, the common shape, reduces EXACTLY to a
+-- Map.lookup on `pcs` plus one owner check. Matched on the PAIR of slot and tag:
+-- a recipient of any other shape falls through rather than being read as an
+-- object id it is not. Every other shape goes to Target.stillAdmitted, against
+-- the pass's OWN projection rather than one gather per filtered Aura;
+-- data/scenarios/aura's "CR 704.5m whole cards: Control Magic steals the enchanted
+-- creature" proves the shared board still sees the control change.
 stillLegalEnchant :: Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Recipient.Recipient -> Bool
 stillLegalEnchant pools gs source slot recipient = case (slot, recipient) of
   (TargetSlot.MkTargetSlot Pool.Creatures Nothing count Nothing Nothing Nothing _ _ _ _ _ _ _, Recipient.ToCreature target) | count == SlotCount.Printed TargetCount.one ->
@@ -595,12 +504,9 @@ stillLegalEnchant pools gs source slot recipient = case (slot, recipient) of
 -- keyed under both names, and asking twice about the SAME pair lets two
 -- independent answers bury both and leave the controller with none.
 --
--- Deduplication, NOT a merge of overlapping groups. Three Rooms unlocked
--- {left}, {both}, {right} are two DISTINCT same-named sets under CR 704.5j --
--- {A,B} and {B,C} -- and keeping A and keeping C is a legal pair of choices that
--- buries only B. A transitive closure over shared names would bury two of the
--- three. Partial overlap needs no special handling anyway: CR 704.3 repeats the
--- check, so whatever survives is re-grouped against the new board.
+-- Deduplicated, NOT merged where groups overlap: Rooms unlocked {left}, {both},
+-- {right} are two same-named sets, and keeping the first and third buries only
+-- the second. CR 704.3's repeat re-groups the survivors.
 --
 -- A permanent its controller's Parun.Types.PlayerEffect.StateBasedActionDoesntApply
 -- LegendRule matches keys nothing: Spider-Verse's rulings (2025-09-19) keep a
@@ -635,19 +541,11 @@ legendGroups pcs gs =
 -- beside the rest -- the permanents this pass must put into their OWNERS'
 -- graveyards.
 --
--- Asks but does not move, and that separation is the rule rather than tidiness.
--- CR 704.3 performs every applicable state-based action simultaneously, so the
--- choice has to be made against the state as the pass began -- including a group
--- member that another action is ALSO about to bury. Keeping that one is a legal
--- choice; dropping it from the candidates would decide for the player and could
--- leave a copy alive that they chose to lose.
---
--- A plain put-into-graveyard, not a destruction, so the caller consults neither
--- indestructible (CR 702.12b) nor a regeneration shield.
---
--- Asked through Game.chooseAmong, FILTERED, NOT TRUSTED: an answer naming a
--- permanent outside the group would otherwise bury the whole group. A group
--- always holds two or more (legendGroups), so one is always kept.
+-- Asks but does not move: every state-based action is performed at once (CR
+-- 704.3), so the choice is made against the state as the pass began, a member
+-- another action is ALSO about to bury included. A put-into-graveyard, not a
+-- destruction. Asked through Game.chooseAmong, since an answer outside the group
+-- would otherwise bury all of it.
 chooseLegend :: PlayerId.PlayerId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Seq.Seq (PlayerId.PlayerId, CheckAnswer.CheckAnswer) -> Game.Type.Game (Maybe CheckAnswer.CheckAnswer)
 chooseLegend controller candidates earlier = do
   kept <- Game.chooseAmong (\decider who offered -> Prompt.ChooseLegend decider who offered earlier) controller (NonEmpty.toList candidates)
@@ -705,25 +603,15 @@ sampleWorldSince pcs = do
 -- for shortest all of them are. So: every world permanent but the last one to
 -- have become world.
 --
--- The neighbouring legend rule (CR 704.5j) differs in three ways, each a place
--- this could have been wrongly copied from it:
---
--- 1. It ASKS; this does not. CR 704.5k decides by the clock, and that answer is a
---    fact about the board rather than a choice, so prompting here would be the
---    engine inventing a decision the rules never offer. Not an elision.
--- 2. It is scoped to one controller and one name; this is scoped to neither, so
---    two players each with a world permanent -- a board the legend rule leaves
---    alone -- is exactly the case this rule fires on.
--- 3. It has no tie clause; this one does, and the tie is REACHABLE:
---    sampleWorldSince stamps everything that became world since the last
---    sample with ONE timestamp, so two permanents made world simultaneously compare
---    equal and both are buried.
+-- Unlike the legend rule it ASKS nothing, is scoped to neither controller nor
+-- name, and has a tie clause, REACHABLE because sampleWorldSince stamps
+-- everything that became world since the last sample with ONE timestamp.
 --
 -- The CLOCK is Object.worldSince -- when the permanent became world -- and NOT
 -- Object.timestamp, which is when it entered the battlefield (CR 613.7d). The two
 -- part company whenever layer 4 grants the supertype to a permanent already on
 -- the battlefield (CR 613.1d, Modification.AddSupertype), and a permanent that
--- entered EARLIER but became world LATER is the survivor. Parun.DamageSpec's
+-- entered EARLIER but became world LATER is the survivor. data/scenarios/damage's
 -- "CR 704.5k the clock is when it became world, not when it entered" is that
 -- board.
 --
@@ -740,7 +628,7 @@ sampleWorldSince pcs = do
 -- within its controller's range of influence, itself among them (CR 801.2b), so
 -- one with no rival in range survives and two out of each other's range both do.
 -- Under an unlimited range every world permanent is every one's rival, which is
--- CR 704.5k's table-wide comparison. Parun.RangeOfInfluenceSpec's "CR 801.12 the
+-- CR 704.5k's table-wide comparison. data/scenarios/range-of-influence's "CR 801.12 the
 -- world rule compares only world permanents within range" proves it.
 --
 -- A put-into-graveyard, NOT a destruction, so the caller consults neither
@@ -821,11 +709,11 @@ checkStateBasedActions instead = Monad.void (performStateBasedActions instead)
 -- sequence again.
 --
 -- `instead` runs the effects a replacement put in place of a loss this pass
--- meets (Lich's Mirror's reset), Parun.Engine.Resolve.runDamageRewriteEffect,
--- which this module cannot import: they run INSIDE the pass, CR 614.1a's
--- "instead", before the pass moves anything (checkOnce says why). Also answers
--- the Snapshot the pass judged by, with the state it was taken of
--- (Engine.settlePasses).
+-- meets (Lich's Mirror's reset),
+-- Parun.Engine.Resolve.Effect.runDamageRewriteEffect, which this module cannot
+-- import: they run INSIDE the pass, CR 614.1a's "instead", before the pass
+-- moves anything (checkOnce says why). Also answers the Snapshot the pass
+-- judged by, with the state it was taken of (Engine.settlePasses).
 performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
 performStateBasedActions = performStateBasedActionsGiven Nothing
 
@@ -1001,7 +889,7 @@ checkOnce given instead = do
       -- The pool DOES reach this line now: a prohibition (Garland, Royal
       -- Kidnapper) can name CREATURES, and Summon: Choco/Mog is both a Saga and a
       -- creature, so alice controlling bob's copy of it is a board that gets here
-      -- -- Parun.SagaSpec's "CR 101.2 a finished Saga that cannot be sacrificed is
+      -- -- data/scenarios/saga's "CR 101.2 a finished Saga that cannot be sacrificed is
       -- left where it stands". That case proves the OBSERVABLE and not this line:
       -- neutering the subtraction left the suite green (2026-09-15), the sacrifice
       -- funnel's own CR 101.2 gate refusing the move either way. The line stands
@@ -1118,10 +1006,9 @@ checkOnce given instead = do
   -- place of a loss runs: a destruction a shield replaces leaves its permanent
   -- where it is, so the permanent does not contest the reset's move (Lich's
   -- Mirror's ruling is about a permanent "put into your graveyard"). The
-  -- funnel's CR 702.12b gate is judged against that board too.
-  -- Parun.ScenarioSpec's
-  -- cr-616-1-lich-s-mirror-s-reset-takes-a-regenerating-blocker-unasked proves it.
-  -- What a destruction's replacement queued -- Crackling Emergence's
+  -- funnel's CR 702.12b gate is judged against that board too. The scenario
+  -- cr-616-1-lich-s-mirror-s-reset-takes-a-regenerating-blocker-unasked proves
+  -- it. What a destruction's replacement queued -- Crackling Emergence's
   -- sacrifice, umbra armor's destruction of its Aura -- runs with the losses'
   -- below.
   queued <- State.gets (Seq.length . (StoredEffects.pendingReplacementEffects . GameState.stored))
@@ -1150,16 +1037,16 @@ checkOnce given instead = do
   -- CR 614.1a: what replaced a loss or a destruction (Crackling Emergence's
   -- sacrifice) happens INSTEAD of it, so inside this pass's one event and
   -- before its moves, where CR 603.10a looks back to the pre-pass board, with
-  -- every object the pass moves contested (Scratch.contested): Lich's Mirror's ruling has its reset and
-  -- the check compete for such an object, and its controller choose which
-  -- move happens. Kept, the object stays for the moves below; taken, the
-  -- moves below find it gone (CR 614.7's shape, as for any member another
-  -- action already moved). Parun.ScenarioSpec's
+  -- every object the pass moves contested (Scratch.contested): Lich's Mirror's
+  -- ruling has its reset and the check compete for such an object, and its
+  -- controller choose which move happens. Kept, the object stays for the moves
+  -- below; taken, the moves below find it gone (CR 614.7's shape, as for any
+  -- member another action already moved). The
   -- data/scenarios/game-outcome/cr-616-1-lich-s-mirror-* pair proves both.
   --
   -- What a destruction's replacement moves is the check's too, so a loss's
   -- effects run first and contest it as well, and the destruction's run after,
-  -- finding a taken object gone or a kept one where it was. Parun.ScenarioSpec's
+  -- finding a taken object gone or a kept one where it was. The
   -- cr-616-1-lich-s-mirror-*-crackling-emergence-* pair proves both.
   let moving = Set.fromList (buried <> standing <> fmap snd told <> returningCommanders)
       (spared, lost) = Seq.splitAt (replaced - queued) insteads
@@ -1269,7 +1156,6 @@ checkOnce given instead = do
           -- resolved copy into its owner's graveyard like any other spell, and
           -- this removes it there. CR 725.1b's exile and CR 701.6a's countering
           -- arrive the same way.
-          --
           Source.OfSpellCopy _ -> Object.zone obj /= Zone.Stack
           -- The rule's SECOND sentence, and the one exception the rules state to
           -- it. CR 704.5e: "if a copy of a card is in any zone other than the
@@ -1280,11 +1166,11 @@ checkOnce given instead = do
           -- designation. This is an exception to rule 704.5e"), which
           -- Parun.Engine.Prepare.copyStands is.
           --
-          -- So this pass is what ENDS the copy as well as what keeps it: nothing
-          -- else has to watch the permanent leave or unprepare, because the
-          -- condition is read live here on the next check. Parun.PreparationSpec's
-          -- "CR 723.3c the copy leaves exile when the Aviator does" is what proves
-          -- that half.
+          -- So this pass is what ENDS the copy as well as what keeps it:
+          -- nothing else has to watch the permanent leave or unprepare, because
+          -- the condition is read live here on the next check.
+          -- Parun.PreparationSpec's "CR 723.3c the copy leaves exile when the
+          -- Aviator leaves the battlefield" is what proves that half.
           Source.OfCardCopy _
             | Object.zone obj == Zone.Exile -> not (Prepare.copyStands obj departed)
             | otherwise -> Foldable.notElem (Object.zone obj) [Zone.Stack, Zone.Battlefield]

@@ -109,20 +109,16 @@ canBlight pid gs = not (Foldable.null (payable pid gs))
 -- CounterCause.ByEffect -- one procedure, three provenances; see
 -- docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md.
 --
--- CHOOSE, not target: rule 701.68a says "a creature you control" without saying
--- "target", so nothing was declared on the stack (CR 601.2c) and there is no CR
--- 608.2b legality to re-check.
+-- CHOOSE, not target (CR 701.68a), so there is no CR 608.2b legality to
+-- re-check.
 --
 -- Asked through Game.chooseAmong, whose repair of a bad answer holds for the
--- cost callers too, where the alternative would be Parun.Engine.Cost's
--- reject-not-repair -- rule 701.68a states no way to fail once a creature
--- exists, so a payment lost to a bad answer would be a refusal the rules do not
--- offer.
+-- cost callers too: rule 701.68a states no way to fail once a creature exists,
+-- so Parun.Engine.Cost's reject-not-repair would lose a payment the rules do
+-- not let fail.
 --
--- N of zero still chooses, and CR 701.68a is why the choice is made anyway: its
--- process is "put N -1\/-1 counters on a creature you control", so the
--- creature is chosen whatever N is, and CR 701.68c's "blighted creature" is that
--- creature.
+-- N of zero still chooses: CR 701.68c's "blighted creature" is the one chosen
+-- whatever N is.
 --
 -- The kind is Parun.Types.BlightCost.plain's: Just is a plain counter cost
 -- (CR 118.1), rule 701.68a's process with the counters of that kind on the

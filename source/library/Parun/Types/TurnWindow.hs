@@ -48,26 +48,15 @@ data TurnWindow
     -- arrives.
     NextTurnOf (Maybe PlayerId.PlayerId)
   | -- | The same onset once that turn has begun: the number
-    -- Parun.Engine.Event.Delayed.settleOnsets read off TurnRegisters.turnNumber as it did, and
-    -- NO other turn.
+    -- Parun.Engine.Event.Delayed.settleOnsets read off TurnRegisters.turnNumber
+    -- as it did, and NO other turn.
     --
-    -- Closed at both ends, which a lower bound cannot be. The printed phrase
-    -- names ONE turn, so if that turn's trigger event never happens -- Stonehorn
-    -- Dignitary taking the combat phase away -- CR 614.10a's first sentence
-    -- settles it, and CR 603.7a says the same from the ability's side. Firing it
-    -- on the controller's NEXT turn instead would be firing it on a turn the card
-    -- does not name.
+    -- Closed at both ends: the printed phrase names ONE turn, so if that turn's
+    -- trigger event never happens (Stonehorn Dignitary taking the combat phase
+    -- away) the ability does not fire on the next one (CR 603.7a, 614.10a). It
+    -- is the TURN that waits for one not skipped, not a step inside it.
     --
-    -- CR 614.10a's SECOND sentence, on waiting for the first occurrence that is
-    -- not skipped, is why the two halves are settled at different moments. The
-    -- only "next" Meandering Towershell prints is the TURN, so it is the turn
-    -- that waits, which is what settleOnsets running per turn BEGUN delivers. The
-    -- step inside that turn is not a "next" occurrence of anything, so sentence
-    -- one governs it.
-    --
-    -- An entry whose turn has passed is dropped rather than left to fail the
-    -- comparison forever: it can no longer fire, and CR 603.7b's one shot is not
-    -- the only way an entry can end.
+    -- An entry whose turn has passed is dropped.
     OnTurn Natural.Natural
   | -- | Onset.FromThatExtraTurn before that turn has begun: waiting for the
     -- extra turn whose ExtraTurn.createdAt this is, and settled to OnTurn as it

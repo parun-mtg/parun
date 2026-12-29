@@ -191,28 +191,17 @@ handoffSpec s = Spec.describe s "DropAtTurnOf" $ do
     Spec.assertEqWith s "carol takes the turn, not bob" (TurnRegisters.activePlayer (GameState.turn after)) S.carol
     Spec.assertEqWith s "bob's effect ended at bob's seat" (StoredEffects.continuousEffects (GameState.stored after)) []
   Spec.it s "CR 800.4m the walk sweeps only the seats it passes" $ do
-    -- Same board. The walk goes bob's seat -> carol's seat and STOPS. Alice's
-    -- own AtTurnOf effect must survive: her seat was not passed. The
-    -- activePlayer assertion is load-bearing (fix round 1, #87 review): without
-    -- it this case cannot fail against the OLD single-step
-    -- `dropAtTurnOf newActive` code, because with bob departed immediately
-    -- after alice, newActive is ALSO bob, so the old code happened to sweep
-    -- the same seat as the walk and left continuousEffects byte-identical.
+    -- Alice's AtTurnOf effect must survive: the walk stops at carol's seat and
+    -- never passes hers. The activePlayer assertion is load-bearing: with bob
+    -- departed, a sweep of the next seat alone would clear the same effects.
     let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
         armed = effectWith (Expiry.Type.AtTurnOf S.alice) (effectWith (Expiry.Type.AtTurnOf S.bob) gone)
         after = S.runPure S.identityAnswer armed Engine.handoffTurn
     Spec.assertEqWith s "carol takes the turn, not bob" (TurnRegisters.activePlayer (GameState.turn after)) S.carol
     Spec.assertEqWith s "alice's survives, bob's does not" (fmap ContinuousEffect.expiry (StoredEffects.continuousEffects (GameState.stored after))) [Expiry.Type.AtTurnOf S.alice]
   Spec.it s "CR 800.4m the sweep reaches a seat the walk only passes through, not just the seat it lands next to" $ do
-    -- alice, bob, carol; bob AND carol both departed, alice active. The walk
-    -- passes bob's seat, then carol's seat, then begins alice's turn (wrapping
-    -- around). CR 800.4m requires the sweep to fire at EVERY seat walked past,
-    -- not just the one immediately after the active player -- carol's AtTurnOf
-    -- effect must be gone even though carol's seat is two hops away, not one.
-    -- This is the discriminating case fix round 1 added: the OLD single-step
-    -- `dropAtTurnOf newActive` only ever swept the FIRST seat past the active
-    -- player (bob here), so carol's effect survived under the old code. See
-    -- the fix report for the RED proof.
+    -- bob AND carol departed, alice active. CR 800.4m sweeps EVERY seat walked
+    -- past, so carol's AtTurnOf effect goes though her seat is two hops away.
     let gone =
           S.departs
             Departure.Type.Conceded
@@ -378,9 +367,7 @@ whileEffect src target you gs =
           }
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}}
 
--- Event.stateHolds's retired (you, source, cond, gs) shape, over the FULL
--- projection (outside the layer fold, per Parun.Engine.Condition's spec) and the one
--- Condition S.youControlSource replaces StateCondition.YouControlSource with.
+-- S.youControlSource, held over the FULL projection.
 holdsYouControlSource :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 holdsYouControlSource you source gs =
   Condition.holds (Projection.fullView gs) (Filter.contextFor Teams.none (Just you) (Just source)) gs source S.youControlSource

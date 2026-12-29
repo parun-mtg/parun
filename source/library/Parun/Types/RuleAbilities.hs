@@ -21,18 +21,13 @@ import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 
 -- | CR 613.11: the ability families whose continuous effects "affect game rules
--- rather than objects" -- the sixteen lists Parun.Types.Face carries beside its
+-- rather than objects" -- the lists Parun.Types.Face carries beside its
 -- keywords and its static abilities, and which no layer of CR 613 touches.
 --
--- ONE bundle rather than sixteen fields on Parun.Types.ProjectedCharacteristics,
--- because the sixteen share a single posture down to the line: each is seeded
--- from the printed face, rewritten by no layer, and read by exactly one engine
--- module outside the layer fold. Grouping them makes CR 702.140e's union one
--- `<>` and CR 707.2a's copy one field, so a seventeenth family cannot be added
--- to the record and left out of either; see #3373.
---
--- Face keeps the sixteen apart because a card's JSON names each one; nothing
--- here needs that, since every reader asks for one field by name.
+-- ONE bundle rather than a field each on Parun.Types.ProjectedCharacteristics,
+-- so CR 702.140e's union is one `<>` and CR 707.2a's copy one field, and a new
+-- family cannot be left out of either. Face keeps them apart because a card's
+-- JSON names each one.
 data RuleAbilities = MkRuleAbilities
   { -- | CR 602.5: "its activated abilities can't be activated" (Arrest).
     activationProhibitions :: [ActivationProhibition.ActivationProhibition],
@@ -82,9 +77,9 @@ data RuleAbilities = MkRuleAbilities
   deriving (Eq, Ord, Show)
 
 -- | CR 702.140e: a merged permanent has all abilities of each card representing
--- it, which for these sixteen families is concatenation. Field by field rather
--- than a derived instance, so a seventeenth field cannot be added without
--- -Werror naming this site.
+-- it, which for these families is concatenation. Field by field rather than a
+-- derived instance, so a new field cannot be added without -Werror naming this
+-- site.
 instance Semigroup RuleAbilities where
   left <> right =
     MkRuleAbilities

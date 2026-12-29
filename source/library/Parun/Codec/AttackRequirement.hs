@@ -25,9 +25,6 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 -- creatures REQUIRED to attack, where CR 509.1c's names the attacker to be
 -- blocked. Same shape, opposite axis (Parun.Types.AttackRequirement).
 --
--- The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
---
 -- Unprinted: "ifAttacking" beside an "object" or beside AnySubject, and an
 -- "ifAttackingAmong" of EveryCandidate without "ifAttacking". Each is
 -- refused, and Parun.Codec.AttackRequirementSpec's "rejects" cases prove it.

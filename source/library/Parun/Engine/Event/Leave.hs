@@ -53,13 +53,11 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
--- CR 604.2 ends a static ability's continuous effect the moment its permanent
--- leaves the battlefield. A card whose own text overrides that -- Titania's
--- Song's "If this enchantment leaves the battlefield, this effect continues
--- until end of turn" -- needs the effect to outlive the ability generating it,
--- and the only way an effect outlives its source is to become a STORED one (CR
--- 611.2). So the abilities this permanent prints with a StaticAbility.lingers
--- duration are handed over here, as it goes.
+-- CR 604.2 ends a static ability's continuous effect as its permanent leaves
+-- the battlefield. One whose text overrides that (Titania's Song's "this effect
+-- continues until end of turn") must become a STORED effect (CR 611.2), so the
+-- abilities this permanent prints with a StaticAbility.lingers duration are
+-- handed over here.
 --
 -- Everything is read from `gs`, the board the permanent is still on and still
 -- projecting from, so what is handed over is the effect that was actually
@@ -74,31 +72,19 @@ import qualified Parun.Types.Zone as Zone
 -- is the control for the gate: an ability with no such clause hands over
 -- nothing and ends at once.
 --
--- The timestamp is the departing permanent's own, the one CR 613.7a already gave
--- this effect, rather than a fresh one: the card says "this effect CONTINUES",
--- so it is the same effect and nothing reorders it against its neighbours within
--- its layers. CR 613.7b's fresh timestamp belongs to an effect the resolution of
--- a spell or ability creates, and nothing resolved here.
+-- The timestamp is the departing permanent's own, the one CR 613.7a already
+-- gave this effect, rather than a fresh one: the same effect continues, and
+-- nothing resolved to give it CR 613.7b's.
 --
 -- ONE stored effect per PART, since a stored effect carries a single
--- modification. CR 613.6's "one set for the whole effect" survives that split by
--- construction: frozenStaticParts freezes every part of an ability to the same
--- objects, so asking each of them separately can only get the same answer back.
+-- modification. CR 613.6's one set survives the split: frozenStaticParts
+-- freezes every part of an ability to the same objects.
 --
 -- `lastController` is CR 109.5's "you" for the arming, read from the same
 -- pre-departure board.
 --
--- THREE roads reach this, because a permanent leaves the battlefield three ways:
--- Core.changeZoneAttaching for a zone change, and two that take it out of the
--- GAME without one -- Parun.Engine.Departure.objectsLeaveWith for CR 800.4a's
--- first clause, and Parun.Engine.Setup.applyCrossings for CR 730.4a's card a
--- subgame brought in. No gate is written here: this function is asked about a
--- permanent that has already been decided to be leaving, and each caller decides
--- that its own way -- the funnel off Object.zone, and both roads out of the game
--- off GameState.battlefield membership, which is CR 702.26b on those: a
--- phased-out permanent is treated as though it does not exist, so it was
--- generating no effect to continue -- CR 702.26k still takes it out of the game
--- with its owner.
+-- No gate is written here: each caller has already decided the permanent is
+-- leaving. A phased-out permanent generated no effect to continue (CR 702.26b).
 --
 -- Short-circuited on the cheap COPIABLE read (Projection.staticAbilitiesOf,
 -- which is projection-free), so an ordinary zone change -- every one in the pool

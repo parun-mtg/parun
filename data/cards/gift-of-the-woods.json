@@ -80,11 +80,11 @@
                             "value": [
                               {
                                 "type": "InSlot",
-                                "value": "thatAttackingCreature"
+                                "value": "thatBlocker"
                               },
                               {
                                 "type": "InSlot",
-                                "value": "thatBlocker"
+                                "value": "thatAttackingCreature"
                               }
                             ]
                           }

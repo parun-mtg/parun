@@ -14,9 +14,7 @@ import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.ObjectId as ObjectId.Type
 import qualified Parun.Types.Recipient as Recipient.Type
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
--- never card data.
+-- | Runtime-only: GameEvent serialises transcripts, never card data.
 codec :: Codec.Codec DamagePrevented.DamagePrevented
 codec =
   Fields.object $

@@ -7,8 +7,6 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.ExchangeSides as ExchangeSides
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: Codec.Codec ExchangeSides.ExchangeSides
 codec =
   Arm.tagged

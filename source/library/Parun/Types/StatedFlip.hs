@@ -30,7 +30,7 @@ data StatedFlip = MkStatedFlip
     -- Spent on the first INSTRUCTION and not on the first FLIP, which is what
     -- Edgar's ruling on a multi-coin instruction says ("Edgar's last ability
     -- modifies that set of flips"). Parun.Engine.Coin.statementsFor is where the
-    -- statements are read once for the whole instruction, and Parun.CoinSpec's
+    -- statements are read once for the whole instruction, and data/scenarios/coin's
     -- "CR 705.3 a statement spent on an instruction reaches every coin of it"
     -- proves the two apart over Flock of Rabid Sheep.
     firstEachTurn :: Bool

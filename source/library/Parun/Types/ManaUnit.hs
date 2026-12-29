@@ -61,26 +61,19 @@ data ManaUnit = MkManaUnit
     -- Parun.Engine.Resolve's Effect.AddMana arm for one that resolves off the
     -- stack (Shizuko, Caller of Autumn).
     retention :: ManaRetention.ManaRetention,
-    -- | CR 106.6: every restriction spending this mana must satisfy, empty
-    -- for mana that may be spent on anything, which is almost every mana. Each
-    -- names the payment kinds it admits and the predicate each of them owes
-    -- (Parun.Types.ManaRestriction); Parun.Engine.Mana.admitsUnder asks all of
-    -- them against the payment's subject, since no one record holds their
-    -- conjunction (Cultivator Drone's "or pay a cost that contains {C}" under
-    -- Piracy).
+    -- | CR 106.6: every restriction spending this mana must satisfy, empty for
+    -- mana that may be spent on anything. Parun.Engine.Mana.admitsUnder asks
+    -- all of them against the payment's subject.
     --
-    -- The producer's comes off the ADDITION (Parun.Types.ManaAddition) rather
-    -- than off the source, for CR 106.6a's reason: the restriction belongs to
-    -- the spell or ability that produced the mana. BOTH producers stamp it --
-    -- Parun.Engine.Production.manaOptionsOfGiven for a mana ability paid inline
-    -- (Mishra's Workshop) and Parun.Engine.Resolve's Effect.AddMana arm for one
-    -- that resolves off the stack (Geosurge). A grant the mana was taken under
-    -- adds its own (Piracy, Parun.Engine.Mana.restrictUnit).
+    -- Stamped off the ADDITION (Parun.Types.ManaAddition; CR 106.6a) by BOTH
+    -- producers: Parun.Engine.Production.manaOptionsOfGiven for a mana ability
+    -- paid inline (Mishra's Workshop) and Parun.Engine.Resolve's Effect.AddMana
+    -- arm for one that resolves off the stack (Geosurge). A grant the mana was
+    -- taken under adds its own (Piracy, Parun.Engine.Mana.restrictUnit).
     --
-    -- A SET, not one field per origin: CR 106.6 asks only what the mana may pay
-    -- for, so Leyline Immersion's "only to cast spells" and Piracy's are one
-    -- restriction and their units one option (data/scenarios' "CR 106.6 a
-    -- Leyline Immersion unit and a Piracy unit are one option to spend").
+    -- A SET, not one field per origin: units under equal restrictions are one
+    -- option (data/scenarios' "CR 106.6 a Leyline Immersion unit and a Piracy
+    -- unit are one option to spend").
     restrictions :: Set.Set ManaRestriction.ManaRestriction,
     -- | CR 106.6's second shape: what this mana DOES to the spell it is spent
     -- on -- Nothing for mana that does nothing to it, which is almost every

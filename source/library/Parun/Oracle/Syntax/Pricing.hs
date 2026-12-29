@@ -48,6 +48,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -437,6 +438,7 @@ abilities =
       described =
         Grammar.choice
           [ ofThose (Grammar.choice [lying Zone.Battlefield (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)), Grammar.before "sources with the " Noun.chosenName]),
+            Grammar.embed (const every {matching = Filter.IsHostOfSource}) (\p -> if matching p == Filter.IsHostOfSource then Just (ObjectRef.EachMatching Filter.IsHostOfSource) else Nothing) (Grammar.choice [Grammar.before "activated abilities of " Reference.hosting, Scope.rarely (Grammar.after (Reference.possessed Reference.hosting) " activated abilities")]),
             Grammar.exactly "activated abilities" every
           ]
       sparing (p, x) = Monad.guard (subject p == subject every) *> Just (p {subject = CostSubject.Activations nonmana}, x)

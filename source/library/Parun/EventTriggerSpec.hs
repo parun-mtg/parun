@@ -3,7 +3,7 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over the events that are not zone changes: draws,
+-- Parun.Engine.Event.Trigger over the events that are not zone changes: draws,
 -- discards, counters placed and removed, life gained and lost, damage, casts,
 -- and attack declarations. The machinery is Parun.TriggerSpec.
 module Parun.EventTriggerSpec where
@@ -408,7 +408,7 @@ blightChroniclerBoard s registry withSolemnity withOwnWatcher = do
   pure (gnarlbarkId, S.runPure S.identityAnswer begun Engine.settleForPriority)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   selfDiscardTriggerSpec s registry
   whisperingWizardSpec s registry
   clarionSpiritSpec s registry

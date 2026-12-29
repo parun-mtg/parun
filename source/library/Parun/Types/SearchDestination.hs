@@ -40,27 +40,14 @@ data SearchDestination
     Exile
   | -- | Auratouched Mage's "If this creature is still on the battlefield, put
     -- that Aura card onto the battlefield attached to it. Otherwise, reveal the
-    -- Aura card and put it into your hand."
+    -- Aura card and put it into your hand." One arm for both sentences: which
+    -- branch runs is a fact about the board at resolution (CR 608.2h). WHICH
+    -- object "it" is comes from Parun.Types.Search.subject.
     --
-    -- WHICH object "it" is comes from Parun.Types.Search.subject, shared with the
-    -- filter's Parun.Types.Filter.CanAttachToSubject so the card's one "it" cannot
-    -- come apart between the two sentences that name it.
-    --
-    -- CR 303.4's entry-attached move rather than a plain battlefield entry
-    -- followed by CR 701.3's attach: the card enters ALREADY attached, and
-    -- because the effect SPECIFIES what it will enchant, CR 303.4f never asks its
-    -- controller to choose a host. A search whose filter
-    -- does not name Filter.CanAttachToSubject can still reach this arm and find a
-    -- card the fixed host can't legally hold; CR 303.4i then leaves it in the
-    -- library, which is what Parun.Engine.Resolve.Common.putFound does.
-    --
-    -- The WHOLE of the card's two sentences, not just the first. One arm rather
-    -- than two, because a search has one destination and the card prints one
-    -- instruction -- which of its branches runs is a fact about the board at
-    -- resolution (CR 608.2h), not a second thing a card could ask for.
-    -- Parun.AuraSpec's pair of Auratouched Mage cases, alike but for whether the
-    -- Mage was killed in response to its own trigger, is what proves both
-    -- branches.
+    -- The card enters ALREADY attached, and CR 303.4f never asks its controller
+    -- to choose a host. A found card the host can't legally hold stays in the
+    -- library (CR 303.4i, Parun.Engine.Resolve.Common.putFound).
+    -- Parun.AuraSpec's pair of Auratouched Mage cases proves both branches.
     BattlefieldAttachedOrHand
   | -- | Sovereigns of Lost Alara's "put it onto the battlefield attached to that
     -- creature", the arm above's first sentence with no "otherwise" printed

@@ -35,16 +35,20 @@
               "type": "And",
               "value": [
                 {
-                  "type": "HasAttached",
-                  "value": {
-                    "type": "IsSource"
-                  }
-                },
-                {
                   "type": "Not",
                   "value": {
                     "type": "HasCardType",
                     "value": "Creature"
+                  }
+                },
+                {
+                  "type": "HasCardType",
+                  "value": "Artifact"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
                   }
                 }
               ]

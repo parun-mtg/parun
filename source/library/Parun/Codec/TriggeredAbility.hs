@@ -22,8 +22,6 @@ import qualified Parun.Types.InterveningCheck as InterveningCheckType
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (TriggeredAbility.TriggeredAbility card ability)
 codec cardCodec abilityCodec =
   Fields.object $

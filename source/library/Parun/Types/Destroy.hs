@@ -7,7 +7,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's Destroy arm (#1305).
+-- | The payload of Parun.Types.Effect's Destroy arm.
 --
 -- Three independent back-references, because "destroyed this way" and "put into
 -- a graveyard this way" are read three ways and the three answers are different

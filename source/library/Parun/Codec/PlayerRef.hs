@@ -28,9 +28,6 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
--- | The wire format is the hand-written pair's, which 'Arm.tagged' emits
--- identically; what the conversion added is the schema. "Candidate",
--- "HolderOfBound" and "EachPlayerExcept" are the tags written since.
 codec :: Codec.Codec PlayerRef.PlayerRef
 codec =
   Arm.tagged

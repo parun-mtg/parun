@@ -28,8 +28,7 @@ spec s = Spec.describe s "Parun.Codec.EachCardInGraveyard" $ do
           }
       )
       " {\"graveyards\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
-  -- The arm the PlayerScope this field used to hold could not say: Angel of
-  -- Finality's "target player's graveyard"; see #1310.
+  -- Angel of Finality's "target player's graveyard".
   Spec.it s "MkEachCardInGraveyard, a slot-named graveyard" $
     CommonSpec.assertCodec
       s

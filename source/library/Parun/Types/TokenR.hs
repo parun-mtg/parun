@@ -6,7 +6,7 @@ import qualified Parun.Types.Scaling as Scaling
 import qualified Parun.Types.TokenPattern as TokenPattern
 import qualified Parun.Types.TokenPlus as TokenPlus
 
--- | The payload of Parun.Types.ReplacementEffect's TokenR arm (#1305): which
+-- | The payload of Parun.Types.ReplacementEffect's TokenR arm: which
 -- token creations are intercepted, how the number created is scaled, and what
 -- is created alongside or in place of them.
 --

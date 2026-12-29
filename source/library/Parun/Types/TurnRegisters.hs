@@ -127,22 +127,19 @@ data TurnRegisters = MkTurnRegisters
     activationsThisTurn :: Seq.Seq PastActivation.PastActivation,
     -- | CR 601.3: which once-each-turn permissions have been used this turn, by
     -- a cast or (a Play-verb one) a land play, read only for a budgeted
-    -- PermissionLimit; cleared at turn handoff, which is the whole of "each
-    -- turn". Keyed by the object granting the
-    -- permission and then by the acquisition it came with, an ability copied
-    -- again being a new one
-    -- (docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md),
-    -- and the permission itself, so two copies of one
-    -- enchantment grant two budgets and one permanent printing two permissions
-    -- spends them separately -- the grain activatedThisTurn above uses for CR
-    -- 602.5b's activation-side twin. The budget survives a change of control
+    -- PermissionLimit; cleared at turn handoff.
+    --
+    -- Keyed by the object granting the permission, the acquisition it came with
+    -- (docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md)
+    -- and the permission itself, so two copies of one enchantment grant two
+    -- budgets and one permanent printing two permissions spends them
+    -- separately. The budget survives a change of control
     -- (docs/decisions/whether-a-once-each-turn-permission-is-fresh-for-a-new-controller.md).
     --
-    -- The permission BY VALUE, so a CR 612.1 word swap that changed this
-    -- permission's own filter mid-turn would leave a spent budget unfound --
-    -- the caveat activatedThisTurn's key carries too. No text change reaches
-    -- one: Parun.Engine.Projection.Rewrite swaps subtype words, and no budgeted
-    -- permission in data/cards/ names a subtype.
+    -- The permission BY VALUE, so a CR 612.1 word swap mid-turn that changed
+    -- this permission's own filter would leave a spent budget unfound. None
+    -- reaches one: Parun.Engine.Projection.Rewrite swaps subtype words, and no
+    -- budgeted permission in data/cards/ names a subtype.
     castPermissionsUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, CastFromZone.CastFromZone)),
     -- | CR 706.2: which budgeted die-roll modifiers have been taken this turn,
     -- read by a Parun.Types.ModifiedRoll whose limit is

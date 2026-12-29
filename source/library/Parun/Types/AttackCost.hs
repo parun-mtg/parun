@@ -7,48 +7,27 @@ import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.PerCreature as PerCreature
 
--- | CR 508.1c / CR 508.1h: one printed COST TO ATTACK (Ghostly Prison). CR 508.1c
--- classifies it as a RESTRICTION -- the second arm of its parenthetical, whose
--- condition CR 508.1h-508.1j then determine and pay -- and CR 508.1d's third
--- sentence makes paying it optional.
+-- | CR 508.1c / CR 508.1h: one printed COST TO ATTACK (Ghostly Prison), which
+-- CR 508.1c classifies as a RESTRICTION and CR 508.1d makes optional to pay.
+-- Parun.Types.BlockRequirement's header argues why neither
+-- Parun.Types.StaticAbility nor Parun.Types.PlayerStaticAbility can hold one.
 --
--- The SIXTH carrier of a printed static ability, alongside
--- Parun.Types.StaticAbility, Parun.Types.PlayerStaticAbility,
--- Parun.Types.BlockRequirement, Parun.Types.AttackRequirement and
--- Parun.Types.CombatRestriction. Parun.Types.BlockRequirement's header argues why
--- neither of the first two can hold one of these, and that argument holds here
--- unchanged.
+-- Not an arm of Parun.Types.CombatRestriction:
+-- Parun.Engine.CombatRestriction.cantAttack returns the creatures that may not
+-- attack AT ALL, which CR 508.1a's candidate list drops, and a creature under a
+-- Ghostly Prison CAN attack once CR 508.1j's payment is made.
 --
--- What is different is that this is a SECOND carrier for one rule.
--- Parun.Types.CombatRestriction holds CR 508.1c's arms alongside CR 509.1b's;
--- this type is that same second clause narrowed to the one condition that is not
--- a Condition at all, because it is a cost to be PAID rather than a fact to be
--- read. The split
--- is parun's and not the rules': at the CR's own level Ghostly Prison is a 508.1c
--- restriction like Pacifism.
---
--- The split is forced by what the other carrier's ANSWER is.
--- Parun.Engine.CombatRestriction.cantAttack returns which creatures may not
--- attack AT ALL, and Parun.Engine.Combat.canAttackGiven drops every one of them
--- from CR 508.1a's candidate list. A creature under a Ghostly Prison is not one
--- of them: it CAN attack, and does so the moment CR 508.1j's payment is made.
--- Folding this into that type would either strike a payable attacker off the
--- candidate list or teach a set of ids a cost it has nowhere to put.
---
--- The "YOU" is IMPLICIT and is the source's controller (CR 109.5). WHAT that
--- player's "you" covers is the `scope` field below, and Parun.Engine.AttackCost
--- charges an attack exactly when its CR 508.1b announcement falls inside it.
+-- The "YOU" is the source's controller (CR 109.5). WHAT that player's "you"
+-- covers is the `scope` field below, and Parun.Engine.AttackCost charges an
+-- attack exactly when its CR 508.1b announcement falls inside it.
 --
 -- A resolution installs one for a duration through Parun.Types.PlayerEffect's
 -- CostToAttack (Forbidding Spirit): the scope is then judged against the player
 -- the row applies to, and its "you" is the row's controller.
 --
--- Gathered LIVE from the battlefield on every read and never captured, the
--- posture all five siblings take -- so a Ghostly Prison leaving the battlefield
--- lifts its cost with nothing to unwind. CR 508.1h's "locked in" is the one
--- moment that is deliberately NOT live, and it is Parun.Engine.Combat's to
--- enforce: the total is computed once from the finished declaration and never
--- recomputed.
+-- Gathered LIVE from the battlefield on every read, except that
+-- Parun.Engine.Combat computes the total once from the finished declaration (CR
+-- 508.1h's "locked in").
 data AttackCost = MkAttackCost
   { -- | Which creatures the cost is on -- Ghostly Prison's "creatures". An
     -- Affected, and not a bare Filter, for the reason

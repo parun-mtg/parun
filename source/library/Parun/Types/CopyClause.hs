@@ -23,21 +23,14 @@ data CopyClause ability = MkCopyClause
     exceptions :: [CopyException.CopyException Integer ability],
     -- | CR 707.9e: the additional effect of entering with these counters, an
     -- amount reading Parun.Engine.Binding.copiedObject as `condition` may (The
-    -- Mimeoplasm).
+    -- Mimeoplasm). Not a CopyException, a counter being no characteristic (CR
+    -- 122.1).
     --
-    -- Not a CopyException: every arm of that type writes a characteristic into
-    -- the copiable snapshot (CR 707.9a, CR 707.9b), and CR 122.1 makes a counter
-    -- a marker placed ON an object rather than one of its characteristics. The
-    -- same sentence over CR 707.1's token mint is Littjara Mirrorlake's, and it
-    -- is CreateCopy's `riders` rather than one of its `exceptions` for this
-    -- reason.
-    --
-    -- Placed through Parun.Engine.Event's addCopyExceptionCounters, the funnel
-    -- the CR 614.1c row uses, so CR 614.16 sees it (Doubling Season), and only
-    -- where the copy is actually made. CR 707.9e's second sentence takes them
-    -- back when a later copy effect is applied to the same entry: the scenario
-    -- "CR 707.9e a copy effect applied after Altered Ego's takes back its
-    -- additional counters" proves it.
+    -- Placed through Parun.Engine.Event's addCopyExceptionCounters, so CR
+    -- 614.16 sees it (Doubling Season), and only where the copy is actually
+    -- made. A later copy effect applied to the same entry takes them back: the
+    -- scenario "CR 707.9e a copy effect applied after Altered Ego's takes back
+    -- its additional counters" proves it.
     counters :: Maybe WithCounters.WithCounters,
     -- | CR 707.9e / 122.1: also enters with the counters the copied permanent
     -- has, kind for kind (Dominion Saboteur), read as the copy is made and

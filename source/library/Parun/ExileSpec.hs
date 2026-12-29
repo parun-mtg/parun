@@ -2,45 +2,28 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: CR 406.3's face-down exile -- Object.exiledFaceDown, CR 406.3a's
--- absent characteristics as Parun.Engine.Projection.View.baseCharacteristics
--- seeds them and as Parun.Engine.Projection.gatherGiven's exile walk reads them,
--- CR 406.3a's turn face up as the card is played
--- (Parun.Engine.Cast.turnedUpForPlay), the EntryRiders.exiledFaceDown rider
--- Parun.Engine.Event.Move.changeZoneEntering reads,
--- CR 406.3's instruction-given look permission -- Object.exileLookers as
--- Effect.GrantLookAtExiled writes it, whether a spell's own effect writes it or
--- CR 702.75a's hideaway does, and as Parun.Engine.Exile.accrueLookers samples rule
--- 406.3's continuing permission onto it --
--- CR 406.4's two halves over Parun.Engine.Target's Pool.CardsInExile arm -- the
--- permission Parun.Engine.Exile.mayLookAt answers, the pile
--- Parun.Engine.Exile.pileOf sorts a card into and Parun.Engine.Target's piledOffer
--- offers instead, and the draw drawFromPiles takes out of it, taken over the
--- WHOLE pile, asked with Game.ask rather than Game.choose (CR 104.4b), and
--- revealed only once a cast or activation is paid for -- and
--- ObjectRef.EachCardInYourHand as Parun.Engine.Resolve sweeps it.
+-- Covers: CR 406.3's face-down exile -- Object.exiledFaceDown and the
+-- EntryRiders.exiledFaceDown rider that writes it, CR 406.3a's absent
+-- characteristics and turn face up as the card is played
+-- (Parun.Engine.Cast.turnedUpForPlay), CR 406.3's look permission
+-- (Object.exileLookers, Parun.Engine.Exile.accrueLookers) -- and CR 406.4's
+-- piles: Parun.Engine.Exile.mayLookAt and pileOf, Parun.Engine.Target's
+-- piledOffer, and drawFromPiles, which draws over the WHOLE pile, asks with
+-- Game.ask rather than Game.choose (CR 104.4b) and reveals only once a cast or
+-- activation is paid for.
 --
--- The readings a scenario can play and check live in data/scenarios/exile: CR
--- 406.4's separate piles, its draw elided at a one-card pile and filtered back
--- against the pile, the foretold card's turn face up, Extract Power's looker,
--- Runic Repetition's flashback slot, Windbrisk Heights' hideaway, look and
--- play ability, Riftsweeper's face-up targets, a face-down Grist's missing
--- characteristics (CR 406.3a) and CR 702.143f's reveal of a foretold card.
+-- The readings a scenario can play and check are data/scenarios/exile's.
 --
--- Gameplay-level, off three producers that exile face down and differ in exactly
--- the permission. Ignorant Bliss {1}{R} Instant -- "Exile all cards from your
--- hand face down" -- grants nobody a look, so not even the owner may choose what
--- it exiled; foretell (CR 702.143a) grants the owner one, so she may; Extract
--- Power looks at the cards before hiding them, which rule 406.3 turns into a
--- permission for the LOOKER, who owns only one of them. Synthetic
--- Blind Reclamation's unqualified "target exiled card" is what reads the
--- difference back out, and Riftsweeper's printed "face-up exiled card" is the
--- third reading -- a card whose own words refuse what rule 406.4 offers.
--- Synthetic Ledger Glimpse's "target card you own in exile" is the owner-scoped
--- slot a draw out of Extract Power's two-owner pile can land outside of.
+-- Three producers exile face down and differ in exactly the permission:
+-- Ignorant Bliss grants nobody a look, foretell (CR 702.143a) grants the owner
+-- one, and Extract Power grants the LOOKER one, who owns only one of the cards.
+-- Synthetic Blind Reclamation's unqualified "target exiled card" reads the
+-- difference back, Riftsweeper's "face-up exiled card" refuses what rule 406.4
+-- offers, and Synthetic Ledger Glimpse's owner-scoped slot is one a draw from a
+-- two-owner pile can miss.
 --
--- Each group shares ONE board across its readings, which is the point: exile
--- holds the same cards either way, and only how they got there differs.
+-- Each group shares ONE board: exile holds the same cards either way, and only
+-- how they got there differs.
 module Parun.ExileSpec where
 
 import qualified Control.Monad as Monad

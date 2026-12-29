@@ -146,11 +146,10 @@ spec s = Spec.describe s "Parun.Codec.TargetSlot" $ do
       TargetSlot.codec
       ((TargetSlot.anyNumber Pool.Creatures Nothing) {TargetSlot.total = Just TotalCap.MkTotalCap {TotalCap.weight = Quantity.Measure Measure.ManaValue, TotalCap.most = Quantity.Literal 6}})
       " {\"pool\":{\"type\":\"Creatures\"},\"count\":{\"type\":\"Printed\",\"value\":{\"least\":0}},\"total\":{\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"},\"most\":{\"type\":\"Literal\",\"value\":6}}} "
-  -- The slot-keyed map is a JSON OBJECT keyed by the slot name (#1303). The two
-  -- entries are inserted in DESCENDING slot-name order, so a trip that emitted
-  -- the map's incidental traversal order rather than Map.toAscList fails this
-  -- case -- Parun.Json.Object is a list of pairs, so the order written is the
-  -- order rendered.
+  -- The two entries are inserted in DESCENDING slot-name order, so a trip that
+  -- emitted the map's incidental traversal order rather than Map.toAscList
+  -- fails this case: Parun.Json.Object is a list of pairs, so the order written
+  -- is the order rendered.
   Spec.it s "codecMap keys by slot name, in ascending order" $
     CommonSpec.assertCodec
       s

@@ -5,22 +5,6 @@
 -- dataflow lint.
 module Parun.CardSpec where
 
--- Aliased Condition.Type, matching Parun.Types.Count below and the project-wide
--- Aliased Filter.Type, not Filter, per the project-wide convention (FilterSpec):
--- Dotted, because Parun.Types.Keyword already holds the short alias here (the
--- The json layer's own modules, for the CR 701.3a completeness cross-check
--- The logic module, alongside Parun.Types.Modal below: unambiguous under one
--- alias because the two modules export disjoint names (TriggerSpec's
--- alone: it counts the atom in a card's ENCODED form, which is a traversal of the
--- convention (FilterSpec/CardSpec's Filter.Type note): Parun.Engine.Condition may
--- hand-maintained one below.
--- later be imported and must not collide.
--- precedent), and Modal.allEffects is how this lint reaches an activated or
--- reverse of TriggerSpec's split).
--- the evaluator module Parun.Engine.Filter may later be imported and must not collide.
--- triggered ability's effects (Card.allEffects only reaches the spell).
--- whole card written by somebody else and so an independent witness to the
-
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Either as Either
@@ -796,23 +780,13 @@ grantsItself keyword =
     False
     (NonEmpty.singleton (Modification.GainKeyword keyword))
 
--- CR 709.4's fixture: two halves that DIFFER on every axis Parun.Engine.Card.merge2
--- unions, so a merge that dropped a union line -- or took one half's value alone
--- -- fails the group below instead of passing on a value the halves happened to
--- share. Wax is a green Arcane instant, Wane a white snow Trap sorcery.
+-- CR 709.4c's fixture: two halves that DIFFER on every axis
+-- Parun.Engine.Card.merge2 unions, so a merge that dropped a line, or took one
+-- half's value alone, fails below. The odd fields (a combat keyword on a spell,
+-- a dies trigger) are inert, there only to make one merge line observable.
 --
--- Everything past each half's name and mana cost is there to make one merge line
--- observable, and is deliberately INERT rather than plausible: a combat keyword
--- on a spell; a static ability on a card no projection ever gathers, since
--- Parun.Engine.Projection.gather walks the battlefield and this card only ever
--- reaches a hand or the stack; and a dies trigger with no permanent to die. What
--- is under test is CR 709.4c's union, not what either printing would mean.
---
--- Built by hand for the faceNamed fixture's reason, which the printed Wax // Wane
--- does not retire: this group takes no Registry, so a card file is not reachable
--- from here at all. And the printed card could not stand in even if it were --
--- its two halves are vanilla instants that share every field but name and cost,
--- which is exactly the shape that leaves the union lines unexercised.
+-- Built by hand: the printed Wax // Wane halves share every field but name and
+-- cost, which would leave the union lines unexercised.
 splitCard :: Card.Type.Card
 splitCard =
   Card.Type.MkCard
@@ -893,8 +867,8 @@ cardSpec s = Spec.describe s "Card" $ do
     Spec.assertEqWith s "mana value 2" (Quantity.manaValueOf c) 2
     -- The two names RENDERED as one string, unspaced -- the form
     -- data/comprehensive-rules.txt's own Examples write it in ("Fire//Ice",
-    -- "Assault//Battery"). What the card HAS is both names, which is a set and
-    -- is asserted through the projection (Parun.CastSpec's "in hand, the
+    -- "Assault//Battery"). What the card HAS is both names, a set, asserted
+    -- through the projection (Parun.CastRestrictionSpec's "in exile, CR 709.4's
     -- combined view has both names").
     Spec.assertEqWith s "the joined name" (Face.name c) (CardName.MkCardName (Text.pack "Wax//Wane"))
     -- CR 709.4c: "A split card has each card type specified on either of its
@@ -1375,38 +1349,16 @@ ownCounts =
               Children.onChosenPermanents = Const.Const . foldMap quantityCounts . Resolve.chosenPermanentsQuantities
             }
 
--- Every effect a card can RESOLVE: its spell's modes, its activated and
--- triggered abilities' modes, and its delayed abilities' modes. Deliberately
--- wider than Card.allEffects (spell modes only) -- a stored continuous effect
--- can be created from any of these, which is what the control lint below is
--- about. Static abilities are absent on purpose: a static ability's
--- modification is never stored.
---
--- CR 107.3: does this cost declare an X? Asked of a SPELL's cost and of an
--- ABILITY's activation cost -- the two costs CR 602.2b calls each other's analog
--- -- so the two halves of the "reads X iff X is declared" lint ask it in the same
--- words.
---
--- Parun.Engine.Cost.hasVariable is the ENGINE's own reading, reused rather than
--- restated so the lint and the announcement cannot disagree about which cards get
--- asked. It reads BOTH halves of a cost: CR 601.2b's "such as an {X} in its mana
--- cost" is an example, and CR 107.3a lists the additional cost beside the mana
--- cost -- Hatred's only X is a CostComponent.PayLife's. Nothing (CR 118.6, an
--- unpayable cost) declares nothing.
+-- CR 107.3: does this cost declare an X? The engine's own reading, so the lint
+-- and the announcement cannot disagree; it covers both the mana cost and the
+-- other components (CR 107.3a, Hatred).
 declaresVariable :: Cost.Type.Cost Keyword.Keyword -> Bool
 declaresVariable = Cost.hasVariable
 
--- Does this cost REVEAL a card the payer chooses? declaresVariable's shape: CR
--- 601.2h's payment binds Binding.revealedCard (Parun.Engine.Cost.payComponent's
--- RevealCardsFromHand arm, folded onto the spell by Parun.Engine.Cast), so a spell
--- whose cost has such a component may read the slot and one whose cost has not
--- may not.
---
--- CostComponent.Behold is deliberately not counted, though CR 701.4a's hand half
--- IS a reveal: it binds a slot of its own (Binding.beheldObject), and merging
--- the two names would let a spell that beholds read "the revealed card's mana
--- value" off a permanent chosen on the battlefield, which rule 701.4a reveals to
--- nobody. Cost.announcedRecords is its exemption.
+-- Does this cost REVEAL a card the payer chooses, binding Binding.revealedCard?
+-- Not CostComponent.Behold, which binds a slot of its own
+-- (Binding.beheldObject): it may choose a permanent, which CR 701.4a reveals to
+-- nobody.
 revealsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 revealsAsCost =
   let isReveal component = case component of
@@ -1414,13 +1366,8 @@ revealsAsCost =
         _ -> False
    in Foldable.any isReveal . Cost.Type.components
 
--- Does this cost COLLECT EVIDENCE? revealsAsCost's shape exactly: CR 601.2h's
--- payment binds Binding.collectedEvidence (Parun.Engine.Cost.payComponent's
--- CollectEvidence arm), which is CR 701.59c's linkage -- "if evidence was
--- collected" is printed only on a card whose own cost collects it. Read by
--- AbilitySlotLintSpec's triggered-ability sweep, CR 400.7d carrying the record
--- onto the permanent the spell becomes; the spell lint below reads
--- Cost.announcedRecords.
+-- Does this cost COLLECT EVIDENCE, binding Binding.collectedEvidence (CR
+-- 701.59c)? revealsAsCost's shape.
 collectsEvidenceAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 collectsEvidenceAsCost =
   let isCollect component = case component of
@@ -1429,11 +1376,7 @@ collectsEvidenceAsCost =
         _ -> False
    in Foldable.any isCollect . Cost.Type.components
 
--- Does this cost WATERBEND? collectsEvidenceAsCost's shape exactly: CR 601.2h's
--- payment binds Binding.waterbendCost (Parun.Engine.Cost.payComponent's
--- Waterbend arm), which is what "if this spell's additional cost was paid"
--- reads -- printed only on a card whose own cost waterbends, its amount
--- announced or not.
+-- Does this cost WATERBEND, binding Binding.waterbendCost? revealsAsCost's shape.
 waterbendsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 waterbendsAsCost =
   let isWaterbend component = case component of
@@ -1441,22 +1384,11 @@ waterbendsAsCost =
         _ -> False
    in Foldable.any isWaterbend . Cost.Type.components
 
--- Does this cost sacrifice a permanent the payer CHOOSES? revealsAsCost's shape
--- exactly: CR 601.2h's payment binds Binding.sacrificedPermanent
--- (Parun.Engine.Cost.payComponent's Sacrifice arm), and each payer folds it on --
--- Parun.Engine.Activate for Jarad, Golgari Lich Lord's activation cost,
--- Parun.Engine.Cast for Fling's additional cost, and payGateBound's fold for a
--- cost paid at resolution -- so an object whose cost has such a component may
--- read the slot and one whose cost has not may not. Asked of both
--- halves of the lint, here for a spell and in AbilitySlotLintSpec for an
--- activation.
---
--- CostComponent.SacrificeThis is deliberately not counted: it sacrifices the
--- source, which CR 113.7's `triggerSource` already names and
--- Projection.viewWithLastKnown already answers off its last known information.
---
--- A CostComponent.TapForTotalPower whose act sacrifices is counted: its payment
--- goes through the Sacrifice arm (Phyrexian Dreadnought).
+-- Does this cost sacrifice a permanent the payer CHOOSES, binding
+-- Binding.sacrificedPermanent? Not CostComponent.SacrificeThis: that is the
+-- source, which `triggerSource` names. A CostComponent.TapForTotalPower whose
+-- act sacrifices counts, its payment going through the Sacrifice arm (Phyrexian
+-- Dreadnought).
 sacrificesAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 sacrificesAsCost =
   let isSacrifice component = case component of
@@ -1466,20 +1398,10 @@ sacrificesAsCost =
    in Foldable.any isSacrifice . Cost.Type.components
 
 -- The slots this cost's taps or untaps of permanents the payer CHOOSES bind:
--- CR 601.2h's payment binds Binding.tappedPermanent, or
--- Binding.untappedPermanent for an untap (Cost.payComponent's TapPermanents arm,
--- folded on by Activate and Cast), so Unerring Sling's "the tapped creature's power" and
--- Benthic Explorers' "that land" are ordinary slot reads.
---
--- CostComponent.TapThis is deliberately not counted: CR 107.5 taps the SOURCE,
--- which CR 113.7's `triggerSource` already names.
---
--- CostComponent.TapForTotalPower is counted by tapsForTotalPowerAsCost
--- (AbilitySlotLintSpec) instead, under a slot of its own, or by sacrificesAsCost
--- above where its act sacrifices.
---
--- Asked of both halves of the lint: Swallow Whole's "the creature tapped to pay
--- this spell's additional cost" is the cast side's.
+-- Binding.tappedPermanent or Binding.untappedPermanent. Not
+-- CostComponent.TapThis, whose source `triggerSource` names, nor
+-- CostComponent.TapForTotalPower, which tapsForTotalPowerAsCost
+-- (AbilitySlotLintSpec) or sacrificesAsCost counts.
 turnedAsCost :: Cost.Type.Cost Keyword.Keyword -> Set.Set SlotName.SlotName
 turnedAsCost cost =
   Set.fromList
@@ -1488,12 +1410,8 @@ turnedAsCost cost =
         pure (Binding.tapStatePermanent (TapPermanents.becoming turned))
     )
 
--- Does this cost DISCARD a card? sacrificesAsCost's shape, for
--- Binding.discardedCard (Parun.Engine.Cost.payComponent's DiscardThis and
--- DiscardCards arms), folded on by Parun.Engine.Activate and Parun.Engine.Cast:
--- Calim, Djinn Emperor's "return Calim from your graveyard", Necromancer's
--- Stockpile's "the discarded card", and Grab the Prize's additional cost. Asked
--- of both halves of the lint.
+-- Does this cost DISCARD a card, binding Binding.discardedCard?
+-- sacrificesAsCost's shape.
 discardsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 discardsAsCost =
   let isDiscard component = case component of
@@ -1502,13 +1420,8 @@ discardsAsCost =
         _ -> False
    in Foldable.any isDiscard . Cost.Type.components
 
--- Does this cost remove counters from permanents the payer CHOOSES?
--- sacrificesAsCost's shape: CR 601.2h's payment binds how many under
--- Binding.removedCounters (Parun.Engine.Cost.payComponent's
--- RemoveCounters arm, folded on by Parun.Engine.Activate), so Ooze Flux's
--- "the number of +1\/+1 counters removed this way" is an ordinary slot read.
--- Asked by AbilitySlotLintSpec for an activation; no printing puts this
--- component on a spell's cost.
+-- Does this cost remove counters from permanents the payer CHOOSES, binding
+-- Binding.removedCounters? sacrificesAsCost's shape (Ooze Flux).
 removesCountersAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 removesCountersAsCost =
   let isRemoval component = case component of
@@ -1516,19 +1429,10 @@ removesCountersAsCost =
         _ -> False
    in Foldable.any isRemoval . Cost.Type.components
 
--- The costs a SPELL can be announced against: the printed one -- mana cost plus
--- CR 118.8's additional costs -- and each alternative cost the card offers, which
--- is the candidate list Parun.Engine.Cost.costsFor builds. Any one of them
--- declaring X is enough for casting to bind Binding.variableX, so the lint asks
--- `any`.
---
--- The alternatives are taken UNWRAPPED, unlike costsFor's `withAdditional`: the
--- printed cost in the head of this list already carries the additional costs, so
--- wrapping them again would change no `any`.
---
--- CR 700.2h's per-mode costs are here too: they are additional costs of the same
--- CR 601.2f total, and one declaring X would bind Binding.variableX as any other
--- does. No printing puts an X in one.
+-- The costs a SPELL can be announced against, Parun.Engine.Cost.costsFor's
+-- candidates: any one declaring X binds Binding.variableX. The alternatives are
+-- not wrapped in the additional costs, which the printed cost at the head
+-- already carries. CR 700.2h's per-mode costs are additional costs too.
 spellCostsOf :: Face.Face Card.Type.Card -> [Cost.Type.Cost Keyword.Keyword]
 spellCostsOf face =
   (Cost.Type.MkCost (Face.manaCost face) (CastingCosts.additionalCosts (Face.castingCosts face)) : fmap AlternativeCost.cost (CastingCosts.alternativeCosts (Face.castingCosts face)))
@@ -1870,34 +1774,18 @@ ruleCounts =
 ruleAbilitiesCounts :: RuleAbilities.RuleAbilities -> [Count.Type.Count Quantity.Type.Quantity]
 ruleAbilitiesCounts = Const.getConst . Children.ruleAbilitiesChildren ruleCounts
 
--- The shared shape of the D4 dataflow lint, over EVERY carrier a card can hang
--- modes off: its spell, and its activated, triggered and delayed abilities. The
--- claim is an EQUALITY -- what ONE MODE reads, less what that mode mints and less
--- what the carrier binds on its own, is exactly what that mode DECLARES. So a
--- read nothing binds is rejected (an effect naming CR 400.7e's `became` under a
--- condition that never binds it would silently no-op), and so is a declared
--- target slot no effect reads (a card announcing a target it ignores), unless
--- it only gates the announcement (modeOffends below).
+-- The D4 dataflow lint over any carrier of modes, as an EQUALITY: what one mode
+-- reads, less what it mints and what the carrier binds, is exactly what it
+-- DECLARES. So an unbound read is rejected, and so is a declared target no
+-- effect reads, unless it only gates the announcement (modeOffends below).
 --
--- `abilityBound` is the only part that differs between the carriers: the slots
--- that carrier binds whichever mode is chosen. It is subtracted from the READ
--- side rather than added to the declared one, and that is forced rather than
--- chosen -- the "no reserved binding slot is ever a declared target slot" sweep
--- below forbids a card DECLARING any of these names, so adding them to the
--- declared side would make the two rules mutually unsatisfiable (#1043).
+-- `abilityBound` is subtracted from the READ side: the reserved-slot sweep below
+-- forbids declaring those names, so adding them to the declared side would make
+-- the two rules mutually unsatisfiable.
 --
--- PER MODE, never through Modal.allEffects and Modal.allTargetSlots. Those are
--- unions across every mode, and comparing one union against the other lets a
--- mode read a slot only ANOTHER mode declares -- unbound at runtime, because
--- Parun.Engine.Activate.activateAbility and Parun.Engine.Engine's trigger placement
--- both stamp Modal.modesTargetSlots, the CHOSEN modes' slots alone. CR 700.2c is
--- the rule: "If a spell or ability targets one or more targets only if a
--- particular mode is chosen for it, its controller will need to choose those
--- targets only if they chose that mode" (#570).
---
--- Resolve.definedSlots is per mode for the mirror reason: under a ChooseExactly
--- 1 selection mode B is never resolved alongside mode A, so a token mode A mints
--- is not there for mode B to read.
+-- PER MODE, never through Modal.allEffects and Modal.allTargetSlots: comparing
+-- unions lets a mode read a slot only ANOTHER mode declares, which is unbound at
+-- runtime (CR 700.2c). Resolve.definedSlots is per mode for the same reason.
 modalSlotsOffend :: (Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName) -> Set.Set SlotName.SlotName -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 modalSlotsOffend armed abilityBound modal =
   let -- What a mode reads, less what it defines and what the ability binds.
@@ -2299,20 +2187,11 @@ cardRemembersUnread card =
     (Face.spell card : fmap ActivatedAbility.modal (filter ManaAbility.isManaAbility (Face.activatedAbilities card <> grantedActivatedAbilities card)))
 
 -- CR 608.2d: does any clause's either-or name a sibling that does not name it
--- and the rest of its group back? Clause.orElse is SYMMETRIC by design -- the
--- announcement is made at whichever branch the resolution reaches first, so
--- that one has to know the whole group -- and nothing in Parun.Engine.Resolve
--- enforces it.
+-- and the rest of its group back? Clause.orElse must be SYMMETRIC, and nothing
+-- in Parun.Engine.Resolve enforces it: a clause naming nobody is never excluded
+-- and always runs, and one naming a missing ordinal silences both branches.
 --
--- What an asymmetric pair does silently, which is why this is a lint and not an
--- elision: a clause naming nobody is never excluded, so it runs whatever the
--- controller announced, and the pair becomes "always the first, and maybe the
--- second too". A clause naming an ordinal no clause has fares worse -- both
--- branches then lose, and the mode does nothing at all.
---
--- Per MODE (CR 700.2d), like every other clause-ordinal reader: Clause.ifTaken
--- is read against the clauses of one mode instance, and an ordinal means nothing
--- across modes.
+-- Per MODE (CR 700.2d): an ordinal means nothing across modes.
 cardBranchesAreAsymmetric :: Face.Face Card.Type.Card -> Bool
 cardBranchesAreAsymmetric = Foldable.any (Foldable.any modeBranchesOffend . Modal.modes) . faceModals
 
@@ -2646,10 +2525,9 @@ cardHandsDeclarationToDefender card =
    in Foldable.any toDefender rows
 
 -- Unprinted: an exile some other player's spell or ability can't cause you to
--- perform:
--- Parun.Engine.Event.Caused.exileProhibited
--- takes the exiling effect's controller for the player who exiles. Or a
--- destruction or a designation, which nothing asks after.
+-- perform: Parun.Engine.Event.Caused.exileProhibited takes the exiling effect's
+-- controller for the player who exiles. Or a destruction or a designation, which
+-- nothing asks after.
 cardForbidsUnreadCausing :: Face.Face Card.Type.Card -> Bool
 cardForbidsUnreadCausing card =
   let rows =
@@ -2800,37 +2678,18 @@ modeGateStatesMana mode =
 slotNamesCollide :: [Set.Set SlotName.SlotName] -> Bool
 slotNamesCollide sets = Set.size (Set.unions sets) /= Foldable.sum (fmap Set.size sets)
 
--- CR 700.2c: do two modes of one modal declare the same slot NAME -- or does a
+-- CR 700.2c: do two modes of one modal declare the same slot NAME, or does a
 -- spell mode collide with CR 303.4a's enchant slot?
 --
--- Modal.modesTargetSlots, Modal.allTargetSlots and Card.allTargetSlots are all
--- Map.unions, so a shared name collapses to ONE entry: the controller is
--- prompted once and every mode holding that name reads the one answer. Harmless
--- while exactly one mode can ever be chosen, and a silent wrong answer the
--- moment two can -- CR 702.42a's entwine, "you may choose all modes of this
--- spell instead of just the number specified", is what makes that real (#399).
--- Dream's Grip authored with one shared slot would tap and untap the same
--- permanent, and could not express "tap one, untap another" at all.
+-- Modal.modesTargetSlots and Card.allTargetSlots are Map.unions, so a shared
+-- name collapses to one prompt every mode reads: silently wrong as soon as two
+-- modes can be chosen (CR 702.42a's entwine). A lint about NAMES, not CR 601.2c:
+-- two modes may still target the same OBJECT.
 --
--- A lint about NAMES, not about CR 601.2c. Two modes naming the same OBJECT as a
--- target is legal and stays legal: the player may aim distinct slots at one
--- permanent, which is what the CR 702.42b resolution-order test in CastSpec
--- does.
---
--- The enchant slot joins the SPELL's modes and no ability's, because the unions
--- that add it -- Card.modesTargetSlots and Card.allTargetSlots -- are both over
--- the spell. CR 303.4a's slot is announced when the Aura spell is cast, and
--- Activate stamps Modal.modesTargetSlots, which has no enchant half. Each ability is checked on
--- its own for the same reason: two abilities are two separate announcements, so
--- a name they share is never fused.
---
--- CR 702.140a's mutate slot joins it there, and unconditionally rather than off
--- the face's keywords: Card.modesTargetSlotsGiven fuses the three maps with the
--- same left-biased Map.unions, so a mode named `mutate` on ANY card would be
--- shadowed the moment that card were also given mutate -- and a lint that asked
--- only of the cards carrying the keyword today would go quiet on the card that
--- acquired it tomorrow. Card.mutateSlot's haddock names this lint; before
--- #3371 it named it and the lint did not cover it.
+-- The enchant slot joins the SPELL's modes alone, since Activate stamps
+-- Modal.modesTargetSlots, and each ability is its own announcement. CR 702.140a's
+-- mutate slot joins it on EVERY card, not only one printing the keyword, or the
+-- lint would go quiet on the card that gains it.
 cardSlotNamesCollide :: Face.Face Card.Type.Card -> Bool
 cardSlotNamesCollide card =
   let modeSlots modal = fmap (Map.keysSet . Mode.targetSlots) (Foldable.toList (Modal.modes modal))
@@ -3048,18 +2907,11 @@ staticReadSlots card =
           Set.unions (fmap quantityReads (characteristicQuantities card))
         ]
 
--- Every face a card MINTS, transitively: the faces of every token (CR 111.1)
--- and emblem (CR 114.1) its own effects create, plus everything those mint in
--- turn. The same recursion effectReplacements takes, and for the same reason --
--- CR 111.3 makes a token's defined characteristics "functionally equivalent to
--- the characteristic values that are printed on a card", and CR 114.4 makes an
--- emblem's abilities function in the command zone, so an ability arriving as an
--- effect's payload is as real as a printed one.
+-- Every face a card MINTS, transitively: the tokens (CR 111.1) and emblems (CR
+-- 114.1) its effects create, and what those mint in turn.
 --
--- A separate axis from cardResolutionEffects' nesting closure, and deliberately
--- so: a minted face's effects belong to ANOTHER object, so the sweeps that want
--- them ask their question of each face in turn rather than reading one list that
--- pretends a token's text is the creating card's.
+-- Separate from cardResolutionEffects' closure: a minted face's effects belong
+-- to ANOTHER object, so sweeps ask their question of each face in turn.
 mintedFaces :: Face.Face Card.Type.Card -> [Face.Face Card.Type.Card]
 mintedFaces = fmap snd . mintedFacesTagged
 
@@ -3122,23 +2974,13 @@ effectMintedFaces effect =
         )
 
 -- Every slot ONE FACE declares as a target: its spell modes plus CR 303.4a's
--- enchant slot (Card.allTargetSlots), and its activated, triggered and delayed
--- abilities' modes. The base case of declaredTargetSlots below, named so the
--- self-test can hold it against the widened view.
+-- enchant slot, and its activated, triggered and delayed abilities' modes, all
+-- of which announce targets alike (CR 601.2c, 602.2b, 603.3d, 603.7). The base
+-- case of declaredTargetSlots below, named so the self-test can compare them.
 --
--- All four carriers, because all four ask the same question at different
--- moments. CR 601.2c is the question ("the player announces their choice of an
--- appropriate object or player for each target the spell requires"); CR 602.2b
--- makes activating an ability follow "rules 601.2b-i"; CR 603.3d makes putting
--- a triggered ability on the stack "identical to the process for casting a
--- spell listed in rules 601.2c-d"; and CR 603.7's delayed abilities are
--- triggered abilities, placed by that same rule. A lint about what DECLARING a
--- slot means therefore has to range over all four, not over the spell alone.
---
--- A CR 601.2c per-player slot's "that player" name counts as declared too, as
--- does a slot's chooser's seat binding (SlotChooser.slot): the announcement
--- binds it, so a reserved name there loses to the event's stamp
--- (CR 508.3a's `thatPlayer` under an attack trigger answers every copy).
+-- A per-player slot's "that player" name and a slot chooser's seat
+-- (SlotChooser.slot) count as declared too: the announcement binds them, so a
+-- reserved name there loses to the event's stamp.
 ownDeclaredTargetSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 ownDeclaredTargetSlots card =
   let enchant = Card.enchantSlotMap card
@@ -3182,41 +3024,21 @@ selfBoundSlots slot = foldMap (Set.singleton . PlayerSlot.slot) (TargetSlot.perP
 declaredTargetSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 declaredTargetSlots card = Set.unions (fmap ownDeclaredTargetSlots (withMinted card))
 
--- The reserved names a card declares as target slots -- empty for every card
--- authored correctly, which is the whole of the sweep's assertion.
---
--- Declaring one is the SECOND INVARIANT's failure mode rather than a dataflow
--- nicety: the slot is prompted (CR 601.2c) and the answer then thrown away. On
--- a triggered or delayed ability, Parun.Engine.Engine stamps CR 113.7's `self` and CR
--- 109.5's `you` OVER the chosen targets, so the player is asked and overruled.
--- CR 400.7e's `became` and CR 603.2's `thatPlayer` run the other way -- the
--- chosen target wins the union and the event's own stamp is lost, so the
--- payload silently reads the answer to a question about something else. Either
--- way the engine asked a question it did not use.
+-- The reserved names a card declares as target slots; empty for every correctly
+-- authored card. Declaring one breaks the SECOND INVARIANT: the player is
+-- prompted (CR 601.2c) and the answer is then overruled by the engine's stamp
+-- (`self`, `you`), or overrides the event's own (`became`, `thatPlayer`).
 reservedDeclarations :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 reservedDeclarations = Set.intersection reservedSlots . declaredTargetSlots
 
--- Every slot ONE FACE binds: the names its own effects author for a later effect
--- to read back -- Resolve.definedSlots over every effect that face authors
--- (cardResolutionEffects), which is every carrier cardCarrierEffects lists and
--- everything nested inside one of their effects.
+-- Every slot ONE FACE binds: Resolve.definedSlots over every effect the face
+-- authors (cardResolutionEffects). The base case of boundSlots below, named so
+-- the self-test can compare them.
 --
--- ownDeclaredTargetSlots' sibling and the other half of the same question.
--- Declaring a target slot is not the only way a card names a slot: MoveToZone and Create
--- name the incarnation CR 400.7 mints, PlaySubgame names CR 730.1b's winner, and
--- Destroy names how many it destroyed.
---
--- The base case of boundSlots below, named so the self-test can hold it against
--- the widened view.
---
--- The two pregame windows are here too, though cardResolutionEffects does not
--- reach them: a hand action's effects run through the same
--- Parun.Engine.Resolve.Effect.applyEffect the resolution carriers do, so a MoveToZone in
--- one that names CR 113.7's `self` as the incarnation it minted would overwrite
--- the very binding Parun.Engine.Resolve.Effect.performHandAction stamped, mid-action.
---
--- So are TriggeredAbility.fixed's slots, written where Event.eventBindings
--- writes as the ability triggers.
+-- The pregame windows are included, though cardResolutionEffects does not reach
+-- them: one naming `self` as an incarnation it minted would overwrite the
+-- binding Parun.Engine.Resolve.Effect.performHandAction stamped. So are
+-- TriggeredAbility.fixed's slots, written where Event.eventBindings writes.
 ownBoundSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 ownBoundSlots card =
   Set.union
@@ -3240,36 +3062,15 @@ boundSlots card = Set.unions (fmap ownBoundSlots (withMinted card))
 reservedBindings :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
 reservedBindings = Set.intersection reservedSlots . boundSlots
 
--- CR 111.4: "A spell or ability that creates a token sets both its name and its
--- subtype(s). If the spell or ability doesn't specify the name of the token, its
--- name is the same as its subtype(s) plus the word 'Token.'" True of every token
--- this pool creates whose instruction does not name it, which is all but the two
--- exemptions below.
+-- CR 111.4: every token whose instruction does not name it is named its
+-- subtypes plus "Token". Compared against every PERMUTATION of the subtypes,
+-- whose order the rule leaves open; splitting the name on spaces would break CR
+-- 205.3b's two-word types.
 --
--- Compared against every PERMUTATION of the subtypes rather than one rendering,
--- because rule 111.4 names the subtypes and not their order: "Zombie Berserker
--- Token" over "Berserker Zombie Token" is Oracle convention, recorded only in
--- the name the card data writes. Permuting also keeps the lint correct for CR
--- 205.3b's two-WORD creature types, which splitting the name on spaces would
--- not. The factorial is bounded by a token's subtype count, at most two here.
---
--- EXEMPT: CR 111.9's legendary tokens, "create [name], a . . ." -- Tomb of
--- Annihilation's "create The Atropal, a legendary 4/4 black God Horror creature
--- token with deathtouch". That wording is rule 111.4's "the spell or ability
--- specifies the name", so the rule supplies nothing and the name is whatever the
--- card says. Keyed on the Legendary supertype, which is the only mark the card
--- data carries of having been written in rule 111.9's form.
---
--- EXEMPT TOO: a NONLEGENDARY token the instruction names -- Flock of Rabid
--- Sheep's "create a 2\/2 green Sheep creature token named Rabid Sheep", and Pia
--- Nalaar, Chief Mechanic's "create an X\/X colorless Vehicle artifact token named
--- Nalaar Aetherjet". The same half of rule 111.4 as the legendary case, but
--- nothing in the card data marks it, so this is a hand-kept list rather than a
--- predicate. CR 111.10's named predefined tokens are listed too (111.10j's
--- Cursed, 111.10k's Monster, 111.10m's Royal, 111.10p's Virtuous, 111.10q's
--- Wicked, 111.10r's Young Hero, 111.10d's Walker); the other Roles and the copy tokens of CR 111.4's own
--- Spitting Image example (named Doomed Dissenter, "not Human Token or Doomed
--- Dissenter Token") will each want a line here as their cards arrive.
+-- EXEMPT: CR 111.9's legendary tokens, which the instruction names, keyed on the
+-- Legendary supertype. And the NONLEGENDARY tokens an instruction names, plus CR
+-- 111.10's predefined ones: nothing in card data marks those, hence this
+-- hand-kept list.
 namedTokens :: Set.Set CardName.CardName
 namedTokens =
   Set.fromList
@@ -3568,23 +3369,11 @@ protectionOffences face =
    in Foldable.concatMap judge (Foldable.concatMap protectionDomains (protectionGroups face))
         <> fmap (const "protection from each holds a written quality") (Foldable.concatMap (filter (\quality -> Set.member (Face.name face) protectionFromEach && not (isUnwritten quality))) (protectionGroups face))
 
--- Every Filter a keyword carries: CR 702.29e's typecycling predicate, CR
--- 702.14c's landwalk criterion, plus the components of any Cost a keyword names
--- (CR 702.29a cycling, 702.34a flashback, 702.42a entwine), since
--- CostComponent.Sacrifice carries one.
---
--- The exhaustiveness guard that protects the Filter traversal is on the FILTER
--- case, not on this one, so a keyword that grows a Filter payload compiles here
--- silently and drops it -- which is exactly what happened when landwalk's
--- Subtype became a Filter (#499). A new Filter-bearing keyword needs its arm
--- added here by hand.
 -- The Filter positions an entry rider has: the counter KINDS it is keyed by (CR
--- 122.1b's keyword counter carries a whole Keyword), each kind's entrant gate and
--- the tapped one (CR 614.12), the COUNTS it holds (CR 122.6, each a Quantity, which may carry a
--- Count whose Filter is card text), and the host filter CR 303.4f's choice is
--- narrowed by, under the framing the carrying arm's reader earns it.
--- One function so the effect arms that carry a rider cannot sweep different
--- halves of it.
+-- 122.1b) with each kind's entrant gate, the tapped gate (CR 614.12), the COUNTS
+-- it holds (CR 122.6) and CR 303.4f's host filter, under the framing the
+-- carrying arm's reader earns it. One function, so the effect arms carrying a
+-- rider cannot sweep different halves of it.
 riderFilters :: Framing -> EntryRiders.EntryRiders Quantity.Type.Quantity (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 riderFilters hostFraming riders =
   let hostFilters host = case host of
@@ -3599,56 +3388,26 @@ riderFilters hostFraming riders =
         -- CR 303.4f's narrowing of the host choice (EntryHost.Chosen).
         <> foldMap hostFilters (EntryRiders.attachedTo riders)
 
--- Both Filter positions a CR 614.1c counter row has: the KINDS it is keyed by
--- (CR 122.1b's keyword counter carries a whole Keyword) and the COUNTS it holds
--- (each a Quantity, which may carry a Count whose Filter is card text).
--- riderFilters' two, over the payload entryRewriteFilters and
--- turnUpRewriteFilters share -- one function so the two rewrites that carry it
--- cannot sweep different halves.
+-- Both Filter positions a CR 614.1c counter row has: its KINDS (CR 122.1b) and
+-- its COUNTS. One function for riderFilters' reason.
 withCountersFilters :: WithCounters.WithCounters -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 withCountersFilters w =
   Foldable.concatMap counterKindFilters (Map.keys (WithCounters.counters w))
     <> Foldable.concatMap quantityFilters (Map.elems (WithCounters.counters w))
 
--- Both Filter positions a CR 118.12 gate has: the COST the payer is offered,
--- whose components carry card text (Lithophage's "unless you sacrifice a
--- Mountain"), and the "for each" MULTIPLIER, a Quantity whose Counts and counter
--- kinds are card text too (Rakshasa's Disdain's graveyard). One function for the
--- same reason riderFilters is one -- the two halves of a gate must not be swept
--- apart.
+-- The Filter positions a CR 118.12 gate has: the COST offered, the "for each"
+-- MULTIPLIER and the amount of its X. One function for riderFilters' reason.
 --
--- The COST half is SlotPoolFramed: Parun.Engine.Resolve.Effect.payGatePaidBy
--- measures and pays it with the resolving object's slots (Cost.canPayReading,
--- Cost.payReadingThen), the map Cost.announcedSlots hands an announced cost, so
--- Filter.IsBound there reads them -- Calim, Djinn Emperor's "two other cards
--- named Calim". It was SlotlessCostFramed while the gate read no slots (#2881).
---
--- The MULTIPLIER half is left as quantityFilters tags it, which is Unframed for
--- an ordinary Count and KeywordFramed for a CR 122.1b keyword counter. Unframed
--- is the honest promise there: payGatePaidBy
--- evaluates the multiplier against Resolve.Slots.effectContext, which carries the
--- resolution's slots.
+-- The COST is SlotPoolFramed: payGatePaidBy pays it with the resolving object's
+-- slots, so Filter.IsBound there reads them (Calim, Djinn Emperor). The
+-- MULTIPLIER keeps quantityFilters' tags, evaluated against
+-- Resolve.Slots.effectContext.
 payGateFilters :: PayGate.PayGate -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 payGateFilters gate =
   fmap ((,) SlotPoolFramed) (Foldable.concatMap costFilters (CostChoice.unwrap (PayGate.cost gate)))
     <> Foldable.concatMap quantityFilters (Maybe.maybeToList (PayGate.perEach gate))
     <> frame ResolutionAmountFramed (foldMap quantityFilters (foldMap Children.gateXQuantities (PayGate.x gate)))
 
--- CR 122.1b: the one counter kind with a Filter under it, since it carries a
--- whole Keyword. Exhaustive so a new kind with a payload breaks this build.
---
--- EVERY card-authored CounterKind position goes through this, and the list is
--- greppable rather than asserted: `counterKindFilters` above the effect
--- traversals, plus riderFilters and withCountersFilters, is the whole of the
--- positions that name a KIND; see #2728. The positions that name a NUMBER reach
--- it through quantityKindFilters instead, and every traversal that reaches a
--- Quantity goes through quantityFilters to get there -- CR 118.12's gate
--- multiplier among them (payGateFilters, #2876); see #2740.
---
--- Tagged pairs and not bare Filters, so that CR 122.1b's keyword counter carries
--- KeywordFramed out through every quoting position rather than inheriting the
--- promise of whichever one quoted it -- `frame` below fills in only the
--- positions still Unframed.
 -- counterKindFilters over the kind a removal names, where it names one.
 whichCountersFilters :: WhichCounters.WhichCounters Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 whichCountersFilters which = case which of
@@ -3664,6 +3423,10 @@ pickedActFilters act = case act of
   PickedAct.PutCounter kind -> counterKindFilters kind
   PickedAct.PutOntoBattlefield -> []
 
+-- CR 122.1b: the one counter kind with a Filter under it carries a whole
+-- Keyword. Tagged pairs, so its KeywordFramed survives every quoting position;
+-- `frame` fills in only the positions still Unframed. Every card-authored
+-- position naming a KIND goes through here.
 counterKindFilters :: CounterKind.CounterKind Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 counterKindFilters kind = case kind of
   CounterKind.Keyword keyword -> keywordFilters keyword
@@ -3683,17 +3446,7 @@ counterKindFilters kind = case kind of
   CounterKind.UnsafePowerToughness _ _ -> []
   CounterKind.Named _ -> []
 
--- A keyword's own Filters, tagged. Almost all of them are KeywordFramed, whose
--- argument is that no evaluator of a keyword payload supplies a slot-carrying
--- Context; CR 702.6c's equip quality is the exception, because rule 702.6a's
--- minted ability carries it into a TARGET SLOT -- see MintedTargetSlot.
---
--- The exception is drawn HERE rather than inside keywordPayloadFilters below, so
--- that walk stays a bare list and stays the exhaustive one: a Keyword
--- constructor added without an arm there fails to compile, where this selector's
--- fallthrough decides only a FRAMING and answers KeywordFramed for it. A new
--- rule-702 keyword that transplanted its payload into a minted slot the way
--- equip does would owe an arm here, and nothing but this comment says so.
+-- keywordFilters over the keyword a designator names, where it names one.
 designatorFilters :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 designatorFilters designator = case designator of
   KeywordDesignator.OfKeyword keyword -> keywordFilters keyword
@@ -3701,6 +3454,10 @@ designatorFilters designator = case designator of
   KeywordDesignator.OfFamily _ -> []
   KeywordDesignator.Printed _ -> []
 
+-- A keyword's own Filters, tagged: KeywordFramed for all but CR 702.6c's equip
+-- quality, which rule 702.6a's minted ability carries into a TARGET SLOT (see
+-- MintedTargetSlot). A new keyword whose payload lands in a minted slot owes an
+-- arm here, and nothing but this comment says so.
 keywordFilters :: Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 keywordFilters keyword = case keyword of
   Keyword.Equip (Equip.MkEquip cost choices _ mQuality _ _) -> keywordFramed (foldMap costFilters (cost : Foldable.concatMap NonEmpty.toList choices)) <> mintedTargetSlot (Maybe.maybeToList mQuality)
@@ -3716,6 +3473,9 @@ keywordCountFilters n = case n of
   KeywordCount.LifeTotal _ -> []
   KeywordCount.ObjectCounters kind -> fmap snd (counterKindFilters kind)
 
+-- Every Filter a keyword carries, its costs' components included. Exhaustive,
+-- so a new keyword breaks the build, but an existing one whose payload GROWS a
+-- Filter under a wildcard does not: add it by hand.
 keywordPayloadFilters :: Keyword.Keyword -> [Filter.Type.Filter Keyword.Keyword]
 keywordPayloadFilters keyword = case keyword of
   Keyword.Cycling (Cycling.MkCycling cost mFilter) -> costFilters cost <> Maybe.maybeToList mFilter
@@ -4530,9 +4290,8 @@ countFilters = fmap Count.Type.filter
 -- see #2728. The second is a separate walk because the first goes through
 -- quantityCounts, whose answer is a list of Counts and so cannot carry it.
 --
--- THE funnel: every traversal that reaches a Quantity takes both axes from here
--- rather than from countFilters directly, which is the half conditionFilters,
--- durationFilters and objectRefFilters used to take; see #2740.
+-- THE funnel: every traversal that reaches a Quantity goes through here, not
+-- through countFilters directly.
 quantityFilters :: Quantity.Type.Quantity -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 quantityFilters quantity = unframed (countFilters (quantityCounts quantity)) <> quantityKindFilters quantity
 
@@ -4710,11 +4469,8 @@ handActionFilters action =
 -- components of CR 116.2c's price. TAGGED, because the first half reaches
 -- keywordFilters.
 --
--- The price is SlotlessCostFramed: CR 116.2c's is a special action, which uses
--- no stack (CR 116.1) and so announces no target for a slot read to be about --
--- Face.specialActions' CR 116.2d reason exactly, and Parun.Engine.EndEffect pays
--- it through the same Parun.Engine.Cost.pay with nothing announced. Unframed
--- promised otherwise until #2927.
+-- The price is SlotlessCostFramed: CR 116.2c's special action uses no stack (CR
+-- 116.1) and so announces no target for a slot read to be about.
 durationFilters :: Duration.Duration -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 durationFilters duration =
   Foldable.concatMap conditionFilters (durationConditions duration)
@@ -4769,19 +4525,13 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Escape _ -> []
     CostKeyword.BeamMeUp unreturnable -> keywordFramed (Maybe.maybeToList unreturnable)
   -- CR 702.5a again: the granted slot's own Filter, which is card text like any
-  -- other and has to be swept. NOT [] -- this, LoseEnchant beside it,
-  -- GainKeyword above, GainKeywordsAmong, GainAbilitiesOfStickers, LoseKeyword,
-  -- CantHaveKeyword, SetCreatureSubtypesOfLastCardExiledWith and AddNamesMatching below are the
-  -- arms that answer with something, and every other one carries no Filter at
-  -- all, LoseKeywordFamily's payload-free family included.
+  -- other and has to be swept.
   Modification.GainEnchant slot -> targetSlotFilters slot
   Modification.LoseEnchant slot -> targetSlotFilters slot
   Modification.GainCastingPermission permission -> Foldable.concatMap conditionFilters (castingPermissionConditions permission) <> Foldable.concatMap (unframed . costComponentFilters) (castingPermissionCosts permission)
-  -- Nothing HERE, and that is not a hole: a granted ability's Filters are swept
-  -- by grantedActivatedAbilities, grantedTriggeredAbilities and
-  -- grantedStaticAbilities below, at the outer level, so they keep the Framing that a printed ability's do. Answering
-  -- here would flatten them to unframed and lose CR 701.3a's attach-destination
-  -- distinction.
+  -- Nothing HERE: a granted ability's Filters are swept by the granted-ability
+  -- traversals below, which keep the Framing a printed ability's have. Answering
+  -- here would lose CR 701.3a's attach-destination distinction.
   Modification.GainAbility _ -> []
   -- Minted, and swept as the Backup keyword -- see modificationCounts.
   Modification.GainAbilitiesOfSource _ -> []
@@ -4802,9 +4552,6 @@ modificationFilters amounts modification = case modification of
   -- CR 702.14a again, from the other side: a removal names the keyword in full,
   -- so its Filter is card text this sweep has to reach.
   Modification.LoseKeyword keyword -> keywordFilters keyword
-  -- CR 702.14a's generic term instead of a written instance, and a KeywordFamily
-  -- carries no Filter at all -- Hammerheim's "all landwalk abilities" names no
-  -- land type for this sweep to reach.
   Modification.LoseKeywordFamily _ -> []
   Modification.CantHaveKeyword designator -> designatorFilters designator
   Modification.LandSubtype {} -> []
@@ -4847,13 +4594,8 @@ modificationFilters amounts modification = case modification of
   -- An enum payload holds neither.
   Modification.AssignCombatDamageAs {} -> []
 
--- Four Filter positions, not two: the affected set, each modification's own
--- keywords and Counts, -- since CR 604.2's "as long as" gate landed -- the
--- Counts inside that condition, and the leaves-the-battlefield duration's own,
--- which a CR 611.2b "for as long as" would carry.
--- Tagged rather than flat, because one of the four is framed: CR 604.2's clause is
--- answered by Parun.Engine.Projection.conditionHolds, which supplies the source's
--- host, and the affected set beside it is not.
+-- Tagged, because CR 604.2's "as long as" clause is framed: it is answered by
+-- Parun.Engine.Projection.conditionHolds, which supplies the source's host.
 staticAbilityFilters :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 staticAbilityFilters ability =
   frame
@@ -4864,8 +4606,6 @@ staticAbilityFilters ability =
     )
     <> frame StandingHostFramed (Foldable.concatMap conditionFilters (Maybe.maybeToList (StaticAbility.condition ability)))
 
--- CR 603.6a's "whenever [a permanent] enters" carries one directly; CR 603.8's
--- state trigger carries one through its Condition's Counts.
 triggerConditionFilters :: TriggerCondition.TriggerCondition -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 triggerConditionFilters triggerCondition =
   let actingFilters watched = case watched of
@@ -4875,9 +4615,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.Enters t -> case EntersTrigger.permanent t of
           ActingPermanent.Matching f -> unframed [f]
           ActingPermanent.Self -> []
-        -- CR 709.5h names a half by name; nothing about the door is a Filter.
         TriggerCondition.SelfHalfUnlocked _ -> []
-        -- CR 709.5i names a PlayerRelation; nothing about it is a Filter.
         TriggerCondition.RoomFullyUnlocked _ -> []
         -- Recursive, for triggerConditionCounts' reason: Balemurk Leech's AnyOf holds a
         -- Matching Enters, whose Filter would otherwise never be swept.
@@ -4911,10 +4649,6 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.BecomesTapState watched -> actingFilters (BecomesTapState.actor watched) <> foldMap (frame Unframed . conditionFilters) (BecomesTapState.while watched)
         -- Skull Skaab's two, both card text.
         TriggerCondition.Exploits (ExploitTrigger.MkExploitTrigger exploiter exploited) -> actingFilters exploiter <> unframed [exploited]
-        -- CR 702.122e's carries none either: it names "this Vehicle" and nothing about
-        -- it to narrow by.
-        -- Nor does CR 702.122b's: it names "this creature" and nothing about the
-        -- Vehicle to narrow by.
         TriggerCondition.Crews _ -> []
         -- CR 106.12a's bystander reading DOES carry a Filter -- Autumn Willow,
         -- Harmony's "a land creature" -- and is swept like the PermanentSacrificed arm
@@ -4956,9 +4690,6 @@ triggerConditionFilters triggerCondition =
               )
         TriggerCondition.IsDealtDamage watched -> actingFilters (DealtDamage.recipient (PermanentIsDealtDamage.dealt watched))
         TriggerCondition.PlayerIsDealtDamage _ -> []
-        -- CR 603.2c's batch reading of the same written form carries the same Filter,
-        -- swept the same way as a OneOrMore Leaves: answering [] here would exempt
-        -- Pia Nalaar's "artifact creatures you control" from every corpus filter lint.
         TriggerCondition.PermanentsDealDamageToPlayer p -> unframed [PermanentsDealDamageToPlayer.filter p] <> foldMap (frame Unframed . conditionFilters) (PermanentsDealDamageToPlayer.while p)
         TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> []
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> []
@@ -5661,7 +5392,6 @@ damageRewriteFilters rewrite = case rewrite of
   DamageRewrite.AlsoToSourceController -> []
   DamageRewrite.HealSourceFirst -> []
 
--- A computed AddMore's Quantity, the one Filter a scaling can hold.
 -- CR 707.2: the permanent a copying token row names (Mirrormind Crown's
 -- "equipped creature"); a written token's own Filters are the minted object's.
 tokenPlusFilters :: TokenPlus.TokenPlus card -> [Filter.Type.Filter Keyword.Keyword]
@@ -5700,13 +5430,6 @@ printedReplacementFilters printedReplacement =
     -- CR 614.1a's appended token is a whole card, Create's recursion.
     <> Foldable.concatMap (overFaces cardFilters) (replacementMintedCards (PrintedReplacement.effect printedReplacement))
 
--- Both the subject and CR 508.1c's "unless some condition is met": Blind-Spot
--- Giant's gate carries `Not IsSource`, which is as much card data as the affected
--- set beside it.
---
--- The SIZE-BOUNDING arms have no subject, so they contribute only their gate.
--- Nothing stands in for the missing Affected on purpose: a `Matching Anything`
--- there would report a filter Silent Arbiter does not print.
 -- EVERY one of an attachment prohibition's Filter positions -- CR 303.4's
 -- restricted permanents, the attachers barred from them and those CR 702.16n's
 -- spare leaves standing -- the pairing combatRestrictionFilters'
@@ -5735,6 +5458,10 @@ attackRequirementFilters requirement =
   unframed (affectedFilters (AttackRequirement.subject requirement) <> foldMap affectedFilters (AttackRequirement.ifAttacking requirement))
     <> foldMap conditionFilters (AttackRequirement.while requirement)
 
+-- Both the subject and CR 508.1c's "unless some condition is met" (Blind-Spot
+-- Giant). The SIZE-BOUNDING arms have no subject and contribute only their
+-- gate: a stand-in `Matching Anything` would report a filter Silent Arbiter
+-- does not print.
 combatRestrictionFilters :: CombatRestriction.CombatRestriction -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 combatRestrictionFilters restriction =
   let -- AffectedSetFramed for staticAbilityFilters' reason: Parun.Engine.CombatRestriction
@@ -5801,51 +5528,34 @@ blockPermissionFilters permission =
 --   * EntryAttachDestination -- EntryRewrite.EntersAttachedTo's host choice:
 --     AttachDestination's view, but a bare Filter.contextFor with no
 --     resolution's slots behind it, so CR 110.2's slot atoms are unfilled.
---   * InTargetSlot -- a MODE's target slot filter, the one position matched by
---     Parun.Engine.Target.admittedGiven, one of the two sites that fill
---     Filter.Context.slotControllers and one of the callers that fill
---     Filter.Context.slotNames. CR 110.2's Filter.ControllerRelatesToBound belongs
---     here, in AttachDestination, the other, and in SourceHostFramed (Flame
---     Wave); CR 709.4a's Filter.Shares Name Bound belongs here and
---     in SearchFramed, HandSweepFramed and ResolutionAmountFramed below, the
---     other positions slotNames is filled at and a card writes it in. Their
---     vacuous directions differ: an unfilled slotNames answers False, an
---     unfilled slotControllers answers True. So a misplaced Shares Name Bound
---     admits nothing and a misplaced ControllerRelatesToBound admits everything,
---     so this tag carries more for the second than for the first.
+--   * InTargetSlot -- a MODE's target slot filter, matched by
+--     Parun.Engine.Target.admittedGiven, which fills
+--     Filter.Context.slotControllers and slotNames. CR 110.2's
+--     Filter.ControllerRelatesToBound belongs here, in AttachDestination and in
+--     SourceHostFramed (Flame Wave); CR 709.4a's Filter.Shares Name Bound here
+--     and in SearchFramed, HandSweepFramed and ResolutionAmountFramed below. An
+--     unfilled slotNames answers False and an unfilled slotControllers True, so
+--     a misplaced Shares Name Bound admits nothing and a misplaced
+--     ControllerRelatesToBound admits everything.
 --   * SourceHostFramed -- an EFFECT's Parun.Types.ObjectRef
 --     (Parun.Engine.Resolve.Slots.objectRefObjects), which fills
---     Filter.Context.sourceAttachedTo and, being a resolution's own context,
---     everything else effectContext fills too.
+--     Filter.Context.sourceAttachedTo and everything else effectContext fills.
 --   * StandingHostFramed -- the positions framed by their source outside a
---     resolution: a static
---     ability's CR 604.2 clause (Parun.Engine.Projection.conditionHolds), a
---     triggered ability's CR 603.4 clause
---     (Parun.Engine.Event.Trigger.interveningHolds and Parun.Engine.Stack's CR
---     608.2a re-check), and a printed PLAYER ability's own clause.
+--     resolution: a static ability's CR 604.2 clause
+--     (Parun.Engine.Projection.conditionHolds), a triggered ability's CR 603.4
+--     clause (Parun.Engine.Event.Trigger.interveningHolds and
+--     Parun.Engine.Stack's CR 608.2a re-check), a printed PLAYER ability's own
+--     clause, and an activated ability's CR 602.5 one
+--     (Parun.Engine.ActivationRestriction.onlyIfHolds).
 --
---     Split off SourceHostFramed by #3320 over ONE atom: CR 201.4's
---     Filter.HasChosenName, which Parun.Engine.SourceContext answers here too but
---     whose lint admits only where a card asks. Not a general
---     "these supply nothing" tag -- `hostFramed` treats the two alike, and the
---     intervening "if" fills Filter.Context.slotObjects off the TRIGGER's
---     bindings, which is why isBoundCounts admits it exactly as before.
+--     Apart from SourceHostFramed over ONE atom, CR 201.4's
+--     Filter.HasChosenName, whose lint admits only where a card asks;
+--     `hostFramed` treats the two alike.
 --
---     A CR 614.1 replacement ROW's own Filters -- its pattern's two and CR
---     614.9's printed destination -- fill the host as well, through
---     Parun.Engine.Replacement.candidateContext (Pariah's "enchanted creature"),
---     and carry ReplacementRowFramed below for the reason that constructor
---     gives.
---
---     A printed replacement's CR 604.2 clause is NOT one of them, though it sits
---     on the same ability: Parun.Engine.Projection.replacementsOf evaluates it
---     through a bare Filter.contextFor. printedReplacementFilters is where that
---     split is made.
---
---     The fifth of those positions carries its OWN constructor below rather than
---     this one, for a reason that is about the lints and not about the rule:
---     `hostFramed` treats the two alike, and only the ObjectRef twin lint tells
---     them apart.
+--     A CR 614.1 replacement ROW's own Filters carry ReplacementRowFramed
+--     below. A printed replacement's CR 604.2 clause is neither:
+--     Projection.replacementsOf evaluates it through a bare Filter.contextFor,
+--     and printedReplacementFilters makes that split.
 --   * KeywordFramed -- a KEYWORD's own Filter, wherever the keyword is written.
 --     One of the two tags applied by the leaf that PRODUCES the Filter rather
 --     than by the position that quotes it, which `frame` below is what keeps.
@@ -5861,11 +5571,9 @@ blockPermissionFilters permission =
 --     which the arm's siblings carry, for the ObjectRef twin lint's sake.
 --   * ResolvedMatchFramed -- CR 701.17's mill tally filter, a guess's
 --     proposition and a cast offer's restriction, positions a card may write CR
---     201.4's Filter.HasChosenName in (Predict, Liar's Pendulum): their arms read the resolution's own
---     context, which fills Filter.Context.sourceChosenNames, as the search arm
---     does. Not SearchFramed,
---     whose other promise -- a view filling Filter.View.canAttachToSubject -- it
---     does not keep.
+--     201.4's Filter.HasChosenName in (Predict, Liar's Pendulum): their arms
+--     read the resolution's own context. Not SearchFramed, whose other promise,
+--     a view filling Filter.View.canAttachToSubject, it does not keep.
 --   * ClauseGateFramed -- a mode clause's own "if" (Clause.condition), read by
 --     Parun.Engine.Resolve.gateHolds through Resolve.Slots.effectContext, so
 --     CR 205.3m's Filter.Shares CreatureType Bound answers there (Mudbutton
@@ -5888,22 +5596,13 @@ blockPermissionFilters permission =
 --     and a view filling Filter.View.canEnterBattlefield (Thieves' Auction),
 --     which a ChosenCardFromAmong's own filter alone also has.
 --   * ResolutionAmountFramed -- an amount a resolution reads through
---     Resolve.Slots.effectContext: CR 119.3's, which the Effect.LoseLife arm
---     reads per recipient, so Filter.Context.slotNames is filled and CR
+--     Resolve.Slots.effectContext, per recipient, drawer, miller, gainer,
+--     discarder or creator, so Filter.Context.slotNames is filled and CR
 --     709.4a's Filter.Shares Name Bound answers in its Count filter (Grim
---     Reminder), CR 121.1's, which the Effect.Draw arm reads per drawer
---     (Curse of Surveillance), and CR 701.17a's, which the Effect.Mill arm
---     reads per miller (Fraying Sanity), CR 120.1's, which the Effect.DealDamage
---     arm reads per recipient (Curse of Thirst), CR 119.3's gain, which the
---     Effect.GainLife arm reads per gainer (Aven Shrine), CR 701.9a's, which
---     Discard.Counted reads per discarder (Cabal Shrine), CR 111.1's, which the
---     Effect.Create arm reads per creator (Nantuko Shrine), a PayGate.x,
---     which Resolve.Common.gateCostOf reads (CR 107.3, Cephalid Shrine), and
---     CR 608.2h's bound number, which the Effect.BindAmount arm reads (Evil's
---     Thrall); and the quantities an Effect.ModifyTarget's modification
---     carries, which CR 608.2h locks as it resolves
---     (Parun.Engine.Projection.freezeQuantities), so CR 205.3m's
---     Filter.Shares CreatureType Bound answers there (Shared Animosity).
+--     Reminder); also a PayGate.x, which Resolve.Common.gateCostOf reads (CR
+--     107.3), CR 608.2h's bound number (Effect.BindAmount), and the quantities
+--     an Effect.ModifyTarget's modification carries, locked as it resolves
+--     (Parun.Engine.Projection.freezeQuantities, Shared Animosity).
 --   * AffectedSetFramed -- a static ability's or a combat restriction's own
 --     affected set, matched by Parun.Engine.Projection.affectsWith through
 --     affectedContext, which fills Filter.Context.sourceChosenColors and
@@ -6186,11 +5885,7 @@ data Framing
 -- keyword.
 --
 -- The lint is conservative everywhere else, reporting the atom wherever it sits
--- rather than only where it is answered, so this is the one exemption and it is
--- stated once. BOTH routes to the sweep now take it: the nested pairs
--- filterSlotsReadSingly's own non-descent into Filter.HasKeyword and
--- Filter.HasCounters already excluded, and the top-level KeywordFramed pairs
--- counterKindFilters hands out, which were swept anyway (#2741).
+-- rather than only where it is answered, so this is the one exemption.
 sweptForSingularSlots :: Framing -> Bool
 sweptForSingularSlots framing = case framing of
   KeywordFramed -> False
@@ -6199,37 +5894,32 @@ sweptForSingularSlots framing = case framing of
   EntryAttachDestination -> True
   InTargetSlot -> True
   SourceHostFramed -> True
-  -- SWEPT, as these positions were under SourceHostFramed before #3320 split them
-  -- off: CR 603.4's clause really does read the trigger's slots
-  -- (Projection.framedByBindings), and where the other two read none the sweep can
-  -- only reject more, SlotlessCostFramed's argument.
+  -- SWEPT: CR 603.4's clause reads the trigger's slots
+  -- (Projection.framedByBindings); where the other reads none the sweep can only
+  -- reject more.
   StandingHostFramed -> True
   InterveningFramed -> True
-  -- SWEPT, as both were before they were split off: the split is about CR
-  -- 607.2d's chosen values, not about slots.
+  -- SWEPT: the split from Unframed is about CR 607.2d's chosen values, not slots.
   PlayerEffectFramed -> True
   StoredPlayerEffectFramed -> True
   SearchFramed -> True
   OutsideTheGameFramed -> True
   ReplacementRowFramed -> True
-  -- SWEPT, though no slot is readable here at all: what this walk reports is a
-  -- BATCH slot read singly, and the atoms it reads are not only Filter.IsBound,
-  -- which isBoundCounts rejects outright at this position. Keeping the sweep is
-  -- what Unframed did before #2881, and it can only reject more.
+  -- SWEPT, though no slot is readable here: this walk reports a BATCH slot read
+  -- singly, through more atoms than Filter.IsBound, and can only reject more.
   SlotlessCostFramed -> True
   -- SWEPT for the same reason, and here the slot map really is a target slot's
   -- -- it is only the BINDINGS in it that are empty, so a batch slot read singly
   -- is as reportable as at InTargetSlot.
   MintedTargetSlot -> True
   -- SWEPT, and here the slots are a resolution's own: effectContext fills them,
-  -- so a batch slot read singly is as reportable as at Unframed, which is the
-  -- framing this position carried before.
+  -- so a batch slot read singly is as reportable as at Unframed.
   ResolvedMatchFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: effectContext fills the slots here too.
   HandSweepFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: gateHolds' context carries the slots.
   ClauseGateFramed -> True
-  -- SWEPT, as it was while Unframed: gateCostOf hands the cost the slots.
+  -- SWEPT: gateCostOf hands the cost the slots.
   SlotPoolFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: repeatIf's context carries the slots.
   RepeatGateFramed -> True
@@ -6237,28 +5927,27 @@ sweptForSingularSlots framing = case framing of
   -- DealDamage, Discard, Create, BindAmount and ModifyTarget arms and gateCostOf read
   -- effectContext.
   ResolutionAmountFramed -> True
-  -- SWEPT, as all three were while they were Unframed: the split is about CR
-  -- 607.2d's chosen values, not about slots.
+  -- SWEPT: the split from Unframed is about CR 607.2d's chosen values, not
+  -- slots.
   AffectedSetFramed -> True
   ActivationCostFramed -> True
   ManaRestrictionFramed -> True
-  -- SWEPT, as it was while Unframed: the split is about CR 903.3e's
-  -- commanders, not about slots.
+  -- SWEPT: the split from Unframed is about CR 903.3e's commanders, not slots.
   SpentOnFramed -> True
   TriggerConditionFramed -> True
   DepartedPermanentFramed -> True
   -- SWEPT: the framing fills one slot, Binding.attachingObject.
   AttachingHostFramed -> True
-  -- SWEPT, as it was while Unframed: the split is about CR 110.2's bake.
+  -- SWEPT: the split from Unframed is about CR 110.2's bake.
   StoredClassFramed -> True
   -- SWEPT, as StoredClassFramed is: the split is about the source's host.
   StoredBlockersFramed -> True
-  -- SWEPT, as it was while Unframed: the split is about CR 607.2d's chosen
-  -- values, not about slots.
+  -- SWEPT: the split from Unframed is about CR 607.2d's chosen values, not
+  -- slots.
   ChosenSourceFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: matchingFromAmong reads effectContext.
   ChosenEntryHostFramed -> True
-  -- SWEPT, as it was while Unframed: the split is about CR 106.7, not slots.
+  -- SWEPT: the split from Unframed is about CR 106.7, not slots.
   SelfReductionFramed -> True
 
 -- filterSlotsReadSingly against a TAGGED position, and the one funnel every
@@ -6276,8 +5965,6 @@ startsWithAPlayer loop = case ForEach.order loop of
   LoopOrder.Apnap -> False
   LoopOrder.ByController -> False
 
--- Tag a Filter position as UNFRAMED -- one none of the framings above applies
--- to, which is every position in the type except the ones they name.
 -- The Filter a per-quality bound holds: Sanar, Innovative First-Year's
 -- permanents whose colors bound the picks, or Hurkyl, Master Wizard's spells
 -- whose card types do.
@@ -6287,6 +5974,7 @@ onePerFilters per = case per of
   OnePer.Owner -> []
   OnePer.CardType among -> foldMap (pure . KeywordTally.filter) among
 
+-- Tag a Filter position as UNFRAMED: one no other framing applies to.
 unframed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 unframed = fmap ((,) Unframed)
 
@@ -6302,8 +5990,6 @@ restrictedFilters restricted = case restricted of
 searchFramed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 searchFramed = fmap ((,) SearchFramed)
 
--- Tag a Filter position as a WISH's -- matched against a printed face rather than
--- against an object (CR 400.11c).
 -- The Filters a choice of a quality states: an exiled card's, listed beside
 -- the pile as ObjectRef.EachCardInExiledPile's are.
 chosenQualityFilters :: ChosenQuality.ChosenQuality Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
@@ -6318,6 +6004,8 @@ chosenQualityFilters quality = case quality of
   ChosenQuality.ExiledCard pile cards -> unframed [Filter.Type.IsExiledWithSource pile, cards]
   ChosenQuality.CardName names -> unframed [names]
 
+-- Tag a Filter position as a WISH's, matched against a printed face rather than
+-- an object (CR 400.11c).
 outsideTheGameFramed :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 outsideTheGameFramed = fmap ((,) OutsideTheGameFramed)
 
@@ -6666,7 +6354,6 @@ effectFilters effect = case effect of
   -- recipient description is UNFRAMED: Parun.Engine.Replacement evaluates it
   -- against the damage's own recipient, not against this card's frame.
   Effect.LaterPayment (LaterPayment.MkLaterPayment duration _ effects) -> frame Unframed (durationFilters duration) <> Foldable.concatMap effectFilters effects
-  --
   -- CR 609.7b's property-named source is ReplacementRowFramed: it becomes the
   -- row's DamagePattern.whatSource, matched in the row's
   -- Parun.Engine.Replacement.candidateContext, which fills the source's CR
@@ -7196,8 +6883,9 @@ activatedAbilityFilters ability =
     -- CR 702.178a's "as long as" gate, the triggeredAbilityFilters treatment of
     -- CR 603.4's intervening "if" one field over.
     <> frame Unframed (Foldable.concatMap conditionFilters (Maybe.maybeToList (ActivatedAbility.condition ability)))
-    -- CR 602.5's rider. Unframed because Parun.Engine.ActivationRestriction's
-    -- OnlyIf arm reads no announcement: slotAmount is Nothing there and
+    -- CR 602.5's rider. Parun.Engine.ActivationRestriction's OnlyIf arm asks it
+    -- through Projection.sourceContext, which fills the source's host
+    -- (Earthlore), and reads no announcement: slotAmount is Nothing there and
     -- sourceMeasures, slotObjects, slotNames and slotControllers are empty. The tag is
     -- what FENCES the atoms that would read those rather than leaving them
     -- silent -- CR 709.4a's Shares Name Bound and CR 110.2's
@@ -7207,7 +6895,7 @@ activatedAbilityFilters ability =
     -- Parun.FilterPositionLintSpec's CR 702.134a / CR 702.149a case, which
     -- refuses them in every card-authored position but a pairwise combat
     -- restriction and a wish's filter rather than in the ones a tag names.
-    <> frame Unframed (Foldable.concatMap conditionFilters (Foldable.concatMap restrictionConditions (ActivatedAbility.restrictions ability)))
+    <> frame StandingHostFramed (Foldable.concatMap conditionFilters (Foldable.concatMap restrictionConditions (ActivatedAbility.restrictions ability)))
     <> modalFilters (ActivatedAbility.modal ability)
 
 -- EVERY Filter position reachable from a card, each paired with whether an attach
@@ -7270,14 +6958,10 @@ activatedAbilityFilters ability =
 -- `grep -rl 'import qualified Parun.Types.Filter' source/library/Parun/Types/` over
 -- each one's closure answers.
 --
--- The import graph is a NECESSARY condition and not a sufficient one, and CR
--- 122.1b's keyword counter is why: Parun.Types.CounterKind is parametric in its
--- keyword and so imports no Filter, yet every card-side use instantiates it at
--- Parun.Types.Keyword, which does. A type parameterised over a Filter-bearing
--- type is invisible to the grep, so each such carrier is walked by hand instead
+-- The import graph is NECESSARY and not sufficient: a type parameterised over a
+-- Filter-bearing type is invisible to the grep (Parun.Types.CounterKind,
+-- instantiated at Parun.Types.Keyword), so each such carrier is walked by hand
 -- -- counterKindFilters' callers above are the whole set; see #2728.
---
--- The two lists together are the whole record.
 --
 -- Every case BELOW this function is exhaustive with no catch-all, so a new
 -- constructor on any of those types fails to compile until it is classified. This
@@ -7368,11 +7052,6 @@ cardFilters card =
 oneFaced :: Face.Face Card.Type.Card -> Card.Type.Card
 oneFaced face = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Normal, Card.Type.faces = NonEmpty.singleton face}
 
--- CR 709.2 / 712.6: every lint below is stated about ONE face's printed text,
--- and a card offends when ANY of its faces does. Every card in the pool but
--- Wax // Wane has exactly one face, so this mostly fans out over a singleton --
--- and it is what keeps the second half of a card going unlinted from being
--- possible at all.
 -- CR 701.16a: do a face's Oracle text and its Create.investigate flags
 -- disagree, ability by ability? As many abilities outside reminder text say
 -- "investigate", a line being one ability but a chapter line one per numeral
@@ -7476,6 +7155,8 @@ ordinalTriggerAlternative triggering card =
         pure row
    in Foldable.any (\row -> Maybe.isJust (AlternativeKeywordCost.onlyFirst row) && Foldable.any (KeywordEngine.designates (AlternativeKeywordCost.grantedBy row)) (Set.toList triggering)) rows
 
+-- CR 709.2 / 712.6: every lint is stated about ONE face's printed text, and a
+-- card offends when ANY of its faces does.
 anyFace :: (Face.Face Card.Type.Card -> Bool) -> Card.Type.Card -> Bool
 anyFace p = Foldable.any p . Card.Type.faces
 
@@ -7621,14 +7302,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     Parun.Engine.Cast.castSpell stamps the caster for EVERY spell at CR
         --     601.2i -- so Char's "and 2 damage to you" is a slot read on a spell
         --     exactly as Brothers of Fire's is on an activated ability.
-        --   * Binding.variableX, and only when the cost declares an X -- in
-        --     either half of it, per `declaresVariable`. CR 601.2b's X is an
-        --     ordinary slot read since #14 retired Quantity.X, so it arrives here
-        --     like any other -- but casting binds it, so it belongs here exactly
-        --     when the cost declares it. That IS the "reads X iff the cost
-        --     declares X" lint, now falling out of the ordinary comparison
-        --     instead of needing its own pass. activatedAbilityOffends says the
-        --     same thing about an activation cost.
+        --   * Binding.variableX, only when the cost declares an X, in either half
+        --     of it (`declaresVariable`): casting binds it exactly then (CR
+        --     601.2b). This is the "reads X iff the cost declares X" lint.
         --   * Binding.triggerSource, unconditionally, for Binding.you's reason
         --     one rule over: CR 201.5's "text that refers to the object it's on
         --     by name means just that particular object" covers a spell, and
@@ -10043,11 +9719,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         (Foldable.any (anyFace (exercises condition) . Printing.card) ps)
         ("the pool has a trigger counting by the announced X on " <> show condition)
   -- CR 702: Parun.Types.ActivatedAbility.keyword is the stamp
-  -- Parun.Engine.Keyword.mintedBy puts on an ability rule 702 STATES, and the wire
-  -- carries the key only so an ability already on the stack round-trips through
-  -- Parun.Codec.GameState. A card that wrote one of those would be claiming a
-  -- provenance nothing minted, and Bureau Headmaster's "equip abilities you
-  -- activate" would reach an ability the card printed.
+  -- Parun.Engine.Keyword.mintedBy puts on an ability rule 702 STATES, and the
+  -- wire carries the key only so an ability already on the stack round-trips. A
+  -- card that wrote one of those would be claiming a provenance nothing minted,
+  -- and Bureau Headmaster's "equip abilities you activate" would reach an
+  -- ability the card printed.
   --
   -- The other half of rule 702 is where a card MUST write it: CR 702.177a's
   -- exhaust adds rules to the ability printed after it rather than stating one,
@@ -10378,8 +10054,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "and the real card binds no reserved slot"
       (reservedBindings (S.combinedFace baneOfProgress))
       Set.empty
-    -- Every Binding slot left out of reservedSlots until #13905 (thoseKinds, and
-    -- the three Reserved-for-airbentObjects slots), each in NEITHER sweep before.
     Spec.assertEqWith
       s
       "a Destroy binding thoseKinds, or an assimilate or reassemble slot, is caught"

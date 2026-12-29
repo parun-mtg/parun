@@ -229,25 +229,13 @@ damageCountersSpec s registry = Spec.describe s "Counters damage causes (CR 120.
         Spec.assertEqWith s "the same two the bare board shows" (shrunk bare once) 2
       _ -> Spec.assertFailure s "fixture did not build both boards"
 
--- CR 122.6 with CR 701.53a: the counters an EFFECT says a token enters the
--- battlefield with. "To incubate N, create an Incubator token that enters the
--- battlefield with N +1/+1 counters on it" (CR 701.53a) is one of the two
--- wordings in data/cards that write Parun.Types.EntryRiders' `counters` onto an
--- Effect.Create -- Printlifter Ooze's is the other, in printlifterSpec below, and
--- undying and persist write the rider onto a MoveToZone -- and Eyes of Gitaxias
--- ({2}{U} Sorcery, "Incubate 3. Draw a card.") is the producer picked for it: its
--- other sentence asks for no choice, and its THREE is the count that tells the
--- readings apart.
+-- CR 122.6 with CR 701.53a: the counters an EFFECT says a token enters with, on
+-- Eyes of Gitaxias ("Incubate 3"), whose other sentence asks for no choice. Six
+-- doubled, one halved and three unreplaced are three different numbers, which a
+-- board with one or two counters could not say.
 --
--- Six doubled, one halved and three unreplaced are three different numbers, which
--- is what a board with one or two counters could not say.
---
--- The token is CR 111.10i's predefined Incubator token: a colorless Incubator
--- artifact with "{2}: Transform this token", whose back face is a 0/0 colorless
--- Phyrexian artifact creature named Phyrexian Token. The transform case,
--- data/scenarios/entry-replacement/cr-701-53a-the-doubled-counters-are-the-transformed-token-s-praetor.json,
--- is what makes the count matter rather than merely be readable: a 0/0 wearing these
--- counters is the P/T the rest of the game sees.
+-- The back face is a 0/0, so the count is the P/T the rest of the game sees
+-- (data/scenarios/entry-replacement/cr-701-53a-the-doubled-counters-are-the-transformed-token-s-praetor.json).
 --
 -- Every assertion reads a permanent on the BATTLEFIELD: a token that left it
 -- would cease to exist (CR 111.7) and take the assertion with it.

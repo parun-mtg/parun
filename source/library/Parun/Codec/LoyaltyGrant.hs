@@ -11,8 +11,6 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 
--- | A bare object keyed by the record's field names, as every other
--- Parun.Types.PlayerEffect payload is (#1464).
 codec :: Codec.Codec LoyaltyGrant.LoyaltyGrant
 codec =
   Fields.object $

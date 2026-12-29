@@ -461,11 +461,9 @@ canHostSubjectCounts card =
    in (total True, total False)
 
 -- Every occurrence of one atom's codec tag in an ENCODED face. The completeness
--- witness for the traversal above: Parun.Codec.Face.toJson visits every field
--- of a Face and every type under it, is round-tripped by
--- Parun.CardsSpec's per-card round trip, and was
--- written for another purpose entirely -- so a Filter position cardFilters forgets
--- is one this still sees.
+-- witness for the traversal above: Parun.Codec.Face visits every field of a Face
+-- and every type under it, and Parun.CardsSpec round-trips it per card, so a
+-- Filter position cardFilters forgets is one this still sees.
 --
 -- A tag and not a name: Parun.Codec.Filter spells a nullary atom
 -- `Common.nullary "CanHostSubject"`, so the only string equal to one of these in
@@ -1499,39 +1497,20 @@ otherCandidateCounts card
           held = edicts encoded
        in (held, jsonAtoms otherCandidateTag encoded - held)
 
--- CR 701.3a is answerable only where an attach FRAMES the match, and
--- Filter.CanHostSubject is vacuously False in every other Filter position. A card
--- author who wrote it into a target slot, a static ability's affected set, a Count
--- filter or a Search filter would otherwise get a False predicate and no failure
--- at all -- neither the codec, the type nor any other lint says a word -- so this
--- is where that is made loud.
+-- CR 701.3a is answerable only where an attach FRAMES the match; in any other
+-- Filter position Filter.CanHostSubject is a silent False. TWO offences:
 --
--- TWO offences under one name, because they are two ways for the same claim to be
--- untrue:
---
---   * the traversal found the atom somewhere no attach frames it -- the misuse
---     itself; and
---   * the traversal and the codec disagree about how many the card holds -- which
---     means cardFilters has a blind spot, and an atom sitting in it would be
---     reported as zero rather than as an offence.
---
--- The second is not hypothetical maintenance theatre: cardFilters' Face-record
--- fold is hand-maintained, and a new field holding a Filter is exactly the kind of
--- change that would otherwise make this lint quietly stop doing its job.
+--   * the traversal found the atom somewhere no attach frames it; and
+--   * the traversal and the codec disagree about how many the card holds, a blind
+--     spot in cardFilters, whose Face-record fold is hand-maintained.
 canHostSubjectOffends :: CardSpec.Surveyed -> Bool
 canHostSubjectOffends card =
   let (framed, unframedCount) = canHostSubjectCounts card
    in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms (Text.pack "CanHostSubject") card
 
--- jsonAtoms narrowed from a whole face to ONE Filter position of it. The atom
--- this is asked about carries a payload (a SlotName), so counting the tag by hand
--- would mean a second copy of canHostSubjects' whole recursion; Parun.Codec.Filter
--- already walks every arm of it, including the ones a hand-written recursion has
--- dropped before (landwalk's Subtype, now a Filter).
---
--- Sound as a per-position count because a TargetSlot's codec embeds its Filter's
--- encoding verbatim, so the sum over cardFilters' positions and jsonAtoms over
--- the whole encoded face are counting the same occurrences.
+-- jsonAtoms narrowed from a whole face to ONE Filter position of it. Sound as a
+-- per-position count because a TargetSlot's codec embeds its Filter's encoding
+-- verbatim.
 filterAtoms :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> Int
 filterAtoms tag = jsonAtoms tag . atomJson
 
@@ -1556,11 +1535,7 @@ canAttachToSubjectCounts card
 -- destination it is a silent False rather than a rejected card, exactly as
 -- Filter.CanHostSubject is outside an attach. This is where that is made loud.
 --
--- Two offences under one name, for canHostSubjectOffends' two reasons: the
--- traversal found the atom outside a search, or the traversal and the codec
--- disagree about how many the card holds -- the second being a blind spot in
--- cardFilters, in which an atom would be reported as zero rather than as an
--- offence.
+-- Two offences under one name, for canHostSubjectOffends' two reasons.
 canAttachToSubjectOffends :: CardSpec.Surveyed -> Bool
 canAttachToSubjectOffends card =
   let (framed, unframedCount) = canAttachToSubjectCounts card
@@ -1702,10 +1677,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- Parun.Engine.Event.Match reads through Projection.sourceContext, or a CR 614.1 /
 -- 615.1 replacement row's own Filter, which Parun.Engine.Replacement.candidateContext
 -- frames by the row's source (Gideon's Intervention) -- and how many
--- anywhere else. The second number is the offence; the first is what Ancient
--- Vendetta, Predict, Cabal Therapy, Petra Sphinx, Conundrum Sphinx, Vexing Arcanix, Null
--- Chamber, Conjurer's Ban, Runed Halo, Declaration of Naught, Immediate Action,
--- Booby Trap and Summoner's Bond legitimately have.
+-- anywhere else. The second number is the offence.
 --
 -- SourceHostFramed and not `hostFramed`: since #3320 that tag means an effect's
 -- ObjectRef and nothing else, which is what makes it admissible here. The
@@ -4226,99 +4198,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- NOT vacuous: the pool authors the operand, and every card that does is
     -- ACCEPTED here rather than skipped.
     --
-    -- At most, against the mana value: Celestine, the Living Saint; Moseo,
-    -- Vein's New Dean, in an up-to-one slot; Rodolf Duskbringer, in a reflexive
-    -- trigger's slot bounded by the life gained this turn; Ratchet, Field Medic, through a
-    -- DELAYED ability (CR 603.12's reflexive, whose slot is baked and matched
-    -- exactly as an ordinary trigger's is); Venerable
-    -- Warsinger, whose X is CR 603.2's own event amount; Stir the Grave, the first
-    -- on a SPELL, whose X CR 601.2b announces one step before CR 601.2c chooses the
-    -- target, and Blue Sun's Twilight, Confront the Past, Profane Command and Kozilek's Command (each in one mode) and Agadeem's
-    -- Awakening (in an any-number slot) likewise; Dune Drifter, on an ENTERS trigger, whose X CR 107.3m inherits
-    -- from the spell that became its source, as does Kinetic Ooze's in an
-    -- up-to-one slot, and Thieving Skydiver, whose X is its kicker's; Synthetic Borrowed Exhumation, the first whose slot is also JOINTLY
-    -- JUDGED (Parun.Engine.Target.jointlyJudged); Synthetic Measured Refrain, whose
-    -- bound folds over what a sibling slot names (Parun.TargetSpec's "CR 700.2d a
-    -- repeated mode's computed bound measures its own occurrence's sibling
-    -- slot"); Blighted Nightmare, Fabrication Foundry and
-    -- Tameshi, Reality Architect and Minamo Sightbender, on ACTIVATED abilities, whose X CR 602.2b
-    -- announces; Sundering Archaic, whose bound is the colors of mana spent to
-    -- cast its source (CR 601.2h); Astelli Reclaimer, whose bound is the
-    -- amount of it; Squirming Emergence, whose bound counts the permanent
-    -- cards in its controller's graveyard; and Lay Down Arms, whose bound
-    -- counts the Plains its controller controls; Drown in the Loch, in both
-    -- modes, whose bound counts the graveyard of each candidate's controller;
-    -- and Entrancing Lyre, against power, on an ACTIVATED ability.
-    --
-    -- Exactly, against the mana value: HELIOS One, Chthonian Nightmare, Shelob, Dread
-    -- Weaver, Ink-Eyes, Servant of Oni Avatar, Jet Collector, Gelatinous Cube, Sequence Engine, Bronzebeak Foragers, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
-    -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Kaervek's Purge, Deepfire Elemental, Ent-Draught Basin, Gorilla Shaman, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
-    -- pick, at the top level and
-    -- inside a ForEachNumber body; Momir Vig, Simic Visionary Avatar and Sliver
-    -- Queen Avatar in a copy's reference pick, whose bounds are the X paid and
-    -- the cast spell's mana value; Isareth the Awakener and Halo Forager in a
-    -- reflexive delayed ability's slot, whose amount the arming resolution's
-    -- chosen X binds; Wishing
-    -- Well in one, whose amount is its source's coin counters; Sidisi,
-    -- Regent of the Mire, whose bound is X plus 1.
-    --
-    -- At most and less than, against the mana value on a SPELL whose X shares the
-    -- cost with a count announced beside it: March of Otherworldly Light and March
-    -- of Burgeoning Life.
-    --
-    -- At most, against the power: Spawnbroker's `theirs` slot, Nihiloor's,
-    -- Grishnákh, Brash Instigator's (a reflexive trigger's slot counting the
-    -- amassed Army's power), and Custodi Peacekeeper's, whose bound is a draft note (CR 905.2b). At most,
-    -- against the mana value, in the same exchange's slot: Puca's Mischief.
-    --
-    -- Greater than, against the power, in a combat restriction's affected set:
-    -- Ensnaring Bridge. Less than, against the power, in a pairwise
-    -- restriction's blockers: Kraken of the Straits.
-    --
-    -- At most, against the mana value, in a free-cast grant's spells: Omnipresence and As Foretold.
-    --
-    -- At most, against the mana value, in a cast permission's criterion:
-    -- Maralen, Fae Ascendant and Arcade Gannon.
-    --
-    -- At most, against the mana value, in an enter-as-copy offer's eligible
-    -- filter: Mockingbird.
-    --
-    -- Less than, against the mana value, in a sacrifice trigger's slot, whose
-    -- amount reads the sacrificed creature as it last was: Riveteers Ascendancy.
-    -- The same in an enters trigger's slot, totalling the creature that
-    -- entered: Clement, the Worrywort. The same in a copy's reference pick,
-    -- totalling the creature that entered: Stonehewer Giant Avatar.
-    -- The same in a dies-or-artifact-leaves trigger's slot: Scrap Trawler.
-    --
-    -- At most, against power, in an enters trigger's slot counting your lands:
-    -- Invasion of Lorwyn. At most, against the mana value, in a reflexive
-    -- trigger's slot counting the creatures its parent tapped: Invasion of New
-    -- Phyrexia's back face. At most, against toughness, in a reflexive
-    -- trigger's slot counting your Shrines: Go-Shintai of Hidden Cruelty. At most,
-    -- against the mana value, in a reflexive trigger's slot totalling the counters
-    -- among your permanents: Dimension X Pizzasaur. At
-    -- most, against the mana value, in an attack trigger's slot counting your
-    -- modified creatures: Unforgiving One. At most, against the mana value, in
-    -- an enters trigger's slot counting your Vampires: Dominating Vampire. At
-    -- most, against the mana value, in an enters trigger's slot counting your
-    -- Faeries: Spellstutter Sprite. At
-    -- most, against power, in an attack trigger's slot counting your
-    -- Warriors: Goma Fada Vanguard.
-    -- At most, against power, in an activated ability's slot counting your
-    -- Islands: Vedalken Shackles.
-    -- Less than, against power, in a spell's slot counting your graveyard:
-    -- Temporary Insanity.
-    -- At most, against the mana value, in an attack trigger's slot counting the
-    -- opponents attacked: Custodi Soulcaller.
-    --
-    -- Less than, against a count of +1/+1 counters (Filter.HasCounters), on an
-    -- ACTIVATED ability whose X CR 602.2b announces: Figure of Destiny Avatar.
-    --
-    -- At most, against the mana value, in a dies trigger's slot counting the
-    -- counters on the creature that died: Puca's Covenant.
-    -- At most, against the mana value, in an end-step trigger's slot counting
-    -- life lost: Betor, Ancestor's Voice. The same in a cast trigger's slot
-    -- reading the spell's mana value: Hammerhead Tyrant.
+    -- Synthetic Measured Refrain's bound folds over what a sibling slot names,
+    -- proved by data/scenarios/target's "CR 700.2d a repeated mode's computed
+    -- bound measures its own occurrence's sibling slot".
     assertAuthors
       s
       registry
@@ -4830,11 +4712,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Vivien's Talent", 1), -- Teferi's Talent's wording
         ("Goblin Caves", 1), -- Edge of the Divinity's wording, a CR 604.2 clause on its host
         ("Goblin Shrine", 1), -- Edge of the Divinity's wording, a CR 604.2 clause on its host
-        ("Essence Leak", 1), -- its one CR 604.2 clause
+        ("Earthlore", 1), -- its CR 602.5 clause
+        ("Arachnus Web", 1), -- its CR 603.4 clause on its host's power
+        ("Domestication", 1), -- Arachnus Web's wording
+        ("Frenzied Fugue", 3), -- what its triggers do to its host
+        ("Incriminating Impetus", 1), -- its entering trigger's object
+        ("T-45 Power Armor", 2), -- what its trigger does to its host
+        ("Tourach's Gate", 1), -- Earthlore's wording
         ("Helm of the Ghastlord", 2), -- Edge of the Divinity's wording
-        ("Ray of Frost", 3), -- a CR 604.2 clause, a CR 603.4 clause and an Effect.Tap's ObjectRef
+        ("Ray of Frost", 2), -- a CR 603.4 clause and an Effect.Tap's ObjectRef
         ("Scourge of the Nobilis", 2), -- two CR 604.2 clauses, one per colour of its host
-        ("Edge of the Divinity", 2), -- a CR 604.2 clause per colour, Ray of Frost's static
+        ("Edge of the Divinity", 2), -- a CR 604.2 clause per colour
         ("Konda's Banner", 2), -- its two static abilities' affected sets, inside AnyPermanent
         ("Favor of the Overbeing", 2), -- Edge of the Divinity's wording
         ("Gift of the Deity", 2), -- Edge of the Divinity's wording
@@ -5036,7 +4924,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Cocoon", 3), -- an entering trigger's tap, and its upkeep trigger's counter put and flying grant on its host
         ("Dream Coat", 1), -- an activated ability recolouring its host, Armor of Faith's shape
         -- What each does to its host, or excludes it from, once it has left.
-        ("Assault Suit", 1),
+        ("Assault Suit", 2),
         ("Awakened Awareness", 1),
         ("Blade of the Bloodchief", 4),
         ("Bronze Cudgels", 1),

@@ -104,8 +104,7 @@ spec s = Spec.describe s "Parun.Codec.EntryRiders" $ do
       (EntryRiders.codec Common.text)
       EntryRiders.defaultValue
       " {} "
-  -- CR 122.6's counters: one entry per KIND, carrying that kind's count, where
-  -- this used to be a multiset spelling the count as repeats.
+  -- CR 122.6's counters: one entry per KIND, carrying that kind's count.
   Spec.it s "MkEntryRiders, the counters an object enters with" $
     CommonSpec.assertCodec
       s

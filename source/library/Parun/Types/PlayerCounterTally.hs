@@ -5,7 +5,7 @@ module Parun.Types.PlayerCounterTally where
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | The payload of Parun.Types.Quantity's PlayerCounters arm (#1305): how many
+-- | The payload of Parun.Types.Quantity's PlayerCounters arm: how many
 -- counters of that kind, or of every kind summed for Nothing, a player has (CR
 -- 122.1).
 --

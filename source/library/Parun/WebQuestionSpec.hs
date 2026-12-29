@@ -812,8 +812,8 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     scientists <- sheetOf "Those Old Scientists"
     says "Those Old Scientists" (scientists False) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw</span></p><p class=\"reminder\"><span class=\"reminder\">step, add a lore counter. Sacrifice after III.)</span></p><p>I "
 
-  Spec.it s "CR 604.1 an ability a permanent's own static ability grants it reads as printed: a Sliver and Karlov Watchdog alone"
-    . Foldable.for_ ["Karlov Watchdog", "Sentinel Sliver"]
+  Spec.it s "CR 604.1 an ability a permanent's own static ability grants it reads as printed: a Sliver and Gobhobbler Rats alone"
+    . Foldable.for_ ["Gobhobbler Rats", "Sentinel Sliver"]
     $ \name -> do
       printing <- S.printingOf s registry name
       let (oid, gs) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
@@ -822,7 +822,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
           shown = Foldable.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))
           printedText = foldMap Text.lines (Face.oracleText (NonEmpty.head (Card.Type.faces card)))
       Spec.assertEqWith s (name <> ": the sheet") (fmap (Card.oracle lookUp) shown) (Just (Right printedText))
-      -- On alice's turn the grant applies, and the view carries it.
+      -- With no cards in hand the grant applies, and the view carries it.
       Spec.assertBool s (Maybe.isJust (shown >>= ObjectView.ownEffects)) (name <> ": its own effects apply")
 
   Spec.it s "CR 113.12 a sheet words the static and rule abilities a resolution's grant gave" $ do
@@ -3154,7 +3154,7 @@ untaken path stops = do
 subgameSpec :: (Stack.HasCallStack) => DataRoot.DataRoot -> Spec.Spec IO n -> Registry.Registry IO -> n ()
 subgameSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.it s "CR 730.1a a subgame's question is marked as one" $ do
   let root = Load.rootIn dataRoot
-  bytes <- ByteString.readFile (root <> "/game/cr-730-1b-730-3-gameplay-alice-casts-a-subgame-spell-bob-decks-bob-loses-3.json")
+  bytes <- ByteString.readFile (root <> "/game/cr-730-1b-730-3-gameplay-alice-casts-shahrazad-bob-decks-bob-loses-half.json")
   case Load.parse bytes of
     Left problem -> Spec.assertFailure s (Text.unpack problem)
     Right scenario -> do
@@ -3231,7 +3231,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertEqWith s "the ability" fired (fmap Text.pack ["You activate Orcish Artillery's ability.", "Orcish Artillery's ability targets Player 2."])
 
   Spec.it s "CR 730.1a a replayed subgame position is marked as one" $ do
-    let named = "game/cr-730-1b-730-3-gameplay-alice-casts-a-subgame-spell-bob-decks-bob-loses-3"
+    let named = "game/cr-730-1b-730-3-gameplay-alice-casts-shahrazad-bob-decks-bob-loses-half"
     before <- replayed dataRoot s registry named 0
     -- Entry 5 keeps a hand in the subgame (CR 730.2).
     inside <- replayed dataRoot s registry named 5

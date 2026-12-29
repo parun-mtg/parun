@@ -10,8 +10,6 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 
--- | A bare object keyed by the record's field names, as every other
--- Parun.Types.PlayerEffect payload is (#1464).
 codec :: Codec.Codec KeywordRiderGrant.KeywordRiderGrant
 codec =
   Fields.object $

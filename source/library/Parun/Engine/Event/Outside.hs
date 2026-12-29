@@ -5,6 +5,7 @@ module Parun.Engine.Event.Outside where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -87,56 +88,34 @@ import qualified Parun.Types.Zone as Zone
 -- CR 400.11c: which of a player's cards outside the game an effect's Filter
 -- admits, in interning order.
 --
--- The Filter is evaluated against the PRINTED FACE, which is the whole of what a
--- card outside the game has: CR 604.3 has a characteristic-defining ability
--- function out there, and Projection.viewOfCard reads it off the
--- face. No object exists to project (CR 400.11), so there is nothing else to ask.
+-- The Filter is evaluated against the PRINTED FACE (Projection.viewOfCard), CR
+-- 604.3's characteristic-defining abilities included: no object exists to
+-- project (CR 400.11).
 --
--- A printing whose count has fallen to zero is not offered. `take` below deletes
--- such an entry rather than leaving it at zero, so the guard is a belt on top of
--- braces -- and cheap enough to keep, since a caller assembling this map by hand
--- would otherwise offer a card that is no longer out there.
+-- A printing whose count has fallen to zero is not offered, though `take`
+-- deletes such an entry.
 --
 -- The Context is Filter.contextFor with the source's power laid over it, and
--- carries no slot bindings even where a resolution is in flight -- and the
--- draw-replacement caller in `apply` has none to carry at all. Honest rather than silent: CR 400.11c keeps a spell or
--- ability from affecting a card outside the game, so no slot of
--- the resolution can name one, and the candidate view below is a printed FACE
--- with no `identity` for Filter.IsBound to compare in any case. Parun.CardSpec's
--- "CR 400.11c no card asks IsBound in a wish's filter" is what keeps a card out
--- of the position; Parun.OutsideTheGameSpec's "CR 400.11c a wish's filter cannot
--- see what the resolution bound" proves the atom answers nothing here.
+-- carries no slot bindings even where a resolution is in flight : CR 400.11c
+-- keeps a spell or ability from affecting a card outside the game, so no slot
+-- can name one. Parun.FilterPositionLintSpec's "CR 400.11c no card asks IsBound
+-- in a wish's filter" is what keeps a card out of the position;
+-- Parun.OutsideTheGameSpec's "CR 400.11c a wish's filter cannot see what the
+-- resolution bound" proves the atom answers nothing here.
 --
 -- Two sources feed this: CR 103.2a's sideboard pool (OutsideCard.InPool) and,
 -- when this game is a subgame, CR 730.4's main-game objects held in
 -- GameState.outsideObjects (OutsideCard.InAnotherGame). A face-up entry of
 -- either kind is read through the PRINTED FACE, since CR 730.1b gives a
--- main-game effect no meaning inside the subgame -- a main-game object is read
--- as its card, not as its (subgame-invisible) projected characteristics, which
--- is why OutsideObject carries no characteristics of its own.
+-- main-game effect no meaning inside the subgame.
 --
--- A FACE-DOWN main-game object is the one exception, and CR 708.2 is why: "face-
--- down spells and face-down permanents have no characteristics other than those
--- listed by the ability or rules that allowed the spell or permanent to be face
--- down", and those listed values are the object's own COPIABLE values. CR
--- 701.40a's defining effect has no meaning here (CR 730.1b), but CR 708.2a itself
--- gives a face-down permanent these values, and face down is a status (CR 110.5)
--- -- the same reason the entry's owner survives the
--- crossing -- and the object is offered as CR 708.2a's 2/2 creature with no
--- name. So Living Wish reaches a manifested sorcery and Burning Wish does not.
---
--- The alternative rejected: reading every entry through the printed face, on the
--- ground that a face-down permanent's characteristics come from a main-game
--- ability. That collapses CR 730.1b's bar on EFFECTS into a bar on what the
--- object IS -- an object's copiable values would then have to be recomputed from
--- its printing at every frame boundary, which no rule asks for -- and it makes
--- the wish able to name a card by a face the rules say the object does not have.
+-- A FACE-DOWN main-game object is the exception: it is offered as CR 708.2a's
+-- 2/2 with no name, face down being a status (CR 110.5). So Living Wish reaches
+-- a manifested sorcery and Burning Wish does not:
 -- docs/decisions/how-a-subgames-wish-sees-a-face-down-main-game-object.md.
 --
--- Reading it leaks nothing CR 708.5 protects, and less than the printed face
--- did: what the filter is matched against is CR 708.2a's public 2/2, and every
--- entry scanned is one the acting player OWNS (CR 108.3b's guard below), so it
--- is a card they already know even where another player controls it.
+-- Reading it leaks nothing CR 708.5 protects: every entry scanned is one the
+-- acting player OWNS (CR 108.3b).
 --
 -- CR 315.3: "conspiracy cards that aren't in the game can't be brought into the
 -- game", whatever the filter admits -- a card-type classification, read off the
@@ -234,17 +213,14 @@ commanderAdmits pid card gs
 -- a zone change. `Mint.mintCard` is where that happens, and its haddock says
 -- why the insertion does not go through `changeZone`.
 --
--- The pool is SPENT, unlike Parun.Engine.Dungeon.enter's supply: CR 400.11b keeps
--- a card brought in "in the game until the game ends", so a second Burning Wish
--- cannot find the same copy. A second COPY of the same printing survives the
--- decrement, which is why Player.outsideTheGame counts rather than remembering a
--- set -- and why one answer may name one printing once per copy.
+-- The pool is SPENT, unlike Parun.Engine.Dungeon.enter's supply: a card brought
+-- in stays until the game ends (CR 400.11b). Player.outsideTheGame counts
+-- copies, so one answer may name one printing once per copy.
 --
--- CHOSEN, not targeted (CR 115.10a): CR 601.2c would have announced a target as
--- the spell was cast, and CR 400.11c lets nothing target a card out there.
--- FILTERED, NOT TRUSTED, Parun.Engine.Dungeon.enter's posture: see `settleOutside`.
--- Every card is chosen before any moves, so the cards arrive together as the
--- one instruction prints them.
+-- CHOSEN, not targeted (CR 115.10a). FILTERED, NOT TRUSTED,
+-- Parun.Engine.Dungeon.enter's posture: see `settleOutside`. Every card is
+-- chosen before any moves, so the cards arrive together as the one instruction
+-- prints them.
 --
 -- Not asked where the answer is forced: a count that takes every copy on offer,
 -- offers of one printing alone, whose copies are indistinguishable, or, under
@@ -253,15 +229,11 @@ commanderAdmits pid card gs
 -- as many as the offered cards can make together (CR 609.3), Search.exactly's
 -- reading.
 --
--- A player with no eligible card reveals nothing and puts nothing anywhere,
--- which is CR 609.3's "if an effect attempts to do something impossible, it
--- does only as much as possible" -- and is why this returns unit rather than
--- the ids: nothing about Burning Wish's sentence reads the card back. The
--- library a destination shuffles is shuffled all the same (CR 701.24d). The
--- reveal is logged as the card ARRIVES, which nothing can tell from before the
--- move; see #2450.
---
--- Not implemented: showing a revealed card a pick leaves outside the game (#16357).
+-- A player with no eligible card reveals nothing and puts nothing anywhere (CR
+-- 609.3). The library a destination shuffles is shuffled all the same (CR
+-- 701.24d). The reveal is logged as the card ARRIVES, which nothing can tell
+-- from before the move; see #2450. A revealed card the pick leaves outside the
+-- game is shown as the others come in (`revealOutside`).
 bringInto :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 bringInto payload source pid = do
   gs0 <- State.get
@@ -286,8 +258,23 @@ bringInto payload source pid = do
           answer <- Game.choose (Prompt.ChooseFromOutsideTheGame (Decide.deciderFor pid gs0) pid candidates atLeast atMost)
           pure (settleOutside kept available atLeast atMost answer)
   picked <- maybe (pure chosen) (pickOutside source pid chosen) (FromOutsideTheGame.pick payload)
+  Monad.when (FromOutsideTheGame.reveal payload) (revealOutside pid (chosen List.\\ picked))
   _ <- bringChosen (arrivalOf arrival) (FromOutsideTheGame.reveal payload) pid picked
   Monad.when (arrivalShuffles arrival) (Library.shuffleLibrary pid)
+
+-- CR 701.20a: show cards that stay outside the game, each through a `standIn`
+-- that is gone once it is shown (CR 400.11). A melded or merged main-game
+-- permanent shows every card of it, as `bringUnlogged` does.
+revealOutside :: PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game ()
+revealOutside pid cards = do
+  gs <- State.get
+  let standInsFor card = case card of
+        OutsideCard.InPool printingId -> [standIn Game.freshObjectId pid printingId card]
+        OutsideCard.InAnotherGame outerId -> foldMap (fmap (standInComponent Game.freshObjectId pid card) . NonEmpty.toList . OutsideObject.cards) (Map.lookup outerId (GameState.outsideObjects gs))
+  Foldable.for_ (foldMap standInsFor cards) $ \stand -> do
+    oid <- State.state stand
+    Reveal.reveal RevealCause.Ordinary pid oid
+    State.modify' (forgetFound oid)
 
 -- The cards `bringInto` offers, and how many of them can come together (CR
 -- 609.3). A card no group admits (CR 201.2b's nameless one) is not offered.
@@ -468,15 +455,18 @@ holdOwned source pid = do
 standInLone :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> (Maybe ObjectId.ObjectId, GameState.GameState)
 standInLone pid card gs =
   let lone = case card of
-        OutsideCard.InPool printingId -> Just (printingId, Nothing)
+        OutsideCard.InPool printingId -> Just (standIn Game.freshHiddenId pid printingId card)
         OutsideCard.InAnotherGame outerId -> case OutsideObject.cards <$> Map.lookup outerId (GameState.outsideObjects gs) of
-          Just (one :| []) -> Just (ComponentCard.printing one, Just one)
+          Just (one :| []) -> Just (standInComponent Game.freshHiddenId pid card one)
           _ -> Nothing
-   in case lone of
-        Nothing -> (Nothing, gs)
-        Just (printingId, kept) ->
-          let (oid, g1) = standIn Game.freshHiddenId pid printingId card gs
-           in (Just oid, g1 {GameState.objects = Map.adjust (\obj -> maybe obj (\one -> Game.representComponent (MergeComponent.OfCard one) obj) kept) oid (GameState.objects g1)})
+   in maybe (Nothing, gs) (\stand -> Bifunctor.first Just (stand gs)) lone
+
+-- `standIn` for one card of a main-game object, keeping the card's identity
+-- (Game.representComponent).
+standInComponent :: (GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)) -> PlayerId.PlayerId -> OutsideCard.OutsideCard -> ComponentCard.ComponentCard -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
+standInComponent mint pid card one gs =
+  let (oid, g1) = standIn mint pid (ComponentCard.printing one) card gs
+   in (oid, g1 {GameState.objects = Map.adjust (Game.representComponent (MergeComponent.OfCard one)) oid (GameState.objects g1)})
 
 -- `holdFound`'s object for one card outside the game, of this printing, its id
 -- from `mint`: in `objects`, GameState.outsideCopies and GameState.outsideFinds,

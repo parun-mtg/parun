@@ -4,10 +4,9 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over one printed trigger per card, from Curse of Vitality
--- to Betrayal: attacks, the monarch, keyword actions, becoming attached and
--- becoming tapped. Split out of Parun.EventTriggerSpec, which keeps the
--- machinery.
+-- Parun.Engine.Event.Trigger over one printed trigger per card, from Curse of
+-- Vitality to Betrayal: attacks, the monarch, keyword actions, becoming
+-- attached and becoming tapped. The machinery is Parun.EventTriggerSpec.
 module Parun.CardTriggerSpec where
 
 import qualified Control.Monad as Monad
@@ -185,47 +184,20 @@ boggartPranksterSpec s registry =
               Spec.assertEqWith s "CR 508.1b and the declaration really did name two different targets" (sentAt after) (Map.fromList [(pranksterId, AttackTarget.OfPlayer S.bob), (pikerId, AttackTarget.OfPlaneswalker walker)])
             Nothing -> Spec.assertFailure s "fixture should give alice a Prankster and a Piker, and bob a Jace"
 
--- CR 508.3d's OTHER subject. The rule says "[a player]", and the Prankster above
--- prints the CR 109.5 "you" reading of it; this is the "a player" reading, which
--- is PlayerRelation.AnyPlayer. The pair is what pins the payload.
+-- CR 508.3d's "[a player]" read as PlayerRelation.AnyPlayer, where the
+-- Prankster above prints "you": Avatar Roku, Firebender's "Whenever a player
+-- attacks, add six {R}." The retention sentence is Parun.ManaSpec's.
 --
--- Avatar Roku, Firebender {3}{R}{R}{R} Legendary Creature -- Human Avatar 6/6:
--- "Whenever a player attacks, add six {R}. Until end of combat, you don't lose
--- this mana as steps end. {R}{R}{R}: Target creature gets +3/+0 until end of
--- turn."
+-- The assertion is Roku's POWER: alice holds no lands, so his {R}{R}{R} pump is
+-- affordable only through the trigger, and six {R} pays for exactly two. The
+-- answerer takes every activation offered and the MANA bounds it.
 --
--- Nothing is omitted from the card. The retention sentence is CR 500.5a's
--- ManaRetention.UntilEndOfCombat, and Parun.ManaSpec's group of the same name is
--- what proves it; this group is about the trigger's payload alone.
+-- bob is active and declaring, so hardcoding You reads 6/6. Hardcoding Opponent
+-- is falsified by the same board with alice active, the scenario
+-- data/scenarios/mana-source/cr-106-4-the-retained-mana-pays-for-two-activations-in-a-later-step.json.
 --
--- The assertion here is Roku's POWER and not its pool, which the retention does
--- not change: alice holds no lands, so the {R}{R}{R} activation is affordable
--- only through the trigger, and six {R} pays for exactly two activations. The
--- answerer takes every activation offered and the MANA bounds it, so a trigger
--- adding the wrong amount shows as the wrong power -- and the pool is empty at
--- the moment this group reads it under every reading of the trigger, retained or
--- not.
---
--- One fixture, and the two discriminating boards differ in exactly one thing:
--- who is active.
---
---   * bob active and declaring. Only AnyPlayer fires alice's Roku, so hardcoding
---     You reads 6/6 here.
---   * alice active and declaring. AnyPlayer and You agree, so this is the board
---     that falsifies hardcoding Opponent; the scenario
---     data/scenarios/mana-source/cr-106-4-the-retained-mana-pays-for-two-activations-in-a-later-step.json
---     plays it.
---
--- Roku's trigger TARGETS NOTHING, which is what lets the first board see a
--- difference at all: CR 603.3d removes a trigger with no legal target, which is
--- how Boggart Prankster's "target attacking Goblin you control" hides the same
--- distinction on every board.
---
--- The Opponent arm is borne by Ever-Watching Threshold, whose group is below,
--- and no board tells it from AnyPlayer: CR 506.2 and CR 508.1 let only the
--- active player declare and no player attacks themselves, so every card printing
--- either phrase sees the same declarations. What the boards below prove is that
--- this implementation does not behave as Opponent.
+-- The trigger TARGETS NOTHING, which lets this board see a difference: CR 603.3d
+-- removes Boggart Prankster's for want of a legal target.
 avatarRokuSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 avatarRokuSpec s registry =
   let isActivate a = case a of
@@ -338,11 +310,6 @@ lightmineFieldSpec s registry =
               Spec.assertEqWith s "the Elf did not attack, so it was dealt nothing" (damageOn elfId after) (Just 0)
             _ -> Spec.assertFailure s "fixture should give alice a Lightmine Field, a Hill Giant, a Goblin Piker and a Llanowar Elves"
 
--- The same slot counted, through Quantity.BoundCount: Screaming Swarm's
--- "whenever you attack with one or more creatures, target player mills that
--- many cards". alice declares a Hill Giant and a Goblin Piker and keeps the
--- Swarm and a Llanowar Elves home, so "that many" is two where the creatures
--- she controls are four; bob, the target, holds five library cards.
 -- CR 603.4 over CR 205.3m: Littjara Kinseekers (a changeling) "when this
 -- creature enters, if you control three or more creatures that share a creature
 -- type, put a +1/+1 counter on this creature". alice casts it off four Islands
@@ -378,6 +345,9 @@ littjaraKinseekersSpec s registry =
       Spec.assertEqWith s "with two Giants, three Giants: the trigger put a +1/+1 counter" (counters (cast giant)) [1]
       Spec.assertEqWith s "with a Giant and a Goblin, no type is held three ways: the Kinseekers entered without one" (counters (cast piker)) [0]
 
+-- The attackers' slot counted, through Quantity.BoundCount: Screaming Swarm's
+-- "target player mills that many cards". alice attacks with two creatures and
+-- keeps two home, so "that many" is two and not four.
 screamingSwarmSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 screamingSwarmSpec s registry =
   let answering :: [ObjectId.ObjectId] -> Prompt.Prompt r -> r
@@ -448,9 +418,8 @@ anafenzaAttackSpec s registry =
 -- CR 603.4: an attack trigger with an intervening "if" that reads WHAT the
 -- declaration was aimed at.
 --
--- Ever-Watching Threshold {2}{U} Enchantment is the card, and nothing is omitted
--- from it: "Whenever an opponent attacks, if they attacked you and/or a
--- planeswalker you control, draw a card."
+-- Ever-Watching Threshold: "Whenever an opponent attacks, if they attacked you
+-- and/or a planeswalker you control, draw a card."
 --
 -- The trigger is CR 508.3d's AttackTrigger.Declaration, once per declaration; the "if" is a
 -- Parun.Types.Condition asking the attacking player's own declarations this
@@ -472,12 +441,9 @@ anafenzaAttackSpec s registry =
 --     Jace board and on the alice board alike, so an implementation reading that
 --     field could not tell the two disjuncts apart.
 --
--- PlayerRelation.Opponent is BORNE by this card and still not discriminated from
--- AnyPlayer: on these boards CR 506.2/508.1 let only the active player declare
--- (CR 805.10a's shared team turns widen that), and no player attacks
--- themselves, so alice declaring leaves the "if" false whichever relation is
--- read. What the boards do falsify is You -- bob declares on all three, and a
--- You reading fires nothing at all.
+-- No board tells PlayerRelation.Opponent from AnyPlayer: only the active player
+-- declares (CR 506.2, 508.1) and no player attacks themselves. What these
+-- falsify is You, since bob declares on all three.
 everWatchingThresholdSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 everWatchingThresholdSpec s registry =
   let -- Declares `attacker` alone and announces it at `target`, FILTERED out of
@@ -555,10 +521,8 @@ isPlayerAttacks condition = case condition of
 -- CR 508.3e: "whenever [a player] attacks [another player]" -- the last of rule
 -- 508.3's arities, and the only one whose subject is a PAIR of players.
 --
--- Seifer, Balamb Rival {2}{B}{R} Legendary Creature -- Human Mercenary 4/3 is
--- the card, and this group is its SECOND line: "whenever you attack a player,
--- goad target creature that player controls". Its third line is CR 509.3e's and
--- lives in Parun.KeywordTriggerSpec; its first is first strike.
+-- Seifer, Balamb Rival: "whenever you attack a player, goad target creature that
+-- player controls". Its CR 509.3e line is Parun.KeywordTriggerSpec's.
 --
 -- The payload is what makes the condition's second subject observable at all.
 -- "That player" is the ATTACKED player, bound under
@@ -1331,16 +1295,10 @@ feywildTricksterSpec s registry =
           Spec.assertBool s (Foldable.elem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13 (Just 13))) (S.eventsOf after)) "bob really rolled, so there was an event to match"
           Spec.assertBool s (Foldable.notElem (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 13 (Just 13))) (S.eventsOf after)) "and the event names the roller, not the watcher"
 
--- Karplusan Minotaur {2}{R}{R} Creature -- Minotaur Warrior 3/3, "Cumulative
--- upkeep--Flip a coin. / Whenever you win a coin flip, this creature deals 1
--- damage to any target. / Whenever you lose a coin flip, this creature deals 1
--- damage to any target of an opponent's choice." -- the pool's only producer for
--- a Lost TriggerCondition.FlipsCoin (CR 705.2) and for CostComponent.FlipCoin
--- (CR 705.1 as a cost).
---
--- ONE CARD carries both halves again, Tavern Scoundrel's shape: its cumulative
--- upkeep is the flipper and its two triggers are the watchers, so the flip a COST
--- makes is what proves the cost road records rule 705.1's event at all.
+-- Karplusan Minotaur: "Cumulative upkeep--Flip a coin", and a trigger for a won
+-- and for a lost flip, the second dealing its damage to a target "of an
+-- opponent's choice" (CR 705.2). The flip a COST makes is what proves the cost
+-- road records CR 705.1's event at all.
 --
 -- THREE SEATS, because the losing trigger's slot is announced by an OPPONENT (CR
 -- 115.1, Parun.Types.TargetSlot's chooser) and at two seats that collapses onto
@@ -1359,7 +1317,6 @@ feywildTricksterSpec s registry =
 -- CR 705.2's FIRST SENTENCE is the third leg, and the discriminating board this
 -- whole condition exists for: Molten Sentry's as-enters flip has no winner, so
 -- CoinFlipped.won is Nothing rather than Just False, and NEITHER trigger fires.
--- Before a Lost outcome there was no board that told those two apart.
 --
 -- CR 603.3 IS THE SEQUENCING throughout: the flip happens while the cumulative
 -- upkeep ability or the entry replacement is being carried out, so the damage
@@ -1686,17 +1643,11 @@ handNames pid gs =
   List.sort
     (fmap (\oid -> Text.unpack (CardName.unwrap (S.soleFaceName oid gs))) (Game.zoneMembers Zone.Hand pid gs))
 
--- CR 701.26a's "becomes tapped", over a whole card. Betrayal ({U} Enchantment --
--- Aura, "Enchant creature an opponent controls / Whenever enchanted creature
--- becomes tapped, you draw a card.", checked against Scryfall on 2026-08-24) is
--- the cheapest printing whose whole text box is that one trigger, so nothing but
--- the condition and the event under it is on trial.
---
--- It is the FUNNEL that this group exists to prove. Before it there was no tap
--- funnel at all: five sites wrote Object.tapped directly, and a GameEvent arm
--- with nothing appending it would have been inert. Two of the five must stay
--- direct, which CR 603.2e states outright -- a permanent that ENTERS tapped never
--- transitioned -- and the enters-tapped leg below is what pins that.
+-- CR 701.26a's "becomes tapped", over a whole card: Betrayal, "Whenever
+-- enchanted creature becomes tapped, you draw a card." It proves the tap
+-- FUNNEL. Two sites must write Object.tapped directly instead, since a
+-- permanent that ENTERS tapped never transitioned (CR 603.2e), which the
+-- enters-tapped leg below pins.
 --
 -- THREE SEATS, and the two that matter are different players: alice controls the
 -- enchanted attacker, carol controls the Aura, bob is the defending player. CR
@@ -1755,12 +1706,6 @@ betrayalSpec s registry = Spec.describe s "CR 701.26a a becomes-tapped trigger" 
         Spec.assertEqWith s "and both left the creature tapped, so the boards differ in nothing else" (fmap (tapStatusOf enchanted) [entered, tapped]) [Just TapState.Tapped, Just TapState.Tapped]
       _ -> Spec.assertFailure s "fixture should give alice exactly two attackers"
 
--- alice attacks with two settled Goblin Pikers, carol holds the Aura, bob defends
--- with nothing. The FIRST Piker is the one the Aura enchants when `attached`.
---
--- Carol's library holds three Islands and alice's one Mountain, so every count
--- below is a real count rather than a CR 104.3c loss, and `handNames` says WHOSE
--- library a card came out of.
 -- Deeproot Pilgrimage {1}{U}: "Whenever one or more nontoken Merfolk you control
 -- become tapped, create a 1/1 blue Merfolk creature token with hexproof."
 -- Checked against Scryfall 2026-09-24. Two Merfolk Spies attack together, and
@@ -1777,6 +1722,10 @@ deeprootPilgrimageSpec s registry =
     -- The precondition, AFTER the assertion above.
     Spec.assertEqWith s "CR 508.1f both Spies really became tapped" (fmap (\x -> tapStatusOf x after) attackers) [Just TapState.Tapped, Just TapState.Tapped]
 
+-- alice attacks with two settled Goblin Pikers, carol holds the Aura, bob
+-- defends with nothing. The FIRST Piker is the one the Aura enchants when
+-- `attached`. `handNames` says WHOSE library a card came out of: Islands are
+-- carol's, the Mountain alice's.
 betrayalBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m ([ObjectId.ObjectId], ObjectId.ObjectId, GameState.GameState)
 betrayalBoard s registry attached = do
   piker <- S.printingOf s registry "Goblin Piker"
@@ -2226,7 +2175,7 @@ tetherTechnicianSpec s registry = Spec.describe s "Tether Technician" $ do
       Nothing -> Spec.assertFailure s "fixture should alias the Technician"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   profanerSpec s registry
   creatureExploitsSpec s registry
   anafenzaAttackSpec s registry

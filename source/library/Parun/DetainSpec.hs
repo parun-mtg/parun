@@ -9,29 +9,18 @@
 -- manaActivations (CR 605.3a). The duration is Parun.Engine.Expiry's
 -- clearedDetentions, in dropAtTurnOf.
 --
--- Azorius Arrester ("When this creature enters, detain target creature an
--- opponent controls") is the fixture, and the only card in the pool this file
--- needs: rule 701.35a supplies the duration, so the card states nothing the
--- rulebook does not.
+-- What makes every case here discriminating: bob controls TWO of one printing,
+-- and alice's Azorius Arrester names one of them. Every assertion is made about
+-- both, so the victim failing while its twin succeeds is rule 701.35a and
+-- nothing else.
 --
--- THE BOARD SHAPE that makes every case here discriminating: bob controls TWO of
--- one printing, identical in every respect, and alice's Arrester names one of
--- them. So the victim failing while the twin beside it succeeds is rule 701.35a
--- and nothing else -- not the phase, not the controller, not an empty candidate
--- list, and not a board on which nobody could have acted. Every assertion is made
--- about both, on the one board.
---
--- THREE SEATS, because the duration names a player and two seats cannot tell
--- three readings apart. Alice detains on her own turn; the detain has to outlast
--- bob's turn (the victim's controller) and carol's (merely the next one) and end
--- at alice's. Carol controls nothing else: she is here to be a turn.
+-- THREE SEATS: the detain has to outlast bob's turn (the victim's controller)
+-- and carol's (merely the next one) and end at alice's.
 --
 -- Two printings, for the two halves of "its activated abilities can't be
--- activated". Llanowar Elves' "{T}: Add {G}" is a mana ability, which CR 605.3b
--- keeps off the stack and Parun.Engine.Activate refuses on every board, so it can
--- only be observed through the mana window; Prodigal Sorcerer's "{T}: deals 1
--- damage" is the ordinary one. Both are 1/1 creatures with a {T} cost, so the
--- same board answers the combat clauses too.
+-- activated". Llanowar Elves' is a mana ability, which CR 605.3b keeps off the
+-- stack, so it can only be observed through the mana window; Prodigal
+-- Sorcerer's is the ordinary one.
 module Parun.DetainSpec where
 
 import qualified Data.Foldable as Foldable

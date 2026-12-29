@@ -31,25 +31,14 @@ data ConjureDestination
   | -- | Shellfish Scholar\'s "conjure a card named Think Twice into your
     -- graveyard" (CR 404.1).
     Graveyard
-  | -- | Lam, Storm Crane Elder\'s "conjure a card named Monastery Mentor onto
-    -- the battlefield" (CR 403.1).
+  | -- | CR 403.1: Lam, Storm Crane Elder\'s "conjure a card named Monastery
+    -- Mentor onto the battlefield". The only arm that is an ENTRY, wanting CR
+    -- 616.1's loop and the CR 603.6a trigger scan, so
+    -- Parun.Engine.Event.Create.conjureOntoBattlefield is a road of its own.
     --
-    -- The only arm that is an ENTRY: the other four put the card into a zone
-    -- and stop, where this one wants CR 616.1's entry loop and the CR 603.6a
-    -- trigger scan, so Parun.Engine.Event.Create.conjureOntoBattlefield is a road of its
-    -- own rather than another argument to Parun.Engine.Event.Mint.conjure.
-    --
-    -- The 'Parun.Types.ConjureEntry.ConjureEntry' is what the sentence states
-    -- about the arrival: CR 110.5b's status (Foundry Groundbreaker\'s "onto the
-    -- battlefield tapped"), CR 508.4's combat state (Kari Zev, Crew of
-    -- Two\'s "tapped and attacking") and CR 303.4i's host (Perforator
-    -- Crocodile\'s "attached to that creature").
-    --
-    -- On the ARM rather than beside 'Parun.Types.Conjure.destination', which is
-    -- what makes a conjure into a hand, a library, a graveyard or exile unable to
-    -- state one: CR 110.5d gives a card outside the battlefield no status at all,
-    -- so a field there would be a key four of the five destinations could write and
-    -- nothing could read.
+    -- The 'Parun.Types.ConjureEntry.ConjureEntry' is the status (CR 110.5b),
+    -- combat state (CR 508.4) and host (CR 303.4i) the sentence states. On the
+    -- ARM because a card outside the battlefield has no status (CR 110.5d).
     Battlefield ConjureEntry.ConjureEntry
   | -- | Smog Smasher\'s "conjure a duplicate of target nontoken creature into
     -- exile" (CR 406.1).

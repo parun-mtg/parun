@@ -23,9 +23,6 @@ import qualified Parun.Types.Layout as Layout
 -- 'Codec.MkCodec' without forcing its field list, and 'Define.define' registers
 -- this type's name before running the schema body, so the re-entry emits a
 -- @$ref@.
---
--- The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: Codec.Codec Card.Card
 codec = Fields.object (fields id)
 

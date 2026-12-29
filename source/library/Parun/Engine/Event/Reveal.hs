@@ -270,7 +270,7 @@ forgetAllShown reordered gs = Foldable.foldl' (\g oid -> snd (forgetShown oid g)
 -- face-down conspiracy, plain reveals. Nothing for anything else, including a
 -- phased-out permanent (CR 702.26b, GameState.battlefield membership).
 -- Parun.FaceDownSpec's "CR 708.9 a face-down spell is revealed when its owner
--- leaves the game", Parun.ExileSpec's "CR 702.143f a face-down foretold card is
+-- leaves the game", data/scenarios/exile's "CR 702.143f a face-down foretold card is
 -- revealed when its owner leaves the game" and the cr-702-106e scenarios in
 -- data/scenarios/conspiracy/ prove the halves past permanents.
 --
@@ -405,7 +405,7 @@ revealUnderStatics pid drawn nth timing = do
 -- The miracle ability is read through the projection (CR 613.1), since it
 -- functions in the hand (CR 113.6b) and an effect may grant it there --
 -- Molecule Man's "nonland cards in your hand have miracle {0}".
--- Parun.EventTriggerSpec's Molecule Man pair proves it.
+-- data/scenarios/event-trigger's cr-702-94a-molecule-man-* pair proves it.
 --
 -- A card drawn while a spell is being cast or an ability activated is offered
 -- here only once that is done (CR 121.8, `turnUpKeptDraws`).
@@ -440,29 +440,24 @@ offerMiracleReveal pid drawn = do
           offer costs
     Nothing -> pure ()
 
--- The single reveal funnel (CR 701.20a): `pid` shows `oid` to all players, which
--- here means appending what was shown to the public log. No-op for an unknown id.
--- Per CR 701.20b nothing moves and nothing changes, so the event is the whole
--- effect -- the rule, not a shortcut.
+-- The single reveal funnel (CR 701.20a): `pid` shows `oid` to all players,
+-- which here means appending what was shown to the public log. No-op for an
+-- unknown id. The event is the whole effect (CR 701.20b).
 --
 -- The snapshot is Projection.project -- the object's CR 613 characteristics and
--- deliberately not its printed card, since a reveal has to show what a player at
--- the table would see, on every axis a continuous effect reaches off the
--- battlefield. The readers that judge a card off the battlefield take that same
--- projection -- the explore that follows this very reveal, and rule 729.1's mill
--- tally (see #1911) -- so what is shown and what is judged cannot part
--- company.
+-- deliberately not its printed card. The readers that judge a card off the
+-- battlefield (explore, rule 729.1's mill tally) take that same projection (see
+-- #1911).
 --
 -- The `cause` is what a later rule asks about the reveal (see RevealCause): CR
 -- 702.94a's "this way" from the draw funnel's miracle window, CR 708.9's
 -- departure from changeZoneAttaching and Parun.Engine.Departure.objectsLeaveWith,
 -- and Ordinary from every other caller.
 --
--- CR 708.12 does NOT move this read, and that is the rule rather than an
--- oversight: it governs what a revealing ability READS, not what the log records,
--- and the read is Parun.Types.Filter's RepresentedByCard -- Hauntwoods Shrieker's
--- "if it's a creature card", proved at data/scenarios/face-down's CR 708.12
--- scenarios.
+-- CR 708.12 does NOT move this read: it governs what a revealing ability READS,
+-- not what the log records, and the read is Parun.Types.Filter's
+-- RepresentedByCard -- Hauntwoods Shrieker's "if it's a creature card", proved
+-- at data/scenarios/face-down's CR 708.12 scenarios.
 --
 -- A face-down object's reveal -- CR 708.9's, Hauntwoods Shrieker's or CR
 -- 701.40g's -- shows the card, so its snapshot is that projection face up
@@ -519,8 +514,8 @@ look pid oid = do
     State.modify' (Record.recordEvent (GameEvent.Looked (Looked.MkLooked pid oid (Projection.projectShown oid gs) (Decide.privyTo pid gs))))
 
 -- | CR 701.20a: keep a revealed card revealed for a window, beside any it
--- already has. Parun.VisibilitySpec's "CR 701.20a a second behold" case proves a
--- shorter window leaves a longer one standing.
+-- already has. data/scenarios/visibility's "CR 701.20a a second behold leaves
+-- the first one's window standing" proves it.
 stampReveal :: RevealWindow.RevealWindow -> ObjectId.ObjectId -> Game.Type.Game ()
 stampReveal window oid = State.modify' (\gs -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.revealed = Set.insert window (Object.revealed obj)}) oid (GameState.objects gs)})
 

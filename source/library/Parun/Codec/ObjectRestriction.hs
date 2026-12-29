@@ -18,9 +18,6 @@ import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 -- The key is "affected" and not "subject": CR 101.2's prohibition names the
 -- permanents it restricts, which is the word CombatRestriction's payload spells,
 -- where a requirement's "subject" is opposed to an object it acts on.
---
--- The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: Codec.Codec ObjectRestriction.ObjectRestriction
 codec =
   Fields.object $

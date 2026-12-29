@@ -2,33 +2,23 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Fragmented and its call in Parun.Engine.Engine.priorityLoop:
--- CR 733.3's fragmented loop, out of two synthetic printings -- Synthetic Self
--- Tapper ("{0}: Tap this creature") under alice and Synthetic Rouser ("{0}:
--- Untap target creature") under bob. No printing reaches the rule: Scryfall
--- `o:"{0}: untap"` and `o:"{0}: tap"`, 2026-10-03, answer only untaps limited
--- to one activation a turn or a game (Instill Energy, Nature's Chosen, Touch
--- of Vitae) and Chimeric Idol, which taps lands. CR 733.3's own example,
--- which undoes a continuous effect, is Mist Dragon's, a loop through a
--- targeted activation is two Grim Poppets', or two Fatestitchers', one
--- through a payment or a mana ability is Freed from the Real's on Birds of
--- Paradise, one through a keyword-family removal is Shadowspear's, and one
--- through an all-abilities removal is Synthetic Hushing Adept's ("{T}: Target
--- creature loses all abilities until end of turn"), and one logging damage is
--- Prodigal Sorcerer's wearing Basilisk Collar, and one moving a card (CR
--- 400.7) is Blinking Spirit's under Omniscience, and one through an entry
--- link (CR 607.2c) is two Animate Deads' on an Auramancer beside a Viscera
--- Seer. No printing reaches the Adept's loop: MTGJSON AtomicCards,
--- 2026-10-16, Oracle text matching `loses? all abilities` on a line with {T}
--- in its cost, answers Immovable Rod, whose
--- effect ends when it untaps, and Soul Sculptor, whose second activation
+-- Covers Parun.Engine.Fragmented and its call in
+-- Parun.Engine.Engine.priorityLoop: CR 733.3's fragmented loop, out of
+-- Synthetic Self Tapper ("{0}: Tap this creature") under alice and Synthetic
+-- Rouser ("{0}: Untap target creature") under bob. No printing reaches that
+-- pair: Scryfall `o:"{0}: untap"` and `o:"{0}: tap"`, 2026-10-03, answer only
+-- untaps limited to one activation a turn or a game and Chimeric Idol, which
+-- taps lands.
+--
+-- Nor does one reach the loop through an all-abilities removal, Synthetic
+-- Hushing Adept's: MTGJSON AtomicCards, 2026-10-16, Oracle text matching
+-- `loses? all abilities` on a line with {T} in its cost, answers Immovable Rod,
+-- whose effect ends when it untaps, and Soul Sculptor, whose second activation
 -- under Opalescence leaves its target no creature to aim at again (CR 613.8c,
 -- data/scenarios/projection).
 --
--- The cases that drive a whole game through a loop on a printed card (Grim Poppet,
--- Freed from the Real, Fatestitcher, Mist Dragon, Blinking Spirit) are the
--- scenarios under data/scenarios/fragmented, the Animate Dead loop among them.
--- A scenario cannot read why a move was undone (Bookkeeping.undone,
+-- The loops on printed cards are scenarios under data/scenarios/fragmented. A
+-- scenario cannot read why a move was undone (Bookkeeping.undone,
 -- Undoing.RepeatedLoop): no check kind or View names it.
 --
 -- Two seats, so alice -- active, and involved -- is the named player by

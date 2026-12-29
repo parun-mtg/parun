@@ -23,57 +23,39 @@ data OrElse = MkOrElse
     -- One for Twiddle's pair, two for Shifting Ceratops's "your choice of reach,
     -- trample, or haste".
     siblings :: Set.Set ClauseIndex.ClauseIndex,
-    -- | WHO announces the branch. CR 608.2d says only that "the player" does,
-    -- and the printed sentence says which: Twiddle's is the resolving
-    -- controller (CR 405.4), and Worms of the Earth's "any player may sacrifice
-    -- two lands of their choice or have this enchantment deal 5 damage to that
-    -- player" asks the whole table, one announcement each and CR 101.4's order
-    -- over them.
-    --
-    -- Relative You is the unmarked value and the codec writes it as an absent
-    -- key, so a card says nothing unless it means somebody else.
+    -- | CR 608.2d: WHO announces the branch -- the resolving controller for
+    -- Twiddle (CR 405.4), the whole table in CR 101.4's order for Worms of the
+    -- Earth's "any player". Relative You is the value the codec elides.
     --
     -- The players who announced THIS branch are the only ones its clause's own
-    -- CR 603.5 "may" is offered to, and the only ones its CR 118.12 gate is
-    -- offered to -- see Parun.Engine.Resolve.chosenBranch, which hands that set
-    -- to `exercises` and `payGateAdmits`. It also binds that set under
-    -- Binding.facingPlayers for the branch's instructions, which re-read them:
-    -- The Pit's "each player creates their choice of" one of two tokens.
+    -- CR 603.5 "may" and CR 118.12 gate are offered to
+    -- (Parun.Engine.Resolve.chosenBranch); Binding.facingPlayers binds them for
+    -- the branch's instructions (The Pit).
     --
     -- Where every branch carries a decline of its own put to this same
     -- reference, the announcement offers "neither" too and commits the seats
-    -- that took a branch, so the rider is not asked again (CR 608.2d / 101.4);
-    -- Parun.ResolveSpec's "CR 608.2d a seat that announced the damage is held to
-    -- it" proves it.
+    -- that took a branch, so the rider is not asked again (CR 101.4, 608.2d);
+    -- Parun.ResolveSpec's "CR 608.2d a seat that announced the damage is held
+    -- to it" proves it.
     --
-    -- Every member of a group must name the SAME chooser, the announcement being
-    -- made once at whichever branch the resolution reaches first; Parun.CardSpec
-    -- holds the corpus to that alongside the symmetry.
+    -- Every member of a group must name the SAME chooser, the announcement
+    -- being made once at whichever branch the resolution reaches first;
+    -- Parun.CardSpec holds the corpus to that.
     chooser :: PlayerRef.PlayerRef,
-    -- | CR 701.55a: this pair is a VILLAINOUS CHOICE, which rule 701.55b makes
-    -- an exception to rule 608.2d -- the chooser "may choose an option that is
-    -- illegal or impossible", performing as much of it as is possible. So
-    -- Parun.Engine.Resolve.villainousPass offers both branches here rather than
-    -- filtering them through clauseIsImpossible first, and a chooser facing one
-    -- impossible limb is still asked. Great Intelligence's Plan is one producer,
-    -- and Parun.ResolveSpec's "CR 701.55b Great Intelligence's Plan still offers
-    -- the discard to an empty-handed opponent" is what proves it.
+    -- | CR 701.55a: this pair is a VILLAINOUS CHOICE, whose chooser may choose
+    -- an impossible option (CR 701.55b's exception to CR 608.2d), so neither
+    -- branch is filtered through clauseIsImpossible. data/scenarios/resolve's
+    -- "CR 701.55b Great Intelligence's Plan still offers the discard to an
+    -- empty-handed opponent" proves it.
     --
-    -- A marker on the CR 608.2d pair rather than an opcode of its own: rule
-    -- 701.55a's "chooses [A] or [B], then all actions in the chosen option are
-    -- performed" IS that rule's either-or, announced by somebody other than the
-    -- resolving controller, and Parun.Types.Effect is first-order so a branch
-    -- carrying its own effect list could not sit in one.
+    -- A pair carrying it is chosen AND performed one player at a time (CR
+    -- 701.55d's exception to CR 608.2e) by Parun.Engine.Resolve.villainousPass,
+    -- never by chosenBranch, and the seat whose option is running is bound
+    -- under Binding.facingPlayers. Parun.ResolveSpec's "CR 701.55d two
+    -- opponents each taking The Dalek Emperor's token limb make two tokens"
+    -- proves it.
     --
-    -- Every member of a group must agree on it, for `siblings`' reason.
-    --
-    -- Rule 701.55d's exception to rule 608.2e is why this marker steers
-    -- resolution rather than only widening the offer: a pair carrying it is
-    -- chosen AND performed one player at a time by
-    -- Parun.Engine.Resolve.villainousPass, never by chosenBranch, and the seat
-    -- whose option is running is bound under Binding.facingPlayers.
-    -- Parun.ResolveSpec's "CR 701.55d two opponents each taking The Dalek
-    -- Emperor's token limb make two tokens" is what proves it.
+    -- Every member of a group must agree on it.
     villainous :: Bool,
     -- | Whether the chooser announces the branch or randomness draws it, among
     -- the branches CR 608.2d leaves on offer (Master of the Wild Hunt Avatar's

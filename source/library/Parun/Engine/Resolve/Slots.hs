@@ -1898,42 +1898,20 @@ conditionSlots condition = case condition of
   Condition.Type.During _ -> Map.empty
   Condition.Type.IsNumber _ measured -> quantitySlots measured
 
--- Everything one waiting ROW can name a slot with: the Filters its pattern and its
--- rewrite describe things with, and the Quantities its rewrite counts with. A
--- Filter.IsBound in any of them, and a Quantity.InSlot in any of them, is a read
--- of the installing resolution's binding environment
--- (Parun.Types.ActiveReplacement).
+-- Everything one waiting ROW can name a slot with: the Filters and the Quantities
+-- of its pattern and its rewrite. ONE declaration for THREE consumers:
+-- replacementRowSlots reports it as what the effect reads (CR 603.3b),
+-- installDamageRow and the Effect.Replace arm restrict what the row CAPTURES to
+-- it, and referredToSources reads that map back (CR 609.7a). A read missing here
+-- is one the row cannot answer at the event, and neither -Werror nor the card
+-- dataflow lint catches it.
 --
--- ONE declaration for THREE consumers, which is why the rewrite is not left to a
--- second function: replacementRowSlots below reports it as what the effect reads
--- (CR 603.3b, through slotsOf's Replace arm); installDamageRow and the
--- Effect.Replace resolution arm restrict what the installed row CAPTURES to it;
--- and referredToSources reads that captured map back out as CR 609.7a's "any
--- object referred to by ... a replacement or prevention effect that's waiting to
--- apply". A read missing here is one the row cannot answer at the event, with no
--- -Werror to catch it and no help from the card dataflow lint, whose read side is
--- this same function.
+-- SYNTACTIC rather than per-reader: a slot NAME anywhere in the row's data is an
+-- object it refers to, whether or not a reader builds a slot-aware Filter.Context
+-- today.
 --
--- The two halves are returned TOGETHER rather than by two traversals, so that
--- ownSlotsAreExhaustive's Replace arm and the slot walk cannot come apart about
--- what an arm holds.
---
--- SYNTACTIC rather than per-reader: a slot NAME anywhere in the row's own data is
--- an object the row refers to, whether or not the arm reading it happens to build
--- a slot-aware Filter.Context today. That is what CR 609.7a asks for, and it is
--- the safe direction for the capture.
---
--- CR 614.9's printed DESTINATION is walked with the damage pattern beside it and
--- is not a pattern: it is read in the same
--- Parun.Engine.Replacement.candidateContext the pattern is, so IsBound means the
--- same thing in both and a slot declared for one is declared for the other.
---
--- No wildcard: an arm added to Parun.Types.ReplacementEffect must answer here, and
--- the ones carrying neither Filter nor Quantity say so rather than falling
--- through. The nested EFFECTS a rewrite or a CR 615.5 rider carries are NOT here
--- and are not missing: what one of those reads is a whole effect's worth of
--- reads rather than a Filter or a Quantity, so replacementRowEffects below
--- declares them and replacementRowSlots joins slotsOf over the answer.
+-- No wildcard. The nested EFFECTS a rewrite or a CR 615.5 rider carries are
+-- replacementRowEffects' answer.
 replacementRowReads :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 replacementRowReads re = case re of
   -- The rewrite is a Zone, a LibraryPosition and Bools (Parun.Types.ZoneChangeR),
@@ -1972,14 +1950,8 @@ replacementRowReads re = case re of
   -- The cause's source Filter, plus what the REWRITE carries, which
   -- drawRewriteReads below reports.
   ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ sourceFilter rewrite) -> maybe id addFilter sourceFilter (drawRewriteReads rewrite)
-  -- A DrawCountR is one ControllerRelation, one threshold and one nullary rewrite.
-  -- DrawR's answer, and for its reason.
   ReplacementEffect.DrawCountR {} -> ([], [])
-  -- An InstructionR is one instruction, one ControllerRelation and one scaling
-  -- or DrawInstead. DrawCountR's answer, and for its reason.
   ReplacementEffect.InstructionR {} -> ([], [])
-  -- One ControllerRelation and one nullary rewrite: no read at all, DrawCountR's
-  -- answer and for its reason.
   ReplacementEffect.DieRollR {} -> ([], [])
   ReplacementEffect.PerformerR row -> ([PerformerR.performer row], [])
   ReplacementEffect.ManaR r -> ([ManaR.matching r], [])
@@ -1993,20 +1965,11 @@ replacementRowReads re = case re of
 addFilter :: Filter.Type.Filter Keyword.Type.Keyword -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity]) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 addFilter filter_ (filters, quantities) = (filter_ : filters, quantities)
 
--- What an ENTRY rewrite reads, beside its row's pattern. Total over
--- Parun.Types.EntryRewrite and no wildcard, replacementRowReads' discipline: an arm
--- gaining a Filter or a Quantity must answer here rather than have its reads go
--- undeclared. The arms answering nothing carry Naturals, constructors and literal
--- card data, none of which can name a slot.
---
--- Every arm here is a REGRESSION FENCE rather than a proven behaviour: the
--- Effect.Replace rows in data/cards/ carry Tapped, UnderControlOf (Gather
--- Specimens) and WithCounters (Zameck Guildmage), and none of the three names a
--- slot -- Zameck's count is a Quantity.Literal -- so neutralizing any arm leaves
--- the whole suite green. They are written because the narrowing one caller over
--- is only sound if this list is complete -- a rewrite read left out is a slot the
--- installed row does not carry, and the Filter or Quantity that wanted it then
--- answers vacuously at the event.
+-- What an ENTRY rewrite reads, beside its row's pattern. No wildcard,
+-- replacementRowReads' discipline. Every arm is a REGRESSION FENCE: no
+-- Effect.Replace row in data/cards/ carries a rewrite naming a slot, but a read
+-- left out is a slot the installed row does not carry, answered vacuously at the
+-- event.
 entryRewriteReads :: EntryRewrite.EntryRewrite (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 entryRewriteReads rewrite = case rewrite of
   -- CR 707.9e's additional counters are Quantities beside the eligible filter,
@@ -2116,12 +2079,9 @@ conditionQuantities condition = case condition of
   Condition.Type.During _ -> []
   Condition.Type.IsNumber _ measured -> [measured]
 
--- What a DRAW rewrite reads. entryRewriteReads' discipline again, and the answer
--- is SYNTACTIC rather than per-reader: CR 400.11c keeps a spell or ability from
--- affecting a card outside the game, so no slot of any resolution can name one and
--- Event.eligible's own comment says Filter.IsBound answers nothing there -- but a
--- slot NAME in the row's own data is still an object the row refers to (CR
--- 609.7a), and declaring it is the safe direction for the capture.
+-- What a DRAW rewrite reads, entryRewriteReads' discipline. SYNTACTIC: a slot
+-- NAME is declared though Filter.IsBound answers nothing for a card outside the
+-- game (CR 400.11c).
 drawRewriteReads :: DrawRewrite.DrawRewrite effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 drawRewriteReads rewrite = case rewrite of
   DrawRewrite.GainLife _ -> ([], [])
@@ -3729,11 +3689,12 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- CR 701.23f's search triggers have nothing to reach.
   --
   -- effectContext and NOT Filter.contextFor, so the resolution's own slot
-  -- bindings and their CR 201.2a names ride along and a filter reading a slot is
-  -- not vacuously False here. PROVED by Parun.ResolveSpec's Hour of Glory cases:
-  -- its sweep is Filter.Shares Name Bound over the target the FIRST clause exiled,
-  -- so swapping in a bare Filter.contextFor exiles nothing. The sibling sweeps
-  -- are written the same way for the reason spelled out at EachMatching above.
+  -- bindings and their CR 201.2a names ride along and a filter reading a slot
+  -- is not vacuously False here. PROVED by data/scenarios/resolve's Hour of
+  -- Glory scenarios: its sweep is Filter.Shares Name Bound over the target the
+  -- FIRST clause exiled, so swapping in a bare Filter.contextFor exiles
+  -- nothing. The sibling sweeps are written the same way for the reason spelled
+  -- out at EachMatching above.
   ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone hidden scope mFilter) ->
     let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
         inZone = case hidden of
@@ -3947,7 +3908,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
           (\pid -> fromEnd pid (filter matches (Game.topDown Zone.Graveyard pid gs)))
           (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs))
   -- A card somebody CHOOSES is a QUESTION, and this function cannot ask one;
-  -- Resolve.Effect.askingObjects does, ChosenPermanents' note above.
+  -- Resolve.Common.askingObjects does, ChosenPermanents' note above.
   ObjectRef.ChosenCardInGraveyard {} -> []
   ObjectRef.ChosenCardInHand {} -> []
   ObjectRef.ChosenCardFromAmong {} -> []
@@ -3971,7 +3932,7 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- data/scenarios/massimo-the-magician-s-creature-copies-nothing-once-the-exiled-card-is-gone.json
   -- proves it.
   ObjectRef.Specific oids -> filter (\oid -> Maybe.isJust (Game.lookupObject oid gs)) (Set.toList oids)
-  -- Randomness, answered for real by Resolve.Effect.askingObjects.
+  -- Randomness, answered for real by Resolve.Common.askingObjects.
   ObjectRef.RandomCard _ -> []
   ObjectRef.RandomCardInGraveyard _ -> []
   ObjectRef.OneAmong _ _ -> []
@@ -4609,8 +4570,7 @@ targetSlotsOf obj oid gs face =
       --
       -- A REGRESSION FENCE rather than a proved line: the announcement leaves
       -- the slot unbound, so every reader here already answers the same with the
-      -- printed map -- mutating this arm away leaves Parun.CastSpec's Overload
-      -- group green. stackTargetSlots' copy road (CR 707.10d's retarget) is what
+      -- printed map. stackTargetSlots' copy road (CR 707.10d's retarget) is what
       -- would observe it, and no test copies an overloaded spell.
       Map.empty
     else

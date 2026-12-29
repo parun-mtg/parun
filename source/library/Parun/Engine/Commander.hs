@@ -73,57 +73,35 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- | CR 903.3 \/ CR 702.124: the cards this deck may designate as its
--- commanders. One designation is rule 903.3's; two are rule 702.124h's, and
--- only when EACH of them has partner -- "you can have two commanders if both
--- have partner" -- or rule 702.124i's, and only when both have the SAME
--- partner—[text] ability, or rule 702.124j's, and only when each names the
--- other, or rule 702.124k's, and only when one has "choose a
--- Background" and the other is a legendary Background enchantment card, or rule
--- 702.124m's, and only when one has "Doctor's companion" and the other is a
--- legendary Time Lord Doctor creature card with no other creature types.
+-- commanders. One is rule 903.3's. Two must fit one limb of rule 702.124: both
+-- have partner (702.124h), both have the SAME partner variant (702.124i), each
+-- names the other (702.124j), one has "choose a Background" and the other is a
+-- legendary Background enchantment (702.124k), or one has "Doctor's companion"
+-- and the other is a legendary Time Lord Doctor with no other creature types
+-- (702.124m).
 --
 -- Read off the FRONT FACE's printed keywords and type line rather than through
--- the projection, which is CR 702.124a: a partner ability "modifies the rules
--- for deck construction ... and functions before the game begins", so there is
--- no object for a continuous effect to have touched yet. Parun.Engine.Vanguard
--- reads rule 902.4's card the same way and for the same reason.
+-- the projection: a partner ability functions before the game begins (CR
+-- 702.124a), so there is no object for a continuous effect to have touched.
 --
--- More than two is empty for CR 702.124g: "no partner ability or combination of
--- partner abilities can ever let a player have more than two commanders". CR
--- 702.124f is why the limbs are separate disjuncts rather than one predicate:
--- "different partner abilities are distinct from one another and cannot be
--- combined", so a card with partner beside a Background is no pair, and neither
--- is partner beside partner—Friends forever.
+-- More than two is empty (CR 702.124g). The limbs are separate disjuncts
+-- because different partner abilities cannot be combined (CR 702.124f).
 --
--- Rule 702.124k's exclusion runs BOTH ways and both halves are here. A card with
--- "choose a Background" paired with anything that is not a legendary Background
--- enchantment card designates nothing, and a legendary Background enchantment
--- card is no commander "unless you have also designated a commander with 'choose
--- a Background'" -- which is why the ONE-card case below is gated too. Rule
--- 702.124k's second clause admits no exception for a Background named on its
--- own. That arm is FIRST, ahead of `soleCommander`: rule 702.124k's prohibition
--- is absolute, so a Background that also said it could be your commander (CR
--- 903.3a) would still be refused.
+-- A legendary Background enchantment card named ALONE designates nothing (CR
+-- 702.124k). That arm is FIRST, ahead of `soleCommander`, so a Background that
+-- also said it could be your commander (CR 903.3a) would still be refused. A
+-- Doctor named alone is a commander like any other, rule 702.124m having no
+-- such clause.
 --
 -- Empty is also what an ILLEGAL pair gets: Parun.Legality's Commander rule
 -- family refuses such a deck, but Parun.Engine.Setup has no channel to refuse
 -- one, so a pair rule 702.124 does not allow designates neither card and starts
 -- no commander in the command zone.
 --
--- Rule 702.124m's requirement is one-sided where rule 702.124k's is not. Rule
--- 702.124k forbids a Background named alone; rule 702.124m says nothing of the
--- kind about a Doctor, and a Doctor is a legendary creature card CR 903.3
--- designates on its own like any other. So the ONE-card case is gated for a
--- Background and not for a Doctor.
---
--- CR 903.3's own restriction on the card -- "a creature card, a Vehicle card, or
--- a Spacecraft card with one or more power\/toughness boxes" -- is asked of the
--- ONE-card case alone, and `soleCommander` is it. CR 702.124a is why no partner
--- limb shares it: "each partner ability has its own requirements for those two
--- commanders", and rule 702.124h, rule 702.124i and rule 702.124j ask for two
--- legendary CARDS, rule 702.124k for a Background enchantment and rule 702.124m
--- for two legendary creature cards. So Rowan Kenrith beside Will Kenrith is a
--- legal pair of planeswalkers on rule 702.124j's own words.
+-- CR 903.3's own restriction on the card is asked of the ONE-card case alone,
+-- by `soleCommander`: each partner ability has its own requirements (CR
+-- 702.124a), so the planeswalkers Rowan Kenrith and Will Kenrith are a legal
+-- pair.
 --
 -- A multiset because CR 903.13e lets a Commander Draft deck designate two of
 -- one card; CR 903.13f(3)'s partner is `deckBuildingPartner`'s.
@@ -211,7 +189,7 @@ hasPowerToughnessBox printing =
 -- command zone as the game begins. Grist, the Hunger Tide is the printing that
 -- makes the two readings differ -- "as long as Grist isn't on the battlefield,
 -- it's a 1\/1 Insect creature", which is why a planeswalker card is a legal
--- commander -- and Parun.CommanderSpec's "CR 903.3 a legendary planeswalker that
+-- commander -- and data/scenarios/commander's "CR 903.3 a legendary planeswalker that
 -- is a creature card off the battlefield is designated" is the proof.
 --
 -- The command zone stands in for "before the game begins" because
@@ -280,10 +258,10 @@ partnerTexts printing =
 -- the two are proved only as a conjunction; no board tells them apart.
 --
 -- The legendary test is rule 702.124j's own word and is not idle the way it
--- would be under CR 702.124h: Ley Weaver and Lore Weaver name each other and are
--- not legendary, so they are the pair this conjunct alone refuses.
--- Parun.CommanderSpec's "CR 702.124j the pair admits only two legendary cards
--- that name each other" is the proof.
+-- would be under CR 702.124h: Ley Weaver and Lore Weaver name each other and
+-- are not legendary, so they are the pair this conjunct alone refuses.
+-- data/scenarios/commander's "CR 702.124j: Ley Weaver and Lore Weaver name each
+-- other but are not legendary, so neither is designated" is the proof.
 namesEachOther :: Printing.Printing -> Printing.Printing -> Bool
 namesEachOther a b =
   legendary a
@@ -398,7 +376,7 @@ isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
 -- for a component), looked up under its starting owner, the player whose deck
 -- designated it. Another copy of the printing -- a second Cid, Timeless
 -- Artificer, or a copy effect's object, which carries no identity (CR 707.10)
--- -- is not the commander. Parun.CommanderSpec's "CR 903.3 a second copy of the
+-- -- is not the commander. data/scenarios/commander's "CR 903.3 a second copy of the
 -- commander's card is not a commander" proves the first.
 --
 -- CARDS in the plural, which is CR 903.9c: "if a commander is a melded permanent
@@ -531,7 +509,7 @@ chosenColorOf oid gs = Maybe.listToMaybe (Maybe.mapMaybe (\(printingId, _) -> Ga
 -- SAME commander": two commanders that between them dealt 24 have killed
 -- nobody. Player.commanderDamage is keyed per commander (CR 702.124d), so that
 -- holds of a partner deck's pair as much as of two opponents'.
--- Parun.CommanderSpec's "CR 702.124d two partners dealing eleven each kill
+-- data/scenarios/commander's "CR 702.124d two partners dealing eleven each kill
 -- nobody" is the proof.
 --
 -- ">= 21" and not "== 21", because rule 903.10a says "21 or more" and one
@@ -601,33 +579,25 @@ timesCastFromCommandZone oid gs = Foldable.sum $ do
 -- | CR 903.9a: the commanders their owners may put into the command zone right
 -- now, paired with the owner to ask.
 --
--- Rule 903.9a has two conditions and both are here. The object must be IN a
--- graveyard or in exile, and it must have arrived there "since the last time
--- state-based actions were checked" -- which is what keeps a declining owner from
--- being asked again on every subsequent check, and what makes the offer land once
--- per arrival. The watermark is TurnRegisters.damageScannedThrough, which is not a
--- damage-only mark despite its name: it is how far the STATE-BASED ACTION CHECK
--- has consumed the event log, the same boundary CR 704.5h reads and the same one
--- rule 903.9a's "since the last time" names.
+-- Rule 903.9a's "since the last time state-based actions were checked" is what
+-- keeps a declining owner from being asked again. The watermark is
+-- TurnRegisters.damageScannedThrough, which is not a damage-only mark despite
+-- its name: it is how far the STATE-BASED ACTION CHECK has consumed the event
+-- log, the boundary CR 704.5h reads too.
 --
 -- Keyed off the move's ARRIVALS, because those are the incarnations now sitting
 -- in the graveyard; ZoneChange.departed named the one that left the battlefield
 -- and no longer exists.
 --
--- Moved.arrivals and not ZoneChange.object alone, which is CR 903.9a read over
--- CR 713.8's split rather than CR 903.9c: rule 903.9c governs only the CR 903.9b
--- replacement, while this is the state-based action, and a melded
--- permanent's departure puts TWO cards into the graveyard or exile. Rule 903.9a
--- asks its question of each object in that zone, so each arrival is asked, and the
--- one that is a commander may be either of them. Reading the first alone would
--- offer the return when the commander half melded first and silently not when it
--- melded second. `isCommander` then keeps exactly the commander card.
+-- Moved.arrivals and not ZoneChange.object alone: a melded permanent's
+-- departure puts TWO cards into the zone (CR 713.8), and the commander may be
+-- either. CR 903.9c governs only the CR 903.9b replacement. `isCommander` then
+-- keeps exactly the commander card.
 --
--- NOT a replacement effect. Rule 903.9a says "this is a state-based action" in so
--- many words, which is why it is classified in Parun.Engine.Sba beside CR 704.5's
--- own list rather than installed as a Parun.Types.ReplacementEffect. Its sibling CR
--- 903.9b -- hand and library, which IS a replacement -- is `commandZoneOffer`
--- below, asked from the zone-change funnel instead.
+-- NOT a replacement effect but a state-based action, so it is classified in
+-- Parun.Engine.Sba. Its sibling CR 903.9b -- hand and library, which IS a
+-- replacement -- is `commandZoneOffer` below, asked from the zone-change
+-- funnel.
 --
 -- GameEvent.ArrivedUnseen too: CR 702.26n's exile of a phased-out commander
 -- records no Moved (CR 702.26b), but the card arriving in exile is a new,
@@ -635,10 +605,9 @@ timesCastFromCommandZone oid gs = Foldable.sum $ do
 -- data/scenarios/commander/cr-903-9a-a-phased-out-commander-exiled-by-a-departure-is-offered-the-command-zone.json
 -- is the proof.
 --
--- Takes the unscanned events rather than reading them off the state, which is
--- what keeps this module free of Parun.Engine.Event.Core: rule 903.9b's half is called
--- FROM that module, so the dependency runs the other way now. Parun.Engine.Sba
--- passes Event.unscannedSbaEvents, the watermark it owns anyway.
+-- Takes the unscanned events rather than reading them off the state, which
+-- keeps this module free of Parun.Engine.Event.Core: that module imports this
+-- one for rule 903.9b's half.
 returnable :: [GameEvent.GameEvent] -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)]
 returnable events gs =
   let arrivals = Foldable.concatMap arrivalsOf events

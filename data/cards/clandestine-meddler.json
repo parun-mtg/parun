@@ -90,8 +90,17 @@
               "value": {
                 "attackers": {
                   "filter": {
-                    "type": "HasDesignation",
-                    "value": "Suspected"
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasDesignation",
+                        "value": "Suspected"
+                      },
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      }
+                    ]
                   },
                   "floor": 1
                 },

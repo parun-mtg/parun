@@ -10,17 +10,13 @@ import qualified Parun.Types.SlotName as SlotName
 -- which graveyards Parun.Types.Pool.CardsInGraveyard draws from and
 -- Parun.Types.ObjectRef.EachCardInGraveyard sweeps, which hands and libraries
 -- Parun.Types.ObjectRef.EachCardInHiddenZone sweeps, and which graveyards
--- Parun.Types.ObjectRef.ChosenCardInGraveyard offers candidates out of. No
--- arm names a zone, which is what lets one type answer for all of them.
+-- Parun.Types.ObjectRef.ChosenCardInGraveyard offers candidates out of. No arm
+-- names a zone.
 --
--- Its own type rather than Parun.Types.PlayerScope, which the pool used to carry
--- directly: that type is shared with two Parun.Types.PlayerEffect carriers whose
--- evaluator has no slots to resolve, so an InSlot arm there would be an arm those
--- carriers could not answer. And not Parun.Types.PlayerRef, whose Relative arm
--- cannot say "each opponent" (CR 102.3) as one value. Neither of those types
--- subsumes this one; these are the readings a TARGET POOL, a
--- resolution-time SWEEP and a resolution-time CHOICE all need, and all three
--- resolve it through Parun.Engine.Target.zoneScopePlayers.
+-- Not Parun.Types.PlayerScope, two of whose readers have no slots to resolve an
+-- InSlot arm with, nor Parun.Types.PlayerRef, whose Relative arm cannot say
+-- "each opponent" (CR 102.3) as one value. All readers resolve it through
+-- Parun.Engine.Target.zoneScopePlayers.
 data ZoneScope
   = -- | CR 109.5, resolved against the reading caller's perspective -- Raise
     -- Dead's "your graveyard", Withered Wretch's "a graveyard".

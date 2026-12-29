@@ -2512,8 +2512,6 @@ aimedAt wanted p = case p of
   Prompt.ChooseTargets _ _ _ asked -> fmap (Set.filter wanted . snd) asked
   _ -> S.identityAnswer p
 
--- Alice's precombat main phase with her holding priority, where a cast and
--- Engine.priorityLoop resolve it.
 -- Each seat sees `dependent` carry `link` alone; its sheet words it as
 -- `mine`, the other end's as `theirs`, and a look at the other end lights
 -- `dependent` (Web.Card.linkedTo).

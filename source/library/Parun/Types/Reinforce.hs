@@ -5,7 +5,7 @@ module Parun.Types.Reinforce where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cost as Cost
 
--- | The payload of Parun.Types.Keyword's Reinforce arm (#1305): CR 702.77a's
+-- | The payload of Parun.Types.Keyword's Reinforce arm: CR 702.77a's
 -- "Reinforce N--[cost]".
 --
 -- PARAMETRIC in the keyword for Parun.Types.Cycling's reason: the Cost can name a

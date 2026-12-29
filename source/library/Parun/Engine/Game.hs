@@ -357,10 +357,11 @@ castOrigin = maybe CastOrigin.OutsideTheGame CastOrigin.FromZone
 -- source there, a legal candidate for its own cost, and no reading of this can
 -- reach it.
 --
--- Parun.CostSpec's "CR 601.2a the cast is not offered: the Arbiter is not fuel for
--- the Bloom" and Parun.CastSpec's "CR 601.2a with two other cards the cast is not
--- offered" are the two that prove it. withoutBeingCast below is the same
--- reading lifted onto the whole board, for a condition rather than a pool.
+-- data/scenarios/cost's "CR 118.3 one fuel card in hand is one activation, and
+-- {B}{B} does not pay {4}" and
+-- data/scenarios/cast/cr-702-138a-a-graveyard-two-cards-deep-cannot-pay-the-escape-cost.json
+-- prove it. withoutBeingCast below is the same reading lifted onto the whole
+-- board, for a condition rather than a pool.
 beingCast :: GameState.GameState -> ObjectId.ObjectId -> Bool
 beingCast gs candidate = case lookupObject candidate gs of
   Nothing -> False
@@ -398,7 +399,7 @@ withoutBeingCast gs =
 -- still in its old zone on a gate's board, but its total is determined with it
 -- on the stack under its caster (CR 112.2), so its abilities are projected
 -- there: an effect confined to the old zone no longer reaches it.
--- Parun.CostSpec's "CR 601.2f undaunted the graveyard card lost applies to the
+-- data/scenarios/cost's "CR 601.2f undaunted the graveyard card lost applies to the
 -- spell" (Yixlid Jailer) proves it. Parun.Engine.Mana.admitsUnder reads a cast's
 -- restricted mana off it, Parun.Engine.Cost.spellAdjustments what changes the
 -- total, and Parun.Engine.Cast.castSources the mana that would pay it. Every
@@ -576,13 +577,12 @@ printingOf pid gs = Map.lookup pid (KnownPrintings.byId (Bookkeeping.printings (
 -- It exists because the difference is an allocation on the layer fold's hot
 -- path: this hands back the Maybe the table lookup already built, where cardOf
 -- fmaps Printing.card into a SECOND one. A caller that goes straight on to read
--- a field of the card wants this and pays for the unwrap in nothing.
--- Enumerated rather than delegated to printingIdOfSource below, and the duplication
--- is deliberate: routing this through it measured 130376 -> 167528 bytes per
--- permanent on Parun.PerformanceSpec's Sorcerer board, which is the whole
--- optimisation. No wildcard arm, so -Werror still reports both sites when a
--- card-shaped Source constructor is added -- the silent-absorption hazard is the
--- `_`, not the second enumeration.
+-- a field of the card wants this and pays for the unwrap in nothing. Enumerated
+-- rather than delegated to printingIdOfSource below, and the duplication is
+-- deliberate: routing this through it measured 130376 -> 167528 bytes per
+-- permanent, which is the whole optimisation. No wildcard arm, so -Werror still
+-- reports both sites when a card-shaped Source constructor is added -- the
+-- silent-absorption hazard is the `_`, not the second enumeration.
 printingOfObject :: ObjectId.ObjectId -> GameState.GameState -> Maybe Printing.Printing
 printingOfObject oid gs = case fmap Object.source (lookupObject oid gs) of
   Nothing -> Nothing
@@ -1691,7 +1691,8 @@ eventBoard gs = Maybe.fromMaybe gs (withDeparted gs)
 -- CR 608.2f / 614.12: what enters beside `oid`: the `given` siblings, and
 -- inside one action (Parun.Engine.Event.Record.together) what an EARLIER call
 -- put onto the battlefield -- Ornate Imitations' later numbers and Mirror
--- Match's later tokens. Parun.RestampSpec's Tayam boards prove both.
+-- Match's later tokens. data/scenarios/restamp's cr-614-12-608-2f-* scenarios
+-- prove both.
 entryBatch :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 entryBatch given oid gs =
   Set.delete oid (given <> foldMap (Set.fromList . Foldable.toList . EnteringTogether.arrivals) (Scratch.enteringTogether (GameState.scratch gs)))
@@ -2009,23 +2010,14 @@ cardComponentsOf component = case component of
   MergeComponent.OfCard _ -> Seq.singleton component
   MergeComponent.OfToken _ -> Seq.singleton component
 
--- CR 701.42a's two cards as components of their own. Shared by the two arms that
--- need them so that a melded permanent and a melded COMPONENT cannot come to
--- answer differently.
+-- CR 701.42a's two cards as components of their own.
 meldCardComponents :: MeldSource.MeldSource -> Seq.Seq MergeComponent.MergeComponent
 meldCardComponents meld = fmap MergeComponent.OfCard (Seq.fromList (NonEmpty.toList (MeldSource.components meld)))
 
 -- The printing one component's characteristics are read off: the card or token
--- itself, and for a melded component CR 713.5c's combined back face, which is no
--- card of it. The total read Parun.Types.MergeComponent's record field used to
--- be, in this module for `componentIsToken`'s and `sourceOfComponent`'s reason.
---
--- The MELD arm is a regression fence rather than a proved answer: every
--- characteristic of a merged permanent is read off the copiable record CR 731.2a
--- stamps at the merge (Parun.Engine.Binding.setMergeCopy), and `componentsOf`
--- has already expanded a melded component before CR 731.3's departure sees it,
--- so no case in the suite reddens when this arm answers a component card
--- instead. It is CR 713.5c's own sentence, which is why it stands.
+-- itself, or a melded component's combined back face (CR 713.5c). The MELD arm is
+-- a regression fence: a merged permanent's characteristics are read off the
+-- copiable record CR 731.2a stamps.
 printingOfComponent :: MergeComponent.MergeComponent -> PrintingId.PrintingId
 printingOfComponent component = case component of
   -- The printed card; a conjured duplicate's copiable values are read off
@@ -2039,11 +2031,8 @@ printingOfComponent component = case component of
 -- puts it in the command zone, so the arm states what a hand can hold rather
 -- than covering a case a hand can reach.
 --
--- One reader for the four that asked it separately -- Parun.Engine.Foretell's
--- and Parun.Engine.Plot's cost lookups, and Parun.Engine.Action's land-play and
--- special-action scans. All four read a card in the hand, which parun's
--- projection does not reach (#160), so all four go to the printed card. Plot's
--- also reads the top of a library (CR 702.170f), which holds no emblem either.
+-- The PRINTED card: an effect that changes a card in hand (#160) is read off the
+-- projection by the caller.
 cardOfHandMember :: ObjectId.ObjectId -> GameState.GameState -> Maybe Card.Type.Card
 cardOfHandMember oid gs = do
   obj <- lookupObject oid gs
@@ -2064,17 +2053,10 @@ resolveFace :: Maybe CardName.CardName -> Card.Type.Card -> Face.Face Card.Type.
 resolveFace mName card = case mName of
   Nothing -> Card.combined card
   -- A name that does not resolve falls back to the combined view rather than
-  -- failing. Parun.CardSpec's "a card's face names are pairwise distinct" corpus
-  -- lint holds that of every loadable card, which is what makes faceNamed's
-  -- answer unique whenever the name IS one of the card's own faces, and all
-  -- three writers of this field (Event.changeZoneAttaching's mkObj, which CR
-  -- 709.3a's chosen half and CR 712.10's carried face both ride in on;
-  -- Cast.asProposed, the gate's speculative
-  -- stamp; and Resolve's CR 701.27a Transform arm) store a name they read from
-  -- that same card's faces -- or, since fuse landed, the name of the card's
-  -- FUSED view, which the arm below is for, or a copy stamp's half, which
-  -- resolveFaceFor below answers before asking this. Anything else is a bug in
-  -- one of them.
+  -- failing. Every writer stores a name read from this card's own faces, which
+  -- Parun.EffectLintSpec's "a card's face names are pairwise distinct" makes unique,
+  -- but for the card's FUSED view's, which the arm below is for, and a copy
+  -- stamp's half, which resolveFaceFor answers before asking this.
   Just n -> case Card.faceNamed n card of
     Just face -> face
     -- CR 702.102b: the one name that resolves to no half and is not a bug is a
@@ -2089,30 +2071,17 @@ resolveFace mName card = case mName of
       Just fused | Face.name fused == n -> fused
       _ -> Card.combined card
 
--- resolveFace for a reader that has the OBJECT and not just its chosen half --
--- the door CR 709.5's subtraction is behind.
---
--- A Room permanent's characteristics are neither of the two answers above. CR
--- 709.4's combined view is what the card has off the battlefield, and CR 709.3b's
--- single half is what a spell on the stack has; a Room on the battlefield has its
--- halves combined MINUS every locked one's name, mana cost and rules text
--- (Card.roomFace). Since it is not showing a half at all,
--- Event.changeZoneAttaching stores no `face` for it and its unlocked
--- designations (CR 709.5c) are the whole of what says which halves it has.
---
--- Gated on the BATTLEFIELD, which is CR 709.5c's own scope: the unlocked
--- designations are ones "a permanent on the battlefield can have", so a Room in a
--- hand, a graveyard or a library has none -- and reading no designations as no
--- unlocked halves there would give it no name and no text, when CR 709.4 gives it
--- both halves combined. On the STACK the ordinary reading stands: CR 709.3b
--- leaves only the cast half's characteristics, and CR 709.5b's exception to it is
--- about the halves' EXISTENCE being copiable rather than about which
--- characteristics the spell has.
+-- resolveFace for a reader that has the OBJECT and not just its chosen half. A
+-- Room on the battlefield has its halves combined MINUS every locked one's name,
+-- mana cost and rules text (CR 709.5, Card.roomFace), read off its unlocked
+-- designations. Gated on the BATTLEFIELD, CR 709.5c's own scope: elsewhere a Room
+-- has none, and reading that as no unlocked halves would leave it no name and no
+-- text.
 resolveFaceFor :: Maybe Object.Object -> Card.Type.Card -> Face.Face Card.Type.Card
 resolveFaceFor mObj card = case mObj of
   -- CR 707.3 / 110.5c: ahead of the flip arm below, because a flipped permanent
   -- that became a copy of a Room has the copied halves, and its status has no
-  -- effect on them. Parun.FlipSpec's "CR 110.5c a flipped Tok-Tok Mirrorweave
+  -- effect on them. data/scenarios/flip's "CR 110.5c a flipped Tok-Tok Mirrorweave
   -- makes a copy of an animated Room is that Room" proves the order.
   Just obj
     | Just halves <- halvesCardOf obj card,
@@ -2141,29 +2110,19 @@ resolveFaceFor mObj card = case mObj of
         half
   _ -> resolveFace (mObj >>= shownFace) card
 
--- CR 709.4a: the NAMES the object shows, the plural companion of resolveFaceFor
--- above -- one arm for each of that function's, in the same order, because the
--- two answer the same question about the same object and must not disagree
--- about which halves are showing.
---
--- Separate from resolveFaceFor rather than folded into it because a Face has one
--- name by construction: the combined view Face.name carries is the halves'
--- names joined for rendering (Parun.Engine.Card.merge2), which is not a name the
--- object has. The set is what CR 709.4a's "one of its names" asks about.
+-- CR 709.4a: the NAMES the object shows, one arm for each of resolveFaceFor's, in
+-- the same order: the two must not disagree about which halves are showing.
+-- Separate because Face.name is the halves' names joined for rendering
+-- (Parun.Engine.Card.merge2), which is not a name the object has.
 namesFor :: Maybe Object.Object -> Card.Type.Card -> Set.Set CardName.CardName
 namesFor mObj card = case mObj of
   Just obj
     | Just halves <- halvesCardOf obj card,
       Object.zone obj == Zone.Battlefield ->
         Card.roomNames (Object.unlockedHalves obj) halves
-  -- CR 710.2's list names the NAME first, so a flipped permanent has the
-  -- alternative half's name and not the normal one -- which is what makes CR
-  -- 710.2's own Example true from this side, a "search your library for a
-  -- legendary card" finding no Tok-Tok because the card in the library is not a
-  -- flipped permanent. CR 710.5 is the separate clause that lets a player CHOOSE
-  -- the alternative name off an unflipped card; Prompt.ChooseCardName offers no
-  -- candidate list, so that choice is already open, and it does not give an
-  -- unflipped permanent the name chosen.
+  -- CR 710.2: a flipped permanent has the alternative half's name and not the
+  -- normal one. CR 710.5's CHOICE of that name off an unflipped card is
+  -- Prompt.ChooseCardName's, which offers no candidate list.
   Just obj
     | Object.flipped obj,
       Just flipped <- Card.flippedFace card ->
@@ -2180,25 +2139,11 @@ namesFor mObj card = case mObj of
     -- to the combined view for a name that resolves to no face.
     Just n -> maybe (Card.combinedNames card) (Set.singleton . Face.name) (Card.faceNamed n card)
 
--- CR 709.5 / 709.5b: the card whose HALVES this object has -- the copy snapshot's
--- when the object is copying something, and its own printed card's otherwise.
---
--- Rule 709.5's last sentence makes the shared type line's two static abilities
--- "as well as which half of that permanent a characteristic is in" part of the
--- object's copiable values, and CR 709.5b says the same of the halves'
--- existence. So which halves an object has is a question about its COPIABLE
--- values and not about the card printed underneath it: a Copy Enchantment that
--- copied a Room has that Room's two doors, and a Room that copied something else
--- has none. Parun.RoomSpec's "CR 709.5 a permanent that copied a Room enters with
--- neither door unlocked" is what proves it.
---
--- The object's OWN unlocked designations are what the caller then reads against
--- them. CR 709.5 lists no designation among the copiable values, so a copy
--- enters with both doors shut (CR 709.5d) whatever the copied Room had open.
---
--- A snapshot that carries no halves ends the question rather than falling back
--- to the printed card: CR 707.2 leaves a copy with the copied object's values,
--- so a Room that became a copy of a Blood Moon has stopped having doors.
+-- CR 709.5 / 709.5b: the card whose HALVES this object has, a copiable value: the
+-- copy snapshot's when it is copying something, its own printed card's otherwise.
+-- A snapshot that carries no halves ends the question (CR 707.2). The unlocked
+-- designations are not copied (CR 709.5d): data/scenarios/room's "CR 709.5 a permanent
+-- that copied a Room enters with neither door unlocked" proves it.
 halvesCardOf :: Object.Object -> Card.Type.Card -> Maybe Card.Type.Card
 halvesCardOf = copiableOf PC.halves (\card -> if Card.hasSharedTypeLine card then Just card else Nothing)
 
@@ -2329,26 +2274,11 @@ copiedHalfOf obj = do
 alternativeSpellOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 alternativeSpellOf = faceUpCopiable (copiableOf PC.alternativeSpell Card.alternativeSpellFace)
 
--- CR 723.2a / 723.2b: the PREPARE SPELL this object has -- the copy snapshot's
--- when the object is copying something, and its own printed card's otherwise
--- (copiableOf). The rule states the same thing rule 709.5b
--- does: "the existence and values of these alternative characteristics are part
--- of the object's copiable values". So having a prepare spell is a question about
--- an object's COPIABLE values and not about the card printed underneath it, and a
--- Clone that entered as a copy of a preparation card has one.
---
--- CR 723.3c's "ignoring other exceptions to the copying process that apply to
--- that permanent" does NOT license reading the printed card instead. That clause
--- is about CR 707.9's riders -- a copy effect that says "except it's a 1/1" --
--- being disregarded when the prepare copy is minted; rule 723.2b's own sentence
--- is untouched by it, and Parun.PreparationSpec's "CR 723.2b a Clone of the
--- Aviator becomes prepared and mints a Jump copy" is what proves the difference.
---
--- The value Parun.Engine.Projection.View.baseCharacteristics seeds
--- ProjectedCharacteristics.prepare from -- so a copy of a copy of a preparation
--- card goes on carrying the inset frame. Every zone, halvesOf's scope: CR 723.2a
--- says "a card, spell, or permanent that has a prepare spell", and CR 723.2b
--- copies the alternative characteristics' existence without naming a zone.
+-- CR 723.2a / 723.2b: the PREPARE SPELL this object has, a copiable value
+-- (copiableOf), in every zone. CR 723.3c's "ignoring other exceptions" is about
+-- CR 707.9's riders and does not license reading the printed card:
+-- data/scenarios/preparation's "CR 723.2b a Clone of the Aviator becomes prepared and
+-- mints a Jump copy" proves the difference.
 prepareSpellOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 prepareSpellOf = faceUpCopiable (copiableOf PC.prepare Card.prepareFace)
 
@@ -2384,35 +2314,18 @@ derivesFromCopiedHalves obj snapshot =
     || Maybe.isJust (copiedHalfOf obj)
 
 -- The face of the card an object is showing. Nothing when the id is unknown or
--- the object has no card behind it (an ability on the stack, CR 405.1).
+-- the object has no card behind it (CR 405.1).
 --
--- The seam every characteristic read goes through -- which is why CR 708.2's
--- substitution is HERE and nowhere else. "Face-down spells and face-down
--- permanents have no characteristics other than those listed by the ability or
--- rules that allowed the spell or permanent to be face down", and CR 708.2a
--- fixes the list for an ability that names none. Those listed values are the
--- object's COPIABLE values, CR 613.2b's layer 1b, so they replace the printed
--- face at the point every read starts from rather than being gathered as a
--- continuous effect -- see Card.faceDownFace.
---
--- The object still HAS its card (Object.source), and faceUpFaceOf below is how
--- CR 702.37e reads the morph cost off it. Parun.Engine.Visibility.sees answers
--- CR 708.5's who-may-look, and a seat's answerer gets the printing only
--- through that (Parun.Engine.Driver.seated).
+-- The seam every characteristic read goes through, so CR 708.2's substitution is
+-- HERE and nowhere else: a face-down object's listed values are its COPIABLE
+-- values (CR 613.2b's layer 1b), not a continuous effect (Card.faceDownFace). The
+-- object still HAS its card (faceUpFaceOf below).
 faceOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 faceOf oid gs = faceOfObject gs =<< lookupLayerOne oid gs
 
--- `faceOf` for a caller that already holds the object, and the function `faceOf`
--- itself is written in terms of -- ONE lookup where the chain through
--- faceUpFaceOf below took three (the facing, the card, and the object again for
--- resolveFaceFor).
---
--- Worth its own name because the projection's CR 113.6 walks read a face per
--- card in every hand and every library on every projection, and those lookups
--- were most of what the walk cost; see #1935.
---
--- EXHAUSTIVE over Facing, where `faceOf` above could only be exhaustive over a
--- Maybe: a third way for an object to be turned has to be classified here.
+-- `faceOf` for a caller that already holds the object: ONE lookup, since the
+-- projection's CR 113.6 walks read a face per card in every hand and library; see
+-- #1935.
 faceOfObject :: GameState.GameState -> Object.Object -> Maybe (Face.Face Card.Type.Card)
 faceOfObject gs obj = case Object.facing obj of
   Facing.FaceDown state -> Just (Card.faceDownFace (FaceDownState.listed state))
@@ -2422,9 +2335,8 @@ faceOfObject gs obj = case Object.facing obj of
 -- companion, and the value Parun.Engine.Projection.View.baseCharacteristics seeds
 -- ProjectedCharacteristics.names from.
 --
--- EMPTY for a face-down object, which is CR 708.2a's "no name" said in the one
--- way a set can say it, and empty again for an id that names nothing or an
--- object with no card behind it (CR 405.1: an ability on the stack).
+-- EMPTY for a face-down object (CR 708.2a) and for an id with no card behind it
+-- (CR 405.1).
 namesOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set CardName.CardName
 namesOf oid gs = case fmap Object.facing (lookupObject oid gs) of
   Just (Facing.FaceDown _) -> Set.empty
@@ -2761,10 +2673,10 @@ cardsOfWithLastKnown oid gs =
 sourceOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe Source.Source
 sourceOfWithLastKnown = liveOrLastKnown Object.source LastKnown.source
 
--- CR 108.3's owner through CR 608.2h: the live object's, else the one its record
--- kept. Read off the object rather than a projected view, since nothing moves
--- ownership. Parun.CountSpec's Daredevil pair drives both arms; PlayerRef.HolderOfBound
--- (The Deck of Many Things' 20 band) is another reader.
+-- CR 108.3's owner through CR 608.2h: the live object's, else the one its
+-- record kept. Read off the object rather than a projected view, since nothing
+-- moves ownership. data/scenarios/count's cr-108-3-* scenarios drive both arms;
+-- PlayerRef.HolderOfBound (The Deck of Many Things' 20 band) is another reader.
 ownerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 ownerWithLastKnown = liveOrLastKnown Object.owner LastKnown.owner
 
@@ -2826,8 +2738,8 @@ announcedXOf oid gs = Maybe.fromMaybe 0 (Monad.join (liveOrLastKnown Object.anno
 -- data/scenarios/conspiracy/ proves the command-zone stamp.
 --
 -- CR 613.7k: the stickers on it take new timestamps right after its own.
--- Parun.StickerSpec's "a turned-up permanent's name sticker restamps after an
--- earlier Witness Protection" proves it.
+-- data/scenarios/sticker/cr-613-7k-a-turned-up-permanent-s-name-sticker-restamps-after-an-earlier-witness-protection.json
+-- proves it.
 turnFacing :: Facing.Facing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 turnFacing facing oid gs =
   let (ts, stamped) = freshTimestamp gs
@@ -2873,43 +2785,19 @@ isDoubleFacedPermanent oid gs = case lookupObject oid gs of
             else Maybe.mapMaybe (cardOfSource gs . Just . sourceOfComponent) (Foldable.toList components)
      in Foldable.any Card.refusesFaceDown cards
 
--- CR 701.27a over ONE object: "turn it over so that its other face is up", or
--- leave the map exactly as it was. The primitive BOTH transform paths share --
--- Parun.Engine.Resolve's CR 701.27a opcode, which adds CR 701.27g's already-turned
--- gate on top, and Parun.Engine.Daytime's CR 702.145c/f sweep, which has no such
--- gate because that rule turns a permanent over from a STATIC ability rather than
--- from an ability on the stack.
+-- CR 701.27a over ONE object: turn it over, or leave the map as it was. The
+-- primitive the CR 701.27a opcode (which adds CR 701.27g's already-turned gate)
+-- and Parun.Engine.Daytime's sweep share.
 --
--- ONE FIELD, in place (for a merged permanent its components' faces and its
--- merge stamps, for a double-faced token copy its stamps, `turnedObject`
--- below), because CR 712.15 says the permanent is not a new object:
--- "when a double-faced permanent transforms or converts, it doesn't become a new
--- object. Any effects that applied to that permanent will continue to apply to
--- it." So no id is minted and damage, counters and attachments ride through
--- untouched. CR 400.7 is the negative half of the same claim: this is not a zone
--- change, so nothing mints an incarnation.
+-- In place, because the permanent is not a new object (CR 712.15). TWO stamps:
+-- Object.turnedOverAt takes the caller's `now`, one for every permanent turned at
+-- once (CR 608.2f), so CR 701.27g cannot tell simultaneous victims apart;
+-- Object.timestamp takes a fresh one PER PERMANENT (CR 613.7g), because
+-- Projection's abilityRemovalAfter rests on two objects never sharing one. The
+-- callers order the ids first (CR 613.7m, Parun.Engine.Restamp.order).
 --
--- The TIMESTAMP is the one thing that does not ride through: CR 613.7g gives a
--- double-faced permanent a new one each time it transforms or converts. Rule
--- 712.15 does not deny it -- turnFacing above restamps without minting an object
--- either, which is CR 613.7f.
---
--- TWO stamps, and they answer different questions. Object.turnedOverAt takes
--- `now`, supplied by the caller so that a caller turning SEVERAL permanents over
--- at once -- CR 608.2f for one Moonmist, CR 702.145c for one nightfall -- gives
--- them all the same one, CR 701.27g's comparison against a resolving ability
--- being unable to tell simultaneous victims apart. Object.timestamp takes a fresh
--- one PER PERMANENT, because CR 613.7g stamps the permanent rather than the
--- turning-over and Parun.Engine.Projection's abilityRemovalAfter rests on two
--- objects never sharing a timestamp.
---
--- CR 613.7m's APNAP order over the permanents one instruction restamps at once is
--- the CALLER's: every road hands the ids to Parun.Engine.Restamp.order first, and
--- this fold takes them in that order.
---
--- Reads the object's OWN card (cardOf), never a projected one, which is the
--- footing Object.face is stored on: CR 701.27d's first Example turns on a Clone
--- being a one-faced card whatever it copied, and that is the same read.
+-- Reads the object's OWN card (cardOf), never a projected one: a Clone is a
+-- one-faced card whatever it copied (CR 701.27d).
 --
 -- CR 613.7k: the stickers on it take new timestamps right after its own. A
 -- regression fence: no test transforms a stickered permanent.
@@ -3201,7 +3089,7 @@ noteUnder acquisition oid gs = Map.lookup acquisition =<< Map.lookup oid (GameSt
 -- readers that hold an Object and no GameState, so a creature Mirrorweave made a
 -- copy of a Room has that Room's halves (CR 709.5b) rather than its own card's.
 -- A read only, never written back: Parun.Engine.Expiry ends the copy by sweeping
--- the row. Parun.RoomSpec's "CR 709.5b a creature Mirrorweave makes a copy of an
+-- the row. data/scenarios/room's "CR 709.5b a creature Mirrorweave makes a copy of an
 -- animated Room has its halves" proves it.
 lookupLayerOne :: ObjectId.ObjectId -> GameState.GameState -> Maybe Object.Object
 lookupLayerOne oid gs = (\obj -> Maybe.fromMaybe obj (storedLayerOneOf oid gs obj)) <$> lookupObject oid gs
@@ -3383,7 +3271,8 @@ frontFaceQuestion object gs = case Object.source object of
 -- the battlefield, no card behind it, CR 701.27d's card that is not double-faced,
 -- CR 701.27e's instant or sorcery face, CR 713.1c's melded permanent, CR
 -- 712.12a's face-down one -- and
--- Parun.Engine.Resolve's `turnOver` adds CR 701.27g and CR 702.145b on top. A
+-- Parun.Engine.Resolve.Common's turnsOver adds CR 701.27g and CR 702.145b on top.
+-- A
 -- turn that did not happen is not an event, so both roads read the answer here
 -- rather than each keeping its own list, and neither can come to disagree with
 -- the write about what turned.
@@ -4202,17 +4091,6 @@ honourShuffle offered answer =
     else offered
 
 -- The cast an event describes, if it is one (CR 601.2i).
---
--- HERE rather than beside Parun.Engine.Event's other GameEvent classifiers, and
--- only because of the import graph: Parun.Engine.PlayerEffect.castsThisTurn is a
--- caller, and Parun.Engine.Event.Core now asks that module CR 701.6a's
--- counterability question -- so an Event.castOf would put the two modules in a
--- cycle. Nothing about GameEvent is owned by Event --
--- Parun.Engine.Projection and Parun.Engine.Count already case on it too.
---
--- The whole record rather than the caster alone, which is all castsThisTurn
--- wants: Parun.Engine.Event.Match.castOrdinal needs the spell's id off the same arm,
--- to find where in the log the cast it is matching sits.
 castOf :: GameEvent.GameEvent -> Maybe SpellWasCast.SpellWasCast
 castOf event = case event of
   GameEvent.SpellCast cast -> Just cast
@@ -4601,17 +4479,9 @@ abilityResolved event = case event of
 
 -- The discard an event describes, if it is one (CR 701.9a).
 --
--- castOf's sibling, and here for its import-graph reason: the caller is
--- Parun.Engine.Quantity's CardsDiscarded arm, and Parun.Engine.Event.Core
--- imports that module's callers rather than the other way about.
---
--- The Moved event the same discard files is deliberately not an arm, and the zone
--- change is the wrong record in both directions: CR 701.1 and CR 701.9a make
--- discarding the keyword ACTION of moving a card from a hand to a graveyard, so a
--- move no effect performed as a discard is not one, and CR 701.9c leaves a
--- redirected discard still discarded though it never reached a graveyard.
---
--- The CAUSE is not consulted, CR 702.29a making a cycled card a discarded one.
+-- Not the Moved event the same discard files: a move no effect performed as a
+-- discard is not one (CR 701.9a), and a redirected discard is still one (CR
+-- 701.9c). The CAUSE is not consulted (CR 702.29a).
 discardOf :: GameEvent.GameEvent -> Maybe Discarded.Discarded
 discardOf event = case event of
   GameEvent.Discarded discarded -> Just discarded
@@ -5139,8 +5009,8 @@ movedChange event = case event of
 -- Recipient.objectOf, so the exhaustive GameEvent case and CR 120.8's fence are
 -- written once and neither reader can drift from the other.
 --
--- castOf's, discardOf's and enteredBattlefield's sibling, and here for their
--- import-graph reason: the callers are Parun.Engine.Quantity's
+-- castOf's, discardOf's and enteredBattlefieldChange's sibling, and here for
+-- their import-graph reason: the callers are Parun.Engine.Quantity's
 -- PlayersDealtDamage arm, Parun.Engine.Projection's fold for
 -- Filter.DealtDamageThisTurn, Parun.Engine.Count.dealtDamageTo's for
 -- Filter.DealtDamageTo, and damageInLog's for the finished turns.
@@ -5451,9 +5321,9 @@ damageDealtThisTurn direction measure admits gs oid =
 -- The player an event describes gaining or losing life, as the direction asks,
 -- and how much (CR 119.3).
 --
--- castOf's, discardOf's, enteredBattlefield's and damageRecipient's sibling, and
--- here for their import-graph reason: the caller is Parun.Engine.Quantity's
--- LifeChanged arm.
+-- castOf's, discardOf's, enteredBattlefieldChange's and damageRecipient's
+-- sibling, and here for their import-graph reason: the caller is
+-- Parun.Engine.Quantity's LifeChanged arm.
 --
 -- The AMOUNT rides along because the question the caller asks is "how much", not
 -- "how many times" -- CR 702.15e keeps two simultaneous lifelink gains separate

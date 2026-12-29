@@ -15,8 +15,6 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.WhileLimit as WhileLimit
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: Codec.Codec Duration.Duration
 codec =
   Arm.tagged

@@ -25,6 +25,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Effect as Effect
@@ -195,20 +196,44 @@ unless priceable =
       payer c s = case fmap PayGate.payer (Clause.payGate c) of
         Just p@(PlayerRef.HolderOfBound {}) | Maybe.isNothing (Scope.person s) -> s {Scope.whom = Just p}
         _ -> s
+      -- "Unless you pay its mana cost", which is reckoned from the object.
+      unpriced = Cost.Type.MkCost {Cost.Type.mana = Nothing, Cost.Type.components = mempty} :| []
+      reckoned (es, slot) =
+        let c = paying PayBranch.IfNotPaid (PlayerRef.InSlot Target.youSlot, unpriced) es
+         in c {Clause.payGate = fmap (\p -> p {PayGate.basis = Just (CostBasis.MkCostBasis slot (ManaCost.MkManaCost []))}) (Clause.payGate c)}
    in Grammar.mentioning " unless " . Reference.noting payer . announcing $
-        Grammar.embed
-          (\(es, (costs, price)) -> pricing price (paying PayBranch.IfNotPaid costs es))
-          (\c -> fmap (\(costs, es) -> (es, (costs, priceOf c))) (paid c))
-          (Grammar.both priceable (Grammar.before " unless " (charging who)))
+        Grammar.choice
+          [ Grammar.embed
+              (\(es, (costs, price)) -> pricing price (paying PayBranch.IfNotPaid costs es))
+              (\c -> fmap (\(costs, es) -> (es, (costs, priceOf c))) (paid c))
+              (Grammar.both priceable (Grammar.before " unless " (charging who))),
+            Grammar.mentioning "unless you pay its mana cost" $
+              Grammar.embed
+                reckoned
+                (\c -> fmap ((,) (Sentence.effects c) . CostBasis.slot) (Clause.payGate c Monad.>>= PayGate.basis))
+                (Grammar.both priceable (Grammar.before " unless you pay " (Grammar.after (Reference.pronoun "its") " mana cost")))
+          ]
 
--- | "Defending player may pay {4}. If that player doesn't, ...".
-refused :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
-refused sentences =
-  announcing $
-    Grammar.embed
-      (uncurry (paying PayBranch.IfNotPaid))
-      paid
-      (Grammar.both (Grammar.both (Grammar.after Reference.player " may ") (Syntax.Cost.options Syntax.Cost.Base)) (Grammar.choice [Grammar.before ". if that player doesn't, " sentences, Grammar.before ". if they don't, " sentences]))
+-- | "Defending player may pay {4}. If that player doesn't, ...", or "if they do".
+answered :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+answered sentences =
+  let -- "They" are then who was asked.
+      payer = Reference.noting (\p s -> case p of PlayerRef.InSlot _ -> s; _ -> s {Scope.whom = Just p, Scope.person = Nothing}) Reference.player
+      offer = Grammar.both (Grammar.after payer " may ") (Syntax.Cost.options Syntax.Cost.Base)
+      eitherWay branch words_ = Grammar.embed (uncurry (paying branch)) paid (Grammar.both offer (Grammar.choice (fmap (\w -> Grammar.before (". if " <> w <> ", ") sentences) words_)))
+   in announcing (Grammar.choice [eitherWay PayBranch.IfNotPaid ["that player doesn't", "they don't", "the player doesn't"], eitherWay (PayBranch.IfPaid Nothing) ["that player does", "they do", "the player does"]])
+
+-- | "Counter target spell unless its controller pays {2}. If they do, surveil 2",
+-- the payment offered once, by the clause at the place given.
+conceded :: Natural.Natural -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Effect] -> Grammar [Clause.Clause Card.Card Ability]
+conceded place gate_ sentence =
+  let make (c, es) = fmap (\(bill, _) -> [c, again (paying (PayBranch.IfPaid Nothing) bill es)]) (paid c)
+      again c = c {Clause.payGate = fmap (\p -> p {PayGate.offeredAt = Just (ClauseIndex.MkClauseIndex place)}) (Clause.payGate c)}
+      match cs = case cs of
+        [a, b] -> Just (a, Sentence.effects b)
+        _ -> Nothing
+   in Grammar.whereSaid [". if they do, ", " player does, "] $
+        Grammar.partial make (\cs -> match cs >>= \x -> Monad.guard (make x == Just cs) *> Just x) (Grammar.both gate_ (Grammar.choice (fmap (\w -> Grammar.before (". if " <> w <> ", ") sentence) ["they do", "that player does", "the player does"])))
 
 anyone :: PlayerRef.PlayerRef
 anyone = PlayerRef.Relative PlayerRelation.AnyPlayer

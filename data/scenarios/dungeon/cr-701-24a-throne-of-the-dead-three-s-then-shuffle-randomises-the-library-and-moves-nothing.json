@@ -3,114 +3,31 @@
     "active": "alice",
     "seats": [
       {
-        "battlefield": [
-          {
-            "card": "Synthetic Undercity Stair",
-            "label": "stair"
-          },
-          {
-            "card": "Island",
-            "label": "i1"
-          },
-          {
-            "card": "Island",
-            "label": "i2"
-          },
-          {
-            "card": "Island",
-            "label": "i3"
-          },
-          {
-            "card": "Island",
-            "label": "i4"
-          },
-          {
-            "card": "Island",
-            "label": "i5"
-          },
-          {
-            "card": "Island",
-            "label": "i6"
-          },
-          {
-            "card": "Island",
-            "label": "i7"
-          },
-          {
-            "card": "Island",
-            "label": "i8"
-          },
-          {
-            "card": "Island",
-            "label": "i9"
-          },
-          {
-            "card": "Island",
-            "label": "i10"
-          },
-          {
-            "card": "Island",
-            "label": "i11"
-          },
-          {
-            "card": "Island",
-            "label": "i12"
-          },
-          {
-            "card": "Island",
-            "label": "i13"
-          },
-          {
-            "card": "Island",
-            "label": "i14"
-          },
-          {
-            "card": "Island",
-            "label": "i15"
-          },
-          {
-            "card": "Island",
-            "label": "i16"
-          },
-          {
-            "card": "Island",
-            "label": "i17"
-          },
-          {
-            "card": "Island",
-            "label": "i18"
-          },
-          {
-            "card": "Island",
-            "label": "i19"
-          },
-          {
-            "card": "Island",
-            "label": "i20"
-          },
-          {
-            "card": "Island",
-            "label": "i21"
-          },
-          {
-            "card": "Island",
-            "label": "i22"
-          },
-          {
-            "card": "Island",
-            "label": "i23"
-          },
-          {
-            "card": "Island",
-            "label": "i24"
-          },
-          {
-            "card": "Island",
-            "label": "i25"
-          }
-        ],
+        "battlefield": [],
         "dungeons": [
           "Undercity"
+        ],
+        "hand": [
+          {
+            "card": "Trailblazer's Torch",
+            "label": "t1"
+          },
+          {
+            "card": "Trailblazer's Torch",
+            "label": "t2"
+          },
+          {
+            "card": "Trailblazer's Torch",
+            "label": "t3"
+          },
+          {
+            "card": "Trailblazer's Torch",
+            "label": "t4"
+          },
+          {
+            "card": "Trailblazer's Torch",
+            "label": "t5"
+          }
         ],
         "library": [
           {
@@ -146,6 +63,7 @@
             "card": "Island"
           }
         ],
+        "manaPool": "CCCCCCCCCCCCCCCCCCCC",
         "name": "alice"
       },
       {
@@ -169,23 +87,26 @@
     "step": "PrecombatMain"
   },
   "description": "Throne of the Dead Three's \"then shuffle\" reorders the library and moves nothing into it",
-  "note": "CR 701.24a: five ventures down Undercity's last arrows (Secret Entrance, Lost Well, Stash, Catacombs, Throne of the Dead Three), the one path on which no room takes a card out of a library of ten, so Throne's reveal covers all of it. The shuffle is answered by reversing, so the order after it is decidable; Catacombs, one room earlier, touches no library.",
+  "note": "CR 701.24a: five Trailblazer's Torches take the initiative and venture (CR 727.2) down Undercity's last arrows (Secret Entrance, Lost Well, Stash, Catacombs, Throne of the Dead Three), the one path on which no room takes a card out of a library of ten, so Throne's reveal covers all of it. The shuffle is answered by reversing, so the order after it is decidable; Catacombs, one room earlier, touches no library.",
   "timeline": [
     {
       "do": {
-        "Activate": {
-          "ability": 0,
-          "mana": [
-            "$i1",
-            "$i2",
-            "$i3",
-            "$i4",
-            "$i5",
-            null
-          ],
-          "object": "$stair"
+        "Cast": {
+          "object": "$t1"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -220,14 +141,14 @@
           "with": [
             "$piker",
             "$evangel",
-            "Island#26",
-            "Island#27",
-            "Island#28",
-            "Island#29",
-            "Island#30",
-            "Island#31",
-            "Island#32",
-            "Island#33"
+            "Island",
+            "Island#2",
+            "Island#3",
+            "Island#4",
+            "Island#5",
+            "Island#6",
+            "Island#7",
+            "Island#8"
           ]
         }
       },
@@ -237,19 +158,22 @@
     },
     {
       "do": {
-        "Activate": {
-          "ability": 0,
-          "mana": [
-            "$i6",
-            "$i7",
-            "$i8",
-            "$i9",
-            "$i10",
-            null
-          ],
-          "object": "$stair"
+        "Cast": {
+          "object": "$t2"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -296,19 +220,22 @@
     },
     {
       "do": {
-        "Activate": {
-          "ability": 0,
-          "mana": [
-            "$i11",
-            "$i12",
-            "$i13",
-            "$i14",
-            "$i15",
-            null
-          ],
-          "object": "$stair"
+        "Cast": {
+          "object": "$t3"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -338,19 +265,25 @@
     },
     {
       "do": {
-        "Activate": {
-          "ability": 0,
+        "Cast": {
           "mana": [
-            "$i16",
-            "$i17",
-            "$i18",
-            "$i19",
-            "$i20",
             null
           ],
-          "object": "$stair"
+          "object": "$t4"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -373,14 +306,14 @@
           "is": [
             "Goblin Piker",
             "Cabal Evangel",
-            "Island#30",
-            "Island#31",
-            "Island#32",
-            "Island#33",
-            "Island#34",
-            "Island#35",
-            "Island#36",
-            "Island#37"
+            "Island#5",
+            "Island#6",
+            "Island#7",
+            "Island#8",
+            "Island#9",
+            "Island#10",
+            "Island#11",
+            "Island#12"
           ],
           "of": "Zone",
           "player": "alice",
@@ -406,19 +339,25 @@
     },
     {
       "do": {
-        "Activate": {
-          "ability": 0,
+        "Cast": {
           "mana": [
-            "$i21",
-            "$i22",
-            "$i23",
-            "$i24",
-            "$i25",
             null
           ],
-          "object": "$stair"
+          "object": "$t5"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
@@ -451,14 +390,14 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Island#37",
-            "Island#36",
-            "Island#35",
-            "Island#34",
-            "Island#33",
-            "Island#32",
-            "Island#31",
-            "Island#30",
+            "Island#12",
+            "Island#11",
+            "Island#10",
+            "Island#9",
+            "Island#8",
+            "Island#7",
+            "Island#6",
+            "Island#5",
             "Goblin Piker"
           ]
         }
@@ -471,14 +410,14 @@
       "check": {
         "View": {
           "is": [
-            "Island#30",
-            "Island#31",
-            "Island#32",
-            "Island#33",
-            "Island#34",
-            "Island#35",
-            "Island#36",
-            "Island#37",
+            "Island#5",
+            "Island#6",
+            "Island#7",
+            "Island#8",
+            "Island#9",
+            "Island#10",
+            "Island#11",
+            "Island#12",
             "Goblin Piker"
           ],
           "of": "Zone",

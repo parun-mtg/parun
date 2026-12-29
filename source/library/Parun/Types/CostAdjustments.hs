@@ -37,36 +37,20 @@ data CostAdjustments = MkCostAdjustments
     -- the reduction that states it is bound by it. Parun.Engine.CostAdjustments.applyAdjustments
     -- folds them one at a time for that reason.
     reductions :: [AppliedReduction.AppliedReduction],
-    -- | CR 601.2f's other half of "cost increases", the one that is not mana at
-    -- all: the additional non-mana components an effect adds to the cost
-    -- (Brutal Suppression's @Sacrifice a land@). Appended to the cost's own
-    -- components by Parun.Engine.Cost.plusComponents, so an added component is
-    -- paid, gated and ordered by exactly the machinery a printed one is --
-    -- except an added LOYALTY component (Carth the Lion's @[+1]@), which CR 606.5
-    -- merges into the printed one instead of leaving beside it.
+    -- | CR 601.2f: the additional non-mana components effects add to the cost
+    -- (Brutal Suppression's @Sacrifice a land@), to a spell's as to an
+    -- activation's (CR 602.2b). Appended by Parun.Engine.Cost.plusComponents,
+    -- so an added component is paid, gated and ordered as a printed one is --
+    -- except an added LOYALTY component (Carth the Lion's @[+1]@), which CR
+    -- 606.5 merges into the printed one.
     --
-    -- A LIST rather than one component, matching Parun.Types.Cost.components:
-    -- several effects can add to one cost at once, so even a vocabulary where
-    -- each effect adds a single component has to accumulate here.
+    -- Each component is PAIRED WITH ITS OWN SCALE, since "for each black mana
+    -- symbol in their mana costs" is one effect's sentence. The scale is not
+    -- resolved here: a gatherer is handed an OBJECT and never a cost.
     --
-    -- Each component PAIRED WITH ITS OWN SCALE, the way the reductions above are
-    -- paired with their own floors and for the same reason: "for each black mana
-    -- symbol in their mana costs" is one effect's sentence, so a scaled addition
-    -- beside an unscaled one must expand by its own count. The scale is not
-    -- resolved here because a gatherer is handed an OBJECT and never a cost;
-    -- Parun.Engine.Cost.plusComponents holds the cost and cashes it there.
-    --
-    -- SEPARATE from `increases` above rather than folded into it, for the reason
-    -- that field is separate from `reductions`: the two do not have the same
-    -- shape, and CR 601.2f orders the mana arithmetic (increases, then
-    -- reductions, then the floor) in a way that a non-mana component takes no
-    -- part in -- nothing reduces a "sacrifice a land" away.
-    --
-    -- Written on BOTH sides of CR 601.2f: an activation cost's additions (Brutal
-    -- Suppression, by CR 602.2b) and a spell's (Drought, or its own
-    -- Parun.Types.CostReduction's, Phyrexian Purge's life). A spell's own
-    -- PRINTED additional costs are not among them -- those are card text and
-    -- arrive through Parun.Engine.Cost.plus at CR 601.2b instead.
+    -- SEPARATE from `increases`: a non-mana component takes no part in CR
+    -- 601.2f's mana arithmetic. A spell's own PRINTED additional costs arrive
+    -- through Parun.Engine.Cost.plus at CR 601.2b instead.
     components :: [(CostScale.CostScale, CostComponent.CostComponent Keyword.Keyword)],
     -- | CR 601.2f's "effects that directly affect the total cost": the
     -- Parun.Types.CostChange.AtLeast floors, applied once every increase and

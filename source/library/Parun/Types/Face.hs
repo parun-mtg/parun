@@ -181,28 +181,16 @@ data Face card = MkFace
     -- Parun.Types.ProjectedCharacteristics.countsAsNamedFor, which a layer-6
     -- wipe empties (Yixlid Jailer), and read by Filter.HasName.
     countsAsNamedFor :: Set.Set CardName.CardName,
-    -- | CR 702, counted. A card can print the same keyword twice -- Apex
-    -- Devastator's "Cascade, cascade, cascade, cascade" -- and CR 702.85c makes
-    -- each instance trigger separately, so the count is printed text rather than
-    -- something the layer fold introduces. The same shape
-    -- Parun.Types.ProjectedCharacteristics.keywords carries, which is what lets CR
-    -- 707.2's copiable values keep all four instances.
+    -- | CR 702, counted: a card can print the same keyword twice (Apex
+    -- Devastator's "Cascade, cascade, cascade, cascade"), and each instance
+    -- triggers separately (CR 702.85c). An absent keyword is an absent key,
+    -- never zero.
     --
-    -- Zero is not a value this holds: an absent keyword is an absent key, and
-    -- Parun.Codec.Face's wire form -- one array entry per instance -- has no way to
-    -- spell it. Contrast Parun.JsonCodec.Common.multiset, whose counters really do
-    -- reach zero.
-    --
-    -- The closed half must read this through Parun.Engine.Projection.keywordsOf, never
-    -- directly, since layer 6 grants and removes abilities. A GRAVEYARD reader of rule
-    -- 702.34a's flashback goes through the projection, so a granted one reaches
-    -- the cost (Parun.Engine.Cost.costsFor). So do the HAND readers of rule
-    -- 702.8a's flash (Parun.Engine.Cast.instantSpeed: Teferi, Mage of Zhalfir's
-    -- grant, Patriar's Humiliation's perpetual removal) and of rule 702.62a's
-    -- suspend and rule 702.170a's plot (Parun.Engine.Suspend.suspendOf,
-    -- Parun.Engine.Plot.plotCostsOf). Parun.Engine.Cast.castFacings reads rule
-    -- 702.37a's morph and rule 702.168a's disguise printed, less a layer-6
-    -- wipe.
+    -- The closed half must read this through
+    -- Parun.Engine.Projection.keywordsOf, never directly, since layer 6 grants
+    -- and removes abilities, in a graveyard and a hand too.
+    -- Parun.Engine.Cast.castFacings reads rule 702.37a's morph and rule
+    -- 702.168a's disguise printed, less a layer-6 wipe.
     keywords :: Map.Map Keyword.Keyword Natural.Natural,
     -- | CR 204.1/204.2: the colour indicator printed left of the type line. An
     -- object is each colour it denotes, IN ADDITION to the colours of its mana
@@ -315,44 +303,27 @@ data Face card = MkFace
     -- one place the two are put together; a reader that wants every permission a
     -- card has must do the same.
     castingPermissions :: [CastingPermission.CastingPermission],
-    -- | CR 601.3: this face's PRINTED casting restrictions -- the clauses of a
-    -- "Cast this spell only during ..." that WITHHOLD a cast the rules would
-    -- otherwise allow. Rally the Troops is
-    -- `[DuringPhase (Combat DeclareAttackers), AttackedThisStep]`.
-    --
-    -- The mirror of castingPermissions above, running the other way, which is why
-    -- it is a second field and not more arms on that one: CR 601.3 is one sentence
-    -- with two halves (a rule or effect allows / no rule or effect prohibits), and
-    -- Parun.Engine.Cast has to know which half an entry belongs to. ALL of these
-    -- must hold for a cast to be legal, where one permission suffices.
+    -- | CR 601.3: this face's PRINTED casting restrictions, ALL of which must
+    -- hold for a cast to be legal, where one of castingPermissions above
+    -- suffices. Rally the Troops is `[DuringPhase (Combat DeclareAttackers),
+    -- AttackedThisStep]`.
     --
     -- Read off the card less a layer-6 wipe reaching the spell (CR 113.6e,
-    -- Parun.Engine.Projection.View.wipedFace).
-    --
-    -- SELF-scoped and printed-only, which is the whole difference between this and
-    -- the other producer CR 601.3's "rule or effect" names. A prohibition aimed at
-    -- a PLAYER -- Rule of Law, Silence -- is a continuous effect on the CR 613.11
-    -- axis (playerAbilities / Effect.AffectPlayers); every entry here is a card
-    -- restricting only itself.
+    -- Parun.Engine.Projection.View.wipedFace). Each restricts only this card: a
+    -- prohibition aimed at a PLAYER (Rule of Law, Silence) is a continuous
+    -- effect on the CR 613.11 axis.
     castingRestrictions :: [CastingRestriction.CastingRestriction],
-    -- | CR 702.5a: this face's `enchant` abilities, restricting what an Aura spell
-    -- can target and what an Aura can enchant. Empty for every card that is not an
-    -- Aura; the CardSpec lint family holds the biconditional both ways.
+    -- | CR 702.5a: this face's `enchant` abilities, restricting what an Aura
+    -- spell can target and what an Aura can enchant. The CardSpec lint family
+    -- holds that exactly the Auras have one.
     --
-    -- TargetSlots, not Filters, because CR 702.5d's enchant-player Auras need the
-    -- Pool axis and TargetSlot already is {pool, filter}. A LIST, because CR 702.5c
-    -- makes multiple instances of enchant all apply -- printed order, the order the
-    -- other ability lists on this record keep. Parun.Engine.Card.foldEnchant is the
-    -- conjunction every reader goes through, and the one place that rule is
-    -- applied.
+    -- TargetSlots, not Filters, because CR 702.5d's enchant-player Auras need
+    -- the Pool axis. A LIST, because every instance applies (CR 702.5c),
+    -- through Parun.Engine.Card.foldEnchant.
     --
-    -- PRINTED, and no longer the whole story on the battlefield: an effect can
-    -- GRANT an enchant ability (Modification.GainEnchant), which
-    -- Parun.Engine.Projection seeds this field into and appends to, so
-    -- Parun.Engine.Attach and Parun.Engine.Sba fold the PROJECTED list -- and so do
-    -- the cast and resolve paths, since CR 702.103b's bestow grants a SPELL an
-    -- enchant ability. Parun.Engine.Card.enchantSlotMap is what still reads this
-    -- field alone, for a caller holding a face and no object.
+    -- PRINTED: an effect can GRANT an enchant ability
+    -- (Modification.GainEnchant; CR 702.103b's bestow, a SPELL included), so
+    -- everything but Parun.Engine.Card.enchantSlotMap folds the PROJECTED list.
     enchant :: [TargetSlot.TargetSlot],
     -- | CR 113.6g: a can't-be-countered ability functions on the stack (Rending
     -- Volley). Seeds the copiable ProjectedCharacteristics.counterability, which
@@ -395,43 +366,20 @@ data Face card = MkFace
     -- refute this.
     modeChooser :: PlayerRelation.PlayerRelation,
     -- | CR 101.1: the ceilings this face's own words put on the value of X its
-    -- controller announces at CR 601.2b -- Soul Immolation's "X can't be greater
-    -- than the greatest toughness among creatures you control". Empty for every
-    -- card that states none, which is nearly all of them -- Scryfall
-    -- `o:/X can.t be greater than/`, 2026-08-20, is what finds the ones that do.
+    -- controller announces at CR 601.2b -- Soul Immolation's "X can't be
+    -- greater than the greatest toughness among creatures you control".
     --
-    -- A LIST because a face can carry more than one such sentence and CR 101.2
-    -- makes every one of them bind: Parun.Engine.Card.merge2 concatenates the two
-    -- halves of a split card here, as it does every other ability list, so CR
-    -- 709.4c's combined view and CR 702.102b's fused split spell answer to both
-    -- halves' ceilings at once. Parun.Engine.Cost.maximumX is where the pair
-    -- becomes one bound.
+    -- A LIST because every such sentence binds (CR 101.2):
+    -- Parun.Engine.Card.merge2 concatenates a split card's halves (CR 702.102b,
+    -- 709.4c), and Parun.Engine.Cost.maximumX makes the one bound.
     --
-    -- CR 101.1 and not CR 107.3a is the rule with the force here: rule 107.3a
-    -- says only that the controller "chooses and announces the value of X", and
-    -- CR 601.2b says only where in the announcement that happens. Neither bounds
-    -- the choice. What bounds it is the card's own sentence overriding the rules
-    -- that would otherwise leave X free, which is rule 101.1 -- reinforced by CR
-    -- 101.2, the printed sentence being a "can't".
+    -- ON THE FACE rather than on Parun.Types.CostComponent, since the ceiling
+    -- binds ONE announced value (CR 107.3a), which may sit in the mana cost, in
+    -- an additional cost, or in both.
     --
-    -- ON THE FACE rather than on Parun.Types.CostComponent, and that is what makes
-    -- the field able to answer for both halves of a cost: the ceiling binds ONE
-    -- announced value (CR 107.3a), which may sit in the mana cost (Open the Way's
-    -- {X}{G}{G}), in an additional cost (Soul Immolation's blight X), or in both
-    -- at once. A ceiling carried by the component would be invisible to the mana
-    -- half.
-    --
-    -- Quantities and not Naturals: every printing states a per-board amount, and
-    -- Parun.Engine.Cost.maximumX evaluates it against this face's controller and
-    -- the spell on the stack.
-    --
-    -- Read ONCE, at the announcement, and never again -- CR 601.2b announces the
-    -- value and no later rule re-reads it, so a creature that leaves in response
-    -- does not shrink an X already announced.
-    --
-    -- A SPELL's X alone. The same sentence printed on an ACTIVATED ability bounds
-    -- the X announced through CR 602.2b and lives on
-    -- Parun.Types.ActivatedAbility.maximumX, one card being able to print both.
+    -- Read ONCE, at the announcement, so a creature that leaves in response
+    -- does not shrink an X already announced. A SPELL's X alone: an ACTIVATED
+    -- ability's is Parun.Types.ActivatedAbility.maximumX.
     maximumX :: [Quantity.Quantity],
     -- | CR 101.1: the floor this face's own words put on that X -- Mind Grind's
     -- "X can't be 0". 0 for a face that states none. A SPELL's X alone, as
@@ -639,23 +587,14 @@ data Face card = MkFace
     -- how a card that says nothing about this window is never offered one.
     mulliganActions :: [HandAction.HandAction card],
     -- | CR 103.6 / 103.6a / 103.6b: this face's opening-hand actions, shaped
-    -- exactly like mulliganActions above and read the same way, unprinted
-    -- removal included (CR 113.6) -- Leyline of Sanctity's rule 103.6a
-    -- battlefield action, and Chancellor of the Forge's rule 103.6b reveal.
+    -- and read as mulliganActions above are -- Leyline of Sanctity, Chancellor
+    -- of the Forge. Not a reuse: CR 103.5b's window sits AT a declaration, and
+    -- this one opens once the whole mulligan process is complete.
     --
-    -- The SIBLING of mulliganActions, not a reuse: the two windows are at different
-    -- times (CR 103.5b sits AT a declaration, CR 103.6 opens once the whole
-    -- mulligan process is complete), and a card that acts at one must not be
-    -- offered at the other.
-    --
-    -- Unlike that window, this one reveals each card at most once -- CR 103.6b,
-    -- and Parun.Types.HandWindowCap for why the cap spares a rule 103.6a action.
-    -- Proved on a card granting one of each by MulliganSpec's "CR 103.6: a card
-    -- revealed first may still begin the game on the battlefield".
-    --
-    -- Gemstone Caverns is the printing that writes a HandAction's gate: "you're
-    -- not the starting player" allows the action to some players and not others,
-    -- which no CR 103.5b card says.
+    -- This window reveals each card at most once (CR 103.6b,
+    -- Parun.Types.HandWindowCap), proved on a card granting one of each by
+    -- MulliganSpec's "CR 103.6: a card revealed first may still begin the game
+    -- on the battlefield".
     openingHandActions :: [HandAction.HandAction card],
     -- | A vanguard's "you begin the game with", taken from the command zone
     -- (CR 902.7) beside the starting life totals (CR 103.4), by
@@ -708,7 +647,7 @@ defaultSpell =
 keywordSet :: Face card -> Set.Set Keyword.Keyword
 keywordSet = Map.keysSet . keywords
 
--- | The sixteen lists of rules a printed face declares.
+-- | The lists of CR 613.11 rules a printed face declares.
 ruleAbilities :: Face card -> RuleAbilities.RuleAbilities
 ruleAbilities face =
   RuleAbilities.MkRuleAbilities
@@ -730,8 +669,8 @@ ruleAbilities face =
       RuleAbilities.counterLimits = counterLimits face
     }
 
--- | 'ruleAbilities''s inverse: the face with its sixteen lists replaced by
--- these. Matched positionally, so a seventeenth family fails to compile here.
+-- | 'ruleAbilities''s inverse: the face with those lists replaced by these.
+-- Matched positionally, so a new family fails to compile here.
 withRuleAbilities :: RuleAbilities.RuleAbilities -> Face card -> Face card
 withRuleAbilities (RuleAbilities.MkRuleAbilities prohibitions attach attacking permissions attacks blocking extra blocks combat counters keywordCosts entries objects targets untaps limits) face =
   face

@@ -40,31 +40,17 @@ data EventShape keyword
     -- battlefield", which GameEvent.LeftTheGame answers too.
     MovedFrom Zone.Zone
   | -- | CR 713.8e's second half: how many CARDS were put into this zone, from
-    -- anywhere.
+    -- anywhere. MovedBetween counts OBJECTS, and a melded permanent's death is
+    -- one object that moved and two cards that arrived.
     --
-    -- MovedBetween above is the same rule's first half and counts OBJECTS, which
-    -- is why the two cannot be one arm: a melded permanent's death is one object
-    -- that moved and two cards that were put into a graveyard, so folding the
-    -- arrivals under that shape would make Khabal Ghoul's "each creature that
-    -- died this turn" see three.
-    --
-    -- ONE DESTINATION, where MovedBetween names both ends, and beside it the
-    -- origins that do NOT count rather than the ones that do -- see the payload.
-    -- CR 713.8e's "changed zones" puts no condition on where a card came from,
-    -- and most of the pool's producers ask the same way -- "put into graveyards
-    -- from anywhere", and Ashiok, Wicked Manipulator's Nightmare token's "if a
-    -- card was put into exile this turn" (the scenario
+    -- ONE DESTINATION and the origins that do NOT count: a melded commander's
+    -- two cards can land in two different zones (CR 903.9c). The scenario
     -- planeswalker/cr-603-4-a-card-put-into-exile-from-a-hand-satisfies-the-token-s-intervening-if
-    -- is what proves an empty exclusion does not read the origin: it exiles
-    -- out of a HAND). CR 903.9c is what makes the destination the load-bearing
-    -- half: a melded commander's two cards can land in two different zones, and
-    -- only the one that arrived in the named zone is counted.
+    -- proves an empty exclusion does not read the origin.
     --
     -- Into the battlefield it counts every permanent that entered, a created
     -- token among them (CR 111.2), as it entered (CR 608.2i), under the
-    -- controller it entered under:
-    -- Iron Man, Master of Machines' "if an artifact entered the battlefield
-    -- under your control this turn", or Ephara, God of the Polis's "last turn".
+    -- controller it entered under (Iron Man, Master of Machines).
     CardArrivedIn CardArrivedIn.CardArrivedIn
   | -- | CR 601.2i: a spell became cast. What "for each spell you've cast this
     -- turn" folds over (Aetherflux Reservoir).

@@ -3,35 +3,19 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers CR 709.5's Room cards end to end: Parun.Types.Layout's Room arm and the
--- Parun.Engine.Card functions that read it (CR 709.4's combined view, CR 709.3's
--- castable halves, CR 709.5's roomFace subtraction, CR 709.5d's entering
--- designation), plus the modules those classifications reach --
--- Parun.Engine.Game.faceOf substitutes the subtracted view,
--- Parun.Engine.Event.Core.changeZoneAttaching writes the entering designation and
--- records CR 709.5h's event, Parun.Engine.Room offers and carries out CR
--- 116.2m/709.5e's special action, and Parun.Engine.Action/Parun.Engine.Engine put
--- it on the menu, and Parun.Engine.Resolve's SetHalfLocked arm carries out CR
--- 709.5f/g's instructions. Parun.Engine.Projection.namesOf gives the permanent one name
--- per UNLOCKED door (CR 709.4a), which makes a Room with both doors open the
--- pool's only permanent with two names at once. CR 709.5i's "fully unlocks" is
--- here too, which reaches
--- Event.fullyUnlockedAfter at both writers of an unlocked designation and
--- Event.matchesTrigger's RoomFullyUnlocked and AnyOf arms.
+-- Covers CR 709.5's Room cards end to end: the Parun.Engine.Card functions that
+-- read the layout (CR 709.4's combined view, CR 709.3's castable halves, CR
+-- 709.5's roomFace subtraction, CR 709.5d's entering designation),
+-- Parun.Engine.Event.Core.changeZoneAttaching's entering designation and CR
+-- 709.5h event, Parun.Engine.Room's CR 116.2m / 709.5e special action,
+-- Parun.Engine.Resolve's SetHalfLocked arm (CR 709.5f/g),
+-- Parun.Engine.Projection's namesOf (one name per UNLOCKED door, CR 709.4a),
+-- and CR 709.5i's "fully unlocks" through Event.fullyUnlockedAfter. The other
+-- card cases are data/scenarios/room's.
 --
--- The cases the scenarios in data/scenarios/room/ do not carry: CR 709.4c's
--- ability count, and the unit-level reads of Parun.Engine.Room below. CR 709.3,
--- 709.4, 709.5b/c/g/i and 707.2a/9a over Roaring Furnace // Steaming Sauna,
--- Keys to the House, Balemurk Leech, Copy Enchantment, Spiked Corridor //
--- Torture Pit, Omni-Changeling, Mirrorweave and Unstable Shapeshifter are
--- scenarios there.
---
--- Roaring Furnace // Steaming Sauna, DSK 230, picked because its two doors
--- disagree about everything a reader can see -- {1}{R} against {3}{U}{U}, a
--- triggered ability that fires on the door opening against a persistent pair (a
--- static "you have no maximum hand size" and an end-step draw) -- so a permanent
--- whose wrong half was subtracted is visible in every assertion here rather than
--- in one narrow one.
+-- Roaring Furnace // Steaming Sauna, because its two doors disagree about
+-- everything a reader can see, so a permanent whose wrong half was subtracted
+-- shows in every assertion.
 --
 -- THREE SEATS, so "target creature an opponent controls" cannot coincide with
 -- "a creature you control": on `setUp`'s board bob holds the only legal target

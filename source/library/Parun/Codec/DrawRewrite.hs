@@ -45,7 +45,6 @@ fromGraveyardOrLose =
       <$> Fields.required "filter" (Filter.codec Keyword.codec) fst
       <*> Fields.required "destination" Zone.codec snd
 
--- | The effects and the printed "may", keyed by name (#1464).
 runEffects :: (Typeable.Typeable effect) => Codec.Codec effect -> Codec.Codec (Bool, Seq.Seq effect)
 runEffects effectCodec =
   Fields.object $

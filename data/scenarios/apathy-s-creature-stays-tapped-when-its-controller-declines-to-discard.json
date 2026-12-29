@@ -81,7 +81,9 @@
     },
     {
       "do": {
-        "ChooseOptional": "Declines"
+        "ChooseToPay": {
+          "decision": "Declines"
+        }
       },
       "player": "bob",
       "step": "Upkeep",

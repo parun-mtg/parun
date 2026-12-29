@@ -59,54 +59,25 @@ import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TokenLot as TokenLot
 import qualified Parun.Types.Zone as Zone
 
--- The same keyword action with the BATTLEFIELD as its destination, which is the
--- one arrival that is an entry: `Mint.conjure` puts the card into a zone and
--- stops, where this runs CR 616.1's replacement loop and records the event CR
--- 603.6a's trigger scan reads.
---
--- createTokens is the model, and the whole batch is minted before any member
--- enters for that function's reason: CR 614.12 checks "the characteristics of
--- the permanent as it would exist on the battlefield", and `siblingsOf` is what
--- hands each entry loop the others. Marwyn's Kindred's "conjure a card named
--- Marwyn, the Nurturer and X cards named Llanowar Elves onto the battlefield" is
--- the printed batch of two DIFFERENT cards, which the opcode still cannot say;
--- Foundry Groundbreaker's "conjure two cards named Mishra's Foundry onto the
--- battlefield tapped" is a batch of one card twice over, and the scenario
--- data/scenarios/conjure/cr-110-5b-* reads its two arrivals. What stays a regression fence is `siblingsOf` itself:
--- no printing in data/cards/ conjures a batch whose members a CR 614.12
--- replacement would read each other through.
+-- Conjure onto the battlefield, which is an entry: where `Mint.conjure` stops,
+-- this runs CR 616.1's loop and records the event CR 603.6a reads. createTokens
+-- is the model, the whole batch being minted before any member enters (CR
+-- 614.12). data/scenarios/conjure/cr-110-5b-* reads two arrivals; that the
+-- entry loops see each other (enterLots' `siblingsOf`) is a regression fence,
+-- no printing in data/cards/ observing it.
 --
 -- `copied` is `Mint.conjure`'s and carries its reason, written onto every
 -- member of the batch BEFORE the entry loop: CR 614.12 reads "the
 -- characteristics of the permanent as it would exist on the battlefield", so a
 -- snapshot stamped after the loop would be a value the loop could not see.
 --
--- CR 110.5b's tapped status is the CALLER's, read off the destination arm the
--- sentence wrote -- Lam, Storm Crane Elder states none and takes the rule's
--- untapped default, Foundry Groundbreaker states "tapped". It rides mintCard
--- rather than a tap after the mint, that function's own note saying why.
+-- `tapped` is CR 110.5b's status, off the destination arm. CR 508.4's combat
+-- state is the caller's to apply after this returns.
 --
--- CR 508.4's combat state is the caller's to apply after this returns, as
--- createTokens' callers do: Parun.Engine.Resolve's Conjure arm hands the ids to
--- Combat.putOntoBattlefieldAttacking.
---
--- CR 110.2a's `Just controller` is correct by construction and unobservable:
--- `controller` is the CONJURER, who the Alchemy rulings make the card's OWNER
--- too (mintCard's `pid`, the same seat), and Projection.defaultControllerOf
--- answers the owner when `enteredUnder` is Nothing, so no board can tell the two
--- writings apart even where the conjurer is not the resolving controller.
---
--- CR 800.4d's guard, `Mint.conjure`'s, for the same reason and read off the
--- same parameter -- and CR 800.4b's third sentence agrees for this destination
--- once the card exists, since an object that would be put onto the battlefield
--- under a departed player's control does not arrive. `controller` is also the
--- OWNER (mintCard's `pid` below is the same seat), so one read answers both
--- rules. A departed conjurer is reachable in gameplay (Thendar, the
--- Overminer's "its controller" after that player concedes), but the Conjure arm
--- reads its conjurers through Common.apnapPlayersOf, which drops a departed
--- seat first, so Parun.EventSpec's "CR 800.4d no card is conjured under a
--- player who has left the game" drives both funnels directly, as the
--- createTokens case beside it does.
+-- CR 800.4b / 800.4d: nothing is conjured for a departed `controller`, who is
+-- also the owner. The Conjure arm drops one first (Common.apnapPlayersOf), so
+-- Parun.EventSpec's "CR 800.4d no card is conjured under a player who has left
+-- the game" drives this directly.
 --
 -- `attached` is createTokens': what the effect named as the cards' host (CR
 -- 303.4i, seatSpecified), Nothing where it named none.
@@ -115,9 +86,7 @@ import qualified Parun.Types.Zone as Zone
 -- 608.2f). A regression fence: no card in data/cards/ conjures in a loop a card
 -- with an as-enters effect to order (2026-12-25).
 --
--- Inline rather than delegating to a `conjureOntoBattlefieldFor` body, which is
--- createTokens' reason: the project writes no export lists, so a second
--- top-level name would be a public door past the check.
+-- Inline, createTokens' reason.
 conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Maybe [Recipient.Recipient] -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 conjureOntoBattlefield settle controller card copied count tapped attached = do
   gs <- State.get
@@ -173,68 +142,52 @@ resolveTokens pid lots = do
   pure (outcome >>= Replacement.asTokens)
 
 -- CR 111.2: create tokens with the given effect-defined characteristics, each
--- shape at its own count, under `controller`'s control, summoning-sick (CR 302.6). A token is created from
--- nothing, so changeZone cannot mint it. Uses from = Battlefield, where to == from
--- can never read as a leave, and emits the enters event so CR 603.6a triggers fire
--- on the path a resolved permanent uses.
+-- shape at its own count, under `controller`'s control, summoning-sick (CR
+-- 302.6). A token is created from nothing, so changeZone cannot mint it. Its
+-- event uses from = Battlefield, which can never read as a leave, and it emits
+-- the enters event so CR 603.6a triggers fire on the path a resolved permanent
+-- uses.
 --
--- Plural by rules requirement, not convenience: CR 614.1/614.16 replacements scope
--- to the CREATION EVENT rather than each token, so the count is settled once up
--- front. Every token is then materialized, and only then does each run its OWN
--- entry loop -- CR 616.1g's containment, since creating a token contains that
--- token entering. Each entry loop is handed the whole batch, which excludes
+-- Plural because CR 614.1/614.16 replacements scope to the CREATION EVENT
+-- rather than each token, so the count is settled once up front. Every token is
+-- then materialized, and only then does each run its OWN entry loop -- CR
+-- 616.1g's containment, since creating a token contains that token entering.
+-- Each entry loop is handed the whole batch, which excludes
 -- simultaneously-entering siblings from any copy choice (CR 614.12a; see
 -- applyReplacementsIn for why 614.12a and not 614.13a).
 --
 -- A token whose text is GIVEN has empty `replacementEffects`, so its entry loop
--- returns immediately; a token copy of a Clone carries the copied permanent's own
--- `EntryR AsCopy`, which is CR 616.1g's worked example and what makes the nesting
--- observable. Parun.CopySpec's "none may copy a sibling" is the proof: deleting
--- the loop below leaves five 0/0 Clones for CR 704.5f to bury.
+-- returns immediately; a token copy of a Clone carries the copied permanent's
+-- own `EntryR AsCopy`, which is CR 616.1g's worked example and what makes the
+-- nesting observable. data/scenarios/copy's "five token Clones enter at once,
+-- each choosing, and none may copy a sibling" is the proof.
 --
--- ANSWERS [] rather than the ids it was asked for on three roads, which every
--- caller must read: CR 800.4b's departed player and CR 111.5's prohibition below,
--- plus resolveTokens declining. Parun.Engine.Resolve's Create arm binds no slot
--- for an empty answer and Parun.Engine.Amass re-reads the board for CR 701.47b's
--- "impossible choice", so both already say the right thing.
+-- ANSWERS [] on three roads, which every caller must read: a departed player,
+-- CR 111.5's prohibition below, and resolveTokens declining.
 --
--- CR 800.4b / 800.4d: no token is created for a player who has left the game. The
--- two sentences coincide by CR 111.2, which makes a token's owner and controller
--- the same player, so one guard satisfies both. Checked BEFORE resolveTokens: the
--- rule says no token is created, so nothing may be minted and nothing spent
--- getting there -- resolveTokens consumes CR 614.3 use counts.
+-- CR 800.4b / 800.4d: a departed `controller` is checked BEFORE resolveTokens,
+-- which spends CR 614.3 use counts. The PARAMETER is enough: CR 800.4a ends any
+-- row that could give a token to a departed player
+-- (Departure.givesControlOnEntryTo).
 --
--- Reading the PARAMETER rather than the final controller is sufficient, not
--- merely convenient: a CR 616.1b control row can move a token as it is created
--- or, in the entry loop below, as it enters, but CR 800.4a's second clause ends
--- such a row when its controller leaves (Departure.givesControlOnEntryTo), so no
--- surviving row can rewrite the token onto a departed player.
+-- Inline, since the project writes no export lists: a second top-level name
+-- would be a public door past the check.
 --
--- Inline rather than delegating to a `createTokensFor` body: the project writes no
--- export lists, so a second top-level name would be a public door past the check.
---
--- The Maybe snapshot is CR 707.1's other kind of token -- one whose text is a
--- copy of a permanent rather than given (`copiedToken`) -- and it comes
--- through this one funnel rather than a second so that CR 614.16's count
--- replacement, CR 800.4b's departed-player guard and each token's own CR 614.12
--- entry loop are the same code for both kinds.
+-- The Maybe snapshot is CR 707.1's other kind of token, one whose text is a
+-- copy of a permanent (`copiedToken`).
 --
 -- `entering` is CR 122.6a's counters the effect says each token enters the
--- battlefield with -- CR 701.53a's incubate -- and it is passed beside `tapped`
--- rather than as a whole EntryRiders for the reason changeZoneAttaching keeps them
--- apart too: the record's other riders are answered elsewhere or are inert here
--- (CR 111.2 for `under`, CR 508.4 for `attacking`, CR 712.11a's card-only
--- scope for `transformed`), and handing this funnel the record would read as
--- though it applied them.
+-- battlefield with -- CR 701.53a's incubate. Not a whole EntryRiders: the
+-- record's other riders are answered elsewhere or inert here (CR 111.2 for
+-- `under`, CR 508.4 for `attacking`, CR 712.11a for `transformed`).
 --
--- `attached` is CR 303.4i's and CR 301.5e's "attached to", the same way round:
--- the EntryRiders field names a slot, and the caller has already read it, so what
--- arrives here is the answer. Nothing where the effect said nothing about an
--- attachment (every other token in the pool), and otherwise the objects it
--- named: one for Preston Garvey, Minuteman's target, several for Dunbarrow
--- Revivalist's "one of them", and none for rule 303.4i's "an object ... that
--- is undefined", which Preston Garvey reaches when the seat announces zero
--- targets for its "up to one target land you control".
+-- `attached` is CR 303.4i's and CR 301.5e's "attached to", the slot already
+-- read by the caller. Nothing where the effect said nothing about an
+-- attachment, and otherwise the objects it named: one for Preston Garvey,
+-- Minuteman's target, several for Dunbarrow Revivalist's "one of them", and
+-- none for rule 303.4i's "an object ... that is undefined", which Preston
+-- Garvey reaches when the seat announces zero targets for its "up to one target
+-- land you control".
 --
 -- `marks` is CR 702.128b's embalmed, which the creating ability gives the
 -- tokens (Keyword.createdMarks); empty from every other creator.
@@ -386,10 +339,9 @@ createTokens settle controller shapes die tapped entering attached marks = do
 -- conjure/cr-303-4i-perforator-crocodile-conjures-nothing-for-a-creature-with-protection-from-black
 -- proves the second.
 --
--- ASKED OF THE MINTED OBJECT: the legality reading is about its subtypes and its
--- enchant ability, and Parun.Engine.Projection answers for an object that is on
--- the board. Only the original lot's token can be an Aura, and then the event
--- can't happen, so an unhostable one refuses all of it.
+-- ASKED OF THE MINTED OBJECT, since Parun.Engine.Projection answers for an
+-- object that is on the board. Only the original lot's token can be an Aura,
+-- and then the event can't happen, so an unhostable one refuses all of it.
 --
 -- THE AURA TEST is the rule's own scope and not a card-identity read: CR 303.4i
 -- refuses the Aura, while CR 301.5e says an Equipment in the same position

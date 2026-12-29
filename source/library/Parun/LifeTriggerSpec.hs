@@ -3,10 +3,10 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over triggers on life changing (CR 119, CR 603.7, CR
--- 702.15e): gaining and losing life, the amount bound, lifelink's gain events,
--- and the delayed triggers that read them. Split out of Parun.EventTriggerSpec,
--- which keeps the machinery.
+-- Parun.Engine.Event.Trigger over triggers on life changing (CR 119, CR 603.7,
+-- CR 702.15e): gaining and losing life, the amount bound, lifelink's gain
+-- events, and the delayed triggers that read them. The machinery is
+-- Parun.EventTriggerSpec.
 module Parun.LifeTriggerSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
@@ -281,25 +281,13 @@ communalVigilSpec s registry =
           Spec.assertEqWith s "and she is the only seat that gained" (fmap (\pid -> S.lifeOf pid after) [S.alice, S.bob, S.carol]) [Just 22, Just 20, Just 20]
           Spec.assertEqWith s "one gain, one group" (Foldable.length (gainsIn after), Set.size (Set.fromList (gainsIn after))) (1, 1)
 
--- CR 603.2c's FIRST sentence on the CR 603.7 DELAYED path, which the two groups
--- above cannot reach between them: Synthetic Communal Vigil proves the batch
--- reading for an object's own triggered ability, and False Cure proves the
--- per-occurrence reading for a delayed entry. Neither asks what a delayed entry
--- whose condition is BATCH-scoped does with a batch, and the answer used to be
--- "fire once per member" -- Event.eventTriggers consulted Event.batchScoped and
--- Event.delayedPending did not; see #2384.
+-- CR 603.2c's FIRST sentence on the CR 603.7 DELAYED path: a delayed entry
+-- whose condition is BATCH-scoped fires once for a batch, not once per member;
+-- see #2384. Forth Eorlingas!: "Whenever one or more creatures you control deal
+-- combat damage to one or more players this turn, you become the monarch."
 --
---   * Forth Eorlingas! {X}{R}{W} Sorcery (data/cards/forth-eorlingas.json):
---     "Create X 2/2 red Human Knight creature tokens with trample and haste.
---     Whenever one or more creatures you control deal combat damage to one or
---     more players this turn, you become the monarch." Name, cost, type line
---     and Oracle text checked against Scryfall 2026-09-02.
---
--- It replaced Synthetic Communal Reckoning ("until end of turn, whenever one or
--- more players gain life, you lose 3 life") once batched combat damage was a
--- TriggerCondition; see #2940. CR 603.7b's second sentence turns on an entry
--- having NO stated duration, which "this turn" is not; Dunbarrow Revivalist's
--- boon is that durationless batch entry, in
+-- CR 603.7b's second sentence turns on an entry having NO stated duration,
+-- which "this turn" is not; Dunbarrow Revivalist's boon is that entry, in
 -- data/scenarios/card-trigger/cr-603-7b-two-goblins-entering-at-once-spend-the-boon-once.json.
 --
 -- The board: alice casts it for X in her precombat main, and the hasty Knights
@@ -506,7 +494,7 @@ lifeLossTriggerSpec s =
         (Map.fromList [(Binding.eventAmount, Binding.toAmount 3), (Binding.triggerPlayer, Binding.toPlayer S.alice)])
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   lifeGainTriggerSpec s registry
   lifeGainAmountSpec s
   apnapDelayedSpec s registry

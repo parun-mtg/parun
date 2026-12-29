@@ -36,36 +36,25 @@ import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 406.3: may this player look at this exiled card?
 --
--- The rule's default is YES for every player -- "exiled cards are, by default,
--- kept face up and may be examined by any player at any time" -- so the whole
--- question is Object.exiledFaceDown, which is the rider that overrides it.
+-- The rule's default is YES for every player, so the whole question is
+-- Object.exiledFaceDown, the rider that overrides it.
 --
--- CR 702.143a is one such grant: "that player may look at that card
--- as long as it remains in exile", said of the player who took the foretell
--- special action, who is the card's OWNER (CR 400.1 makes a hand a per-player
--- zone and the action exiles from the actor's own hand). CR 702.143d says the
--- same of a card an effect makes foretold, and names the owner outright. So the
--- Object.foretold stamp Parun.Engine.Foretell writes IS the permission, and the
--- owner is the one player it names.
+-- CR 702.143a and CR 702.143d let a foretold card's OWNER look at it, so the
+-- Object.foretold stamp Parun.Engine.Foretell writes IS the permission.
 --
--- The foretold arm stays DERIVED rather than stored, and CR 406.3's tail is what
--- makes that exact: the permission runs until the card leaves the exile zone,
--- and the stamp has the same lifetime -- it is per-incarnation state, so CR
--- 400.7's fresh incarnation on the way out clears it at the same moment the rule
--- ends the permission. That rule's OTHER ending -- the card becoming part of a
--- pile of cards that are shuffled -- has nothing to end: a card that shuffles
--- such a pile (Parallel Thoughts, Ghastly Conscription) does so in the
--- resolution that exiles it, and none grants a look at it first.
+-- The foretold arm stays DERIVED rather than stored: the permission runs until
+-- the card leaves exile, and CR 400.7's fresh incarnation clears the stamp at
+-- that same moment. CR 406.3's OTHER ending, the card joining a shuffled pile,
+-- has nothing to end: a card that shuffles such a pile (Parallel Thoughts,
+-- Ghastly Conscription) does so in the resolution that exiles it, and none
+-- grants a look at it first.
 --
--- Object.exileLookers is rule 406.3's OTHER grant, the one an instruction makes
--- -- "once a player is allowed to look at a card exiled face down, that player
--- may continue to look at that card" -- and ExileLooker.ThePlayer is stored
--- because the rule keeps it alive past the instruction that gave it, which
--- leaves nothing to derive it from. It names a player who need not be the OWNER:
--- Extract Power looks at each player's top card and exiles them, so the caster
--- may look at a card somebody else owns. The exile scenario "CR 406.3 the player
--- the exiling instruction let look names both cards, and the owner who was shown
--- nothing gets their pile" is what proves the two seats come apart.
+-- Object.exileLookers is rule 406.3's OTHER grant, the one an instruction
+-- makes. ExileLooker.ThePlayer is stored because the rule keeps it alive past
+-- that instruction, leaving nothing to derive it from. It names a player who
+-- need not be the OWNER (Extract Power). The exile scenario "CR 406.3 the
+-- player the exiling instruction let look names both cards, and the owner who
+-- was shown nothing gets their pile" proves the two seats come apart.
 --
 -- ExileLooker.TheExiler is CR 702.75a's, and it is the one grant that is NOT
 -- stored as a seat: hideaway's granted ability names "the player who controls

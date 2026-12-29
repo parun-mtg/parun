@@ -68,7 +68,7 @@ import qualified Parun.Types.Zone as Zone
 -- printed underneath it: CR 709.5's last sentence makes which half a
 -- characteristic is in a copiable value and CR 709.5b makes the halves'
 -- existence one, so a permanent that copied a Room is offered the COPIED Room's
--- doors. Parun.RoomSpec's "CR 709.5b a permanent that copied a Room is offered
+-- doors. data/scenarios/room's "CR 709.5b a permanent that copied a Room is offered
 -- the copied Room's doors" is what proves it.
 lockedHalves :: ObjectId.ObjectId -> GameState.GameState -> [Face.Face Card.Type.Card]
 lockedHalves = halvesWhere not

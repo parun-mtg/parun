@@ -16,15 +16,12 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Zone as Zone.Type
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
---
--- The "as long as" gate (CR 611.3a) is OPTIONAL, and absent means
--- unconditional -- Parun.Codec.StaticAbility's posture for the same field on
--- the object-facing carrier, so a card that states no clause writes no key. CR
--- 116.2d's name is optional for the same reason read the other way: only a face
--- whose own text refers to the ability writes one. So is @functionsFrom@,
--- empty for an ability stating no zone.
+-- | The "as long as" gate (CR 611.3a) is OPTIONAL, and absent means unconditional
+-- -- Parun.Codec.StaticAbility's posture for the same field on the object-facing
+-- carrier, so a card that states no clause writes no key. CR 116.2d's name is
+-- optional for the same reason read the other way: only a face whose own text
+-- refers to the ability writes one. So is @functionsFrom@, empty for an ability
+-- stating no zone.
 --
 -- Unprinted: a @functionsFrom@ naming a zone other than Battlefield, Command
 -- or Stack. It is refused, and Parun.Codec.PlayerStaticAbilitySpec's "rejects

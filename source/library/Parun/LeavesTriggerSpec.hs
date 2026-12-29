@@ -4,11 +4,11 @@
 {-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over leaves-the-battlefield triggers and their look-back
--- (CR 603.10, CR 400.7e): returning to hand, the card a permanent became,
--- intervening ifs over last known information, undying, afterlife, and the
--- bystander cases from Fabricate to Ivory Gargoyle. Split out of
--- Parun.ZoneTriggerSpec, which keeps the machinery.
+-- Parun.Engine.Event.Trigger over leaves-the-battlefield triggers and their
+-- look-back (CR 603.10, CR 400.7e): returning to hand, the card a permanent
+-- became, intervening ifs over last known information, undying, afterlife, and
+-- the bystander cases from Fabricate to Ivory Gargoyle. The machinery is
+-- Parun.ZoneTriggerSpec.
 module Parun.LeavesTriggerSpec where
 
 import qualified Control.Monad as Monad
@@ -127,17 +127,9 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.ZoneTriggerSpec as ZoneTriggerSpec
 
--- CR 603.6c's first written form read by a BYSTANDER -- Super Shredder {1}{B}
--- Legendary Creature -- Mutant Ninja Human 1/1, "Whenever another permanent
--- leaves the battlefield, put a +1/+1 counter on Super Shredder."
---
--- leavesBattlefieldSpec above is the SELF-scoped half of the same rule, and
--- permanentDiesSpec is this same bystander scoping one rule narrower. What this
--- group has to prove that neither of those does is that the watcher sees a
--- departure it had no part in, to a destination CR 700.4 does not reach: the
--- printed word "another" is Not IsSource in the condition's own Filter, and
--- nothing else narrows it -- "permanent" is no predicate here, since
--- matchesTrigger has already required the battlefield as the origin.
+-- CR 603.6c's first written form read by a BYSTANDER, Super Shredder: the
+-- watcher sees a departure it had no part in, to a destination CR 700.4 does not
+-- reach. "Another" is Not IsSource, and nothing else narrows it.
 --
 -- The bearer is bob's, the departing permanent alice's, so a condition that had
 -- quietly read "you control" would answer these cases 0.
@@ -248,44 +240,18 @@ permanentReturnedToHandSpec s registry =
               Spec.assertEqWith s "so her Justice grew" (sizeOf justiceId (moveTo pikerId Zone.Hand stolen)) (Just 3, Just 3)
             other -> Spec.assertFailure s ("expected one Piker, got " <> show (Foldable.length other))
 
--- CR 603.2c's FIRST sentence on the event the group above proves the second
--- for: "whenever ONE OR MORE noncreature permanents are returned to hand" fires
--- once for the batch however many moved --
--- a Leaves of Batching.OneOrMore, beside the EachOccurrence one Justice bears.
+-- CR 603.2c's FIRST sentence on the same event: "whenever ONE OR MORE noncreature
+-- permanents are returned to hand" (Tameshi, Reality Architect) fires once for
+-- the batch, a Leaves of Batching.OneOrMore. Retract returns two at once.
 --
--- Tameshi, Reality Architect {2}{U} Legendary Creature -- Moonfolk Wizard 2/3 is
--- the card (data/cards/tameshi-reality-architect.json): "Whenever one or more
--- noncreature permanents are returned to hand, draw a card. This ability
--- triggers only once each turn. {X}{W}, Return a land you control to its
--- owner's hand: Return target artifact or enchantment card with mana value X or
--- less from your graveyard to the battlefield. Activate only as a sorcery."
--- Name, cost, type line and Oracle text checked against Scryfall 2026-09-03.
--- The activated ability is authored: its target's "mana value X or less" is a
--- slot bound reading the announced X, and Parun.ActivateSpec's "CR 601.2c/602.2b
--- whole card: Tameshi at X=1 returns the mana value 1 artifact card" is what
--- proves the value reaches it. Retract {U} Instant, "Return all artifacts you
--- control to their owner's hand" (data/cards/retract.json, same check), is the
--- one effect returning two: CR 608.2f's sweep, which Parun.Engine.Resolve
--- brackets as one Parun.Types.EventGroup.
+-- Synthetic Return Ledger, Tameshi's condition without "triggers only once each
+-- turn", stands beside the printing because that rider makes the batch and
+-- per-permanent readings indistinguishable. No printing lacks it (Scryfall
+-- o:"one or more" o:"returned to", 2026-09-02).
 --
--- WHY A SYNTHETIC BESIDE THE PRINTING. Tameshi's "triggers only once each turn"
--- makes the batch reading indistinguishable from the per-permanent one on any
--- board: two triggers with the second declined by the limit and one trigger
--- leave the same game. Scryfall o:"one or more" o:"returned to", 2026-09-02,
--- matches Tameshi alone, and o:/whenever one or more [^.]* hands?/ adds no
--- other returned-to-hand printing; a printing of Tameshi's condition without
--- the rider is the card that refutes Synthetic Return Ledger {1}{U}
--- Enchantment, "Whenever one or more noncreature permanents are returned to
--- hand, draw a card" (data/cards/synthetic-return-ledger.json) -- CR 603.2c's
--- first sentence, which nothing in the CR forbids printing bare.
---
--- The discrimination is alice's hand once Retract has returned two artifacts:
--- four cards (both artifacts, Tameshi's one draw and the Ledger's one) is the
--- batch reading, five is the per-permanent one -- the Ledger drawing twice
--- where Tameshi's limit hides the second -- and two is silence. Justice, Vance
--- Astrovik stands on the same board reading the same event the singular way and
--- grows by two -- the two readings side by side off one event group, which the
--- group count pins as the precondition the way permanentsDieSpec does.
+-- The discrimination is alice's hand: four cards (both artifacts and one draw
+-- from each) is the batch reading, five the per-permanent one, two silence.
+-- Justice, Vance Astrovik reads the same event the singular way and grows by two.
 permanentsReturnedToHandSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 permanentsReturnedToHandSpec s registry =
   let -- alice: Tameshi, the Ledger, Justice, Sol Ring, Bonesplitter and a Goblin
@@ -335,22 +301,12 @@ permanentsReturnedToHandSpec s registry =
           Spec.assertEqWith s "the second return adds the Bonesplitter and the Ledger's draw, not Tameshi's" (S.handSize S.alice (returnByHand bonesplitterId first)) 6
           Spec.assertEqWith s "the first drew for both" (S.handSize S.alice first) 4
 
--- CR 603.2c's batch reading of the family above: Spirit Mascot {R}{W} Creature
--- -- Spirit Ox, 2/2, "Whenever one or more cards leave your graveyard, put a
--- +1/+1 counter on this creature." (data/cards/spirit-mascot.json; name, cost,
--- type line and Oracle text checked against Scryfall 2026-09-14.) Nothing of the
--- card is omitted.
+-- CR 603.2c's batch reading of the family above, on Spirit Mascot. Not Fang,
+-- Fearless l'Cie, whose once-each-turn limit hides the difference.
 --
--- Spirit Mascot rather than Fang, Fearless l'Cie, which prints the same
--- condition: Fang's "this ability triggers only once each turn" collapses the two
--- readings on every board, the per-card reading's second triggering being
--- declined by the limit, so nothing a game can show tells them apart. The Mascot
--- has no limit, and how many counters it ends with is exactly the difference.
---
--- THE DISCRIMINATION is the counter count on one board: two cards leaving one
--- graveyard in one event group put ONE counter on a batch reading and TWO on
--- Kishla Skimmer's per-card reading (data/scenarios/leaves-trigger). Event.Trigger.batchScoped
--- is the fork, matchesTriggerGiven's arm delegating to the singular's.
+-- THE DISCRIMINATION is the counter count: two cards leaving one graveyard in one
+-- event group put ONE counter on a batch reading and TWO on Kishla Skimmer's
+-- per-card one (data/scenarios/leaves-trigger).
 spiritMascotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 spiritMascotSpec s registry =
   let resolveWholeStack gs =
@@ -391,17 +347,12 @@ spiritMascotSpec s registry =
           Spec.assertEqWith s "exactly one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
           Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
 
--- CR 603.2c's batch read BACK: Rakshasa Vizier {2}{B}{G}{U} Creature -- Demon
--- 4/4, "Whenever one or more cards are put into exile from your graveyard, put
--- that many +1/+1 counters on this creature." (data/cards/rakshasa-vizier.json;
--- name, cost, type line and Oracle text checked against Scryfall 2026-09-22.)
--- Nothing of the card is omitted.
+-- CR 603.2c's batch read BACK, on Rakshasa Vizier's "that many".
 --
--- THE DISCRIMINATION is the Vizier's size after two cards leave one graveyard in
--- one group, which is two Moved events: 6/6 when "that many" counts the whole
--- batch (Event.Binding.batchBindings), 5/5 when it reads the first matching
--- event alone, and 5/5 again under a per-card reading that fires twice for one
--- each -- which the trigger count tells apart.
+-- THE DISCRIMINATION is its size after two cards leave one graveyard in one
+-- group: 6/6 when "that many" counts the whole batch (Event.Binding.batchBindings),
+-- 5/5 when it reads the first event alone, and 5/5 again under a per-card
+-- reading that fires twice, which the trigger count tells apart.
 rakshasaVizierSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 rakshasaVizierSpec s registry =
   let resolveWholeStack gs =
@@ -502,12 +453,8 @@ chosenTwinSpec s registry =
     Spec.assertBool s (not (alike recorded chosen twin)) "CR 607.2d the chosen Giant is its own option"
     Spec.assertBool s (alike recorded twin third) "the two Giants Zenos did not choose stay alike"
 
--- CR 603.10a's fourth family: Dutiful Knowledge Seeker {2}{U} Creature -- Fox
--- Spirit 2/2, "Whenever one or more cards are put into a library from anywhere,
--- put a +1/+1 counter on this creature. / {3}: Put target card from a graveyard
--- on the bottom of its owner's library." (data/cards/dutiful-knowledge-seeker.json;
--- name, cost, type line and Oracle text checked against Scryfall 2026-09-27.)
--- Nothing of the card is omitted.
+-- CR 603.10a's fourth family, on Dutiful Knowledge Seeker's "put into a library
+-- from anywhere".
 --
 -- THE DISCRIMINATION is where the moved object was before the move. A Seeker put
 -- into a library from the BATTLEFIELD, where all players could see it, looks back
@@ -718,17 +665,8 @@ dutifulKnowledgeSeekerSpec s registry =
             _ -> Spec.assertFailure s "setup: the Island card did not enter face down"
 
 -- Binding.handArrival, the card a hand received, which CR 400.7e withholds from
--- `became` (CR 400.2) and which digital effects reach anyway. Kithkin Brinefarer
--- {1}{G}{W} Creature -- Bard Kithkin Warrior 3/3, "Whenever a Kithkin card is
--- put into your hand from your library, conjure a duplicate of that card into
--- your hand. / Whenever you attack, Kithkin creature cards in your hand
--- perpetually get +1/+1."; Volatile Rift {R/G}{R/G} Enchantment, "Vivid --
--- Whenever a creature card is put into your hand from your library, it
--- perpetually gets +X/+0, where X is the number of colors among permanents you
--- control."; Veteran Ghoulcaller {1}{B} Creature -- Human Rogue 2/2, "Menace /
--- Whenever a card in your graveyard is put into your hand, conjure a duplicate
--- of that card into your hand." (data/cards/; Oracle text checked against
--- Scryfall 2026-09-27.) Nothing of any card is omitted.
+-- `became` (CR 400.2) and digital effects reach anyway: Kithkin Brinefarer,
+-- Volatile Rift and Veteran Ghoulcaller.
 handArrivalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 handArrivalSpec s registry =
   let resolveWholeStack gs =
@@ -945,30 +883,14 @@ warpedDevotionSpec s registry =
                 (Map.fromList [(Binding.triggerPlayer, Binding.toPlayer S.bob), (Binding.departedPermanent, Binding.toObject pikerId)])
             other -> Spec.assertFailure s ("expected one move of the Piker, got " <> show (Foldable.length other))
 
--- CR 603.6c's penultimate sentence -- "An ability that attempts to do something
--- to the card that left the battlefield checks for it only in the first zone
--- that it went to" -- said positively by CR 400.7e: "Abilities that trigger when
--- an object moves from one zone to another ... can find the new object that it
--- became in the zone it moved to when the ability triggered, if that zone is a
--- public zone."
+-- CR 603.6c, 400.7e: the ability finds the new object the card became. Endless
+-- Cockroaches' "return it" hides two objects: the SOURCE, the permanent that died
+-- (CR 603.10a), and the CARD in the graveyard, a fresh id (CR 400.7) and a slot of
+-- its own. Narcomoeba in graveyardTriggerSpec is the contrast: there "self" IS
+-- the arriving card.
 --
--- Endless Cockroaches, {1}{B}{B} Creature -- Insect 1/1, "When this creature
--- dies, return it to its owner's hand." Two different objects hide inside that
--- one printed word "it": the ability's SOURCE (CR 113.7a -- the permanent that
--- died, which CR 603.10a's look-back reads from CR 608.2h last known
--- information) and the CARD it became in the graveyard, which is what the
--- effect has to move. CR 400.7 minted a fresh id for the second, so the two are
--- not interchangeable and they are not one slot.
---
--- Also the home of the pin on Event.eventBindingSlots (the last case): that
--- classification restates in one dimension what eventBindings says in two, so
--- the two are compared here rather than trusted to agree.
---
--- The structural twin is Narcomoeba's `MoveToZone "self" Battlefield` in
--- graveyardTriggerSpec: same opcode, same slot shape. There "self" IS the
--- arriving card, because a Self PutIntoZone matches on the
--- ARRIVING incarnation; here it is not, because CR 603.10a makes this condition
--- match on the DEPARTING one. That contrast is why there are two slots.
+-- The last case pins Event.eventBindingSlots, which restates in one dimension
+-- what eventBindings says in two.
 becameSlotSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 becameSlotSpec s registry =
   let -- alice: one Mountain (Lightning Bolt's {R}), the Cockroaches in play, and
@@ -1051,38 +973,18 @@ becameSlotSpec s registry =
             "and the host's objects alone where the bearer reached no graveyard"
             (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Attached, LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.AnyPlayer)}) hostDied)
             (Map.fromList [(Binding.departedCard, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
-        -- The pin on Event.eventBindingSlots, the per-CONDITION slot set the
-        -- card lint asks (CardSpec's "every slot a triggered ability reads is
-        -- bound for its condition"). That function is a second statement of
-        -- what eventBindings already says, and eventBindings cases on
-        -- (condition, event) PAIRS, so nothing in the types keeps the two
-        -- agreeing: a new binding arm added there and forgotten here would
-        -- silently un-lint the new slot. Comparing the keys eventBindings
-        -- actually produces against what the classification claims is what
-        -- makes the drift a failing test.
+        -- Event.eventBindingSlots, which the card lint asks per CONDITION, restates
+        -- what eventBindings says per (condition, event) pair, and nothing in the
+        -- types keeps the two agreeing: a binding arm added there and forgotten
+        -- here would silently un-lint the new slot.
         --
-        -- The INTERSECTION over the events a condition admits, because the
-        -- classification answers the guaranteed floor rather than the union: a
-        -- slot the lint says is available must be bound for every event that
-        -- could have placed the trigger. A few conditions have a list longer
-        -- than one -- a Leaves naming no destination, where the two destinations
-        -- disagree about `became`; IsDealtDamage, where CR 120.3's two
-        -- damage kinds agree on `thatMuch` and so make the floor a real one;
-        -- and Blocks' attacking-side AtLeast, where rule 509.3e's two producers
-        -- agree on `attackingCreature` off two different event constructors.
-        -- For every other the intersection is exactly that
-        -- single event's keyset.
+        -- The INTERSECTION over the events a condition admits, since a slot the lint
+        -- calls available must be bound for every one of them (a Leaves naming no
+        -- destination disagrees about `became`).
         --
-        -- The BEARER ARRIVAL argument is a present one, and a second dimension of
-        -- the intersection for an Attached Leaves with no destination alone:
-        -- it is CR 400.7f's datum rather than a shape the event can take, and
-        -- eventBindingSlots' arm claims the slot with a destination on CR 704.5m's
-        -- Aura, whose arrival is present for every event that form admits, while
-        -- CR 800.4a can take the bare form's Aura from the game with its host.
-        -- Holding it Nothing for every condition would pin the OTHER reading,
-        -- under which no card could read `became` there at all -- and CR 704.5n's
-        -- Equipment bearer, which has no arrival, is the over-claim that arm's own
-        -- comment records.
+        -- The BEARER ARRIVAL is present: it is CR 400.7f's datum, and
+        -- eventBindingSlots claims the slot on CR 704.5m's Aura. Holding it Nothing
+        -- would pin a reading under which no card could read `became` there.
         Spec.it s "CR 603.2 eventBindingSlots names exactly the keys eventBindings stamps for EVERY event a condition admits" $ do
           piker <- S.printingOf s registry "Goblin Piker"
           let bearerBecame = Just (ObjectId.MkObjectId 3)
@@ -1179,40 +1081,16 @@ withRepresentativeEntrant placed pikerId g = case Game.lookupObject pikerId plac
         }
   Nothing -> g
 
--- CR 400.7e's slot under a BYSTANDER's dies trigger, the last of the four
--- conditions that bind it (a self death in becameSlotSpec above, a bare self
--- departure in leavesBattlefieldSpec, Matching Enters in
--- aetherFlashSpec below, and this): "Abilities that trigger when an object moves
--- from one zone to another ... can find the new object that it became in the
--- zone it moved to when the ability triggered, if that zone is a public zone."
+-- CR 400.7e's slot under a BYSTANDER's dies trigger, on Promise of Tomorrow's
+-- first ability ("exile it"); promiseOfTomorrowReturnSpec has the second.
 --
--- Promise of Tomorrow, {2}{W} Enchantment, "Whenever a creature you control
--- dies, exile it." The bearer is a THIRD object -- neither the creature that
--- died nor its graveyard incarnation -- which is what makes "it" unambiguous
--- here where becameSlotSpec's Endless Cockroaches had to keep two incarnations
--- of one card apart. The card's OTHER ability, which reads CR 607.2a's link back
--- off what this one exiled, is promiseOfTomorrowReturnSpec below.
+-- The discriminating assertion is WHICH id the payload moves: the condition
+-- matches ZoneChange.departed (CR 603.10a), but CR 400.7 retired that id, so the
+-- effect must be handed ZoneChange.object. Reading `departed` would leave the
+-- creature in the graveyard, which (a) and (b) rule out.
 --
--- The discriminating assertion is WHICH id the payload moves. CR 603.10a makes
--- Event.matchesTrigger's Leaves arm match on ZoneChange.departed, so
--- "you control" is answerable from CR 608.2h last known information; but CR
--- 400.7 deleted that id when the creature died, so the effect has to be handed
--- ZoneChange.object -- the card now in the graveyard -- instead. Reading
--- `departed` here would leave the creature sitting in the graveyard, which is
--- exactly what assertions (a) and (b) below rule out.
---
--- CR 400.7e's public-zone proviso holds: a death is battlefield-to-graveyard,
--- and CR 400.2 lists the graveyard among the public zones. A Leaves naming no
--- destination is where the proviso does real work, and it is guarded there.
---
--- Goblin Piker is the victim rather than a token, deliberately: CR 111.7 makes
--- a token in a zone other than the battlefield cease to exist, so a token
--- exiled out of a graveyard would leave nothing to observe and (a) would pass
--- for the wrong reason.
---
--- Two seats, because "a creature YOU control" needs a creature somebody else
--- controls to be separated from. Bob's Ogre Sentry standing untouched is that
--- separation.
+-- Goblin Piker rather than a token, which CR 111.7 would make cease to exist, so
+-- (a) would pass for the wrong reason. Bob's Ogre Sentry separates "YOU control".
 promiseOfTomorrowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 promiseOfTomorrowSpec s =
   Spec.describe s "CR 400.7e the card a BYSTANDER's dies trigger names" $ do
@@ -1257,14 +1135,6 @@ promiseOfTomorrowSpec s =
 -- stack per settle; two at once would make CR 603.3b's ordering a question the
 -- fixture answerer would have to answer, and the order is not what is under
 -- test.
---
--- WHAT IS NOT COVERED: an exiled card that leaves exile by some other means
--- before the return. Resolve.recordExiledWith drops such a key on its next
--- window (its own comment carries the argument, and CR 400.7 mints the departed
--- card a new id besides); Pull from Eternity could drive it. The source leaving
--- the battlefield first IS covered, and by construction: the sacrifice runs
--- BEFORE the return in the same resolution, so every assertion below is already
--- read off a board where the linking object is in the graveyard.
 promiseOfTomorrowReturnSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 promiseOfTomorrowReturnSpec s registry =
   let board giantUnder = do
@@ -1476,12 +1346,7 @@ undyingSpec s registry =
         twiceKilled "Young Wolf" CounterKind.PlusOnePlusOne 2 2
         twiceKilled "Putrid Goblin" CounterKind.MinusOneMinusOne 1 1
 
--- CR 702.135a afterlife N: "When this permanent is put into a graveyard from the
--- battlefield, create N 1/1 white and black Spirit creature tokens with flying."
--- Minted by Parun.Engine.Keyword.afterlife on the same self death
--- undying and persist take, and the FIRST minted keyword ability that creates a
--- token -- so what is under test is a whole card, minted in the engine rather
--- than read from card data.
+-- CR 702.135a afterlife N, minted by Parun.Engine.Keyword.afterlife.
 --
 -- Ministrant of Obligation, {2}{W} Creature -- Human Cleric 2/1, whose entire
 -- text box is "Afterlife 2". Nothing else printed on it can be making tokens,
@@ -1497,11 +1362,11 @@ afterlifeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Regi
 afterlifeSpec s _ =
   Spec.describe s "CR 702.135 afterlife" $ do
     -- CR 702.135b: "if a permanent has multiple instances of afterlife, each
-    -- triggers separately". Asserted of the MINT, as renown's multiplicity
-    -- is, no card in the pool printing afterlife twice. A permanent that
-    -- HOLDS two -- one printed, one Afterlife Insurance granted -- is a
-    -- gameplay-level board, and Parun.CounterspellSpec's "an evolved Ministrant
-    -- plus a granted afterlife" is where it is played out.
+    -- triggers separately". Asserted of the MINT, as renown's multiplicity is,
+    -- no card in the pool printing afterlife twice. A permanent that HOLDS two
+    -- -- one printed, one Afterlife Insurance granted -- is a gameplay-level
+    -- board:
+    -- data/scenarios/counterspell/cr-702-135b-an-evolved-ministrant-plus-a-granted-afterlife-leaves-three-spirits.json.
     Spec.it s "CR 702.135b each instance of afterlife is its own ability" $ do
       Spec.assertEqWith s "afterlife 2 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Afterlife 2) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Afterlife 2)) [Keyword.afterlife 2, Keyword.afterlife 2])
       Spec.assertEqWith s "and afterlife 3 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Afterlife 3) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Afterlife 3)) [Keyword.afterlife 3])
@@ -2198,18 +2063,12 @@ bystanderSpec s registry =
 --
 -- The pair, chosen so that ONE derivation is the only difference between them:
 --
---   * Squee, Goblin Nabob ({2}{R} Legendary Creature -- Goblin 1/1, "At the
---     beginning of your upkeep, you may return this card from your graveyard to
---     your hand"). CR 113.6k cannot reach it -- an upkeep condition triggers
---     perfectly well from the battlefield -- so only the effect's own words say
---     graveyard.
---   * Bitterblossom ({1}{B} Kindred Enchantment -- Faerie, "At the beginning of
---     your upkeep, create a 1/1 black Faerie Rogue creature token with flying and
---     you lose 1 life") as the control: the SAME trigger condition, on the same
---     battlefield, leaving in the same batch, with an effect that names no zone.
---     CR 113.6's default keeps it functioning on the battlefield.
---
--- (Both names, costs, type lines, P/T and oracle texts checked against Scryfall.)
+--   * Squee, Goblin Nabob ("At the beginning of your upkeep, you may return
+--     this card from your graveyard to your hand"). CR 113.6k cannot reach it,
+--     so only the effect's own words say graveyard.
+--   * Bitterblossom as the control: the SAME trigger condition, leaving in the
+--     same batch, with an effect that names no zone, which CR 113.6's default
+--     keeps on the battlefield.
 --
 -- Both leave the battlefield AFTER the upkeep begins and inside one unscanned
 -- batch, which is `bystanderSpec`'s Khabál Ghoul shape: the step event comes
@@ -2364,55 +2223,31 @@ kindredSpec s registry =
 -- CR 113.6m's Aura clause, over a whole card. The rule pins an ability whose
 -- effect moves its own object out of a zone to that zone, "unless its trigger
 -- condition ... specifies that ... the object it enchants leaves the
--- battlefield" -- and Screams from Within ({1}{B}{B} Enchantment -- Aura,
--- "Enchant creature / Enchanted creature gets -1/-1. / When enchanted creature
--- dies, return this card from your graveyard to the battlefield") is the
--- printing that turns on it. (Name, cost, type line and oracle text checked
--- against Scryfall.)
+-- battlefield". Screams from Within returns itself from the graveyard "when
+-- enchanted creature dies" (CR 700.4).
 --
--- The card would break under a reading that pinned it to the graveyard:
--- `Event.functionsIn Zone.Battlefield` would answer Nothing, `eventTriggers`'
--- `battlefieldAbilitiesOf` filter would drop the ability, and the Aura would sit
--- in the graveyard CR 704.5m put it in. With the clause no zone is pinned,
--- `zonesTriggeredFrom` gives the battlefield, and the trigger
--- goes on the stack.
+-- The legs below do not prove that clause: this card's payload names
+-- Binding.became rather than the trigger source, which `Event.selfNamingSlots`
+-- reads as the ability's own object only under a condition that puts the BEARER
+-- somewhere, so the fold answers Nothing whichever way the clause goes.
+-- `widowedBladeSpec` below proves it.
 --
--- The clause is not what CARRIES that here, though, and the legs below do not
--- prove it: this card's payload names Binding.became rather than the trigger
--- source, and `Event.selfNamingSlots` reads that slot as the ability's own
--- object only under a condition that puts the BEARER somewhere -- an enchanted
--- creature's death puts the AURA nowhere -- so the fold answers Nothing
--- whichever way the clause goes. The clause is proved by `widowedBladeSpec`
--- below instead, on the one card in the pool whose payload names its own
--- source.
---
--- CR 700.4 is what makes the printed "dies" one of the departures the clause
--- names; CR 603.10a is what lets the trigger see a host that has already left;
--- and CR 608.2h's Parun.Types.LastKnown.attached -- the HOST's record of what was
--- attached to it -- is what lets the MATCH see the link, CR 704.5m having taken
--- the Aura off the battlefield in the same CR 117.5 batch.
---
--- AND CR 400.7f is what lets the PAYLOAD act. Its effect moves "this card" out
--- of the graveyard, and CR 113.7a's source slot carries the battlefield id CR
--- 400.7 has already replaced -- so the card names Binding.became instead, which
--- Event.eventBindings stamps with the incarnation the Aura's own burial minted.
--- Both sentences of the rule are exercised below: the CR 704.5m burial at a
--- later SBA pass in the first leg, and "at the same time the enchanted permanent
--- left the battlefield" -- one wrath, one EventGroup -- in the second.
+-- What they prove. The MATCH sees the link through CR 608.2h's
+-- Parun.Types.LastKnown.attached, the HOST's record, CR 704.5m having taken the
+-- Aura in the same CR 117.5 batch. The PAYLOAD acts through CR 400.7f: the
+-- source slot carries an id CR 400.7 has replaced, so the card names
+-- Binding.became, which Event.eventBindings stamps with the Aura's new
+-- incarnation. The first leg buries the Aura at a later SBA pass, the second in
+-- the same event as its host.
 --
 -- WHEN THE BOARD IS READ. CR 704.5m fires AGAIN on the Aura the moment it
--- arrives attached to nothing, so a reading taken after the next SBA pass finds
--- it back in the graveyard whether the rule is implemented or not. The zone
--- assertions below are therefore taken between Stack.resolveTop and that pass,
--- and say so.
+-- arrives attached to nothing, so the zone assertions are taken between
+-- Stack.resolveTop and the next SBA pass.
 --
--- The board. alice: the enchanted Hill Giant, plus a second Hill Giant. bob: a
--- Goblin Piker. Hill Giants rather than Pikers on alice's side because the
--- Aura's own -1/-1 would take a 2/1 to zero toughness (CR 704.5f) and bury the
--- enchanted creature before the test acts. The census below is per NAME and by
--- COUNT rather than by presence, which is what tells the Aura's own arrival from
--- the other one this batch mints: an arm binding the HOST's graveyard
--- incarnation instead returns a second Hill Giant and no Aura.
+-- alice's creatures are Hill Giants because the Aura's own -1/-1 would bury a
+-- 2/1's one toughness (CR 704.5f). The census is per NAME and by COUNT: an arm
+-- binding the HOST's graveyard incarnation returns a second Hill Giant and no
+-- Aura.
 screamsFromWithinSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 screamsFromWithinSpec s registry =
   let board = do
@@ -2528,34 +2363,21 @@ screamsFromWithinSpec s registry =
 -- same attachment link and the same TriggerCondition.Leaves of
 -- LeavingPermanent.Attached.
 --
--- Synthetic Widowed Blade ({2} Artifact -- Equipment, "Equipped creature gets
--- +2/+0. / Whenever equipped creature dies, return Synthetic Widowed Blade from
--- your graveyard to the battlefield. / Equip {2}",
--- data/cards/synthetic-widowed-blade.json) is the producer. Synthetic because no
--- printing discriminates the two readings: Scryfall `o:/equipped creature dies/
--- -t:aura` (2026-09-02) returns the Equipment family -- Eater of Virtue, Sword
--- of the Realms, Resurrection Orb, Oathkeeper, Forebear's Blade and the rest --
--- and every one of them moves the equipped CREATURE or re-attaches itself, never
--- moving the Equipment out of a zone, which is what CR 113.6m is about. An
--- Equipment printed with a graveyard-recursion effect on this condition is the
--- card that would replace this one.
+-- Synthetic Widowed Blade ("Whenever equipped creature dies, return Synthetic
+-- Widowed Blade from your graveyard to the battlefield") is synthetic because
+-- every printing in Scryfall `o:/equipped creature dies/ -t:aura` (2026-09-02)
+-- moves the equipped CREATURE or re-attaches itself. An Equipment printed with
+-- graveyard recursion on this condition would replace it.
 --
--- The move names the TRIGGER SOURCE slot rather than Screams from Within's
--- `became`, and that is the modelling the rule forces rather than a difference
--- of convenience: the Equipment is pinned to the graveyard, so the object its
--- ability moves is the graveyard card itself, where CR 400.7's replacement is
--- what leaves an Aura triggering from the battlefield naming a different
--- incarnation. It is also why this card is the FIRST in the pool to reach
--- CR 113.6m's Aura clause at all -- `Event.selfNamingSlots` gives an
--- Attached Leaves ability the reserved source slot alone, so every printed
--- Aura with this condition answers Nothing through the fold whether the clause
--- is read or not, and only a bearer whose ability names its own source can tell
--- the exception's two sides apart.
+-- The move names the TRIGGER SOURCE slot, not Screams from Within's `became`:
+-- the Equipment is pinned to the graveyard, so the object its ability moves is
+-- the graveyard card itself. Only a bearer naming its own source can tell the
+-- exception's two sides apart, since `Event.selfNamingSlots` gives an Attached
+-- Leaves ability the reserved source slot alone.
 --
--- CR 704.5n rather than CR 704.5m is what keeps the Equipment on the battlefield
--- when its host dies, so its ability is read there, by `eventTriggers`'
--- `battlefieldAbilitiesOf` filter, off the live projection. That the CONDITION
--- would match is skullclampSpec's, on the printing that reaches it.
+-- CR 704.5n keeps the Equipment on the battlefield when its host dies, so its
+-- ability is read there, off the live projection. That the CONDITION would
+-- match is skullclampSpec's.
 widowedBladeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 widowedBladeSpec s registry =
   let board = do
@@ -2746,37 +2568,24 @@ prizedAmalgamSpec s registry =
       Spec.assertEqWith s "the carried return pins the graveyard" (fmap (zonesOf . quoted) (Face.triggeredAbilities face)) [Set.singleton Zone.Graveyard]
       Spec.assertEqWith s "where the bare name, unread, leaves the battlefield default" (fmap zonesOf (Face.triggeredAbilities face)) [Set.singleton Zone.Battlefield]
 
--- CR 303.4b's ENCHANTED CREATURE under CR 400.7f's condition: the other
--- permanent an "enchanted creature dies" event names, which Screams from Within
--- above never reads. Banewasp Affliction {1}{B} Enchantment -- Aura: "Enchant
--- creature / When enchanted creature dies, that creature's controller loses life
--- equal to its toughness." (Name, cost, type line and oracle text checked against
--- Scryfall.) Both halves of that sentence read the host as CR 608.2h's last known
--- information, not the graveyard card it became: CR 108.4 gives a card in a
--- graveyard no controller and CR 400.7 left it with no battlefield toughness. The
--- controller HALF cannot tell the two apart on this board -- parun answers the same
--- seat for either id -- so the toughness is what the counter below discriminates
--- on. Event.eventBindings stamps
--- the id under Binding.departedPermanent, which is the one slot besides
--- Binding.sacrificedPermanent that Resolve.effectViewOf answers off CR 608.2h
--- last known information.
+-- CR 303.4b's ENCHANTED CREATURE under CR 400.7f's condition, which Screams
+-- from Within above never reads. Banewasp Affliction: "When enchanted creature
+-- dies, that creature's controller loses life equal to its toughness." Both
+-- halves read the host as CR 608.2h's last known information, stamped under
+-- Binding.departedPermanent, not the graveyard card it became. The controller
+-- half cannot tell the two apart (parun answers the same seat for either id),
+-- so the toughness does.
 --
--- THE HOST IS BOB'S AND THE AURA IS ALICE'S, which is what separates CR 110.2's
--- "that creature's controller" from CR 109.5's "you": an arm reading the Aura's
--- own controller instead lands the loss on alice, and the pair of legs below
--- differ in exactly that one thing.
+-- THE HOST IS BOB'S AND THE AURA IS ALICE'S, which separates CR 110.2's "that
+-- creature's controller" from CR 109.5's "you".
 --
 -- Giant Spider (2/4) is the host because power and toughness differ: an arm
 -- reading Quantity.Measure Power off the same slot answers the same number as the
 -- toughness on a 3/3, and nothing else on the board would catch it.
 --
--- AND IT CARRIES A +1/+1 COUNTER, which is what tells the DEPARTED permanent from
--- CR 400.7's graveyard incarnation the same move minted. CR 122.2 leaves the new
--- object with no counters, so the graveyard card reads the printed 4 while CR
--- 608.2h's last known information reads 5; without the counter both readings
--- answer 4 and the board cannot tell ZoneChange.departed from ZoneChange.object.
--- Three distinct numbers on the board -- power 3, printed toughness 4, last known
--- toughness 5 -- and only the last is right.
+-- AND IT CARRIES A +1/+1 COUNTER, which CR 122.2 does not give the graveyard
+-- card: that one reads toughness 4, last known information 5. Power is 3, so
+-- only 5 is right.
 banewaspAfflictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 banewaspAfflictionSpec s registry =
   let board host = do
@@ -2809,51 +2618,25 @@ banewaspAfflictionSpec s registry =
           (enchanted, gs) <- board S.alice
           Spec.assertEqWith s "alice controlled the Spider, so alice pays" (lives (run enchanted gs)) (Just 15, Just 20)
 
--- CR 113.6m's general "unless" clause, over a whole card: "an ability whose...
--- effect specifies that it moves the object it's on out of a particular zone
--- functions only in that zone, UNLESS its trigger condition... specifies that
--- the object is put into that zone". Combined here with CR 113.6m's final
--- sentence (#2500): the graveyard-naming move sits inside a DELAYED ability the
--- dies trigger arms, the shape `Parun.Engine.Event.leftBattlefield` -- CR
--- 603.10a's look-back at the very event that removes a bearer -- exists to
--- read correctly.
+-- CR 113.6m's "unless its trigger condition ... specifies that the object is
+-- put into that zone", over a whole card, with the graveyard-naming move inside
+-- a DELAYED ability the dies trigger arms (the rule's final sentence, see
+-- #2500). Ivory Gargoyle: "When this creature dies, return it to the
+-- battlefield under its owner's control at the beginning of the next end step
+-- and you skip your next draw step."
 --
--- Ivory Gargoyle {4}{W} Creature -- Gargoyle 2/2, "Flying. When this creature
--- dies, return it to the battlefield under its owner's control at the beginning
--- of the next end step and you skip your next draw step. {4}{W}: Exile this
--- creature." (data/cards/ivory-gargoyle.json, checked against Scryfall) is the
--- printing: a dies trigger arming a delayed return whose payload names the
--- graveyard as the card's origin. The Scarab God is the same shape returning to
--- hand.
+-- The delayed effect states the graveyard it moves the card out of, so the fold
+-- pins that zone, and only `Event.conditionPutsSelfInto` exempts the ability
+-- back to the battlefield. Without it `leftBattlefield` (CR 603.10a) drops the
+-- ability from the death's own candidates and the trigger never reaches the
+-- stack. Endless Cockroaches cannot prove this: its effect names no origin.
 --
--- Endless Cockroaches cannot prove this: its own effect names no ORIGIN, so
--- Parun.Engine.EffectZone.zonesFunctionedFrom already names no zone for it and
--- the exception is never reached (`becameSlotSpec` above proves the trigger
--- fires either way). Here the delayed ability's own effect states the graveyard
--- it moves the card out of, so the fold DOES pin the graveyard, and only
--- `Event.conditionPutsSelfInto` reading a self death against that zone exempts
--- the ability back to the battlefield default -- where its death condition needs
--- to function to ever be checked at all.
---
--- The proving quantity is whether the trigger reaches the stack: without the
--- exception, `functionsIn Zone.Battlefield` answers Nothing for this ability,
--- `leftBattlefield`'s filter excludes it from the death event's own candidates,
--- and the death is never checked against the one event that could satisfy it.
---
--- AND CR 400.7e is what lets the DELAYED payload act, which is the other half of
--- this group. CR 603.7e gives the delayed ability the arming ability's
--- SOURCE -- the dead battlefield id CR 608.2h supplies for a self death --
--- so a payload naming the reserved source slot would move nothing. The card
--- names Binding.became instead, exactly as Screams from Within's does, and CR
--- 603.7c is what carries it across the arming: the environment
--- Event.armDelayed captures is the dies trigger's OWN bindings, the
--- `became` Event.eventBindings stamped among them, so the entry still names the
--- graveyard card when the end step comes round.
---
--- Which is also why the exception above must survive the payload naming that
+-- The DELAYED payload acts through CR 400.7e. CR 603.7e gives the delayed
+-- ability the dead battlefield id as its source, so the card names
+-- Binding.became, which Event.armDelayed captures among the dies trigger's own
+-- bindings (CR 603.7c). The exception must survive the payload naming that
 -- slot: `Event.zonesFunctionedIn` reads the SELF-NAMING slots for a condition,
--- and a condition that puts its own object into a zone makes CR 400.7e's
--- incarnation one of them.
+-- and CR 400.7e's incarnation is one of them.
 ivoryGargoyleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 ivoryGargoyleSpec s registry =
   Spec.describe s "IvoryGargoyle" $ do
@@ -2947,7 +2730,7 @@ biolumeEggSpec s registry =
             [Set.singleton Zone.Battlefield, Set.singleton Zone.Battlefield]
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   permanentLeavesTheBattlefieldSpec s registry
   permanentReturnedToHandSpec s registry
   permanentsReturnedToHandSpec s registry

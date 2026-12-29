@@ -25,44 +25,31 @@ data BecameBlocking = MkBecameBlocking
     -- | CR 509.1h: whether the ATTACKER was already a blocked creature
     -- immediately before this event, read before the write that made it.
     --
-    -- Not derivable from Combat.blockers by the time a trigger condition is
-    -- scanned. The write has already put this blocker into the attacker's entry,
-    -- so Map.member answers True for every arrival; and rule 509.1h's last
-    -- sentence ("a creature remains blocked even if all the creatures blocking
-    -- it are removed from combat") means the surviving key can hold an EMPTY
-    -- set, so no count over that entry can tell "was blocked, nothing blocking
-    -- it now" from "was unblocked" either. Parun.Engine.Game.removeFromCombat is
-    -- what spells that emptied key.
+    -- Not derivable from Combat.blockers when a trigger condition is scanned:
+    -- the write has already put this blocker into the attacker's entry, and a
+    -- surviving key can hold an EMPTY set, a creature remaining blocked once
+    -- its blockers are gone.
     --
     -- Rule 509.3e's attacker-side form reads it (Parun.Types.BlockCount.AtLeast
     -- under Parun.Types.BlockRole.Attacker), firing off an arrival only when no
-    -- GameEvent.AttackerBlocked rode the same arrival -- CR 509.3c withholds
-    -- that event exactly when this field is True, so the field is how the form
-    -- avoids answering one becoming-blocked twice.
+    -- GameEvent.AttackerBlocked rode the same arrival, so that one
+    -- becoming-blocked is not answered twice (CR 509.3c).
     attackerWasBlocked :: Bool,
     -- | CR 509.3e's comparand: the creatures blocking the ATTACKER immediately
     -- before this event, read before the write that added this blocker.
     --
-    -- On CR 509.4's road exactly one creature joins per event -- so the
-    -- attacker is blocked by one more than this many the moment after, a count
-    -- trigger's floor is crossed here when this many plus one equals it, and a
-    -- filtered one's when nothing here matched the Filter. The effect road
-    -- (BlockProducer.ByEffect) is one simultaneous change instead, so every
-    -- pair it records carries the same set here and the same set after it on
-    -- the producer. So is CR 509.1's declaration; no reader looks there.
+    -- Exactly one creature joins per event by CR 509.4, so a count trigger's
+    -- floor is crossed here when this many plus one equals it. The effect road
+    -- (BlockProducer.ByEffect) and CR 509.1's declaration are one simultaneous
+    -- change, so every pair carries the same set here.
     --
-    -- Not derivable from Combat.blockers when the condition is scanned, and for
-    -- a sharper reason than the flag above: several creatures can be put onto
-    -- the battlefield blocking one attacker BEFORE any of them is scanned (CR
-    -- 603.3, and CR 614.16 doubling one token-making effect is the pooled
-    -- producer), so the entry read at the scan holds the whole batch and every
-    -- arrival in it reads the same set. Subtracting this arrival from that set
-    -- leaves the others in, which is what made a doubled arrival invisible to
-    -- both readers.
+    -- Not derivable from Combat.blockers when the condition is scanned: several
+    -- creatures can be put onto the battlefield blocking one attacker BEFORE
+    -- any of them is scanned (CR 603.3, CR 614.16), so that entry holds the
+    -- whole batch.
     --
-    -- The SET rather than a count, because that form counts only the ids its
-    -- Filter admits (through CR 608.2h last known information, a blocker that
-    -- has since left keeping its id here).
+    -- The SET rather than a count, since a filtered trigger counts only the ids
+    -- its Filter admits, through CR 608.2h last known information.
     blockersBefore :: Set.Set ObjectId.ObjectId,
     -- | CR 509.3f / 608.2i: the blocker and the attacker as they stood when
     -- this event was recorded, which Filter.DeclaredThisTurn's partner is

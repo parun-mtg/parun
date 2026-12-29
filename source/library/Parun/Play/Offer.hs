@@ -215,7 +215,7 @@ optionName naming view reply = case reply of
   R.Array xs
     | Just n <- pileOffered view xs -> capitalised (Wording.faceDownPile n)
     | otherwise -> Text.intercalate (Text.pack ", ") (fmap (optionName naming view) xs)
-  -- A damage event (Parun.Play.PromptOffer.damageEvent Protocol.namer).
+  -- A damage event (Parun.Scenario.PromptOffer.damageEvent Protocol.namer).
   R.Object _
     | Just source <- Protocol.field "source" reply,
       Just target <- Protocol.field "target" reply,

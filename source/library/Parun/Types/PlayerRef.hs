@@ -67,26 +67,16 @@ data PlayerRef
   | -- | The player bound in a slot -- Sudden Impact's "that player's hand", where
     -- the slot was filled by targeting (CR 601.2c).
     InSlot SlotName.SlotName
-  | -- | InSlot's PLURAL twin: EVERY player a slot names, rather than the one it
-    -- names alone. Jungle Wayfinder's "each player may search THEIR library"
-    -- reads the seats that took CR 603.5's "may", bound under
-    -- Binding.mayPlayers; Bellowing Mauler's "each player loses 4 life unless
-    -- they sacrifice a nontoken creature of their choice" the seats a CR 118.12
-    -- gate's answer put in Binding.gatePlayers; and Parker Luck's "two target
-    -- players each" a target slot (CR 115.3).
+  | -- | InSlot's PLURAL twin: EVERY player a slot names -- the seats that took
+    -- CR 603.5's "may" (Binding.mayPlayers, Jungle Wayfinder), those a CR
+    -- 118.12 gate's answer put in Binding.gatePlayers (Bellowing Mauler), or a
+    -- target slot's (CR 115.3, Parker Luck).
     --
-    -- Not a widening of InSlot, deliberately. That arm's contract is the printed
-    -- "that player" (Sudden Impact) and it reads through Binding.onlyOne, so a
-    -- slot naming several names nobody; a TARGET slot legitimately holds several
-    -- recipients, and letting InSlot read them all would silently change what
-    -- every card writing it means. The two arms are the two printed words.
+    -- Not a widening of InSlot, whose contract is the printed "that player": it
+    -- reads through Binding.onlyOne, so a slot naming several names nobody.
     --
-    -- A slot naming NOBODY names nobody here too -- InSlot's collapse rather than
-    -- EachPlayerExcept's widening -- since the seats are the ones an answer put
-    -- in, and none went in when nobody accepted.
-    --
-    -- Slots holding non-player recipients are dropped rather than refused: this
-    -- is the same read as InSlot's, which declines a slot holding an object.
+    -- A slot naming NOBODY names nobody here too, unlike EachPlayerExcept.
+    -- Non-player recipients are dropped rather than refused.
     EachInSlot SlotName.SlotName
   | -- | InSlot's BAKED half, and runtime-only: one particular player, named
     -- outright. Parun.Engine.Condition.bakeBound substitutes it for an InSlot as a
@@ -101,72 +91,38 @@ data PlayerRef
     -- codec cannot enforce (it is total both ways, since an Expiry serialises
     -- through Parun.Codec.Condition) and Parun.CardSpec's pool sweep does.
     Specific PlayerId.PlayerId
-  | -- | The player a Parun.Types.Scope.OverPlayers fold is currently looking at --
-    -- Malignus' "the highest life total among your opponents", where the life
-    -- read is each candidate's rather than any one player's.
+  | -- | The player a fold or a per-player instruction is currently looking at:
+    -- a Parun.Types.Scope.OverPlayers candidate (Malignus' "the highest life
+    -- total among your opponents"), the player an instruction is applying to
+    -- (Shahrazad's "THEIR life"), or the one a static ability would affect
+    -- (Angelic Arbiter).
     --
-    -- Parun.Types.Quantity.Measure's position, one type over: the object-reading
-    -- arms name no object and read whichever one the evaluation is aimed at,
-    -- and this names no player and reads whichever one it is aimed at. So it is
-    -- resolved where the candidate is known -- Parun.Engine.Quantity, off
-    -- Parun.Engine.Filter.playerView's identity -- rather than at
-    -- Parun.Engine.Count.playersFor, which holds no candidate and answers Nothing
-    -- for it.
+    -- The fold's is resolved in Parun.Engine.Quantity, off
+    -- Parun.Engine.Filter.playerView's identity; Parun.Engine.Count.playersFor
+    -- holds no candidate. The others are answered by substitution before the
+    -- fold runs (Parun.Engine.Quantity.forCandidate): at the quantity's own
+    -- references and at a nested count's SCOPE, never at that count's
+    -- per-member quantity, which the fold supplies its own candidate for.
     --
-    -- The OTHER candidate a card may mean is the player a per-player instruction
-    -- is currently applying to -- Shahrazad's "each player who doesn't win loses
-    -- half THEIR life", Nature's Resurgence's "each creature card in THEIR
-    -- graveyard", and the player a static ability would affect, Angelic
-    -- Arbiter's "each opponent who cast a spell this turn". Same word, because it is the same question with no view to hand,
-    -- and Parun.Engine.Quantity.forCandidate answers it by substitution before the
-    -- fold runs: at the quantity's own references and at a nested count's SCOPE,
-    -- never at that count's per-member quantity, which the fold below still
-    -- supplies its own candidate for.
+    -- Outside a quantity: Parun.Types.Search.owner (substituted by the
+    -- Effect.Search arm), a duration's seat (Parun.Engine.Expiry.perSeat), and
+    -- a target slot's `amount` (Parun.Engine.Target.slotContext).
     --
-    -- Parun.Types.Search.owner is that second reading one type over: Jungle
-    -- Wayfinder's "each player may search THEIR library" is one instruction per
-    -- player, so the library read is the searcher this pass reached, and
-    -- Parun.Engine.Resolve's Effect.Search arm substitutes it there. A duration's
-    -- seat is the other position outside a quantity: Sphinx's Decree's "each
-    -- opponent can't cast ... during THAT PLAYER's next turn", substituted per
-    -- affected player by Parun.Engine.Expiry.perSeat. A target slot's
-    -- `amount` is the third: Drown in the Loch's "its controller's
-    -- graveyard" is the controller of each candidate the slot judges,
-    -- substituted by Parun.Engine.Target.slotContext.
-    --
-    -- Undeterminable ANYWHERE ELSE, deliberately: an evaluation aimed at an object
-    -- or at nothing has no candidate player, so a card writing this outside a
-    -- position some fold supplies a candidate for reads Nothing and its effect
-    -- does nothing. That is the honest answer rather than a silent substitution
-    -- of "you".
+    -- Undeterminable ANYWHERE ELSE, deliberately: it reads Nothing and the
+    -- effect does nothing, rather than silently substituting "you".
     Candidate
   | -- | CR 108.3 / 108.4 / 110.2: the controller or owner of the object a slot
     -- names, or of the permanent that object is attached to (CR 303.4b) --
-    -- Spikeshell Harrier's "that opponent", The Deck of Many Things' "its
-    -- owner", Soul Bleed's "enchanted creature's controller".
+    -- Spikeshell Harrier's "that opponent", Soul Bleed's "enchanted creature's
+    -- controller". InSlot reads a slot whose recipient IS a player.
     --
-    -- InSlot's twin one indirection out. That arm reads a slot whose recipient IS
-    -- a player (CR 115.1); this one reads a slot whose recipient is an OBJECT and
-    -- asks who holds it, which is the only spelling a card has for a player it
-    -- never targeted. Neither is derivable from the other: a slot holds one kind
-    -- of recipient or the other. Owner and controller come apart under a stolen
-    -- or borrowed permanent, which is exactly the case a printed "its owner" is
-    -- written to reach past.
+    -- CR 608.2h is load-bearing: the sentence generally MOVES the object first,
+    -- and a card in a hand has no controller (CR 108.4).
+    -- Parun.Engine.Players.named answers through the controller read its caller
+    -- supplies, a resolution's being Parun.Engine.Projection.controllerAsMoved.
     --
-    -- CR 608.2h is load-bearing rather than incidental. The sentence that names
-    -- the player generally MOVES the object first -- Spikeshell Harrier's does,
-    -- from the battlefield to a hand -- and CR 108.4 gives a card in a hand no
-    -- controller at all, so the live reading is empty by the time the next clause
-    -- asks. That rule's "or if the effect has moved it from a public zone to a
-    -- hidden zone, the effect uses the object's last known information" is the
-    -- clause this arm rests on, and Parun.Engine.Players.named answers it
-    -- through the controller read its caller supplies: a resolution's is
-    -- Parun.Engine.Projection.controllerAsMoved, a count's the last-known
-    -- aware view its own caller hands it.
-    --
-    -- Undeterminable where no view can answer, which is Candidate's posture: a
-    -- slot naming no object, naming several, or naming one the projection cannot
-    -- describe leaves the count unanswered rather than aimed at some other seat.
+    -- Undeterminable where no view can answer: a slot naming no object, or
+    -- several.
     HolderOfBound Holder.Holder Hop.Hop SlotName.SlotName
   | -- | CR 608.2h: HolderOfBound's plural, the holders of every object the slots name, groups included.
     HoldersOfBound Holder.Holder Hop.Hop (NonEmpty.NonEmpty SlotName.SlotName)

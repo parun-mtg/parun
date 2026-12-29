@@ -54,35 +54,28 @@ import qualified Parun.Types.Zone as Zone
 -- effect prohibits, each paired with CR 712.9's chosen face (Nothing where no
 -- face is chosen -- see Parun.Engine.Card.landFaces).
 --
--- ONE LIST PER SOURCE, because CR 305.1's "from their hand" is the rule's own
--- allowance and CR 101.1 lets a card widen it. The player's OWN hand needs no
--- permission; the granted piles are a CR 613.11 player-axis grant, which names
--- both the zone and whose copy of it (Crucible of Worlds and Yawgmoth's Will
--- their own graveyard, Sen Triplets an opponent's hand) -- or, for a Play-verb
--- permission (Serra Paragon), a pile narrowed card by card; and exile is the
--- object-borne permission CR 716.3d and Effect.GrantPlayFromExile write; and a
--- graveyard card may carry its own (CR 702.187c's mayhem,
--- CastingPermission.PlayFromGraveyard). That
--- split is the same one Parun.Engine.Cast.permittedFrom draws for the cast side,
--- and the exile source is read through that module's own zoneCandidates so the
--- two can never disagree about where to look -- CR 601.3's permission names a
--- PLAYER, and exile is filed by owner, so a land somebody else owns has to be
--- reachable.
+-- ONE LIST PER SOURCE, the split Parun.Engine.Cast.permittedFrom draws for the
+-- cast side. The player's OWN hand needs no permission (CR 305.1). The granted
+-- piles are a CR 613.11 player-axis grant naming the zone and whose copy of it
+-- (Crucible of Worlds, Sen Triplets), or a Play-verb permission's pile narrowed
+-- card by card (Serra Paragon). Exile is the object-borne permission CR 716.3d
+-- and Effect.GrantPlayFromExile write, read through Cast's own zoneCandidates
+-- so the two cannot disagree: exile is filed by owner, and CR 601.3's
+-- permission may reach a land somebody else owns. A graveyard card may carry
+-- its own (CR 702.187c's mayhem, CastingPermission.PlayFromGraveyard).
 --
 -- A granted LIBRARY is its top card, Future Sight's land half: the narrowing is
 -- Cast.pileCandidates', the one the cast side reads for the other half of that
 -- sentence, so neither side can drift from the other about which card is on top.
 --
--- Reading the OBJECT-BORNE permission with Cast.permitsLandPlayUnderPermission and not
--- Cast.permitsCastFromExile is the whole of what makes this the PLAY side: the
--- plotted and foretold permissions that one also folds in each say "may cast it"
--- (CR 702.170d, CR 702.143a), where CR 601.1a makes playing a card either
--- playing it as a land or casting it -- and this is the first of those.
+-- The OBJECT-BORNE permission is read with Cast.permitsLandPlayUnderPermission
+-- and not Cast.permitsCastFromExile: the plotted and foretold permissions that
+-- one also folds in each say "may cast it" (CR 702.170d, CR 702.143a), which
+-- does not reach a land play (CR 601.1a).
 --
--- ONE CARD MAY APPEAR TWICE: CR 712.9 has the player choose among
--- "its faces that's a land", so a modal double-faced card with two land faces
--- offers both. That shape falls out of landFaces returning a list; a Pathway
--- reaches it (data/scenarios/brightclimb-pathway-is-played-as-either-land-face.json).
+-- ONE CARD MAY APPEAR TWICE: a modal double-faced card with two land faces
+-- offers both (CR 712.9;
+-- data/scenarios/brightclimb-pathway-is-played-as-either-land-face.json).
 --
 -- The PROHIBITION is asked here and not in legalActions' `canPlayLand` gate,
 -- because it is per-CARD rather than per-turn: CR 305.2/305.3's limits are about
@@ -462,11 +455,11 @@ legalMenuGiven snapshot pid gs =
       -- That gate is also what keeps the offer from being one a player could
       -- take forever: taking it spends what the cost charged, and the gate
       -- refuses the source once it cannot charge it again -- a tapped permanent
-      -- cannot pay {T} (CR 107.5), a sacrificed Blood Pet is gone. Cost.tapForMana
-      -- picks among exactly the options this gate admitted -- one predicate,
-      -- asked at the offer and at the payment, so the two cannot disagree.
-      -- Parun.ManaSpec's "the menu carries one activation per untapped source" is
-      -- the proof.
+      -- cannot pay {T} (CR 107.5), a sacrificed Blood Pet is gone.
+      -- Cost.tapForMana picks among exactly the options this gate admitted --
+      -- one predicate, asked at the offer and at the payment, so the two cannot
+      -- disagree. data/scenarios/mana's "CR 605.3a the menu carries one
+      -- activation per untapped source" is the proof.
       manaAbilityActivations = fmap Action.ActivateManaAbility manaSources
       groups = [lands, spells, turnUps, unlocks, discards, ignores, endings, laterPayments, sorcerySpeedActions, lifeForMana, plots, foretells, suspends, companions, planarRolls, conspiracies, shownDieRerolls, activations, manaAbilityActivations]
       -- The same groups, cheapest first: only their emptiness is read.

@@ -53,7 +53,7 @@ data ObjectRef
   | -- | CR 400.1 / 109.2a / Amnesia, Leveler, Mindblaze: every card the
     -- optional Filter matches in the hands or libraries the payload names. Not
     -- CR 701.23a's search, so no search trigger fires and CR 701.24 shuffles
-    -- nothing -- proved by Parun.MassEffectSpec's "CR 701.23a a sweep is not a
+    -- nothing -- proved by Parun.BoardEffectSpec's "CR 701.23a a sweep is not a
     -- search, and CR 701.24 shuffles nothing".
     EachCardInHiddenZone EachCardInHiddenZone.EachCardInHiddenZone
   | -- | CR 108.2: every card the Filter matches, in every zone at once --

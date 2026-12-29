@@ -18,17 +18,10 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- are re-derived each projection, from the object's copiable static abilities
 -- (Parun.Engine.Projection.View.staticAbilitiesOf).
 --
--- Made by a spell or ability RESOLVING, all but two of them. One exception is
--- CR 106.6a's rider effect, which is created as the mana is SPENT and so lands
--- inside a cost payment (Parun.Engine.ManaRider.granted, from
--- Parun.Engine.Cost.recordPayment). The other is the one clause that turns a
--- static ability's effect into a stored one:
--- StaticAbility.lingers, Titania's Song's "if this enchantment leaves the
--- battlefield, this effect continues until end of turn", which
--- Parun.Engine.Event.Leave.lingeringHandover hands over as the permanent goes -- by a
--- zone change, with its owner under CR 800.4a, or into a subgame's wish under
--- CR 730.4a. Such an effect keeps the timestamp CR 613.7a gave it rather than
--- taking a fresh one, since the card says it is the same effect continuing.
+-- Made by a resolution, with two exceptions: CR 106.6a's rider, created as the
+-- mana is spent (Parun.Engine.ManaRider.granted), and StaticAbility.lingers,
+-- handed over as the permanent goes and keeping its CR 613.7a timestamp
+-- (Parun.Engine.Event.Leave.lingeringHandover).
 --
 -- Parametric in `card` for Parun.Types.StaticAbility's reason, and instantiated at
 -- the SAME width: the lingers clause hands a static ability's own modification

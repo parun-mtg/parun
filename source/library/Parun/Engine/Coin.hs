@@ -44,7 +44,7 @@ import qualified Parun.Types.StatedFlip as StatedFlip
 -- you flip one or more coins each turn" is spent on the first INSTRUCTION rather
 -- than on the first flip: its ruling says such an ability "modifies that set of
 -- flips" when an effect tells you to flip multiple coins at once. Proved by
--- Parun.CoinSpec's "CR 705.3 a statement spent on an instruction reaches every
+-- data/scenarios/coin's "CR 705.3 a statement spent on an instruction reaches every
 -- coin of it". A flip repeated until it is lost reads them per flip instead
 -- (docs/decisions/which-of-mirror-marchs-flips-edgars-statement-reaches.md).
 --
@@ -81,8 +81,7 @@ statedFace :: [StatedFlip.StatedFlip] -> Maybe CoinFace.CoinFace
 statedFace = Maybe.listToMaybe . reverse . Maybe.mapMaybe StatedFlip.face
 
 -- | How many CR 705.1 flips `pid` has already made this turn. A fold over the
--- whole event log, which is exactly "this turn" for
--- Parun.Engine.PlayerEffect.castsThisTurn's reason: Engine.handoffTurn clears the
+-- whole event log, which is exactly "this turn": Engine.handoffTurn clears the
 -- log at the handoff and no reader ever drains it.
 --
 -- Counts BOTH roads, because both record a CR 705.1 flip: a Molten Sentry that

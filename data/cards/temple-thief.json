@@ -15,15 +15,33 @@
               "type": "Or",
               "value": [
                 {
-                  "type": "HasAttached",
-                  "value": {
-                    "type": "HasSubtype",
-                    "value": "Aura"
-                  }
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasAttached",
+                      "value": {
+                        "type": "HasSubtype",
+                        "value": "Aura"
+                      }
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  ]
                 },
                 {
-                  "type": "HasCardType",
-                  "value": "Enchantment"
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Enchantment"
+                    },
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    }
+                  ]
                 }
               ]
             }

@@ -8,12 +8,22 @@
             "card": "Mountain",
             "label": "survivor",
             "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "plains-2",
+            "ready": true
           }
         ],
         "hand": [
           {
-            "card": "Synthetic Subgame",
-            "label": "subgame"
+            "card": "Shahrazad",
+            "label": "shahrazad"
           }
         ],
         "library": [
@@ -73,7 +83,12 @@
     {
       "do": {
         "Cast": {
-          "object": "$subgame"
+          "mana": [
+            "$plains",
+            "$plains-2",
+            null
+          ],
+          "object": "$shahrazad"
         }
       },
       "player": "alice",

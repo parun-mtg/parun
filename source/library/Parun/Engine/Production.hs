@@ -133,9 +133,6 @@ import qualified Parun.Types.Zone as Zone
 -- exactly five options and never {C} -- which is also why AnyColor cannot be
 -- spelled as "every ManaType".
 --
--- Written out (`colors`) rather than derived from a Bounded Color: the five are
--- CR 105.1's closed enumeration.
---
 -- CR 106.11 is a rewrite and this is where it happens: an effect that would add
 -- mana represented by a snow mana symbol adds colorless mana instead, one per
 -- symbol. ONE option and not a choice, so nothing here prompts -- and no snow
@@ -484,40 +481,29 @@ colorRuns perColor howMany
 -- narrowing is applied where the tap rules are, by the Capacity reading each
 -- route's own cost (manaSourcesGiven).
 --
--- The nesting is the whole point. The OUTER list is the options -- which ability
--- of this permanent, and which of its modes -- and each carries the COST CR
--- 602.2b makes that option's activation pay, together with the ability's printed
--- "activate only ..." rider (CR 602.5): CR 605.3b gives a mana ability no stack
--- window to be gated in, so the rider has to travel with the route to the
--- Capacity, which is where both of CR 605.3a's windows ask. CR 305.6's intrinsic
--- ability is printed on no card and so carries none. The INNER list is that one
--- activation's YIELD, its AddMana effects in printed order (CR 608.2c). Sol
--- Ring's "{T}: Add {C}{C}" is one option adding two mana; an Urborg'd Mountain
--- is two options of one mana each.
+-- The OUTER list is the options, one per ability and selection, each carrying
+-- the COST CR 602.2b makes its activation pay and the ability's printed
+-- "activate only ..." rider (CR 602.5). CR 605.3b gives a mana ability no stack
+-- window to be gated in, so the rider travels with the route to the Capacity,
+-- where both of CR 605.3a's windows ask. CR 305.6's intrinsic ability carries
+-- none. The INNER list is that one activation's YIELD in printed order (CR
+-- 608.2c): Sol Ring is one option adding two mana, an Urborg'd Mountain two
+-- options of one mana each.
 --
 -- Both halves read through the projection, so Humility (layer 6) strips a
 -- creature's printed mana ability AND CR 305.6's intrinsic one -- the second
--- through Parun.Engine.Subtype.intrinsicManaOf, the reader
--- Filter.HasActivatedAbility shares, so the atom and the route cannot disagree
--- about whether the ability is there. CR 305.7 at layer 4 is what swaps a Blood
--- Moon'd Reliquary Tower's printed "{T}: Add {C}" for the Mountain's {R} rather
--- than adding to it, and reaches the intrinsic route by rewriting the subtypes
--- it is minted from.
+-- through Parun.Engine.Subtype.intrinsicManaOf, which
+-- Filter.HasActivatedAbility shares so that the atom and the route cannot
+-- disagree. CR 305.7 at layer 4 swaps a Blood Moon'd Reliquary Tower's printed
+-- {C} for the Mountain's {R}.
 --
--- The route asks for the LAND card type as well as the basic land type, rule
--- 305.6 giving the ability to "an object with the land card type and a basic
--- land type". A REGRESSION FENCE rather than a proved behaviour: the pool's
--- Modification.CardType Replace writers are Song of the Dryads, which sets Land,
--- Gliding Licid, which sets Enchantment on a creature holding no basic land
--- type, and Kenrith's Transformation, which sets Creature and so strips any
--- basic land type with the Land card type (CR 205.1a), so no board can tell the
--- conjunct from its absence.
+-- The route asks for the LAND card type as well as the basic land type (CR
+-- 305.6). A REGRESSION FENCE: no Modification.CardType Replace writer in the
+-- pool leaves a basic land type on a nonland (CR 205.1a).
 --
--- One route per SELECTION (Modal.selectionClauses), not per mode: CR 700.2's
--- selection is what a player actually makes, so a choose-two ability's route is
--- the CONCATENATION of a legal pair of modes' yields and its options are the
--- pairs. For "choose exactly one", which is every printed mana ability, that is
--- one route per mode. A mode adding no mana contributes an empty route, which
+-- One route per SELECTION (Modal.selectionClauses), not per mode (CR 700.2): a
+-- choose-two ability's options are the legal pairs, each the CONCATENATION of
+-- its modes' yields. A mode adding no mana contributes an empty route, which
 -- the supply model ignores.
 --
 -- Takes the source's projection (sourceProjection), because every caller asks
@@ -543,10 +529,8 @@ colorRuns perColor howMany
 -- (Cost.midPayment), so its mana is only ever floated at priority.
 --
 -- A clause's printed "may", "if you do" and "or" are not read by the payment:
--- MTGJSON's dump of 2026-08-23 has no mana ability printing one on a clause (mana-ability
--- lines matching "may", "If you do" or "unless"; Rhystic Cave's "unless" is the
--- one hit, above). Thomil, the Destroyer's "You may sacrifice a creature. If
--- you do, add {B}{B}{B}" is a loyalty ability and so no mana ability (CR 605.1a).
+-- no printed mana ability has one on a clause (MTGJSON, 2026-08-23) but Rhystic
+-- Cave's "unless", above.
 --
 -- The THIRD element is the ability itself, which CR 602.5b's counted rider needs
 -- and no other clause of a route can stand in for -- Parun.Types.ManaOption
