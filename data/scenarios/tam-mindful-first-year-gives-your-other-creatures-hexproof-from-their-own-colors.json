@@ -43,6 +43,9 @@
             "label": "ogre"
           },
           {
+            "card": "Hill Giant"
+          },
+          {
             "card": "Forest",
             "label": "forest"
           },
