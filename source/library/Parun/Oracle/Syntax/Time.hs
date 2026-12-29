@@ -10,6 +10,7 @@ import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
@@ -92,6 +93,22 @@ moments =
         ("at the beginning of the next cleanup step", ((Onset.Immediately, Nothing), begins (Phase.Ending EndingStep.Cleanup) PlayerRelation.AnyPlayer))
       ]
 
+-- | What comes before the first of them is "the first", not "the next".
+firsts :: [(String, Moment)]
+firsts =
+  let begins phase nth relation = ((Onset.Immediately, Nothing), TriggerCondition.StepBegins (StepBegins.MkStepBegins phase nth (TurnScope.PlayersTurn (PlayerRef.Relative relation))))
+      upkeep = Phase.Beginning BeginningStep.Upkeep
+   in [ ("at the beginning of the first upkeep", begins upkeep Nothing PlayerRelation.AnyPlayer),
+        ("at the beginning of your first upkeep", begins upkeep Nothing PlayerRelation.You),
+        ("at the beginning of your first main phase of the game", begins Phase.PrecombatMain (Just 1) PlayerRelation.You)
+      ]
+
+-- | A moment, in the words for it before the first turn or after it began.
+moment :: (String -> String) -> Grammar Moment
+moment worded =
+  let said rows = Grammar.spelled (fmap (\(t, m) -> (Text.pack (worded t), m)) rows)
+   in Grammar.choice [Grammar.admitting (\s _ -> not (Scope.opening s)) (said moments), Grammar.admitting (\s _ -> Scope.opening s) (said firsts)]
+
 -- | A main phase of yours, whichever it is (CR 505.1).
 mainPhase :: TriggerCondition.TriggerCondition
 mainPhase = TriggerCondition.AnyOf (fmap (\phase -> TriggerCondition.StepBegins (StepBegins.MkStepBegins phase Nothing (TurnScope.PlayersTurn Reference.you))) [Phase.PrecombatMain, Phase.PostcombatMain])
@@ -101,8 +118,8 @@ endOfCombat = TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Combat
 
 -- | The moment after what is done then.
 later :: Grammar Moment
-later = Grammar.spelled (fmap (\(t, m) -> (Text.pack (' ' : t), m)) moments)
+later = moment (' ' :)
 
 -- | The moment opening the sentence.
 then_ :: Grammar Moment
-then_ = Grammar.spelled (fmap (\(t, m) -> (Text.pack (t <> ", "), m)) moments)
+then_ = moment (<> ", ")

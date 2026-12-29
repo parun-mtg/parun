@@ -24,8 +24,7 @@
                       "ref": {
                         "type": "InSlot",
                         "value": "ability"
-                      },
-                      "sources": "permanent"
+                      }
                     }
                   }
                 ]

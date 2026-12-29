@@ -20,10 +20,10 @@ import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
-import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Card as Card
@@ -31,7 +31,6 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ColorScope as ColorScope
-import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
@@ -49,15 +48,12 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
-import qualified Parun.Types.Pool as Pool
-import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
@@ -65,7 +61,6 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
-import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -299,27 +294,6 @@ original =
           Reference.inSlot (Reference.targetCardExiled Oracle.Filter.Singular)
         ]
 
--- | "Target activated or triggered ability you control from an artifact source"
--- (CR 115.1).
-targetAbility :: Grammar SlotName.SlotName
-targetAbility =
-  let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
-      activated = Filter.IsActivatedAbility ActivationCriteria.MkActivationCriteria {ActivationCriteria.whichKind = Nothing, ActivationCriteria.whichLoyalty = Nothing, ActivationCriteria.grantedBy = Nothing, ActivationCriteria.whichAbility = Nothing, ActivationCriteria.whichCost = ProhibitedCost.EveryCost, ActivationCriteria.thisAbility = False}
-      kinds, whose, sources :: Grammar [Noun.Conjunct]
-      kinds = Grammar.choice [Grammar.exactly "activated or triggered ability" [], Grammar.exactly "triggered ability" [Filter.Not activated], Grammar.exactly "activated ability" [activated]]
-      whose = Grammar.choice [Grammar.exactly "" [], Grammar.exactly " you control" [yours], Grammar.exactly " you don't control" [Filter.Not yours]]
-      sources = Grammar.choice [Grammar.exactly "" [], Grammar.embed (pure . Filter.FromSource) (\fs -> case fs of [Filter.FromSource f] -> Just f; _ -> Nothing) (Grammar.before " from " (Cost.articled Noun.Source))]
-      make ((k, w), f) = TargetSlot.required Pool.Abilities (if Foldable.null (k <> w <> f) then Nothing else Just (Noun.conjunction (k <> w <> f)))
-      match t = do
-        let fs = foldMap Noun.conjuncts (TargetSlot.filter t)
-            (ks, others) = List.partition (\f -> f == activated || f == Filter.Not activated) fs
-            (ws, rest) = List.partition (\f -> f == yours || f == Filter.Not yours) others
-        Monad.guard (TargetSlot.pool t == Pool.Abilities)
-        Just ((ks, ws), rest)
-      after_ = leaving (\_ _ after -> after {Scope.called = [Text.pack "ability"]})
-   in after_ . Reference.naming Oracle.Filter.Singular . Reference.announced $
-        Grammar.embed make match (Grammar.before "target " (Grammar.both (Grammar.both kinds whose) sources))
-
 -- | "~ becomes a copy of target creature until end of turn, except it has this
 -- ability" (CR 707.4), its duration first or last.
 becoming :: Grammar [Modification] -> Mood.Mood -> Grammar Effect
@@ -423,7 +397,7 @@ spell quotation who =
         _ -> Nothing
       onStack =
         Grammar.choice
-          [ Reference.inSlot (Grammar.choice [Reference.targetSpell, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, targetAbility, Reference.thatCalled (const [Text.pack "ability"])]),
+          [ Reference.inSlot (Grammar.choice [Reference.targetSpell, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, Retargeting.targetAbility, Reference.thatCalled (const [Text.pack "ability"])]),
             -- A spell copying itself.
             Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just itself) (\r -> Monad.guard (r == itself) *> Just Target.selfSlot) (Reference.again Reference.source (Reference.pronoun "it"))
           ]

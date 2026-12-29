@@ -30,6 +30,7 @@ import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.ExiledPile as ExiledPile
@@ -37,6 +38,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Operand as Operand
@@ -542,11 +544,30 @@ enchantable =
             ]
         )
 
+-- | It has one target.
+singly :: Noun.Conjunct
+singly = Filter.Measures (Measures.MkMeasures Measure.TargetCount Comparison.Exactly (Operand.Literal 1))
+
+-- | Whether it says what a spell or ability targets.
+isAim :: Noun.Conjunct -> Bool
+isAim f = case f of
+  Filter.TargetsPlayer _ -> True
+  Filter.TargetsSource -> True
+  Filter.TargetsMatching _ -> True
+  Filter.TargetsOnlyOne _ -> True
+  Filter.Or fs -> Foldable.any isAim fs
+  _ -> f == singly
+
 -- | A target spell (CR 115.1a).
 targetSpell :: Grammar SlotName.SlotName
-targetSpell =
+targetSpell = targetSpellThat (Grammar.exactly " that targets you" (Filter.TargetsPlayer PlayerRelation.You))
+
+-- | A target spell, said to target such things.
+targetSpellThat :: Grammar Noun.Conjunct -> Grammar SlotName.SlotName
+targetSpellThat aims =
   let -- A spell is controlled in these words where it is a target (CR 109.4).
-      phrase = Grammar.choice (plain : fmap held [(" you control", yours), (" you don't control", Filter.Not yours), (" an opponent controls", Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent))])
+      phrase = Grammar.choice (plain : fmap held [(" you control", yours), (" you don't control", Filter.Not yours), (" an opponent controls", Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent))] <> [aimed])
+      aimed = Grammar.partial (\(fs, f) -> Just (fs <> [f])) (\fs -> case List.partition isAim fs of ([f], rest) -> Just (rest, f); _ -> Nothing) (Grammar.both plain aims)
       plain = Noun.phrase Noun.Spell Oracle.Filter.Singular
       yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
       held (words_, f) = Grammar.partial (Just . (<> [f])) (\fs -> Monad.guard (Foldable.elem f fs) *> Just (List.delete f fs)) (Grammar.after plain words_)

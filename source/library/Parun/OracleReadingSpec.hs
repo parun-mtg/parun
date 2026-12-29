@@ -72,7 +72,9 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.CastingCosts as CastingCosts
+import qualified Parun.Types.ChangeCount as ChangeCount
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
@@ -123,6 +125,7 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HostOfBound as HostOfBound
@@ -3126,6 +3129,67 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           [BecomesTapState.tapper t]
     Spec.assertEqWith s "you tap" tapped [Just PlayerRelation.You]
 
+  Spec.it s "reads hand sizes, changed targets, countered abilities and opening hands" $ do
+    Foldable.traverse_
+      (inWording Scope.empty)
+      [ "Players have no maximum hand size.",
+        "Your maximum hand size is reduced by four.",
+        "Each opponent's maximum hand size is reduced by one.",
+        "Your maximum hand size is twenty.",
+        "Change the target of target spell with a single target.",
+        "Change the target of target spell or ability with a single target.",
+        "Change the target of target spell that targets only a single creature.",
+        "Change the target of target spell that targets only ~ to ~.",
+        "You may choose new targets for target spell or ability.",
+        "Counter target activated ability.",
+        "Counter target activated or triggered ability.",
+        "Counter target spell or ability.",
+        "Counter target activated ability, triggered ability, or legendary spell.",
+        "Counter target triggered ability you don't control.",
+        "If ~ is in your opening hand, you may begin the game with it on the battlefield.",
+        "You may reveal ~ from your opening hand. If you do, at the beginning of the first upkeep, each opponent loses 3 life.",
+        "~ escapes with a +1/+1 counter on it.",
+        "Counter target spell that targets a creature you control.",
+        "Counter target spell or ability that targets you or a creature you control.",
+        "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard.",
+        "Counter target spell. If that spell is countered this way, put it on the bottom of its owner's library instead of into that player's graveyard.",
+        "Counter target spell. If that spell is countered this way, put that card on your choice of the top or bottom of its owner's library instead of into that player's graveyard.",
+        "Whenever ~ attacks or becomes the target of a spell, draw a card.",
+        "Whenever a creature you control becomes the target of an instant or sorcery spell, that creature gets +3/+3 until end of turn.",
+        "Whenever you cast a spell that targets an opponent or a creature an opponent controls, draw a card."
+      ]
+    let rare text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+    rare "Counter target spell, activated ability, or triggered ability."
+    rare "As long as ~ is paired with another creature, both creatures have flying."
+    let changes text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          Effect.ChangeTargets c <- Reflexive.instructions m
+          [ChangeTargets.count c]
+        beginnings text = do
+          Ability.Opening h <- Ability.parse Scope.empty (Text.pack text)
+          [Foldable.length (HandAction.effects h)]
+    -- CR 115.9c: what targets ~ alone may do so more than once.
+    Spec.assertEqWith s "how many change" (Foldable.concatMap changes ["change the target of target spell with a single target.", "change the target of target spell that targets only ~."]) [ChangeCount.Every, ChangeCount.EveryAlike]
+    -- CR 103.6b: it is revealed, then what follows is done.
+    Spec.assertEqWith s "revealed and done" (beginnings "you may reveal ~ from your opening hand. if you do, at the beginning of the first upkeep, each opponent loses 3 life.") [2]
+    -- Once the game has begun the next upkeep is "the next".
+    Spec.assertEqWith s "the first upkeep" (Foldable.length (Ability.parse Scope.empty (Text.pack "at the beginning of the first upkeep, draw a card."))) 0
+    -- CR 109.2: a creature a spell targets is on the battlefield.
+    let aimed text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.pack text)
+          mode <- Foldable.toList (Modal.modes m)
+          fmap TargetSlot.filter (Map.elems (Mode.targetSlots mode))
+    Spec.assertEqWith s "targets a creature" (aimed "counter target spell that targets a creature.") [Just (Filter.TargetsMatching (Filter.And [Filter.IsInZone Zone.Battlefield, Filter.HasCardType CardType.Creature]))]
+    let isTriggered f = case f of
+          Just (Filter.Not (Filter.IsActivatedAbility _)) -> True
+          _ -> False
+    Spec.assertEqWith s "a triggered ability" (fmap isTriggered (aimed "counter target triggered ability.")) [True]
+    -- CR 702.138c: only where it was cast for its escape cost.
+    let escapes = do
+          Ability.Entering r <- Ability.parse Scope.empty (Text.pack "~ escapes with a +1/+1 counter on it.")
+          [Maybe.isJust (PrintedReplacement.condition r)]
+    Spec.assertEqWith s "escapes" escapes [True]
+
   Spec.it s "reads what each player or an opponent chooses" $ do
     let wanting text = inWording Scope.empty {Scope.wanted = Just (Text.toLower (Text.pack text))} text
         slot = SlotName.MkSlotName . Text.pack
@@ -3565,7 +3629,7 @@ unsaid face passages =
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -3615,6 +3679,7 @@ held face =
     <> (Monad.guard (not (Foldable.null (Face.castingRestrictions face))) *> [Ability.Restricted (Face.castingRestrictions face)])
     <> fmap Ability.Permitted (Face.castingPermissions face)
     <> (Monad.guard (Face.canBeYourCommander face) *> [Ability.Commanding])
+    <> fmap Ability.Opening (Face.openingHandActions face)
     <> foldMap (defined face) (Face.characteristicPT face)
 
 -- | What a face says of permanents and lays down for them.

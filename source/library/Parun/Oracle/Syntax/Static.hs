@@ -38,12 +38,15 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
+import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AloneUnless as AloneUnless
@@ -105,6 +108,8 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LimitUnless as LimitUnless
@@ -824,7 +829,8 @@ bonded :: Grammar [Modification] -> Grammar (Affected.Affected, [Either Modifica
 bonded quotation =
   let creature = Filter.HasCardType CardType.Creature
       pair = Affected.Matching (Filter.And [creature, Filter.IsPaired, Filter.Or [Filter.IsSource, Filter.IsPairedWith Anchor.Source]])
-   in Grammar.partial (Just . (,) pair) (\(who, said) -> Monad.guard (who == pair) *> Just said) (Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both (Reference.noting (const (Reference.bearing [creature])) (Grammar.word ("As long as " <> Reference.self <> " is paired with another creature, each of those creatures "))) (Grammar.chunked (Grammar.word " and ") (part quotation Oracle.Filter.Singular))))
+      said number = Grammar.chunked (Grammar.word " and ") (part quotation number)
+   in Grammar.partial (Just . (,) pair) (\(who, ms) -> Monad.guard (who == pair) *> Just ms) (Grammar.partial (Just . snd) (Just . (,) ()) (Grammar.both (Reference.noting (const (Reference.bearing [creature])) (Grammar.word ("As long as " <> Reference.self <> " is paired with another creature, "))) (Grammar.choice [Grammar.before "each of those creatures " (said Oracle.Filter.Singular), Scope.rarely (Grammar.before "both creatures " (said Oracle.Filter.Plural))])))
 
 -- | "As long as equipped creature is a Human, it gets +1/+0", "enchanted creature
 -- has flying as long as it's blue": a rule on what the source is attached to,
@@ -1461,6 +1467,7 @@ entering quotation =
       -- "Unless two or more colors of mana were spent to cast it".
       spared :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
       spared g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Reference.speakingOf Target.selfSlot Condition.unless))
+      escaped = Comparing.least 1 (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Escape))
       -- The source is what enters.
       asked = Reference.speakingOf Target.selfSlot (Grammar.choice [Condition.condition, Condition.paid])
       foremost :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
@@ -1543,6 +1550,8 @@ entering quotation =
             failing (Grammar.before "If " (Grammar.after Condition.condition (", " <> Reference.self <> " enters tapped"))),
             foremost (Grammar.choice [with, withKeywords, Grammar.exactly "tapped" tapped]),
             foremostly (", " <> Reference.self <> " enters ") with,
+            -- CR 702.138c.
+            Grammar.partial (\r -> Just (r, Just escaped)) (\(r, c) -> Monad.guard (c == Just escaped) *> Just r) (Grammar.before (Reference.self <> " escapes ") (Grammar.choice [with, Grammar.before "with your choice of " chosenCounters])),
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") charged),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
@@ -1840,9 +1849,49 @@ governing =
           Grammar.exactly "players play with their hands revealed" (binding PlayerRelation.AnyPlayer hands),
           Grammar.exactly "players play with the top card of their libraries revealed" (binding PlayerRelation.AnyPlayer (top Audience.Everyone)),
           Grammar.exactly ("you may look at cards exiled with " <> Reference.self) watching,
+          Grammar.exactly "players have no maximum hand size" (binding PlayerRelation.AnyPlayer PlayerEffect.NoMaximumHandSize),
+          Grammar.embed
+            (\(scope, e) -> (binding PlayerRelation.You e) {PlayerStaticAbility.scope = scope})
+            (\a -> Monad.guard (a {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You} == binding PlayerRelation.You (PlayerStaticAbility.effect a)) *> Just (PlayerStaticAbility.scope a, PlayerStaticAbility.effect a))
+            (Grammar.both (Grammar.spelled handed) handSize),
           Pricing.governing,
           forbidden
         ]
+
+-- | Whose maximum hand size it is.
+handed :: [(Text.Text, PlayerScope.PlayerScope)]
+handed =
+  [ (Text.pack "your", PlayerScope.Related PlayerRelation.You),
+    (Text.pack "each opponent's", PlayerScope.Related PlayerRelation.Opponent),
+    (Text.pack "the chosen player's", PlayerScope.NamedBySource SourcePlayer.Chosen)
+  ]
+
+-- | " maximum hand size is reduced by two" (CR 402.2).
+handSize :: Grammar PlayerEffect.PlayerEffect
+handSize =
+  let natural = Grammar.embed Integer.toNaturalSaturating (Just . toInteger) (Grammar.choice [Grammar.exactly "one" 1, Number.several])
+   in Grammar.before " maximum hand size is " $
+        Grammar.choice
+          [ Grammar.embed (PlayerEffect.SetMaximumHandSize . Quantity.Literal) (\e -> case e of PlayerEffect.SetMaximumHandSize (Quantity.Literal n) -> Just n; _ -> Nothing) Number.several,
+            Grammar.embed PlayerEffect.SetMaximumHandSize (\e -> case e of PlayerEffect.SetMaximumHandSize q -> Just q; _ -> Nothing) (Grammar.before "equal to " Count.amount),
+            Grammar.embed PlayerEffect.ReduceMaximumHandSize (\e -> case e of PlayerEffect.ReduceMaximumHandSize n -> Just n; _ -> Nothing) (Grammar.before "reduced by " natural),
+            Grammar.embed PlayerEffect.IncreaseMaximumHandSize (\e -> case e of PlayerEffect.IncreaseMaximumHandSize n -> Just n; _ -> Nothing) (Grammar.before "increased by " natural)
+          ]
+
+-- | "You have no maximum hand size for the rest of the game", said by an effect.
+unlimited :: Grammar Effect
+unlimited =
+  let make (e, d) = Effect.AffectPlayers AffectPlayers.MkAffectPlayers {AffectPlayers.duration = d, AffectPlayers.players = AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You), AffectPlayers.effect = e}
+      isHand e = case e of
+        PlayerEffect.NoMaximumHandSize -> True
+        PlayerEffect.SetMaximumHandSize _ -> True
+        PlayerEffect.IncreaseMaximumHandSize _ -> True
+        PlayerEffect.ReduceMaximumHandSize _ -> True
+        _ -> False
+   in Grammar.embed
+        make
+        (\e -> case e of Effect.AffectPlayers a | isHand (AffectPlayers.effect a), e == make (AffectPlayers.effect a, AffectPlayers.duration a) -> Just (AffectPlayers.effect a, AffectPlayers.duration a); _ -> Nothing)
+        (Grammar.both (Grammar.choice [Grammar.exactly "you have no maximum hand size" PlayerEffect.NoMaximumHandSize, Grammar.before "your" handSize]) (Grammar.choice [Grammar.exactly " for the rest of the game" Duration.Indefinite, Time.trailing]))
 
 -- | What players can't do (CR 604.1): "Spells with the chosen name can't be
 -- cast.", "Your opponents can't cast red spells.", "Players can't gain life."

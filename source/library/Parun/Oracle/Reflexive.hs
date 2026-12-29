@@ -10,6 +10,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
@@ -24,11 +25,15 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Onset as Onset
+import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -136,6 +141,20 @@ effects effect m =
       mode x = fmap (\cs -> x {Mode.clauses = cs}) (Traversable.traverse clause (Mode.clauses x))
    in fmap (\ms -> m {Modal.modes = ms}) (Traversable.traverse mode (Modal.modes m))
 
+-- | What taking an action does, as a payload.
+taking :: [Effect.Effect Card.Card Ability] -> Payload
+taking es =
+  Modal.MkModal
+    { Modal.modes = Seq.singleton Mode.MkMode {Mode.clauses = Seq.singleton Clause.MkClause {Clause.optionality = Optionality.Mandatory, Clause.condition = Nothing, Clause.payGate = Nothing, Clause.orElse = Nothing, Clause.ifTaken = Nothing, Clause.simultaneous = False, Clause.effects = Seq.fromList es}, Mode.targetSlots = Map.empty},
+      Modal.selection = ModeSelection.ChooseExactly 1,
+      Modal.memory = ModeMemory.NoMemory,
+      Modal.shared = Seq.empty
+    }
+
+-- | The instructions of a payload, in order.
+instructions :: Payload -> [Effect.Effect Card.Card Ability]
+instructions = Foldable.concatMap (Foldable.toList . Mode.allEffects) . Modal.modes
+
 -- | A payload with each delayed ability it creates by name held inside it, and
 -- the names.
 inlined :: Named -> Payload -> (Payload, Set.Set AbilityName.AbilityName)
@@ -190,6 +209,7 @@ inlinedFace face =
       each get set = foldMap (\a -> let (m, names) = within (get a) in ([set m a], names))
       (activated, activating) = each ActivatedAbility.modal (\m a -> a {ActivatedAbility.modal = m}) (Face.activatedAbilities face)
       (triggers, triggering) = each TriggeredAbility.modal (\m t -> t {TriggeredAbility.modal = m, TriggeredAbility.condition = relinked (const held) (TriggeredAbility.condition t)}) (Face.triggeredAbilities face)
+      (actions, acting) = each (taking . HandAction.effects) (\m h -> h {HandAction.effects = instructions m}) (Face.openingHandActions face)
       unlinked keyword = case keyword of
         Keyword.Exert exert -> Keyword.Exert exert {Exert.linked = Nothing}
         _ -> keyword
@@ -198,5 +218,6 @@ inlinedFace face =
           Face.spell = spell,
           Face.activatedAbilities = activated,
           Face.triggeredAbilities = triggers,
-          Face.delayedAbilities = Map.withoutKeys (Face.delayedAbilities face) (Set.unions [spelled, activating, triggering])
+          Face.openingHandActions = actions,
+          Face.delayedAbilities = Map.withoutKeys (Face.delayedAbilities face) (Set.unions [spelled, activating, triggering, acting])
         }
