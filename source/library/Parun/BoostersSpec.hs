@@ -46,8 +46,8 @@ spec s dataRoot registry = Spec.describe s "Boosters" $ do
     boosters <- loaded
     -- TDM's and ECL's reversible cards resolve, and CON's file has a name of
     -- its own.
-    Spec.assertBool s (Foldable.all (\code -> Map.member (Text.pack code) boosters) ["CON", "ECL", "MIR", "TDM", "TRK"]) "listed"
-    Spec.assertBool s (Foldable.all (\code -> Map.notMember (Text.pack code) boosters) ["CLB", "CMM", "CMR", "CN2", "CNS"]) "left out"
+    Spec.assertBool s (Foldable.all (\code -> Map.member (Text.pack code) boosters) ["CN2", "CNS", "CON", "ECL", "MIR", "TDM", "TRK"]) "listed"
+    Spec.assertBool s (Foldable.all (\code -> Map.notMember (Text.pack code) boosters) ["CLB", "CMM", "CMR"]) "left out"
     Foldable.for_ (Map.toList boosters) $ \(code, booster) -> do
       let held = fmap (Natural.length . Play.Booster.printingsOf) (Booster.sheets booster)
           short = foldMap (Map.filterWithKey (\sheet n -> n > Map.findWithDefault 0 sheet held) . BoosterLayout.contents) (Booster.layouts booster)

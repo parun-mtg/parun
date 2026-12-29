@@ -1062,7 +1062,7 @@
 1 Crypt Rats
 1 Crypt Sliver
 1 Cryptic Command
-1 Cryptic Spires
+1 Cryptic Spires {circled: W U}
 1 Crystal Ball
 1 Crystal Chimes
 1 Crystal Dragon // Rob the Hoard
