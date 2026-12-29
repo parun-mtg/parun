@@ -3987,10 +3987,13 @@ countingOn sweep gs =
         let sparing each = each {Activations.claims = fmap (\claim -> claim {Claim.Type.pool = Set.difference (Claim.Type.pool claim) every}) (Activations.claims each)}
          in (sparing activations, yield, manaCost, sparing own)
       -- One making no more where more stays counts on only the fewer, and can
-      -- take what it could with all of them there.
-      told kept (needed, route) = case List.break (\(fewer, other) -> Set.isSubsetOf fewer needed && unmoved other == unmoved route) kept of
-        (_, []) -> (needed, route) : kept
-        (before, (fewer, _) : after) -> before <> ((fewer, route) : after)
+      -- take what it could with all of them there. Each kept with its
+      -- `unmoved`, which every later one is held against.
+      told kept (needed, route) =
+        let still = unmoved route
+         in case List.break (\(fewer, _, other) -> Set.isSubsetOf fewer needed && other == still) kept of
+              (_, []) -> (needed, route, still) : kept
+              (before, (fewer, _, _) : after) -> before <> ((fewer, route, still) : after)
    in \limit oid routes ->
         if Set.null every || Map.notMember oid eaters
           then routes
@@ -4009,7 +4012,7 @@ countingOn sweep gs =
                         (shared, _, _, _) : _ | uncharged own == uncharged activations -> (shared, yield, manaCost, own)
                         _ -> route
                 counting (needed, route) = let (activations, yield, manaCost, own) = if Set.null begun then route else grouped route in (activations, yield, manaCost, own {Activations.needs = neededWhen needed})
-             in others <> fmap counting standing
+             in others <> fmap (\(needed, route, _) -> counting (needed, route)) standing
 
 -- The supply sweep of `pid`'s board under `capacity`, and what Sources measures
 -- of it. `grants`, `pcs` and `off` MUST be `gs`'s own, as for manaSourcesGiven.
