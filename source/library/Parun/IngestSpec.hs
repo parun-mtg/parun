@@ -22,7 +22,6 @@ import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Ingest as Ingest
-import qualified Parun.Ingest.Reading as Reading
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonSchema.Define as Define
@@ -30,9 +29,8 @@ import qualified Parun.JsonSchema.Name as Name
 import qualified Parun.JsonSchema.Schema as Schema
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Keyword as Keyword
-import qualified Parun.Oracle.Normalise as Normalise
+import qualified Parun.OracleReadingSpec as OracleReadingSpec
 import qualified Parun.Registry as Registry
-import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card
@@ -50,32 +48,17 @@ import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.TypeLine as TypeLine
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
-spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> OracleReadingSpec.Survey -> n ()
+spec s dataRoot corpus survey = Spec.describe s "Parun.Ingest" $ do
   -- The cards the suite already loaded, so no test reads the root again.
   let registry = Registry.registryOver (Registry.rootIn dataRoot) corpus :: Registry.Registry IO
-      -- Each card beside its slug, worked out once for every part.
-      cards = fmap (\card -> (Text.unpack (Slug.unwrap (Registry.filedAs card)), card)) (Maybe.mapMaybe Registry.referenceCard corpus)
 
-  Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
-    let -- Two cases read these, so each card is rendered once: its slug and, if it
-        -- renders, how its faces disagree with their text. Evaluated together, so
-        -- that a case asking only whether it renders does not keep its wordings.
-        judged = fmap judge (filter (within . fst) cards)
-        judge (slug, card) = case Reading.rendering card of
-          Nothing -> (slug, Nothing)
-          Just worded -> let found = disagreements slug card worded in seq (Foldable.length found) (slug, Just found)
-        disagreements slug card worded = do
-          (face, (name, each)) <- zip (NonEmpty.toList (Card.faces card)) (NonEmpty.toList worded)
-          let text = Face.oracleText face
-          Monad.guard (maybe True (\t -> not (Oracle.wordedAs name t each)) text)
-          pure (slug, fmap (Normalise.normalise name) text, fmap (Normalise.normalise name) (Oracle.renderFace (Reading.asRead (Oracle.readings face) face)))
-
+  Foldable.for_ survey $ \(part, within, whole) -> Spec.describe s part $ do
     -- The invariant the renderer exists for: each face of a card it renders
     -- says what the face's Oracle text says, in one of the wordings Oracle uses
     -- for it.
     Spec.it s "each card that renders says what its Oracle text says" $ do
-      let rendered = Maybe.mapMaybe snd judged
+      let rendered = Maybe.mapMaybe (\c -> fmap (fmap ((,) (OracleReadingSpec.slug c))) (OracleReadingSpec.disagreements c)) whole
       Spec.assertBool s (not (Foldable.null rendered)) "no card renders"
       Spec.assertEq s (Foldable.concat rendered) []
 
@@ -89,8 +72,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Ingest" $ do
       let root = Registry.rootIn dataRoot
       markers <- Directory.listDirectory (root <> "/../oracle-unrendered")
       let listed = Set.fromList (filter within (fmap ((\name -> Text.unpack (Maybe.fromMaybe name (Text.stripSuffix (Text.pack ".txt") name))) . Text.pack) markers))
-      let unrendered = Set.fromList (fmap fst (filter (Maybe.isNothing . snd) judged))
-          pool = Set.fromList (fmap fst judged)
+      let unrendered = Set.fromList (fmap OracleReadingSpec.slug (filter (Maybe.isNothing . OracleReadingSpec.disagreements) whole))
+          pool = Set.fromList (fmap OracleReadingSpec.slug whole)
       Spec.assertEqWith s "listed, but is no pool card (run `parun oracle`)" (Set.toList (Set.difference listed pool)) []
       Spec.assertEqWith s "does not render, but unlisted (run `parun oracle`)" (Set.toList (Set.difference unrendered listed)) []
 

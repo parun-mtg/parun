@@ -118,8 +118,7 @@ preferring first second =
   Grammar.MkGrammar
     { Grammar.opens = Grammar.anyOf [Grammar.opens first, Grammar.opens second],
       Grammar.parse = \s t ->
-        let preferred = Grammar.parse first s t
-         in if Scope.lax s || Foldable.null (Attempt.readings preferred) then preferred <> Grammar.parse second s t else preferred,
+        (if Scope.lax s then (<>) else Attempt.orElse) (Grammar.parse first s t) (Grammar.parse second s t),
       Grammar.render = \s a -> Grammar.render first s a <> Grammar.render second s a
     }
 

@@ -225,29 +225,82 @@ import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> n ()
-spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
+-- | What the pool-wide cases here and in Parun.IngestSpec ask of one card, whose
+-- readings are let go once it is answered: they are most of what a run would
+-- otherwise hold, and reading them most of what it does.
+data Surveyed = MkSurveyed
+  { slug :: String,
+    -- | The passages read as what the card does not do, and what it does that
+    -- they leave out.
+    misreadAt :: [Text.Text],
+    -- | The passages read two ways.
+    twofold :: [Text.Text],
+    -- | The passages no wording of whose reading is read the same again.
+    unstable :: [Text.Text],
+    -- | How the card's readings are worded, if it is read in full.
+    fidelity :: Maybe Oracle.Fidelity,
+    -- | Whether its data holds a second text, for overload (CR 702.96a).
+    twoTexts :: Bool,
+    -- | If the card renders, the pieces of each face's text beside those rendered,
+    -- where they disagree.
+    disagreements :: Maybe [(Maybe [Text.Text], Maybe [Text.Text])]
+  }
+
+-- | The pool in 'Spec.parts', each a name and the slugs in it.
+type Survey = [(String, String -> Bool, [Surveyed])]
+
+surveyed :: [(FilePath, Either Text.Text Card.Card)] -> Survey
+surveyed corpus =
+  let slugged = fmap (\card -> (Text.unpack (Slug.unwrap (Registry.filedAs card)), card)) (Maybe.mapMaybe Registry.referenceCard corpus)
+      -- A part is answered whole, so that none of it waits on what it was read from.
+      answered :: [(String, Card.Card)] -> [Surveyed]
+      answered = Foldable.foldr (\each rest -> let c = uncurry answer each in seq c (seq rest (c : rest))) []
+   in fmap (\(part, within) -> (part, within, answered (filter (within . fst) slugged))) Spec.parts
+
+-- | Evaluated as deep as it goes, but for disagreements, which are none.
+answer :: String -> Card.Card -> Surveyed
+answer name card =
+  let heard = fmap (\face -> forced (Oracle.readings face)) (Card.faces card)
+      -- Every reading found at once: one left unlooked for keeps all the parser tried.
+      forced passages = Foldable.foldr (\(_, found) rest -> seq (Foldable.length found) rest) passages passages
+      every xs = Foldable.foldr seq xs xs
+      faces = zip (fmap Reflexive.inlinedFace (Foldable.toList (Card.faces card))) (Foldable.toList heard)
+      wrong = every (Foldable.concatMap (\(face, passages) -> misread face passages <> unsaid (if overloads face then castWith False face else face) passages) faces)
+      double = every $ do
+        (_, passages) <- faces
+        (passage, readings) <- passages
+        Monad.guard (Foldable.length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
+        pure passage
+      changed = every $ do
+        (face, passages) <- faces
+        let scope = Oracle.scopeOf face
+        (passage, said : _) <- passages
+        -- The box beside a station symbol is not in its text.
+        let reading = Ability.boxedBy (const Nothing) said
+            wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id scope reading)
+        Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse scope) wordings))
+        pure passage
+      standing = Oracle.standing card faces
+      overload = Foldable.any overloads (Card.faces card)
+      disagreeing = fmap (Foldable.concatMap disagreement . zip3 (Foldable.toList (Card.faces card)) (Foldable.toList heard) . Foldable.toList) (Reading.renderingOf card heard)
+      disagreement (face, passages, (called, each)) = do
+        let text = Face.oracleText face
+        Monad.guard (maybe True (\t -> not (Oracle.wordedAs called t each)) text)
+        pure (fmap (Normalise.normalise called) text, fmap (Normalise.normalise called) (Oracle.renderFace (Reading.asRead passages face)))
+   in seq wrong . seq double . seq changed . seq (maybe 0 fromEnum standing) . seq overload . seq (fmap Foldable.length disagreeing == Just 0) $
+        MkSurveyed {slug = name, misreadAt = wrong, twofold = double, unstable = changed, fidelity = standing, twoTexts = overload, disagreements = disagreeing}
+
+spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> [(FilePath, Either Text.Text Card.Card)] -> Survey -> n ()
+spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
   let cards = Maybe.mapMaybe Registry.referenceCard corpus
-      slug = Text.unpack . Slug.unwrap . Registry.filedAs
-      -- Each card beside its slug, worked out once for every part.
-      slugged = fmap (\card -> (slug card, card)) cards
       -- Read one way and worded the same among others.
       inWording scope text = do
         let read_ = Ability.parse scope (Text.toLower (Text.pack text))
         Spec.assertEqWith s text (Foldable.length read_) 1
         Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) read_) (text <> ": worded otherwise")
 
-  Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
-    let -- Each case reads this, so it is read once.
-        whole = fmap (\(_, card) -> (card, fmap (\face -> (Reflexive.inlinedFace face, forced (Oracle.readings face))) (Foldable.toList (Card.faces card)))) (filter (within . fst) slugged)
-        -- Every reading found at once: one left unlooked for keeps all the parser tried.
-        forced passages = Foldable.foldr (\(_, found) rest -> seq (Foldable.length found) rest) passages passages
-        faces = do
-          (card, each) <- whole
-          (face, passages) <- each
-          pure (slug card, face, passages)
-        findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid (if overloads face then castWith False face else face) passages)) faces
-        misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
+  Foldable.for_ survey $ \(part, within, whole) -> Spec.describe s part $ do
+    let misreadings = Map.fromList (filter (not . Foldable.null . snd) (fmap (\c -> (slug c, misreadAt c)) whole))
         directory = Registry.rootIn dataRoot <> "/../oracle-misread"
         -- The cards of this part with a file in a directory of the data, which git
         -- does not keep empty.
@@ -270,25 +323,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
 
     -- 'Reading.card' writes no card whose text could mean two things.
     Spec.it s "no text is read two ways" $ do
-      let twofold = do
-            (name, _, passages) <- faces
-            (passage, readings) <- passages
-            Monad.guard (Foldable.length (ListUtils.nubOrdOn (Meaning.written . Meaning.said) readings) > 1)
-            pure (name, passage)
-      Spec.assertEq s twofold []
+      Spec.assertEq s (Foldable.concatMap (\c -> fmap ((,) (slug c)) (twofold c)) whole) []
 
     -- parse (render (parse text)) = parse text. Weaker than the case above, which
     -- it covers what that one cannot: what no card's data says.
     Spec.it s "each text read is worded so as to be read the same again" $ do
-      let unstable = do
-            (name, face, passages) <- faces
-            (passage, said : _) <- passages
-            -- The box beside a station symbol is not in its text.
-            let reading = Ability.boxedBy (const Nothing) said
-                wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id (Oracle.scopeOf face) reading)
-            Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face)) wordings))
-            pure (name, passage)
-      Spec.assertEq s unstable []
+      Spec.assertEq s (Foldable.concatMap (\c -> fmap ((,) (slug c)) (unstable c)) whole) []
 
     -- render (parse text) = text, over every card whose whole text is read: some
     -- wording is the text, not always the first, since Oracle text has more than
@@ -298,14 +338,11 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- with a count of each kind; one no longer needed may stay, as
     -- data/oracle-unrendered's may.
     Spec.it s "a text read in full is one of the wordings of what it says, but for those listed" $ do
-      let full = do
-            (card, each) <- whole
-            passages <- Maybe.maybeToList (Oracle.readInFull card each)
-            pure (slug card, Foldable.foldl' max Oracle.Preferred (fmap (\(face, passage, reading) -> Oracle.fidelity face passage reading) passages))
+      let full = Maybe.mapMaybe (\c -> fmap ((,) (slug c)) (fidelity c)) whole
       listed <- markers "oracle-reworded"
       Spec.assertBool s (not (Foldable.null full)) "no card is read in full"
       Spec.assertEqWith s "reworded, but unlisted (run `parun oracle`)" (filter (\name -> Set.notMember name listed) (fmap fst (filter ((== Oracle.Reworded) . snd) full))) []
-      Spec.assertEqWith s "listed, but no pool card (run `parun oracle`)" (Set.toList (Set.difference listed (Set.fromList (fmap (slug . fst) whole)))) []
+      Spec.assertEqWith s "listed, but no pool card (run `parun oracle`)" (Set.toList (Set.difference listed (Set.fromList (fmap slug whole)))) []
 
     -- A card whose text is read in full renders, but where its data is written as
     -- something else, for the reason data/oracle-misread gives.
@@ -313,11 +350,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       unrendered <- markers "oracle-unrendered"
       otherwise_ <- markers "oracle-misread"
       let silent = do
-            (card, each) <- filter ((\name -> Set.member name unrendered && Set.notMember name otherwise_) . slug . fst) whole
+            c <- filter ((\name -> Set.member name unrendered && Set.notMember name otherwise_) . slug) whole
             -- One text is read, and overload's data holds two (CR 702.96a).
-            Monad.guard (not (Foldable.any overloads (Card.faces card)))
-            Monad.guard (Maybe.isJust (Oracle.readInFull card each) && Maybe.isNothing (Reading.rendering card))
-            pure (slug card)
+            Monad.guard (not (twoTexts c) && Maybe.isJust (fidelity c) && Maybe.isNothing (disagreements c))
+            pure (slug c)
       Spec.assertEq s silent []
 
   -- A card built from its printed face alone (Parun.Ingest.Reading): one card

@@ -531,7 +531,20 @@ units place =
 -- | A mode's clauses and the period closing them (CR 608.2c).
 clauses :: Grammar [Clause.Clause Card.Card Ability]
 clauses =
-  let from place after line = Grammar.choice (fmap (unit place) (filter (\u -> not (maybe False (\b -> bare b || branched b) after && bare u) && lined u == line && (line || not (maybe False lined after))) (units place)))
+  let from place after line = Maybe.fromMaybe (Grammar.choice []) $ do
+        next_ <- Maybe.listToMaybe (List.genericDrop place places)
+        lookup (maybe False (\b -> bare b || branched b) after, maybe False lined after, line) next_
+      -- What may stand at each place, by what 'from' asks of the unit before it.
+      -- Shared, since the tree of every unit after every other has no end.
+      places = fmap at [0 ..]
+      at place =
+        let each = fmap (\u -> (u, unit place u)) (units place)
+            bools = [False, True]
+         in do
+              joined <- bools
+              tabled <- bools
+              line <- bools
+              pure ((joined, tabled, line), Grammar.choice (fmap snd (filter (\(u, _) -> not (joined && bare u) && lined u == line && (line || not tabled)) each)))
       -- What one clause may or may not have done, no other may speak of.
       sealed u = if bare u then grammar u else Sentence.sealing (grammar u)
       -- An "if" and its opposite are one question, which 'Conditional.otherwise_'

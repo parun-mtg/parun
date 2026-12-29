@@ -296,7 +296,7 @@ oracle dataRoot = do
         let these = Foldable.concatMap (uncurry (flip Reading.describedBy)) faces
             faces = fmap (\face -> (face, Oracle.readings face)) (Foldable.toList (Card.Type.faces card))
             passages = Foldable.concatMap (fmap (not . Foldable.null . snd) . snd) faces
-            standing = fmap (Foldable.foldl' max Oracle.Preferred . fmap (\(face, passage, reading) -> Oracle.fidelity face passage reading)) (Oracle.readInFull card faces)
+            standing = Oracle.standing card faces
         Monad.void (Exception.evaluate (Foldable.sum (fmap (\a -> if says a then 1 else Foldable.length (Oracle.node a)) these) + Foldable.length (filter id passages) + maybe 0 fromEnum standing))
         pure (card, these, passages, standing)
   loaded <- Registry.loadRoot root

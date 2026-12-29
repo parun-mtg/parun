@@ -125,7 +125,11 @@ face melded turned (printed, power, toughness) = do
 
 -- | 'Oracle.rendering', with 'described'.
 rendering :: Card.Card -> Maybe (NonEmpty (CardName.CardName, [[Text.Text]]))
-rendering = Oracle.renderingBy described
+rendering c = renderingOf c (fmap Oracle.readings (Card.faces c))
+
+-- | 'rendering', given each face's 'Oracle.readings', in the card's order.
+renderingOf :: Card.Card -> NonEmpty [(Text.Text, [Ability.Ability])] -> Maybe (NonEmpty (CardName.CardName, [[Text.Text]]))
+renderingOf c = Oracle.renderingBy c . NonEmpty.zipWith (flip describedBy) (Card.faces c)
 
 -- | A face's abilities, each with its wordings: as the text writes them,
 -- unless more have one as the data does.
@@ -155,9 +159,10 @@ asRead passages named =
       comes a = Maybe.fromMaybe [a] (Ability.spread a)
       heard = fmap (Foldable.concatMap comes . take 1 . snd) passages
       written = Meaning.written . Meaning.said
+      lax = (Oracle.scopeOf f) {Scope.lax = True}
       loosely = do
         (passage, a : _) <- passages
-        b <- Ability.parse (Oracle.scopeOf f) {Scope.lax = True} passage
+        b <- Ability.parse lax passage
         Monad.guard (Foldable.length (comes b) == Foldable.length (comes a))
         zipWith (\y x -> (written y, x)) (comes b) (comes a)
       -- The first of each wins.

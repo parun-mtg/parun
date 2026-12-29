@@ -319,6 +319,8 @@ spec s dataRoot reference corpus = do
       -- The pool-wide lints' shared survey: a thunk, each face's walks forced
       -- by whichever case reads them first.
       pool = Parun.CardSpec.surveyedPool corpus
+      -- The pool-wide Oracle text cases' too, a part at a time.
+      survey = Parun.OracleReadingSpec.surveyed corpus
   Parun.AbilitySlotLintSpec.spec s registry corpus pool
   Parun.ActivateSpec.spec s registry
   Parun.ActivationProhibitionSpec.spec s registry
@@ -446,7 +448,7 @@ spec s dataRoot reference corpus = do
   Parun.GoadSpec.spec s registry
   Parun.GrandMeleeSpec.spec s registry
   Parun.HealSpec.spec s registry
-  Parun.IngestSpec.spec s dataRoot corpus
+  Parun.IngestSpec.spec s dataRoot corpus survey
   Parun.InitiativeSpec.spec s registry
   Parun.InvestigateSpec.spec s registry
   Parun.Json.ArraySpec.spec s
@@ -483,7 +485,7 @@ spec s dataRoot reference corpus = do
   Parun.MoveCounterSpec.spec s registry
   Parun.MulliganSpec.spec s registry
   Parun.MutateSpec.spec s registry
-  Parun.OracleReadingSpec.spec s dataRoot corpus
+  Parun.OracleReadingSpec.spec s dataRoot corpus survey
   Parun.OracleSpec.spec s
   Parun.OutsideTheGameSpec.spec s registry
   Parun.PhasingSpec.spec s registry

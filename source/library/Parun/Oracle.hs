@@ -108,13 +108,13 @@ render = fmap (Text.intercalate (Text.pack "\n//\n") . fmap (Text.intercalate (T
 -- | The name of each face of a card this renders and its abilities, each with its
 -- wordings; or 'Nothing' for a card some part of which is not rendered yet.
 rendering :: Card.Card -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
-rendering = renderingBy described
+rendering card = renderingBy card (fmap described (Card.faces card))
 
--- | 'rendering', given how a face's abilities are worded.
-renderingBy :: (Face.Face Card.Card -> [Described]) -> Card.Card -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
-renderingBy describing card = do
+-- | 'rendering', given how each face's abilities are worded, in the card's order.
+renderingBy :: Card.Card -> NonEmpty.NonEmpty [Described] -> Maybe (NonEmpty.NonEmpty (CardName.CardName, [[Text.Text]]))
+renderingBy card describing = do
   faces <- renderable card
-  let each = fmap (\face -> (Face.name face, fmap wordings (describing face))) faces
+  let each = NonEmpty.zipWith (\face -> (,) (Face.name face) . fmap wordings) faces describing
   Monad.guard (not (Foldable.any (Foldable.any Foldable.null . snd) each))
   Just each
 
@@ -286,11 +286,10 @@ data Fidelity
     Reworded
   deriving (Bounded, Enum, Eq, Ord, Show)
 
--- | How a passage's reading is worded in the face it is of.
-fidelity :: Face.Face Card.Card -> Text.Text -> Ability.Ability -> Fidelity
-fidelity face passage said =
-  let scope = scopeOf face
-      -- The box beside a station symbol is not in its text.
+-- | How a passage's reading is worded in the face it is of, given its 'scopeOf'.
+fidelity :: Scope.Scope -> Face.Face Card.Card -> Text.Text -> Ability.Ability -> Fidelity
+fidelity scope face passage said =
+  let -- The box beside a station symbol is not in its text.
       reading = Ability.boxedBy (const Nothing) said
       pieces = Normalise.normalise (Face.name face)
       saying s = fmap ((== pieces passage) . pieces) (Ability.wordings id s reading)
@@ -298,13 +297,21 @@ fidelity face passage said =
         then Preferred
         else if Foldable.or (saying scope {Scope.wanted = Just passage}) then Admitted else Reworded
 
--- | The passages of a card read in full, each with its reading, or 'Nothing' for
--- a card some part of whose text is not read, given the 'readings' of each face.
-readInFull :: Card.Card -> [(Face.Face Card.Card, [(Text.Text, [Ability.Ability])])] -> Maybe [(Face.Face Card.Card, Text.Text, Ability.Ability)]
+-- | The furthest 'fidelity' among a card's passages, or 'Nothing' for a card some
+-- part of whose text is not read, given the 'readings' of each face.
+standing :: Card.Card -> [(Face.Face Card.Card, [(Text.Text, [Ability.Ability])])] -> Maybe Fidelity
+standing card =
+  let worst (face, said) = let scope = scopeOf face in fmap (uncurry (fidelity scope face)) said
+   in fmap (Foldable.foldl' max Preferred . Foldable.concatMap worst) . readInFull card
+
+-- | The passages of each face of a card read in full, each with its reading, or
+-- 'Nothing' for a card some part of whose text is not read, given the 'readings'
+-- of each face.
+readInFull :: Card.Card -> [(Face.Face Card.Card, [(Text.Text, [Ability.Ability])])] -> Maybe [(Face.Face Card.Card, [(Text.Text, Ability.Ability)])]
 readInFull card faces = do
   Monad.void (renderable card)
   Monad.guard (Foldable.all (\(face, _) -> Maybe.isJust (Face.oracleText face)) faces)
-  traverse (\(face, passage, meanings) -> fmap ((,,) face passage) (Maybe.listToMaybe meanings)) (faces >>= \(face, found) -> fmap (uncurry ((,,) face)) found)
+  traverse (traverse (traverse (traverse Maybe.listToMaybe))) faces
 
 -- | 'passages', given how a card's name becomes "~".
 passagesBy :: (CardName.CardName -> Text.Text -> Text.Text) -> Face.Face Card.Card -> [Text.Text]
