@@ -92,6 +92,26 @@ quotation costed payload =
         Just (said, c) | Foldable.elem c (".," :: String) -> (said, Text.singleton c)
         Just (said, '\'') | Just more <- Text.stripSuffix stop said -> (more <> inner, stop)
         _ -> (body, Text.empty)
+      -- A way to word it, and that of the text wanted alone if it is one: the
+      -- words around it are tried with each.
+      worded s a =
+        let ways within_ = do
+              (t, after) <- Grammar.render g within_ a
+              -- An X no words say the value of.
+              Monad.guard (Maybe.isNothing (Scope.defined after))
+              foldMap pure (Text.stripSuffix stop t)
+            said = do
+              text <- Foldable.toList (Scope.wanted s)
+              each <- quoted_ (Text.splitOn (markIn s) (Text.toLower text))
+              let body = Maybe.fromMaybe each (Text.stripSuffix stop each)
+              filter ((== body) . Text.toLower) (ways (within s) {Scope.wanted = Just body})
+         in case said of
+              body : _ -> [body]
+              [] -> ways (within s)
+      -- What is between marks.
+      quoted_ pieces = case pieces of
+        _ : inside : rest -> inside : quoted_ rest
+        _ -> []
       -- An apostrophe is no closing mark: a letter follows it.
       ends s t = filter (maybe True (not . Char.isAlphaNum . fst) . Text.uncons . Text.drop 1 . snd) (if Scope.quoted s then Text.Extra.breakOnAll ('\'' :| "") t else [Text.Extra.breakOn (markIn s) t])
    in Grammar.MkGrammar
@@ -112,10 +132,7 @@ quotation costed payload =
             a <- tried {Attempt.left = if Attempt.left tried == maxBound then maxBound else followed (Attempt.left tried)}
             pure (a, s, punctuation <> Text.drop 1 end),
           Grammar.render = \s a -> do
-            (t, after) <- Grammar.render g (within s) a
-            -- An X no words say the value of.
-            Monad.guard (Maybe.isNothing (Scope.defined after))
-            body <- foldMap pure (Text.stripSuffix stop t)
+            body <- worded s a
             let mark = markIn s
             -- A third quotation has no marks left.
             Monad.guard (not (Text.isInfixOf mark body) || Scope.quoted s && not (Text.isInfixOf (Text.pack " '") body))

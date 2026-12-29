@@ -3351,6 +3351,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- The card exiled, though the rest have been put elsewhere since.
     Spec.assertEqWith s "the exiled card" (fmap OfferCast.ref (offers Scope.empty "look at the top four cards of your library. exile one of them and put the rest on the bottom of your library in a random order. you may cast the exiled card without paying its mana cost.")) [Just (ObjectRef.InSlot (slot "exiled"))]
     Spec.assertEqWith s "the card just exiled" (fmap OfferCast.ref (offers Scope.empty "exile target creature card from your graveyard. you may cast the exiled card without paying its mana cost.")) [Just (ObjectRef.InSlot (slot "exiled"))]
+    -- A quotation is worded as the text wanted has it, and no other way is tried.
+    let opened = "until end of turn, target creature gets +1/+0 and gains trample and \"whenever "
+        quoted = " deals combat damage to a player, look at that many cards from the top of your library. exile up to one nonland card from among them and put the rest on the bottom of your library in a random order. you may cast the exiled card without paying its mana cost.\""
+        flame = Text.pack (opened <> Reference.self <> quoted)
+        worded = Ability.parse Scope.empty flame >>= take 1 . Ability.wordings id Scope.empty {Scope.wanted = Just flame}
+    Spec.assertEqWith s "a quotation" (fmap Text.toLower worded) [Text.pack (opened <> "this creature" <> quoted)]
     -- Of the spell, not of the card (CR 709.3a).
     Spec.assertEqWith s "asked of the spell" (fmap (CastOffer.restriction . OfferCast.offer) (offers Scope.empty (fmap Char.toLower shown))) [Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery])]
 
