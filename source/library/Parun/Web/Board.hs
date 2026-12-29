@@ -71,8 +71,8 @@ linking board oid marks =
 -- given for after them and the controls given; the current one marked (and
 -- marked as an extra one, CR 500.8) and those with no step still scheduled
 -- passed, none marked before the first turn (CR 103.8).
-turnBar :: Naming.Naming -> [Html.Html msg] -> [Html.Html msg] -> PlayerView.PlayerView -> Html.Html msg
-turnBar naming after controls board =
+turnBar :: Naming.Naming -> [Html.Html msg] -> PlayerView.PlayerView -> Html.Html msg
+turnBar naming controls board =
   let current = phaseIndex (PlayerView.phase board)
       ahead = Set.fromList (fmap phaseIndex (Foldable.toList (PlayerView.remaining board)))
       extra = PlayerView.extra board
@@ -119,7 +119,6 @@ turnBar naming after controls board =
                     )
               )
           ]
-          <> after
           <> controls
 
 extraTip :: Text.Text
