@@ -207,6 +207,7 @@ crowned quotation mood =
       -- What is said of it as of any creature named before.
       (host, named) = (Text.pack "enchanted creature", Text.pack "that creature")
       others = Text.pack " and other "
+      renamed = Text.replace (host <> others) (named <> others) . Text.toLower
       hosted s = s {Scope.antecedent = [slot], Scope.called = [Text.pack "creature"], Scope.gathered = Nothing, Scope.plural = False}
    in Reference.forgetting
         Grammar.MkGrammar
@@ -220,9 +221,9 @@ crowned quotation mood =
               body <- case es of
                 [Effect.ForEach f] | make (Foldable.toList (ForEach.body f)) == Effect.ForEach f -> [Foldable.toList (ForEach.body f)]
                 _ -> []
-              (t, after) <- Grammar.render inner (hosted s) {Scope.wanted = fmap (Text.replace (host <> others) (named <> others) . Text.toLower) (Scope.wanted s)} body
+              (t, after) <- Grammar.render inner (hosted s) {Scope.wanted = fmap renamed (Scope.wanted s), Scope.aimed = fmap renamed (Scope.aimed s)} body
               rest <- foldMap pure (Text.stripPrefix named t)
-              pure (host <> rest, after {Scope.wanted = Scope.wanted s})
+              pure (host <> rest, after {Scope.wanted = Scope.wanted s, Scope.aimed = Scope.aimed s})
           }
 
 -- | A change to what objects are, until end of turn or for good: "~ becomes a

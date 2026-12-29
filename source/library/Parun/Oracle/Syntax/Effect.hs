@@ -547,7 +547,7 @@ clauses =
               line <- bools
               pure ((joined, tabled, line), Grammar.choice (fmap snd (filter (\(u, _) -> not (joined && bare u) && lined u == line && (line || not tabled)) each)))
       -- What one clause may or may not have done, no other may speak of.
-      sealed u = Reference.wanting (if bare u then grammar u else Sentence.sealing (grammar u))
+      sealed u = Reference.seeking (if bare u then grammar u else Sentence.sealing (grammar u))
       -- An "if" and its opposite are one question, which 'Conditional.otherwise_'
       -- asks.
       parted cs ds = maybe False (\(_, c) -> Foldable.any (Conditional.contradicting c) (take 1 ds)) (List.unsnoc cs)

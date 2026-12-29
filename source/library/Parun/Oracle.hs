@@ -307,10 +307,12 @@ fidelity scope face passage said =
   let -- The box beside a station symbol is not in its text.
       reading = Ability.boxedBy (const Nothing) said
       pieces = Normalise.normalise (Face.name face)
+      -- Most are found among the few wordings whose every clause is there.
+      asked = scope {Scope.wanted = Just passage}
       saying s = fmap ((== pieces passage) . pieces) (Ability.wordings id s reading)
    in if Foldable.or (take 1 (saying scope))
         then Preferred
-        else if Foldable.or (saying scope {Scope.wanted = Just passage}) then Admitted else Reworded
+        else if Foldable.any Foldable.or [saying asked {Scope.aimed = Just passage}, saying asked] then Admitted else Reworded
 
 -- | The furthest 'fidelity' among a card's passages, or 'Nothing' for a card some
 -- part of whose text is not read, given the 'readings' of each face.
@@ -531,7 +533,12 @@ describedBy heard named =
         w <- wording (Ability.Static x)
         [w, firstOccurrence (Text.pack " gets ") (Text.pack " gets an additional ") w]
       scope = scopeOf face
-      wording = fmap (ranged . bulleted) . Ability.render self scope
+      -- After the first, those whose every clause the face's text holds, so that
+      -- one of its own is not looked for among them all.
+      wording a =
+        let every = Ability.render self scope a
+            near = Monad.guard (not (Foldable.null heard)) *> Ability.render self scope {Scope.aimed = Just (Text.unlines (fmap fst heard))} a
+         in fmap (ranged . bulleted) (ListUtils.nubOrd (take 1 every <> (Monad.guard (not (Foldable.null every)) *> near) <> every))
       -- A table whose ranges are printed with hyphens (Mathise, Surge Channeler).
       ranged = if Foldable.any (Foldable.any (\l -> Chance.tabled (Text.pack "roll ") l && Text.isInfixOf (Text.pack "-") (fst (Text.breakOn (Text.pack " | ") l))) . Text.lines) (Face.oracleText face) then Chance.hyphenated else id
       -- An ability word means nothing (CR 207.2c), so what it heads is the
