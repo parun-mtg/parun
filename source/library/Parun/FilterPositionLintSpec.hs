@@ -1960,18 +1960,17 @@ carrierOffends tag card =
 -- bound anchor's slot name varies, so no single needle finds them.
 decodedAtoms :: String -> (Filter.Type.Filter Keyword.Keyword -> Bool) -> Value.Value -> Int
 decodedAtoms tag wanted value =
-  let tagged o = Foldable.elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) (Object.unwrap o)
-      here :: Int
-      here = case value of
-        Value.Object o | tagged o -> either (const 0) (\atom -> if wanted atom then 1 else 0) (Codec.decode (Filter.Codec.codec Keyword.Codec.codec) value)
-        _ -> 0
-   in here + case value of
-        Value.Array a -> Foldable.sum (fmap (decodedAtoms tag wanted) (Array.unwrap a))
-        Value.Object o -> Foldable.sum (fmap (decodedAtoms tag wanted . Pair.value) (Object.unwrap o))
+  let tagged = Foldable.elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) . Object.unwrap
+      here :: Value.Value -> Int
+      here node = either (const 0) (\atom -> if wanted atom then 1 else 0) (Codec.decode (Filter.Codec.codec Keyword.Codec.codec) node)
+      go node = case node of
+        Value.Array a -> Foldable.sum (fmap go (Array.unwrap a))
+        Value.Object o -> (if tagged o then here node else 0) + Foldable.sum (fmap (go . Pair.value) (Object.unwrap o))
         Value.String _ -> 0
         Value.Null _ -> 0
         Value.Boolean _ -> 0
         Value.Number _ -> 0
+   in go value
 
 -- The CR 709.4a atoms Parun.Engine.Projection.framedBySlots answers, in an
 -- encoding: Filter.Shares Name at a Bound or Spliced anchor
@@ -4951,9 +4950,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- keyword's cost, the same cost components being printable outside one
   -- (data/cards/synthetic-crewed-battery.json).
   Spec.it s "CR 702.122d no card asks CantPayKeywordCost" $ do
-    ps <- S.allPrintings s corpus
-    let atomsOf tag = jsonAtoms tag . CardSpec.encodeFace . S.combinedFace
-    Spec.assertEqWith s "the pool authors the atom nowhere" (fmap (S.nameOf . Printing.card) (filter ((/= 0) . atomsOf cantPayKeywordCostTag) ps)) []
+    let authors tag = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any ((/= 0) . CardSpec.surveyedAtoms tag) . snd) pool)
+    Spec.assertEqWith s "the pool authors the atom nowhere" (authors cantPayKeywordCostTag) []
     -- NOT vacuous in the way an unreachable sweep would be: the tag the sweep
     -- counts is the atom's own wire name, so a renamed constructor fails here
     -- rather than passing by counting nothing.
@@ -4966,7 +4964,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- show: the same sweep over an atom the pool DOES author is non-zero.
     Spec.assertBool
       s
-      (Foldable.sum (fmap (atomsOf (Text.pack "HasCardType")) ps) > 0)
+      (not (Foldable.null (authors (Text.pack "HasCardType"))))
       "and the sweep reaches the filters a card does write"
   -- CR 601.2c: Filter.IsTarget reads the targets a cast or an activation
   -- stamped, so it is answerable in the cost that announcement pays, and in a
@@ -6164,7 +6162,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- chooser or floor: every random number printed ranges from 0 to a stated
   -- most, and nobody chooses it.
   Spec.it s "no card writes a random ChooseNumber with no bound, a chooser or a floor" $ do
-    ps <- S.allPrintings s corpus
     jaya <- S.printingOf s registry "Jaya Ballard Avatar"
     let randoms face = do
           Effect.ChooseNumber n <- CardSpec.cardAuthoredEffects face
@@ -6172,7 +6169,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           pure n
         unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You || ChooseNumber.least n /= 0
         found card = filter unprinted (randoms card)
-        offenders = filter (CardSpec.anyFace (not . Foldable.null . found) . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any (not . Foldable.null . found) . snd) pool)
     Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Jaya's random number is read, and each shape planted is seen.
     Spec.assertEqWith s "Jaya's random number is read" (Foldable.length (randoms (S.combinedFace jaya))) 1
@@ -6187,7 +6184,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Types.ChooseGroup's selection at random reads piles and nothing
   -- else: every random group printed is a pile nobody chooses, about no object.
   Spec.it s "no card writes a random ChooseGroup over sectors, with a chooser or about an object" $ do
-    ps <- S.allPrintings s corpus
     whims <- S.printingOf s registry "Whims of the Fates"
     let randoms face = do
           Effect.ChooseGroup g <- CardSpec.cardAuthoredEffects face
@@ -6195,7 +6191,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           pure g
         unprinted g = ChooseGroup.among g == Grouping.Sectors || ChooseGroup.chooser g /= PlayerRef.Relative PlayerRelation.You || Maybe.isJust (ChooseGroup.about g)
         found card = filter unprinted (randoms card)
-        offenders = filter (CardSpec.anyFace (not . Foldable.null . found) . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any (not . Foldable.null . found) . snd) pool)
     Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Whims' random pile is read, and each shape planted is seen.
     Spec.assertEqWith s "the Whims' random pile is read" (Foldable.length (randoms (S.combinedFace whims))) 1
@@ -6279,9 +6275,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- the same baked half for an object slot, and swept beside it, as is
   -- ObjectRef.Specific, which shares the tag.
   Spec.it s "CR 611.2b no card writes a Specific PlayerRef or ObjectRef" $ do
-    ps <- S.allPrintings s corpus
-    let atoms c = Foldable.sum (fmap (\tag -> jsonAtoms (Text.pack tag) (CardSpec.encodeFace c)) ["Specific", "HolderOfObject"])
-        offenders = filter (CardSpec.anyFace ((/= 0) . atoms) . Printing.card) ps
+    let atoms c = Foldable.sum (fmap (\tag -> CardSpec.surveyedAtoms (Text.pack tag) c) ["Specific", "HolderOfObject"])
+        offenders = fmap fst (filter (Foldable.any ((/= 0) . atoms) . snd) pool)
     Spec.assertEqWith s "the baked reference is the engine's alone" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous, for the sibling sweeps' reason: the same counter over a
     -- hand-built face carrying the reference inside a duration's condition finds
@@ -6299,7 +6294,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.spell =
                 Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Creatures Nothing)) (Seq.singleton (Effect.GainControl (GainControl.MkGainControl (Duration.ForAsLongAs crowned WhileLimit.Unlimited) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (PlayerRef.Relative PlayerRelation.You))))
             }
-    Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
+    Spec.assertEqWith s "a planted reference is seen" (atoms (CardSpec.survey planted)) 1
   -- Unprinted: a PlayerRef.Together anywhere but where its reader handles a
   -- player named twice: an Effect.GainLife's player, summed into one event (CR
   -- 119.3, Angel of Destiny's ruling); an Effect.LoseLife's, every loss of which
@@ -7341,11 +7336,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- (Parun.Engine.Event.Match's producedSpecified) or an activation's would go
   -- unread or unproved.
   Spec.it s "no card narrows a mana trigger or an activation to mana a kind of source produced, or to none" $ do
-    ps <- S.allPrintings s corpus
     Spec.assertEqWith
       s
       "ProducedBy and NoMana ride only a spend rule on a cast"
-      (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace castOnlySpendRuleOffends . Printing.card) ps))
+      (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (\c -> CardSpec.surveyedAnyAtoms ["ProducedBy", "NoMana"] c && castOnlySpendRuleOffends (CardSpec.surveyedFace c)) . snd) pool))
       []
     rhox <- S.printingOf s registry "Security Rhox"
     Spec.assertBool s (not (castOnlySpendRuleOffends (S.combinedFace rhox))) "Security Rhox's spend rule is accepted"
@@ -7384,7 +7378,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "no departure's record is asked IsFaceDown"
-      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . departedFaceDownReads . CardSpec.surveyedEncoding) faces) pool))
+      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . CardSpec.surveyedWalk (Text.pack "IsFaceDown") departedFaceDownReads) faces) pool))
       []
     pursuit <- S.printingOf s registry "Cryptic Pursuit"
     Spec.assertEqWith s "Cryptic Pursuit's battlefield departure is accepted" (asked (S.combinedFace pursuit)) 0
@@ -7438,7 +7432,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "no look-back asks it"
-      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . attackLookBackMisreads . CardSpec.surveyedEncoding) faces) pool))
+      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((\c -> CardSpec.surveyedAnyAtoms ["IsAttacking", "IsAttackingPlaneswalker", "IsAttackingBattle"] c && attackLookBackMisreads (CardSpec.surveyedEncoding c) /= 0)) faces) pool))
       []
     -- The rejected side: Ramses's own count, asked each unanswered atom.
     ramses <- S.printingOf s registry "Ramses, Assassin Lord"

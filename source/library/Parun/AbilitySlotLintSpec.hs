@@ -1064,10 +1064,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- 103.6 opening-hand action can arm one. A casting permission names one too
   -- (castArmedAbilities).
   Spec.it s "every armed delayed ability is declared, and every declared one is armed" $ do
-    ps <- S.allPrintings s corpus
     let cardOffends card =
-          Set.union (castArmedAbilities card) (Resolve.armedAbilities (CardSpec.cardAuthoredEffects card)) /= Map.keysSet (Face.delayedAbilities card)
-        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
+          Set.union (castArmedAbilities (CardSpec.ownFace card)) (Resolve.armedAbilities (CardSpec.cardAuthoredEffects card)) /= Map.keysSet (Face.delayedAbilities (CardSpec.ownFace card))
+        offenders = fmap fst (filter (Foldable.any cardOffends . snd) pool)
     Spec.assertEqWith s "no dangling or unused delayed abilities" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 603.7a / 613.1f: an arm inside a QUOTED ability carries its delayed
   -- ability rather than naming one, since the creature using the quotation is
@@ -1075,19 +1074,17 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- up on the wrong card. Splinter Twin and Sakashima the Impostor are the
   -- printings.
   Spec.it s "CR 603.7a every arm inside a quoted ability carries its delayed ability" $ do
-    ps <- S.allPrintings s corpus
     let quotedEffects card =
           Foldable.concatMap CardSpec.effectWithNested (Foldable.concatMap (Modal.allEffects . ActivatedAbility.modal) (CardSpec.grantedActivatedAbilities card) <> Foldable.concatMap (Modal.allEffects . TriggeredAbility.modal) (CardSpec.grantedTriggeredAbilities card))
         namesOnly effect = case effect of
           Effect.ArmDelayedTrigger arm -> Maybe.isNothing (ArmDelayedTrigger.ability arm)
           _ -> False
         cardOffends card = Foldable.any namesOnly (quotedEffects card)
-        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any cardOffends . snd) pool)
     Spec.assertEqWith s "no quoted arm naming its delayed ability" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 603.7: what an arm carries is a delayed TRIGGERED ability, the only kind
   -- Game.carriedDelayedAbility reads.
   Spec.it s "CR 603.7 every carried delayed ability is a triggered one" $ do
-    ps <- S.allPrintings s corpus
     let notTriggered effect = case effect of
           Effect.ArmDelayedTrigger arm -> case ArmDelayedTrigger.ability arm of
             Just (GrantedAbility.Triggered _) -> False
@@ -1095,12 +1092,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             Nothing -> False
           _ -> False
         cardOffends card = Foldable.any notTriggered (CardSpec.cardAuthoredEffects card)
-        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any cardOffends . snd) pool)
     Spec.assertEqWith s "no carried ability of another kind" (fmap (S.nameOf . Printing.card) offenders) []
   -- See selfRegeneratesUndelayed.
   Spec.it s "CR 603.7 no card writes regenerates-this-way on an ability no resolution arms" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace selfRegeneratesUndelayed . Printing.card) ps
+    let offenders = fmap fst (filter (Foldable.any selfRegeneratesUndelayed . snd) pool)
     Spec.assertEqWith s "every regenerates-this-way ability is a delayed one" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on Skeleton Scavengers: its delayed ability is accepted,
   -- and the same ability printed as a triggered one rejected.
@@ -1115,9 +1111,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- names has to say so. Any other condition would wait for an event that never
   -- comes.
   Spec.it s "CR 603.7a every ability a spend trigger names is reflexive" $ do
-    ps <- S.allPrintings s corpus
-    let cardOffends card = Foldable.any (\name -> fmap TriggeredAbility.condition (Map.lookup name (Face.delayedAbilities card)) /= Just TriggerCondition.Reflexive) (Set.toList (spendArmedAbilities card))
-        offenders = filter (CardSpec.anyFace cardOffends . Printing.card) ps
+    let cardOffends card = Foldable.any (\name -> fmap TriggeredAbility.condition (Map.lookup name (Face.delayedAbilities (CardSpec.ownFace card))) /= Just TriggerCondition.Reflexive) (Set.toList (spendArmedAbilities card))
+        offenders = fmap fst (filter (Foldable.any cardOffends . snd) pool)
     Spec.assertEqWith s "no spend trigger waiting on another event" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint above joins names WITHIN a card; this one keeps that namespace clear
   -- of rule 702's. Parun.Engine.Keyword.mintedDelayedAbilities declares decayed's
@@ -1376,9 +1371,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- that yield in Parun.Engine.Mana.manaSuppliesGiven, proves it on that card
   -- and deletes the lint.
   Spec.it s "CR 605.1a no card writes a mana ability whose yield reads an unpriced payment of its cost" $ do
-    ps <- S.allPrintings s corpus
     let abilities face = Face.activatedAbilities (CardSpec.ownFace face) <> CardSpec.grantedActivatedAbilities face
-        offenders = filter (CardSpec.anyFace (Foldable.any manaYieldSlotOffends . abilities) . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any (Foldable.any manaYieldSlotOffends . abilities) . snd) pool)
     Spec.assertEqWith s "no mana ability's yield reads an unpriced payment" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Priest of Yawgmoth ("Sacrifice an artifact:
   -- Add an amount of {B} equal to the sacrificed artifact's mana value") and a
@@ -1418,9 +1412,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Engine.Cost.tapForManaWith, proves it on that card and deletes the
   -- lint.
   Spec.it s "CR 405.6c no card writes a mana ability whose other effects read an object its cost paid" $ do
-    ps <- S.allPrintings s corpus
     let abilities face = Face.activatedAbilities (CardSpec.ownFace face) <> CardSpec.grantedActivatedAbilities face
-        offenders = filter (CardSpec.anyFace (Foldable.any manaEffectSlotOffends . abilities) . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any (Foldable.any manaEffectSlotOffends . abilities) . snd) pool)
     Spec.assertEqWith s "no mana ability's other effects read a paid object" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Springjack Pasture ("{T}, Sacrifice X
   -- Goats: Add X mana of any one color. You gain X life.") whose life reads
@@ -1450,9 +1443,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- the binding in Parun.Engine.Mana.pricedEffectSlot, proves it on that card
   -- and narrows the lint.
   Spec.it s "CR 605.3a no card writes a mana ability whose yield reads an unpriced slot its effect binds" $ do
-    ps <- S.allPrintings s corpus
     let abilities face = Face.activatedAbilities (CardSpec.ownFace face) <> CardSpec.grantedActivatedAbilities face
-        offenders = filter (CardSpec.anyFace (Foldable.any manaYieldBindingOffends . abilities) . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any (Foldable.any manaYieldBindingOffends . abilities) . snd) pool)
     Spec.assertEqWith s "no mana ability's yield reads an unpriced effect binding" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Sacellum Godspeaker ("Reveal any number of
   -- creature cards with power 5 or greater from your hand. Add {G} for each
@@ -1641,8 +1633,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- the same shape as a side effect; this names the claim and the card
   -- outright.
   Spec.it s "no delayed ability declares a target slot under a name its card defines" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace shadowsDefinedSlot . Printing.card) ps
+    let offenders = fmap fst (filter (Foldable.any shadowsDefinedSlot . snd) pool)
     Spec.assertEqWith s "no delayed ability shadows a defined slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- The sweep above is vacuous on its own -- no card offends, and none would
   -- under a predicate that always answered False -- so both directions are put
@@ -1660,8 +1651,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- are two halves of one printed "your next turn", and what goes wrong when a
   -- card supplies only one of them.
   Spec.it s "every delayed ability armed for YOUR next turn is controller-scoped" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace onsetOffends . Printing.card) ps
+    let offenders = fmap fst (filter (Foldable.any onsetOffends . snd) pool)
     Spec.assertEqWith s "no onset over a condition that admits another player's turn" (fmap (S.nameOf . Printing.card) offenders) []
   -- The sweep above is NOT vacuous -- Meandering Towershell is a real card with
   -- an onset, so the accepting direction is exercised by the pool -- but nothing
@@ -2778,9 +2768,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a counter move's giver puts its depth's Count in the sweep" (CardSpec.effectCounts moving) [counted]
   -- CR 611.2b, swept over the pool. See chosenPlayerStoredOffends.
   Spec.it s "CR 611.2b no card writes a chosen player in a stored condition" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFace chosenPlayerStoredOffends . Printing.card) ps
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (not . Foldable.null . storedConditions) . Printing.card) ps) "the pool has a card storing a condition"
+    let offenders = fmap fst (filter (Foldable.any chosenPlayerStoredOffends . snd) pool)
+    Spec.assertBool s (Foldable.any (Foldable.any (not . Foldable.null . storedConditions) . snd) pool) "the pool has a card storing a condition"
     Spec.assertEqWith s "no stored condition reads a chosen player" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against planted faces: the condition on each of
   -- the two carriers Condition.bakeBound bakes.
@@ -2798,9 +2787,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (chosenPlayerStoredOffends (planted permission)) "an exile play permission's condition is rejected"
   -- CR 109.5 / 602.1b, swept over the pool. See grantedActivatorOffends.
   Spec.it s "CR 602.1b no card grants an activated ability whose activator names other than you" $ do
-    ps <- S.allPrintings s corpus
     let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted grantedActivatorOffends . snd) pool)
-    Spec.assertBool s (Foldable.any (CardSpec.anyFace (not . Foldable.null . grantedActivators) . Printing.card) ps) "the pool has a grant naming who may activate it"
+    Spec.assertBool s (Foldable.any (Foldable.any (not . Foldable.null . grantedActivators) . snd) pool) "the pool has a grant naming who may activate it"
     Spec.assertEqWith s "every granted activator is a resolving grant's you" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction, against faces planted on Martyrdom's own grant:
   -- its activator widened, and the same ability granted by a static ability.

@@ -6881,6 +6881,10 @@ stringLeaves =
 surveyedAtoms :: Text.Text -> Surveyed -> Int
 surveyedAtoms tag = Map.findWithDefault 0 tag . surveyedStrings
 
+-- Whether a face's encoding writes any of these tags.
+surveyedAnyAtoms :: [String] -> Surveyed -> Bool
+surveyedAnyAtoms tags card = Foldable.any (\tag -> surveyedAtoms (Text.pack tag) card /= 0) tags
+
 -- Whether a face's encoding can hold this value somewhere: every string the
 -- value carries, as often as it carries it. A needle it fails occurs nowhere.
 surveyedMayHold :: Value.Value -> Surveyed -> Bool
@@ -6937,8 +6941,8 @@ overFaces f = Foldable.concatMap f . NonEmpty.toList . Card.Type.faces
 
 -- Every activated ability a printing's faces and the faces they mint print,
 -- beside the printing's name.
-namedActivatedAbilities :: Printing.Printing -> [(CardName.CardName, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
-namedActivatedAbilities printing = fmap ((,) (S.nameOf (Printing.card printing))) (overFaces (Foldable.concatMap (Face.activatedAbilities . surveyedFace) . withMinted) (Printing.card printing))
+namedActivatedAbilities :: (Printing.Printing, [Surveyed]) -> [(CardName.CardName, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+namedActivatedAbilities (printing, faces) = fmap ((,) (S.nameOf (Printing.card printing))) (Foldable.concatMap (Foldable.concatMap (Face.activatedAbilities . surveyedFace) . withMinted) faces)
 
 -- Every claim parun makes about how its own card files are authored, swept over
 -- the whole corpus. A sweep alone proves nothing about the lint it runs -- a
@@ -7063,7 +7067,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "an enchant slot reads no slot, printed or granted" $ do
     ps <- S.allPrintings s corpus
     let reads_ face = Set.unions (fmap (Map.keysSet . Resolve.targetSlotSlots) (enchantSlots face))
-        offenders = filter (anyFace (not . Set.null . reads_) . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any (not . Set.null . reads_) . snd) pool)
         prints field = Foldable.any (anyFace (not . Foldable.null . field) . Printing.card) ps
     -- One guard per road, because a pool with no enchant slot at all would pass
     -- saying nothing -- and a pool that only PRINTS them would say nothing about
@@ -7224,7 +7228,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- happen together, so what one member's part did is not known as its body
   -- runs. A loop over numbers has no pool for damage.
   Spec.it s "CR 608.2f no loop tallies what its members do together" $ do
-    ps <- S.allPrintings s corpus
     brawl <- S.printingOf s registry "Alpha Brawl"
     let bodyOf face =
           Foldable.concatMap
@@ -7242,7 +7245,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offends (numbered, effect) = Foldable.any (unpooled numbered) (effectWithNested effect)
         printed = bodyOf (S.combinedFace brawl)
         tallied (numbered, effect) = (numbered, case effect of Effect.DealDamage damage -> Effect.DealDamage damage {DealDamage.tally = Just (SlotName.MkSlotName (Text.pack "dealt"))}; _ -> effect)
-    Spec.assertEqWith s "no card writes one" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any offends . bodyOf) . Printing.card) ps)) []
+    Spec.assertEqWith s "no card writes one" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any offends . bodyOf) . snd) pool)) []
     Spec.assertEqWith s "a doctored Alpha Brawl counting its damage is caught" (fmap (offends . tallied) printed) [True, True]
     Spec.assertEqWith s "and one dealing it once for each number" (fmap (\(_, effect) -> offends (True, effect)) printed) [True, True]
   -- CR 101.4 / 608.2e: a loop over several players makes each choice for every
@@ -7354,8 +7357,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- standing. No printed card writes one; that reader and Parun.Types.Face cite
   -- this case.
   Spec.it s "CR 113.6 no card writes an ability removal reaching a hand" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (anyFace stripsHandAbilities . Printing.card) ps
+    let offenders = fmap fst (filter (Foldable.any stripsHandAbilities . snd) pool)
     Spec.assertEqWith s "no card removes abilities from cards in a hand" (fmap (S.nameOf . Printing.card) offenders) []
     -- Yixlid Jailer's "Cards in graveyards lose all abilities" is the shape one
     -- zone over, so it is accepted, and moved to a hand it is rejected.
@@ -7567,9 +7569,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 601.2d's division, which a card must read as the part each of the
   -- divided slot's own targets is dealt.
   Spec.it s "no card's division goes unread or is read elsewhere" $ do
-    ps <- S.allPrintings s corpus
     let offenders = fmap fst (filter (anySurveyedOrMinted cardDivisionsDangle . snd) pool)
-    Spec.assertBool s (Foldable.any (anyFace (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.divided) . Mode.targetSlots) . Modal.modes) . faceModals) . Printing.card) ps) "the pool has a divided slot"
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.divided) . Mode.targetSlots) . Modal.modes) . faceModals) . snd) pool) "the pool has a divided slot"
     Spec.assertEqWith s "no dangling division" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction, against Forked Lightning misauthored on
   -- purpose.
@@ -7647,14 +7648,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Demonic Pact's "that hasn't been chosen" on a spell or a mana ability is
   -- read by nothing, so a chosen mode would be offered again.
   Spec.it s "only a triggered or a non-mana activated ability remembers its chosen modes" $ do
-    ps <- S.allPrintings s corpus
     pact <- S.printingOf s registry "Demonic Pact"
     porridge <- S.printingOf s registry "Three Bowls of Porridge"
     elves <- S.printingOf s registry "Llanowar Elves"
     let face = S.combinedFace pact
         remembering = Foldable.any ((/= ModeMemory.NoMemory) . Modal.memory . TriggeredAbility.modal) . Face.triggeredAbilities
         sweeps = anyFaceOrMinted cardRemembersUnread
-        offenders = filter (sweeps . Printing.card) ps
+        offenders = fmap fst (filter (anySurveyedOrMinted cardRemembersUnread . snd) pool)
         onSpell = face {Face.spell = (Face.spell face) {Modal.memory = ModeMemory.ObjectLifetime}}
         elvesFace = S.combinedFace elves
         onMana = elvesFace {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = (ActivatedAbility.modal ability) {Modal.memory = ModeMemory.ObjectLifetime}}) (Face.activatedAbilities elvesFace)}
@@ -7667,12 +7667,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 603.2h's qualified clause, by ordinal: the corpus half, and the rejecting
   -- direction against Planetarium of Wan Shi Tong misauthored on purpose.
   Spec.it s "no card's 'Do this only once each turn' names a clause its ability lacks" $ do
-    ps <- S.allPrintings s corpus
     planetarium <- S.printingOf s registry "Planetarium of Wan Shi Tong"
     let face = S.combinedFace planetarium
         renamed n = face {Face.triggeredAbilities = fmap (\ability -> ability {TriggeredAbility.limit = TriggerLimit.PerTurn (SpentOn.TakingInstruction (ClauseIndex.MkClauseIndex n))}) (Face.triggeredAbilities face)}
         sweeps = anyFaceOrMinted cardLimitDangles
-        offenders = filter (sweeps . Printing.card) ps
+        offenders = fmap fst (filter (anySurveyedOrMinted cardLimitDangles . snd) pool)
     Spec.assertBool s (not (Foldable.null (Face.triggeredAbilities face)) && not (cardLimitDangles face)) "Planetarium's limit names its second clause, and is accepted"
     Spec.assertBool s (not (cardLimitDangles (renamed 0))) "as is one naming its first"
     Spec.assertBool s (cardLimitDangles (renamed 2)) "one naming a third clause is rejected"
@@ -7714,14 +7713,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- TriggeredAbility.checked qualifies a condition; with none it is a key that
   -- says nothing.
   Spec.it s "no card writes a condition check without a condition" $ do
-    ps <- S.allPrintings s corpus
     quakebringer <- S.printingOf s registry "Quakebringer"
     let face = S.combinedFace quakebringer
-        triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
+        triggers f = Face.triggeredAbilities (ownFace f) <> delayedDeclarations f <> grantedTriggeredAbilities f
         offends ability = Maybe.isNothing (TriggeredAbility.intervening ability) && TriggeredAbility.checked ability /= InterveningCheck.OnTriggerAndResolution
         offending f = Foldable.any offends (triggers f)
         doctored = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.intervening = Nothing}) (Face.triggeredAbilities face)}
-        offenders = filter (anyFace offending . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any offending . snd) pool)
     Spec.assertBool s (Foldable.any (\a -> TriggeredAbility.checked a == InterveningCheck.OnTriggerOnly) (triggers face) && not (offending face)) "Quakebringer's checked condition is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a check with no condition"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
@@ -7814,10 +7812,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- but not its "if you do", "or" or CR 118.12 cost. No printing carries any of
   -- those, so none may; the doctored Wild Growths prove the lint is not vacuous.
   Spec.it s "CR 605.1b no card writes a trigger limit, a mode choice or an unread clause rider on a triggered mana ability" $ do
-    ps <- S.allPrintings s corpus
     growth <- S.printingOf s registry "Wild Growth"
     let face = S.combinedFace growth
-        triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
+        triggers f = Face.triggeredAbilities (ownFace f) <> delayedDeclarations f <> grantedTriggeredAbilities f
         unread clause = Maybe.isJust (Clause.ifTaken clause) || Maybe.isJust (Clause.orElse clause) || Maybe.isJust (Clause.payGate clause)
         clausesOf m = Modal.shared m <> foldMap Mode.clauses (Modal.modes m)
         offends ability = TriggeredAbility.limit ability /= TriggerLimit.Unlimited || Modal.modeCount (TriggeredAbility.modal ability) > 1 || Foldable.any unread (clausesOf (TriggeredAbility.modal ability))
@@ -7826,7 +7823,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         limited = doctor (\a -> a {TriggeredAbility.limit = TriggerLimit.OncePerGame})
         hanging = doctor (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.clauses = fmap (\c -> c {Clause.ifTaken = Just (IfTaken.AnyTaken (pure (ClauseIndex.MkClauseIndex 0)))}) (Mode.clauses m)}) (Modal.modes (TriggeredAbility.modal a))}})
         modal = doctor (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = Modal.modes (TriggeredAbility.modal a) <> Modal.modes (TriggeredAbility.modal a)}})
-        offenders = filter (anyFace offending . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any offending . snd) pool)
     Spec.assertBool s (Foldable.any ManaAbility.mayBeTriggeredManaAbility (triggers face) && not (offending face)) "Wild Growth's trigger is a triggered mana ability, and is accepted"
     Spec.assertBool s (offending limited) "the lint itself catches a limited one"
     Spec.assertBool s (offending modal) "the lint itself catches a two-mode one"
@@ -7836,15 +7833,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- resolution from a triggered one's. Wild Growth doctored to Tyvar the
   -- Bellicose's condition proves the lint is not vacuous.
   Spec.it s "CR 605.5a no card adds mana whenever its own mana ability resolves" $ do
-    ps <- S.allPrintings s corpus
     growth <- S.printingOf s registry "Wild Growth"
     let face = S.combinedFace growth
         offends ability = TriggeredAbility.condition ability == TriggerCondition.SelfManaAbilityResolves && ManaAbility.mayBeTriggeredManaAbility ability
-        offending f = Foldable.any offends (Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f)
+        offending f = Foldable.any offends (Face.triggeredAbilities (ownFace f) <> delayedDeclarations f <> grantedTriggeredAbilities f)
         doctored = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.condition = TriggerCondition.SelfManaAbilityResolves}) (Face.triggeredAbilities face)}
     Spec.assertBool s (not (offending face)) "Wild Growth is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches one"
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
   -- CR 601.2c / 608.2b: a target slot whose Filter reads the seat announcing
   -- it (SlotChooser.slot) is stamped with that seat by the cast and activation
   -- roads only (Target.stampChoosers); Engine.placeBorne's "Unprinted:" says
@@ -7900,7 +7896,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- doctored Glory-Bound Initiate, Manaweft Sliver and Levitation prove the lint
   -- is not vacuous.
   Spec.it s "CR 734.1 no card writes an attack exert beside a mana ability that exerts" $ do
-    ps <- S.allPrintings s corpus
     initiate <- S.combinedFace <$> S.printingOf s registry "Glory-Bound Initiate"
     elves <- S.combinedFace <$> S.printingOf s registry "Llanowar Elves"
     sliver <- S.combinedFace <$> S.printingOf s registry "Manaweft Sliver"
@@ -7909,12 +7904,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         exertsForMana ability = ManaAbility.isManaAbility ability && Foldable.elem CostComponent.ExertThis (Cost.Type.components (ActivatedAbility.cost ability))
         grantedKeywords f = do
           Modification.GainKeyword keyword <-
-            Foldable.concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities f) <> do
+            Foldable.concatMap (NonEmpty.toList . StaticAbility.modifications) (Face.staticAbilities (ownFace f)) <> do
               Effect.ModifyTarget m <- cardResolutionEffects f
               pure (ModifyTarget.modification m)
           pure keyword
         offending f =
-          (exertsAttacking (Map.keys (Face.keywords f)) && Foldable.any exertsForMana (Face.activatedAbilities f))
+          (exertsAttacking (Map.keys (Face.keywords (ownFace f))) && Foldable.any exertsForMana (Face.activatedAbilities (ownFace f)))
             || Foldable.any exertsForMana (grantedActivatedAbilities f)
             || exertsAttacking (grantedKeywords f)
         exerting ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = Cost.Type.components (ActivatedAbility.cost ability) <> [CostComponent.ExertThis]}}
@@ -7935,7 +7930,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 _ -> m
             )
             levitation
-        offenders = filter (anyFace offending . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any offending . snd) pool)
     Spec.assertBool s (exertsAttacking (Map.keys (Face.keywords initiate)) && not (offending initiate)) "Glory-Bound Initiate exerts as it attacks, and is accepted"
     Spec.assertBool s (Foldable.any exertsForMana (Face.activatedAbilities ritualist) && not (offending ritualist)) "a mana ability exerting itself alone is accepted"
     Spec.assertBool s (not (offending sliver) && not (offending levitation)) "Manaweft Sliver's and Levitation's grants are accepted"
@@ -7947,15 +7942,14 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- face, one offer to a name; a trigger on every exert of its own creature is
   -- one no card prints, "when you do" being linked.
   Spec.it s "CR 607.2h every exert paragraph's name is watched, and every when you do names one" $ do
-    ps <- S.allPrintings s corpus
     initiate <- S.combinedFace <$> S.printingOf s registry "Glory-Bound Initiate"
     twins <- S.combinedFace <$> S.printingOf s registry "Trueheart Twins"
     let named f = do
-          (Keyword.Exert exert, n) <- Map.toList (Face.keywords f)
+          (Keyword.Exert exert, n) <- Map.toList (Face.keywords (ownFace f))
           name <- Maybe.maybeToList (Exert.linked exert)
           List.genericReplicate n name
         watched f = do
-          TriggerCondition.PermanentActs watching <- fmap TriggeredAbility.condition (Face.triggeredAbilities f <> grantedTriggeredAbilities f)
+          TriggerCondition.PermanentActs watching <- fmap TriggeredAbility.condition (Face.triggeredAbilities (ownFace f) <> grantedTriggeredAbilities f)
           pure (PermanentActsTrigger.acted watching)
         unlinked acted = PermanentActed.action acted == PermanentAction.Exert && PermanentActed.permanent acted == ActingPermanent.Self && Maybe.isNothing (PermanentActed.linked acted)
         offending f =
@@ -7964,7 +7958,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                 || Set.size (Set.fromList names) /= Foldable.length names
                 || Foldable.any unlinked (watched f)
         rewatch linked f = f {Face.triggeredAbilities = fmap (\t -> t {TriggeredAbility.condition = case TriggeredAbility.condition t of TriggerCondition.PermanentActs p -> TriggerCondition.PermanentActs p {PermanentActsTrigger.acted = (PermanentActsTrigger.acted p) {PermanentActed.linked = linked}}; c -> c}) (Face.triggeredAbilities f)}
-        offenders = filter (anyFace offending . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any offending . snd) pool)
     Spec.assertBool s (not (Foldable.null (named initiate)) && not (offending initiate)) "Glory-Bound Initiate's pair is accepted"
     Spec.assertBool s (not (Foldable.null (watched twins)) && not (offending twins)) "Trueheart Twins, linked to no paragraph, is accepted"
     Spec.assertBool s (offending initiate {Face.keywords = Map.empty}) "a name no paragraph gives is caught"
@@ -7977,21 +7971,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- clause could not buy one that did. No printing writes such a mana ability,
   -- so none may; Llanowar Elves doctored to cost {C} proves it is not vacuous.
   Spec.it s "CR 106.6 no card writes a mana ability whose cost contains {C}" $ do
-    ps <- S.allPrintings s corpus
     elves <- S.combinedFace <$> S.printingOf s registry "Llanowar Elves"
     let colorless = ManaSymbol.OfType ManaType.Colorless
         costsColorless ability = ManaAbility.isManaAbility ability && Foldable.any (Foldable.elem colorless . ManaCost.unwrap) (Cost.Type.mana (ActivatedAbility.cost ability))
-        offending f = Foldable.any costsColorless (Face.activatedAbilities f <> grantedActivatedAbilities f)
+        offending f = Foldable.any costsColorless (Face.activatedAbilities (ownFace f) <> grantedActivatedAbilities f)
         doctored = elves {Face.activatedAbilities = fmap (\a -> a {ActivatedAbility.cost = (ActivatedAbility.cost a) {Cost.Type.mana = Just (ManaCost.MkManaCost [colorless])}}) (Face.activatedAbilities elves)}
     Spec.assertBool s (not (offending elves)) "Llanowar Elves is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a mana ability costing {C}"
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
   -- Unprinted: a ManaProducer.SpellOrAbility row resizing, scaling,
   -- offering a color choice, reading a chosen color or keyed to an amount. Replacement.resolutionUnit
   -- applies such a row's retypes alone; False Dawn retypes to white and keeps
   -- the amount.
   Spec.it s "CR 614.1a no card writes a spell-or-ability mana replacement beyond a retype" $ do
-    ps <- S.allPrintings s corpus
     dawn <- S.combinedFace <$> S.printingOf s registry "False Dawn"
     let beyond row =
           ManaR.producer row == ManaProducer.SpellOrAbility
@@ -8009,11 +8001,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = dawn {Face.spell = (Face.spell dawn) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap doctorEffect (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell dawn))}}
     Spec.assertBool s (not (offending dawn)) "False Dawn is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a doubling row"
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
   -- Unprinted: a ManaR row asking for more than two mana, an amount
   -- Parun.Engine.Production's settlements never tries (CR 106.7).
   Spec.it s "CR 106.12b no card's mana replacement asks for more than two mana" $ do
-    ps <- S.allPrintings s corpus
     sphere <- S.combinedFace <$> S.printingOf s registry "Damping Sphere"
     let offending f = Foldable.any (\r -> case r of ReplacementEffect.ManaR row -> Foldable.any (> 2) (ManaR.atLeast row); _ -> False) (cardReplacementEffects f)
         doctor r = case r of
@@ -8022,11 +8013,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctored = sphere {Face.replacementEffects = fmap (\row -> row {PrintedReplacement.effect = doctor (PrintedReplacement.effect row)}) (Face.replacementEffects sphere)}
     Spec.assertBool s (not (offending sphere)) "Damping Sphere is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a row asking for three"
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offending . snd) pool)) []
   -- CR 608.2d's either-or, whose two branches must name each other: the corpus
   -- half, with the same shape the slot-name pair above has.
   Spec.it s "no card's either-or names a sibling that does not name it back" $ do
-    ps <- S.allPrintings s corpus
     let branching = Foldable.any (Foldable.any (Maybe.isJust . Clause.orElse) . Mode.clauses) . Modal.modes
         offenders = fmap fst (filter (anySurveyedOrMinted cardBranchesAreAsymmetric . snd) pool)
     -- Guards against passing vacuously: a pool where no clause branches at all
@@ -8034,7 +8024,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- the House, Worms of the Earth, Great Intelligence's Plan and Shifting
     -- Ceratops all carry one -- spells, activated abilities and a triggered one
     -- -- and Keys, the Plan and the Ceratops print no "may" over the branches.
-    Spec.assertBool s (Foldable.any (anyFace (Foldable.any branching . faceModals) . Printing.card) ps) "the pool has a clause carrying an either-or"
+    Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any branching . faceModals) . snd) pool) "the pool has a clause carrying an either-or"
     Spec.assertEqWith s "no half-named branch" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction, against Twiddle misauthored on purpose -- never
   -- a card file, since a card that offends a lint must not be loadable.
@@ -8097,12 +8087,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 118.6's described cost, whose mana part comes from the object its basis
   -- names: the corpus half.
   Spec.it s "no card states a mana part beside a cost described in terms of another object" $ do
-    ps <- S.allPrintings s corpus
     let describes f = Foldable.any (Foldable.any (Foldable.any (maybe False (Maybe.isJust . PayGate.basis) . Clause.payGate) . Mode.clauses) . Modal.modes) (faceModals f)
         offenders = fmap fst (filter (Foldable.any cardCostBasisStatesMana . snd) pool)
     -- Guards against passing vacuously, the either-or sweep's reason: Flash is
     -- the one card in the pool describing its cost at all.
-    Spec.assertBool s (Foldable.any (anyFace describes . Printing.card) ps) "the pool has a gate whose cost is described"
+    Spec.assertBool s (Foldable.any (Foldable.any describes . snd) pool) "the pool has a gate whose cost is described"
     Spec.assertEqWith s "no doubly stated mana part" (fmap (S.nameOf . Printing.card) offenders) []
   -- And the rejecting direction, against Flash misauthored on purpose.
   Spec.it s "the lint itself catches a described cost that also states mana" $ do
@@ -8118,9 +8107,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- vacuously by the pool's joint offers, My Forces Are Innumerable's and Bow
   -- to My Command's.
   Spec.it s "no card writes a joint offer the team cannot split" $ do
-    ps <- S.allPrintings s corpus
     let joint f = Foldable.any (Foldable.any ((== PayerGrouping.Jointly) . PayGate.grouping) . payGatesOf) (faceModals f)
-    Spec.assertBool s (Foldable.any (anyFace joint . Printing.card) ps) "the pool has a joint offer"
+    Spec.assertBool s (Foldable.any (Foldable.any joint . snd) pool) "the pool has a joint offer"
     Spec.assertEqWith s "no unsplittable joint offer" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any cardJointUnsplittable . snd) pool)) []
   -- And the rejecting direction, against My Forces Are Innumerable misauthored
   -- on purpose.
@@ -8446,9 +8434,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Engine.Cost.tapForManaWith adds a clause's shares as one, so an
   -- addition whose colour is chosen is its clause's only one: the corpus half.
   Spec.it s "CR 608.2c an addition choosing its source's colour is its clause's only addition" $ do
-    ps <- S.allPrintings s corpus
     let chooses f = Foldable.any (Foldable.any (Foldable.any (Foldable.any ManaAddition.choosesColor . clauseAdditions) . Mode.clauses) . Modal.modes) (faceModals f)
-    Spec.assertBool s (Foldable.any (anyFace chooses . Printing.card) ps) "the pool has an addition choosing its source's colour"
+    Spec.assertBool s (Foldable.any (Foldable.any chooses . snd) pool) "the pool has an addition choosing its source's colour"
     Spec.assertEqWith s "no such addition shares its clause" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any cardChoosingAdditionShares . snd) pool)) []
   -- And the rejecting direction, against Foraging Wickermaw misauthored on purpose.
   Spec.it s "the lint itself catches a choosing addition beside another" $ do
@@ -8613,7 +8600,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).
   -- Glissa, Herald of Predation unmarked proves the lint is not vacuous.
   Spec.it s "CR 701.53a every Create of several Incubators makes them individually" $ do
-    ps <- S.allPrintings s corpus
     glissa <- S.printingOf s registry "Glissa, Herald of Predation"
     let batched c =
           Foldable.any (Foldable.elem Subtype.Incubator . TypeLine.subtypes . Face.typeLine) (Card.Type.faces (Create.card c))
@@ -8623,7 +8609,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         unmarked = fmap (\c -> c {Create.individually = False}) (creates (S.combinedFace glissa))
     Spec.assertBool s (not (Foldable.any batched (creates (S.combinedFace glissa)))) "Glissa's incubate twice is accepted"
     Spec.assertBool s (Foldable.any batched unmarked) "and rejected unmarked"
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any batched . creates) . Printing.card) ps)) []
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any batched . creates) . snd) pool)) []
   -- CR 205.1a / 205.1b: a "becomes a Bird artifact creature" replaces creature
   -- types, a "still a land" keeps them, and a plain "becomes a Gargoyle
   -- creature" replaces card types too. Two cards' own rulings keep the creature
@@ -9112,8 +9098,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- DuringThrow ability at once and ask for it with Prompt.Rethrow, so it
   -- announces no mode, target or X and does nothing but throw again.
   Spec.it s "every ability activated inside a die roll or coin flip is one untargeted rethrow" $ do
-    ps <- S.allPrintings s corpus
-    let windowed = Foldable.concatMap (filter (Foldable.elem ActivationRestriction.DuringThrow . ActivatedAbility.restrictions . snd) . namedActivatedAbilities) ps
+    let windowed = Foldable.concatMap (filter (Foldable.elem ActivationRestriction.DuringThrow . ActivatedAbility.restrictions . snd) . namedActivatedAbilities) pool
         offends (_, ab) =
           let modal = ActivatedAbility.modal ab
            in Foldable.length (Modal.modes modal) /= 1
@@ -9127,8 +9112,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- 302.6's sickness gate and CR 113.6m's zone (AbilityZone.costZones) all read
   -- ActivatedAbility.cost.
   Spec.it s "CR 602.2b a cost choice is printed only on a stack ability, and its {T} and zone stay in the shared cost" $ do
-    ps <- S.allPrintings s corpus
-    let choosing = Foldable.concatMap (filter (not . Foldable.null . ActivatedAbility.costChoices . snd) . namedActivatedAbilities) ps
+    let choosing = Foldable.concatMap (filter (not . Foldable.null . ActivatedAbility.costChoices . snd) . namedActivatedAbilities) pool
         offends (_, ab) =
           ManaAbility.isManaAbility ab
             || Foldable.elem ActivationRestriction.DuringThrow (ActivatedAbility.restrictions ab)
@@ -9140,8 +9124,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- {X} reads the activation's announcement (`announcedGateCostsOf`), unless the
   -- gate names its own X (PayGate.x).
   Spec.it s "CR 602.2b every activated ability that reads X declares {X} in its own cost" $ do
-    ps <- S.allPrintings s corpus
-    let abilities = Foldable.concatMap namedActivatedAbilities ps
+    let abilities = Foldable.concatMap namedActivatedAbilities pool
         -- CR 607.2e's note reads what the {X} was PAID with rather than X
         -- itself, Ice Cauldron's ruling, so it declares an X no effect reads.
         -- Illusionary Mask's offer reads the same thing (CastOffer's
@@ -9178,7 +9161,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Engine.Resolve.Common.announcedXOn reads 0 there. And a gate naming
   -- an X its cost does not print is naming nothing.
   Spec.it s "CR 107.3f every triggered ability's resolution-time {X} is chosen, or inherited" $ do
-    ps <- S.allPrintings s corpus
     let inheritsX ability = Foldable.elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
         triggers f = Face.triggeredAbilities (ownFace f) <> delayedDeclarations f <> grantedTriggeredAbilities f
         unchosen ability = not (inheritsX ability) && Foldable.any declaresVariable (announcedGateCostsOf (TriggeredAbility.modal ability))
@@ -9187,14 +9169,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         offends f = Foldable.any unchosen (triggers f) || Foldable.any idle (abilityGates f)
         chooses f = Foldable.any (Foldable.any (Maybe.isJust . PayGate.x) . payGatesOf . TriggeredAbility.modal) (triggers f)
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
-    Spec.assertBool s (Foldable.any (anyFace chooses . Printing.card) ps) "the pool has a trigger choosing its gate's X"
+    Spec.assertBool s (Foldable.any (Foldable.any chooses . snd) pool) "the pool has a trigger choosing its gate's X"
   -- Unprinted: a chosen X (GateX.Chosen) another player pays, or on a CR
   -- 608.2f loop's per-member offer. Parun.Engine.Resolve.Common.chooseGateX
   -- asks one seat as a clause's offer is made, so neither would name the X its
   -- payer can pay. The doctored Flameblast Dragon proves the lint is not
   -- vacuous.
   Spec.it s "CR 107.3f no card writes a chosen X but on a clause's gate you pay" $ do
-    ps <- S.allPrintings s corpus
     dragon <- S.printingOf s registry "Flameblast Dragon"
     let face = S.combinedFace dragon
         chosen gate = case PayGate.x gate of
@@ -9208,7 +9189,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctorMode m = m {Mode.clauses = fmap (\c -> c {Clause.payGate = fmap theirs (Clause.payGate c)}) (Mode.clauses m)}
         doctorAbility a = a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap doctorMode (Modal.modes (TriggeredAbility.modal a))}}
         doctored = face {Face.triggeredAbilities = fmap doctorAbility (Face.triggeredAbilities face)}
-        offenders = filter (anyFace offending . Printing.card) ps
+        offenders = fmap fst (filter (Foldable.any offending . snd) pool)
     Spec.assertBool s (Foldable.any (Foldable.any chosen . payGatesOf) (faceModals face) && not (offending face)) "Flameblast Dragon's chosen X is accepted"
     Spec.assertBool s (offending doctored) "one an opponent pays is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
@@ -9223,18 +9204,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- target COUNT in X on one. The exemption is keyed on the CONDITION, as
   -- placeBorne is, so a room's ability, which has none, stays refused.
   Spec.it s "CR 603.3d only an enters-the-battlefield, turned-face-up or cycled triggered ability's target count reads an announced X" $ do
-    ps <- S.allPrintings s corpus
     mammoth <- S.printingOf s registry "Rampaging War Mammoth"
     let discarded way = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self way Batching.EachOccurrence TriggerFrequency.EveryTime)
         inheriting = [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue, discarded DiscardWay.Cycled]
         inheritsX ability = Foldable.elem (TriggeredAbility.condition ability) inheriting
-        triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
+        triggers f = Face.triggeredAbilities (ownFace f) <> delayedDeclarations f <> grantedTriggeredAbilities f
         countsByX :: [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
         countsByX = Foldable.any (Foldable.any (countReadsX . TargetSlot.count) . Modal.allTargetSlots)
         offends f =
           countsByX
             ( fmap TriggeredAbility.modal (filter (not . inheritsX) (triggers f))
-                <> fmap DungeonRoom.ability (Foldable.toList (Face.rooms f))
+                <> fmap DungeonRoom.ability (Foldable.toList (Face.rooms (ownFace f)))
             )
         exercises condition f = countsByX (fmap TriggeredAbility.modal (filter ((== condition) . TriggeredAbility.condition) (triggers f)))
         face = S.combinedFace mammoth
@@ -9242,12 +9222,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (offends face)) "Rampaging War Mammoth's cycle trigger is accepted"
     Spec.assertBool s (offends (rewritten (discarded DiscardWay.AnyDiscard))) "the same count on any discard is rejected"
     Spec.assertBool s (offends (rewritten (TriggerCondition.Leaves LeavesTrigger.defaultValue))) "the same count on a leaves trigger is rejected"
-    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offends . Printing.card) ps)) []
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offends . snd) pool)) []
     -- Guards the sweep against passing vacuously: each exemption has a producer.
     Foldable.for_ inheriting $ \condition ->
       Spec.assertBool
         s
-        (Foldable.any (anyFace (exercises condition) . Printing.card) ps)
+        (Foldable.any (Foldable.any (exercises condition) . snd) pool)
         ("the pool has a trigger counting by the announced X on " <> show condition)
   -- CR 702: Parun.Types.ActivatedAbility.keyword is the stamp
   -- Parun.Engine.Keyword.mintedBy puts on an ability rule 702 STATES, on the
@@ -9378,17 +9358,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         Spec.assertBool s (tokenNameOffends mundane) "and the same face without Legendary does not"
       other -> Spec.assertFailure s ("expected exactly one Create, got " <> show (Foldable.length other))
   Spec.it s "CR 702.16h every protection from each domain names the whole domain" $ do
-    let faces = Foldable.concatMap (Foldable.concatMap (fmap surveyedFace . withMinted) . snd) pool
+    let faces = Foldable.concatMap (Foldable.concatMap withMinted . snd) pool
         grouped =
           Set.fromList
-            (fmap Face.name (filter (not . Foldable.all (Foldable.null . protectionDomains) . protectionGroups) faces))
+            (fmap (Face.name . surveyedFace) (filter (not . Foldable.all (Foldable.null . protectionDomains) . protectionGroups) faces))
     Spec.assertEqWith
       s
       "no protection group is misclassified"
       ( do
           face <- faces
           offence <- protectionOffences face
-          pure (Face.name face, offence)
+          pure (Face.name (surveyedFace face), offence)
       )
       []
     Spec.assertEqWith s "no card is classified both ways" (Set.intersection protectionFromEach protectionListed) Set.empty
