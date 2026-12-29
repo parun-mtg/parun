@@ -67,19 +67,19 @@ decodeWith codec bytes = do
 -- | Every .json file beneath a root, ascending by path, read no further: a
 -- caller decodes each with 'loadFile'.
 listRoot :: FilePath -> IO [FilePath]
-listRoot = fmap List.sort . jsonFiles
-
-jsonFiles :: FilePath -> IO [FilePath]
-jsonFiles dir = do
+listRoot dir = do
   entries <- Directory.listDirectory dir
-  fmap Foldable.concat . Traversable.for entries $ \entry -> do
+  found <- Traversable.for entries $ \entry -> do
     let path = dir <> "/" <> entry
     nested <- Directory.doesDirectoryExist path
     if nested
-      then jsonFiles path
+      then fmap ((,) (entry <> "/")) (listRoot path)
       else
         pure
-          (Monad.guard (List.isSuffixOf ".json" entry) *> [path])
+          (entry, Monad.guard (List.isSuffixOf ".json" entry) *> [path])
+  -- Each directory sorted alone, one within it by its name and slash, which is
+  -- the order of the paths without comparing the prefixes they share.
+  pure (Foldable.concatMap snd (List.sortOn fst found))
 
 loadFile :: FilePath -> IO (FilePath, Either Text.Text Scenario.Type.Scenario)
 loadFile path = fmap (\bytes -> (path, parse bytes)) (ByteString.readFile path)

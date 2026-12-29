@@ -110,14 +110,15 @@ data Screen = MkScreen
   }
   deriving (Eq, Show)
 
--- | Registers each case under the groups around it; a failed assertion throws
--- 'AssertionFailed.AssertionFailed' with its call stack.
+-- | Registers each case under the groups around it, their names packed once and
+-- its own at once, since every name is held until its case runs; a failed
+-- assertion throws 'AssertionFailed.AssertionFailed' with its call stack.
 runner :: (Monad n) => Spec.Spec IO (Writer.WriterT (Seq.Seq Case) n)
 runner =
   Spec.MkSpec
     { Spec.assertFailure = \m -> Exception.Extra.throw $ AssertionFailed.MkAssertionFailed (Text.pack m) Stack.callStack,
-      Spec.describe = \s -> Writer.censor (fmap (\c -> c {path = Text.pack s : path c})),
-      Spec.it = \s a -> Writer.tell . Seq.singleton $ MkCase {path = [Text.pack s], action = a}
+      Spec.describe = \s -> let t = Text.pack s in Writer.censor (fmap (\c -> c {path = t : path c})),
+      Spec.it = \s a -> let t = Text.pack s in t `seq` Writer.tell (Seq.singleton MkCase {path = [t], action = a})
     }
 
 -- | Parses the command line, collects the cases from the data directory it
