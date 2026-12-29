@@ -147,9 +147,12 @@ document.addEventListener("click", (event) => {
   // A click in the card sheet, or on something the page just removed (the
   // sheet's close button), leaves the log as it was.
   if (!event.target.isConnected || event.target.closest?.(".sheet-backdrop")) return;
-  for (const open of root.querySelectorAll("details.auto-pass[open], details.log[open]")) if (!open.contains(event.target)) open.open = false;
+  for (const open of root.querySelectorAll("details.auto-pass[open], details.log[open]")) if (!(open.closest(".turn-now") ?? open).contains(event.target)) open.open = false;
+  // The phases, beside the turn that is the log's button, open it too.
+  const log = event.target.closest?.(".turn-now")?.querySelector("details.log");
+  if (log && !log.contains(event.target)) log.open = !log.open;
 });
-// The whole log opens below the turn bar (style.css's .log-panel).
+// The log opens below the turn bar (style.css's .log-panel).
 root.addEventListener(
   "toggle",
   (event) => {

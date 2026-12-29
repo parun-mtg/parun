@@ -1720,50 +1720,37 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         turn n = Log.MkTurn n S.alice
     let busy = Question.Web.blank {Question.Web.logged = Seq.fromList (fmap (event . show) [1 :: Int .. 6]), Question.Web.fresh = 6}
         asked = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
-    -- In the side column, each turn under its own heading, newest first.
+    -- Read out, each turn under its own heading, newest first.
     let turns = Question.Web.blank {Question.Web.logged = Seq.fromList [turn 1, event "a", event "b", Log.MkTurn 2 S.bob, event "c", turn 3], Question.Web.fresh = 2}
         within cls html = Html.search (Text.isPrefixOf (Text.pack ("<" <> cls)) . Html.toText) html >>= \path -> Html.at path html
-        recent = within "div class=\"log-recent\"" (Question.Web.view Wording.unnamed asked turns)
+        recent = within "div class=\"log-news" (Question.Web.view Wording.unnamed asked turns)
     Spec.assertEqWith
       s
       "grouped by turn"
       (fmap (Text.Extra.splitOn ('<' :| "section class=\"log-turn\">") . Html.toText) recent)
       ( Just
-          [ Text.pack "<div class=\"log-recent\" aria-live=\"polite\"><div class=\"log-turns\">",
+          [ Text.pack "<div class=\"log-news sr-only\" aria-live=\"polite\"><div class=\"log-turns\">",
             Text.pack "<h3 class=\"log-turn-heading\">Turn 2 \x00b7 Player 2</h3><ul class=\"log-list\"><li class=\"fresh\">c</li></ul></section>",
             Text.pack "<h3 class=\"log-turn-heading\">Turn 1 \x00b7 You</h3><ul class=\"log-list\"><li>b</li><li>a</li></ul></section></div></div>"
           ]
       )
     -- Turn 1's heading is the twelfth newest entry, its event cut.
     let cut = Question.Web.blank {Question.Web.logged = Seq.fromList ([turn 1, event "old", turn 2] <> fmap (event . show) [1 :: Int .. 10])}
-    Spec.assertBool s (maybe False (not . Text.isInfixOf (Text.pack "Turn 1") . Html.toText) (within "div class=\"log-recent\"" (Question.Web.view Wording.unnamed asked cut))) "no heading whose events the cut left out"
-    Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "<div class=\"log-panel\"") . Html.toText) (within "section class=\"log-pane\"" (Question.Web.view Wording.unnamed asked busy))) "the whole log opens from the log's heading"
-    Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<div class=\"log-panel\" role=\"region\" aria-labelledby=\"log-panel-heading\"><h2 class=\"log-panel-heading\" id=\"log-panel-heading\">The whole log</h2>") . Html.toText) (within "div class=\"log-panel\"" (Question.Web.view Wording.unnamed asked busy))) "under its own heading"
-    Spec.assertBool s (maybe False (not . Text.isInfixOf (Text.pack "log-") . Html.toText) (within "div class=\"turn-bar" (Question.Web.view Wording.unnamed asked busy))) "not from the turn bar"
-    Spec.assertBool s (maybe False (not . Text.isInfixOf (Text.pack "log-") . Html.toText) (within "section class=\"prompt\"" (Question.Web.view Wording.unnamed asked busy))) "nor above the prompt"
+    Spec.assertBool s (maybe False (not . Text.isInfixOf (Text.pack "Turn 1") . Html.toText) (within "div class=\"log-news" (Question.Web.view Wording.unnamed asked cut))) "no heading whose events the cut left out"
+    let screen = Question.Web.view Wording.unnamed asked busy
+        opens html = within "details class=\"log\"" html >>= within "summary" >>= within "strong"
+        panel html = within "details class=\"log\"" html >>= within "div class=\"log-panel\""
+        bar = within "div class=\"turn-bar" screen
+    Spec.assertBool s (Maybe.isJust (bar >>= opens)) "the turn opens the log"
+    Spec.assertBool s (maybe False (Text.isPrefixOf (Text.pack "<div class=\"log-panel\" role=\"region\" aria-labelledby=\"log-panel-heading\"><h2 class=\"log-panel-heading\" id=\"log-panel-heading\">Log</h2>") . Html.toText) (bar >>= panel)) "under its own heading"
+    Spec.assertEqWith s "nowhere else on the screen" (Text.count (Text.pack "log-panel\"") (Html.toText screen)) (maybe 0 (Text.count (Text.pack "log-panel\"") . Html.toText) bar)
+    Spec.assertBool s (maybe True (Maybe.isNothing . opens) (within "div class=\"turn-bar" (Question.Web.view Wording.unnamed asked Question.Web.blank))) "nothing to open while nothing is logged"
     let shock = ObjectId.MkObjectId 5
         linked = Log.item Wording.unnamed (Just S.alice) (Just (Map.fromList [(Text.pack "Shock", shock), (Text.pack "Shocking Grasp", ObjectId.MkObjectId 6)], Question.Web.MkRead)) False (event "You cast Shocking Grasp, then Shock.")
         tapped label = Html.labelled (Text.pack "button") (Text.pack label) linked >>= \path -> Html.handler (Text.pack "click") path linked
     Spec.assertEqWith s "a named card opens its sheet" (tapped "Shock") (Just (Question.Web.MkRead shock))
     Spec.assertEqWith s "the longest name wins" (tapped "Shocking Grasp") (Just (Question.Web.MkRead (ObjectId.MkObjectId 6)))
     Spec.assertEqWith s "newest turn first, its heading on top" (fmap snd (Foldable.toList (Log.newestFirst (Seq.fromList (zip [0 :: Int ..] [event "a", turn 1, event "b", event "c", turn 2, event "d"]))))) [turn 2, event "d", turn 1, event "c", event "b", event "a"]
-
-  Spec.it s "the log's heading says the latest entry, for a phone" $ do
-    let event = Log.MkEvent Log.MkMajor . Text.pack
-        turn = Log.MkTurn 1 S.alice
-        asked = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
-        within tag html = Html.search (Text.isPrefixOf (Text.pack tag) . Html.toText) html >>= \path -> Html.at path html
-        latest logged =
-          fmap Html.toText $
-            within "<section class=\"log-pane\"" (Question.Web.view Wording.unnamed asked Question.Web.blank {Question.Web.logged = Seq.fromList logged})
-              >>= within "<summary"
-              >>= within "<span class=\"latest\""
-        said t = Just (Text.pack ("<span class=\"latest\" aria-hidden=\"true\">" <> t <> "</span>"))
-    Spec.assertEqWith s "the later of two" (latest [turn, event "a", event "b"]) (said "b")
-    Spec.assertEqWith s "not a turn's heading" (latest [turn, event "a", Log.MkTurn 2 S.bob]) (said "a")
-    Spec.assertEqWith s "not a minor entry" (latest [turn, event "a", Log.MkEvent Log.MkMinor (Text.pack "b")]) (said "a")
-    Spec.assertEqWith s "a run of mana abilities" (latest [turn, event "a", Log.MkMana S.alice [Text.pack "Forest"]]) (said (Text.unpack (Log.sentence Wording.unnamed (Just S.alice) (Log.MkMana S.alice [Text.pack "Forest"]))))
-    Spec.assertEqWith s "nothing under headings alone" (latest [Log.MkPregame, turn]) Nothing
 
   Spec.it s "a priority offering only a pass, the hotseat's concession, and play or draw are answered unasked" $ do
     let gs = Setup.emptyGame S.bothPlayers
@@ -3596,7 +3583,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         start = S.withMonarch S.bob (inMain S.fourPlayerGame)
         drew = S.withEvents [GameEvent.Drew (Drew.MkDrew S.alice 1 False)] start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.alice}}
         shown = PlayerView.viewFor Viewpoint.Everything
-        page gs = foldMap Html.toText ([Board.turnBar Wording.unnamed [] (shown gs), Board.view Wording.unnamed marks Map.empty (shown gs)] <> Board.hand Wording.unnamed marks (shown gs))
+        page gs = foldMap Html.toText ([Board.turnBar Wording.unnamed [] [] (shown gs), Board.view Wording.unnamed marks Map.empty (shown gs)] <> Board.hand Wording.unnamed marks (shown gs))
         openings gs = fmap (Text.takeWhile (/= '>')) (drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (page gs)))
         logged = snd (Log.unseen Wording.unnamed Map.empty (shown drew))
     Spec.assertEqWith
