@@ -584,16 +584,16 @@ let pointerFrame = 0;
 // Several opponents on a narrow screen show one at a time, by its tab
 // (Parun.Web.Board's seatTabs; style.css). The one shown stays, by its seat,
 // until its tab is not there, another is tapped, or a question or an attack
-// newly comes at the others alone.
+// newly comes to another and not to it.
 let shownSeat = null;
-let seatsAsked = "";
+let seatsAsked = [];
 function showSeat() {
   const tabs = Array.from(root.querySelectorAll("[data-seat-tab]"));
   if (tabs.length === 0) return;
   const asked = tabs.filter((tab) => tab.matches(".asked, .fighting")).map((tab) => tab.dataset.seatTab);
-  const fresh = asked.join(" ") !== seatsAsked;
-  seatsAsked = asked.join(" ");
-  if (fresh && asked.length > 0 && !asked.includes(shownSeat)) shownSeat = asked[0];
+  const fresh = asked.find((seat) => !seatsAsked.includes(seat));
+  seatsAsked = asked;
+  if (fresh !== undefined && !asked.includes(shownSeat)) shownSeat = fresh;
   if (!tabs.some((tab) => tab.dataset.seatTab === shownSeat)) shownSeat = tabs[0].dataset.seatTab;
   for (const tab of tabs) tab.setAttribute("aria-selected", String(tab.dataset.seatTab === shownSeat));
   for (const seat of root.querySelectorAll(".opponents > .seat")) seat.toggleAttribute("data-shown", seatOf(seat) === shownSeat);

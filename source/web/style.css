@@ -4683,6 +4683,8 @@ body.dragging .sheet-backdrop {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  letter-spacing: 0;
+  text-transform: none;
   background: var(--danger);
   border-color: var(--danger);
   color: var(--on-danger);
