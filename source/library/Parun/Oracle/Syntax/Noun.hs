@@ -313,14 +313,10 @@ adjectives =
         Filter.Not Filter.IsToken -> True
         _ -> False
       gap a rest = if negative a && Foldable.any negative (take 1 rest) then ", " else " "
-      cons = Grammar.partial (Just . uncurry (:)) List.uncons
-      step literal = cons (Grammar.both (Grammar.after one literal) adjectives)
-      spaced literal =
-        Grammar.partial
-          (Monad.mfilter (maybe False (\(a, rest) -> gap a rest == literal) . List.uncons) . Just)
-          (Monad.mfilter (maybe False (\(a, rest) -> gap a rest == literal) . List.uncons) . Just)
-          (step literal)
-   in Grammar.choice [spaced " ", spaced ", ", Grammar.partial (const (Just [])) (\as -> if Foldable.null as then Just () else Nothing) (Grammar.word "")]
+      -- The adjective is read once, whichever follows it.
+      gaps = Grammar.choice [Grammar.exactly " " " ", Grammar.exactly ", " ", "]
+      cons = Grammar.partial (\((a, literal), rest) -> Monad.guard (gap a rest == literal) *> Just (a : rest)) (fmap (\(a, rest) -> ((a, gap a rest), rest)) . List.uncons)
+   in Grammar.choice [cons (Grammar.both (Grammar.both one gaps) adjectives), Grammar.partial (const (Just [])) (\as -> if Foldable.null as then Just () else Nothing) (Grammar.word "")]
 
 -- | Where a noun stands among others: subtypes, then card types, "token" last.
 nounRank :: Conjunct -> Int
