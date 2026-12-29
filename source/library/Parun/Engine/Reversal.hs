@@ -148,7 +148,14 @@ withoutAnnouncement before entry between closed =
       filed :: (Ord k) => (Snapshots.Snapshots GameState.GameState -> Map.Map k GameState.GameState) -> Maybe (Map.Map k GameState.GameState)
       filed field =
         let at = field . GameState.snapshots
-         in mapOf at >>= Map.traverseWithKey (\key board -> if Map.member key (at entry) then Just board else boardWithout board)
+         in Map.traverseWithKey (\key board -> if Map.member key (at entry) then Just board else boardWithout board) (boardsOf at)
+      -- Boards by key, each written once and never rewritten, so two states
+      -- holding a key hold one board there and only the key is compared: a
+      -- board holds the whole game, which is dear to compare.
+      boardsOf :: (Ord k) => (GameState.GameState -> Map.Map k board) -> Map.Map k board
+      boardsOf field =
+        let undone = Set.difference (Map.keysSet (field entry)) (Map.keysSet (field before))
+         in Map.union (Map.withoutKeys (field closed) undone) (Map.difference (field before) (field entry))
    in do
         settings <- one (MatchScope.settings . GameState.match)
         objects <- objectsWith (GameState.objects before) (GameState.objects entry) (fmap GameState.objects between) (GameState.objects closed)
@@ -218,7 +225,7 @@ withoutAnnouncement before entry between closed =
         -- between the two lengths, as `eventsOf`'s segment is.
         let boards = Snapshots.heldBoards . GameState.snapshots
         heldBoards <- fmap (take (Foldable.length (boards before)) (boards closed) <>) (traverse (fmap Trigger.heldBoard . boardWithout . HeldBoard.board) (drop (Foldable.length (boards entry)) (boards closed)))
-        boardAsCast <- mapOf (Snapshots.boardAsCast . GameState.snapshots)
+        let boardAsCast = boardsOf (Snapshots.boardAsCast . GameState.snapshots)
         enclosingEvent <- one (Snapshots.enclosingEvent . GameState.snapshots)
         boardAsEntryBegan <- one (Snapshots.boardAsEntryBegan . GameState.snapshots)
         unbegunRows <- one (Snapshots.unbegunRows . GameState.snapshots)

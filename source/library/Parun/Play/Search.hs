@@ -25,6 +25,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Activatable as Activatable
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Engine.Card
 import qualified Parun.Engine.Cost as Engine.Cost
@@ -42,6 +43,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Shortcut as Shortcut
 import qualified Parun.Engine.Target as Target
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -67,6 +69,8 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.Concession as Concession
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
@@ -90,6 +94,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -98,9 +103,11 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
@@ -427,7 +434,8 @@ sample (MkPrior prior) memory viewer gs =
 --
 -- A priority decision searches each action beside each 'Line' of the announcements
 -- it leads to; the line taken is kept in `aim` and answers those prompts where it
--- still may ('stepping').
+-- still may ('stepping'), a prompt it has no answer for searched where there
+-- are up to 'broadest'.
 --
 -- Past its own mana sources and pool, it reads the whole game only through
 -- 'sample', which deals every card its seat cannot see and does not remember
@@ -466,19 +474,19 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
               case onwards of
                 [only] -> taking only
                 first : second : rest
-                  | restartable asked decider pid -> do
+                  | Foldable.null (drop (broadest - 2) rest) && restartable asked decider pid -> do
                       chosen <- best Engine.resumePriority pid (decisionGame at) deal (first :| second : rest) (\(_, _, line) -> Aimed (decisionAction at) (NonEmpty.prependList (stepsAnswered at) line))
                       taking chosen
                 _ -> unaimed
    in case Asked.prompt asked of
         Prompt.ChooseAction decider pid menu
-          | searchable asked decider pid (options menu),
-            Just actions <- NonEmpty.nonEmpty (options menu) -> do
+          | searchable asked decider pid (options pid (Asked.game asked) menu),
+            Just actions <- NonEmpty.nonEmpty (options pid (Asked.game asked) menu) -> do
               deal <- dealing pid (Asked.game asked)
               probe <- deal
               (action, line) <- best Engine.resumePriority pid (Asked.game asked) deal (actions >>= aimed pid probe) (\(a, l) -> maybe (Acted a) (Aimed a) l)
               action <$ hold aim (Just (MkAiming (Asked.game asked) action [] (foldMap NonEmpty.toList line)))
-          | otherwise -> hold aim Nothing >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid (options menu)}
+          | otherwise -> hold aim Nothing >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid (options pid (Asked.game asked) menu)}
         prompt | Just (decider, pid, how) <- lined prompt, Decider.unwrap decider == pid -> kept decider pid how
         Prompt.DeclareAttackers decider pid offered
           | searchable asked decider pid (attacks offered),
@@ -610,7 +618,7 @@ deepest oneStep enumerate =
 -- for themselves, each payment of theirs answered as 'paymentAnswer' answers
 -- it, every concession prompt answered Continues, a line ending after
 -- `through` steps, where given, or at any other prompt, a prompt offering none
--- ending it there.
+-- ending it there. An ability activated 'again' is given no X of 0.
 linesAfter :: Maybe Natural.Type.Natural -> [Step] -> PlayerId.PlayerId -> Action.Action -> GameState.GameState -> [[Step]]
 linesAfter through forcing pid action world =
   let go :: Bool -> [Step] -> Maybe Natural.Type.Natural -> [Step] -> Program.Program (Asked.Asked GameState.GameState) a -> [[Step]]
@@ -625,9 +633,9 @@ linesAfter through forcing pid action world =
               Just (_, answer, rest) <- firstFitting fits forced ->
                 go acted rest left taken (k answer)
             | acted,
-              Just (decider, chooser, MkLined offers _) <- lined prompt,
+              Just (decider, chooser, MkLined every _) <- lined prompt,
               chooser == pid && Decider.unwrap decider == pid,
-              _ : _ <- offers ->
+              offers@(_ : _) <- filter (not . free . fst) every ->
                 let after = fmap (\x -> Natural.minusSaturating x 1) left
                  in if after == Just 0
                       then fmap (\(step, _) -> reverse (step : taken)) offers
@@ -638,6 +646,9 @@ linesAfter through forcing pid action world =
                 go acted forced left taken (k answer)
           _ -> [reverse taken]
         Program.Return _ -> [reverse taken]
+      free step = case step of
+        Valued _ 0 -> again world action
+        _ -> False
    in go False forcing through [] (State.runStateT Engine.resumePriority world)
 
 -- | How a line answers a prompt: every answer it may give, as the random bot
@@ -982,7 +993,7 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
 decisionOf :: Asked.Asked GameState.GameState r -> Maybe (PlayerId.PlayerId, NonEmpty.NonEmpty (Move, r))
 decisionOf asked = case Asked.prompt asked of
   Prompt.ChooseAction decider pid menu
-    | searchable asked decider pid (options menu) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\action -> (Acted action, action)) (options menu))
+    | searchable asked decider pid (options pid (Asked.game asked) menu) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\action -> (Acted action, action)) (options pid (Asked.game asked) menu))
   Prompt.DeclareAttackers decider pid offered
     | searchable asked decider pid (attacks offered) -> (,) pid <$> NonEmpty.nonEmpty (fmap (\declared -> (Attacked declared, declared)) (attackChoices pid offered (Asked.game asked)))
   Prompt.DeclareBlockers decider pid candidates _
@@ -1087,7 +1098,7 @@ watching keep =
     { Observer.before = const (pure ()),
       Observer.after = \asked answer -> case Asked.prompt asked of
         Prompt.ChooseAction decider pid _
-          | not (Foldable.null (options [answer])) && restartable asked decider pid ->
+          | not (Foldable.null (options pid (Asked.game asked) [answer])) && restartable asked decider pid ->
               Game.underneath (keep (\plays -> let kept = filter (not . stale (Asked.game asked)) plays <> [(pid, Asked.game asked, answer)] in seq (Foldable.length kept) kept))
         _ -> pure ()
     }
@@ -1150,7 +1161,7 @@ plausibility prior memory viewer plays gs world =
           redealt <- sample prior memory viewer past
           let carried = Foldable.foldl' (carry world) redealt (fmap (\oid -> (oid, oid)) shared <> fmap (\oid -> (became past gs oid, oid)) named)
           pure $ case menuAgain pid carried of
-            Just menu | n <- Foldable.length (options menu), n > 0 -> if Foldable.elem action menu then 1 / toRational n else 0
+            Just menu | n <- Foldable.length (options pid carried menu), n > 0 -> if Foldable.elem action menu then 1 / toRational n else 0
             _ -> 1
 
 -- | The object `oid` of `past` became in `gs`, following each move of it
@@ -1246,15 +1257,41 @@ stepping pid step = MkPick $ \prompt -> case lined prompt of
 
 -- | The actions of a priority menu worth searching: all but CR 605.3a's mana
 -- abilities activated at priority, which a payment activates as it needs
--- (CR 601.2g), and life paid for mana at priority (Action.PayLifeForMana).
-options :: [Action.Action] -> [Action.Action]
-options = filter $ \action -> case action of
+-- (CR 601.2g), life paid for mana at priority (Action.PayLifeForMana) and an
+-- ability activated for nothing 'again' this turn, which nothing would stop
+-- being activated forever.
+options :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> [Action.Action]
+options pid gs = filter $ \action -> case action of
   Action.ActivateManaAbility {} -> False
   Action.PayLifeForMana {} -> False
   -- CR 733.2a: a shortcut only does what the bot can choose itself.
   Action.RepeatPass -> False
   Action.PassAhead -> False
+  Action.Activate oid ability | again gs action -> costly pid oid ability gs
   _ -> True
+
+-- | Whether an action activates an ability already activated this turn (CR
+-- 602.2) whose whole cost is {0}, or {X}, which X = 0 pays with nothing (CR
+-- 107.3a, 118.5).
+again :: GameState.GameState -> Action.Action -> Bool
+again gs action = case action of
+  Action.Activate oid ability ->
+    let cost = ActivatedAbility.cost ability
+        weightless symbol = symbol == ManaSymbol.Variable || symbol == ManaSymbol.Generic 0
+     in Foldable.null (Cost.components cost)
+          && Foldable.null (ActivatedAbility.costChoices ability)
+          && Maybe.isNothing (ActivatedAbility.definedX ability)
+          && Foldable.any (Foldable.all weightless . ManaCost.unwrap) (Cost.mana cost)
+          && Foldable.any (\past -> ObjectSnapshot.object (PastActivation.source past) == oid && PastActivation.ability past == Just ability) (Turn.activationsThisTurn gs)
+  _ -> False
+
+-- | Whether `pid` could activate the ability for an {X} of 1 or more.
+costly :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
+costly pid oid ability gs =
+  let cost = ActivatedAbility.cost ability
+      floored = ability {ActivatedAbility.cost = cost {Cost.components = CostComponent.VariableAtLeast 1 : Cost.components cost}}
+   in Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.mana cost)
+        && not (Foldable.null (Activatable.announceable pid oid floored gs))
 
 -- | The first candidate a fewest group of `pid`'s mana sources paying
 -- `cost` beside the pool needs (CR 601.2g): the others set aside one at a
@@ -1331,6 +1368,12 @@ blocks candidates
 -- the most lines 'deepest' gives but through one step.
 widest :: Int
 widest = 16
+
+-- | The most answers searched to a prompt a kept line has none for, past
+-- which the playout policy answers it: a few targets among a dozen creatures
+-- are hundreds of choices, each played out.
+broadest :: Int
+broadest = 40
 
 -- | Whether `pid` makes the first declaration of blockers, the only one
 -- Engine.resumeTurnBasedAction restarts: the first defending player's, from
@@ -1474,7 +1517,7 @@ features board grants pid gs =
 -- types of the cards on it.
 greedy :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 greedy registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
-  Prompt.ChooseAction _ _ menu -> greedyAction (Asked.game asked) menu
+  Prompt.ChooseAction _ pid menu -> greedyAction pid (Asked.game asked) menu
   _ -> Answerer.unwrap (Game.bot registry) asked
 
 -- | The greedy policy choosing targets by polarity: each slot's targets chosen by the
@@ -1484,7 +1527,7 @@ greedy registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
 -- the random bot's ('classified' chooses them).
 polar :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 polar registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
-  Prompt.ChooseAction _ _ menu -> greedyAction (Asked.game asked) menu
+  Prompt.ChooseAction _ pid menu -> greedyAction pid (Asked.game asked) menu
   Prompt.ChooseTargets _ chooser oid slots -> polarTargets chooser (leaning oid (stackEffects oid (Asked.game asked)) (Asked.game asked)) (Asked.game asked) slots
   _ -> Answerer.unwrap (Game.bot registry) asked
 
@@ -1639,7 +1682,7 @@ tacticalAction pid gs menu =
       dearest = Foldable.maximum (Nothing : fmap costing sensible)
       narrowed = filter (\action -> let cost = costing action in Maybe.isNothing cost || cost == dearest) sensible
    in -- A land is played whatever else is offered, so nothing is judged then.
-      maybe (greedyAction gs narrowed) Generator.pick (landPlays menu)
+      maybe (greedyAction pid gs narrowed) Generator.pick (landPlays menu)
 
 -- | The land plays of a priority menu (CR 305.1), which stand together, first
 -- after the pass (Engine.Action.legalMenu): read no further than the action
@@ -1657,14 +1700,14 @@ landPlays =
 -- The menu offers only what may be afforded (Engine.Cast.castableSpells).
 -- Another spell waits for the random pick, cast at its first chance being
 -- worse with polar targets (Playout.Polar) as well as random ones.
-greedyAction :: (Monad m) => GameState.GameState -> [Action.Action] -> State.StateT Generator.Type.Generator m Action.Action
-greedyAction gs menu =
+greedyAction :: (Monad m) => PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> State.StateT Generator.Type.Generator m Action.Action
+greedyAction pid gs menu =
   let permanent oid = Foldable.any Engine.Card.isPermanentType (ProjectedCharacteristics.cardTypes (Projection.project oid gs))
       casts = do
         action@(Action.Cast oid _ _) <- menu
         Monad.guard (permanent oid)
         pure action
-      rest = filter (\action -> Foldable.notElem action (Action.Pass : casts)) (options menu)
+      rest = filter (\action -> Foldable.notElem action (Action.Pass : casts)) (options pid gs menu)
    in case (landPlays menu, NonEmpty.nonEmpty casts) of
         (Just some, _) -> Generator.pick some
         (_, Just some) -> Generator.pick some
