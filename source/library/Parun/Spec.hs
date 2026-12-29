@@ -67,8 +67,9 @@ assertGtWith s m = Stack.withFrozenCallStack (assertOp s m ">" (>))
 
 -- | A pool too long for one case to walk, in parts, each a name and the slugs in
 -- it: every slug, a card's or not, is in just one.
--- Enough that a part's first case, which pays for what the rest share, stays far
--- from the suite's timeout on a slow machine.
+-- Whichever case of a part runs first answers for all of it: some 2 s with four
+-- at once, 10 s where the pool's slowest card is, far from CI's 60 s. More parts
+-- would not shorten that one.
 parts :: [(String, String -> Bool)]
 parts =
   let count = 64 :: Int
