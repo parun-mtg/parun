@@ -270,7 +270,7 @@ answer name card =
       double = every $ do
         (_, passages) <- faces
         (passage, readings) <- passages
-        Monad.guard (Foldable.length (ListUtils.nubOrdOn Meaning.said readings) > 1)
+        Monad.guard (not (Foldable.null (drop 1 readings)) && Foldable.length (ListUtils.nubOrdOn Meaning.said readings) > 1)
         pure passage
       changed = every $ do
         ((scope, _), passages) <- zip (Foldable.toList scoped) (Foldable.toList heard)
@@ -4205,15 +4205,16 @@ unsaid scope face passages =
       first = Foldable.concatMap (Foldable.concatMap spread . take 1 . snd) passages
       known = Set.fromList (Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . snd) passages)
       lax = Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . Ability.parse scope {Scope.lax = True} . fst) passages
-      silent a = not (defining a || Set.member (Meaning.said a) known || Foldable.elem (Meaning.said a) lax)
+      silent a = not (defining a || Foldable.elem a first || Set.member (Meaning.said a) known || Foldable.elem (Meaning.said a) lax)
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
-      parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
+      stated = foldMap (\a -> case a of Ability.Static x -> [x]; _ -> []) first
+      parts = Set.fromList (Foldable.concatMap Meaning.partsOf stated)
       -- Whatever no passage could say.
       rest = Face.withRuleAbilities mempty face {Face.openingHandActions = mempty, Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.canBeYourCommander = False, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = [], CastingCosts.alternativeCosts = []}, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap (Text.pack . show) (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
-               <> fmap (Text.pack . (\(family, p) -> family <> show p)) (filter (\p -> Set.notMember p parts) (Meaning.partsOf (ruledBy face)))
+               <> fmap (Text.pack . (\(family, p) -> family <> show p)) (Monad.guard (not (heldIn (ruledBy face) stated)) *> filter (\p -> Set.notMember p parts) (Meaning.partsOf (ruledBy face)))
                <> (Monad.guard (rest /= bare face) *> [Text.pack "a field no text says"])
            )
 
@@ -4253,12 +4254,12 @@ misreadAs scope face passages =
   let abilities = held face
       known = Set.fromList (fmap Meaning.said abilities)
       holds :: [Ability.Ability] -> Bool
-      holds = Foldable.any (\reading -> Set.member (Meaning.said reading) known)
+      holds readings = Foldable.any (`Foldable.elem` abilities) readings || Foldable.any (\reading -> Set.member (Meaning.said reading) known) readings
       keyworded a = case a of
         Ability.Keywords ks -> Foldable.all (\k -> Set.member (Meaning.keyword k) printedKeywords) ks
         -- A sentence may state part of what the data puts in one ability, or
         -- more than one of its abilities.
-        Ability.Static x -> Foldable.all (\p -> Set.member p parts) (Meaning.partsOf x)
+        Ability.Static x -> heldIn x [ruledBy face] || Foldable.all (\p -> Set.member p parts) (Meaning.partsOf x)
         _ -> False
       printedKeywords = Set.map Meaning.keyword (Map.keysSet (Face.keywords face))
       parts = Set.fromList (Meaning.partsOf (ruledBy face))
@@ -4267,6 +4268,13 @@ misreadAs scope face passages =
       fits = Foldable.any (\reading -> let as = spread reading in not (Foldable.null as) && Foldable.all (\a -> keyworded a || holds [a]) as)
       agrees (passage, readings) = fits readings || fits (Ability.parse scope {Scope.lax = True} passage)
    in fmap fst (filter (\p -> not (Foldable.null (snd p)) && not (agrees p)) passages)
+
+-- | Whether each change and rule is, as it is written, one of these, whose
+-- 'Meaning.partsOf' then hold its own: a check that costs less.
+heldIn :: Static.Statics -> [Static.Statics] -> Bool
+heldIn x wholes =
+  Foldable.all (\change -> Foldable.any (Foldable.elem change . Static.changes) wholes) (Static.changes x)
+    && (Static.rules x == mempty || Foldable.any ((== Static.rules x) . Static.rules) wholes)
 
 -- | What a reading comes to in card data ('Ability.spread').
 spread :: Ability.Ability -> [Ability.Ability]
