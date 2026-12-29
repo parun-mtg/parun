@@ -2396,7 +2396,7 @@ selfPutFromBattlefieldIntoSpec s registry =
           Spec.assertEqWith s "CR 700.4 so is the one that died" (depthOf "God-Eternal Oketra" S.alice died) (Just 2)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   graveyardTriggerSpec s registry
   graveyardEffectZoneTriggerSpec s registry
   anyOfEffectZoneTriggerSpec s registry

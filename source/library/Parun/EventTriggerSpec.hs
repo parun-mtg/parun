@@ -408,7 +408,7 @@ blightChroniclerBoard s registry withSolemnity withOwnWatcher = do
   pure (gnarlbarkId, S.runPure S.identityAnswer begun Engine.settleForPriority)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   selfDiscardTriggerSpec s registry
   whisperingWizardSpec s registry
   clarionSpiritSpec s registry

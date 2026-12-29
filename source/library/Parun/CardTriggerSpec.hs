@@ -2175,7 +2175,7 @@ tetherTechnicianSpec s registry = Spec.describe s "Tether Technician" $ do
       Nothing -> Spec.assertFailure s "fixture should alias the Technician"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   profanerSpec s registry
   creatureExploitsSpec s registry
   anafenzaAttackSpec s registry

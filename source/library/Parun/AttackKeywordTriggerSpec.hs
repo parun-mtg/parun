@@ -534,7 +534,7 @@ evolveSpec s _ =
         [expected, expected]
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   frenzySpec s registry
   exaltedSpec s registry
   mentorSpec s registry

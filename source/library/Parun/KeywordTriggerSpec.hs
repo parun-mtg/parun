@@ -1659,7 +1659,7 @@ suspendSpec s = Spec.describe s "Suspend" $ do
     Spec.assertEqWith s "held twice is two" (Keyword.exileTriggeredAbilitiesOf (Map.singleton granted 2)) (pair <> pair)
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   cascadeSpec s registry
   rippleSpec s registry
   stormSpec s registry
