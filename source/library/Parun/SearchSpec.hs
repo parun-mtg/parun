@@ -740,6 +740,41 @@ spec s registry =
           declared <- traverse (searched s (Asked.MkAsked [] gs (Prompt.DeclareBlockers decider pid blockers attackers))) [1 .. 4]
           Spec.assertBool s (Foldable.all (\declaration -> Foldable.all (\attacker -> Foldable.any (Set.member attacker) (Map.elems declaration)) attackers) declared) ("both blocked in every seed: " <> show declared)
 
+        Spec.it s "the search bot at 20 life lets a Spined Wurm through rather than throw a Raging Goblin away, and at 10 blocks it" $ do
+          let declaring life = do
+                (gs, decider, pid, blockers, attackers) <- facingBlocks s registry life ["Spined Wurm"] ["Raging Goblin"] [] []
+                traverse (searchedAt s (fst PlayOptions.bot) Weights.neutral (Asked.MkAsked [] gs (Prompt.DeclareBlockers decider pid blockers attackers))) [1 .. 8]
+          healthy <- declaring 20
+          Spec.assertEqWith s "no block in any seed" healthy (Map.empty <$ healthy)
+          pressed <- declaring 10
+          Spec.assertBool s (not (Foldable.any Map.null pressed)) ("blocked in every seed: " <> show pressed)
+
+        Spec.it s "a block is thrifty unless it loses a card for life alone, at a life total in no danger" $ do
+          -- The blockers left in the declaration of all of them on the first
+          -- attacker, or Nothing where it is dropped.
+          let table :: [(String, Integer, [String], [String], [String], [String], Maybe Int)]
+              table =
+                [ ("a Goblin before a Wurm", 20, ["Spined Wurm"], ["Raging Goblin"], [], [], Just 0),
+                  ("at 11 life, 6 once hit", 11, ["Spined Wurm"], ["Raging Goblin"], [], [], Just 0),
+                  ("at 10 life, 5 once hit", 10, ["Spined Wurm"], ["Raging Goblin"], [], [], Just 1),
+                  ("a trade", 20, ["Grizzly Bears"], ["Grizzly Bears"], [], [], Just 1),
+                  ("a gang that kills the Wurm", 20, ["Spined Wurm"], ["Grizzly Bears", "Grizzly Bears"], [], [], Just 2),
+                  ("CR 702.16e a White Knight before a black creature", 20, ["Gravedigger"], ["White Knight"], [], [], Just 1),
+                  ("CR 603.6c a Doomed Traveler that leaves a Spirit", 20, ["Spined Wurm"], ["Doomed Traveler"], [], [], Just 1),
+                  ("CR 701.19a a Drudge Skeletons that may regenerate", 20, ["Spined Wurm"], ["Drudge Skeletons"], ["Swamp"], [], Just 1),
+                  ("a Drudge Skeletons without the mana", 20, ["Spined Wurm"], ["Drudge Skeletons"], [], [], Just 0),
+                  ("a Bears with a Giant Growth to cast", 20, ["Spined Wurm"], ["Grizzly Bears"], ["Forest"], ["Giant Growth"], Just 1),
+                  ("CR 702.29a a Goblin with a Barkhide Mauler to cycle", 20, ["Spined Wurm"], ["Raging Goblin"], ["Forest", "Forest"], ["Barkhide Mauler"], Just 0),
+                  ("a Goblin beside a Wall of Stone, which stays", 20, ["Spined Wurm"], ["Raging Goblin", "Wall of Stone"], [], [], Just 1),
+                  ("CR 509.1c a Goblin a Prized Unicorn has block", 20, ["Prized Unicorn"], ["Raging Goblin"], [], [], Just 1),
+                  ("CR 702.111b a Goblin a Wall of Stone needs beside it to block menace", 20, ["Boggart Brute"], ["Raging Goblin", "Wall of Stone"], [], [], Nothing)
+                ]
+          Foldable.for_ table $ \(what, life, attacking, blocking, lands, hand, expected) -> do
+            (gs, _, pid, blockers, attackers) <- facingBlocks s registry life attacking blocking lands hand
+            let declared = Map.fromList (fmap (\(blocker, _) -> (blocker, Set.fromList (take 1 attackers))) blockers)
+            Spec.assertEqWith s (what <> ", offered") (Foldable.length blockers) (Foldable.length blocking)
+            Spec.assertEqWith s what (fmap Foldable.length (Maybe.listToMaybe (Search.thrifty pid gs [declared]))) expected
+
         Spec.it s "the greedy policy plays a land where it may, else casts a permanent spell" $ do
           let greedily asked seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.greedy (S.fixtureRegistry [])) asked) (S.seeded seed))
           (_, landed) <- capturing s registry 3 "a menu offering a land play" $ \asked -> case Asked.prompt asked of
@@ -1147,6 +1182,19 @@ twoIntoThree s registry = do
       alice = (S.battlefield S.alice (take 2 (bears "attacker"))) {Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
       bob = (S.battlefield S.bob (bears "blocker")) {Seat.life = 2, Seat.library = Seq.fromList (cards (replicate 5 "Forest"))}
   Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.declareAttackers)
+
+-- Bob's declaration of blockers at this life, Alice attacking with all her
+-- creatures, his creatures untapped beside these lands and this hand.
+facingBlocks :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Integer -> [String] -> [String] -> [String] -> [String] -> m (GameState.GameState, Decider.Decider, PlayerId.PlayerId, [(ObjectId.ObjectId, [ObjectId.ObjectId])], [ObjectId.ObjectId])
+facingBlocks s registry life attacking blocking lands hand = do
+  let cards :: [String] -> [Placement.Placement]
+      cards = fmap S.cardSetup
+      settled side = zipWith (\i name -> S.settled (side <> show i) name) [1 :: Int ..]
+      library = Seq.fromList (cards (replicate 5 "Forest"))
+      alice = (S.battlefield S.alice (settled "attacker" attacking)) {Seat.library = library}
+      bob = (S.battlefield S.bob (settled "blocker" blocking <> cards lands)) {Seat.life = life, Seat.hand = Seq.fromList (cards hand), Seat.library = library}
+  gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.declareAttackers)
+  maybe (Spec.assertFailure s "no declaration of blockers") pure (untilBlocks (State.runStateT Engine.resumeTurnBasedAction gs))
 
 -- The first declaration of blockers a program asks, every creature offered
 -- attacking and every other prompt answered by its default.
