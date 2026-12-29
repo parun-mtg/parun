@@ -117,6 +117,7 @@ import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -172,6 +173,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.Search as Search
+import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 import qualified Parun.Types.SkipPhase as SkipPhase
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -3043,6 +3045,32 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           Ability.Spell m <- Ability.parse Scope.empty (Text.pack "counter target spell unless its controller pays {2}. if they do, surveil 2.")
           Foldable.concatMap (fmap (fmap PayGate.offeredAt . Clause.payGate) . Foldable.toList . Mode.clauses) (Modal.modes m)
     Spec.assertEqWith s "paid once" offers [Just Nothing, Just (Just (ClauseIndex.MkClauseIndex 0))]
+    -- Who is meant, where another player or permanent is nearer.
+    let said scope text = do
+          Ability.Triggered t <- Ability.parse scope (Text.pack text)
+          Foldable.concatMap (Foldable.toList . Mode.allEffects) (Modal.modes (TriggeredAbility.modal t))
+        drawers = do
+          Effect.Draw d <- said standing "whenever a creature deals combat damage to one of your opponents, its controller may pay 1 life. if they do, they draw a card."
+          [Draw.player d]
+    Spec.assertEqWith s "they who paid draw" drawers [PlayerRef.HolderOfBound Holder.Controller Hop.Itself (SlotName.MkSlotName (Text.pack "thatDamager"))]
+    -- CR 701.24d: the library is its owner's though the Aura is gone.
+    let libraries = do
+          Effect.ShuffleIntoLibrary l <- said aura "when ~ enters, shuffle enchanted creature into its owner's library."
+          [ShuffleIntoLibrary.library l]
+    Spec.assertEqWith s "the host's owner's library" libraries [Just (PlayerRef.HolderOfBound Holder.Owner Hop.Host Target.selfSlot)]
+    -- CR 608.2h: the host it had is copied.
+    let copied = do
+          Effect.CreateCopy c <- said aura "when ~ enters, create a token that's a copy of enchanted creature."
+          [CreateCopy.original c]
+    Spec.assertEqWith s "a copy of the host" copied [CopyOriginal.OfObject (ObjectRef.HostOfBound (HostOfBound.MkHostOfBound Target.selfSlot Nothing False))]
+    -- What an instruction says of the host's controller it does not know of a
+    -- host that has left, so it is not read.
+    Spec.assertEqWith s "the host's controller" (Foldable.length (said aura "when ~ enters, ~ deals 2 damage to enchanted creature's controller.")) 0
+    -- Doubled, it is several tokens (CR 614.1a).
+    let suspected = do
+          Effect.ForEach f <- said standing "when ~ enters, create a 2/1 black skeleton creature token and suspect it."
+          Foldable.toList (ForEach.body f)
+    Spec.assertEqWith s "each token is suspected" (Foldable.length suspected) 1
     -- A price reckoned from the permanent, which is no fixed one.
     let bases = do
           Ability.Triggered t <- Ability.parse standing (Text.pack "at the beginning of your upkeep, sacrifice ~ unless you pay its mana cost.")
