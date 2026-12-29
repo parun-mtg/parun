@@ -22,7 +22,6 @@ import qualified Data.Text as Text
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Meaning as Meaning
-import qualified Parun.Json.Value as Value
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
@@ -166,12 +165,12 @@ asRead passages named =
         b <- Ability.parse lax passage
         Monad.guard (Foldable.length (comes b) == Foldable.length (comes a))
         zipWith (\y x -> (written y, x)) (comes b) (comes a)
-      -- The first of each wins.
-      first :: [(Value.Value, Ability.Ability)] -> Map.Map Value.Value Ability.Ability
-      first = Map.fromListWith (\_ a -> a)
-      strictly = first (fmap (\a -> (written a, a)) (Foldable.concat heard))
-      loose = first loosely
-      meaning a = Map.lookup (written a) strictly <|> Map.lookup (written a) loose
+      strictly = fmap (\a -> (written a, a)) (Foldable.concat heard)
+      -- The first that says the same: what is written the same does, so what it
+      -- says is asked only against those before it.
+      meaning a = case List.break ((== a) . snd) strictly of
+        (before, (_, x) : _) -> Just (maybe x snd (Foldable.find ((== written a) . fst) before))
+        (others, []) -> fmap snd (Foldable.find ((== written a) . fst) (others <> loosely))
       as :: (a -> Ability.Ability) -> (Ability.Ability -> Maybe a) -> a -> a
       as make match a = Maybe.fromMaybe a (meaning (make a) >>= match)
       keywords = Map.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap (\k -> (Meaning.keyword k, k)) ks; _ -> []) (Foldable.concat heard))
