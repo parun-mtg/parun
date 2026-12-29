@@ -284,7 +284,7 @@ function floatChanges(before) {
     const was = before.get(box.dataset.seatLife);
     const now = Number(box.textContent);
     if (was === undefined || was === now) continue;
-    const rect = box.getBoundingClientRect();
+    const rect = (centre(box) ? box : (tabOf(box.dataset.seatLife) ?? box)).getBoundingClientRect();
     const delta = document.createElement("div");
     delta.className = `float-delta ${now > was ? "gain" : "loss"}`;
     delta.textContent = `${now > was ? "+" : "\u2212"}${Math.abs(now - was)}`;
@@ -581,16 +581,45 @@ let pointerLayer = null;
 let pointersUntil = 0;
 let pointerFrame = 0;
 
+// Several opponents on a narrow screen show one at a time, by its tab
+// (Parun.Web.Board's seatTabs; style.css). The one shown stays, by its seat,
+// until its tab is not there, another is tapped, or a question or an attack
+// newly comes to another and not to it.
+let shownSeat = null;
+let seatsAsked = [];
+function showSeat() {
+  const tabs = Array.from(root.querySelectorAll("[data-seat-tab]"));
+  if (tabs.length === 0) return;
+  const asked = tabs.filter((tab) => tab.matches(".asked, .fighting")).map((tab) => tab.dataset.seatTab);
+  const fresh = asked.find((seat) => !seatsAsked.includes(seat));
+  seatsAsked = asked;
+  if (fresh !== undefined && !asked.includes(shownSeat)) shownSeat = fresh;
+  if (!tabs.some((tab) => tab.dataset.seatTab === shownSeat)) shownSeat = tabs[0].dataset.seatTab;
+  for (const tab of tabs) tab.setAttribute("aria-selected", String(tab.dataset.seatTab === shownSeat));
+  for (const seat of root.querySelectorAll(".opponents > .seat")) seat.toggleAttribute("data-shown", seatOf(seat) === shownSeat);
+}
+
+// The player whose side of the table the element is on.
+function seatOf(element) {
+  return element.closest(".seat")?.querySelector("[data-seat-life]")?.dataset.seatLife;
+}
+
+// The tab standing in for a seat it hides, where tabs show.
+function tabOf(seat) {
+  const tab = seat === undefined ? null : root.querySelector(`[data-seat-tab="${seat}"]`);
+  return tab && centre(tab) ? tab : null;
+}
+
 // What a token names, shown: an object's tile, or the pile it is hidden
-// in, or a seat by its name and life.
+// in, or a seat by its name and life, or the tab of the seat it is on.
 function pointerEnd(token) {
   const scope = root.firstChild;
   if (!scope?.querySelector) return null;
   const element = token.startsWith("p") ? scope.querySelector(`[data-seat-life="${token.slice(1)}"]`)?.closest(".who") : scope.querySelector(`[data-object="${token}"]`);
-  if (!element) return null;
+  if (!element) return tabOf(token.startsWith("p") ? token.slice(1) : undefined);
   if (centre(element)) return element;
   const pile = element.closest("details")?.querySelector(":scope > summary");
-  return pile && centre(pile) ? pile : null;
+  return pile && centre(pile) ? pile : tabOf(seatOf(element));
 }
 
 // The part of an element its clipping ancestors (any overflow but visible,
@@ -661,11 +690,12 @@ function drawPointers() {
   if (scope?.querySelectorAll) {
     for (const [attribute, kind, proposed] of pointerKinds) {
       for (const source of scope.querySelectorAll(`[${attribute}]`)) {
-        if (!centre(source)) continue;
-        const from = shownRect(source);
+        const start = centre(source) ? source : tabOf(seatOf(source));
+        if (!start) continue;
+        const from = shownRect(start);
         for (const token of source.getAttribute(attribute).split(" ")) {
           const end = pointerEnd(token);
-          if (end && end !== source) lines.push([kind, proposed, from, shownRect(end)]);
+          if (end && end !== start) lines.push([kind, proposed, from, shownRect(end)]);
         }
       }
     }
@@ -768,6 +798,7 @@ function apply(json) {
     }
   }
   holdDock(docked);
+  showSeat();
   syncSheet();
   // A preview the view no longer shows previews again when its card is next
   // focused.
@@ -868,6 +899,14 @@ for (const type of events) {
     // The turn bar's settings button opens the menu, the page's own.
     if (type === "click" && event.target.closest("[data-settings]")) {
       openSettings(settings.hidden);
+      return;
+    }
+    // So does which opponent's side shows.
+    const tab = type === "click" ? event.target.closest("[data-seat-tab]") : null;
+    if (tab) {
+      shownSeat = tab.dataset.seatTab;
+      showSeat();
+      followPointers(0);
       return;
     }
     // A Copy button copies its box (Parun.Web.Element's copyable); the

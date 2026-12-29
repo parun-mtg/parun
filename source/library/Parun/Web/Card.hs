@@ -76,6 +76,8 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RoomIndex as RoomIndex
+import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.Status as Status
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
@@ -313,6 +315,29 @@ combat view o =
       )
         <> (Monad.guard (Foldable.any (Set.member oid) (PlayerView.blockers view)) *> ["blocking"])
 
+-- | The player an attack comes at: the one attacked, or the attacked
+-- planeswalker's controller or battle's protector (CR 508.5, 310.9d).
+defending :: PlayerView.PlayerView -> AttackTarget.AttackTarget -> Maybe PlayerId.PlayerId
+defending view target = case target of
+  AttackTarget.OfPlayer p -> Just p
+  AttackTarget.OfPlaneswalker x -> Map.lookup x (Wording.objects view) >>= ObjectView.controller
+  AttackTarget.OfBattle x -> Map.lookup x (Wording.objects view) >>= ObjectView.protector
+
+-- | What an attacker's tile says (CR 508.1b): what it attacks, where that is
+-- a permanent or one of several players still in the game, else that it does.
+attackingWhat :: Naming.Naming -> PlayerView.PlayerView -> AttackTarget.AttackTarget -> (String, String)
+attackingWhat naming view target =
+  let player p = if Just p == PlayerView.viewer view then "you" else Text.unpack (Wording.player naming p)
+      permanent x = maybe "a permanent" (Text.unpack . Wording.nameOf view) (Map.lookup x (Wording.objects view))
+      playing = filter ((== Status.Playing) . SeatView.status) (PlayerView.seats view)
+      named = case target of
+        AttackTarget.OfPlayer p -> Monad.guard (Foldable.length playing > 2) *> Just (player p)
+        AttackTarget.OfPlaneswalker x -> Just (permanent x)
+        AttackTarget.OfBattle x -> Just (permanent x)
+   in case named of
+        Nothing -> ("Attacking", "Attacking")
+        Just what -> ("\x2192 " <> what, "Attacking " <> what)
+
 -- | Whether the object is summoning sick where that can matter (CR 302.6):
 -- on its controller's turn, when it could attack, and otherwise only while
 -- it has an ability with {T} or {Q} in its cost.
@@ -336,8 +361,8 @@ states naming view o =
           [shown "target" "Target" ("Targeted by " <> Text.unpack (Wording.listing by))]
       )
         <> ( do
-               Monad.guard (Foldable.elem "attacking" kinds)
-               [shown "attack" "Attacking" "Attacking"]
+               Just target <- [Map.lookup (ObjectView.object o) (PlayerView.attackers view)]
+               [uncurry (shown "attack") (attackingWhat naming view target)]
            )
         <> ( do
                Monad.guard (Foldable.elem "blocking" kinds)
