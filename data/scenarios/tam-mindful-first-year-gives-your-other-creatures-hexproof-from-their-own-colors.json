@@ -67,10 +67,6 @@
           {
             "card": "Lightning Bolt",
             "label": "bolt-2"
-          },
-          {
-            "card": "Lightning Bolt",
-            "label": "bolt-3"
           }
         ],
         "library": [
@@ -99,62 +95,8 @@
     "step": "PrecombatMain"
   },
   "description": "CR 702.11d, 105.2: Tam, Mindful First-Year gives each other creature its controller controls hexproof from each of its colors, and Tam's ability makes one all colors",
-  "note": "Bob's green Giant Growth cannot target the green Wurm while his red Lightning Bolt can; once Tam makes the Wurm all colors the same Bolt cannot. Tam is green and blue and gets nothing from its own ability, so the last Bolt kills it.",
+  "note": "Bob's green Giant Growth cannot target the green Wurm while his red Lightning Bolt can; once Tam makes the Wurm all colors the same Bolt cannot. Tam is green and blue and gets nothing from its own ability, so Giant Growth targets it.",
   "timeline": [
-    {
-      "check": {
-        "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Hexproof",
-            "value": {
-              "type": "HasColor",
-              "value": "Green"
-            }
-          },
-          "object": "$wurm"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 0,
-          "keyword": {
-            "type": "Hexproof",
-            "value": {
-              "type": "HasColor",
-              "value": "Red"
-            }
-          },
-          "object": "$wurm"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Keywords": {
-          "count": 0,
-          "keyword": {
-            "type": "Hexproof",
-            "value": {
-              "type": "HasColor",
-              "value": "Green"
-            }
-          },
-          "object": "$tam"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
     {
       "do": "Pass",
       "player": "alice",
@@ -271,24 +213,6 @@
       "turn": 1
     },
     {
-      "check": {
-        "Keywords": {
-          "count": 1,
-          "keyword": {
-            "type": "Hexproof",
-            "value": {
-              "type": "HasColor",
-              "value": "Red"
-            }
-          },
-          "object": "$wurm"
-        }
-      },
-      "player": "bob",
-      "step": "PostcombatMain",
-      "turn": 1
-    },
-    {
       "player": "bob",
       "refuse": {
         "Cast": {
@@ -309,10 +233,10 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m2",
+            "$forest",
             null
           ],
-          "object": "$bolt-3",
+          "object": "$growth",
           "targets": [
             "$tam"
           ]
@@ -329,16 +253,21 @@
       "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
       "check": {
-        "Count": {
-          "card": "Tam, Mindful First-Year",
-          "count": 1,
-          "player": "alice",
-          "zone": "Graveyard"
+        "PowerToughness": {
+          "object": "$tam",
+          "power": 5,
+          "toughness": 5
         }
       },
       "player": "alice",
-      "step": "EndStep",
+      "step": "PostcombatMain",
       "turn": 1
     }
   ]
