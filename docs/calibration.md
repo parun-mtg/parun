@@ -243,6 +243,10 @@ becomes the weight `500 b`, so a fitted file works as it is written:
 the evaluation (#10117). With two seats every position is counted from both
 sides, so `ours` and `theirs` come out alike.
 
+The fit keeps a land on the battlefield, `lands` and `permanents` together, at
+least 20 above a card in `hand` (`Fit.landLead`). Free of that it can weigh
+the land less, and the bot then holds its lands (below).
+
 A full collection, on a quiet machine:
 
 ```
@@ -273,3 +277,69 @@ Cross-validation chose the largest ridge, so the fit was `Weights.neutral`'s
 shape at 68 a unit. All of the gain is scale. 24 games cannot tell one feature
 from another, and on them the damage clock does not beat the six features
 weighted alike.
+
+### Fitted to the current bot, 2026-12-29
+
+1010 games at the default budget with `--cutoff 40 --finals 0`, built from
+`87c51ded2`: 840 over 420 pairings of core-set precons and 170 over the three
+Pauper matchups, 423294 positions. Held-out log loss:
+
+| Evaluation | Log loss |
+| --- | --- |
+| `Weights.neutral` as it stands | 0.6861 |
+| `Weights.neutral` at its best scale | 0.5471 |
+| Fitted | 0.5422 |
+| Fitted with a damage clock | 0.5409 |
+
+The losses come from a script that reproduces `parun fit`'s weights, whose own
+report was cut short after an hour and a half.
+
+| Weights | Life | Hand | Power | Toughness | Lands | Permanents |
+| --- | --- | --- | --- | --- | --- | --- |
+| Free | 66 | 74 | 81 | 33 | 40 | 36 |
+| A land 20 over a card | 65 | 68 | 80 | 32 | 49 | 39 |
+
+The lead costs nothing the games can show: at the same ridge the loss is
+0.5419 with it and without. It is 20 because less is not enough. The turns of 14
+precon games, the same deals for each, on which the bot could play a land and
+did not:
+
+| Weights | Held |
+| --- | --- |
+| `Weights.neutral` | 12 of 201 (6.0%) |
+| Free | 95 of 232 (40.9%) |
+| A land 2 over a card | 34 of 217 (15.7%) |
+| A land 20 over a card | 20 of 209 (9.6%) |
+
+A probe of the menus, not kept, counted them. The free weights and the lead of 2
+are a fit at half the ridge, up to 6 from the table above.
+
+The weights with the lead of 20 against `Weights.neutral`, over core-set
+precons, on four cores in one sitting of about an hour and a quarter, on deals
+the fit never saw, from the same commit:
+
+```
+parun ab --jobs 4 --decks precon --batch 2 --max-batches 32 --limit 1200 \
+  --cutoff 40 --finals 0 --weights 1=FILE fitted-land-lead-against-neutral
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| not better | 112 | 8 | 12 | 92 | 0 | 48.2% | 0.503 |
+
+The test stopped after 28 batches at a log likelihood ratio of -3.44, past
+"not better" at -2.94. 20 deals that count can't say the weights are worse.
+`Weights.neutral` stays the default.
+
+What a position feature the evaluation lacks would take off the fitted loss,
+0.5419, each added alone:
+
+| Feature | Loss less by | Standard error |
+| --- | --- | --- |
+| Power of untapped creatures | 0.0016 | 0.0007 |
+| Untapped creatures | 0.0014 | 0.0007 |
+| Damage clock | 0.0012 | 0.0009 |
+| Power of evasive creatures | 0.0006 | 0.0010 |
+
+None clearly does: the first is two standard errors among several tried, and
+the fit's own 0.005 over neutral won no games.
