@@ -146,6 +146,23 @@ joined first second =
         pure (t1 <> t2, s2)
     }
 
+-- | 'both', what comes second worded once for all wordings of the first that leave
+-- the same state: worded for each apart, those of a long text are too many to
+-- look through.
+sharing :: (Ord s) => Grammar s a -> Grammar s b -> Grammar s (a, b)
+sharing first second = (both first second) {render = \s (a, b) -> continuing (\s1 -> render second s1 b) (render first s a)}
+
+-- | Wordings, each followed by every one of what comes after it, which is worked
+-- out once for each state.
+continuing :: (Ord s) => (s -> [(Text.Text, s)]) -> [(Text.Text, s)] -> [(Text.Text, s)]
+continuing next =
+  let go seen ways = case ways of
+        [] -> []
+        (t, s) : rest ->
+          let ends = Map.findWithDefault (next s) s seen
+           in fmap (\(t1, s1) -> (t <> t1, s1)) ends <> go (Map.insert s ends seen) rest
+   in go Map.empty
+
 -- | One, then what depends on it, whose values tell which one it was.
 depending :: Grammar s a -> (b -> [a]) -> (a -> Grammar s b) -> Grammar s b
 depending first told second =
@@ -330,7 +347,7 @@ separated separator g =
 
 -- | One or more chunks run together, with a separator between. Every way of
 -- cutting the list into chunks is a wording, longer chunks first.
-chunked :: Grammar s () -> Grammar s [a] -> Grammar s [a]
+chunked :: (Ord s) => Grammar s () -> Grammar s [a] -> Grammar s [a]
 chunked = chunkedAt (\as -> reverse [1 .. Foldable.length as])
 
 -- | The lengths after which a list ends or is cut between two neighbours that may
@@ -340,19 +357,16 @@ between may as = fmap fst (filter snd (zip [1 ..] (zipWith may as (drop 1 as) <>
 
 -- | 'chunked', given how long the first chunk of a list may be, in order of
 -- preference.
-chunkedAt :: ([a] -> [Int]) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
+chunkedAt :: (Ord s) => ([a] -> [Int]) -> Grammar s () -> Grammar s [a] -> Grammar s [a]
 chunkedAt lengths separator g =
   let chunks = separated separator g
       rendering s as = do
         n <- lengths as
         let (chunk, rest) = splitAt n as
-        (t1, s1) <- render g s chunk
+            ways = render g s chunk
         if Foldable.null rest
-          then [(t1, s1)]
-          else do
-            (t2, s2) <- render separator s1 ()
-            (t3, s3) <- rendering s2 rest
-            pure (t1 <> t2 <> t3, s3)
+          then ways
+          else continuing (\s1 -> continuing (`rendering` rest) (render separator s1 ())) ways
    in MkGrammar
         { opens = opens chunks,
           parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),

@@ -559,7 +559,7 @@ clauses =
               Grammar.partial
                 (\(cs, ds) -> Monad.guard (not (parted cs ds)) *> Just (cs <> ds))
                 (\cs -> Monad.guard (Foldable.length cs >= size u) *> Monad.mfilter (not . uncurry parted) (Just (splitAt (size u) cs)))
-                (Grammar.both (sealed u) (more (place + Int.toNaturalSaturating (size u)) u))
+                (Grammar.sharing (sealed u) (more (place + Int.toNaturalSaturating (size u)) u))
       more place u =
         Grammar.choice
           [ Grammar.exactly "." [],
