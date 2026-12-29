@@ -115,6 +115,13 @@ takeWhile f = MkParser $ \t -> case Text.span f t of
   (match, rest) -> MkDone match rest
 {-# INLINE takeWhile #-}
 
+-- | 'takeWhile', the match dropped.
+skipWhile :: (Char -> Bool) -> Parser ()
+skipWhile f = MkParser $ \t -> case Text.uncons t of
+  Just (c, rest) | f c -> MkDone () (Text.dropWhile f rest)
+  _ -> MkDone () t
+{-# INLINE skipWhile #-}
+
 -- | The next character, if any, without consuming it. Branching on it commits
 -- to a branch, as '<|>' does not.
 peekChar :: Parser (Maybe Char)
