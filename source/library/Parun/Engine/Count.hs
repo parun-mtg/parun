@@ -188,9 +188,9 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         Scope.InZone (InZone.MkInZone zone ref) -> do
           pids <- playersFor viewOf context gs (zoneHolder context ref)
           let onceAttached = if zone == Zone.Battlefield then lastAttached viewOf context gs predicate else Map.empty
-              here = filter (\oid -> Map.notMember oid onceAttached) (residents viewOf zone pids gs)
+              here = filter (\(oid, _) -> Map.notMember oid onceAttached) (residents viewOf zone pids gs)
               inRange view = Foldable.any (\pid -> Foldable.elem pid pids) (Filter.controller view)
-              candidates = fmap (\oid -> (oid, viewOf oid)) here <> fmap (fmap Just) (Map.toList (Map.filter inRange onceAttached))
+              candidates = here <> fmap (fmap Just) (Map.toList (Map.filter inRange onceAttached))
               kept = Maybe.mapMaybe (\(oid, view) -> fmap ((,) (Just oid)) (keep predicate context view)) candidates
               -- CR 800.4i: beside them, what a departed player the reference or
               -- the filter names had. Objectless, AsTurnBegan's posture: one they
@@ -319,8 +319,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         -- data/scenarios/commander's cr-903-3e-tangleweave-armor-* prove it.
         Scope.Anywhere -> do
           pids <- playersFor viewOf context gs (PlayerRef.Relative PlayerRelation.AnyPlayer)
-          let ids = Foldable.concatMap (\zone -> residents viewOf zone pids gs) [minBound .. maxBound]
-              kept = Maybe.mapMaybe (\oid -> fmap ((,) (Just oid)) (keep predicate context (viewOf oid))) ids
+          let kept = Maybe.mapMaybe (\(oid, view) -> fmap ((,) (Just oid)) (keep predicate context view)) (Foldable.concatMap (\zone -> residents viewOf zone pids gs) [minBound .. maxBound])
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 401.2 / 404.1: each named library or graveyard, narrowed by
         -- POSITION before the Filter is asked -- the zone arm above answers "any
@@ -334,7 +333,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               kept = Maybe.mapMaybe (\oid -> fmap ((,) (Just oid)) (keep predicate context (viewOf oid))) ids
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
 
--- CR 400.1: the objects a count over one player's copy of a zone folds over. CR
+-- CR 400.1: the objects a count over one player's copy of a zone folds over,
+-- each with its view, which narrowing by controller has already built. CR
 -- 108.2b: a token awaiting CR 704.5d in a hand, library, graveyard or exile is
 -- no card there (go-ninja-go-exiles-a-token-cosmogoyf-does-not-count).
 --
@@ -342,11 +342,14 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
 -- battlefield and the stack are narrowed by the projected controller rather
 -- than by owner
 -- (beast-of-burden-counts-a-creature-whose-owner-is-out-of-range).
-residents :: ViewOf -> Zone.Zone -> [PlayerId.PlayerId] -> GameState.GameState -> [ObjectId.ObjectId]
-residents viewOf zone pids gs
-  | heldByController zone = filter (\oid -> Foldable.any (\pid -> Foldable.elem pid pids) (viewOf oid >>= Filter.controller)) (Game.ownedMembers zone Nothing gs)
-  | Foldable.elem zone [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile] = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) pids
-  | otherwise = Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) pids
+residents :: ViewOf -> Zone.Zone -> [PlayerId.PlayerId] -> GameState.GameState -> [(ObjectId.ObjectId, Maybe Filter.View)]
+residents viewOf zone pids gs =
+  let viewed oids = fmap (\oid -> (oid, viewOf oid)) oids
+      held (_, view) = Foldable.any (\pid -> Foldable.elem pid pids) (view >>= Filter.controller)
+      cardZones = [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile]
+   in if heldByController zone
+        then filter held (viewed (Game.ownedMembers zone Nothing gs))
+        else viewed (Foldable.concatMap (\pid -> if Foldable.elem zone cardZones then Game.cardsIn zone pid gs else Game.zoneMembers zone pid gs) pids)
 
 -- CR 800.4i: what a player who has left the game had in this zone just before
 -- leaving, each as its record shows it; Nothing for a player still in the game,
