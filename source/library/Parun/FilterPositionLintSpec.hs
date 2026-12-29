@@ -1920,7 +1920,7 @@ ofChosenPlayerCounts card =
         Keyword.Protection protection -> Protection.quality protection == Filter.Type.OfChosenPlayer
         _ -> False
       stored = Foldable.length $ do
-        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.HasProtectionFrom Filter.Type.OfChosenPlayer)) <- CardSpec.cardResolutionEffects (CardSpec.surveyedFace card)
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.HasProtectionFrom Filter.Type.OfChosenPlayer)) <- CardSpec.cardResolutionEffects card
         pure ()
       granted = grantedChosen bare (CardSpec.surveyedFace card) + stored
    in (granted, CardSpec.surveyedAtoms ofChosenPlayerTag card - granted)
@@ -2051,8 +2051,8 @@ framedNameCounts card
   | otherwise =
       let total wanted = Foldable.sum (fmap (\(_, f) -> framedNameAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.SearchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.SourceHostFramed, CardSpec.InterveningFramed, CardSpec.ClauseGateFramed, CardSpec.RepeatGateFramed, CardSpec.StoredPlayerEffectFramed] == wanted) (CardSpec.surveyedFilters card)))
           inside =
-            Foldable.sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria (CardSpec.surveyedFace card) <> triggeredManaCounts (CardSpec.surveyedFace card)))
-              + Foldable.sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria (CardSpec.surveyedFace card)))
+            Foldable.sum (fmap (framedNameAtoms . atomJson) (discardCostCriteria (CardSpec.surveyedFace card) <> choiceCriteria card <> triggeredManaCounts (CardSpec.surveyedFace card)))
+              + Foldable.sum (fmap (pooledAtoms . atomJson) (castTriggerCriteria (CardSpec.surveyedFace card) <> offerRestrictionCriteria card))
               + Foldable.sum (fmap (\(_, f) -> permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.AffectedSetFramed) . fst) (CardSpec.surveyedFilters card)))
               + Foldable.sum (fmap (\(_, f) -> castPoolAtoms (atomJson f) + permanentPoolAtoms (atomJson f)) (filter ((== CardSpec.PlayerEffectFramed) . fst) (CardSpec.surveyedFilters card)))
               + Foldable.sum (fmap (pooledAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
@@ -2119,7 +2119,7 @@ castTriggerCriteria card =
 
 -- The restrictions of this face's CR 608.2g cast offers, each among cardFilters'
 -- ResolvedMatchFramed positions.
-offerRestrictionCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
+offerRestrictionCriteria :: (CardSpec.Surveyable a) => a -> [Filter.Type.Filter Keyword.Keyword]
 offerRestrictionCriteria card =
   do
     Effect.OfferCast offer <- CardSpec.cardAuthoredEffects card
@@ -2128,7 +2128,7 @@ offerRestrictionCriteria card =
 -- The criteria of this face's ChoosePermanents choices, each among cardFilters'
 -- Unframed positions though Parun.Engine.Resolve.Slots.chosenCandidates matches
 -- them in effectContext, which frames the slots.
-choiceCriteria :: Face.Face Card.Type.Card -> [Filter.Type.Filter Keyword.Keyword]
+choiceCriteria :: (CardSpec.Surveyable a) => a -> [Filter.Type.Filter Keyword.Keyword]
 choiceCriteria card =
   do
     Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) <- CardSpec.cardAuthoredEffects card
@@ -2199,7 +2199,7 @@ boundCreatureTypeCounts card
   | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
   | otherwise =
       let total wanted = Foldable.sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed] == wanted) (CardSpec.surveyedFilters card)))
-          inside = grantedBoundColor (CardSpec.surveyedFace card) + Foldable.sum (fmap (boundCreatureTypeAtoms . atomJson) (triggeredManaCounts (CardSpec.surveyedFace card)))
+          inside = grantedBoundColor card + Foldable.sum (fmap (boundCreatureTypeAtoms . atomJson) (triggeredManaCounts (CardSpec.surveyedFace card)))
        in (total True + inside, total False - inside)
 
 -- CR 702.16a's "protection from each of that spell's colors" granted by a
@@ -2208,7 +2208,7 @@ boundCreatureTypeCounts card
 -- Parun.Engine.Keyword.withBoundQualities bakes them in as freezeQuantities
 -- stores the grant (Opal Titan). A static grant, or the atom buried in a
 -- quality, stays an offence.
-grantedBoundColor :: Face.Face Card.Type.Card -> Int
+grantedBoundColor :: (CardSpec.Surveyable a) => a -> Int
 grantedBoundColor card = Foldable.length $ do
   Effect.ModifyTarget modify <- CardSpec.cardResolutionEffects card
   Modification.GainKeyword (Keyword.Protection protection) <- [ModifyTarget.modification modify]
@@ -2422,7 +2422,7 @@ hostOfSourceOffends card =
 -- reaches, so a host that is a creature only by a layer-4 change is missed at
 -- every layer. "Equipped creature" is whatever the source is attached to (CR
 -- 301.5f, 303.4m), which Affected.Attached says.
-earlyTypedHostOffends :: Face.Face Card.Type.Card -> Bool
+earlyTypedHostOffends :: (CardSpec.Surveyable a) => a -> Bool
 earlyTypedHostOffends card =
   let conjuncts f = case f of
         Filter.Type.And fs -> Foldable.concatMap conjuncts fs
@@ -2433,7 +2433,7 @@ earlyTypedHostOffends card =
       offends ability = case StaticAbility.affected ability of
         Affected.Matching f -> typed f && early ability
         _ -> False
-   in Foldable.any offends (Face.staticAbilities card <> CardSpec.grantedStaticAbilities card)
+   in Foldable.any offends (Face.staticAbilities (CardSpec.ownFace card) <> CardSpec.grantedStaticAbilities card)
 
 -- The three atoms reading a ControllerRelation, by tag, and the relation each
 -- carries.
@@ -5497,7 +5497,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             else
               Foldable.sum
                 ( do
-                    a <- Face.staticAbilities (CardSpec.surveyedFace c) <> CardSpec.grantedStaticAbilities (CardSpec.surveyedFace c)
+                    a <- Face.staticAbilities (CardSpec.surveyedFace c) <> CardSpec.grantedStaticAbilities c
                     Monad.guard (Foldable.all ((== Layer.Rules) . Projection.layer) (StaticAbility.modifications a))
                     Affected.Matching f <- [StaticAbility.affected a]
                     pure (occurrences needle (atomJson f))
@@ -6171,7 +6171,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Monad.guard (ChooseNumber.selection n == CardSelection.AtRandom)
           pure n
         unprinted n = Maybe.isNothing (ChooseNumber.upTo n) || ChooseNumber.chooser n /= PlayerRef.Relative PlayerRelation.You || ChooseNumber.least n /= 0
-        found = filter unprinted . randoms
+        found card = filter unprinted (randoms card)
         offenders = filter (CardSpec.anyFace (not . Foldable.null . found) . Printing.card) ps
     Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Jaya's random number is read, and each shape planted is seen.
@@ -6194,7 +6194,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Monad.guard (ChooseGroup.selection g == CardSelection.AtRandom)
           pure g
         unprinted g = ChooseGroup.among g == Grouping.Sectors || ChooseGroup.chooser g /= PlayerRef.Relative PlayerRelation.You || Maybe.isJust (ChooseGroup.about g)
-        found = filter unprinted . randoms
+        found card = filter unprinted (randoms card)
         offenders = filter (CardSpec.anyFace (not . Foldable.null . found) . Printing.card) ps
     Spec.assertEqWith s "no card writes any" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the Whims' random pile is read, and each shape planted is seen.
@@ -7384,7 +7384,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "no departure's record is asked IsFaceDown"
-      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . asked . CardSpec.surveyedFace) faces) pool))
+      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . departedFaceDownReads . CardSpec.surveyedEncoding) faces) pool))
       []
     pursuit <- S.printingOf s registry "Cryptic Pursuit"
     Spec.assertEqWith s "Cryptic Pursuit's battlefield departure is accepted" (asked (S.combinedFace pursuit)) 0
@@ -7438,7 +7438,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "no look-back asks it"
-      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . misreads . CardSpec.surveyedFace) faces) pool))
+      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . attackLookBackMisreads . CardSpec.surveyedEncoding) faces) pool))
       []
     -- The rejected side: Ramses's own count, asked each unanswered atom.
     ramses <- S.printingOf s registry "Ramses, Assassin Lord"

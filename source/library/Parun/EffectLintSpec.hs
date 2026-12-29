@@ -981,7 +981,7 @@ isPhaseR replacement = case replacement of
 -- SkipPhase of a whole turn is never spent. An optional one (Time Vault) ends
 -- when its controller declines, which CR 733.3 forces of a loop. One over extra
 -- turns only (Stranglehold) is spent with the entry it skips.
-turnSkipOffends :: Face.Face Card.Type.Card -> Bool
+turnSkipOffends :: (CardSpec.Surveyable a) => a -> Bool
 turnSkipOffends card =
   let isTurnPhaseR replacement = case replacement of
         ReplacementEffect.PhaseR (PhaseR.MkPhaseR phasePattern PhaseRewrite.Skip) -> PhasePattern.whichPhase phasePattern == SkipWindow.WholeTurn TurnKind.AnyTurn
@@ -1299,7 +1299,7 @@ isByDirectionShield effect = case effect of
 -- so neither effect traversal reaches them;
 -- Parun.Engine.Resolve.Slots.modeSlots reads the same pair. Granted carriers
 -- count too, as in cardResolutionEffects (CR 613.1f).
-faceClausePlayerRefs :: Face.Face Card.Type.Card -> [PlayerRef.PlayerRef]
+faceClausePlayerRefs :: (CardSpec.Surveyable a) => a -> [PlayerRef.PlayerRef]
 faceClausePlayerRefs card =
   Foldable.concatMap clausePlayerRefs
     . Foldable.concatMap (Foldable.toList . Mode.clauses)
@@ -1521,12 +1521,12 @@ isUnpreventable playerEffect = case playerEffect of
 -- Parun.Engine.Devotion.bonusOf cannot see? That reader works off one
 -- permanent's view, so it counts only a PRINTED, "your", unconditional one; a
 -- stored one, another scope or an "as long as" would be dropped unread.
-devotionIncreaseOffends :: Face.Face Card.Type.Card -> Bool
+devotionIncreaseOffends :: (CardSpec.Surveyable a) => a -> Bool
 devotionIncreaseOffends card =
   let printedOffends ability =
         isDevotionIncrease (PlayerStaticAbility.effect ability)
           && (PlayerStaticAbility.scope ability /= PlayerScope.Related PlayerRelation.You || Maybe.isJust (PlayerStaticAbility.condition ability))
-   in Foldable.any printedOffends (Face.playerAbilities card)
+   in Foldable.any printedOffends (Face.playerAbilities (CardSpec.ownFace card))
         || Foldable.any (isDevotionIncrease . snd) (Maybe.mapMaybe storedPlayerScope (CardSpec.cardResolutionEffects card))
 
 isDevotionIncrease :: PlayerEffect.PlayerEffect -> Bool
@@ -1566,9 +1566,9 @@ showsOffends effect = case effect of
 -- (CR 604.2, Spider-Punk) and the stored one a resolution installs (CR 611.2c,
 -- Silence -- and Skullcrack's "damage can't be prevented this turn", whenever
 -- the pool gains it).
-cardPlayerScopes :: Face.Face Card.Type.Card -> [(AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef, PlayerEffect.PlayerEffect)]
+cardPlayerScopes :: (CardSpec.Surveyable a) => a -> [(AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef, PlayerEffect.PlayerEffect)]
 cardPlayerScopes card =
-  fmap printedPlayerScope (Face.playerAbilities card)
+  fmap printedPlayerScope (Face.playerAbilities (CardSpec.ownFace card))
     <> Maybe.mapMaybe storedPlayerScope (CardSpec.cardResolutionEffects card)
 
 -- CR 508.1h / 509.1d: every combat cost's counted share a face writes --
@@ -1577,14 +1577,14 @@ cardPlayerScopes card =
 -- share is read with the taxed attacker bound: a printed (object or player
 -- axis) or granted cost to attack. A stored share is baked as the resolution stores it
 -- (Parun.Engine.PlayerEffect.overResolutionQuantities), before any attack.
-combatShareSlots :: Face.Face Card.Type.Card -> [(Bool, Set.Set SlotName.SlotName)]
+combatShareSlots :: (CardSpec.Surveyable a) => a -> [(Bool, Set.Set SlotName.SlotName)]
 combatShareSlots card =
   let granted = CardSpec.grantedRuleAbilities card
-      printed = fmap PlayerStaticAbility.effect (Face.playerAbilities card)
+      printed = fmap PlayerStaticAbility.effect (Face.playerAbilities (CardSpec.ownFace card))
       stored = fmap snd (Maybe.mapMaybe storedPlayerScope (CardSpec.cardResolutionEffects card))
-      attacks = Face.attackCosts card <> Foldable.concatMap RuleAbilities.attackCosts granted <> Maybe.mapMaybe (\e -> case e of PlayerEffect.CostToAttack c -> Just c; _ -> Nothing) printed
+      attacks = Face.attackCosts (CardSpec.ownFace card) <> Foldable.concatMap RuleAbilities.attackCosts granted <> Maybe.mapMaybe (\e -> case e of PlayerEffect.CostToAttack c -> Just c; _ -> Nothing) printed
       storedAttacks = Maybe.mapMaybe (\e -> case e of PlayerEffect.CostToAttack c -> Just c; _ -> Nothing) stored
-      blocks = Face.blockCosts card <> Foldable.concatMap RuleAbilities.blockCosts granted <> Maybe.mapMaybe (\e -> case e of PlayerEffect.CostToBlock c -> Just c; _ -> Nothing) (printed <> stored)
+      blocks = Face.blockCosts (CardSpec.ownFace card) <> Foldable.concatMap RuleAbilities.blockCosts granted <> Maybe.mapMaybe (\e -> case e of PlayerEffect.CostToBlock c -> Just c; _ -> Nothing) (printed <> stored)
       aimed share = case share of
         PerCreature.Fixed _ -> Set.empty
         PerCreature.Counted quantity -> Quantity.Engine.objectSlots quantity
@@ -2222,7 +2222,7 @@ mintedOwn effect = Set.fromList $ do
 -- PER EFFECT, not card-wide: both sides are sets of filter VALUES, so subtracting
 -- a card-wide minted set cancels a filter contributed by any other effect that
 -- happens to carry an equal one. The case below is the counter-example.
-viaFilters :: Face.Face Card.Type.Card -> Set.Set (Filter.Type.Filter Keyword.Keyword)
+viaFilters :: (CardSpec.Surveyable a) => a -> Set.Set (Filter.Type.Filter Keyword.Keyword)
 viaFilters card =
   Set.unions
     ( fmap
@@ -3051,8 +3051,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause Nothing)
         triggering condition = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (CardSpec.youDraw 1)]}
         entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) (EntryAct.Sacrifice cause) EntryExtent.AnyNumber Nothing)))) Set.empty Nothing]}
-        ordinaryOnly = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)
-        devouring = sacrificeAnyNumberCaused (== SacrificeCause.Devour)
+        ordinaryOnly face = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary) face
+        devouring face = sacrificeAnyNumberCaused (== SacrificeCause.Devour) face
     Spec.assertBool s (ordinaryOnly (triggering (sacrificed (Just SacrificeCause.Ordinary)))) "an ordinary-only sacrifice trigger is rejected"
     Spec.assertBool s (ordinaryOnly (triggering (TriggerCondition.AnyOf [sacrificed (Just SacrificeCause.Ordinary)]))) "and one inside AnyOf"
     Spec.assertEqWith s "and a devour or uncaused trigger is accepted" (fmap (ordinaryOnly . triggering . sacrificed) [Just SacrificeCause.Devour, Nothing]) [False, False]
@@ -3067,7 +3067,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             QualityChooser.Player ref -> Just ref
             QualityChooser.EachPlayer _ _ -> Nothing
           _ -> Nothing
-        offends = Foldable.any (maybe False (not . namesOneSeat) . chooserOf) . CardSpec.cardResolutionEffects
+        offends face = Foldable.any (maybe False (not . namesOneSeat) . chooserOf) (CardSpec.cardResolutionEffects face)
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)
     Spec.assertEqWith s "every quality chooser names one seat" (fmap (S.nameOf . Printing.card) offenders) []
     wayfarer <- S.printingOf s registry "Pale Wayfarer"
@@ -3108,7 +3108,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           PayGate.grouping gate == PayerGrouping.Severally
             && not (namesOneSeat (PayGate.payer gate))
             && Foldable.any (Foldable.any totalPower . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
-        offends = Foldable.any (Foldable.any several . CardSpec.payGatesOf) . CardSpec.faceModals
+        offends face = Foldable.any (Foldable.any several . CardSpec.payGatesOf) (CardSpec.faceModals face)
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted offends . snd) pool)
     Spec.assertEqWith s "every total-power gate names one payer" (fmap (S.nameOf . Printing.card) offenders) []
     dreadnought <- S.printingOf s registry "Phyrexian Dreadnought"
@@ -3611,9 +3611,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Just (IfTaken.AnyTaken indices) -> Foldable.toList indices
           _ -> []
         together clauses clause = Foldable.concatMap (Foldable.toList . Clause.effects) (Maybe.mapMaybe (\index -> Seq.lookup (Natural.toIntSaturating (ClauseIndex.unwrap index)) clauses) (named clause) <> [clause])
-        effectsOf = Foldable.concatMap (\mode -> fmap (together (Mode.clauses mode)) (Foldable.toList (Mode.clauses mode))) . Foldable.concatMap (Foldable.toList . Modal.modes) . CardSpec.faceModals
+        effectsOf face = Foldable.concatMap (\mode -> fmap (together (Mode.clauses mode)) (Foldable.toList (Mode.clauses mode))) (Foldable.concatMap (Foldable.toList . Modal.modes) (CardSpec.faceModals face))
         offends sentences = not (Foldable.all (Foldable.null . SharedAmount.recounted) sentences)
-        offenders = fmap fst (filter (Foldable.any (offends . effectsOf . CardSpec.surveyedFace) . snd) pool)
+        offenders = fmap fst (filter (Foldable.any (offends . effectsOf) . snd) pool)
         counting :: (Eq card, Eq ability) => [[Effect.Effect card ability]] -> [[Effect.Effect card ability]]
         counting = fmap (\effects -> maybe effects snd (SharedAmount.unbind effects))
         countingSlot :: [[Effect.Effect card ability]] -> [[Effect.Effect card ability]]
@@ -4762,7 +4762,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- "only you and the chosen player" names one.
   Spec.it s "no card excepts several seats from a stored player effect" $ do
     ps <- S.allPrintings s corpus
-    let offends = Foldable.any (allButOffends . fst) . cardPlayerScopes
+    let offends face = Foldable.any (allButOffends . fst) (cardPlayerScopes face)
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "an AllBut reference names at most one seat" (fmap (S.nameOf . Printing.card) offenders) []
     champion <- S.printingOf s registry "Choose Your Champion"
@@ -4780,7 +4780,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- which Parun.Engine.Visibility.revealedTop would read unnarrowed.
   Spec.it s "no card narrows a shown top card or face-down creature by a Filter" $ do
     ps <- S.allPrintings s corpus
-    let offends = Foldable.any (showsOffends . snd) . cardPlayerScopes
+    let offends face = Foldable.any (showsOffends . snd) (cardPlayerScopes face)
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "only a hand grant carries a matching Filter" (fmap (S.nameOf . Printing.card) offenders) []
     phoenix <- S.printingOf s registry "Firestorm Phoenix"
@@ -4799,7 +4799,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let card = S.combinedFace spiderPunk
         narrow ability = ability {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You}
         narrowed = card {Face.playerAbilities = fmap narrow (Face.playerAbilities card)}
-        offends = Foldable.any (uncurry unpreventableScopeOffends) . cardPlayerScopes
+        offends face = Foldable.any (uncurry unpreventableScopeOffends) (cardPlayerScopes face)
     Spec.assertBool s (not (offends card)) "the real Spider-Punk names nobody and is accepted"
     Spec.assertBool s (offends narrowed) "and the same card scoped to its controller is rejected"
     -- The ban is CR 615.12's alone: rescoping does not condemn a card whose
@@ -4837,7 +4837,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     nils <- S.printingOf s registry "Nils, Discipline Enforcer"
     myr <- S.printingOf s registry "Myr Prototype"
     let card = S.combinedFace nils
-        offends = Foldable.any combatShareSlotOffends . combatShareSlots
+        offends face = Foldable.any combatShareSlotOffends (combatShareSlots face)
         reaim slot cost = case AttackCost.perAttacker cost of
           PerCreature.Counted (Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot _ inner)) ->
             cost {AttackCost.perAttacker = PerCreature.Counted (Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner))}
@@ -4874,7 +4874,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
         restate f ability = ability {PlayerStaticAbility.effect = f (PlayerStaticAbility.effect ability)}
         over f = card {Face.playerAbilities = fmap (restate f) (Face.playerAbilities card)}
-        offends = Foldable.any (unpreventablePatternOffends . snd) . cardPlayerScopes
+        offends face = Foldable.any (unpreventablePatternOffends . snd) (cardPlayerScopes face)
         kind playerEffect = case playerEffect of
           PlayerEffect.DamageCantBePrevented pattern_ ->
             PlayerEffect.DamageCantBePrevented pattern_ {DamagePattern.whichKind = Just DamageKind.Combat}
@@ -5335,7 +5335,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a \"when you do\" beside no or two permissions, an ordinal, a copy, or off the face" $ do
     doctor <- S.printingOf s registry "The Fourth Doctor"
     let face = S.combinedFace doctor
-        offends = thisWayOffends . CardSpec.survey
+        offends card = thisWayOffends (CardSpec.survey card)
         casting change condition = case condition of
           TriggerCondition.AnyOf conditions -> TriggerCondition.AnyOf (fmap (casting change) conditions)
           TriggerCondition.SpellCast cast -> TriggerCondition.SpellCast (change cast)
@@ -5520,7 +5520,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (CardSpec.anyFace (oncePerEffectOffends . CardSpec.survey . planted) (Printing.card johann)) "a static permission budgeted per effect is rejected"
   -- CR 611.2c, swept over the pool. See grantsOverPile.
   Spec.it s "CR 611.2c no card grants a play over the cards its pile holds as it resolves" $ do
-    let offenders = fmap fst (filter (Foldable.any (grantsOverPile . CardSpec.surveyedFace) . snd) pool)
+    let offenders = fmap fst (filter (Foldable.any (grantsOverPile) . snd) pool)
     Spec.assertEqWith s "a play of a card exiled with the source is a CastFrom over its pile" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Chandra's grant over "those exiled cards", restated.
   Spec.it s "the lint itself catches a play granted over a pile" $ do
@@ -5579,7 +5579,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         lasting edge = Duration.UntilNextStepOf (NextStepOf.MkNextStepOf (Phase.Beginning BeginningStep.Upkeep) ref edge)
         pump edge = Effect.ModifyTarget (ModifyTarget.MkModifyTarget (lasting edge) (Modification.GainKeyword Keyword.Flying) (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
         planted edge = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.singleton (pump edge))}
-        offends = (/= 0) . boundStepEnds . CardSpec.survey
+        offends face = boundStepEnds (CardSpec.survey face) /= 0
     Spec.assertBool s (not (CardSpec.anyFace offends (Printing.card halfdane))) "the real Halfdane is accepted"
     Spec.assertBool s (not (CardSpec.anyFace offends (Printing.card farmer))) "the real Orcish Farmer is accepted"
     Spec.assertBool s (not (offends (planted StepEdge.Begins))) "a bound controller's step beginning is accepted"
@@ -5593,7 +5593,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a printed owner read as a controller" $ do
     extirpate <- S.printingOf s registry "Extirpate"
     swords <- S.printingOf s registry "Swords to Plowshares"
-    let offends = ownerAsControllerOffends . CardSpec.survey
+    let offends face = ownerAsControllerOffends (CardSpec.survey face)
         gaining slot = Effect.GainLife (PlayerQuantity.MkPlayerQuantity (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot) (Quantity.Type.Literal 1))
         planted slot face = face {Face.spell = Mint.oneMode (Seq.singleton (gaining slot))}
         target = SlotName.MkSlotName (Text.pack "target")
@@ -5611,7 +5611,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches one holder read of what a permanent became" $ do
     release <- S.printingOf s registry "Release to the Wind"
     locust <- S.printingOf s registry "Carrion Locust"
-    let offends = mergedArrivalOffends . CardSpec.survey
+    let offends face = mergedArrivalOffends (CardSpec.survey face)
         exiled = SlotName.MkSlotName (Text.pack "exiled")
         drawing ref = Effect.Draw (Draw.MkDraw ref (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing)
         exiling from = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot from) Zone.Exile EntryRiders.defaultValue (Just exiled) Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
@@ -5809,7 +5809,7 @@ thatCombatPhaseOffends card =
       duringAfter duration = case duration of
         Duration.DuringThatCombatPhase anchor -> [anchor]
         _ -> []
-      during = foldMap duringAfter (askingDurations (CardSpec.surveyedFace card))
+      during = foldMap duringAfter (askingDurations card)
    in Foldable.any (\anchor -> not (Foldable.any (addsCombatAfter anchor) effects)) (during <> foldMap armedAfter effects)
 
 -- CR 611.2a: a "during X's next turn" duration arms a window that
@@ -5819,7 +5819,7 @@ thatCombatPhaseOffends card =
 -- would apply from the moment it is stored, and offends. Counted against the ENCODED face for untilUsedOffends'
 -- reason.
 windowOffends :: CardSpec.Surveyed -> Bool
-windowOffends card = Foldable.sum (fmap (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows (CardSpec.surveyedFace card)
+windowOffends card = Foldable.sum (fmap (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card) ["DuringNextOf", "DuringYourNextTurn", "DuringThatExtraTurn", "DuringThatCombatPhase"]) /= begunWindows card
 
 -- Unprinted: a stored waiver (Parun.Types.WaiveRule) of any rule but CR
 -- 508.1f's tap (Johan), CR 702.3b's defender (Mirror Wall) and CR 509.1a's one
@@ -6061,7 +6061,7 @@ writesTagged codec tags offends card =
 
 -- How many window durations this face writes on a carrier that asks
 -- Expiry.begun.
-begunWindows :: Face.Face Card.Type.Card -> Int
+begunWindows :: (CardSpec.Surveyable a) => a -> Int
 begunWindows card =
   let window duration = case duration of
         Duration.DuringNextOf _ -> True
@@ -6074,7 +6074,7 @@ begunWindows card =
 -- Unprinted: a combat-phase window counted against anything but a bound
 -- object's controller, which Parun.Engine.Expiry.arm does not arm. Read off
 -- the carriers that ask Expiry.begun, the only ones windowOffends admits.
-combatPhaseSeatOffends :: Face.Face Card.Type.Card -> Bool
+combatPhaseSeatOffends :: (CardSpec.Surveyable a) => a -> Bool
 combatPhaseSeatOffends card =
   let offends duration = case duration of
         Duration.DuringNextOf (NextWindowOf.MkNextWindowOf NextWindow.CombatPhase ref) -> case ref of
@@ -6138,7 +6138,7 @@ ownerAsControllerOffends card =
 
 -- The duration of each effect this face writes on a carrier that asks
 -- Expiry.begun.
-askingDurations :: Face.Face Card.Type.Card -> [Duration.Duration]
+askingDurations :: (CardSpec.Surveyable a) => a -> [Duration.Duration]
 askingDurations card =
   let asking effect = case effect of
         Effect.AffectPlayers e -> Just (AffectPlayers.duration e)
@@ -6161,10 +6161,10 @@ discardsThese ref = Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard r
 -- die-roll modifier it has none, and offends. Counted against the ENCODED face
 -- for jsonAtoms' reason.
 oncePerEffectOffends :: CardSpec.Surveyed -> Bool
-oncePerEffectOffends card = CardSpec.surveyedAtoms (Text.pack "OncePerEffect") card /= storedOncePerEffects (CardSpec.surveyedFace card)
+oncePerEffectOffends card = CardSpec.surveyedAtoms (Text.pack "OncePerEffect") card /= storedOncePerEffects card
 
 -- How many OncePerEffect budgets this face writes on a stored permission.
-storedOncePerEffects :: Face.Face Card.Type.Card -> Int
+storedOncePerEffects :: (CardSpec.Surveyable a) => a -> Int
 storedOncePerEffects card =
   let stored effect = case effect of
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.CastFrom grant)) -> CastFromZone.limit grant == PermissionLimit.OncePerEffect
@@ -6175,7 +6175,7 @@ storedOncePerEffects card =
 -- resolves, so "a card exiled with [this object]" written with it misses a card
 -- exiled later. PlayerEffect.CastFrom over PermissionPool.InExiledPile reads the
 -- pile live.
-grantsOverPile :: Face.Face Card.Type.Card -> Bool
+grantsOverPile :: (CardSpec.Surveyable a) => a -> Bool
 grantsOverPile card =
   let offends effect = case effect of
         Effect.GrantPlayFromExile grant -> overPile (GrantPlayFromExile.ref grant)
@@ -6228,7 +6228,7 @@ thisWayOffends card =
 -- (Projection.View.applyCopyException), which a token copy (CR 707.1) or a copy
 -- of a stack object has none of, so the engine copies the numbers unchanged.
 -- No printed card writes either, and this keeps it out of card data.
-ownPowerToughnessOffends :: Face.Face Card.Type.Card -> Bool
+ownPowerToughnessOffends :: (CardSpec.Surveyable a) => a -> Bool
 ownPowerToughnessOffends card =
   let own exception = exception == CopyException.SetPowerToughness CopyPowerToughness.Own
       offends effect = case effect of
@@ -6244,7 +6244,7 @@ ownPowerToughnessOffends card =
 -- last until cleanup, so it offends. Counted against the ENCODED face, so a
 -- carrier cardAuthoredEffects misses is an offence rather than a blind spot.
 untilUsedOffends :: CardSpec.Surveyed -> Bool
-untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds (CardSpec.surveyedFace card)
+untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds card
 
 -- Unprinted: a static ability printing PlayerEffect.SpellsYouCast, which
 -- Parun.Engine.PlayerEffect.spellKeywords reads off stored rows alone; Quandrix,
@@ -6253,7 +6253,7 @@ untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= s
 spellsYouCastOffends :: CardSpec.Surveyed -> Bool
 spellsYouCastOffends card =
   let stored = do
-        Effect.AffectPlayers affect <- CardSpec.cardAuthoredEffects (CardSpec.surveyedFace card)
+        Effect.AffectPlayers affect <- CardSpec.cardAuthoredEffects card
         PlayerEffect.SpellsYouCast _ _ <- [AffectPlayers.effect affect]
         pure ()
    in CardSpec.surveyedAtoms (Text.pack "SpellsYouCast") card /= Foldable.length stored
@@ -6277,7 +6277,7 @@ manaCostClauseOffends card =
               SpendScope.Casting _ -> True
               _ -> False
         _ -> False
-   in keysHeld (Text.pack "manaCost") (== Value.Boolean (Boolean.MkBoolean True)) (CardSpec.surveyedEncoding card) /= Foldable.length (filter northStar (CardSpec.cardAuthoredEffects (CardSpec.surveyedFace card)))
+   in keysHeld (Text.pack "manaCost") (== Value.Boolean (Boolean.MkBoolean True)) (CardSpec.surveyedEncoding card) /= Foldable.length (filter northStar (CardSpec.cardAuthoredEffects card))
 
 -- How many objects in an encoding hold `key` at a value `holds` accepts: an
 -- externally tagged arm's tag, or a field.
@@ -6289,7 +6289,7 @@ keysHeld key holds value = case value of
 
 -- How many UntilUsed durations this face writes where a cast, a land play, an
 -- adapt or a delayed trigger's firing uses them up.
-spendableUntilUseds :: Face.Face Card.Type.Card -> Int
+spendableUntilUseds :: (CardSpec.Surveyable a) => a -> Int
 spendableUntilUseds card =
   let spendable effect = case effect of
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed used) _ playerEffect) ->
@@ -6841,7 +6841,7 @@ exileOnlyRiders grant =
 -- a plural move bound (boundPlurally). Over the whole face, so a slot name one
 -- ability declares plurally condemns the same name in another, erring toward
 -- rejection.
-cardMovesOntoGroupUnasked :: Face.Face Card.Type.Card -> Bool
+cardMovesOntoGroupUnasked :: (CardSpec.Surveyable a) => a -> Bool
 cardMovesOntoGroupUnasked face =
   let effects = CardSpec.cardResolutionEffects face
       modals =
@@ -6884,7 +6884,7 @@ oneSlotFight effect = case effect of
 -- `both` reads the pair off the slot's legal targets, so any other slot would
 -- fight nothing. A count, so a fight outside every mode (a replacement's, a
 -- static's) is an offender too.
-cardFightsOneSlotOffTarget :: Face.Face Card.Type.Card -> Bool
+cardFightsOneSlotOffTarget :: (CardSpec.Surveyable a) => a -> Bool
 cardFightsOneSlotOffTarget face =
   let modals =
         CardSpec.faceModals face
@@ -6912,21 +6912,21 @@ bakesGoader encoded = FilterPositionLintSpec.jsonAtoms (Text.pack "Goaded") enco
 
 -- Whether a face's sacrifice trigger, printed, granted or delayed, names a cause
 -- `p` accepts (CR 702.82b).
-sacrificeTriggerCaused :: (Maybe SacrificeCause.SacrificeCause -> Bool) -> Face.Face Card.Type.Card -> Bool
+sacrificeTriggerCaused :: (CardSpec.Surveyable a) => (Maybe SacrificeCause.SacrificeCause -> Bool) -> a -> Bool
 sacrificeTriggerCaused p face =
   let caused condition = case condition of
         TriggerCondition.PermanentSacrificed payload -> p (SacrificeTrigger.cause payload)
         TriggerCondition.AnyOf conditions -> Foldable.any caused conditions
         TriggerCondition.CausedBy narrowed -> caused (CausedBy.condition narrowed)
         _ -> False
-   in Foldable.any (caused . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
+   in Foldable.any (caused . TriggeredAbility.condition) (Face.triggeredAbilities (CardSpec.ownFace face) <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
 
 -- Whether a face watches or counts things put into a zone from anywhere, a
 -- token's battlefield or a spell copy's stack among the origins, without asking
 -- for a card (CR 108.2b, 111.6, 707.10): a trigger, printed, granted or
 -- delayed, or a count of this turn's arrivals. An arrival on the battlefield
 -- may well be a token's.
-admitsNonCardArrival :: Face.Face Card.Type.Card -> Bool
+admitsNonCardArrival :: (CardSpec.Surveyable a) => a -> Bool
 admitsNonCardArrival face =
   let asksForCard f = case f of
         Filter.Type.IsCard -> True
@@ -6942,12 +6942,12 @@ admitsNonCardArrival face =
       counts count = case Count.Type.scope count of
         Scope.InHistory (EventShape.CardArrivedIn arrival) -> CardArrivedIn.to arrival /= Zone.Battlefield && not (asksForCard (Count.Type.filter count))
         _ -> False
-   in Foldable.any (triggers . TriggeredAbility.condition) (Face.triggeredAbilities face <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
-        || Foldable.any counts (CardSpec.cardCounts face)
+   in Foldable.any (triggers . TriggeredAbility.condition) (Face.triggeredAbilities (CardSpec.ownFace face) <> CardSpec.grantedTriggeredAbilities face <> CardSpec.delayedDeclarations face)
+        || Foldable.any counts (CardSpec.cardCounts (CardSpec.ownFace face))
 
 -- Whether a face authors a CR 614.1c sacrifice-any-number whose cause `p`
 -- accepts.
-sacrificeAnyNumberCaused :: (SacrificeCause.SacrificeCause -> Bool) -> Face.Face Card.Type.Card -> Bool
+sacrificeAnyNumberCaused :: (CardSpec.Surveyable a) => (SacrificeCause.SacrificeCause -> Bool) -> a -> Bool
 sacrificeAnyNumberCaused p face =
   let caused replacement = case replacement of
         ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ActOnPermanents payload)) -> case ActOnPermanents.act payload of
