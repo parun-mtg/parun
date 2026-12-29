@@ -990,18 +990,6 @@ hatredSpec s registry =
       Spec.assertEqWith s "the walk visits a return's announced count" (visit (CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Announced slot) (Filter.Type.HasSubtype Subtype.Swamp)))) [slot]
       Spec.assertEqWith s "the walk visits a mana amount's announced count" (visit (CostComponent.PayManaCostOf (ManaCostSource.Amount (CostAmount.Announced slot)))) [slot]
 
--- Which of CR 118.8's two payments the caster announces at CR 601.2b, FILTERED
--- out of the candidates the engine offered rather than hand-built: the two are
--- told apart by whether the cost states rule 701.4a's behold, which is the only
--- component either of them carries. Targets like `targeting` everywhere else, so
--- a run that was never asked which cost to pay still reaches resolution and is
--- read by the case's own assertion rather than by an unexpected-prompt failure.
-announcing :: Bool -> ObjectId.ObjectId -> Prompt.Prompt r -> r
-announcing beholding victim p = case p of
-  Prompt.ChooseCost _ _ _ candidates _ _
-    | Just cost <- Foldable.find (\c -> not (Foldable.null (Cost.Type.components (CandidateCost.cost c))) == beholding) candidates -> cost
-  _ -> targeting victim p
-
 -- Champion of the Weird {3}{B} 5/5 Creature -- Goblin Berserker: "As an
 -- additional cost to cast this spell, behold a Goblin and exile it. Pay 1 life,
 -- Blight 2: Target opponent blights 2. Activate only as a sorcery. When this
@@ -2633,13 +2621,6 @@ seeingAssist alice bob forestId plainsIds asked = case Asked.prompt asked of
         pure bob
     | otherwise -> pure alice
   p -> pure (assisting (Just S.bob) (Natural.Extra.length plainsIds) forestId plainsIds p)
-
-reversingAssist :: OptionalDecision.OptionalDecision -> OptionalDecision.OptionalDecision -> ObjectId.ObjectId -> [ObjectId.ObjectId] -> Prompt.Prompt r -> State.State [PlayerId.PlayerId] r
-reversingAssist alice bob forestId plainsIds p = case p of
-  Prompt.ReverseManaAbilities _ player _ -> do
-    State.modify' (<> [player])
-    pure (if player == S.bob then bob else alice)
-  _ -> pure (assisting (Just S.bob) (Natural.Extra.length plainsIds) forestId plainsIds p)
 
 -- CR 734.1's "each player may also reverse ANY legal mana abilities that
 -- player activated", one question per activation, newest first. Oracle text

@@ -988,7 +988,7 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
         else askWith blind Map.empty && (Maybe.isNothing window || not (Foldable.null aimable) || beyond)
 
 -- What CR 601.2c could still bind for this proposal: every aiming
--- (Target.aimings) of every selection of fillable modes CR 601.2b could
+-- (Target.aimingsBy) of every selection of fillable modes CR 601.2b could
 -- announce -- or of the one it did, once it has -- each at the target counts
 -- the X `x` admits. Activatable.candidateSlotsGiven's cast-side twin, except that it does not
 -- stop at one mode: an announcement may choose several (CR 700.2), and each
@@ -2313,44 +2313,17 @@ unspentTypes types permission = case fmap PlayBudget.remaining (ExilePlayPermiss
   Just (PlayAllowance.EachCardTypeBut spent) -> Just (Set.difference types spent)
   _ -> Nothing
 
--- Object.playPermissions on their own -- whichever rule wrote each, with none
--- of permitsCastFromExile's other disjuncts and without its Adventure
--- conjunct: does some permission the object holds name THIS player? Asked in
--- exile and a graveyard; a cast from a graveyard asks permitsCastUnderPermission.
---
--- This is the conjunct the land side shares, through
--- permitsLandPlayUnderPermission below, which Parun.Engine.Action.playableLands
--- asks of a land in exile or a graveyard (CR 305.1's special action rather than
--- a cast). None of the other disjuncts may be shared: CR 702.170d ("a plotted
--- card's owner may cast it"), CR 702.143a ("they may cast that card") and CR
--- 702.185a ("its owner may cast this card") each permit a CAST and nothing
--- else, so a land carrying any of those keywords would still get no land play
--- out of it.
---
--- The Adventure conjunct stays with the cast side for the same reason: CR
--- 716.3d's "it can't be cast as an Adventure this way" is about a cast, and CR
--- 716.3 has the player choose between playing the card normally and casting it
--- as an Adventure -- so refusing the Adventure half says nothing about the
--- normal one, which is the half a land play would take.
---
--- CR 611.2a's WINDOW is the other conjunct, and it is asked here rather than at
--- the mint: Galvanic Relay's "during your next turn, you may play that card"
--- stores the permission as the Relay resolves and says nothing about the rest of
--- that turn, so a permission read from the moment it is stored allows a play the
--- card forbids. Parun.Engine.Expiry.begun is the question, and every other
--- duration a permission can carry answers it True. Parun.BoardEffectSpec's
--- GalvanicRelay group and the board-effect scenario "CR 611.2a Galvanic Relay" are the proof. The permission's own condition is the
--- third (Expiry.permissionOpen).
-permitsPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-permitsPlayUnderPermission pid oid gs = not (Foldable.null (Expiry.openPermissions pid oid gs))
-
--- The land side of permitsPlayUnderPermission: CR 305.9 / 601.3, a permission whose
+-- The land side of permitsCastUnderPermission: CR 305.9 / 601.3, a permission whose
 -- verb is Cast lets a spell be cast and never lets a land be played (Ragavan,
 -- Nimble Pilferer's "you may cast that card"), while one whose verb is PlayLand
 -- lets a land be played by any land face (CR 712.9) and nothing be cast.
 -- The scenario cr-305-9-ragavan-s-exiled-mountain-may-not-be-played proves the first, and
 -- the-omenkeel-plays-an-exiled-mdfc-by-its-land-face-and-casts-none-of-the-cards
 -- the second.
+--
+-- Shares none of permitsCastFromExile's other disjuncts: CR 702.170d ("a plotted
+-- card's owner may cast it"), CR 702.143a ("they may cast that card") and CR
+-- 702.185a ("its owner may cast this card") each permit a CAST and nothing else.
 permitsLandPlayUnderPermission :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 permitsLandPlayUnderPermission pid oid gs =
   Foldable.any (verbPlaysLand . ExilePlayPermission.verb) (Expiry.openPermissions pid oid gs)

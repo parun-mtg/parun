@@ -402,12 +402,6 @@ townshipName = CardName.MkCardName (Text.pack "Hanweir, the Writhing Township")
 namedTownship :: GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 namedTownship gs = filter (\oid -> fmap S.nameOf (Game.cardOf oid gs) == Just townshipName)
 
--- What alice owns in exile, by name. Each exiled object is a CR 400.7 incarnation
--- with an id of its own, so the ids the board started with cannot be compared
--- against; the names are what the rule's own example talks about.
-exileNames :: GameState.GameState -> [CardName.CardName]
-exileNames gs = Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers Zone.Exile S.alice gs)
-
 -- exileNames' graveyard twin, for CR 713.8's "two cards are put into the
 -- appropriate zone": the names alice's graveyard holds, since each arrival is a
 -- CR 400.7 incarnation with an id the board never saw.

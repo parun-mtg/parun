@@ -8,21 +8,17 @@ on:
     branches:
       - main
 jobs:
-  # In the static shell, as Nightly and Release build Linux (build.yml), so a
+  # In the ci shell, as Nightly and Release build Linux (build.yml), so a
   # change that breaks the downloadable build fails here.
   build:
     name: Build
     runs-on: ubuntu-latest
     env:
       CABAL_CONFIG: /dev/null
-      STATIC: nix develop .#static --command
+      STATIC: nix develop .#ci --command
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - id: cache
         uses: actions/cache/restore@v6
         with:
@@ -69,10 +65,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - id: cache
         uses: actions/cache/restore@v6
         with:
@@ -96,10 +88,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - run: nix build --print-build-logs .#checks.x86_64-linux.ast-grep
   cabal:
     name: Cabal
@@ -108,10 +96,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - run: nix build --print-build-logs .#checks.x86_64-linux.cabal
   gild:
     name: Gild
@@ -120,10 +104,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - run: nix build --print-build-logs .#checks.x86_64-linux.gild
   hlint:
     name: HLint
@@ -132,10 +112,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - run: nix build --print-build-logs .#checks.x86_64-linux.hlint
   nixfmt:
     name: Nixfmt
@@ -144,10 +120,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - run: nix build --print-build-logs .#checks.x86_64-linux.nixfmt
   ormolu:
     name: Ormolu
@@ -156,10 +128,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       - run: nix build --print-build-logs .#checks.x86_64-linux.ormolu
   doc-citations:
     name: Doc citations

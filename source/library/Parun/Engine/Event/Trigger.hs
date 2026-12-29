@@ -319,7 +319,7 @@ battlefieldAbilitiesOf pc = Maybe.mapMaybe (functionsIn (PC.subtypes pc) (PC.del
 -- placement) triggered under the old one.
 --
 -- Out of the record and into the pair the rest of the scan's unions use.
--- Only the STORED shape is named (#126); eventTriggersGiven's `candidates`
+-- Only the STORED shape is named; eventTriggersGiven's `candidates`
 -- unions this with sibling maps that are computed there and never serialized.
 --
 -- `battlefieldAt` is the sample, and its fallback to the LIVE board is the

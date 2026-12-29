@@ -3,14 +3,13 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers Parun.Types.Printing's identity end to end: a deck list's printing
--- through Parun.DeckList, a saved state, Parun.Engine.Interchangeable,
+-- through Parun.DeckList, Parun.Engine.Interchangeable,
 -- Parun.Engine.PlayerView, Parun.Legality, Parun.Play.Search and the web
 -- client's sheet, and data/printed-texts.json, which Parun.PrintedTexts reads.
 module Parun.PrintingSpec where
 
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
-import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -20,7 +19,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Codec.GameState as Codec.GameState
 import qualified Parun.Codec.PlayerView as Codec.PlayerView
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Engine.Cost as Cost
@@ -115,7 +113,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
             paying = Cost.payMana S.manaPerformer (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced S.alice green
          in (ids, State.execState (Engine.runGame noting gs paying) [])
 
-  Spec.it s "a deck's Lightning Bolts from LEA and A25 survive parse, render and a saved state, each with its own words" $ do
+  Spec.it s "a deck's Lightning Bolts from LEA and A25 survive parse and render, each with its own words" $ do
     deck <- deckOf "4 Lightning Bolt (LEA) 161\n2 Lightning Bolt (A25) 141\n1 Lightning Bolt\n"
     let bare = fst <$> Map.lookup (Text.pack "Lightning Bolt") (Registry.firstPrinted registry)
         text = DeckList.render registry Nothing deck
@@ -126,13 +124,8 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     Spec.assertEqWith s "read back" again deck
     let bolts = Map.keys (Deck.cards deck)
         (ids, gs) = Foldable.foldl' (\(oids, g) p -> let (oid, g') = S.addHandCard p S.alice g in (oids <> [oid], g')) ([], empty) bolts
-        codec = Codec.GameState.codec (Either.fromRight Nothing . lookUpIn bolts)
-        saved = Common.render (Codec.encode codec gs)
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "\"Inline\"") saved)) "a saved state names its cards"
-    restored <- either (Spec.assertFailure s . Text.unpack) pure (Common.parse saved >>= Codec.decode codec)
-    Spec.assertBool s (restored == gs) "the state, saved and read back"
     texts <- PrintedTexts.load (PrintedTexts.pathIn dataRoot) >>= either (Spec.assertFailure s . Text.unpack) pure
-    said <- traverse (\oid -> viewOf S.alice oid restored >>= sidesIn (Printed.MkHeld texts) bolts) ids
+    said <- traverse (\oid -> viewOf S.alice oid gs >>= sidesIn (Printed.MkHeld texts) bolts) ids
     Spec.assertBool s (Foldable.elem [("Lightning Bolt", ["Lightning Bolt does 3 damage to one target."])] (fmap printedIn said)) ("LEA's: " <> show (fmap printedIn said))
     Spec.assertBool s (Foldable.elem [("Lightning Bolt", ["Lightning Bolt deals 3 damage to target creature or player."])] (fmap printedIn said)) ("A25's: " <> show (fmap printedIn said))
 

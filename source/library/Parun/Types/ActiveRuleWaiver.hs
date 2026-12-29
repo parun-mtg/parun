@@ -19,9 +19,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- both for Parun.Types.ActiveEvasion's reasons. `timestamp` is stored for
 -- ActiveObjectProhibition's reason, and nothing observes it.
 --
--- Runtime-only: card data writes Parun.Types.WaiveRule, never one of these. It
--- has a codec (Parun.Codec.ActiveRuleWaiver) because a game in progress has to
--- be writable to JSON (#126).
+-- Runtime-only: card data writes Parun.Types.WaiveRule, never one of these.
 data ActiveRuleWaiver = MkActiveRuleWaiver
   { source :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId,

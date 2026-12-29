@@ -234,36 +234,6 @@ endeavorBoard s registry = do
       (strong, withBoth) = S.addPermanent mauler S.bob withWeak
   pure (spell, weak, strong, withBoth)
 
--- Answers all three questions one Endeavor under a CR 706.2 reroll asks: each
--- die comes up the next number of `rolls`, each reroll offer takes the next
--- answer of `decisions`, and the roller chooses the result at `index`. Neither
--- the modifier nor its payer is anything this answerer reads.
---
--- STATEFUL, because a die's two throws are the same Prompt.RollDie question,
--- so a pure answerer cannot tell a die from its own reroll.
---
--- Six for a roll the script did not plan and Declines for an offer it did not
--- plan: a surplus throw shows up as the die's top face rather than as CR
--- 706.1a's floor, and a surplus offer stops rather than looping.
-rerollAnswer :: Natural.Natural -> Prompt.Prompt r -> State.State ([Natural.Natural], [OptionalDecision.OptionalDecision]) r
-rerollAnswer index p = case p of
-  Prompt.RollDie _ -> do
-    (rolls, decisions) <- State.get
-    case rolls of
-      h : t -> do
-        State.put (t, decisions)
-        pure h
-      [] -> pure 6
-  Prompt.Rethrow {} -> do
-    (rolls, decisions) <- State.get
-    case decisions of
-      h : t -> do
-        State.put (rolls, t)
-        pure h
-      [] -> pure OptionalDecision.Declines
-  Prompt.ChooseDieResult {} -> pure index
-  _ -> pure (S.identityAnswer p)
-
 -- CR 706.2's third sentence, "Modifiers may also come from other sources", in
 -- rule 706.2b's SECOND bucket: Night Shift of the Living Dead ("After you roll a
 -- die, you may pay 1 life. If you do, increase or decrease the result by 1. Do

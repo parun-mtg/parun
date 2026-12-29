@@ -34,16 +34,19 @@ throughout. Rules only: the incidents behind them are in git history.
   - one event for the batch, or one for each source, card or repetition;
   - what "this way" counts once a replacement sent the card elsewhere.
 
-- `_scratch/` (gitignored; a missing input is a fetch,
-  `docs/agents/orchestrating.md`'s "Session setup", and missing prior art a
-  skipped step, not a blocker) holds
-  prior art --- `phase`, `argentum-engine`; see
-  `docs/agents/set-by-set.md`, "Prior art". Consult it AFTER deriving the rule
+- `_scratch/` (gitignored) holds MTGJSON, which `script/cloud-setup.sh` fetches up
+  to a week before a cloud session. A missing or too old file is a fetch, not a
+  blocker: `curl -sfL -o _scratch/X.json.gz
+  https://mtgjson.com/api/v5/X.json.gz && gunzip _scratch/X.json.gz` for `X` in
+  `AllPrintings` and `AtomicCards`. It also holds prior art, optional: clone
+  `https://github.com/phase-rs/phase` and
+  `https://github.com/wingedsheep/argentum-engine`; see
+  `docs/agents/implementing.md`, "Prior art". Consult it AFTER deriving the rule
   from `data/comprehensive-rules.txt`; the CR wins every disagreement.
 
 - A card whose whole text is keywords is ingested, never hand-written: `jq -f
   script/ingest/candidates.jq` over MTGJSON's `AtomicCards.json`, then `parun
-  ingest` on the result. That run also stamps every pool card's faces'
+  ingest` on the result. Commit the `data/legalities.json` it rewrites. That run also stamps every pool card's faces'
   `oracleText` and names on stderr each card disagreeing with MTGJSON; re-run
   it after adding cards by hand. `script/ingest/printings.jq` over
   `AllPrintings.json` likewise regenerates `data/printings.json`, which a deck

@@ -10,14 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CABAL_CONFIG: /dev/null
-      STATIC: nix develop .#static --command
+      STATIC: nix develop .#ci --command
     steps:
       - uses: actions/checkout@v7
       - uses: nixbuild/nix-quick-install-action@v36
-        with:
-          nix_conf: |
-            extra-substituters = https://tfausak.cachix.org
-            extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       # No --semaphore: the musl GHC cannot open the glibc cabal's (flake.nix).
       - run: $STATIC cabal configure --enable-executable-static --enable-optimization --flags=pedantic --ghc-options=-j
       - run: $STATIC cabal build parun-benchmark

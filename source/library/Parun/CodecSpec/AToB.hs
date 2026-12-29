@@ -25,17 +25,6 @@ import qualified Parun.Codec.ActivationRestrictionSpec
 import qualified Parun.Codec.ActivationSpec
 import qualified Parun.Codec.ActivationsThisTurnSpec
 import qualified Parun.Codec.ActivatorSpec
-import qualified Parun.Codec.ActiveAttackProhibitionSpec
-import qualified Parun.Codec.ActiveAttackRequirementSpec
-import qualified Parun.Codec.ActiveBlockRequirementSpec
-import qualified Parun.Codec.ActiveCopyCastSpec
-import qualified Parun.Codec.ActiveCopySpec
-import qualified Parun.Codec.ActiveEvasionSpec
-import qualified Parun.Codec.ActiveLaterPaymentSpec
-import qualified Parun.Codec.ActiveObjectProhibitionSpec
-import qualified Parun.Codec.ActivePlayerEffectSpec
-import qualified Parun.Codec.ActiveReplacementSpec
-import qualified Parun.Codec.ActiveRuleWaiverSpec
 import qualified Parun.Codec.ActorSpec
 import qualified Parun.Codec.AffectPlayersSpec
 import qualified Parun.Codec.AffectedBySpec
@@ -64,7 +53,6 @@ import qualified Parun.Codec.AnyNumberDiscardSpec
 import qualified Parun.Codec.AnyNumberMatchingSpec
 import qualified Parun.Codec.ArmDelayedTriggerSpec
 import qualified Parun.Codec.ArrangeSpec
-import qualified Parun.Codec.ArrivalSpec
 import qualified Parun.Codec.AsCopySpec
 import qualified Parun.Codec.AtMostSpec
 import qualified Parun.Codec.AttachAllSpec
@@ -103,7 +91,6 @@ import qualified Parun.Codec.AudienceSpec
 import qualified Parun.Codec.AwaitedEventSpec
 import qualified Parun.Codec.BackupSpec
 import qualified Parun.Codec.BatchingSpec
-import qualified Parun.Codec.BattlefieldCandidateSpec
 import qualified Parun.Codec.BearersTriggerSpec
 import qualified Parun.Codec.BecameAttackedSpec
 import qualified Parun.Codec.BecameBlockingSpec
@@ -119,7 +106,6 @@ import qualified Parun.Codec.BindAmountSpec
 import qualified Parun.Codec.BindLeadersSpec
 import qualified Parun.Codec.BindObjectsSpec
 import qualified Parun.Codec.BindPlayersSpec
-import qualified Parun.Codec.BindingSpec
 import qualified Parun.Codec.BlockCompanySpec
 import qualified Parun.Codec.BlockCostSpec
 import qualified Parun.Codec.BlockCountSpec
@@ -157,17 +143,6 @@ spec s = do
   Parun.Codec.ActivationSpec.spec s
   Parun.Codec.ActivationsThisTurnSpec.spec s
   Parun.Codec.ActivatorSpec.spec s
-  Parun.Codec.ActiveAttackProhibitionSpec.spec s
-  Parun.Codec.ActiveAttackRequirementSpec.spec s
-  Parun.Codec.ActiveBlockRequirementSpec.spec s
-  Parun.Codec.ActiveCopySpec.spec s
-  Parun.Codec.ActiveCopyCastSpec.spec s
-  Parun.Codec.ActiveEvasionSpec.spec s
-  Parun.Codec.ActiveLaterPaymentSpec.spec s
-  Parun.Codec.ActiveObjectProhibitionSpec.spec s
-  Parun.Codec.ActivePlayerEffectSpec.spec s
-  Parun.Codec.ActiveReplacementSpec.spec s
-  Parun.Codec.ActiveRuleWaiverSpec.spec s
   Parun.Codec.AffectedPlayersSpec.spec s
   Parun.Codec.AffectedSpec.spec s
   Parun.Codec.AffectedUnlessSpec.spec s
@@ -194,7 +169,6 @@ spec s = do
   Parun.Codec.AnyNumberDiscardSpec.spec s
   Parun.Codec.AnyNumberMatchingSpec.spec s
   Parun.Codec.ArmDelayedTriggerSpec.spec s
-  Parun.Codec.ArrivalSpec.spec s
   Parun.Codec.AsCopySpec.spec s
   Parun.Codec.AttachAllSpec.spec s
   Parun.Codec.AttachBoundSpec.spec s
@@ -226,7 +200,6 @@ spec s = do
   Parun.Codec.AudienceSpec.spec s
   Parun.Codec.BackupSpec.spec s
   Parun.Codec.BatchingSpec.spec s
-  Parun.Codec.BattlefieldCandidateSpec.spec s
   Parun.Codec.BecameAttackedSpec.spec s
   Parun.Codec.BecameBlockingSpec.spec s
   Parun.Codec.BecameDesignatedSpec.spec s
@@ -240,7 +213,6 @@ spec s = do
   Parun.Codec.BindLeadersSpec.spec s
   Parun.Codec.BindObjectsSpec.spec s
   Parun.Codec.BindPlayersSpec.spec s
-  Parun.Codec.BindingSpec.spec s
   Parun.Codec.BlockCostSpec.spec s
   Parun.Codec.BlockersAreSpec.spec s
   Parun.Codec.BlockPermissionSpec.spec s

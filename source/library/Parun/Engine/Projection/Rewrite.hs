@@ -33,7 +33,6 @@ import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
-import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -568,9 +567,6 @@ rewriteAttackCost pairs = Identity.runIdentity . Children.attackCostChildren (ru
 
 rewriteBlockCost :: [(TextWord.TextWord, TextWord.TextWord)] -> BlockCost.BlockCost -> BlockCost.BlockCost
 rewriteBlockCost pairs = Identity.runIdentity . Children.blockCostChildren (ruleRewrites pairs)
-
-rewriteCombatRestriction :: [(TextWord.TextWord, TextWord.TextWord)] -> CombatRestriction.CombatRestriction -> CombatRestriction.CombatRestriction
-rewriteCombatRestriction pairs = Identity.runIdentity . Children.combatRestrictionChildren (ruleRewrites pairs)
 
 ruleRewrites :: [(TextWord.TextWord, TextWord.TextWord)] -> Children.RuleChildren Identity.Identity
 ruleRewrites pairs =

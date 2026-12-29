@@ -321,14 +321,13 @@ duel step mine theirs =
 
 -- The phases and steps a script names, so a test writes `S.declareAttackers`
 -- rather than spelling out Phase.Combat CombatStep.DeclareAttackers.
-precombatMain, beginningOfCombat, declareAttackers, declareBlockers, combatDamage, endOfCombat, postcombatMain :: Phase.Phase
+precombatMain, beginningOfCombat, declareAttackers, declareBlockers, combatDamage, endOfCombat :: Phase.Phase
 precombatMain = Phase.PrecombatMain
 beginningOfCombat = Phase.Combat CombatStep.BeginningOfCombat
 declareAttackers = Phase.Combat CombatStep.DeclareAttackers
 declareBlockers = Phase.Combat CombatStep.DeclareBlockers
 combatDamage = Phase.Combat CombatStep.CombatDamage
 endOfCombat = Phase.Combat CombatStep.EndOfCombat
-postcombatMain = Phase.PostcombatMain
 
 aliasRef :: String -> Reference.Reference
 aliasRef = Reference.Labelled . Label.MkLabel . Text.pack
@@ -413,12 +412,6 @@ threePlayerGame = Setup.emptyGame threePlayers
 -- Mindslaver installs, and what a test hand-building a controlled board wants.
 turnControl :: PlayerId.PlayerId -> PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl)
 turnControl decider controlled = Map.singleton controlled (pure (turnControlRow decider))
-
--- GameState.control with every row's creation stamp zeroed, so a board an
--- effect stamped compares against turnControl's hand-built rows; the order the
--- stamps give is asserted where CR 724.1a is the subject.
-unstamped :: Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl) -> Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl)
-unstamped = fmap (fmap (\row -> row {PlayerControl.timestamp = Timestamp.MkTimestamp 0}))
 
 -- turnControl's one row, unkeyed: also what GameState.pendingControl holds
 -- before the controlled player's turn promotes it (CR 724.1b).
@@ -580,11 +573,6 @@ fixtureRegistry reference =
       Registry.firstPrinted = Map.empty,
       Registry.stickerSheets = Map.empty
     }
-
--- The answer to a broken corpus where a case has no Spec to fail through: a
--- fixtureRegistry never gives one, so reaching it is a broken test.
-unreachableCorpus :: (Stack.HasCallStack) => InvalidCorpus.InvalidCorpus -> m r
-unreachableCorpus = error . Exception.displayException
 
 buildBoardOrFail :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Board.Board -> m Staged.Staged
 buildBoardOrFail s registry setup = do
@@ -779,7 +767,7 @@ fightAnswer p = case p of
 -- and the one prompt that actually settles which opponent is attacked. Falls
 -- through to aggressiveAnswer's head otherwise, which is a board where `who` is
 -- not a defending player at all. Everything else is aggressiveAnswer -- the
--- shared shape of CombatSpec's and GameSpec's M5.6d defending-player fixtures.
+-- shared shape of CombatSpec's and GameSpec's defending-player fixtures.
 --
 -- Its own type is the ordinary rank-1 `forall r.
 -- PlayerId -> Prompt r -> r` (the implicit forall is outermost, quantifying
@@ -909,25 +897,6 @@ youControlNoSwamps =
         (Quantity.Type.Literal 0)
     )
 
--- Does a stored continuous effect target `target` specifically? Used to tell
--- "nothing was stored FOR THIS OBJECT" apart from an unrelated entry already
--- in play (S.giveControl's own AtCleanup SetController on the object whose
--- control moved, which is not what CR 611.2b's "never starts" is about).
--- Matches every Affected constructor explicitly (no wildcard): a GainControl
--- effect only ever stores TheseObjects, so a dynamic set is correctly False
--- here, but an exhaustive case means a
--- future Affected constructor forces a decision at this site instead of
--- silently reading as "nothing stored".
-continuousEffectAffects :: ObjectId.ObjectId -> ContinuousEffect.ContinuousEffect Card.Type.Card -> Bool
-continuousEffectAffects target eff = case ContinuousEffect.affected eff of
-  Affected.TheseObjects ids -> Set.member target ids
-  Affected.Matching _ -> False
-  Affected.MatchingAnywhere _ -> False
-  Affected.MatchingOffBattlefield {} -> False
-  Affected.Attached -> False
-  Affected.AttachedPlayerControls _ -> False
-  Affected.PlayedThisWay _ -> False
-
 -- Append a stored continuous effect affecting exactly `oid`, at timestamp `ts`.
 -- Object id 998 is a stand-in source: nothing in these tests reads the
 -- source's own characteristics. The general shape (ColorSpec, PowerToughnessSpec,
@@ -1030,7 +999,7 @@ tapForMana oid = do
 noSource :: ObjectId.ObjectId
 noSource = ObjectId.MkObjectId 999
 
--- The M4h NonlandPermanentTarget fixture (CR 109.2/110.4): alice controls a Piker
+-- The NonlandPermanentTarget fixture (CR 109.2/110.4): alice controls a Piker
 -- (creature), a Mindslaver (a Legendary Artifact -- nonland, non-creature),
 -- and a Mountain (land). Three permanents so a nonland-permanent legal set can
 -- be distinguished from both "all permanents" and "creatures only".
@@ -1178,7 +1147,7 @@ withHumility humility gs = snd (addPermanent humility bob gs)
 -- The TargetSlot declared under the "target" slot name, read straight out of a
 -- JSON-loaded printing's spell (Modal.allTargetSlots, keyed by SlotName) -- so a
 -- gate test exercises the codec's parse of the committed card data, never a
--- hand-built TargetSlot (P9 Task 5: Terror, Reprisal).
+-- hand-built TargetSlot (Terror, Reprisal).
 spellTargetSlot :: Printing.Printing -> Maybe TargetSlot.TargetSlot
 spellTargetSlot printing =
   Map.lookup
@@ -1843,10 +1812,10 @@ tappedCount pid gs =
 handSize :: PlayerId.PlayerId -> GameState.GameState -> Int
 handSize pid gs = Foldable.length (Game.zoneMembers Zone.Hand pid gs)
 
--- The cards M2a adds, paired with the single keyword each must carry. Named
+-- Cards paired with the single keyword each must carry. Named
 -- rather than loaded here so Parun.Support stays pure: the caller loads them.
-m2aKeywords :: [(String, Keyword.Keyword)]
-m2aKeywords =
+soleKeywords :: [(String, Keyword.Keyword)]
+soleKeywords =
   [ ("Bird Maiden", Keyword.Flying),
     ("Nimble Birdsticker", Keyword.Reach),
     ("Ogre Sentry", Keyword.Defender),

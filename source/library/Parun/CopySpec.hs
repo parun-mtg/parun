@@ -186,19 +186,6 @@ copyNewest p = case p of
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
   _ -> S.identityAnswer p
 
--- Aims a spell's one target slot at ONE PINNED id, whatever else is legal, and
--- orders any trigger batch as it arrives. Pinned rather than searched, `rites`'
--- posture: an answerer that looked for a legal creature would find the other one
--- after a mutation and repair the assertion.
-targeting :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-targeting victim p = case p of
-  Prompt.ChooseTargets _ _ _ sets -> Map.map (const (Set.singleton (Recipient.ToCreature victim))) sets
-  Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
-  _ -> S.identityAnswer p
-
-settle :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-settle answer gs = snd (Engine.runGamePure answer gs Engine.settleForPriority)
-
 -- Resolve the stack top (a permanent enters -- the copy choice is now made INSIDE
 -- that resolution, CR 614.12a) AND run the settle boundary (so a 0/0 Clone with
 -- nothing to copy dies to the CR 704.5f state-based action), under the given
@@ -296,15 +283,6 @@ spec s registry = Spec.describe s "Parun.Engine.Copy" $ do
         Spec.assertEqWith s "the source is gone" (Set.member pikerId (GameState.battlefield afterKill)) False
         Spec.assertEqWith s "the Clone is still a 2/1" (Projection.powerOf cloneId afterKill) $ Just 2
         Spec.assertEqWith s "the Clone is still 1 toughness" (Projection.toughnessOf cloneId afterKill) $ Just 1
-
--- Answer a ChooseTargets by FILTERING the offered set down to one recipient,
--- never by building one: CR 608.2b re-reads what was chosen, and a hand-built
--- Recipient.ToObject of the same permanent is a different recipient that the
--- re-read drops with no error.
-pinTarget :: Recipient.Recipient -> Prompt.Prompt r -> r
-pinTarget recipient p = case p of
-  Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter (== recipient) offered) asked
-  _ -> S.identityAnswer p
 
 -- Promises a gift to carol, FILTERED out of the offer: bob heads it, so carol
 -- is the answer the fallback would not give.

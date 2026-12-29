@@ -921,9 +921,9 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
 -- CR 303.4a/601.2c: an Aura spell's target is its enchant slot, defined by the
 -- card, not by a mode -- Unholy Strength (the Auras gate card) has one empty
 -- mode and a Face.enchant of "target creature" (CardSpec's auraCardSpec).
--- Task 6 merges Card.enchantSlotMap into allTargetSlots/modesTargetSlots and
--- teaches Target.fillableModes the extra slots a card declares outside its
--- modes, so castability sees the enchant slot too -- without either function
+-- allTargetSlots/modesTargetSlots hold Card.enchantSlotMap, and
+-- Target.fillableModes takes the slots a card declares outside its modes, so
+-- castability sees the enchant slot too -- without either function
 -- learning what an Aura is.
 auraTargetSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraTargetSpec s registry = Spec.describe s "AuraTarget" $ do
@@ -1566,9 +1566,6 @@ castResolved answer oid gs =
 -- everything.
 throughEndStep :: GameState.GameState -> GameState.GameState
 throughEndStep gs = Foldable.foldl' (\g _ -> S.runPure (payingAttacking []) g Engine.runStep) gs [1 .. (8 :: Int)]
-
-theBlue :: ManaSymbol.ManaSymbol
-theBlue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
 
 -- Cast.entwineOffer's and Cast.announceOptionalCosts' candidate list: each
 -- candidate cost beside the CR 601.2f reductions it brings, which is empty for

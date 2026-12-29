@@ -595,10 +595,6 @@ standing ofSource sourceStatus =
           bearing False
         ]
 
--- | "You cast it from your hand", which what enters reads otherwise (CR 400.7d).
-fromHand :: Condition.Condition
-fromHand = Comparing.compares (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = Reference.you, CastFrom.from = Just (InZone.MkInZone Zone.Hand Reference.you), CastFrom.ordinal = Nothing}) Comparison.AtLeast 1
-
 -- | "~ is on the battlefield", no matter what it was.
 there :: Condition.Condition
 there = Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone Filter.IsSource))

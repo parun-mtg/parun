@@ -27,10 +27,8 @@
 -- replacement narrows by. Parun.RadSpec's Strong group proves it.
 module Parun.Engine.Rad where
 
-import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
-import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Card as Card
@@ -48,7 +46,6 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 import qualified Parun.Types.PlayerId as PlayerId
@@ -61,18 +58,6 @@ import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
-
--- | CR 122.1: how many rad counters a player has, as the rules core reads it.
--- Parun.Engine.Quantity's PlayerCounters arm is the card-facing reader; this is
--- the same reading, and Player.counters' absent-means-zero convention is what
--- makes a player who has never seen a rad counter answer 0 rather than nothing.
---
--- Nothing only for a player the game does not hold.
-radCountersOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe Natural.Natural
-radCountersOf pid gs =
-  fmap
-    (Map.findWithDefault 0 PlayerCounterKind.Rad . Player.counters)
-    (Map.lookup pid (GameState.players gs))
 
 -- | The slot rule 729.1's mill binds its count into, for the two clauses after
 -- it to read back as Quantity.InSlot -- "for each nonland card milled this way".

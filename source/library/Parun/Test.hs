@@ -251,7 +251,6 @@ import qualified Parun.VanguardSpec
 import qualified Parun.VariableEffectSpec
 import qualified Parun.VisibilitySpec
 import qualified Parun.VoteSpec
-import qualified Parun.Web.AppSpec
 import qualified Parun.Web.ArtSpec
 import qualified Parun.Web.BarSpec
 import qualified Parun.Web.BreathSpec
@@ -349,7 +348,7 @@ spec s dataRoot reference corpus = do
   Parun.ClassSpec.spec s registry
   Parun.CloakSpec.spec s registry
   Parun.CodecSpec.spec s
-  Parun.CodecIntegrationSpec.spec s registry corpus
+  Parun.CodecIntegrationSpec.spec s registry
   Parun.CoinSpec.spec s registry
   Parun.ColorSpec.spec s registry
   Parun.CombatCostSpec.spec s registry
@@ -570,7 +569,6 @@ spec s dataRoot reference corpus = do
   Parun.VariableEffectSpec.spec s registry
   Parun.VisibilitySpec.spec s registry
   Parun.VoteSpec.spec s registry
-  Parun.Web.AppSpec.spec s
   Parun.Web.ArtSpec.spec s
   Parun.Web.BarSpec.spec s
   Parun.Web.CardSpec.spec s

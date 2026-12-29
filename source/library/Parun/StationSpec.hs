@@ -31,51 +31,16 @@
 -- toughness is greater.
 module Parun.StationSpec where
 
-import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.CardType as CardType
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.TurnRegisters as TurnRegisters
-
--- CR 122.1's charge counter, taken from the ENGINE rather than respelled here:
--- CR 122.1 makes counters of the same name interchangeable, so the string
--- Parun.Engine.Keyword.station mints and the one
--- data/cards/lumen-class-frigate.json's striations count have to be one key, and a
--- test that respelled it would pass on a board the card cannot see.
-charge :: CounterKind.CounterKind Keyword.Type.Keyword
-charge = CounterKind.Named Keyword.chargeCounter
-
--- Alice's board: one Lumen-Class Frigate and one creature per printing, all
--- Settled and untapped, with alice holding priority in her precombat main phase.
--- Three seats, for the reason the module header gives.
-board :: Printing.Printing -> [Printing.Printing] -> (ObjectId.ObjectId, [ObjectId.ObjectId], GameState.GameState)
-board frigate crew =
-  let (frigateId, gs0) = S.addPermanent frigate S.alice S.threePlayerGame
-      add (ids, g) p = let (oid, g1) = S.addPermanent p S.alice g in (ids <> [oid], g1)
-      (crewIds, gs1) = Foldable.foldl' add ([], gs0) crew
-   in ( frigateId,
-        crewIds,
-        gs1
-          { GameState.turn =
-              (GameState.turn gs1)
-                { TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
 
 isArtifact :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isArtifact oid gs = Set.member CardType.Artifact (Projection.cardTypesOf oid gs)

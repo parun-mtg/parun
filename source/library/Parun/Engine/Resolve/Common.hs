@@ -1041,14 +1041,13 @@ armsReflexive resolving source effect gs = case effect of
 
 -- The players a PlayerRef names, in CR 101.4's APNAP order -- playerRefPlayers
 -- answers in PlayerId order and says so, leaving the ordering rule to its
--- caller. Its callers all ask for the same reason -- the seats a resolution cost
--- is offered to (CR 118.12a), the seats a printed "may" is offered to (CR
+-- caller. Its callers all ask for the same reason -- the seats a resolution
+-- cost is offered to (CR 118.12a), the seats a printed "may" is offered to (CR
 -- 603.5), the seats a CR 608.2d either-or is announced by, the seats CR 111.2
 -- has creating tokens, the seats CR 201.4 has naming a card. Mana Leak's
--- reference names one and Rishadan
--- Cutpurse's names every opponent; the order is observable only where the
--- reference names more than one seat, which no printing in the pool does at the
--- naming caller (Petra Sphinx's is a target slot).
+-- reference names one and Rishadan Cutpurse's names every opponent; the order
+-- is observable only where the reference names more than one seat, as Conundrum
+-- Sphinx's does at the naming caller.
 apnapPlayersOf :: PlayerRef.PlayerRef -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 apnapPlayersOf ref legal resolving source controller gs =
   let named = Slots.playerRefPlayers legal resolving source controller gs ref

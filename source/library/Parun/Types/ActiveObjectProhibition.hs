@@ -14,7 +14,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- Parun.Types.Effect's Prohibit.
 --
 -- Read through Parun.Engine.RestrictedCreatures.prohibited, one
--- 'Prohibition.Prohibition' at a time: CR 602.5 at Parun.Engine.ActivationProhibition.cantActivate, CR
+-- 'Prohibition.Prohibition' at a time: CR 602.5 at Parun.Engine.ActivationProhibition.cantActivateGiven, CR
 -- 509.1b at Parun.Engine.CombatRestriction.blockProhibited, CR 502.3 and
 -- 701.26b at Parun.Engine.UntapRestriction.gathered, CR 122.6 at
 -- Parun.Engine.CounterRestriction.prohibited -- each unioned beside its printed
@@ -44,9 +44,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- a resolution stored has outlived the ability that made it, so
 -- Parun.Engine.IgnoredAbility is never asked about one.
 --
--- Runtime-only: card data writes Parun.Types.Prohibit, never one of these. It
--- has a codec (Parun.Codec.ActiveObjectProhibition) because a game in progress
--- has to be writable to JSON (#126).
+-- Runtime-only: card data writes Parun.Types.Prohibit, never one of these.
 data ActiveObjectProhibition = MkActiveObjectProhibition
   { source :: ObjectId.ObjectId,
     -- | CR 109.5's "you" for a Matching class, baked at resolution:

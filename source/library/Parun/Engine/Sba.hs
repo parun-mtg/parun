@@ -418,7 +418,7 @@ isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 --
 -- CR 303.4c's own wording splits that last clause differently, and both halves
 -- land in the SAME place here because a pool's candidate list already excludes
--- them: Target.creatureRecipients scans the battlefield of players still in the
+-- them: Target.creatureRecipientsGiven scans the battlefield of players still in the
 -- game, and Target.playerRecipients IS Game.stillPlaying. So an enchant-player
 -- Aura (CR 702.5d) whose player has left is illegal by the same test that judges
 -- every other Aura, with no player-only branch.
@@ -525,7 +525,7 @@ fallsOff pools gs oid =
 -- Pool.Creatures with no Filter is the shape MOST folded enchant slots in this
 -- pool carry (Unholy Strength), and the shape a granted "enchant creature" takes
 -- as well -- Card.foldEnchant leaves a lone
--- unfiltered instance exactly as printed, which is what keeps this arm reachable at all. Target.creatureRecipients tags every candidate
+-- unfiltered instance exactly as printed, which is what keeps this arm reachable at all. Target.creatureRecipientsGiven tags every candidate
 -- ToCreature, drawn from the battlefield objects owned by a still-playing player,
 -- so with no Filter to narrow that set "still legal" reduces EXACTLY to "still a
 -- creature, on the battlefield, owned by a player still in the game" -- a

@@ -86,15 +86,11 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Action as A
-import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CombatStep as CombatStep
-import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
-import qualified Parun.Types.DraftBooster as DraftBooster
-import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -102,9 +98,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
-import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.RuleFamily as RuleFamily
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
@@ -287,10 +281,6 @@ taxSpec s registry = Spec.describe s "Tax" $ do
         Spec.assertEqWith s "and the cast is counted" (commanderCastsOf after) [1]
       _ -> Spec.assertBool s False "expected one commander"
 
--- CR 903.13a: a Commander Draft of Commander Legends boosters, the default.
-commanderDraft :: Format.Format
-commanderDraft = Format.MkFormat RuleFamily.CommanderDraft Nothing (Set.singleton DraftBooster.CommanderLegends)
-
 -- CR 903.8: "each previous time the player casting it has cast IT". alice and
 -- bob each command a Jedit Ojanen; she has cast hers once, and then comes to own
 -- bob's (as Bronze Tablet would, CR 407.3). Casting his from the command zone
@@ -389,16 +379,6 @@ isActivationOf oid a = case a of
   A.Activate o _ -> o == oid
   _ -> False
 
--- The printed names of the cards in the command zone, in id order. NAMES and not
--- ids because CR 400.7 makes the object that arrives a different one from the
--- object that left.
-commandZoneNames :: GameState.GameState -> [CardName.CardName]
-commandZoneNames gs = Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (inCommandZone gs)
-
--- The same read of a player's hand.
-handNames :: PlayerId.PlayerId -> GameState.GameState -> [CardName.CardName]
-handNames pid gs = Maybe.mapMaybe (\oid -> fmap S.nameOf (Game.cardOf oid gs)) (Game.zoneMembers Zone.Hand pid gs)
-
 -- CR 903.10a's pool, which Shimatsu cannot serve: a 0/0 dies to CR 704.5f before
 -- it can attack.
 --
@@ -469,15 +449,6 @@ commanderDamageSpec s registry = Spec.describe s "CommanderDamage" $ do
         Spec.assertEqWith s "the two tallies stand apart at eleven each" (tallyFrom S.bob S.alice after, tallyFrom S.carol S.alice after) ([11], [11])
         Spec.assertEqWith s "and she took all 22 life" (S.lifeOf S.alice after) (Just 18)
       _ -> Spec.assertFailure s "expected bob's and carol's commanders on the battlefield"
-
--- Accepts CR 903.9a's offer; everything else is the identity answerer. The
--- default (Script.declining, via Replay.defaultAnswer) LEAVES the commander where
--- it is, so a test that wants the return has to say so -- which is what makes the
--- pair of cases below discriminating.
-reclaiming :: Prompt.Prompt r -> r
-reclaiming p = case p of
-  Prompt.ReturnCommander {} -> CommandZoneDecision.Returns
-  _ -> S.identityAnswer p
 
 -- Alice's board with her LIBRARY stocked, which commanderBoard's is not: its
 -- deck holds nothing but the commander, so every library count below would

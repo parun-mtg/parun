@@ -16,7 +16,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 -- another field here, and a wire shape that changed kind
 -- when the second one landed would break every document written before it.
 --
--- 'Fields.required' rather than a default, for Parun.Codec.Player's reason: a
+-- 'Fields.required' rather than a default: a
 -- document that does not say which options are in play is one whose reader
 -- would have to guess, and CR 800.2's options are settled before the game
 -- begins (CR 806.2).

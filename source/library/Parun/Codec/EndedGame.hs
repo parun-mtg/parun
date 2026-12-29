@@ -8,8 +8,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.EndedGame as EndedGame
 
--- | A bare object keyed by the record's field names. Runtime-only, as
--- Parun.Codec.PastTurn is.
+-- | A bare object keyed by the record's field names. Runtime-only.
 codec :: Codec.Codec EndedGame.EndedGame
 codec =
   Fields.object $

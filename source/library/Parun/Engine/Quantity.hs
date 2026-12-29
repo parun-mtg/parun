@@ -1434,7 +1434,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- away at the handoff rather than at whatever moment a snapshot had
         -- been captured.
         --
-        -- Game.enteredBattlefield and not a Scope.InHistory count: that arm matches a
+        -- Game.enteredBattlefieldChange and not a Scope.InHistory count: that arm matches a
         -- Filter against the event's characteristic snapshot, where this asks whether one
         -- particular id is the entrant.
         --

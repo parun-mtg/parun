@@ -56,9 +56,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- No CR 508.1c "unless" gate, because Parun.Types.ForbidAttack states none for it
 -- to carry.
 --
--- Runtime-only: card data writes the printed carrier, never one of these. It
--- does have a codec (Parun.Codec.ActiveAttackProhibition), because a game in
--- progress has to be writable to JSON (#126).
+-- Runtime-only: card data writes the printed carrier, never one of these.
 data ActiveAttackProhibition = MkActiveAttackProhibition
   { source :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId,

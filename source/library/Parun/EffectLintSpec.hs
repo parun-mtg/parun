@@ -713,9 +713,7 @@ isTokenR replacement = case replacement of
 -- for the sibling case (Modification.SetController's baked PlayerId, likewise
 -- accepted by its codec and likewise kept out of card data by a lint here).
 --
--- What makes the split expensive is NOT the codec -- Parun.Codec.ActiveReplacement
--- round-trips a baked pattern through the same ReplacementEffect codec a card
--- file uses (#126). It is that ReplacementEffect is the carrier for both halves:
+-- What makes the split expensive is that ReplacementEffect is the carrier for both halves:
 -- Face.replacementEffects, which a card authors, and ActiveReplacement.effect,
 -- which the engine bakes. A card-side / runtime-side split the way Duration and
 -- Expiry are split would therefore have to split or parameterize that whole sum,
@@ -2546,7 +2544,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offends c = not (Foldable.null (live c)) && Maybe.isNothing (Card.poolMeet (fmap TargetSlot.pool (live c)))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "no card's enchant pools fail to nest, since the fold then admits nothing" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Parun.Engine.Card.allTargetSlots binds the enchant slot under this name (Task 6), so a
+  -- Parun.Engine.Card.allTargetSlots binds the enchant slot under this name, so a
   -- mode declaring it would be silently shadowed.
   -- #199: no card authors a layer-2 control modification into an effect that
   -- RESOLVES. SetControllerToSource is the payload-free constructor and is

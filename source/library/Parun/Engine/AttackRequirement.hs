@@ -82,7 +82,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- so attacking anything attains that requirement's maximum.
 --
 -- What the instance multiset is NOT is CR 508.1d's maximum. Its total is an
--- upper bound on it, and Combat.attackCeiling is what turns the bound into the
+-- upper bound on it, and Combat.attackCeilingGiven is what turns the bound into the
 -- number: a creature restricted by its declaration's SIZE (Bonded Construct) is
 -- a candidate and mints an instance, yet the declaration obeying every instance
 -- at once can be one no player may make. The bound and the maximum coincide on a

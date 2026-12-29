@@ -88,68 +88,13 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
-import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.Zone as Zone
-
--- bob's turn with a spell on the stack, alice holding the Vultures, a Doomed
--- Traveler and a Mountain. `priority` is set for the cases that ask
--- Parun.Engine.Action.legalActions directly; the ones that run the priority loop
--- have it overwritten at entry, where CR 117.3a hands priority to the active
--- player.
-board ::
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-board vultures traveler mountain bolt =
-  let (vulturesId, gs1) = S.addHandCard vultures S.alice (Setup.emptyGame S.bothPlayers)
-      (travelerId, gs2) = S.addHandCard traveler S.alice gs1
-      (_, gs3) = S.addHandCard mountain S.alice gs2
-      (_, gs4) = S.spellOnStack bolt S.bob gs3
-   in ( vulturesId,
-        travelerId,
-        gs4
-          { GameState.turn =
-              (GameState.turn gs4)
-                { TurnRegisters.activePlayer = S.bob,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      )
 
 -- Synthetic Warden of Divided Edicts names ONE of its two player abilities. Its
 -- "players can't play lands" names none, which is what makes the two readings of
 -- CR 116.2d disagree observably.
 creatureBan :: AbilityName.AbilityName
 creatureBan = AbilityName.MkAbilityName (Text.pack "creature ban")
-
-isPlay :: Action.Type.Action -> Bool
-isPlay action = case action of
-  Action.Type.Play {} -> True
-  Action.Type.Pass -> False
-  Action.Type.Cast {} -> False
-  Action.Type.Activate _ _ -> False
-  Action.Type.TurnFaceUp {} -> False
-  Action.Type.Unlock _ _ -> False
-  Action.Type.DiscardFromHand _ -> False
-  Action.Type.PerformAsASorcery _ -> False
-  Action.Type.TurnConspiracyFaceUp _ -> False
-  Action.Type.Plot {} -> False
-  Action.Type.Foretell _ -> False
-  Action.Type.Suspend _ -> False
-  Action.Type.PutCompanionIntoHand -> False
-  Action.Type.RollPlanarDie -> False
-  Action.Type.RepeatPass -> False
-  Action.Type.PassAhead -> False
-  Action.Type.RerollShownDie _ _ -> False
-  Action.Type.Ignore _ _ -> False
-  Action.Type.EndEffect {} -> False
-  Action.Type.MakeLaterPayment {} -> False
-  Action.Type.PayLifeForMana _ _ -> False
-  Action.Type.ActivateManaAbility _ -> False
 
 -- Take the named action the first time it is offered and pass ever after,
 -- recording which player each ChooseAction prompt went to. That record is what
@@ -445,62 +390,6 @@ delaying s registry = Spec.describe s "CR 702.62a Delay" $ do
             (stockLibraries traveler (S.addCounter CounterKind.Time 3 pikerId gs))
 
     Spec.assertEqWith s "bob's upkeep takes nothing off" (exiledTimeCounters (runUntil delayAnswer (pastUpkeepOf 2) undelayed)) (Just 3)
-
--- Patriar's Humiliation (HBG, Arena) {W} Instant, "Target creature perpetually
--- loses all abilities, then Patriar's Humiliation deals damage to it equal to
--- the number of creatures you control", then Unsummon bouncing alice's `victim`
--- to her hand, where its suspend or plot functions (CR 702.62a, 702.170a). The
--- perpetual effect follows the card there (Duration.Perpetual).
---
--- The pair differs in what the Humiliation targets and in nothing else: the
--- victim, or bob's Goblin Piker. Both boards spend the same Plains and Island,
--- so the lands `base` holds are untapped on each.
---
--- Answers the bounced card, when it is the only card in alice's hand, and the
--- board after the bounce.
-humiliatedBoard ::
-  (Stack.HasCallStack) =>
-  GameState.GameState ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Printing.Printing ->
-  Bool ->
-  (Maybe ObjectId.ObjectId, GameState.GameState)
-humiliatedBoard base victim plains island piker humiliation unsummon onVictim =
-  let lands = S.landsFor island S.alice 1 (S.landsFor plains S.alice 1 base)
-      (victimId, g1) = S.addPermanent victim S.alice lands
-      (pikerId, g2) = S.addPermanent piker S.bob g1
-      (humiliationId, g3) = S.addHandCard humiliation S.alice g2
-      (unsummonId, g4) = S.addHandCard unsummon S.alice g3
-      atMain =
-        g4
-          { GameState.turn =
-              (GameState.turn g4)
-                { TurnRegisters.activePlayer = S.alice,
-                  TurnRegisters.phase = Phase.PrecombatMain,
-                  TurnRegisters.priority = Just S.alice
-                }
-          }
-      castAt :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-      castAt spell target g = S.runPure (aimAtObject target) g (S.cast S.alice spell >> Stack.resolveTop)
-      humiliated :: GameState.GameState
-      humiliated = castAt humiliationId (if onVictim then victimId else pikerId) atMain
-      bounced = castAt unsummonId victimId humiliated
-      inHand = case Game.zoneMembers Zone.Hand S.alice bounced of
-        [oid] -> Just oid
-        _ -> Nothing
-   in (inHand, bounced)
-
--- Aims a spell at `oid`, PICKED OUT OF THE OFFERED SET rather than built,
--- so a target the engine did not offer cannot pass (CR 608.2b).
-aimAtObject :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-aimAtObject oid p = case p of
-  Prompt.ChooseTargets _ _ _ slots ->
-    Map.map (\(_, recipients) -> maybe Set.empty Set.singleton (Foldable.find (\r -> Recipient.objectOf r == Just oid) (Set.toList recipients))) slots
-  _ -> S.identityAnswer p
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = do

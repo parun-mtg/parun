@@ -73,7 +73,7 @@ import qualified Parun.Types.Zone as Zone
 -- Cast.pileCandidates', the one the cast side reads for the other half of that
 -- sentence, so neither side can drift from the other about which card is on top.
 --
--- Reading the OBJECT-BORNE permission with Cast.permitsPlayUnderPermission and not
+-- Reading the OBJECT-BORNE permission with Cast.permitsLandPlayUnderPermission and not
 -- Cast.permitsCastFromExile is the whole of what makes this the PLAY side: the
 -- plotted and foretold permissions that one also folds in each say "may cast it"
 -- (CR 702.170d, CR 702.143a), where CR 601.1a makes playing a card either
@@ -384,12 +384,7 @@ legalMenuGiven snapshot pid gs =
       -- uses. Threaded into the cost and target gates too, which used to hoist
       -- a board apiece per call and so per permanent (#716). The caller takes
       -- it (legalMenuGiven), so consecutive grants can share one.
-      --
-      -- Not implemented: nothing asserts that line. An allocation guard held it
-      -- with a fixture per depth of the gate chain -- a mana ability stops at
-      -- CR 605.1a and never reaches those two gates, a non-mana one runs the
-      -- whole chain -- until measuring bytes was judged too compiler-specific
-      -- to keep. A regression here fails nothing (gap #578).
+      -- No test asserts that line, by choice; see #578.
       --
       -- Per object, a mana payment neither the plain sources settle
       -- (Mana.plainPayable) nor the ceiling refuses (Mana.ceilingAdmits)

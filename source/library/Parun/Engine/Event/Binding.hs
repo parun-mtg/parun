@@ -1721,12 +1721,10 @@ turnedFaceUpSlots subject = case subject of
 -- is, since CR 800.4a can take the Aura from the game with its host. The
 -- host's CR 400.7e arrival is `departedCard` there, on `became`'s terms for a
 -- Self subject (Journey to Eternity's "return it").
---
--- Not implemented: the EQUIPMENT bearer of an Attached subject, which CR 704.5n
--- leaves standing, so CR 400.7f mints no incarnation for it and the floor
--- over-claims `became`. The classification is per CONDITION and cannot see the
--- bearer's subtypes; nothing in the pool reads the slot there (Skullclamp's
--- payload names none) (#3153).
+-- An EQUIPMENT bearer of an Attached subject is over-claimed `became`: CR 704.5n
+-- leaves it standing, so CR 400.7f mints no incarnation for it, and the
+-- classification is per CONDITION and cannot see the bearer's subtypes. No
+-- printed Equipment reads the slot there; see #3153.
 --
 -- Nothing for a Haunted subject (rule 702.55b's ability speaks about the
 -- creature it HAUNTS, never the deceased).

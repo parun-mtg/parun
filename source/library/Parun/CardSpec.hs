@@ -3619,7 +3619,7 @@ withCountersFilters w =
 --
 -- The COST half is SlotPoolFramed: Parun.Engine.Resolve.Effect.payGatePaidBy
 -- measures and pays it with the resolving object's slots (Cost.canPayReading,
--- Cost.payReading), the map Cost.announcedSlots hands an announced cost, so
+-- Cost.payReadingThen), the map Cost.announcedSlots hands an announced cost, so
 -- Filter.IsBound there reads them -- Calim, Djinn Emperor's "two other cards
 -- named Calim". It was SlotlessCostFramed while the gate read no slots (#2881).
 --
@@ -4377,13 +4377,6 @@ namedCopyReferenceFilters names = case names of
   NamedCopySource.AtRandom from -> (Unframed, FromReference.filter from) : foldMap quantityFilters (FromReference.amount from)
   -- The objects whose mana costs narrow the picks are named by a ref of their own.
   NamedCopySource.SameManaCostAs ref from -> namedCopyReferenceFilters (NamedCopySource.AtRandom from) <> objectRefFilters ref
-
--- A conjure reference pick's bound, the one Quantity the card half carries.
-conjureCardsAmount :: ConjureCards.ConjureCards card -> [Quantity.Type.Quantity]
-conjureCardsAmount cards = case cards of
-  ConjureCards.Written {} -> []
-  ConjureCards.Duplicate {} -> []
-  ConjureCards.Reference from -> Maybe.maybeToList (FromReference.amount from)
 
 -- A named original carries no filter, a defined one's are its card's, walked
 -- by the copy arms of the effect collector, and a reference pick's are
@@ -6304,14 +6297,6 @@ restrictedFilters :: RestrictedCreatures.RestrictedCreatures ObjectRef.ObjectRef
 restrictedFilters restricted = case restricted of
   RestrictedCreatures.Named ref -> frame SourceHostFramed (objectRefFilters ref)
   RestrictedCreatures.Matching f -> [(StoredClassFramed, f)]
-
--- Tag a Filter position as an EFFECT's ObjectRef -- one whose evaluator supplies
--- the SOURCE's host AND the resolution's own state. An ObjectRef's own Filter is
--- always one, whatever
--- effect carries it, because Parun.Engine.Resolve.Slots.objectRefObjects is the single
--- site that turns an ObjectRef into objects.
-sourceHosted :: [Filter.Type.Filter Keyword.Keyword] -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-sourceHosted = fmap ((,) SourceHostFramed)
 
 -- Tag a Filter position as a SEARCH's, the one position whose evaluator supplies
 -- Filter.View.canAttachToSubject (CR 701.3a from the candidate's side).

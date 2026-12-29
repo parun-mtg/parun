@@ -152,11 +152,10 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- equality, which cannot tell rule 702.6a's ability from a card that printed
     -- the same words. The objection to a field was that it would let a card
     -- author a lie about a minter's work; the answer is a lint rather than an
-    -- absent key, since Parun.Codec.GameState reaches this type through
-    -- Parun.Codec.Object and an ability on the stack has to round-trip its stamp
-    -- either way. Parun.CardSpec's "CR 702 no card claims a keyword minted an
-    -- ability it printed" is that lint, over every ability a face prints and
-    -- every ability a layer-6 grant carries.
+    -- absent key, since a card writes the key for an exhaust ability.
+    -- Parun.CardSpec's "CR 702 no card claims a keyword minted an ability it
+    -- printed" is that lint, over every ability a face prints and every ability a
+    -- layer-6 grant carries.
     --
     -- THE WHOLE KEYWORD rather than a Parun.Types.KeywordFamily, because CR
     -- 702.184a's station and CR 702.177a's exhaust are nullary and that type

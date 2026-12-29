@@ -1332,7 +1332,7 @@ trampleSpec s registry =
       Spec.assertEqWith s "one Ogre took all 3 and died, the other lived" (S.creaturesInPlay S.bob after) 1
 
 -- #29: a blocker declared in the declare blockers step can be gone by the combat
--- damage step -- since M3a the pool has instant-speed removal. CR 509.1h keeps the
+-- damage step, removed at instant speed. CR 509.1h keeps the
 -- attacker BLOCKED (the combat map is the record and is deliberately not mutated,
 -- #28), but CR 510.1c assigns damage only to the creatures CURRENTLY blocking it.
 -- Removal happens between declareBlockers and dealCombatDamage, which is exactly
@@ -1692,7 +1692,7 @@ m2cPropertySpec s =
 -- which Parun.Engine.Event.Binding.eventBindings tags Recipient.ToObject because
 -- the trigger condition says nothing about the entrant's card types.
 --
--- All three clauses of that rule are live: the creature one has been since M3a, CR
+-- All three clauses of that rule are live: the creature one always was, CR
 -- 306.8's loyalty removal made the planeswalker one so (#494), and CR 120.3h's
 -- defense-counter removal made the battle one so.
 --

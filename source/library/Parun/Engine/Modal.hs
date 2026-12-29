@@ -250,14 +250,6 @@ modesClauses chosen m = Foldable.concatMap (\(mi, mode) -> zipWith (\n clause ->
 modesTargetSlots :: Seq.Seq ModeIndex.ModeIndex -> Modal.Modal card ability -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
 modesTargetSlots chosen m = Map.unions (fmap (\mi -> instanceTargetSlots mi m) (instancesOf chosen))
 
--- CR 702.96b: the same modal with every mode's target slots dropped, which is
--- what "that spell won't require any targets" leaves a castability gate to judge
--- -- the MODES are still chosen and still have to be choosable, so this is
--- narrower than answering the gate True. Parun.Engine.Cast.targetable is the
--- reader.
-untargeted :: Modal.Modal card ability -> Modal.Modal card ability
-untargeted m = m {Modal.modes = fmap (\mode -> mode {Mode.targetSlots = Map.empty}) (Modal.modes m)}
-
 -- One chosen instance's target slots, renamed under that instance's slot names.
 -- The inverse of the projection instanceView applies before running the
 -- instance's effects, which still read the printed names.
@@ -413,12 +405,6 @@ instanceOf name =
    in case suffixed Text.empty (SlotName.unwrap name) of
         (rest, occurrence) -> case suffixed (Text.pack "splice") rest of
           (base, splice) -> (SlotName.MkSlotName base, splice, occurrence)
-
--- The target slots of one mode by index (CR 700.2c: only the chosen mode's
--- slots). Nothing if the index is out of range (total).
-modeTargetSlots :: ModeIndex.ModeIndex -> Modal.Modal card ability -> Maybe (Map.Map SlotName.SlotName TargetSlot.TargetSlot)
-modeTargetSlots (ModeIndex.MkModeIndex n) m =
-  fmap Mode.targetSlots (Seq.lookup (Natural.toIntSaturating n) (Modal.modes m))
 
 -- The number a mode count settles to (settle), Nothing where it is still to be
 -- computed.

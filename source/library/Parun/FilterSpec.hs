@@ -1664,9 +1664,9 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
     -- CR 702.14a: landwalk "appears within an object's rules text as
     -- '[type]walk'", so "creature with islandwalk" holds a land-type word one
-    -- level down. No card in the pool filters by a landwalk yet; the
-    -- gameplay-level proof of the same descent is CombatSpec's
-    -- TextChangedLandwalk, which reaches rewriteKeyword through a GRANT.
+    -- level down. Merfolk Assassin's target filter is one; the gameplay-level
+    -- proof of the same descent is CombatSpec's TextChangedLandwalk, which
+    -- reaches rewriteKeyword through a GRANT.
     Spec.it s "descends into a keyword's own land type" $ do
       Spec.assertEqWith
         s
@@ -1694,9 +1694,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
 
     -- CR 702.29e's "[Type]cycling" is rule 702's OTHER "[type]", and the rule's
     -- own example is a basic land type: "usually a subtype (as in
-    -- 'mountaincycling')". Nothing in the pool prints typecycling; the arm
-    -- exists because rewriteKeyword classifies every keyword by whether it holds
-    -- a word rather than naming landwalk.
+    -- 'mountaincycling')". The arm exists because rewriteKeyword classifies
+    -- every keyword by whether it holds a word rather than naming landwalk.
     Spec.it s "descends into a typecycling criterion too" $ do
       let cost = Cost.MkCost {Cost.mana = Nothing, Cost.components = []}
       Spec.assertEqWith
@@ -1738,11 +1737,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
         (Filter.Type.HasKeyword (Keyword.Hexproof Nothing))
 
     -- CR 702.16a's "[quality]" is the same carrier one rule along, and CR 612.2
-    -- reaches it on the same terms. Apostle of Purifying Light's quality is a
-    -- colour, so nothing in the pool changes an answer here today; the arm exists
-    -- because rewriteKeyword classifies a keyword by whether it holds a word, and
-    -- this one does. It is a REGRESSION FENCE and not a proof: nothing else in the
-    -- tree observes it, which the PR that landed protection says outright.
+    -- reaches it on the same terms. The arm exists because rewriteKeyword
+    -- classifies a keyword by whether it holds a word, and this one does.
     Spec.it s "descends into a protection quality" $ do
       Spec.assertEqWith
         s
