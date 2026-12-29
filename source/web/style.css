@@ -3458,13 +3458,13 @@ details.commander-damage > summary::-webkit-details-marker {
    per zone (two lines of tiles overflow them); the stack lane taking the
    seats' room (it is capped and scrolls instead).
 
-   The other seats at the top, yours at the foot, and the stack between,
-   as tall as its items up to a cap. The table fits the screen: a board
-   too tall for it shrinks the seats, each scrolling in its own box. */
+   The other seats at the top, yours at the foot, sharing the room neither
+   needs, so a spell on the stack between them, as tall as its items up to a
+   cap, moves no permanent while there is room. The table fits the screen: a
+   board too tall for it shrinks the seats, each scrolling in its own box. */
 .table {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   height: 100%;
 }
 
@@ -3483,7 +3483,8 @@ details.commander-damage > summary::-webkit-details-marker {
 }
 
 .seat.you {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  justify-content: flex-end;
   min-height: 0;
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -3522,10 +3523,19 @@ details.commander-damage > summary::-webkit-details-marker {
   border-bottom: 1px solid var(--line);
 }
 
+.opponents {
+  flex-grow: 1;
+}
+
 .opponents:not(.several),
 .teammates:not(.several) {
   display: flex;
   flex-direction: column-reverse;
+}
+
+/* Its head at the top of a box taller than the seat. */
+.opponents:not(.several) > .seat {
+  flex-grow: 1;
 }
 
 /* Several seats' boxes open at their foot too: column-reverse starts a
@@ -3839,15 +3849,19 @@ details.pile > summary > .remembered {
 .battlefield {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
 }
 
 .battlefield > .back {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  align-self: stretch;
+  justify-content: center;
   gap: 0 28px;
+}
+
+.seat > .empty {
+  text-align: center;
 }
 
 .seat.opponent .battlefield > .back,
@@ -3855,14 +3869,19 @@ details.pile > summary > .remembered {
   flex-wrap: wrap-reverse;
 }
 
-/* A faint line between the creatures and what stands behind them. */
-.battlefield > .row.front + .back {
-  border-top: 1px dashed var(--line);
-}
+/* The lands a line of their own where the screen has the height for three
+   on each side; on a shorter one, or in a replay, whose controls take the
+   height, that third line would only scroll. */
+@media (min-width: 600px) and (min-height: 1000px) {
+  main.game:not(.replay, .spectating) .table > .seat .battlefield > .back,
+  main.game:not(.replay, .spectating) .table > :not(.several) > .seat .battlefield > .back {
+    flex-direction: column;
+    align-items: center;
+  }
 
-.seat.opponent .battlefield > .back:has(+ .row.front),
-.seat.teammate .battlefield > .back:has(+ .row.front) {
-  border-bottom: 1px dashed var(--line);
+  main.game:not(.replay, .spectating) .table > :not(.several) > .seat .battlefield > .back {
+    flex-direction: column-reverse;
+  }
 }
 
 /* Never shorter than its tiles (no min-height of 0): a battlefield short
@@ -3872,6 +3891,7 @@ details.pile > summary > .remembered {
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--gap);
   max-width: 100%;
   /* Room for a tapped tile's turned corners. */
@@ -3979,35 +3999,20 @@ details.pile.phased .card {
   display: none;
 }
 
-/* The stack: a lane between the seats, a quiet rule while it is empty;
-   as tall as its items up to 30% of the table, then scrolling. */
+/* The stack: a lane between the seats, no room taken while it is empty; as
+   tall as its items up to 30% of the table, then scrolling. */
 .stack-lane {
-  flex: 1 0 auto;
+  flex: none;
   display: flex;
   flex-direction: column;
-  min-height: 44px;
   max-height: 30%;
   padding: 8px 12px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
-/* Centred while it fits, and scrolled from its top once it does not. */
-.stack-lane > * {
-  margin-block: auto;
-}
-
-.stack-empty {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.stack-empty::before,
-.stack-empty::after {
-  content: "";
-  flex: 1;
-  border-top: 1px dashed var(--control);
+.stack-lane:empty {
+  padding: 0;
 }
 
 .stack {
@@ -4094,6 +4099,8 @@ details.pile.phased .card {
 .hand-cards {
   display: flex;
   align-items: flex-end;
+  /* From its start once too long, or its first cards could not be reached. */
+  justify-content: safe center;
   overflow-x: auto;
   scrollbar-width: thin;
   padding: 18px 4px 10px;
@@ -4171,7 +4178,7 @@ body.dragging .sheet-backdrop {
    stays short enough to keep in view; and the hand's tiles narrow as far as
    fits a hand of five or so before they overlap, all one height, each name
    wrapping onto a second line and its cost below it. */
-@media (max-width: 599px), (max-width: 899px) and (max-height: 520px) {
+@media (max-width: 599px), (max-height: 520px) {
   .seat-head .counts {
     flex: 1 1 0;
     flex-wrap: nowrap;
@@ -5116,9 +5123,10 @@ body.dragging .sheet-backdrop {
   color: var(--act);
 }
 
-/* From 900px: a game's prompt beside the hand, under the table's whole width
-   (Question's table); a replay's or an onlooker's side column beside both. */
-@media (min-width: 900px) {
+/* From 900px, but for a phone held sideways: a game's prompt beside the
+   hand, under the table's whole width (Question's table); a replay's or an
+   onlooker's side column beside both. */
+@media (min-width: 900px) and (min-height: 521px) {
   main.game {
     grid-template-columns: minmax(0, 1fr) var(--side-w);
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -5160,10 +5168,11 @@ body.dragging .sheet-backdrop {
   }
 
   /* A game's question keeps to the column's foot, beside the hand, its
-     answers in one place however long it is. */
+     answers in one place however long it is, its choices scrolling before
+     they take the table's height. */
   .prompt:has(> .foot) {
     order: 1;
-    max-height: 52dvh;
+    max-height: max(300px, 40dvh);
     margin-top: auto;
     padding: 0;
     border-bottom: 0;
@@ -5198,11 +5207,11 @@ body.dragging .sheet-backdrop {
 
 }
 
-/* A phone held sideways: the prompt beside the table as from 900px, the
+/* A phone held sideways, however wide: the prompt beside the table, the
    hand under it in a wider side column, so the table keeps the screen's
    height but the turn bar's; tiles at a phone's size. The card read still
    opens over the table. */
-@media (min-width: 600px) and (max-width: 899px) and (max-height: 520px) {
+@media (min-width: 600px) and (max-height: 520px) {
   :root {
     --card-w-size: 92px;
   }

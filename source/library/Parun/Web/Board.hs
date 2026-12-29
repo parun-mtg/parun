@@ -247,12 +247,12 @@ fromFoot board =
   let (before, from) = break ((== foot board) . Just . SeatView.player) (PlayerView.seats board)
    in from <> before
 
--- | The stack, a lane between the seats taking the room they leave; said
--- empty while it is.
+-- | The stack, a lane between the seats: always there, so nothing beside it
+-- is redrawn as it fills, and with nothing in it while it is empty.
 stackArea :: Naming.Naming -> Marks msg -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> [Html.Html msg]
 stackArea naming marks texts board =
   [ Element.el "div" ["stack-lane"] [] $ case PlayerView.stack board of
-      [] -> [Element.el "p" ["stack-empty", "eyebrow"] [] [Element.string "Stack empty"]]
+      [] -> []
       items ->
         [ Element.el
             "section"
@@ -342,7 +342,7 @@ seatArea naming marks board own s =
       row cls objects = Monad.guard (not (Foldable.null objects)) *> [Element.keyed "div" ["row", cls] [] (Foldable.concatMap group (List.groupBy alike (Wording.ordered board objects)))]
       front = row "front" creatures
       -- Behind the creatures, the other permanents and the lands, sharing a
-      -- line where they fit (style.css).
+      -- line but on a tall screen (style.css).
       back = Monad.guard (not (Foldable.null others && Foldable.null lands)) *> [Element.el "div" ["back"] [] (row "others" others <> row "lands" lands)]
       labelled cls glyph title objects = Monad.guard (not (Foldable.null objects)) *> [Element.el "div" ["row", cls] [Element.attr "aria-label" (Text.pack title)] (Element.el "span" ["row-label"] [] (foldMap (pure . Icon.icon []) glyph <> [Element.string title]) : fmap tileOf objects)]
       extra = labelled "command" (Icon.zoneIcon Zone.Command) "Command zone" commanded
