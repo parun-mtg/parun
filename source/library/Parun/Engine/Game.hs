@@ -1797,7 +1797,9 @@ cardOfSource gs mSource = case mSource of
     Source.OfInherentTrigger _ -> Nothing
 
 cardOfPrinting :: PrintingId.PrintingId -> GameState.GameState -> Maybe Card.Type.Card
-cardOfPrinting pid gs = fmap Printing.card (printingOf pid gs)
+cardOfPrinting pid gs = case printingOf pid gs of
+  Nothing -> Nothing
+  Just printing -> Just $! Printing.card printing
 
 -- `cardOfSource` above as an ID, to hand the same printing to a NEW object: CR
 -- 707.12's copy of a card. Nothing for a source with no card and no interned
@@ -2011,7 +2013,9 @@ faceUpCopiable value oid gs = do
 -- (Object.duplicate), which outlive CR 400.7 where a stamp does not. Every read
 -- of an object's stamp goes through here, so the two cannot drift.
 copyStampOf :: Object.Object -> Maybe PC.ProjectedCharacteristics
-copyStampOf obj = Foldable.asum [Binding.copyOf (Object.bindings obj), Object.duplicate obj]
+copyStampOf obj = case Binding.copyOf (Object.bindings obj) of
+  Nothing -> Object.duplicate obj
+  stamped -> stamped
 
 -- CR 707.2 / 601.2a-f / 601.3: `face` with the cast-time values its copy stamp
 -- carries laid over it, so a card carrying copiable values other than its
@@ -2162,7 +2166,10 @@ faceOf oid gs = faceOfObject gs =<< lookupLayerOne oid gs
 faceOfObject :: GameState.GameState -> Object.Object -> Maybe (Face.Face Card.Type.Card)
 faceOfObject gs obj = case Object.facing obj of
   Facing.FaceDown state -> Just (Card.faceDownFace (FaceDownState.listed state))
-  Facing.FaceUp -> fmap (resolveFaceFor (Just obj)) (cardOfSource gs (Just (Object.source obj)))
+  -- The face forced, as every caller reads it.
+  Facing.FaceUp -> case cardOfSource gs (Just (Object.source obj)) of
+    Nothing -> Nothing
+    Just card -> Just $! resolveFaceFor (Just obj) card
 
 -- CR 201.1 / 709.4a: the names of the object an id names -- `faceOf`'s plural
 -- companion, and the value Parun.Engine.Projection.View.baseCharacteristics seeds

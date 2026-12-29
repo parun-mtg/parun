@@ -4202,15 +4202,17 @@ madnessDiscardExile =
 -- MEMBERSHIP and not a count: a second instance is redundant. NOT exhaustive,
 -- where expansionOf is: a keyword whose meaning is a static ability is rare.
 mintedStaticAbilitiesOf :: Set.Set Keyword.Keyword -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card)]
-mintedStaticAbilitiesOf =
-  let staticsOf keyword = case keyword of
-        Keyword.LivingMetal -> [livingMetal]
-        Keyword.Dash _ -> [whilePaid (KeywordDesignator.OfFamily KeywordFamily.Dash) (NonEmpty.singleton (Modification.GainKeyword Keyword.Haste))]
-        Keyword.Blitz _ -> [whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste :| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)])]
-        Keyword.Reconfigure _ -> [reconfigured]
-        Keyword.Impending _ -> [impendingNotCreature]
-        _ -> []
-   in foldMap staticsOf . Set.toAscList
+mintedStaticAbilitiesOf = Maybe.mapMaybe mintedStaticAbilityOf . Set.toAscList
+
+-- One keyword's of mintedStaticAbilitiesOf's.
+mintedStaticAbilityOf :: Keyword.Keyword -> Maybe (StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Card))
+mintedStaticAbilityOf keyword = case keyword of
+  Keyword.LivingMetal -> Just livingMetal
+  Keyword.Dash _ -> Just (whilePaid (KeywordDesignator.OfFamily KeywordFamily.Dash) (NonEmpty.singleton (Modification.GainKeyword Keyword.Haste)))
+  Keyword.Blitz _ -> Just (whilePaid (KeywordDesignator.OfKeyword keyword) (Modification.GainKeyword Keyword.Haste :| [Modification.GainAbility (GrantedAbility.Triggered blitzDraw)]))
+  Keyword.Reconfigure _ -> Just reconfigured
+  Keyword.Impending _ -> Just impendingNotCreature
+  _ -> Nothing
 
 -- CR 702.109a's and CR 702.152a's "as long as this permanent's [dash or blitz]
 -- cost was paid", a condition re-asked on every projection.

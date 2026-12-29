@@ -1836,7 +1836,10 @@ objectsOfSlots = Map.filter (not . Set.null) . fmap (Set.fromList . Maybe.mapMay
 -- The copy snapshot stored on an object, if any (CR 707.2): a copy effect's
 -- stamp, over the object's own (`ownCopySource`).
 copyOf :: Map.Map SlotName.SlotName Binding.Binding -> Maybe ProjectedCharacteristics.ProjectedCharacteristics
-copyOf m = Binding.copy =<< Foldable.asum [Map.lookup copySource m, Map.lookup ownCopySource m]
+copyOf m
+  -- Nearly every object, on a read every walk makes of every object.
+  | Map.null m = Nothing
+  | otherwise = Binding.copy =<< Foldable.asum [Map.lookup copySource m, Map.lookup ownCopySource m]
 
 -- A copy effect's stamp alone, without the object's own values beneath it
 -- (CR 707.2, 613.2a).

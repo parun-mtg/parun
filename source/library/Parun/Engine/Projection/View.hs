@@ -153,7 +153,7 @@ viewOfCardLapsed lapsed face =
           -- CR 604.3 / 702.114a: a CDA functions in all zones, and this view
           -- enters no CR 613 fold, so devoid is applied here.
           Filter.colors =
-            if definesColorless (Face.keywordSet face)
+            if definesColorless (\keyword -> Map.member keyword (Face.keywords face))
               then Set.empty
               else printedColorsOf face,
           Filter.damageColors = Nothing,
@@ -1549,7 +1549,7 @@ applyCopyException this own snapshot exception = case exception of
           { PC.colors = set,
             PC.underlyingColors = set,
             PC.strippedColors = set,
-            PC.keywords = Map.filterWithKey (\keyword _ -> not (definesColorless (Set.singleton keyword))) (PC.keywords snapshot),
+            PC.keywords = Map.filterWithKey (\keyword _ -> not (definesColorless (== keyword))) (PC.keywords snapshot),
             PC.characteristicColors = Nothing
           }
   -- CR 707.9b over CR 202.1: no mana cost, so CR 202.3a's mana value 0. The
@@ -1589,7 +1589,7 @@ applyCopyException this own snapshot exception = case exception of
           { PC.colors = PC.colors mine,
             PC.underlyingColors = PC.colors mine,
             PC.strippedColors = PC.colors mine,
-            PC.keywords = Map.filterWithKey (\keyword _ -> not (definesColorless (Set.singleton keyword))) (PC.keywords snapshot),
+            PC.keywords = Map.filterWithKey (\keyword _ -> not (definesColorless (== keyword))) (PC.keywords snapshot),
             PC.characteristicColors = Nothing
           }
 
@@ -1866,13 +1866,17 @@ staticAbilitiesOf carrier gs =
       -- data/scenarios/copy/cr-607-5-*-then-cytoshaped-into-another-loses-haste
       -- prove it.
       linked keyword = not (Keyword.linksCastPayment keyword) || Game.acquisitionOf carrier gs == Acquisition.Own
-      minted = Keyword.mintedStaticAbilitiesOf . Set.filter (\keyword -> linked keyword && mintsPaidStatics isOwn keyword carrier gs)
+      mints keyword = Maybe.isJust (Keyword.mintedStaticAbilityOf keyword) && linked keyword && mintsPaidStatics isOwn keyword carrier gs
+      -- Nearly no keyword mints one, and this is asked of every permanent.
+      withMinted held printed = case filter mints (Map.keys held) of
+        [] -> printed
+        keywords -> printed <> Keyword.mintedStaticAbilitiesOf (Set.fromList keywords)
    in case carriedOrFaceOf carrier gs of
-        Right snapshot -> PC.staticAbilities snapshot <> minted (Map.keysSet (PC.keywords snapshot))
+        Right snapshot -> withMinted (PC.keywords snapshot) (PC.staticAbilities snapshot)
         -- The printed read reaches a copied Room too, and has to: copiableSnapshotOf
         -- above answers Nothing for one, and Game.faceOf answers with the copied card's
         -- halves subtracted by THIS object's designations (CR 709.5).
-        Left printed -> foldMap (\face -> Face.staticAbilities face <> minted (Face.keywordSet face)) printed
+        Left printed -> maybe [] (\face -> withMinted (Face.keywords face) (Face.staticAbilities face)) printed
 
 -- CR 702.152b: does this instance of `keyword` on `oid` mint the static
 -- abilities conditioned on its cost having been paid? Not where the payment was
@@ -1940,7 +1944,9 @@ grantedStaticAbilitiesOf oid gs =
                 GrantedAbility.Static sa <- AbilitySticker.abilities sticker
                 pure (StickerPlacement.timestamp placement, sa)
         _ -> []
-   in List.sortOn fst (Foldable.concatMap grant (StoredEffects.continuousEffects (GameState.stored gs)) <> stickered)
+   in case Foldable.concatMap grant (StoredEffects.continuousEffects (GameState.stored gs)) <> stickered of
+        [] -> []
+        grants -> List.sortOn fst grants
 
 -- CR 116.2: the special actions this object's copiable rules text grants -- its
 -- copy snapshot's when it has one (CR 707.2a), its printed face's otherwise.
@@ -2152,7 +2158,9 @@ baseCharacteristics printed oid gs = case printed of
     -- so that CR 719.5's "remain the same" is visible as the default: everything
     -- the seed builds is the printed value, and withPrototype below rewrites exactly
     -- the four characteristics rule 719.3b names.
-    withPrototype oid gs face $
+    -- The face and its type line forced, so that a field read straight off
+    -- either is that field and not a thunk of it.
+    seq (Face.typeLine face) . withPrototype oid gs face $
       -- The seed predates every layer, so it can describe no object: every view
       -- is Nothing. That silences the printed box's board-reading shapes only
       -- where they go through this view at all -- Parun.Engine.Count.evaluate
@@ -2362,17 +2370,19 @@ baseCharacteristics printed oid gs = case printed of
 --
 -- The FIRST inset frame: CR 719.1 gives a card only one.
 withPrototype :: ObjectId.ObjectId -> GameState.GameState -> Face.Face Card.Type.Card -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-withPrototype oid gs face pc = case (maybe False Object.prototyped (Game.lookupObject oid gs), Keyword.prototypes (Face.keywordSet face)) of
-  (True, frame : _) ->
-    -- CR 202.2 with rule 719.3b's second sentence. printedColorsOf's own
-    -- shape, with the inset cost in place of the printed one: a colour
-    -- indicator is a separate characteristic (CR 204.2) that rule 719.3b does
-    -- not name, so it survives.
-    (inPrototypeFrame frame pc)
-      { PC.colors = colorsWithCost face (Just (Prototype.cost frame)),
-        PC.underlyingColors = underlyingColorsWithCost face (Just (Prototype.cost frame)),
-        PC.strippedColors = strippedColorsWithCost (Game.isToken oid gs) face (Just (Prototype.cost frame))
-      }
+withPrototype oid gs face pc = case Game.lookupObject oid gs of
+  Just object
+    | Object.prototyped object,
+      frame : _ <- Keyword.prototypes (Face.keywordSet face) ->
+        -- CR 202.2 with rule 719.3b's second sentence. printedColorsOf's own
+        -- shape, with the inset cost in place of the printed one: a colour
+        -- indicator is a separate characteristic (CR 204.2) that rule 719.3b does
+        -- not name, so it survives.
+        (inPrototypeFrame frame pc)
+          { PC.colors = colorsWithCost face (Just (Prototype.cost frame)),
+            PC.underlyingColors = underlyingColorsWithCost face (Just (Prototype.cost frame)),
+            PC.strippedColors = strippedColorsWithCost (Game.isToken oid gs) face (Just (Prototype.cost frame))
+          }
   _ -> pc
 
 -- CR 719.3b: a record with the inset frame's mana cost, power and toughness, and
@@ -2527,12 +2537,12 @@ strippedColorsWithCost token face cost
   | otherwise = manaCostColors cost
 
 -- CR 702.114a. The one place that decides what devoid means.
-definesColorless :: Set.Set Keyword.Type.Keyword -> Bool
-definesColorless = Set.member Keyword.Type.Devoid
+definesColorless :: (Keyword.Type.Keyword -> Bool) -> Bool
+definesColorless holds = holds Keyword.Type.Devoid
 
 -- CR 702.73a, definesColorless' twin: the one place changeling is decided.
-definesEveryCreatureType :: Set.Set Keyword.Type.Keyword -> Bool
-definesEveryCreatureType = Set.member Keyword.Type.Changeling
+definesEveryCreatureType :: (Keyword.Type.Keyword -> Bool) -> Bool
+definesEveryCreatureType holds = holds Keyword.Type.Changeling
 
 -- CR 604.3a(1): the subtypes a characteristic-defining static ability defines
 -- (Stonework Packbeast, Mistform Ultimus, Planar Nexus); none for any other
@@ -2556,7 +2566,7 @@ definedSubtypesOf :: Face.Face Card.Type.Card -> Set.Set Subtype.Type.Subtype
 definedSubtypesOf face =
   Set.unions
     [ Set.fromList (TypeLine.subtypes (Face.typeLine face)),
-      if definesEveryCreatureType (Face.keywordSet face) then Subtype.everyCreatureType else Set.empty,
+      if definesEveryCreatureType (\keyword -> Map.member keyword (Face.keywords face)) then Subtype.everyCreatureType else Set.empty,
       foldMap definedSubtypes (Face.staticAbilities face)
     ]
 
@@ -2819,7 +2829,10 @@ controlGrants gs =
   let grantsOf permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just permObj ->
-          let toGrants ts sa = do
+          let grantsControl modification = case modification of
+                Modification.SetControllerToSource _ -> True
+                _ -> False
+              toGrants ts sa = do
                 Modification.SetControllerToSource holder <- Foldable.toList (StaticAbility.modifications sa)
                 pure
                   MkControlGrant
@@ -2829,7 +2842,7 @@ controlGrants gs =
                       cgCondition = StaticAbility.condition sa,
                       cgHolder = holder
                     }
-              keeps = functionsFromZone Zone.Battlefield
+              keeps sa = Foldable.any grantsControl (StaticAbility.modifications sa) && functionsFromZone Zone.Battlefield sa
            in -- A granted ability too, at CR 613.7a's later of the two timestamps,
               -- for the reason permanentParts gathers one.
               Foldable.concatMap (toGrants (staticTimestampOf permId permObj gs)) (filter keeps (staticAbilitiesOf permId gs))
@@ -2980,9 +2993,12 @@ layerTwo grants gs =
            in go (apply table next) (filter ((/= ceIndex next) . ceIndex) pending)
       byTimestamp = List.sortOn (\e -> (ceTimestamp e, ceIndex e))
    in -- Nothing waits when every effect is fixed, so CR 613.7 alone orders them.
-      if Foldable.all ceFixed effects
-        then Foldable.foldl' apply Map.empty (byTimestamp effects)
-        else go Map.empty effects
+      if Foldable.null effects
+        then Map.empty
+        else
+          if Foldable.all ceFixed effects
+            then Foldable.foldl' apply Map.empty (byTimestamp effects)
+            else go Map.empty effects
 
 -- CR 801.2d: is this object within @you@'s range of influence -- controlled by
 -- a player within range, or a battle protected by one? Nothing is asked under
