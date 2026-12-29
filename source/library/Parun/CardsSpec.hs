@@ -6,6 +6,7 @@
 -- own spec is Parun.SlugSpec.
 module Parun.CardsSpec where
 
+import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.ByteString as ByteString
 import qualified Data.Foldable as Foldable
@@ -13,6 +14,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Printing as Printing
 import qualified Parun.Codec.Schema as Schema
 import qualified Parun.Extra.Encoding as Encoding.Extra
@@ -60,9 +62,10 @@ spec s dataRoot = Spec.describe s "Parun.Cards" $ do
     Spec.assertEqWith s "neither matches the other's branch" (fmap (Validate.validate Schema.document {Define.root = Schema.scenario}) card == Right [], fmap (Validate.validate Schema.document {Define.root = Schema.card}) scenario == Right []) (False, False)
     Spec.assertEqWith s "a card without faces and a scenario without a description do not" (fmap (valid . without "faces") card, fmap (valid . without "description") scenario) (Right False, Right False)
 
-  Foldable.for_ paths $ \path ->
-    Spec.it s (reverse (drop (Foldable.length (".json" :: String)) (takeWhile (/= '/') (reverse path)))) $ do
-      checkFile s root schema path
+  -- Held packed: the cases hold every path until they run.
+  Foldable.for_ (fmap Text.pack paths) $ \path ->
+    path `seq` Spec.it s (Text.unpack (Text.dropEnd (Foldable.length (".json" :: String)) (Text.takeWhileEnd (/= '/') path))) $ do
+      checkFile s root schema (Text.unpack path)
 
 checkFile :: (Stack.HasCallStack) => Spec.Spec IO n -> FilePath -> Define.Document -> FilePath -> IO ()
 checkFile s root schema path = do
@@ -82,7 +85,8 @@ checkFile s root schema path = do
           -- Asserted BEFORE the decode and re-encoding below, which would
           -- otherwise absorb a schema defect and report itself instead.
           Spec.assertEqWith s (path <> ": schema") (Validate.validate schema value) []
-          case Registry.parseCard bytes of
+          -- What Registry.parseCard answers, of the value already parsed.
+          case Codec.decode Card.codec value of
             Left err -> Spec.assertFailure s (path <> ": " <> Text.unpack err)
             Right card -> do
               let p = Printing.ofCard card
@@ -91,15 +95,20 @@ checkFile s root schema path = do
               Spec.assertEqWith s (path <> ": filed as") path (Registry.cardPath root (Registry.filedAs card))
               -- The loader reads everything the file says and invents nothing.
               -- Compared up to key order and whitespace, which are not part of
-              -- the contract. The paths that differ come first, so a failure
-              -- names the field rather than printing both cards whole.
+              -- the contract. Where they differ, the paths that do come first, so a
+              -- failure names the field rather than printing both cards whole.
               let encoded = Codec.encode Printing.codec p
-              Spec.assertEqWith s (path <> ": re-encoded, then on file") (differences "$" encoded value) []
-              Spec.assertEqWith s path (CommonSpec.sortKeys encoded) (CommonSpec.sortKeys value)
+                  (written, read') = (CommonSpec.sortKeys encoded, CommonSpec.sortKeys value)
+              Monad.unless (written == read') $ do
+                Spec.assertEqWith s (path <> ": re-encoded, then on file") (differences "$" encoded value) []
+                Spec.assertEqWith s path written read'
               -- And the other way: the printing's encoding decodes back to it,
-              -- straight and through the text it renders to.
+              -- straight and through the text it renders to, which needs no decode
+              -- of its own where it parses back to the encoding.
               Spec.assertEqWith s (path <> ": round trip") (Codec.decode Printing.codec encoded) (Right p)
-              Spec.assertEqWith s (path <> ": round trip through text") (Common.parse (Common.render encoded) >>= Codec.decode Printing.codec) (Right p)
+              let reread = Common.parse (Common.render encoded)
+              Monad.unless (reread == Right encoded) $
+                Spec.assertEqWith s (path <> ": round trip through text") (reread >>= Codec.decode Printing.codec) (Right p)
 
 -- | Where two JSON values part, as (path, left, right) with each side rendered;
 -- Nothing is a side lacking the path. Objects are compared by key, arrays by
