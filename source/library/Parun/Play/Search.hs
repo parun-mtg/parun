@@ -439,7 +439,8 @@ sample (MkPrior prior) memory viewer gs =
 -- A priority decision searches each action beside each 'Line' of the announcements
 -- it leads to; the line taken is kept in `aim` and answers those prompts where it
 -- still may ('stepping'), a prompt it has no answer for searched where there
--- are up to 'broadest'.
+-- are up to 'broadest'. Where some action 'exposes' a creature, every action is
+-- played out 'farther'.
 --
 -- Past its own mana sources and pool, it reads the whole game only through
 -- 'sample', which deals every card its seat cannot see and does not remember
@@ -452,12 +453,12 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
         plays <- watched
         memory <- recalled
         worlds budget prior memory plays pid gs
-      best :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> GameState.GameState -> Game.Play m GameState.GameState -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
-      best restart pid gs deal choices move = do
+      best :: SearchBudget.SearchBudget -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> GameState.GameState -> Game.Play m GameState.GameState -> NonEmpty.NonEmpty a -> (a -> Move) -> Game.Play m a
+      best spent restart pid gs deal choices move = do
         expired <- clock
-        case SearchBudget.method budget of
-          SearchMethod.Flat -> flat registry budget weights breathe expired restart pid deal choices move
-          SearchMethod.InformationSet -> informationSet registry budget weights breathe expired restart pid gs deal choices move
+        case SearchBudget.method spent of
+          SearchMethod.Flat -> flat registry spent weights breathe expired restart pid deal choices move
+          SearchMethod.InformationSet -> informationSet registry spent weights breathe expired restart pid gs deal choices move
       unsearched :: Asked.Asked GameState.GameState x -> Game.Play m x
       unsearched = Answerer.unwrap (policyOf registry budget)
       unaimed = hold aim Nothing >> unsearched asked
@@ -479,7 +480,7 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
                 [only] -> taking only
                 first : second : rest
                   | Foldable.null (drop (broadest - 2) rest) && restartable asked decider pid -> do
-                      chosen <- best Engine.resumePriority pid (decisionGame at) deal (first :| second : rest) (\(_, _, line) -> Aimed (decisionAction at) (NonEmpty.prependList (stepsAnswered at) line))
+                      chosen <- best budget Engine.resumePriority pid (decisionGame at) deal (first :| second : rest) (\(_, _, line) -> Aimed (decisionAction at) (NonEmpty.prependList (stepsAnswered at) line))
                       taking chosen
                 _ -> unaimed
    in case Asked.prompt asked of
@@ -488,7 +489,7 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
             Just actions <- NonEmpty.nonEmpty (options pid (Asked.game asked) menu) -> do
               deal <- dealing pid (Asked.game asked)
               probe <- deal
-              (action, line) <- best Engine.resumePriority pid (Asked.game asked) deal (actions >>= aimed pid probe) (\(a, l) -> maybe (Acted a) (Aimed a) l)
+              (action, line) <- best (if Foldable.any (exposes pid (Asked.game asked)) actions then farther budget else budget) Engine.resumePriority pid (Asked.game asked) deal (actions >>= aimed pid probe) (\(a, l) -> maybe (Acted a) (Aimed a) l)
               action <$ hold aim (Just (MkAiming (Asked.game asked) action [] (foldMap NonEmpty.toList line)))
           | otherwise -> hold aim Nothing >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid (options pid (Asked.game asked) menu)}
         prompt | Just (decider, pid, how) <- lined prompt, Decider.unwrap decider == pid -> kept decider pid how
@@ -497,13 +498,13 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
             Just choices <- NonEmpty.nonEmpty (attackChoices pid offered (Asked.game asked)) -> do
               deal <- dealing pid (Asked.game asked)
               hold aim Nothing
-              best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Attacked
+              best budget Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Attacked
         Prompt.DeclareBlockers decider pid candidates _
           | firstBlocks pid (Asked.game asked) && searchable asked decider pid (blocks candidates),
             Just choices <- NonEmpty.nonEmpty (blockChoices pid candidates (Asked.game asked)) -> do
               deal <- dealing pid (Asked.game asked)
               hold aim Nothing
-              best Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Blocked
+              best budget Engine.resumeTurnBasedAction pid (Asked.game asked) deal choices Blocked
         prompt | Just (_, answer) <- paymentAnswer prompt (Asked.game asked) -> pure answer
         Prompt.DeclareMulligan decider pid _
           | Decider.unwrap decider == pid -> fst (Mulligan.policy (Asked.game asked) 0 (Engine.Game.zoneMembers Zone.Hand pid (Asked.game asked))) <$ hold aim Nothing
@@ -1258,6 +1259,26 @@ stepping pid step = MkPick $ \prompt -> case lined prompt of
   _ -> case prompt of
     Prompt.ChooseAction _ holder _ | holder == pid -> Lapses
     _ -> Waits
+
+-- | A budget whose playouts reach past the next turn, and so the attack made
+-- in it: 40 prompts seldom do.
+farther :: SearchBudget.SearchBudget -> SearchBudget.SearchBudget
+farther budget = budget {SearchBudget.turns = max 1 (SearchBudget.turns budget), SearchBudget.prompts = max 120 (SearchBudget.prompts budget)}
+
+-- | Whether an action activates an ability whose cost may tap a creature
+-- `pid` controls (CR 602.2b) on their own turn, leaving it tapped (CR 502.3)
+-- through the next while an opponent has a creature to attack with.
+-- Parun.SearchSpec's Salt Road Patrol is the proof.
+exposes :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> Bool
+exposes pid gs action = case action of
+  Action.Activate oid ability ->
+    let tapping = foldMap Claim.pool (filter ((== ClaimAxis.Tapping) . Claim.axis) (Engine.Cost.claimsOf Map.empty pid oid (Cost.components (ActivatedAbility.cost ability)) gs))
+        isCreature = Set.member CardType.Creature . ProjectedCharacteristics.cardTypes . flip Projection.project gs
+        opposing x = maybe False (/= pid) (Projection.View.controllerOf x gs)
+     in TurnRegisters.activePlayer (GameState.turn gs) == pid
+          && Foldable.any isCreature tapping
+          && Foldable.any (\x -> opposing x && isCreature x) (GameState.battlefield gs)
+  _ -> False
 
 -- | The actions of a priority menu worth searching: all but CR 605.3a's mana
 -- abilities activated at priority, which a payment activates as it needs
