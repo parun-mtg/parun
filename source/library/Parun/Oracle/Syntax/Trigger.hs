@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Verb as Verb
@@ -744,6 +745,10 @@ recurring =
           own "blocks" (blocking BlockRole.Blocker),
           own "attacks or blocks" (TriggerCondition.AnyOf [attacks, blocking BlockRole.Blocker]),
           own "enters or attacks" (TriggerCondition.AnyOf [enters, attacks]),
+          own "attacks or becomes the target of a spell" (TriggerCondition.AnyOf [attacks, aimedAt [StackObjectKind.Spell] PlayerRelation.AnyPlayer]),
+          own "attacks or becomes the target of a spell an opponent controls" (TriggerCondition.AnyOf [attacks, aimedAt [StackObjectKind.Spell] PlayerRelation.Opponent]),
+          own "attacks, blocks, or becomes the target of a spell" (TriggerCondition.AnyOf [attacks, blocking BlockRole.Blocker, aimedAt [StackObjectKind.Spell] PlayerRelation.AnyPlayer]),
+          own "enters or becomes the target of a spell or ability an opponent controls" (TriggerCondition.AnyOf [enters, aimedAt [minBound .. maxBound] PlayerRelation.Opponent]),
           attacking (own "becomes blocked" (blocking BlockRole.Attacker)),
           attacking $
             permanent
@@ -1259,6 +1264,10 @@ filtering words_ kinds held note build find =
       actorOf f = if f == Filter.IsSource then ActingPermanent.Self else ActingPermanent.Matching f
    in Verb.MkVerb {Verb.said = words_, Verb.of_ = kinds, Verb.slots = held, Verb.noted = note, Verb.make = build . filterOf, Verb.match = fmap actorOf . find}
 
+-- | The source becomes the target of such things (CR 115.1).
+aimedAt :: [StackObjectKind.StackObjectKind] -> PlayerRelation.PlayerRelation -> TriggerCondition.TriggerCondition
+aimedAt kinds relation = TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.kinds = Set.fromList kinds, BecomesTargetedTrigger.relation = relation}
+
 -- | A verb that says more of its object, as a last conjunct.
 narrowed :: String -> [Verb.Actor] -> Noun.Conjunct -> Verb.Verb -> Verb.Verb
 narrowed words_ kinds extra v =
@@ -1379,7 +1388,13 @@ acting =
             Verb.match = \c -> case c of TriggerCondition.PermanentActs t -> Just (PermanentActed.permanent (PermanentActsTrigger.acted t)); _ -> Nothing
           }
       targeted = do
-        (what, stackKinds) <- [(" a spell or ability", [minBound .. maxBound]), (" a spell", [StackObjectKind.Spell]), (" an ability", [StackObjectKind.ActivatedAbility, StackObjectKind.TriggeredAbility])]
+        (what, stackKinds, only) <-
+          [ (" a spell or ability", [minBound .. maxBound], Nothing),
+            (" a spell", [StackObjectKind.Spell], Nothing),
+            (" an ability", [StackObjectKind.ActivatedAbility, StackObjectKind.TriggeredAbility], Nothing),
+            (" an instant or sorcery spell", [StackObjectKind.Spell], Just (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery])),
+            (" an Aura spell", [StackObjectKind.Spell], Just (Filter.HasSubtype Subtype.Aura))
+          ]
         (whose, relation) <- [("", PlayerRelation.AnyPlayer), (" you control", PlayerRelation.You), (" an opponent controls", PlayerRelation.Opponent)]
         (often, frequency) <- [("", TriggerFrequency.EveryTime), (" for the first time each turn", TriggerFrequency.FirstTimeEachTurn)]
         pure
@@ -1388,7 +1403,7 @@ acting =
               Verb.of_ = every,
               Verb.slots = [Target.becameSlot],
               Verb.noted = (\s -> (if relation == PlayerRelation.Opponent then s {Scope.person = Just Trigger.thatPlayer, Scope.whom = Nothing} else s) {Scope.worded = [([Text.pack ("that" <> dropWhile (/= ' ') (drop 1 what))], Trigger.targetingObject)]}) . (\s -> if Foldable.elem Target.selfSlot (Scope.antecedent s) then s {Scope.antecedent = [Target.selfSlot], Scope.befallen = []} else s),
-              Verb.make = \a -> TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.subject = TargetedSubject.Permanent a, BecomesTargetedTrigger.relation = relation, BecomesTargetedTrigger.kinds = Set.fromList stackKinds, BecomesTargetedTrigger.frequency = frequency},
+              Verb.make = \a -> TriggerCondition.BecomesTargeted BecomesTargetedTrigger.defaultValue {BecomesTargetedTrigger.subject = TargetedSubject.Permanent a, BecomesTargetedTrigger.relation = relation, BecomesTargetedTrigger.kinds = Set.fromList stackKinds, BecomesTargetedTrigger.sourceFilter = only, BecomesTargetedTrigger.frequency = frequency},
               Verb.match = \c -> case c of
                 TriggerCondition.BecomesTargeted t | TargetedSubject.Permanent a <- BecomesTargetedTrigger.subject t -> Just a
                 _ -> Nothing
@@ -1784,6 +1799,7 @@ castingAs soonest =
         Filter.TargetsSource -> True
         Filter.TargetsMatching _ -> True
         Filter.TargetsOnlyOne _ -> True
+        Filter.Or _ -> Reference.isAim f
         Filter.ManaCostHasSymbol _ -> True
         Filter.HasInsetFrame _ -> True
         Filter.Paid _ -> True
@@ -1807,6 +1823,11 @@ castingAs soonest =
                 (\f -> Just ([Filter.TargetsMatching (onto f)], (everyTurn, Nothing)))
                 (\(fs, rest) -> case fs of [Filter.TargetsMatching f] | rest == (everyTurn, Nothing) -> off f; _ -> Nothing)
                 (Grammar.before " that targets " (Grammar.choice [Cost.articled Noun.Permanent, Scope.rarely (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))])),
+            aimed [] $
+              Grammar.partial
+                (\f -> Just ([f], (everyTurn, Nothing)))
+                (\(fs, rest) -> case fs of [f] | rest == (everyTurn, Nothing) -> Just f; _ -> Nothing)
+                (Grammar.before " that targets " Retargeting.aimedAtEither),
             aimed [] $
               Grammar.partial
                 (\f -> Just ([Filter.TargetsOnlyOne (onto f)], (everyTurn, Nothing)))

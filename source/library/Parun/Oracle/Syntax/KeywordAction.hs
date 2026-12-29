@@ -4,6 +4,7 @@
 module Parun.Oracle.Syntax.KeywordAction where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Text as Text
@@ -15,6 +16,7 @@ import qualified Parun.Oracle.Syntax.Minting as Minting
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Target as Target
@@ -36,6 +38,7 @@ import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
@@ -56,10 +59,23 @@ type Grammar = Grammar.Grammar Scope.Scope
 -- | "Counter target spell" (CR 701.6).
 stack :: Grammar Effect
 stack =
-  let spell = Reference.inSlot (Grammar.choice [Reference.targetSpell, Reference.source, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, Reference.asWorded])
+  let spell = Reference.inSlot (Grammar.choice [Reference.targetSpellThat Retargeting.aims, Retargeting.targetAbility, Retargeting.targetEither Retargeting.aims, Reference.source, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell, Reference.asWorded])
       -- "If that spell is countered this way, exile it instead of putting it into
       -- its owner's graveyard" (CR 701.6a).
-      going = Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly ". if that spell is countered this way, exile it instead of putting it into its owner's graveyard" (Just CounterDestination.MkCounterDestination {CounterDestination.zone = Zone.Exile, CounterDestination.position = CounteredEnd.defaultValue, CounterDestination.only = Nothing, CounterDestination.slot = Nothing})]
+      going =
+        Grammar.choice
+          [ Grammar.exactly "" Nothing,
+            Grammar.before ". if that spell is countered this way, " . Grammar.spelled $
+              fmap
+                (Bifunctor.bimap Text.pack Just)
+                [ ("exile it instead of putting it into its owner's graveyard", onto Zone.Exile),
+                  ("put it into its owner's hand instead of into that player's graveyard", onto Zone.Hand),
+                  ("put it on top of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.Stated LibraryPosition.Top}),
+                  ("put it on the bottom of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.Stated LibraryPosition.Bottom}),
+                  ("put that card on your choice of the top or bottom of its owner's library instead of into that player's graveyard", (onto Zone.Library) {CounterDestination.position = CounteredEnd.CounteringPlayerChooses, CounterDestination.only = Just Filter.IsCard})
+                ]
+          ]
+      onto zone = CounterDestination.MkCounterDestination {CounterDestination.zone = zone, CounterDestination.position = CounteredEnd.defaultValue, CounterDestination.only = Nothing, CounterDestination.slot = Nothing}
    in Grammar.embed
         (\(r, to) -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = to})
         (\e -> case e of Effect.Counter c -> Just (Counter.ref c, Counter.instead c); _ -> Nothing)

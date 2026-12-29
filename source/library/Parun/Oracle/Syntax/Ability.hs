@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Causing as Causing
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
@@ -23,6 +24,7 @@ import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
+import qualified Parun.Oracle.Syntax.Move as Move
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -56,8 +58,10 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal
@@ -65,6 +69,7 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -73,6 +78,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
@@ -80,6 +86,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
 
@@ -119,6 +126,8 @@ data Ability
     Permitted CastingPermission.CastingPermission
   | -- | It can be your commander (CR 903.3a).
     Commanding
+  | -- | What it lets you do with it from your opening hand (CR 103.6).
+    Opening (HandAction.HandAction Card.Card)
   | -- | Several, which one passage says.
     Joined [Ability]
   | -- | A symbol and the abilities it qualifies, as printed.
@@ -268,6 +277,7 @@ unqualified =
       own ruled ruling Causing.rules,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
+      Grammar.embed Opening (\a -> case a of Opening h -> Just h; _ -> Nothing) handAction,
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after (Reference.supposing (\s -> s {Scope.known = Scope.Announced}) Cost.additional) "."),
       -- "... sacrifice any number of creatures. ~ costs {2} less to cast for each
       -- creature sacrificed this way."
@@ -283,6 +293,29 @@ unqualified =
       -- spell's delayed one (CR 113.3a).
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) (Grammar.admitting (\s m -> Set.disjoint permanents (Scope.kinds s) || not (delays m)) Effect.modal)
     ]
+
+-- | "If ~ is in your opening hand, you may begin the game with it on the
+-- battlefield" (CR 103.6a), and "you may reveal ~ from your opening hand. If you
+-- do, ..." (CR 103.6b).
+handAction :: Grammar (HandAction.HandAction Card.Card)
+handAction =
+  let action = HandAction.MkHandAction Nothing
+      beginning = action [Move.moving Zone.Battlefield Nothing LibraryPlacement.defaultValue (ObjectRef.InSlot Target.selfSlot)]
+      reveal = Effect.Type.Reveal Reveal.MkReveal {Reveal.ref = ObjectRef.InSlot Target.selfSlot, Reveal.slot = Nothing, Reveal.revealer = Nothing}
+      -- No target is chosen: the action is no spell or ability.
+      told m = do
+        [x] <- Just (Foldable.toList (Modal.modes m))
+        let es = Foldable.toList (Mode.allEffects x)
+        Monad.guard (m == Reflexive.taking es)
+        Just (action (reveal : es))
+      match h = case HandAction.effects h of
+        e : es | e == reveal, h == action (e : es) -> Just (Reflexive.taking es)
+        _ -> Nothing
+      opening g = g {Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, after {Scope.opening = False}, rest)) (Grammar.parse g s {Scope.opening = True} t), Grammar.render = \s a -> fmap (fmap (\after -> after {Scope.opening = False})) (Grammar.render g s {Scope.opening = True} a)}
+   in Grammar.choice
+        [ Grammar.exactly ("If " <> Reference.self <> " is in your opening hand, you may begin the game with it on the battlefield.") beginning,
+          Grammar.partial told match (Grammar.before ("You may reveal " <> Reference.self <> " from your opening hand. If you do, ") (opening Effect.modal))
+        ]
 
 -- | Whether a spell does no more than set up a delayed trigger.
 delays :: Modal.Modal Card.Card Effect.Ability -> Bool

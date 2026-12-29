@@ -43,6 +43,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Modal as Modal
@@ -188,6 +189,7 @@ asRead passages named =
             Face.triggeredAbilities = fmap (as Ability.Triggered (\a -> case a of Ability.Triggered x -> Just x; _ -> Nothing)) (Face.triggeredAbilities f),
             Face.replacementEffects = fmap (as Ability.Entering (\a -> case a of Ability.Entering x -> Just x; _ -> Nothing)) (Face.replacementEffects f),
             Face.playerAbilities = fmap (as Ability.Rule (\a -> case a of Ability.Rule x -> Just x; _ -> Nothing)) (Face.playerAbilities f),
+            Face.openingHandActions = fmap (as Ability.Opening (\a -> case a of Ability.Opening x -> Just x; _ -> Nothing)) (Face.openingHandActions f),
             Face.counterability = case Face.counterability f of
               Counterability.CantBeCountered c -> Counterability.CantBeCountered (as Ability.Uncounterable (\a -> case a of Ability.Uncounterable x -> Just x; _ -> Nothing) c)
               Counterability.Counterable -> Counterability.Counterable,
@@ -287,6 +289,7 @@ add f ability =
         -- The face holds the delayed ability a permission names.
         Ability.Permitted p -> Right f {Face.castingPermissions = Face.castingPermissions f <> [p], Face.delayedAbilities = Map.union (Casting.penalties p) (Face.delayedAbilities f)}
         Ability.Commanding -> Right f {Face.canBeYourCommander = True}
+        Ability.Opening h -> arming (Reflexive.taking (HandAction.effects h)) (\g x -> g {Face.openingHandActions = Face.openingHandActions g <> [h {HandAction.effects = Reflexive.instructions x}]})
         Ability.Joined _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         Ability.Section _ _ -> maybe misplaced (Foldable.foldlM add f) (Ability.spread ability)
         Ability.Defining p t -> do

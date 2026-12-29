@@ -24,6 +24,7 @@ import qualified Parun.Codec.CostReduction as Codec.CostReduction
 import qualified Parun.Codec.Counterability as Codec.Counterability
 import qualified Parun.Codec.Effect as Codec.Effect
 import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
+import qualified Parun.Codec.HandAction as Codec.HandAction
 import qualified Parun.Codec.Keyword as Codec.Keyword
 import qualified Parun.Codec.Modal as Codec.Modal
 import qualified Parun.Codec.OptionalCost as Codec.OptionalCost
@@ -115,6 +116,7 @@ said a =
         Ability.Restricted rs -> Value.array (List.sortOn written (fmap (Codec.encode Codec.CastingRestriction.codec) rs))
         Ability.Permitted p -> Codec.encode Codec.CastingPermission.codec p
         Ability.Commanding -> Value.string "commander"
+        Ability.Opening h -> Codec.encode (Codec.HandAction.codec Codec.Card.codec) h
         Ability.Joined _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         Ability.Section _ _ -> Value.array (fmap said (Foldable.concat (Ability.spread a)))
         Ability.Uncounterable x -> Codec.encode Codec.Counterability.codec (Counterability.CantBeCountered x)

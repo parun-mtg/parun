@@ -55,6 +55,7 @@ import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Restricting as Restricting
+import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Searching as Searching
@@ -185,6 +186,8 @@ stated =
     struck,
     Grammar.only Static.entrant,
     Restricting.allowed,
+    Grammar.only Retargeting.choosing,
+    Grammar.only Static.unlimited,
     Offer.regranting,
     Changing.licid,
     Control.surrendered,
@@ -220,6 +223,7 @@ commands mood =
     Grammar.only Attaching.attaching,
     Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,
+    Grammar.only Retargeting.changing,
     Grammar.only Combat.removed,
     Grammar.only KeywordAction.special,
     Grammar.only (Copying.spell quotation Reference.you),
