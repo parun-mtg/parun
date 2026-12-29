@@ -3,10 +3,9 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over keyword triggers on attacking and on other creatures
--- (CR 702): frenzy, exalted, mentor, training, decayed, provoke, evolve, and
--- the cards between. Split out of Parun.KeywordTriggerSpec, which keeps the
--- machinery.
+-- Parun.Engine.Event.Trigger over keyword triggers on attacking and on other
+-- creatures (CR 702): frenzy, exalted, mentor, training, decayed, provoke,
+-- evolve, and the cards between. The machinery is Parun.KeywordTriggerSpec.
 module Parun.AttackKeywordTriggerSpec where
 
 import qualified Data.Foldable as Foldable
@@ -170,15 +169,9 @@ frenzySpec s registry =
           Spec.assertEqWith s "frenzy 1 held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Frenzy 1) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Frenzy 1)) [Keyword.frenzy 1, Keyword.frenzy 1])
           Spec.assertEqWith s "and frenzy 3 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Frenzy 3) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Frenzy 3)) [Keyword.frenzy 3])
 
--- CR 702.83a's exalted, which rule 702 states as a triggered
--- ability, and with it CR 506.5 -- "attacks alone", the one attack-trigger form
--- that is about the DECLARATION's size rather than about one creature.
---
--- Aven Squire {1}{W} Creature -- Bird Soldier 1/1 is the card: flying and
--- exalted, and flying decides nothing here, since every reading is taken before
--- damage whoever blocked. Hill Giant 3/3 is the creature it pumps, chosen so no
--- reading lands on the same pair -- 3/3 -> 4/4 is not 1/1 -> 2/2, and neither is
--- +2/+2's 5/5.
+-- CR 702.83a's exalted, and with it CR 506.5's "attacks alone", which is about
+-- the DECLARATION's size. Aven Squire pumps Hill Giant: 3/3 -> 4/4 is no other
+-- reading's pair.
 --
 -- Every reading is taken at the COMBAT DAMAGE step, before damage is dealt, so
 -- the pump is read directly rather than through what survives combat.
@@ -307,11 +300,8 @@ mentorSpec s registry =
                 (S.powerToughnessOf golem after, S.powerToughnessOf piker after)
                 (Just (3, 3), Just (2, 1))
             _ -> Spec.assertFailure s "fixture should give alice an Instructor, a Piker and a Golem"
-        -- The bound is the SOURCE's power and not a number written into the
-        -- ability: Hammer Dropper {2}{R}{W} Creature -- Giant Soldier 5/2 is the
-        -- pool's other mentor, and the Hill Giant its 3-power sibling could not
-        -- touch two cases up is a legal target for it -- same board, same
-        -- declaration, only the mentor's power differs.
+        -- The bound is the SOURCE's power, not a number written into the ability:
+        -- Hammer Dropper's 5 reaches the 3/3 a 3-power mentor cannot.
         Spec.it s "CR 702.134a a 5-power mentor reaches the 3/3 a 3-power one cannot" $ do
           (gs, mine, _) <- board ["Hammer Dropper", "Hill Giant"] []
           case mine of
@@ -526,24 +516,6 @@ provokeSpec s _ =
         [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue), TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)]
       Spec.assertEqWith s "each with rule 702.39a's one slot" (Foldable.concatMap slotsOf abilities) [expectedSlot, expectedSlot]
 
--- CR 702.112a's renown, which rule 702 states as a triggered
--- ability -- and the first minted one carrying an intervening "if" (CR 603.4),
--- which is the whole of why it fires once and not once per connection.
---
--- Rhox Maulers {4}{G} Creature -- Rhino Soldier 4/4 is the card: trample and
--- renown 2. The 2 is what separates "N counters" from "a counter"; the trample is
--- why the blocked case needs a blocker that absorbs all four damage (Apprentice
--- Sharpshooter, 1/4), since a smaller one would let renown's own event through.
---
--- Valeron Wardens {2}{G} Creature -- Human Monk 1/3 is the second card, and a
--- printing that WATCHES the designation (as Relic Seeker does): renown 2 plus
--- "whenever a creature you control becomes renowned, draw a card" (CR
--- 702.112b's marker read by something other than renown itself).
---
--- CR 702.112b's "until it leaves the battlefield" is read on Object.newIncarnation
--- directly, below. Parun.SetupSpec's "no per-incarnation state survives" case does
--- NOT cover it -- that case asks whether the forgetting is idempotent, which is
--- blind to a field it never touches.
 -- CR 702.100d: each instance of evolve triggers separately, asserted of the MINT
 -- since no printing carries evolve twice. The gameplay cases are scenarios under
 -- data/scenarios/attack-keyword-trigger/ (cr-702-100a-*, cr-608-2a-*, cr-608-2h-*).

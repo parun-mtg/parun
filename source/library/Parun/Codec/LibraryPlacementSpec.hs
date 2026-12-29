@@ -80,9 +80,8 @@ spec s = Spec.describe s "Parun.Codec.LibraryPlacement" $ do
       LibraryPlacement.codec
       (LibraryPlacement.BeneathOrBottom (Quantity.Literal 1))
       " {\"type\":\"BeneathOrBottom\",\"value\":{\"type\":\"Literal\",\"value\":1}} "
-  -- A bare position is no longer a placement, which is what keeps the schema's
-  -- oneOf honest. It no longer has to tell a placement from a zone --- moveTail
-  -- is gone (#1305) and the placement is a named key.
+  -- A bare position is not a placement, which is what keeps the schema's oneOf
+  -- honest.
   Spec.it s "rejects a bare position" $
     Spec.assertBool
       s

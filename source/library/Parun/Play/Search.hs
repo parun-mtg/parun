@@ -420,34 +420,20 @@ sample (MkPrior prior) memory viewer gs =
     (Limit.under ((MatchScope.limits (GameState.match gs)) {Limits.repeats = 0}) gs)
     (Map.keys (GameState.players gs))
 
--- | The search bot for its seat: each decision it searches, where it offers
--- a choice ('searchable'), searched by the budget's 'SearchBudget.method'
--- ('flat' or 'informationSet') over worlds dealt by 'worlds', at a
--- 'mistaken' decision the best below the best taken, where one is ('slipping'); its own
--- mulligan and the cards it bottoms by 'Mulligan.policy'; every other
--- prompt answered as the budget's playouts answer it ('policyOf'). It searches priority
--- decisions ('options'), each action beside each 'Line' of answers to the
--- CR 601.2b announcements, announced numbers of targets, choices of targets
--- and choice of an assisting player (CR 702.132a) it leads to, a triggered
--- ability's put on the stack before its next priority decision included
--- ('aimed', 'lined'), and the first declaration of
--- attackers ('attacks') and of blockers ('blocks'). The line of the action
--- taken is kept in `aim` ('Aiming') and answers those prompts where it still
--- may, past each step that lapses ('stepping'); a prompt it has no answer for
--- is searched beside each line onward from the priority decision, the
--- answers given so far kept ('onward'), so every line is searched however
--- many. A priority decision it does not search
--- is that policy's over the 'options' alone; a payment taps a source
--- 'paymentSource' finds needed and nothing past what covers the cost
--- ('paymentAnswer'). Past
--- its own mana sources and pool there, it reads the whole game only through
--- 'sample', which deals
--- every card its seat cannot see now and does not remember by the memory
--- `recalled` gives ('remembering'), and the opponents' plays `watched` gives
--- ('watching') only through 'plausibility'. Each prompt a playout answers
--- waits on `breathe` first, which lets the caller's other work run. Each
--- searched decision starts `clock`, and stops playing out once it runs out
--- ('spending').
+-- | The search bot for its seat: each decision offering a choice ('searchable')
+-- searched by the budget's 'SearchBudget.method' over worlds dealt by 'worlds';
+-- its mulligans by 'Mulligan.policy'; every other prompt as the budget's playouts
+-- answer it ('policyOf').
+--
+-- A priority decision searches each action beside each 'Line' of the announcements
+-- it leads to; the line taken is kept in `aim` and answers those prompts where it
+-- still may ('stepping').
+--
+-- Past its own mana sources and pool, it reads the whole game only through
+-- 'sample', which deals every card its seat cannot see and does not remember
+-- (`recalled`), and the opponents' plays (`watched`) only through 'plausibility'.
+-- Each prompt a playout answers waits on `breathe` first, letting the caller's
+-- other work run, and each searched decision stops once `clock` runs out.
 search :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Prior -> Game.Play m [Watched] -> Game.Play m Memory -> Aim m -> Game.Play m () -> Clock m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
 search registry budget weights prior watched recalled aim breathe clock = Answerer.MkAnswerer $ \asked ->
   let dealing pid gs = do
@@ -945,16 +931,12 @@ data Branch = MkBranch
     child :: Node
   }
 
--- | One iteration of `viewer`'s tree from a world at its decision, `restart`
--- asking it again, the first decision answered by the `forced` edge where it
--- is legal, its picks after it answering the prompts they fit ('answering'):
--- each decision the tree holds ('decisionOf') answered by
--- 'select' while its every legal edge has been tried, a decision with an
--- untried one answered by one of those at random, which ends the descent;
--- every other prompt, and every one after, answered as a 'rollout' answers
--- it and cut off as one is. The edges walked, each beside the edges legal at
--- its node, and the reward for each player: 'score' at a result, else
--- 'evaluate' short of a win or a loss.
+-- | One iteration of `viewer`'s tree from a world at its decision, which
+-- `restart` asks again and the `forced` edge answers where legal. Each decision
+-- the tree holds is answered by 'select' once every legal edge has been tried,
+-- else by an untried one at random, which ends the descent; everything else as a
+-- 'rollout' answers it. The edges walked, each beside those legal at its node,
+-- and the reward for each player ('score' at a result, else 'evaluate').
 descend :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Game.Play m () -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> Maybe Forced -> Tree -> GameState.GameState -> Game.Play m ([([Edge], Edge)], PlayerId.PlayerId -> Integer)
 descend registry budget weights breathe restart viewer forced (MkTree root range) world =
   let scale = maybe 1 (\(lowest, highest) -> max 1 (highest - lowest)) range

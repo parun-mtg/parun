@@ -171,10 +171,8 @@ matchesObjectBoard lightningBolt piker =
       (pikerId, gs) = S.spellOnStack piker S.alice withBolt
    in (bolt, pikerId, gs)
 
--- The spell-match half of the cost-adjustment axis, now expressed as a Filter
--- over the PROJECTED view (CR 613.1d layer 4 for a card type, CR 613.1e layer 5
--- for a colour) rather than the retired SpellCriterion. A noncreature spell is
--- Filter.Not (Filter.HasCardType Creature); a coloured spell is Filter.HasColor.
+-- The spell-match half of the cost-adjustment axis: a Filter over the PROJECTED
+-- view (CR 613.1d, 613.1e).
 matchesObjectSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 matchesObjectSpec s registry =
   Spec.describe s "matchesObject" $ do
@@ -402,7 +400,7 @@ runedHaloBoard plains halo curse =
 
 -- Cast the Halo and let it resolve, naming `name`.
 --
--- CAST rather than S.addPermanent, castChamber's reason: the choice happens only
+-- CAST rather than S.addPermanent: the choice happens only
 -- on the entry path (Event.runEntry), so a Halo placed straight onto the
 -- battlefield has empty ObjectChoices.names and protects from nothing.
 castHalo :: (Stack.HasCallStack) => CardName.CardName -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState

@@ -55,34 +55,19 @@ data StaticAbility ability = MkStaticAbility
     condition :: Maybe Condition.Condition,
     -- | CR 113.6b: the zones this ability STATES it functions in -- Anger's "as
     -- long as this card is in your graveyard" -- and empty for an ability that
-    -- states none, which is nearly all of them.
+    -- states none, which leaves CR 113.6's own defaults standing.
     --
-    -- Structural rather than a Condition, and that is the whole point: CR 113.6
-    -- decides which zone's walk gathers an ability at all, BEFORE the "as long
-    -- as" clause (CR 611.3a) is asked of anything. A zone written as a
-    -- condition would be answered only for an ability some walk had already
-    -- kept, so it could narrow a gather but never widen one -- Anger's effect
-    -- would still be gathered off the battlefield and never off the graveyard.
-    -- Empty leaves CR 113.6's own defaults standing: the battlefield for a
-    -- permanent, the stack for an instant or a sorcery (CR 113.6's first
-    -- sentence), the command zone for an emblem (CR 114.4), everywhere for a
-    -- cast permission (CR 113.6f).
+    -- Structural rather than a Condition: CR 113.6 decides which zone's walk
+    -- gathers an ability at all, BEFORE the "as long as" clause (CR 611.3a) is
+    -- asked, so a condition could narrow a gather but never widen one.
     --
-    -- CR 113.6b's "only" is why a stated set OVERRIDES those defaults rather
-    -- than adding to them, CR 113.6f included: Viral Spawning's Corrupted
-    -- ability both grants flashback and names the graveyard, and the naming
-    -- wins, so it does not also function while the card is a spell on the stack.
+    -- A stated set OVERRIDES the defaults, CR 113.6f's included: Viral
+    -- Spawning's Corrupted ability grants flashback and names the graveyard, so
+    -- it does not also function on the stack.
     --
-    -- A Set of Zone and not a per-zone flag, because the rule quantifies over
-    -- zones and rule 400.1's list is the vocabulary; "your graveyard" needs no
-    -- ownership payload, since a card in a graveyard is always in its owner's.
-    --
-    -- CR 113.6c's clause -- which zones an ability does NOT function in -- needs
-    -- no second field and no inversion flag: rule 400.1's list is finite, so
+    -- CR 113.6c's zones an ability does NOT function in need no second field:
     -- Grist, the Hunger Tide's "as long as Grist isn't on the battlefield" is
-    -- this field holding every zone but the battlefield, and
-    -- Projection.gatherGiven walks the two hidden zones and exile to find it
-    -- there.
+    -- every zone but the battlefield.
     functionsFrom :: Set.Set Zone.Zone,
     -- | Titania's Song's second sentence: "If this enchantment leaves the
     -- battlefield, this effect continues until end of turn." Nothing -- almost

@@ -43,27 +43,16 @@ data PaymentSubject
   | -- | CR 601.2h: the object being CAST, and the mana the cost cast for
     -- admits (Parun.Types.CandidateCost.spendOnly).
     Casting ObjectId.ObjectId ManaNarrowing.ManaNarrowing
-  | -- | CR 602.2b: the SOURCE of the ability being activated, which is the
-    -- object "activate abilities of artifacts" is about rather than the ability.
+  | -- | CR 602.2b: the SOURCE of the ability being activated, which "activate
+    -- abilities of artifacts" is about. CR 400.7d's record of the mana spent
+    -- goes on the ability object instead, which Parun.Engine.Cost.pay takes as
+    -- its own argument.
     --
-    -- Which is why CR 400.7d's record of the mana spent does NOT read this: the
-    -- ability object is what the record belongs on, and Parun.Engine.Cost.pay takes
-    -- it as its own argument.
-    --
-    -- The kind is which side of CR 605.1a the ability falls on, which Karn's
-    -- Sylex's "abilities that aren't mana abilities" asks about
-    -- (Parun.Engine.PlayerEffect.prohibitsPayingLife).
-    --
-    -- The name is the ability's own Parun.Types.ActivatedAbility.name, which
-    -- says which card lent it (Parun.Engine.Binding.acquiredSource), and which
-    -- Drana and Linvala's "to activate those abilities" asks about (CR 613.1f).
-    --
-    -- The keyword is the ability's own Parun.Types.ActivatedAbility.keyword, which
-    -- CR 717.2c's "to gain a Class level" asks about rather than the source.
-    --
-    -- The narrowing is the mana the payment may spend: Throne of Eldraine's
-    -- "Spend only mana of the chosen color to activate this ability"
-    -- (Parun.Types.ActivationRestriction.SpendOnly).
+    -- Beside it: the kind, which side of CR 605.1a the ability falls on (Karn's
+    -- Sylex); the ability's name, which says which card lent it
+    -- (Parun.Engine.Binding.acquiredSource; Drana and Linvala); its keyword (CR
+    -- 717.2c's "to gain a Class level"); and the mana the payment may spend
+    -- (Throne of Eldraine, Parun.Types.ActivationRestriction.SpendOnly).
     Activating ObjectId.ObjectId AbilityKind.AbilityKind (Maybe AbilityName.AbilityName) (Maybe Keyword.Keyword) ManaNarrowing.ManaNarrowing
   | -- | CR 116.2m \/ 709.5e: the PERMANENT whose locked half's unlock cost is
     -- being paid.

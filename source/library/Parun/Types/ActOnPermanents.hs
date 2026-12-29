@@ -19,16 +19,14 @@ data ActOnPermanents = MkActOnPermanents
     -- whole of what the card asks.
     kind :: Maybe (CounterKind.CounterKind Keyword.Keyword),
     -- | CR 702.82a's devour N: how many counters of `kind` each sacrificed
-    -- permanent, or each counter removed (Sin, Unending Cataclysm), buys. 1
-    -- where the card prints "that many" (Shimatsu the Bloodcloaked), and inert
-    -- where `kind` is Nothing, nothing being placed (Wood Elemental).
+    -- permanent, or each counter removed (Sin, Unending Cataclysm), buys. Inert
+    -- where `kind` is Nothing (Wood Elemental).
     --
-    -- A Quantity and not a Natural, evaluated against the ENTERING permanent
-    -- after the choice is made, so it may name Parun.Engine.Binding.devouredThisWay
-    -- and be the count itself -- Thromok the Insatiable's "devour X, where X is
-    -- the number of creatures devoured this way", which Parun.ReplacementSpec's
-    -- "CR 702.82b sixteen +1/+1 counters" proves. Parun.Engine.Event.Core multiplies by
-    -- the count, so 0 places nothing.
+    -- Evaluated against the ENTERING permanent after the choice is made, so it
+    -- may name Parun.Engine.Binding.devouredThisWay: Thromok the Insatiable's
+    -- devour X, which data/scenarios/replacement's "CR 702.82b devour X puts
+    -- the devoured count on itself for each devoured creature" proves.
+    -- Parun.Engine.Event.Core multiplies by the count.
     each :: Quantity.Quantity,
     -- | What is done to each. A sacrifice takes only the controller's own
     -- permanents (CR 701.21a); a removal takes any player's.

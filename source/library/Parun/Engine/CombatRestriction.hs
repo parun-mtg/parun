@@ -977,7 +977,7 @@ gathered gs =
       --     then says outright that it "doesn't remove any abilities that were
       --     granted to the land by other effects" -- this one is granted by rule
       --     701.60c, so the strip spares it, and the menace half, which no layer-4
-      --     strip touches, is spared alike. Proved by CombatSpec's "CR 305.7
+      --     strip touches, is spared alike. Proved by data/scenarios/combat's "CR 305.7
       --     setting a suspected land's subtype spares the ability rule 701.60c
       --     granted", on a Convincing Mirage'd Dryad Arbor.
       designationRows source = case Game.lookupObject source gs of
@@ -993,7 +993,6 @@ gathered gs =
       -- RULES-granted ability is a timestamp question that only the printed rows
       -- can settle with a bare bit.
       keepsRulesText source = Projection.liveAfterLayers anySetter source gs
-      --
       -- The CR 613.1f half is asked per ROW, by the row's name
       -- (RuleAbilities.Engine.nameOf): a removal naming one restriction
       -- leaves the source's others standing.
@@ -1002,8 +1001,8 @@ gathered gs =
       -- CR 613.1f: the restrictions a stored grant gave the permanent (Chomping
       -- Kavu's backup), whose gates Projection.grantedRuleAbilities has asked
       -- already, so no `keepsAbilities` and no CR 612.1 word swap (CR 612.3).
-      -- The source is the host, per CR 113.7. Parun.KeywordTriggerSpec's Backup
-      -- group proves it.
+      -- The source is the host, per CR 113.7. data/scenarios/keyword-trigger's
+      -- Chomping Kavu proves it.
       grantedRules = Projection.grantedRuleAbilities gs
       grantedRows source = fmap (\restriction -> (source, [], restriction)) (RuleAbilities.combatRestrictions (grantedRules source))
       fromPermanent source =
@@ -1399,13 +1398,12 @@ withReach = Map.insertWith max Keyword.Type.Reach 1
 
 -- CR 509.1b / 611.2c: every (blocker, attacker) pair a stored,
 -- resolution-generated "can't be blocked" forbids -- Veiling Oddity's
--- "creatures can't be blocked this turn". Every blocker the row's blocker filter
--- matches is barred from an attacker its class matches, both re-read against
--- the LIVE board here, so a creature that entered after the effect began is
--- inside it:
--- `storedSubjects`'s Matching arm and for its reasons, CR 109.5's "you" the
--- STORED controller among them. Parun.CombatSpec's StoredEvasion group is the
--- proof.
+-- "creatures can't be blocked this turn". Every blocker the row's blocker
+-- filter matches is barred from an attacker its class matches, both re-read
+-- against the LIVE board here, so a creature that entered after the effect
+-- began is inside it: `storedSubjects`'s Matching arm and for its reasons, CR
+-- 109.5's "you" the STORED controller among them. data/scenarios/combat's
+-- Veiling Oddity scenarios are the proof.
 --
 -- Unioned beside the printed rows rather than gathered by `inForce`, for
 -- `blockProhibited`'s reasons: the row has outlived its source, names no

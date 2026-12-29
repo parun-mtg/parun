@@ -10,10 +10,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LifeChange as LifeChange
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
--- never card data. A gain's Nothing cause writes no key, nor does a Nothing
--- causedBy.
+-- | Runtime-only: GameEvent serialises transcripts, never card data. A gain's
+-- Nothing cause writes no key, nor does a Nothing causedBy.
 codec :: Codec.Codec LifeChange.LifeChange
 codec =
   Fields.object $

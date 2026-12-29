@@ -61,14 +61,13 @@ placeObject pid mkObj dest position = do
 -- Mint a CARD -- an object backed by Source.OfCard -- straight into a zone,
 -- with no zone change, because it was in no zone to leave.
 --
--- Two roads reach it and they are not the same rule. CR 400.11c's wish brings in
--- a card the player already owned outside the game, which rule 400.11 says is
--- not a zone; Alchemy's conjure creates a card that was in nobody's deck, which
--- no rule of the CR covers at all. Both end here, and sharing
--- this function is what keeps the two from drifting.
+-- Two roads reach it and they are not the same rule. CR 400.11c's wish brings
+-- in a card the player already owned outside the game, which rule 400.11 says
+-- is not a zone; Alchemy's conjure creates a card that was in nobody's deck,
+-- which no rule of the CR covers at all.
 --
--- Not routed through Event.changeZone for that shared reason: a zone change
--- would announce a departure from a zone the card was never in.
+-- Not routed through Event.changeZone: a zone change would announce a departure
+-- from a zone the card was never in.
 -- docs/decisions/whether-conjuring-a-card-is-a-zone-change.md.
 --
 -- The MATERIALIZATION only. A battlefield destination is an entry as well, and
@@ -83,10 +82,8 @@ placeObject pid mkObj dest position = do
 -- a card minted straight onto the battlefield has not; one minted into any other
 -- zone is settled by the entry that eventually puts it there.
 --
--- `under` is CR 110.2a's controller for a BATTLEFIELD mint -- "if an effect
--- instructs a player to put an object onto the battlefield, that object enters
--- the battlefield under that player's control" -- and Nothing for every other
--- zone, where CR 110.2 leaves the object no controller to record.
+-- `under` is CR 110.2a's controller for a BATTLEFIELD mint, and Nothing for
+-- every other zone (CR 110.2).
 --
 -- `tapped` is CR 110.5b's status, supplied by the caller rather than defaulted
 -- here for createTokens' reason: a card tapped after the mint would sit untapped
@@ -152,17 +149,9 @@ admittedReferenceCard predicate amount answer = do
 -- mints Source.OfCard rather than Source.OfToken, and the result is castable
 -- and shufflable like any other card.
 --
--- Here rather than in Parun.Engine.Resolve, createEmblem's placement: the mint is
--- what the two roads into mintCard share, and an opcode arm is not the place to
--- decide what an object minted from a card looks like.
---
--- CR 800.4d: "If an object that would be owned by a player who has left the game
--- would be created in any zone, it isn't created." A conjured card is owned by
--- the conjuring player, so a departed one creates nothing -- and the check is
--- ahead of Game.intern, since a printing interned for a card that is never
--- minted is a row nothing points at. Not CR 800.4b's third sentence
--- (createTokens cites the second): that rule leaves the object in its current
--- zone, and a conjured card is in no zone to remain in.
+-- CR 800.4d: a conjured card is owned by the conjuring player, so a departed
+-- one creates nothing. Checked ahead of Game.intern, which would otherwise
+-- leave a printing nothing points at.
 --
 -- Nothing is this funnel's word for a card that was not created, the empty Seq's
 -- twin in Create.conjureOntoBattlefield.
@@ -215,37 +204,25 @@ markDuplicate oid snapshot =
 -- timestamp is what the projection reads when ordering the continuous effect of
 -- any static ability it carries.
 --
--- Here rather than in Parun.Engine.Resolve, because there are two minting sites
--- and only one of them is an opcode: Effect.CreateEmblem is what a CARD says,
--- and Parun.Engine.Ring.tempt is what CR 701.54c says. An emblem built two ways
--- would be an emblem that could differ.
+-- Here rather than in Parun.Engine.Resolve because two sites mint one:
+-- Effect.CreateEmblem and Parun.Engine.Ring.tempt (CR 701.54c).
 --
--- Inert per-incarnation fields (an emblem is never tapped, damaged or
--- countered): harmless, nothing reads them here. `enteredUnder = Nothing` is
--- what makes Projection.defaultControllerOf answer the owner, which is CR
--- 109.4c and so CR 114.2's last sentence.
+-- `enteredUnder = Nothing` makes Projection.defaultControllerOf answer the
+-- owner (CR 109.4c, 114.2).
 --
--- CR 800.4d's roster read, the conjure funnels above and Create.createTokens
--- make the same one. An emblem is an object (CR 109.1) owned by the player who
--- gets it (CR 114.2), so a departed one gets nothing -- and the check is ahead
--- of Game.intern, since a printing interned for an emblem that is never minted
--- is a row nothing points at. Not CR 800.4b's third sentence (the token
--- funnel cites the second): that rule speaks of the battlefield and the stack, and an
--- emblem goes to the command zone.
+-- CR 800.4d: an emblem is an object (CR 109.1) owned by the player who gets it
+-- (CR 114.2), so a departed one gets nothing, checked ahead of Game.intern as
+-- in `conjure`.
 --
--- Nothing is this funnel's word for an emblem that was not created, `conjure`'s
--- above; both callers already discarded the id. Inline rather than delegating
--- the mint to a second top-level name, which is conjureOntoBattlefield's reason:
--- the project writes no export lists, so that name would be a public door past
--- the check.
+-- Nothing where no emblem was created. Inline, since the project writes no
+-- export lists: a second top-level name would be a public door past the check.
 --
 -- Neither road into this funnel hands it a departed player: Ring.tempt's is a
 -- resolving controller, who by CR 800.4a controls nothing once they have left,
 -- and Effect.CreateEmblem's players are read through Players.resolution, whose
--- roster is the players still in the game. So the guard is reachable only by
--- driving the funnel -- which is what Parun.EventSpec's "CR 800.4d no emblem is
--- created for a player who has left the game" does, as the conjure and token
--- cases beside it do.
+-- roster is the players still in the game. Parun.EventSpec's "CR 800.4d no
+-- emblem is created for a player who has left the game" drives the guard
+-- directly.
 createEmblem :: PlayerId.PlayerId -> Card.Type.Card -> Game.Type.Game (Maybe ObjectId.ObjectId)
 createEmblem pid card = do
   gs <- State.get

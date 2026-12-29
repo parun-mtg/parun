@@ -18,20 +18,8 @@ import qualified Parun.Types.Keyword as Keyword
 -- a creature" (CR 301.5) -- and Parun.Engine.Attach.attachmentFor is where the two
 -- meet.
 --
--- Another carrier of a printed static ability, alongside
--- Parun.Types.StaticAbility, Parun.Types.PlayerStaticAbility,
--- Parun.Types.BlockRequirement, Parun.Types.AttackRequirement,
--- Parun.Types.CombatRestriction, Parun.Types.AttackCost, Parun.Types.BlockCost,
--- Parun.Types.BlockPermission, Parun.Types.ObjectRestriction and
--- Parun.Types.UntapRestriction -- the ordinals those headers count with stopped
--- at the ninth, so this one names the list instead. NOT a
--- Parun.Types.Modification, and for the reason
--- Parun.Types.ObjectRestriction states at length: every arm of Modification is
--- a CHARACTERISTIC change computed inside CR 613's layers, while CR 613.11 puts
--- a prohibition in the class of continuous effects that "affect game rules
--- rather than objects" -- and CR 101.2a holds rule 101.2 clear of exactly what
--- Modification does, adding abilities to objects and removing them.
--- no layer of Parun.Engine.Projection rewrites them.
+-- Not a Parun.Types.Modification, for Parun.Types.ObjectRestriction's reason (CR
+-- 613.11, 101.2a).
 --
 -- CR 101.2 is what gives it force over CR 701.3a's permission, and CR 702.16c and
 -- CR 702.16d are the rulebook's own instances of the same shape -- protection
@@ -52,10 +40,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- already on the land is put into its owner's graveyard when Consecrate Land
 -- arrives.
 --
--- ONE shape rather than an Aura arm and an Equipment arm: the two rules say the
--- same thing about the same moment (CR 701.3a's attach), and which permanents are
--- barred is exactly what 'attachers' spells. Consecrate Land writes the Aura
--- subtype into that filter; Goblin Brawler writes the Equipment subtype.
+-- One shape for Auras and Equipment: the `attachers` filter says which.
 --
 -- NO "unless" gate, the narrowing Parun.Types.ObjectRestriction takes and for
 -- its reason: CR 508.1c writes a gate into the rule Parun.Types.CombatRestriction

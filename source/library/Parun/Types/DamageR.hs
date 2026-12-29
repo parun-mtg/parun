@@ -6,7 +6,7 @@ import qualified Data.Sequence as Seq
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 
--- | The payload of Parun.Types.ReplacementEffect's DamageR arm (#1305): which
+-- | The payload of Parun.Types.ReplacementEffect's DamageR arm: which
 -- damage events are intercepted, how each is rewritten, and CR 615.5's
 -- additional effect riding the prevention.
 --

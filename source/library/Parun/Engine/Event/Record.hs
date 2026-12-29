@@ -140,16 +140,16 @@ fileBoardOn field board gs =
 --
 -- CR 702.30a's clock rides the same pass, because it asks the same question of
 -- the same map and Projection.controlGrants is the expensive part. A window
--- opens on every ARRIVAL -- each difference the diff above found, plus the first
--- sighting it declines to mint an event for, CR 110.2's battlefield entry being
--- one of those. OVERWRITING, and on a RETURN as much as on a first arrival: rule
--- 702.30a asks whether the permanent came under your control since your last
--- upkeep, not whether this is the first time you ever controlled it, so a seat
--- whose window ran out gets a fresh one when control comes back to it
--- (Parun.KeywordTriggerSpec's "control coming back re-opens the window it
--- closed"). Two samples straddling a change and a change back see no difference
--- and open nothing, which is the gap Summoning.checkControlContinuity documents,
--- for that function's reason.
+-- opens on every ARRIVAL -- each difference the diff above found, plus the
+-- first sighting it declines to mint an event for, CR 110.2's battlefield entry
+-- being one of those. OVERWRITING, and on a RETURN as much as on a first
+-- arrival: rule 702.30a asks whether the permanent came under your control
+-- since your last upkeep, not whether this is the first time you ever
+-- controlled it, so a seat whose window ran out gets a fresh one when control
+-- comes back to it (data/scenarios/keyword-trigger's "CR 702.30a control coming
+-- back re-opens the window it closed"). Two samples straddling a change and a
+-- change back see no difference and open nothing, which is the gap
+-- Summoning.checkControlContinuity documents, for that function's reason.
 --
 -- A permanent phased out at the last sample is no arrival when it is back under
 -- the player it phased out under (CR 702.26d). Back under another, it is one,
@@ -308,14 +308,11 @@ involveInRange pids gs
 -- 616.1 replacement loop per member. Everything either reaches is inside the one
 -- event by the same rule.
 --
--- Every caller must be able to cite the rule that makes its body a single event;
--- a bracket placed wider than such a rule reaches silently fuses two real events,
--- which is exactly the error this type exists to make impossible.
+-- Every caller must be able to cite the rule that makes its body a single
+-- event: a wider bracket silently fuses two real events.
 --
 -- The OUTERMOST bracket wins. Nesting keeps the depth above zero, so an inner
--- bracket neither mints a group nor ends the outer one's -- the same posture CR
--- 616.1g's nested entry loops already take, where the outer event owns the inner
--- ones.
+-- bracket neither mints a group nor ends the outer one's.
 --
 -- The group is spent on exit whether or not the body recorded anything, so a
 -- bracket leaves a gap rather than leaking its group to the next event.

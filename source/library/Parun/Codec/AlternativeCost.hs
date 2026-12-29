@@ -18,9 +18,6 @@ import qualified Parun.Types.AlternativeCost as AlternativeCost
 --
 -- NESTED rather than flattened into the Cost's own keys, so this codec states no
 -- opinion about what a Cost looks like.
---
--- The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
 codec :: Codec.Codec AlternativeCost.AlternativeCost
 codec =
   Fields.object $

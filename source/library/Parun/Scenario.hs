@@ -521,7 +521,7 @@ data Branching
 -- from that stop, every later question put to `onward`, until the game has a
 -- result, `halting` holds between two whole steps played on, or a whole game's
 -- steps (replayBudget) have passed: the web client's
--- branch (Parun.Browser.Replay.branch). The stop past the last entry is where
+-- branch (Parun.Play.Command.branch). The stop past the last entry is where
 -- `replay` ends: a board's run at the end of the step its timeline is spent
 -- in, a recording's at the first question past it. A name looked up is
 -- fetched and the question asked again, where `run` starts over, which takes

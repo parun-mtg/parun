@@ -202,19 +202,17 @@ dueIn ending gs = case ending of
 -- scenarios prove it for a departure; filing between groups is a regression
 -- fence.
 --
--- The entry goes whether or not the move happened. A cancelled move (CR 614.6) or
--- an id that is no longer in the zone it was moved to has had its duration end all
--- the same, and rule 610.3 creates the second one-shot effect once.
+-- The entry goes whether or not the move happened (CR 614.6, or an id no longer
+-- in the zone it was moved to): its duration has ended all the same, and rule
+-- 610.3 creates the second one-shot effect once.
 --
--- CR 610.3c -- "returns under its owner's control" -- is the door's own answer
--- rather than a decision made here: the move names no controller, so the arrival
--- takes the rules' default and the object comes back to its owner. The board-effect scenario "CR 610.3c Banisher Priest: the Priest's death returns the Giant to bob" fences that (a creature
--- exiled by another seat's ability comes back to its owner, not to the exiler),
--- but it is a fence and not a proof: a ReturnWatch records no controller, so the
--- other reading cannot be spelled here to mutate against. Who puts it back is
--- the watch's putter (CR 110.2a,
--- docs/decisions/the-controller-of-an-until-move-puts-the-object-back.md), proved
--- by data/scenarios/land-equilibrium's Banisher Priest scenario.
+-- CR 610.3c needs nothing here: the move names no controller, so the object
+-- comes back to its owner. The board-effect scenario "CR 610.3c Banisher
+-- Priest: the Priest's death returns the Giant to bob" is a fence for it, not a
+-- proof, a ReturnWatch recording no controller to mutate against. Who puts it
+-- back is the watch's putter (CR 110.2a,
+-- docs/decisions/the-controller-of-an-until-move-puts-the-object-back.md),
+-- proved by data/scenarios/land-equilibrium's Banisher Priest scenario.
 --
 -- Parun.Engine.Event.Leave.leaveTheGame drops a watch whose KEY (the moved object)
 -- leaves the game, never one whose source or controller does, so either

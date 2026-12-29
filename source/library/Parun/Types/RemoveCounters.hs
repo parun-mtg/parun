@@ -8,7 +8,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's RemoveCounters arm (#1305). The
+-- | The payload of Parun.Types.Effect's RemoveCounters arm. The
 -- `quantity` is read per permanent, PutCounters' posture, so a division's part
 -- (Quantity.Share) is each one's own.
 --

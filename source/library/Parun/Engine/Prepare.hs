@@ -206,7 +206,7 @@ mint oid gs =
 -- battlefield reader gets rule 702.26b for free by walking the SET. So a prepared
 -- permanent that phases out stops keeping its copy, which is what makes CR
 -- 723.3c's "or phases in prepared" branch a fresh mint rather than a second copy
--- beside the first. Parun.PreparationSpec's "CR 702.26b Reality Ripple phases the
+-- beside the first. data/scenarios/preparation's "CR 702.26b Reality Ripple phases the
 -- Aviator out and the copy ceases to exist" is what proves it, and its "CR 723.3c
 -- the Aviator phases in prepared and mints a fresh Jump copy" the pair.
 --

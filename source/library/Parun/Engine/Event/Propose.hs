@@ -240,20 +240,16 @@ settleLosses settle board cause owed = do
 -- The SETTLED amount may differ from what came in: larger where a
 -- Parun.Types.LifeGainRewrite scales it, 0 where one replaced the gain outright.
 --
--- It does not WRITE the life total, resolveLifeLoss's split and for its reason:
--- every caller already owns that write, and the lifelink one has to keep its
--- record out of a CR 510.2 bracket its caller opened.
+-- It does not WRITE the life total: every caller owns that write, and the
+-- lifelink one has to keep its record out of a CR 510.2 bracket its caller
+-- opened.
 --
--- Zero proposes nothing, which is CR 119.10 in as many words: "if a player gains
--- 0 life, no life gain event would occur, and these effects won't apply".
+-- Zero proposes nothing (CR 119.10).
 --
 -- CR 119.7's restriction is asked AHEAD of the proposal, not among the rows:
--- under it no gain happens at all and "a replacement effect that would replace a
--- life gain event affecting that player won't do anything", which a row CR 616.1
--- has already ordered and spent could not produce. The classification question
--- goes to Parun.Engine.PlayerEffect.prohibitsGainingLife, so nothing here cases on
--- an effect. The scenario
--- cr-119-7-bob-s-giant-cindermaw-stops-alice-gaining-anything is the proof.
+-- under it no gain happens at all and no replacement of it does anything. The
+-- scenario cr-119-7-bob-s-giant-cindermaw-stops-alice-gaining-anything is the
+-- proof.
 --
 -- `settle` is drawSeries', for the draws Lich makes in the gain's place.
 --
@@ -327,9 +323,7 @@ settledParts parts settled =
 -- ignores -- see Parun.Types.Throw.
 --
 -- A count of ZERO raises nothing: Pixie Guide's "if you would roll one or more
--- dice" is not met by an instruction that rolls none, so there is no event to
--- replace and no row gets its CR 614.5 opportunity. (CR 107.2's posture upstream
--- is what produces that count.)
+-- dice" is not met.
 --
 -- Answers Left where CR 614.6 replaced the roll with a coin flip (Pokey, the
 -- Scallywagg): the coins are called HERE, through `Flip.flipSettled`, and landing
@@ -337,9 +331,9 @@ settledParts parts settled =
 -- coin's CR 705.1 event for the caller to record. No die was thrown, so the
 -- caller records no roll.
 --
--- A cancelled event is unreachable -- no arm of Parun.Types.DieRollRewrite replaces
--- the roll with nothing -- so the fallback is defensive, and in the direction rule
--- 706.1 leaves standing: the instruction's own dice, none of them ignored.
+-- A cancelled event is unreachable -- no arm of Parun.Types.DieRollRewrite
+-- replaces the roll with nothing, so the fallback is the instruction's own
+-- dice, none ignored.
 proposeDiceRoll :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game (Either (Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, GameEvent.GameEvent)])) Throw.Throw)
 proposeDiceRoll reflip pid sides named ignore = do
   let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Dice sides, Throw.units = Seq.replicate (Natural.toIntSaturating named) 1, Throw.ignored = ignore, Throw.instead = False}
@@ -375,9 +369,8 @@ replacedThrow proposed = do
 --
 -- In rule 705.2's own order: every CALL comes first and through Game.choose,
 -- because it is a choice CR 724 lets a controller usurp; the FACES come after
--- and through Game.ask, because nobody decides how a coin lands. Asking in the
--- other order would let the call be made with the face already known. A flip
--- that cares only about its face asks no call, no player winning or losing it.
+-- and through Game.ask, because nobody decides how a coin lands. A flip that
+-- cares only about its face asks no call, no player winning or losing it.
 --
 -- CR 705.3's statements are read once per player, before any coin is recorded:
 -- Parun.Engine.Coin.statementsFor says why Edgar's "the first time you flip one

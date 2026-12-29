@@ -25,52 +25,32 @@ data DealDamage = MkDealDamage
     -- happens. Char aimed at its own caster is the sentence, and
     -- Parun.ReplacementSpec's Ajani Steadfast emblem case is the proof.
     parts :: Seq.Seq DamagePart.DamagePart,
-    -- | WHICH OBJECT DEALS IT -- CR 120.1's "an object that deals damage is the
-    -- source of that damage", which CR 120.2b lets a spell or ability name for
-    -- itself: "the spell or ability will specify which object deals that
-    -- damage."
+    -- | CR 120.2b: WHICH OBJECT DEALS IT, the source of the damage (CR 120.1).
+    -- Nothing is the resolving object's source, CR 113.7's default; Just names
+    -- a slot -- Rabid Bite's "target creature you control deals damage equal to
+    -- its power". Everything asked of a source is asked of the dealer: its
+    -- lifelink, deathtouch, infect, wither and toxic (CR 120.3).
     --
-    -- Nothing is CR 113.7's default and what every other damage-dealing card in
-    -- the pool wants: Lightning Bolt's damage comes from Lightning Bolt, and the
-    -- resolving object's source is the source. Just names a slot instead --
-    -- Rabid Bite's "target creature you control deals damage equal to its power
-    -- to target creature you don't control", where the DEALER is a targeted
-    -- permanent and the sorcery is only the instruction.
+    -- A SlotName rather than an ObjectRef: it is the name an amount reads each
+    -- dealer under. A dealer found as the effect runs is `dealers`' business.
     --
-    -- The difference is observable and not bookkeeping: every rule that asks
-    -- about a damage source asks about the dealer. CR 120.3f pays the dealer's
-    -- lifelink to the DEALER's controller, CR 702.2b destroys on the dealer's
-    -- deathtouch, and CR 120.3b/120.3d/120.3g read the dealer's infect, wither
-    -- and toxic. Parun.Engine.Event.Damage.damageEvent reads all of them off the one
-    -- ObjectId Parun.Engine.Resolve hands it, so naming a different object here
-    -- redirects every one of them at once.
-    --
-    -- A SlotName rather than an ObjectRef, where a clause's ref above is the
-    -- wider type: it is the name an amount reads each dealer under, and a
-    -- dealer found as the effect runs is `dealers`' business.
-    --
-    -- A slot naming SEVERAL objects names several dealers, Allies at Last's "up
-    -- to two target creatures you control each deal damage equal to their
-    -- power": every one deals to every recipient in the one batch (CR 608.2f),
-    -- each the source of its own event (CR 120.1), and an amount reading this
-    -- slot reads the one dealer whose damage it is.
+    -- A slot naming SEVERAL objects names several dealers, targeted or bound by
+    -- an earlier instruction: every one deals to every recipient in the one
+    -- batch (CR 608.2f), each the source of its own event, and an amount
+    -- reading this slot reads the one dealer whose damage it is.
     -- data/scenarios/allies-at-last-a-shield-is-divided-between-its-two-dealers.json
-    -- proves the batch by CR 615.7's choice. A group an earlier instruction
-    -- bound deals the same way, Master of the Wild Hunt's "each Wolf tapped
-    -- this way":
+    -- and
     -- data/scenarios/master-of-the-wild-hunt-a-shield-is-divided-between-the-wolves.json
-    -- proves it.
+    -- prove it.
     --
     -- Unprinted: several dealers beside `excess` or `excessTally`.
     -- Parun.Codec.DealDamage refuses the pair.
     --
-    -- An empty slot deals nothing. A dealer that is a TARGET and has become
-    -- illegal (CR 608.2b) leaves the instruction without that source and it
-    -- does as much as it can -- not damage from the resolving object instead.
-    -- A slot an earlier move bound names the card in its new zone, Selfless
-    -- Exorcist's exiled card:
+    -- An empty slot, or a TARGET become illegal (CR 608.2b), deals nothing --
+    -- not damage from the resolving object instead. A slot an earlier move
+    -- bound names the card in its new zone, which
     -- data/scenarios/selfless-exorcist-is-destroyed-by-an-exiled-deathtouch-card-whose-owner-gains-the-life.json
-    -- proves its characteristics are read there.
+    -- proves.
     dealer :: Maybe SlotName.SlotName,
     -- | The dealers when they are found as the instruction runs rather than
     -- named before it (CR 608.2h), each bound under `dealer` while its own
@@ -86,26 +66,15 @@ data DealDamage = MkDealDamage
     -- proves the one batch. Parun.Codec.DealDamage refuses it without a
     -- `dealer`.
     dealers :: Maybe ObjectRef.ObjectRef,
-    -- | WHERE THE EXCESS GOES -- CR 120.4a's first sentence, which happens only
-    -- when "an effect that's causing damage to be dealt STATES that excess
-    -- damage that would be dealt to a permanent is dealt to another permanent or
-    -- player instead". The effect states it, so the instruction carries it:
-    -- Flame Spill's "Excess damage is dealt to that creature's controller
-    -- instead".
+    -- | CR 120.4a: WHERE THE EXCESS GOES -- Flame Spill's "Excess damage is
+    -- dealt to that creature's controller instead". Nothing leaves the whole
+    -- amount on the recipient.
     --
-    -- Nothing is what a card that says nothing about excess carries: the damage
-    -- event is not rewritten at all and the whole amount lands on the recipient,
-    -- however much of it CR 120.6 makes redundant. Lightning Bolt at a 2/1 marks
-    -- three.
-    --
-    -- Here rather than on Parun.Types.DamageEvent, where the amount and the
-    -- recipient live, because CR 120.4a's rewrite is keyed to the EFFECT and
-    -- combat damage can never state it (CR 510.1's assignment is not an effect).
-    -- Parun.Engine.Damage.redirectExcess does the rewriting, on the events
-    -- Parun.Engine.Resolve's DealDamage arm has built and before
-    -- Parun.Engine.Damage.applyDamage sees them -- CR 120.4a strictly before CR
-    -- 120.4b, which is observable: a prevention effect on the redirected player
-    -- applies to the redirected half.
+    -- Here rather than on Parun.Types.DamageEvent because the rewrite is keyed
+    -- to the EFFECT, and combat damage can never state it (CR 510.1).
+    -- Parun.Engine.Damage.redirectExcess runs before
+    -- Parun.Engine.Damage.applyDamage, which is observable: a prevention effect
+    -- on the redirected player applies to the redirected half (CR 120.4b).
     excess :: Maybe ExcessDestination.ExcessDestination,
     -- | Where to record how much damage the instruction ACTUALLY dealt, summed
     -- over every recipient, for a later effect of the same resolution to read as

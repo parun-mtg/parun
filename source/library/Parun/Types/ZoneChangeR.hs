@@ -8,7 +8,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 
--- | The payload of Parun.Types.ReplacementEffect's ZoneChangeR arm (#1305): the
+-- | The payload of Parun.Types.ReplacementEffect's ZoneChangeR arm: the
 -- zone change intercepted, the zone the object goes to instead, and the
 -- actions the redirect may perform alongside the move.
 --

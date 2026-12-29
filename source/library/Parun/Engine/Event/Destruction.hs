@@ -52,11 +52,10 @@ resolveDestruction asOf cause regenerability oid = do
 -- one-element batch.
 --
 -- CR 702.12b's indestructible gate is judged for every member against the state
--- the batch began in, BEFORE any of them moves -- which is why this takes a list.
--- A permanent granting the others indestructible is still on the battlefield at
--- that moment even when it is itself in the batch, so it dies alone. Judging each
--- member against a board its predecessors had left would make the answer depend on
--- an order CR 608.2f gives nobody the right to decide.
+-- the batch began in, BEFORE any of them moves -- which is why this takes a
+-- list. A permanent granting the others indestructible is still on the
+-- battlefield at that moment even when it is itself in the batch, so it dies
+-- alone.
 --
 -- The gate also precedes the replacement loop, per CR 614.7: an event that never
 -- happens neither applies nor consumes a regeneration shield. Otherwise the
@@ -143,13 +142,8 @@ destroyInBatch settle asOf cause regenerability oids = Monad.void (destroyIn set
 -- CR 702.89a's umbra armor read the same way: each row belongs to a permanent,
 -- so the loop finds it on the frozen board too.
 --
--- The whole body is ONE event, which is what `simultaneously` stamps on
--- everything it records: CR 608.2f makes an action taken on multiple objects
--- simultaneous, and every caller here hands a batch that one effect named. That
--- is the same sentence the three readings above already rest on -- a batch judged
--- against one board, not a sequence -- so the bracket adds no claim they do not.
--- Day of Judgment's deaths are the case it decides, and CR 603.10a's own Example
--- is why they must not be a sequence.
+-- The whole body is ONE event (`simultaneously`, CR 608.2f): Day of Judgment's
+-- deaths are CR 603.10a's own Example.
 destroyIn :: Settle.Settle -> Maybe GameState.GameState -> DestructionCause.DestructionCause -> Regenerability.Regenerability -> [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
 destroyIn settle asOf cause regenerability oids = Record.simultaneously $ do
   live <- State.get

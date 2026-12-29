@@ -41,28 +41,15 @@ data Countering = MkCountering
     -- THIS creature counters a spell") is the one thing `controller` below could
     -- not answer.
     source :: ObjectId.ObjectId,
-    -- | CR 405.4: who controlled `source` AT THE MOMENT IT COUNTERED. The player
-    -- a "a spell or ability YOU CONTROL" condition compares against CR 109.5's
+    -- | CR 405.4: who controlled `source` AT THE MOMENT IT COUNTERED, the
+    -- player "a spell or ability YOU CONTROL" compares against CR 109.5's
     -- "you".
     --
-    -- Captured here rather than re-derived from `source` at match time, the
-    -- deal-time rider posture DamageEvent.dealtByDeathtouch takes, and for that
-    -- comment's reason: it may be unaskable later. Both halves of rule 701.6a's
-    -- "a spell or ability" have a case where it is:
-    --
-    --   * a countering SPELL, always. `source` is the spell object itself, and
-    --     CR 608.2n puts it into its owner's graveyard as the final part of its
-    --     own resolution -- before the CR 117.5 scan reads this log, and under a
-    --     new id (CR 400.7). Nothing live answers for the old one.
-    --   * a countering ABILITY, when its source has left. `source` is then CR
-    --     113.7's source permanent, which may already have been sacrificed as a
-    --     cost. CR 608.2h last known information would then answer with the
-    --     controller as of the DEPARTURE rather than as of the countering.
-    --
-    -- Even for a source that is still there, re-deriving would read control at
-    -- the scan boundary rather than at the event -- the divergence
-    -- Snapshots.battlefieldWhenTriggered exists to close for the objects the scan
-    -- walks, and which this field does not have.
+    -- Captured rather than re-derived from `source` at match time: a countering
+    -- SPELL is already in a graveyard under a new id (CR 400.7, 608.2n), a
+    -- countering ABILITY's source may have been sacrificed, and even a source
+    -- still there would answer with control at the scan rather than at the
+    -- event.
     controller :: PlayerId.PlayerId,
     -- | CR 601.2i, 603.10e: who cast `countered`, read as it left the stack.
     -- Nothing for an ability and for a spell nobody cast (CR 707.10's copy).

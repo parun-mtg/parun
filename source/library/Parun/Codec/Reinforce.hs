@@ -9,9 +9,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Reinforce as Reinforce
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464). The keyword codec is a PARAMETER; see
--- Parun.Codec.Filter's header. An absent amount is "Reinforce X".
+-- | The keyword codec is a PARAMETER; see Parun.Codec.Filter's header. An
+-- absent amount is "Reinforce X".
 codec :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Reinforce.Reinforce keyword)
 codec keywordCodec =
   Fields.object $

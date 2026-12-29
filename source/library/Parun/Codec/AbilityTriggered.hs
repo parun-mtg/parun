@@ -17,14 +17,10 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.Acquisition as Acquisition.Type
 
--- | A bare object keyed by the record's field names, replacing the positional
--- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
--- never card data.
+-- | Runtime-only: GameEvent serialises transcripts, never card data.
 --
--- The ABILITY under its own key rather than the trigger condition alone, which
--- is what the record used to carry: the condition does not say which of an
--- object's abilities triggered. Parun.Codec.TriggeredAbilitySource is the same
--- ability beside the same kind of key, once the ability is on the stack.
+-- The whole ABILITY rather than its trigger condition, which would not say
+-- which of an object's abilities triggered.
 codec :: Codec.Codec AbilityTriggered.AbilityTriggered
 codec =
   Fields.object $

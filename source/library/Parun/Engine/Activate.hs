@@ -305,11 +305,11 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- Hope's "X can't be 0" -- or the defined X itself (Activatable.leastX).
           floorX = Activatable.leastX pid srcId ability gs
           -- CR 601.4 via CR 602.2b: the instruction the chosen modes are judged
-          -- against once a cost is announced (Modal.settle). CR 601.2b announces
-          -- the cost's own options with it, so "if you blighted this way" is read
-          -- off the records its payment WILL bind (Cost.announcedRecords),
-          -- Cast.castProposed's `settledFor` exactly. `bound` is the announcement
-          -- so far and `counting` its reading of a computed number
+          -- against once a cost is announced (Modal.settle). CR 601.2b
+          -- announces the cost's own options with it, so "if you blighted this
+          -- way" is read off the records its payment WILL bind
+          -- (Cost.announcedRecords), as Cast.castProposed does. `bound` is the
+          -- announcement so far and `counting` its reading of a computed number
           -- of modes, if it can be read yet.
           -- data/scenarios/synthetic-withering-relay-chooses-both-modes-when-its-blight-was-announced.json
           -- proves the read.

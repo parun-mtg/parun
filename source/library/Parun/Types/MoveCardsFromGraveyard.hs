@@ -9,7 +9,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Trait as Trait
 
 -- | The payload of Parun.Types.CostComponent's MoveCardsFromGraveyard arm
--- (#1305): this many matching cards from the named players' graveyards, exiled
+-- : this many matching cards from the named players' graveyards, exiled
 -- (CR 406.2), put on the bottom of their owner's library (Gurzigost) or
 -- returned to their owner's hand (Harvest Wurm). Gorex,
 -- the Tombshell's "any number" is the announced count (CR 601.2b), and Grip of

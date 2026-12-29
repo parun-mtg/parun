@@ -62,23 +62,15 @@ data CastOffer = MkCastOffer
     -- card -- the permission is the offering effect's, so the same card cast any
     -- other way pays its printed colours.
     spending :: ManaSpending.ManaSpending,
-    -- | CR 702.85a's second condition -- "if the RESULTING SPELL's mana value is
-    -- less than this spell's mana value" -- as a quality the half being offered
-    -- must have. Nothing is the unmarked case every other offer takes.
+    -- | CR 702.85a's second condition -- "if the RESULTING SPELL's mana value
+    -- is less than this spell's mana value" -- as a quality the half being
+    -- offered must have, asked per castable half (CR 709.3a, 712.8c): the
+    -- CARD's mana value already passed the walk that exiled it, but an
+    -- adventurer card's other half may not.
     --
-    -- A rider of its own, `payingInstead`'s reason: rule 702.85a states it in a
-    -- sentence separate from the permission, and it narrows neither the payment
-    -- nor the face-up-ness but WHICH HALF may be taken. Asked per castable half
-    -- for CR 709.3a's and CR 712.8c's reason, which is the whole point of it:
-    -- the CARD's mana value already passed the walk that exiled it, and an
-    -- adventurer card's other half (Fae of Wishes' Granted, {3}{U} behind a
-    -- {1}{U} creature) is the spell whose mana value the rule asks about second.
-    --
-    -- Matched in Parun.Engine.Resolve.Effect.offerCast against the SPELL's own view
-    -- and the resolution's Filter.Context, so an OfSource mana value operand
-    -- reads the same source mana value here that the exiling walk read. Also
-    -- where any offer's "a spell with mana value ..." goes (Electrodominance),
-    -- since only the spell's view carries CR 107.3c's defined X (CR 202.3e).
+    -- Matched in Parun.Engine.Resolve.Effect.offerCast against the SPELL's own
+    -- view, the one that carries CR 107.3c's defined X (CR 202.3e), so any
+    -- offer's "a spell with mana value ..." goes here too (Electrodominance).
     restriction :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 601.2b: the keyword ability whose cost this offer states, or Nothing
     -- for an offer no keyword ability is behind -- which is every offer but rule

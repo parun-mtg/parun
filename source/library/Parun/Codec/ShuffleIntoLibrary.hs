@@ -10,13 +10,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ShuffleIntoLibrary as ShuffleIntoLibrary
 
--- | A bare object keyed by the record's field names, with the library-naming ref
--- and the slot elided when absent.
---
--- The positional payload this replaces was a lone ObjectRef or a pair, told
--- apart on decode by JSON TYPE -- which only worked once #1304 stopped an
--- ObjectRef from ever being an array itself. A named optional key needs no such
--- argument.
+-- | The library-naming ref and the slot are elided when absent.
 codec :: Codec.Codec ShuffleIntoLibrary.ShuffleIntoLibrary
 codec =
   Fields.object $

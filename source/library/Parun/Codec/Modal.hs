@@ -24,12 +24,9 @@ import qualified Parun.Types.ModeSelection as ModeSelection
 defaultSelection :: ModeSelection.ModeSelection
 defaultSelection = ModeSelection.ChooseExactly 1
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema.
---
--- The at-least-one-mode invariant is 'Fields.objectWith''s check rather than a
--- field's: it reads the assembled record, and it is a rule of Magic rather than
--- a property of the wire, so it has no schema representation.
+-- | The at-least-one-mode invariant is 'Fields.objectWith''s check rather than a
+-- field's: it reads the assembled record, and it is a rule of Magic rather than a
+-- property of the wire, so it has no schema representation.
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Modal.Modal card ability)
 codec cardCodec abilityCodec =
   let check m

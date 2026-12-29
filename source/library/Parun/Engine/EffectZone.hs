@@ -63,13 +63,10 @@ onlyIn = fmap Set.singleton . Set.toList
 -- such move, which leaves CR 113.6's own default in place -- the ability
 -- functions on the battlefield.
 --
--- TWO conditions, and both are the rule's own words. The effect has to name the
--- zone it moves the object out of, which is the origin Effect.MoveToZone
--- carries; and the object moved has to be "THE OBJECT IT'S ON", which is the
--- `itself` set this carries. An effect that moves some other object out of a
--- graveyard -- Raise Dead's target -- says nothing about where its own ability
--- functions, and naming a zone for it would strand every such ability in the
--- graveyard.
+-- Two conditions, both the rule's own: the effect has to name the zone it moves
+-- the object out of, the origin Effect.MoveToZone carries; and the object moved
+-- has to be "THE OBJECT IT'S ON", the `itself` set this carries. Raise Dead's
+-- target says nothing about where its own ability functions.
 --
 -- A SET rather than Parun.Engine.Binding.triggerSource alone, because CR 400.7
 -- gives one card two names: a bearer whose own departure is what triggered the
@@ -78,11 +75,6 @@ onlyIn = fmap Set.singleton . Set.toList
 -- those is the same card here. Parun.Engine.Event.Trigger.zonesFunctionedIn is
 -- what decides, off the condition; Parun.Engine.AbilityZone.zonesFunctionedIn
 -- passes the source slot alone, an activation binding no event slot.
---
--- A card file stating the origin on a move of anything but its own source gets
--- no classification from it: this function answers empty for it, which is the
--- same answer the effect had before. The resolver's only other read is
--- Parun.Engine.Resolve.Arms.Zones.moveToZone's, which moves only what is there.
 --
 -- The DELAYED ABILITIES the reading is against -- CR 113.6m's final sentence
 -- needs the text an Effect.ArmDelayedTrigger stands for. An arm inside a quoted

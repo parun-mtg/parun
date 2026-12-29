@@ -9,11 +9,9 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.PlayerCounterTally as PlayerCounterTally
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464). The tag that picks it is
--- Parun.Codec.Quantity's "PlayerCounters", which this module is deliberately not
--- named after -- see Parun.Types.PlayerCounterTally. An absent "kind" is every
--- kind.
+-- | The tag that picks it is Parun.Codec.Quantity's "PlayerCounters", which
+-- this module is deliberately not named after -- see
+-- Parun.Types.PlayerCounterTally. An absent "kind" is every kind.
 codec :: Codec.Codec PlayerCounterTally.PlayerCounterTally
 codec =
   Fields.object $

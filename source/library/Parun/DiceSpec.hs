@@ -8,32 +8,11 @@
 -- roll is externalised through. The transcript legs live in Parun.ReplaySpec
 -- with the other randomness prompts.
 --
--- THE FIXTURES. Ancient Copper Dragon ("Flying /
--- Whenever this creature deals combat damage to a player, roll a d20. You create
--- a number of Treasure tokens equal to the result") is CR 706.4's, the result
--- read straight into a count; Djinni Windseer ("Flying / When this creature
--- enters, roll a d20. / 1-9 | Scry 1. / 10-19 | Scry 2. / 20 | Scry 3.") is CR
--- 706.3's results table, where the result selects an effect instead; Diviner's
--- Portent, CR 706.2's modifier printed in the instruction, is proved in
--- data/scenarios/dice. Valiant Endeavor ("Roll two d6 and
--- choose one result. Destroy each creature with power greater than or equal to
--- that result. Then create a number of 2/2 white Knight creature tokens with
--- vigilance equal to the other result") is the fourth fixture and CR 706.1's
--- count, CR 706.4's choice among the results and the "other result" beside it.
--- Neverwinter Hydra, after it, reads CR 706.4's total of the results instead.
--- CR 614.1a's replacement over the roll (Pixie Guide, with CR 706.6's ignore)
--- and CR 706.2b's first step (Clam-I-Am's reroll), with CR 706.2a's cost on
--- such a modifier (Wall of Fortune) and the roller's pick among them, are
--- proved in data/scenarios/dice. CR 706.2b's second step is Night Shift of the
--- Living Dead, near the bottom -- a modifier from another source that
--- increases or decreases the result, with a life cost and a once-each-turn
--- budget; its waterbend variant is all that stays here.
--- CR 706.3c's "Roll again" is the NINTH, Delina, Wild Mage, at the end of
--- the file -- the roll inside Effect.Repeat, asked only on the 15--20 striation.
--- CR 706.5's doubles, two results each read on their own and compared, is
--- Celebr-8000's, in data\/scenarios\/dice\/. CR 706.1's roll does record its
--- event, but the trigger reading it lives in Parun.EventTriggerSpec beside the
--- other condition cases.
+-- Ancient Copper Dragon reads CR 706.4's result straight into a count, Djinni
+-- Windseer selects by CR 706.3's results table, Valiant Endeavor rolls two dice
+-- and chooses between them (CR 706.1, CR 706.4), Night Shift of the Living
+-- Dead's waterbend variant is CR 706.2b's second step, and Delina, Wild Mage is
+-- CR 706.3c's "Roll again". CR 706's other cases are data/scenarios/dice's.
 --
 -- THE ASSERTED QUANTITY on the DRAGON's boards is how many Treasure tokens alice
 -- controls once combat damage has been dealt. It is the roll's result made
@@ -42,34 +21,22 @@
 -- creator's control (CR 111.2) and alice is the only creator, so there is no
 -- second trace to the same number.
 --
--- FOUR BOARDS differing in ONE thing -- the number the interpreter answers with:
--- 13, 7, 20 and 21. 13 is the primary pin because it is none of the values a
--- wrong implementation could produce by accident: not 1 (Replay.defaultAnswer,
--- which S.identityAnswer falls through to), not 20 (the die's size), not 6 or 5
--- (the dragon's power and toughness) and not 0. The 7 leg falsifies a hard-coded
--- 13. The 20/21 pair straddles CR 706.1a's upper bound, which is the only place
--- an off-by-one on the face count is visible: 20 IS an outcome of a d20, and 21
--- is not.
+-- FOUR BOARDS differing in the number the interpreter answers with: 13, 7, 20
+-- and 21. 13 is none of the values a wrong implementation could produce by
+-- accident: not 1 (Replay.defaultAnswer), the die's size, the dragon's power or
+-- toughness, or 0. The 7 leg falsifies a hard-coded 13, and the 20/21 pair
+-- straddles CR 706.1a's upper bound.
 --
--- TWO SEATS, not three: the roll's result is read by a Create scoped to "you",
--- so no clause here ranges over opponents, and a third seat would only add a
--- defending-player question. Bob controls nothing, because a blocker would keep
--- the combat damage off him and the trigger would never fire at all.
+-- Bob controls nothing, because a blocker would keep the combat damage off him
+-- and the trigger would never fire.
 --
 -- THE ASSERTED QUANTITY on the WINDSEER's boards is the identity of the top card
 -- of alice's library after the trigger resolves, over a library of six cards
 -- interned from six different printings. Every scry prompt is answered by
 -- bottoming the whole look, so scry N moves exactly N cards off the top and the
 -- top card names N: card 2 for scry 1, card 3 for scry 2, card 4 for scry 3, and
--- card 1 for a table that fired nothing at all. GameEvent.PlayerActed carries a
--- PlayerId and no count, so library order is the only gameplay-level quantity
--- that can tell the striations apart.
---
--- SIX CARDS rather than four so that a table firing two striations at once is
--- distinguishable rather than clamped by a short library: dropping the 10-19
--- band's upper endpoint makes a roll of 20 scry 2 AND scry 3, which is five cards
--- bottomed and card 6 on top.
---
+-- card 1 for a table that fired nothing at all. SIX CARDS, so a table firing two
+-- striations at once is not clamped by a short library.
 module Parun.DiceSpec where
 
 import qualified Control.Monad as Monad
@@ -279,14 +246,14 @@ nightShiftSpec s registry = Spec.describe s "IncreaseOrDecrease" $ do
     Spec.assertEqWith s "CR 701.67a: the creature was tapped for the generic" (Object.tapped <$> Game.lookupObject bird after) (Just TapState.Tapped)
     Spec.assertEqWith s "the offer was raised" shown [[5, 2]]
 
--- Answers every question one Endeavor under Night Shift asks, rerollAnswer's
--- script extended by the shift: each die comes up the next of `rolls`, each
--- reroll offer takes the next of `rerolls`, each shift offer the next of
--- `shifts`, and the roller chooses the result at `index`. Records the results
--- each shift offer SHOWED, which the board cannot say.
+-- Answers every question one Endeavor under Night Shift asks: each die comes up
+-- the next of `rolls`, each reroll offer takes the next of `rerolls`, each
+-- shift offer the next of `shifts`, and the roller chooses the result at
+-- `index`. Records the results each shift offer SHOWED, which the board cannot
+-- say.
 --
--- Declines for an unplanned shift offer, and six for an unplanned throw,
--- rerollAnswer's reasons. Takes every waterbend tap offered.
+-- Declines an unplanned shift offer or reroll, and rolls six for an unplanned
+-- throw. Takes every waterbend tap offered.
 nightShiftAnswer :: Natural.Natural -> Prompt.Prompt r -> State.State ([Natural.Natural], [OptionalDecision.OptionalDecision], [Maybe (Natural.Natural, RollAdjustment.RollAdjustment)], [[Integer]]) r
 nightShiftAnswer index p = case p of
   Prompt.RollDie _ -> do

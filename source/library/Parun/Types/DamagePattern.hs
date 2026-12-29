@@ -12,16 +12,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 614.1a / 615.1: which damage events a replacement or prevention
--- intercepts -- both, since this type is shared. The examples below name the
--- first six fields, every one of them a shield or a replacement and so carrying
--- Nothing in the last two: Fog's prevention is
--- (Just Combat, And [], Nothing, Nothing, Nothing, Nothing); Furnace of Rath's
--- replacement is (Nothing, And [], Nothing, Nothing, Nothing, Nothing); Mending
--- Hands' shield is (Nothing, And [], Nothing, Nothing, Just the chosen
--- recipient, Nothing); Healing Grace's adds the chosen SOURCE in the sixth field,
--- and Dovin, Hand of Control's by-direction names that field and no recipient;
--- Stormwild Capridor's is (Just Noncombat, And [], Just IsSource, Nothing,
--- Nothing, Nothing). Nothing means any kind.
+-- intercepts. Nothing in a field means any.
 --
 -- `whatSource` says WHAT the damage's source is (CR 120.1), as a Filter over its
 -- characteristics: Luminesce's "black sources and red sources" is
@@ -33,36 +24,12 @@ import qualified Parun.Types.SlotName as SlotName
 -- damaged permanent's controller: Bitter Feud's "the other chosen player" is not
 -- the source's own controller.
 --
--- CR 614.15's "own effect(s)" is spelled in that same Filter as `Filter.IsSource`,
--- the atom asking whether the candidate IS the evaluation's source object:
--- Galvanic Blast's metalcraft clause replaces the damage its own resolution
--- deals and nothing else. An identity enum beside the Filter would be a second
--- spelling of one relation (#163). The candidate is the damage's SOURCE rather
--- than the event's subject, which is what gives the atom something to compare.
+-- CR 614.15's "own effect(s)" is Filter.IsSource, read with the damage's source
+-- as the candidate.
 --
--- `whichRecipient` is the permanent or player a prevention shield covers -- CR
--- 615.7's, and CR 615.3's unbounded one -- and Nothing means EVERY recipient
--- rather than a missing answer. Mending Hands and Selfless Squire each name the
--- one CR 115.4 recipient their resolution chose; Fog and Furnace of Rath name
--- none.
---
--- That Recipient is BAKED by the engine, never authored, exactly as
--- Parun.Types.PhasePattern's Among is: card data cannot name an ObjectId or a
--- PlayerId. Resolve's four arms that bake one (PreventNextDamage,
--- PreventAllDamage, NextDamageInstance and RedirectDamage) share one
--- `installDamageRow`, and each threads a printed KIND through -- Turn the
--- Tables' "all combat damage", Decorated Griffin's "the next 1 combat damage",
--- Forcefield's CR 615.8 shield. The last producer is a RULE
--- rather than a resolution: CR 702.16e's player half, which
--- Parun.Engine.Replacement.collect mints naming the protected seat, since a
--- PlayerRelation would have to be read against a perspective this row's CR 109.5
--- "you" is not.
---
--- The remaining producer is not a shield at all: CR 615.12's stored prohibition
--- and its CR 614.17 twin carry this same pattern, and Resolve's Effect.AffectPlayers
--- arm bakes `boundRecipient` below into this field as it stores one --
--- Whippoorwill's "damage that would be dealt to THAT CREATURE this turn can't be
--- prevented".
+-- `whichRecipient` is the one permanent or player a shield covers (CR 615.3,
+-- 615.7), Nothing meaning EVERY recipient. BAKED by the engine, never authored:
+-- card data cannot name an id.
 --
 -- `whatRecipient` is the CARD-PRINTED half of that same question, and the two
 -- are not one field: `whichRecipient` names an id the engine baked, where this
@@ -94,12 +61,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- players included -- and `whichRecipient` below is a separate conjunct that
 -- narrows whatever the printed halves admit.
 --
--- Read LIVE at the damage event rather than swept when the effect is created,
--- which CR 611.2c requires: a prevention effect modifies neither characteristics
--- nor the controller of any object, so it "can affect objects that weren't
--- affected when that continuous effect began" -- a creature that comes under your
--- control after Divine Deflection resolves is shielded by it. That is why this
--- side is a description rather than a baked set of recipients.
+-- Read LIVE at the damage event rather than swept when the effect is created (CR
+-- 611.2c), so a creature that comes under your control later is covered.
 --
 -- `whichSource` is the ONE object a row watches -- a prevention shield's or CR
 -- 614.9's redirection (Oracle's Attendants, Mirror Strike) -- baked as an id, and two
@@ -109,17 +72,12 @@ import qualified Parun.Types.SlotName as SlotName
 -- by target permanent", declared on the stack). Nothing means EVERY source, the
 -- way Nothing means every recipient above, rather than an unanswered choice.
 --
--- It does not replace `whatSource` beside it, and CR 615.9 is why both are
--- written together: a CHOSEN source's PROPERTIES are rechecked when it would
--- deal damage (CR 609.7b), so a "red source of your choice" is an id here AND
--- the colour predicate there. Healing Grace names no property, so its shield
--- carries the trivial filter and this id -- and so does a targeted source, which
--- has no printed properties for CR 615.9 to recheck.
+-- It does not replace `whatSource`: a chosen source's PROPERTIES are rechecked
+-- when it would deal damage (CR 609.7b, 615.9), so a "red source of your choice"
+-- writes both.
 --
--- BAKED by the engine and never authored, `whichRecipient`'s reason exactly:
--- card data cannot name an ObjectId. Resolve's installDamageRow is the one
--- producer, and Parun.CardSpec's engineOnlyOffends keeps the corpus off it.
---
+-- BAKED and never authored, as `whichRecipient` is; Parun.EffectLintSpec's
+-- engineOnlyOffends holds the corpus to it.
 -- Not fixed for the row's life: CR 400.7c and CR 609.7a's last sentence follow a
 -- chosen PERMANENT SPELL onto the battlefield, so Parun.Engine.Event.Carry.carryOver
 -- re-keys this field to the permanent the spell became.

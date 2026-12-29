@@ -105,21 +105,17 @@ attacksAloneSpec s registry = Spec.describe s "AttacksAlone" $ do
     Spec.assertEqWith s "and nothing was declared" (S.attackerDeclarationsOf refused) []
     Spec.assertEqWith s "while a lone PIKER connects for two" (S.lifeOf S.bob control) (Just 18)
 
--- CR 508.1c and CR 509.1b, proved by Silent Arbiter ("{4} Artifact Creature --
--- Construct 1/5, No more than one creature can attack each combat. No more than
--- one creature can block each combat.") -- the restriction that forbids a
--- declaration for its SIZE, and the third shape of combat restriction after
--- Pacifism's per-creature one and Bonded Construct's set-shaped one. Caverns of
--- Despair is the same restriction at a bound of TWO, which is the smallest bound
--- that makes CR 508.1d choose WHICH creatures rather than merely how many.
+-- CR 508.1c and CR 509.1b, proved by Silent Arbiter ("No more than one creature
+-- can attack each combat. No more than one creature can block each combat.") --
+-- the restriction that forbids a declaration for its SIZE. Caverns of Despair
+-- is the same restriction at a bound of TWO, which is the smallest bound that
+-- makes CR 508.1d choose WHICH creatures rather than merely how many.
 --
--- What makes it a different kind again from Bonded Construct's: that one NAMES
--- creatures and asks what the declaration holds, so a board of two of them
--- allows a two-creature attack (CR 508.1c's Example). This one names no creature
--- at all, so no Affected could carry it and no candidate list can hide it -- and
--- it is not scoped to its controller either, which the cases below prove by
--- putting the Arbiter on the DEFENDING player's battlefield and holding the
--- attacking player to one attacker.
+-- It names no creature at all, unlike Bonded Construct's, so no Affected could
+-- carry it and no candidate list can hide it. Nor is it scoped to its
+-- controller, which the cases below prove by putting the Arbiter on the
+-- DEFENDING player's battlefield and holding the attacking player to one
+-- attacker.
 --
 -- The first assertion of every case is that the creatures are still OFFERED, on
 -- attacksAloneSpec's terms: "the attack was refused" is also what a bug that

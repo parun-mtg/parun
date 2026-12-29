@@ -12,12 +12,8 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464).
---
--- The depth is a full 'Parun.Codec.Quantity' rather than a bare number, so Act on
--- Impulse's three is now @{"type":"Literal","value":3}@ and Commune with Lava's X
--- is an @InSlot@ naming it.
+-- | The depth is a full 'Parun.Codec.Quantity' rather than a bare number:
+-- Commune with Lava's X is an @InSlot@ naming it.
 codec :: Codec.Codec TopOfLibrary.TopOfLibrary
 codec =
   Fields.object $

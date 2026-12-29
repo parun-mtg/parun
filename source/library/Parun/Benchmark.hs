@@ -135,8 +135,6 @@ castableCount shared land anthem spell n =
         else Foldable.length (filter (\(oid, name, facing) -> Cast.castable pid oid name facing gs) (Cast.castProposals (const True) pid gs))
 {-# NOINLINE castableCount #-}
 
--- The redDeck recipe (name -> count), loaded from the registry -- the proof
--- that files -> parse -> a real game works end-to-end.
 -- The benchmark is at IO and has no spec record to fold a failure into, so an
 -- unloadable card is an exception. Parun.Support.printingOf is the spec-side
 -- adapter for the same Parun.Cards deck lists.
@@ -157,36 +155,19 @@ loadRedDeck registry = do
   pure (Deck.fromCards (Map.fromList [(mountain, 36), (piker, 12), (maiden, 8), (bolt, 4)]))
 
 -- A deck that reliably attaches several Auras to a populated battlefield, so
--- Sba.fallsOff (per-Aura board re-derivation) and Projection.controllerOf
--- (walking the battlefield for control-granting statics, the hot path
--- Projection.controls calls at every SBA sweep) both get exercised here -- no
--- prior benchmark deck contained an Aura at all.
+-- Sba.fallsOff (per-Aura board re-derivation) and Projection.controllerOf (the
+-- hot path Projection.controls calls at every SBA sweep) both get exercised.
 --
--- Setup.createDeck builds each player's library from 'Data.Map.Strict.toList',
--- so it is grouped by Printing's derived Ord -- primarily 'name' (Text, so
--- ordinary lexicographic order) -- NOT interleaved, and Prompt.Shuffle is the
--- identity in every answer function above, so the library is never actually
--- shuffled. "Control Magic" < "Darksteel Myr" < "Island" alphabetically, so the
--- library is exactly [Control Magic x3][Darksteel Myr x4][Island x53] with no
--- randomness at all. The opening hand is the library's first 7 cards -- all 3
--- Control Magic and all 4 Darksteel Myr, i.e. the entire non-land half of the
--- deck -- and every card kept in a hand at the maximum size stays there until
--- something makes room, per discardNewest above (it answers CR 514.1's discard
--- with the newest cards first, keeping this same original 7). Nothing else ever
--- gets a turn at being kept: every OTHER card this deck draws arrives during a
--- mana-less stretch with nothing to spend it on, so it is discarded again by
--- the next cleanup step -- which is why this deck carries not one spare copy of
--- either spell. Darksteel Myr (colourless, {3}) is castable off the Islands
--- alone, so once enough of the 53 Islands have entered play as one-a-turn land
--- drops (CR 305.2), all 4 Myr resolve as legal Cast targets for Control Magic
--- ({2}{U}{U}, also Island-payable) to enchant, in turn making all 6 Control
--- Magic across the mirror match legal casts. Observed (via 'cabal repl',
--- reading 'TurnRegisters.turnNumber' after 'Engine.runMatchPure'): this deck
--- decks out on turn 108. Darksteel Myr is 0/1 Indestructible, so once all 8
--- are on the battlefield, "fighting 2p aura" runs a full 4v4 attack/block/
--- damage cycle on essentially every one of those 108 turns -- nothing ever
--- dies, so combat never tapers off the way it does against the red mirror's
--- 1/2 Bird Maidens, which gang-block and kill the lead attacker.
+-- The library is never actually shuffled: Setup.createDeck builds it from
+-- 'Data.Map.Strict.toList', so it is grouped in name order, and Prompt.Shuffle
+-- is the identity in every answer function above. It is therefore exactly
+-- [Control Magic x3][Darksteel Myr x4][Island x53], the opening hand is the
+-- whole non-land half, and discardNewest keeps those cards in hand until they
+-- are cast. Every other card drawn without mana to spend is discarded at the
+-- next cleanup step, which is why the deck has no spare copy of either spell.
+-- Darksteel Myr is castable off Islands and is 0/1 indestructible, so all 6
+-- Control Magic find legal hosts and combat never tapers off. The deck decks
+-- out on turn 108.
 loadControlDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadControlDeck registry = do
   island <- fetchOrThrow registry "Island"
@@ -223,61 +204,29 @@ loadNoAuraDeck registry = do
   myr <- fetchOrThrow registry "Darksteel Myr"
   pure (Deck.fromCards (Map.fromList [(island, 56), (myr, 4)]))
 
--- The only deck here that reaches CR 613.8's dependency ordering at all. Every
--- other scenario above runs Projection.projectDeciding's tight fold instead:
--- that loop is entered only at a layer in `movableLayers`, which needs a
--- candidate whose affected set reads what its own layer writes
--- (`staticallyMovable`) or one whose magnitude does, and no printing in the
--- decks above carries a static ability except Control Magic, whose one ability
--- is Affected.Attached.
+-- The only deck here that reaches CR 613.8's dependency ordering: every other
+-- scenario runs Projection.projectDeciding's tight fold, having no candidate
+-- whose affected set or magnitude reads what its own layer writes.
 --
--- Ashaya, Soul of the Wild ({3}{G}{G}) and Kormus Bell ({4}) are a CR 613.8a
--- clause (b) pair at layer 4 one way round, and the scenario exercises both
--- outcomes rather than one.
+-- Ashaya, Soul of the Wild and Kormus Bell are a CR 613.8a clause (b) pair at
+-- layer 4, one way round. Ashaya depends on the Bell: her set (nontoken
+-- creatures you control) reads card types, and the Bell animates Swamps into
+-- it. The Bell does not depend on Ashaya: its set reads a subtype and she
+-- writes one, so the aspect screen clears and the confirmation runs, but she
+-- ADDS Forest and CR 305.7 keeps a land's other types, so no object moves in or
+-- out of `HasSubtype Swamp`.
 --
--- Bell -> Ashaya is the dependency. Ashaya's affected set -- nontoken creatures
--- you control -- reads card types, and Kormus Bell's layer-4 modification writes
--- one (CardType InAddition Creature onto every Swamp), so a Swamp the Bell animates
--- joins Ashaya's set.
+-- Not Blood Moon as the partner: setting a land subtype strips Ashaya's
+-- characteristic-defining ability (CR 305.7), and she dies each time she is
+-- cast.
 --
--- Ashaya -> Bell is NOT a dependency, and reaching that answer is the other half
--- of what the scenario exercises. Kormus Bell's set reads a subtype and Ashaya
--- writes one (LandSubtype InAddition Forest), so the aspect screen clears here too and
--- the confirmation runs -- but Ashaya ADDS Forest rather than setting a subtype,
--- and CR 305.7 keeps a land's existing land types when it gains one in addition,
--- so applying Ashaya moves no object into or out of `HasSubtype Swamp` and the
--- confirmation answers no. Both directions take `changesHere` rather than
--- `changesAt`, neither affected filter reading a peer projection.
+-- Deck order is the forced sequence loadControlDeck describes, so the opening
+-- hand is the Ashaya, the Myr and four Forests, and the Bell is the second card
+-- drawn. Both are on the battlefield when the game ends.
 --
--- Neither card SETS a land subtype, so CR 305.7 never strips Ashaya's
--- characteristic-defining ability -- which is what rules Blood Moon out as the
--- partner even though it makes the same cross-object edge: with a set land
--- subtype in the pairing, every Ashaya cast over a whole match was observed in a
--- graveyard at the end of it, so the edge would exist for a turn rather than for
--- the game.
---
--- Deck order is the same forced sequence loadControlDeck describes: "Ashaya,
--- Soul of the Wild" < "Darksteel Myr" < "Forest" < "Kormus Bell" < "Swamp", so
--- the opening hand is the Ashaya, both Myr and four of the five Forests and the
--- Bell is the second card drawn, so each is castable as soon as its own land
--- count is down rather than arriving among the last draws. Both are on the
--- battlefield when the game ends.
---
--- Thirteen cards, not sixty, and that is the whole reason: `resolve` re-projects
--- every other battlefield object at every movable layer, so the cost climbs far
--- faster than the deck does. Wall clock for one process running this match and
--- its control back to back, measured at several deck sizes on the engine as it
--- stood while #2636's dependency scan ran board-wide at every pair: about 3s at
--- 12 cards, 6s at 13, 14s at 14, 24s at 15, 74s at 18, and no result inside
--- twelve minutes at 30. #2641's arm split took the 13-card point back from 5.696s
--- to 2.355s of tasty-bench mean, against 2.312s for the same tree with the scan
--- as it stood before #2636; the rest of the ladder is unmeasured since, and the
--- deck stays at 13.
---
--- Observed by running the match and reading the final GameState: both decks deck
--- out on turn 14, and the battlefields differ only by the four permanents the
--- statics themselves are -- 21 here against 17 there, both boards carrying the
--- same 10 Forests, 3 Swamps and 4 Darksteel Myr.
+-- Thirteen cards, not sixty: `resolve` re-projects every other battlefield
+-- object at every movable layer, so the cost climbs far faster than the deck
+-- does.
 loadDependentDeck :: (Stack.HasCallStack) => Registry.Registry IO -> IO Deck.Deck
 loadDependentDeck registry = do
   ashaya <- fetchOrThrow registry "Ashaya, Soul of the Wild"

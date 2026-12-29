@@ -100,7 +100,7 @@ spec s = Spec.describe s "Parun.JsonCodec.Arm" $ do
     CommonSpec.assertCodec s flatCodec Middle " \"Middle\" "
     CommonSpec.assertCodec s flatCodec Last " \"Last\" "
 
-  -- The object form every enum wrote before #2171, so older documents load.
+  -- The object form older documents carry.
   Spec.it s "enum still reads the tagged-object form" $
     Spec.assertEq
       s

@@ -9,7 +9,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's PlayerSacrifices arm (#1305): each player
+-- | The payload of Parun.Types.Effect's PlayerSacrifices arm: each player
 -- the reference names sacrifices this many permanents matching the filter, in CR
 -- 101.4's APNAP order -- every seat's pick is made before any of them is
 -- sacrificed, which is that rule's own worked example.

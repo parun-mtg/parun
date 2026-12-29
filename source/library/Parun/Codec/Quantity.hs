@@ -96,10 +96,6 @@ import qualified Parun.Types.Zone as ZoneType
 -- Parun.JsonSchema.Define.define breaks it at the schema level by registering the
 -- name before running the body -- so the schema emits a @$ref@ on re-entry rather
 -- than diverging.
---
--- Converting this converts 'Parun.Codec.Count' and 'Parun.Codec.Aggregation' with
--- it: both are parametric in the quantity and cannot take a @Codec q@ until
--- there is one to give them (#1306).
 codec :: Codec.Codec Quantity.Quantity
 codec =
   Arm.tagged

@@ -80,10 +80,8 @@ resolveDamage allowances spent earlier de =
 -- dealers apart. Halves that come back together are joined earlier, in
 -- settleThreads.
 --
--- Each event still runs its OWN CR 616.1 loop and the loop's unit is still one
--- event, which is what CR 614.5 and CR 615.10 both describe. Five things this
--- adds over calling resolveDamage per event, and all five are rules the BATCH is
--- the only place to state:
+-- Each event still runs its OWN CR 616.1 loop (CR 614.5, 615.10). What only the
+-- BATCH can state:
 --
 --   * CR 616.1's APNAP clause, because a lone event has one affected object and
 --     so one chooser: only a batch can present choices to two players at once.

@@ -16,10 +16,9 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Optionality as Optionality
 
--- | The wire format is unchanged by the conversion to a bundle; what it adds is
--- the schema. Every rider is the marked case and so is elided when absent: CR
--- 118.12's "If you do", CR 701.46a's "if", CR 608.2d's "or", CR 603.5's "may",
--- CR 118.12's resolution cost and CR 608.2f's "simultaneously".
+-- | Every rider is the marked case and so is elided when absent: CR 118.12's
+-- "If you do", CR 701.46a's "if", CR 608.2d's "or", CR 603.5's "may", CR
+-- 118.12's resolution cost and CR 608.2f's "simultaneously".
 codec :: (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability) => Codec.Codec card -> Codec.Codec ability -> Codec.Codec (Clause.Clause card ability)
 codec cardCodec abilityCodec =
   Fields.object $

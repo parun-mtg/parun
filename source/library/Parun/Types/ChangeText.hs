@@ -8,7 +8,7 @@ import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.WordFamily as WordFamily
 
--- | The payload of Parun.Types.Effect's ChangeText arm (#1305): CR 612's text
+-- | The payload of Parun.Types.Effect's ChangeText arm: CR 612's text
 -- change over the slot's object, replacing one word of any of these families
 -- with a word of the same family -- Mind Bend's "one color word with another or
 -- one basic land type with another" names two.

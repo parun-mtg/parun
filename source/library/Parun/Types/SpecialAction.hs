@@ -35,39 +35,24 @@ data SpecialAction effect
     -- priority". So the permission is unconditional and nothing reads casting
     -- timing to offer it.
     DiscardThisAnyTime
-  | -- | CR 116.2d: "some effects from static abilities allow a player to take an
-    -- action to ignore the effect from that ability for a duration". Leonin
-    -- Arbiter's "any player may pay {2} for that player to ignore this effect
-    -- until end of turn" is one; Damping Engine and Volrath's Curse are the
-    -- others in the pool, and Lost in Thought is the only printing outside it.
+  | -- | CR 116.2d: ignore the effect from a static ability until end of turn
+    -- (Leonin Arbiter's "any player may pay {2} for that player to ignore this
+    -- effect until end of turn"), at this cost.
     --
     -- WHICH effect is named by an AbilityName, matched against
     -- PlayerStaticAbility.name, AffectedUnless.name or
-    -- ActivationProhibition.name on the same face -- CR 116.2d's own subject is
-    -- "the effect from that ability", singular, and a permanent granting the
-    -- permission on one of two unrelated abilities must ignore only the one
-    -- named. A name and not an index, for Parun.Types.AbilityName's reason, and it
-    -- reaches SEVERAL rows rather than one: Damping Engine's single sentence
-    -- declares two player abilities that both carry its name, so one payment
-    -- still covers both. Parun.AbilitySlotLintSpec joins the two sides.
+    -- ActivationProhibition.name on the same face, and may reach SEVERAL rows:
+    -- Damping Engine's one sentence declares two abilities carrying its name,
+    -- so one payment covers both. Parun.AbilitySlotLintSpec joins the two
+    -- sides.
     --
-    -- The DURATION is not carried: all four print "until end of turn", and CR
-    -- 116.2d states only "for a duration" rather than fixing one, so a card that
-    -- printed another would want a Parun.Types.Duration here.
+    -- The DURATION is not carried, every printing saying "until end of turn".
+    -- Nor is WHO may take it: the players the ability is AFFECTING, or the
+    -- controller of what it restricts (Volrath's Curse), which
+    -- Parun.Engine.Ignore.canIgnore derives.
     --
-    -- WHO may take it is not carried either, and needs no payload: the printed
-    -- sentences' answer is the players the ability is AFFECTING. On the player axis that is
-    -- the carrier's PlayerScope -- Leonin Arbiter's "any player" is its
-    -- AnyPlayer scope and Damping Engine's "that player" is its narrower one.
-    -- On the OBJECT axis the ability names no player, so it is the controller of
-    -- what the ability restricts: Volrath's Curse's and Lost in Thought's "that
-    -- creature's controller". Parun.Engine.Ignore.canIgnore derives all three.
-    --
-    -- The COST is carried, since it is what the printed sentence varies most
-    -- freely -- {2}, sacrificing a permanent, exiling three cards from a
-    -- graveyard. Paid through Parun.Engine.Cost like every other, and never
-    -- totalled through CR 601.2f: a special action is neither a spell being cast
-    -- nor an ability being activated.
+    -- The COST never goes through CR 601.2f: a special action is neither a cast
+    -- nor an activation.
     IgnoreThisUntilEndOfTurn AbilityName.AbilityName (Cost.Cost Keyword.Keyword)
   | -- | CR 307.5: "any time you could cast a sorcery, you may" do these
     -- effects, without the stack -- a special action by Talon Gates' ruling,

@@ -21,9 +21,7 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 
--- | A bare object keyed by the record's field names, replacing the positional
--- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
--- never card data.
+-- | Runtime-only: GameEvent serialises transcripts, never card data.
 codec :: Codec.Codec SpellWasCast.SpellWasCast
 codec =
   Fields.object $

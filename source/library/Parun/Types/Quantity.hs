@@ -349,45 +349,30 @@ data Quantity
   | -- | CR 601.2i / 608.2i: how many spells that player cast during the turn the
     -- tally names (not CR 502.2's active-player count).
     SpellsCast SpellTally.SpellTally
-  | -- | CR 608.2i: how many times the happening it names befell the object
-    -- this quantity is evaluated against during the turns it names; see
+  | -- | CR 608.2i: how many times the happening it names befell the object this
+    -- quantity is evaluated against during the turns it names; see
     -- Parun.Types.TimesHappened.
     --
-    -- Happening.BecameTapped, Attacked, Mutated and Regenerated fold the
-    -- GameEvent.BecameTapped, AttackerDeclared, PermanentActed Mutate and
-    -- Regenerated log of those turns (Game.turnLog) by ObjectId, so
-    -- CR 400.7's new object starts again at 0 -- Captain America, Living
-    -- Legend's "the first time that creature has become tapped this turn", and
-    -- Moraug, Fury of Akoum's "for each time it has attacked this turn", which
-    -- data/scenarios/moraug-fury-of-akoum-pumps-each-attack-and-adds-an-untapping-combat-on-landfall
-    -- proves. A merged permanent is the object it was (CR 731.2c), so this
-    -- game's Mutated count is Porcuparrot's "the number of times this creature
-    -- has mutated", whatever else merged with it; data/scenarios/mutate's
-    -- Porcuparrot and Huntmaster Liger cases prove it. Spiny Starfish's "for
-    -- each time it regenerated this turn" is the Regenerated count, which
-    -- data/scenarios/spiny-starfish-makes-a-starfish-for-each-regeneration-at-that-end-step-only
-    -- proves.
+    -- Happening.BecameTapped, Attacked, Mutated and Regenerated fold those
+    -- turns' log (Game.turnLog) by ObjectId, so CR 400.7's new object starts
+    -- again at 0. Proved by
+    -- data/scenarios/moraug-fury-of-akoum-pumps-each-attack-and-adds-an-untapping-combat-on-landfall,
+    -- data/scenarios/mutate's Porcuparrot and Huntmaster Liger cases, and
+    -- data/scenarios/spiny-starfish-makes-a-starfish-for-each-regeneration-at-that-end-step-only.
     --
-    -- Happening.ToAbility at AbilityAct.Resolved (CR 608.2n) folds the
-    -- GameEvent.ActivatedAbilityResolved and TriggeredAbilityResolved log,
-    -- counting the resolution asking; at AbilityAct.Activated (CR 602.2) it
-    -- reads TurnRegisters.activationsThisTurn, counting the activation resolving
-    -- and any still on the stack (Dragon Whelp). Aimed at the ability's own
-    -- object on the stack, which a card reaches through AgainstSlot over the
-    -- reserved "thisAbility" slot -- Ashling the Pilgrim's "if this is the third
-    -- time this ability has resolved this turn". Aimed at anything else it reads
-    -- 0, no other object's Source being a key in that log.
-    --
-    -- Parun.ConditionSpec's Ashling the Pilgrim and Rumor Gatherer groups are
-    -- what prove the count, and data/scenarios/copy's CR 707.10b cases what prove
-    -- rule 707.10b's third sentence here: a copy of the ability counts toward
-    -- the same total, the copy keeping the original's Source.
+    -- Happening.ToAbility at AbilityAct.Resolved (CR 608.2n) counts the
+    -- resolution asking; at AbilityAct.Activated (CR 602.2) it reads
+    -- TurnRegisters.activationsThisTurn, counting the activation resolving and
+    -- any still on the stack (Dragon Whelp). Aimed at the ability's own object
+    -- on the stack, through AgainstSlot over the reserved "thisAbility" slot
+    -- (Ashling the Pilgrim); aimed at anything else it reads 0.
+    -- Parun.ConditionSpec's Ashling the Pilgrim and Rumor Gatherer groups prove
+    -- the count, and data/scenarios/copy's CR 707.10b cases that a copy of the
+    -- ability counts toward the same total.
     --
     -- Happening.CastFromCommandZone reads Player.commanderCasts instead, keyed
-    -- by the commander's card (CR 903.3), so the count survives CR 400.7 --
-    -- Opal Palace's and Study Hall's "the number of times it's been cast from
-    -- the command zone this game"; data/scenarios/commander's Opal Palace and
-    -- Study Hall cases prove it.
+    -- by the commander's card (CR 903.3), so the count survives CR 400.7;
+    -- data/scenarios/commander's Opal Palace and Study Hall cases prove it.
     --
     -- Unprinted: any window but this turn for a happening other than Mutated
     -- and CastFromCommandZone, and any but this game for those two;

@@ -3,7 +3,7 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Parun.Engine.Trigger over the events that are not zone changes: draws,
+-- Parun.Engine.Event.Trigger over the events that are not zone changes: draws,
 -- discards, counters placed and removed, life gained and lost, damage, casts,
 -- and attack declarations. The machinery is Parun.TriggerSpec.
 module Parun.EventTriggerSpec where

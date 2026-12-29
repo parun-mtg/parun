@@ -59,37 +59,26 @@ data Binding = MkBinding
     -- ENTERS. Stored only under Parun.Engine.Binding's reserved copy slots; the
     -- layer fold reads it as the layer-1 seed. Nothing for a non-copy object.
     copy :: Maybe ProjectedCharacteristics.ProjectedCharacteristics,
-    -- | EVERY object one instruction produced or acted on, for a card that refers
-    -- back to all of them at once -- CR 111.1's minted tokens under Thatcher
-    -- Revolt's "those tokens", the incarnations CR 400.7 mints in a public zone
-    -- under Act on Impulse's "those cards" (CR 400.7j), and the permanents a
-    -- destruction destroyed under Rampage of the Clans' "each permanent
-    -- destroyed this way", which are gone by the time anything reads them. Also
-    -- the several objects one cost payment took (Parun.Engine.Binding.setPaid),
-    -- Vitu-Ghazi Inspector's collected evidence.
+    -- | EVERY object one instruction produced or acted on, for a card that
+    -- refers back to all of them at once -- CR 111.1's minted tokens (Thatcher
+    -- Revolt), the incarnations CR 400.7 mints in a public zone (Act on
+    -- Impulse, CR 400.7j), and the permanents a destruction destroyed (Rampage
+    -- of the Clans), gone by the time anything reads them. Also the several
+    -- objects one cost payment took (Parun.Engine.Binding.setPaid).
     --
-    -- A field of its own rather than more members of `targets` above, because such a slot is a definition, never a
-    -- target (CR 115.10a), so nothing here is subject to CR 608.2b's
-    -- illegal-target check. Nothing for every other slot.
+    -- Not more members of `targets`: such a slot is a definition, never a
+    -- target (CR 115.10a), so CR 608.2b's illegal-target check does not reach
+    -- it.
     --
-    -- A payment of several objects fills BOTH this and `targets`, with the same
-    -- objects (setPaid), so the two cannot disagree. A DealDamage `damaged` slot
-    -- fills both with disjoint recipients, its players in `targets` (dealDamage),
-    -- and so does a cast trigger's `castSpellTargets` (setCastSpellTargets). No
-    -- other slot carries both.
-    -- mergeBinding would keep both, and Parun.Engine.Engine.placeOne's per-field
-    -- join is where two different sets could meet, so that guarantee is a lint
-    -- rather than a type: a card reaching it would have to declare a delayed
-    -- ability's target slot under a name its own Create or MoveToZone defines,
-    -- which Parun.CardSpec rejects. Parun.Engine.Resolve.Slots.slotGroup records
-    -- which way it would fail anyway.
+    -- Three writers fill BOTH: a payment of several objects, with the same
+    -- objects (setPaid), and a DealDamage `damaged` slot (dealDamage) and a
+    -- cast trigger's `castSpellTargets` (setCastSpellTargets), with disjoint
+    -- recipients. No other slot does: a card reaching it would have to declare
+    -- a delayed ability's target slot under a name its own Create or MoveToZone
+    -- defines, which Parun.CardSpec rejects.
     --
-    -- A Seq and not a Set: the order is the one the objects were produced in --
-    -- mint order for tokens, the batch's own order for a move or a destruction -- and it is not an
-    -- ObjectId ordering. Effect.Sacrifice acts in it, one member at a time. The
-    -- OTHER ObjectRef readers do not depend on it -- CR 611.2c's continuous effects freeze a SET
-    -- and the one-shots are CR 608.2f-simultaneous batches -- but ordering the
-    -- field arbitrarily would be inventing an order the game does not have.
+    -- A Seq in the order the objects were produced in, which Effect.Sacrifice
+    -- acts in, one member at a time.
     objects :: Maybe (Seq.Seq ObjectId.ObjectId),
     -- | CR 123.6e's "that sticker": the sticker an Effect.PutSticker placed,
     -- under its @bound@ slot. Nothing for every other slot.

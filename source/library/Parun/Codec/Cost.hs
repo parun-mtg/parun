@@ -10,9 +10,7 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.Cost as Cost
 
--- | The keyword codec is a PARAMETER; see Parun.Codec.Filter's header. The 'Eq'
--- constraint is only for 'Fields.defaulted' on 'components', the same reason
--- the pre-'Codec' version needed it for 'Common.optionalPair'.
+-- | The keyword codec is a PARAMETER; see Parun.Codec.Filter's header.
 --
 -- CR 118.6: 'mana' is REQUIRED, not defaulted, despite being a 'Maybe' --
 -- Nothing and Just (MkManaCost []) are both real, distinct values, so there is

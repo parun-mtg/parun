@@ -41,27 +41,16 @@ import qualified Parun.Types.Zone as Zone
 data Search = MkSearch
   { searcher :: PlayerRef.PlayerRef,
     owner :: PlayerRef.PlayerRef,
-    -- | Which zones this one instruction looks through (CR 701.23a), all of
-    -- them owned by `owner` -- Delivery Moogle's "your library and/or
-    -- graveyard".
+    -- | CR 701.23a: which zones this one instruction looks through, all of them
+    -- owned by `owner` -- Delivery Moogle's "your library and/or graveyard". A
+    -- Set, not a list of searches, which would ask twice and cap twice.
     --
-    -- A Set rather than one Zone, and rather than a list of searches: the card
-    -- prints ONE instruction with one count over the zones it names, so its
-    -- searcher is asked once, over the union -- a list of searches would ask
-    -- twice and cap twice. A Set rather than an
-    -- ordered NonEmpty because CR 701.23a orders nothing within a search --
-    -- "library and/or graveyard" and "graveyard, hand, and library" differ only
-    -- in membership.
-    --
-    -- The zone is what decides whether a find can be declined: CR 701.23b/c/d
-    -- are each scoped to a HIDDEN zone, and CR 400.2 makes only the library and
-    -- the hand hidden, so a search of a graveyard must find whatever it can even
-    -- where the same search of a library need not (CR 701.23b's Splinter
-    -- example).
+    -- The zone decides whether a find can be declined: CR 701.23b/c/d are each
+    -- scoped to a HIDDEN zone, so a search of a graveyard must find whatever it
+    -- can.
     --
     -- The zones the card NAMES, not the ones looked through: a printed "and/or"
-    -- (`andOr`) makes that a choice the searcher is asked on resolution, and
-    -- this set is what Parun.Types.Prompt.ChooseSearchZones offers them.
+    -- (`andOr`) has Parun.Types.Prompt.ChooseSearchZones offer them.
     zones :: Set.Set Zone.Zone,
     -- | Whether the instruction also looks through the cards `owner` owns
     -- outside the game (CR 701.23j) -- Invasion of Arcavios's "your library,
@@ -71,24 +60,18 @@ data Search = MkSearch
     -- the game is not a zone. The printed "and/or" still offers it beside them
     -- (Parun.Types.SearchPlace), and the one count covers the union.
     outsideTheGame :: Bool,
-    -- | How many cards the search may find, or 'Nothing' where the printed
-    -- instruction states no count at all -- Extirpate's "all cards", or, beside
+    -- | CR 701.23a: how many cards the search may find, or Nothing where the
+    -- instruction states no count -- Extirpate's "all cards", or, beside
     -- `upTo`, Mana Severance's "any number of land cards". Read once per
-    -- searcher, Filter.HeldByRecipient and PlayerRef.Candidate naming them:
-    -- Winds of Abandon's "for each creature exiled this way, its controller
-    -- searches".
+    -- searcher (Winds of Abandon).
     --
-    -- A Maybe rather than a Quantity arm: CR 701.23a's find is bounded by what
-    -- the zone holds, and "any number" is the ABSENCE of a count rather than a
-    -- count that evaluates to something. Parun.Engine.Quantity.evaluateFor
-    -- already answers Nothing for a quantity it cannot evaluate, which the
-    -- search turns into a cap of zero, so an unbounded arm there would be
-    -- indistinguishable from an unevaluable one at every other call site.
+    -- A Maybe rather than an unbounded Quantity arm, which every caller of
+    -- Parun.Engine.Quantity.evaluateFor would confuse with an unevaluable one,
+    -- a cap of zero here.
     --
-    -- "All" does not mean mandatory everywhere. CR 701.23b still governs a
-    -- hidden zone searched for a stated quality, so Extirpate may leave a match
-    -- in the library or hand, though never in the graveyard (CR 701.23b's
-    -- Splinter example).
+    -- "All" is not mandatory in a hidden zone searched for a stated quality (CR
+    -- 701.23b): Extirpate may leave a match in the library or hand, though
+    -- never in the graveyard.
     quantity :: Maybe Quantity.Quantity,
     filter :: Filter.Filter Keyword.Keyword,
     -- | CR 701.23h: the descriptions of several search instructions before one
@@ -135,25 +118,15 @@ data Search = MkSearch
     -- (EntryController.Stated (Just _)), which Parun.EffectLintSpec fences.
     under :: Maybe EntryController.EntryController,
     -- | The object or player this one instruction fixes for CR 701.3a -- the
-    -- "it" in Auratouched Mage's "an Aura card that could enchant it", the "that
-    -- creature" in Sovereigns of Lost Alara's, the "that player" in Curse of
-    -- Misfortunes' (CR 303.4b) -- named as a slot the resolution has bound, or
-    -- 'Nothing' for the ability's own source, which is what every card saying
-    -- "it" of itself means.
+    -- "that creature" in Sovereigns of Lost Alara's, the "that player" in Curse
+    -- of Misfortunes' (CR 303.4b) -- as a slot the resolution has bound, or
+    -- Nothing for the ability's own source (Auratouched Mage's "it", CR 113.7).
     --
-    -- ONE field for both halves of the sentence, read by
-    -- Filter.CanAttachToSubject in `filter` and by the attaching arms of
-    -- `destination` alike: a card prints one "that creature" and says it twice,
-    -- so a search whose filter asked after one object and whose destination
-    -- attached to another would be a card nobody printed.
+    -- ONE field for both Filter.CanAttachToSubject in `filter` and the
+    -- attaching arms of `destination`, since a card prints one "that creature"
+    -- and says it twice.
     --
-    -- A Maybe rather than a ref type: the host here is ONE object or player,
-    -- and the two things a printed search can mean by it are its own source (CR
-    -- 113.7) and a slot its trigger or an earlier clause bound (CR 608.2c) --
-    -- Effect.BindPlayers' slot, for a player. A slot naming one object is that
-    -- object, else one player that player; naming neither, or more than one,
-    -- leaves the question unanswerable, which the arm reads as a search that
-    -- finds nothing.
+    -- A slot naming neither one object nor one player finds nothing.
     subject :: Maybe SlotName.SlotName,
     -- | CR 608.2c: the slot the found cards are bound to, as the incarnations
     -- the destination minted (CR 400.7), so a later clause or a delayed ability

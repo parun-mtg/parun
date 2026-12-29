@@ -1639,8 +1639,6 @@ withGroupedEvents groups gs =
           GameState.bookkeeping = (GameState.bookkeeping logged) {Bookkeeping.nextEventGroup = EventGroup.MkEventGroup (Natural.length groups)}
         }
 
--- Set the monarch directly, for tests that need the designation without
--- resolving the effect that grants it.
 -- The monarch designation, seeded straight onto the board. NOT a crowning: it
 -- records no CR 726.1 event and marks no CR 726 exile watch, so a test about
 -- what happens AS a player becomes the monarch calls Parun.Engine.Monarch.crown
@@ -1696,8 +1694,7 @@ addRegenShield oid gs =
 -- nothing here reads the source's own characteristics. It IS read as an
 -- IDENTITY: Parun.Engine.PlayerEffect.applying threads it out, so Filter.IsSource
 -- inside a seeded effect compares against 998 and matches nothing on the board.
--- A test whose effect names its own source must resolve the spell instead
--- (Parun.ReplacementSpec's lavaBurstSpec).
+-- A test whose effect names its own source must resolve the spell instead.
 addPlayerEffect ::
   Expiry.Expiry ->
   AffectedPlayers.AffectedPlayers PlayerId.PlayerId ->

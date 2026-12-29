@@ -3,65 +3,25 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.Commander (CR 903.3's designation, CR 903.6's starting zone,
--- CR 903.8's permission and tax, CR 903.9a's state-based action, CR 903.9b's
--- command-zone replacement), CR 702.124h's and CR 702.124i's two-commander
--- designations, the
--- Player.commander and Player.commanderCasts fields, Deck's commander, CR
--- 702.124k's Background designation and the Filter.IsCommander atom that reads
--- it, the Zone.Command arm of Parun.Engine.Cast.permittedFrom, and the CR 903.8
--- increase Parun.Engine.Cost.spellAdjustments folds into CR 601.2f. Also the
--- commander half of Parun.Engine.Setup's subgame pair -- CR 730.2c in and CR
--- 730.5c out -- and the commander half of its restart, CR 728.5a. Those live
--- here rather than in Parun.SetupSpec because they need a designated commander
--- and this is the file that builds one.
+-- Covers Parun.Engine.Commander (CR 903.3's designation, CR 903.6's starting
+-- zone, CR 903.8's permission and tax, CR 903.9a's state-based action, CR
+-- 903.9b's command-zone replacement), the two-commander designations of CR
+-- 702.124h, CR 702.124i, CR 702.124k and CR 702.124m, the Zone.Command arm of
+-- Parun.Engine.Cast.permittedFrom, and the CR 903.8 increase
+-- Parun.Engine.Cost.spellAdjustments folds into CR 601.2f. Also the commander
+-- half of Parun.Engine.Setup's subgame pair (CR 730.2c, CR 730.5c) and of its
+-- restart (CR 728.5a), here because this is the file that builds a designated
+-- commander.
 --
--- CR 903.12h's Brawl group is here for the same reason, and because it is the
--- CR 903.10a group's board with one setting changed.
+-- Shimatsu the Bloodcloaked is the commander of most groups because it KILLS
+-- ITSELF: sacrificing nothing leaves a 0/0, which CR 704.5f buries, so the
+-- whole CR 903 cycle runs on one card with no removal spell and one colour of
+-- mana. It costs {3}{R}, so the tax reads directly in the mana spent: four,
+-- six, eight.
 --
--- Shimatsu the Bloodcloaked is the card pool for every group but CR 903.10a's,
--- which needs a commander that can attack and says why it uses its own: {3}{R}
--- Legendary Creature -- Demon Spirit 0/0, "As Shimatsu enters, sacrifice any
--- number of permanents. Shimatsu enters with that many +1/+1 counters on it."
---
--- Chosen because it KILLS ITSELF. Sacrificing nothing leaves a 0/0, which CR
--- 704.5f buries on the next state-based action check -- so the whole CR 903 cycle
--- (cast from the command zone, resolve, die, be offered back, be recast dearer)
--- runs on one card with no removal spell and no second colour of mana.
---
--- Deliberately not Kokusho, the Evening Star, the obvious pick: its dies trigger
--- would have to be modeled honestly, and "you gain life equal to the life lost
--- this way" is a dynamic quantity parun cannot express. Shimatsu reaches rule 903
--- without reaching for it.
---
--- The Subgame group's counters case takes Skullbriar, the Walking Grave, whose
--- counters outlast every other public zone change.
---
--- Its printed cost is {3}{R}, so the tax is directly readable in the mana spent:
--- four the first time, six the second (CR 903.8's {2}), eight the third.
---
--- The Partner text group takes the "partner—Friends
--- forever" pair Bjorna, Nightfall Alchemist ({U}{R} Legendary Creature -- Human
--- 1\/3) and Hargilde, Kindly Runechanter ({2}{W}{U} Legendary Creature -- Human
--- 2\/3), beside April O'Neil, Live on the Scene ({1}{U} Legendary Creature --
--- Human Detective 2\/1), whose "partner—Character select" is the other text.
---
--- The Choose a Background group takes that same fixture and a third pool: Wilson,
--- Refined Grizzly ({1}{G} Legendary Creature -- Bear Warrior 2\/2, "This spell
--- can't be countered. \/ Reach, vigilance, trample \/ Ward {2} \/ Choose a
--- Background") and Raised by Giants ({5}{G} Legendary Enchantment -- Background,
--- "Commander creatures you own have base power and toughness 10\/10 and are
--- Giants in addition to their other types"). Raised by Giants is the Background
--- whose text reads the designation back, which is what makes CR 702.124k
--- observable at gameplay level rather than only in the command zone.
---
--- The Doctor's companion group takes that same fixture and a fourth pool: Rose
--- Noble ({3}{U} Legendary Creature -- Human 2\/3, "Ward {2} \/ Whenever you cast
--- a Doctor spell or creature spell with doctor's companion, draw a card. \/
--- Doctor's companion") and The Fugitive Doctor ({3}{R}{G} Legendary Creature --
--- Time Lord Doctor 4\/4), which was already in the pool. Rose Noble's own
--- trigger reads the keyword back, which is what gives CR 702.124m a second
--- observer besides the command zone.
+-- Two of the pairing groups' cards read the designation back in play, not only
+-- in the command zone: Raised by Giants (CR 702.124k) and Rose Noble (CR
+-- 702.124m).
 module Parun.CommanderSpec where
 
 import qualified Control.Monad as Monad
@@ -186,40 +146,25 @@ designationSpec s registry = Spec.describe s "Designation" $ do
     let deck = Deck.MkDeck {Deck.cards = Map.empty, Deck.commander = Map.singleton shimatsu 1, Deck.vanguard = Nothing, Deck.dungeons = Set.empty, Deck.sideboard = Map.empty, Deck.conspiracies = Map.empty, Deck.sideDecks = Map.empty, Deck.stickerSheets = Seq.empty, Deck.draftNotes = Map.empty, Deck.exiledBeforeGame = Map.empty}
     Spec.assertEqWith s "one card" (Setup.deckSize deck) 1
     Spec.assertEqWith s "and none without a commander" (Setup.deckSize (Deck.fromCards Map.empty)) 0
-  -- The same two limbs on a PRINTED REPLACEMENT ROW, which
-  -- Parun.Engine.Projection.replacementsAffecting gathered by object rather than
-  -- by row until this case: rule 113.6p's list filtered the zone before any row's
-  -- stated set was asked, so a commander's row naming the command zone was
-  -- dropped; see #2904. data/scenarios/zone-replacement has the other zones, and this one
-  -- is here because a commander is what puts a card in the command zone.
+  -- The same two limbs on a PRINTED REPLACEMENT ROW, gathered by row, so that
+  -- one stating the command zone is not dropped with its object's others; see
+  -- #2904. data/scenarios/zone-replacement has the other zones; this one is
+  -- here because a commander is what puts a card in the command zone.
   --
-  -- Synthetic Archival Warden is "{1}{W} Legendary Creature -- Human Advisor 2/2.
-  -- If a creature you own would be put into a graveyard from anywhere, put it on
-  -- the bottom of your library instead. This ability functions only in the
-  -- command zone." Owns rather than controls, which is what
-  -- Parun.Types.ZoneChangePattern's `whoseObject` asks of a zone change (CR
-  -- 400.3), and Anafenza's own words for the same reason. SYNTHETIC because no
-  -- printing states this zone on a
-  -- REPLACEMENT row: the corpus's only row naming it is Nexus of Fate's, an
-  -- instant that can never be in a command zone, and Scryfall's "o:'in the
-  -- command zone' (t:creature or t:planeswalker)", 2026-09-01, returns the seven
-  -- Eminence-shaped commanders (Arahbo, Edgar Markov, Inalla, Oloro, Sahir, Sidar
-  -- Jabari, The Ur-Dragon), whose stated-zone abilities are triggers and a cost
-  -- reduction. So the CLAUSE is printed and only this event class is not.
+  -- Synthetic Archival Warden: "If a creature you own would be put into a
+  -- graveyard from anywhere, put it on the bottom of your library instead. This
+  -- ability functions only in the command zone." SYNTHETIC because no printing
+  -- states this zone on a REPLACEMENT row but Nexus of Fate, an instant that
+  -- can never be there; Scryfall's "o:'in the command zone' (t:creature or
+  -- t:planeswalker)", 2026-09-01, returns only triggers and a cost reduction.
   --
-  -- TWO boards, each carrying ONE of the two rows against The Walls of Ba Sing Se
-  -- in the other seat, and alice's Goblin Piker dies on both. Which seat each row
-  -- has to sit in is forced by the row: the Warden's names a creature YOU own, so
-  -- it is alice's commander, and Anafenza, the Foremost's names an opponent's, so
-  -- she is bob's. Anafenza is the control because her row states
-  -- no zone: an engine that answered rule 113.6b by dropping rule 113.6p's gate
-  -- rather than by splitting the zone would exile that Piker.
-  --
-  -- Both rows on ONE board would not show it. CR 616.1 lets the affected object's
-  -- controller apply one of them first, and the Warden's redirect changes the
-  -- destination the other is waiting for (CR 614.6), so the exile never happens
-  -- and the board answers the same either way -- which is what a mutation
-  -- dropping the gate proved before this case was split in two.
+  -- TWO boards, each carrying ONE row against The Walls of Ba Sing Se in the
+  -- other seat, and alice's Goblin Piker dies on both. Anafenza, the Foremost
+  -- is the control, her row stating no zone: an engine that dropped rule
+  -- 113.6p's gate rather than splitting the zone would exile that Piker. Both
+  -- rows on ONE board would not show it: CR 616.1 lets the Warden's apply
+  -- first, and its redirect changes the destination the other waits for (CR
+  -- 614.6).
   Spec.it s "CR 113.6b a commander's replacement row that states the command zone functions from there" $ do
     mountain <- S.printingOf s registry "Mountain"
     warden <- S.printingOf s registry "Synthetic Archival Warden"
@@ -518,11 +463,8 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     -- CR 730.1a: the parent is untouched while the subgame runs, so the move in
     -- is a copy at this point; funnelBack is what settles where the card ends up.
     Spec.assertEqWith s "the main-game command zone is unchanged by the subgame" (inCommandZone parent) (inCommandZone (subgameParent mountain shimatsu))
-  -- CR 730.5c: "at the end of a subgame of a Commander game, each player moves
-  -- their commander from the subgame command zone (if it's there) to the
-  -- main-game command zone" -- and CR 730.5's first sentence excludes it from the
-  -- cards that go to the library. The library is the destination the old code
-  -- chose, so the two counts together are what discriminate.
+  -- CR 730.5c, 730.5: the commander goes back to the main-game command zone, not
+  -- the library; the two counts together discriminate.
   Spec.it s "CR 730.5/730.5c a commander in the subgame command zone comes back to the main-game command zone" $ do
     mountain <- S.printingOf s registry "Mountain"
     shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"

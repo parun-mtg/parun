@@ -668,9 +668,7 @@ selections legal selection = case selection of
           )
 
 -- How many modes are PRINTED, which is not the same question as how many the
--- selection demands. CR 702.42a's entwine is what asks it: this is the count
--- Parun.Engine.Cast substitutes for selectionCount when the entwine cost is
--- paid.
+-- selection demands.
 modeCount :: Modal.Modal card ability -> Natural.Type.Natural
 modeCount = Natural.length . Modal.modes
 

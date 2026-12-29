@@ -58,45 +58,21 @@ data Deck = MkDeck
     -- ONE, unlike the commander and the dungeons: CR 902.1 gives each player
     -- "one face-up vanguard card".
     vanguard :: Maybe Printing.Printing,
-    -- | CR 309.2: the dungeon cards this player owns from OUTSIDE the game, which
-    -- CR 701.49a draws on the first time they venture.
+    -- | CR 309.2: the dungeon cards this player owns from OUTSIDE the game, not
+    -- among `cards`. Setup records them on the player and mints no object;
+    -- Parun.Engine.Dungeon.venture brings one into the game.
     --
-    -- Here for the commander's reason and not the same one. CR 309.2 keeps dungeon
-    -- cards out of the deck and the sideboard both, so these are not among `cards`
-    -- either -- but outside the game is not a zone (CR 400.11), so unlike the
-    -- commander there is nowhere for them to sit until one is needed. Setup records
-    -- them on the player and mints no object; Parun.Engine.Dungeon.venture is what
-    -- brings one into the game.
-    --
-    -- SEVERAL, unbounded unlike the commander's two, because CR 309.2a says "a dungeon card they
-    -- own" out of however many they brought and CR 701.49a therefore asks them to
-    -- choose. CR 309.3's limit of one is on the COMMAND ZONE and is enforced by
-    -- Parun.Engine.Dungeon.inDungeon, not here: this field is the supply outside the
-    -- game, which no rule bounds.
-    --
-    -- A Set and not `cards`' multiset: two copies of one dungeon printing offer the
-    -- same choice and enter the same card, so a count would be a distinction CR
-    -- 309.2a's choice cannot see.
+    -- Any number: CR 309.3's limit of one is on the COMMAND ZONE
+    -- (Parun.Engine.Dungeon.inDungeon). A Set, since two copies of one dungeon
+    -- offer the same choice.
     dungeons :: Set.Set Printing.Printing,
-    -- | CR 100.4 \/ 103.2a: the cards this player sets aside before the game, which
-    -- CR 400.11a puts outside the game. What is left after they are set aside is
-    -- the starting deck, so these are not among `cards`.
+    -- | CR 100.4 / 103.2a: the cards this player sets aside before the game,
+    -- which CR 400.11a puts outside it, so these are not among `cards`.
     --
-    -- Here for the commander's and the dungeons' reason: it is what the player
-    -- BROUGHT, settled before the game begins, and every caller that builds a game
-    -- already threads a Deck per player.
-    --
-    -- A MULTISET and not `dungeons`' set, which is the one place this field parts
-    -- from the one above it. CR 100.4a caps a sideboard at fifteen CARDS and
-    -- applies CR 100.2a's four-card limit across deck and sideboard together, so
-    -- two copies of a card are two cards; and Parun.Engine.Event.Outside.bringIn spends
-    -- them, so the second Burning Wish of a game can find the second copy and only
-    -- the second copy. A dungeon is a supply nothing spends (CR 309.5b), which is what lets
-    -- that field forget its counts.
-    --
-    -- Parun.Engine.Setup.createDeck interns these into Player.outsideTheGame, which
-    -- is the pool the rules read; this field is the deck-building half and nothing
-    -- in the engine reads it after setup.
+    -- A MULTISET, unlike `dungeons`: two copies of a card are two cards (CR
+    -- 100.4a), and Parun.Engine.Event.Outside.bringIn spends them.
+    -- Parun.Engine.Setup.createDeck interns these into Player.outsideTheGame,
+    -- which is the pool the rules read.
     sideboard :: Map.Map Printing.Printing Natural.Natural,
     -- | CR 315.2: the conspiracy cards this player puts from their sideboard into
     -- the command zone at the start of the game. The player's choice, arriving

@@ -81,9 +81,7 @@ spec s = Spec.describe s "Parun.Codec.Create" $ do
           }
       )
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Clue Token\",\"investigate\":true} "
-  -- The slot alone. Under the positional payload this and the riders-alone case
-  -- below were BOTH the three-element form, told apart by JSON TYPE; two named
-  -- keys need no such argument.
+  -- The slot alone.
   Spec.it s "MkCreate, slot alone" $
     CommonSpec.assertCodec
       s

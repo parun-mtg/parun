@@ -625,9 +625,10 @@ objectsWith before entry between =
 -- `leaf` reached through an Object's fields, so a permanent both sides wrote
 -- keeps each side's own field: CR 508.1f taps or CR 508.1g exerts an attacker,
 -- and the toll's window may tap that same creature for mana (Springleaf Drum's
--- "Tap an untapped creature you control"). CombatCostSpec's "Reversal at a
--- combat toll" group is the proof. Each field is a whole-value leaf,
--- and each of `Object.chosen`'s fields is one too.
+-- "Tap an untapped creature you control"). data/scenarios/combat-cost's "CR
+-- 734.1 the exert goes back with the declaration and the Drum's tap stands" is
+-- the proof. Each field is a whole-value leaf, and each of `Object.chosen`'s
+-- fields is one too.
 --
 -- `tapped` is a leaf the window's stretches are read for too: where both sides
 -- changed it, the window's kept tap or untap came after the undone side's, so

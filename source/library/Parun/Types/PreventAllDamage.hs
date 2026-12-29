@@ -73,23 +73,17 @@ data PreventAllDamage effect = MkPreventAllDamage
     -- but the by-direction.
     direction :: DamageDirection.DamageDirection,
     -- | CR 609.7a's "by a source of your choice" (Auriok Replica), as the
-    -- PROPERTIES the chosen source must have, exactly as
-    -- Parun.Types.PreventNextDamage carries it on the countdown shield. Nothing is
-    -- a shield naming no source at all (Inkshield), which watches every source;
-    -- `Just` makes the shield's controller choose ONE source when the effect is
-    -- created, and Parun.Engine.Resolve bakes that id into
-    -- Parun.Types.DamagePattern.whichSource.
+    -- PROPERTIES the chosen source must have. Nothing names no source
+    -- (Inkshield) and watches every one; `Just`, the trivial `And []` included,
+    -- has the shield's controller choose ONE as the effect is created, which
+    -- Parun.Engine.Resolve bakes into Parun.Types.DamagePattern.whichSource.
     --
-    -- The Filter is BOTH halves of CR 615.9: it narrows the candidates offered,
-    -- and it is written into DamagePattern.whatSource so CR 609.7b's recheck
-    -- happens at the damage event rather than at the choice. Auriok Replica says
-    -- only "a source", so its Filter is the trivial `And []` -- present, not
-    -- absent, because "any source of your choice" is still a choice.
+    -- The Filter also goes into DamagePattern.whatSource, so CR 609.7b's
+    -- recheck happens at the damage event (CR 615.9).
     --
-    -- A DealtBy @direction@ beside a `Just` here is a contradiction -- that
-    -- direction already fills the source half of the row off @ref@ (Dovin, Hand
-    -- of Control) -- and Parun.Engine.Resolve resolves it by asking CR 609.7a's
-    -- choice only on the DealtTo side.
+    -- A DealtBy @direction@ beside a `Just` here is a contradiction, that
+    -- direction already naming the source (Dovin, Hand of Control);
+    -- Parun.Engine.Resolve asks the choice only on the DealtTo side.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
     -- | CR 609.7b's property-named source: the shield watches every source with
     -- these characteristics, and NOBODY is asked to choose one -- Scarecrow's

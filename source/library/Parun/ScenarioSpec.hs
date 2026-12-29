@@ -949,7 +949,7 @@ spec s registry = Spec.describe s "Scenario" $ do
         Right (Nothing, 1)
       ]
 
-  -- The web client's branch (Parun.Browser.Replay.branch) plays on by hand
+  -- The web client's branch (Parun.Play.Command.branch) plays on by hand
   -- from where the replay stops: the question the stop shows, or past the
   -- last entry the step after the one the timeline is spent in.
   Spec.it s "a branch hands over at the replay's stop and plays on to the game's end" $ do

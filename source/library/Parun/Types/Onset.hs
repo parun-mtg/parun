@@ -35,24 +35,19 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 -- to.
 data Onset
   = Immediately
-  | -- | Duration.DuringNextOf's turn read as a beginning instead of an end: "on
-    -- your next turn" (Meandering Towershell) is @Relative You@, "that turn's
-    -- end step" after "during that player's next turn" (Oracle en-Vec) the
-    -- player a slot holds, and "the next turn's upkeep" (Portent) Nothing, the
-    -- next turn whoever's it is.
+  | -- | "On your next turn" (Meandering Towershell) is @Relative
+    -- You@, "that turn's end step" after "during that player's next turn"
+    -- (Oracle en-Vec) the player a slot holds, and "the next turn's upkeep"
+    -- (Portent) Nothing, the next turn whoever's it is.
     --
-    -- BOTH HALVES of "next turn" are stored, and neither as a number read at
-    -- arming: Parun.Engine.Event.Delayed.armOnset reads the player and turns this into
-    -- TurnWindow.NextTurnOf, which names the boundary rather than the turn, and
-    -- Parun.Engine.Event.Delayed.settleOnsets replaces it with the turn number that
-    -- boundary turns out to be.
+    -- Parun.Engine.Event.Delayed.armOnset turns this into
+    -- TurnWindow.NextTurnOf, which names the boundary, and
+    -- Parun.Engine.Event.Delayed.settleOnsets replaces that with the turn
+    -- number it turns out to be.
     --
-    -- For "your" the delayed ability's own TriggerCondition.StepBegins carries
-    -- @Relative You@ as well, which the settled window makes
-    -- redundant for FIRING. The pairing is still lint-enforced, because a card
-    -- that armed this onset over an @Relative AnyPlayer@ condition would have its printed
-    -- "each" silently narrowed to the controller's turn. Card data must say what
-    -- the card says instead of leaning on the engine to mean it.
+    -- A lint has the delayed ability's own TriggerCondition.StepBegins carry
+    -- @Relative You@ as well: over an @Relative AnyPlayer@ condition the window
+    -- would silently narrow the printed "each".
     FromNextTurnOf (Maybe PlayerRef.PlayerRef)
   | -- | CR 500.7: "that turn", the extra turn the same resolution just created for
     -- the entry's controller (Final Fortune). Not FromNextTurnOf: the most

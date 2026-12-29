@@ -131,12 +131,12 @@ chapterTriggers restricted before after n = crossed before after n && (after == 
 -- | CR 715.2 / 715.2a: is this a chapter ability, and if so which chapter?
 --
 -- The whole of what the rules core knows about one. CR 715.2 calls a chapter
--- symbol a keyword ability representing a triggered ability, and CR 715.2b spells
--- that triggered ability out -- so a chapter ability is not a separate kind of
--- card data here, it is an ordinary entry in `triggeredAbilities` whose condition
--- is the one rule 715.2b writes. CR 715.2c's "{rN1}, {rN2}--[Effect]" needs no
--- representation at all: that rule says the shorthand MEANS two abilities, so a
--- card prints two entries sharing one modal.
+-- symbol a keyword ability representing a triggered ability, and CR 715.2b
+-- spells that triggered ability out -- so a chapter ability is not a separate
+-- kind of card data here, it is an ordinary entry in `triggeredAbilities` whose
+-- condition is the one rule 715.2b writes. CR 715.2c's shorthand for two
+-- chapters needs no representation at all: that rule says the shorthand MEANS
+-- two abilities, so a card prints two entries sharing one modal.
 chapterOf :: TriggeredAbility.TriggeredAbility card ability -> Maybe Natural.Natural
 chapterOf ability = case TriggeredAbility.condition ability of
   TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put _) CounterHolder.Self (Just n) _ _ _) -> Just n

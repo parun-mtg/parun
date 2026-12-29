@@ -64,7 +64,7 @@ crownSteal crown_ =
 -- and controlled by "the player who was the monarch at the time the abilities
 -- triggered": inherentTriggers asks the game filed after the event. A steal
 -- off lethal damage is the departed monarch's, whom CR 800.4d keeps off the
--- stack, so CR 726.4's hand-off stands. Proved by Parun.EventTriggerSpec's "CR
+-- stack, so CR 726.4's hand-off stands. Proved by Parun.CardTriggerSpec's "CR
 -- 726.4/800.4d lethal combat damage to the monarch crowns the active player,
 -- not the damager's controller".
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]

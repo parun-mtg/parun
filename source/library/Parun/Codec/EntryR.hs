@@ -10,10 +10,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.EntryR as EntryR
 
--- | A bare object keyed by the record's field names, replacing the two-element
--- array this payload used to be (#1464).
---
--- The effect codec is a PARAMETER rather than an import, for the reason
+-- | The effect codec is a PARAMETER rather than an import, for the reason
 -- Parun.Codec.DamageR gives.
 codec ::
   (Typeable.Typeable ability, Eq ability, Typeable.Typeable effect, Eq effect) =>

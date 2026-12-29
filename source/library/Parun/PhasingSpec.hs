@@ -3,49 +3,26 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: Parun.Engine.Phasing (CR 702.26, "Phasing", and the CR 502.1 / 703.4a
--- turn-based action it is read from), the GameState.phasedOut field that carries
--- CR 702.26b's status, and the arm of Parun.Engine.Engine.runTurnBasedActions that
--- runs the action ahead of CR 502.2's day/night check and CR 502.3's untap.
+-- Covers: Parun.Engine.Phasing (CR 702.26 and the CR 502.1 / 703.4a turn-based
+-- action), the GameState.phasedOut field that carries CR 702.26b's status, and
+-- the arm of Parun.Engine.Engine.runTurnBasedActions that runs the action ahead
+-- of CR 502.2's day/night check and CR 502.3's untap.
 --
--- Gameplay-level throughout. Sandbar Crocodile is the whole fixture: its entire
--- printed text is "Phasing", so every assertion here is about rule 702.26 and not
--- about a card. Goblin Piker stands beside it in the cases that need a permanent
--- WITHOUT phasing, as the falsifier for an action that phased out the board.
+-- Sandbar Crocodile's ENTIRE text is "Phasing"; Goblin Piker stands beside it
+-- as the falsifier for an action that phased out the board. The other fixtures
+-- each reach one thing the untap step cannot:
 --
--- Pacifism joins them for CR 702.26g's indirect half, which needs an Aura and a
--- host: it is the pool's minimal pair with the Crocodile, since its enchant pool
--- is creatures.
---
--- Reality Ripple is the second fixture, and the Effect group is everything the
--- untap step cannot reach on its own. Its whole printed text is one clause
--- ("target artifact, creature, or land phases out"), so those cases are about
--- rule 702.26 too. Bonesplitter rides with it for CR 702.26i, an Equipment being
--- an artifact (CR 301.5) and so a legal target -- which is how a DIRECTLY
--- phased-out attachment becomes reachable without the Aura-with-phasing that has
--- never been printed. Goblin Piker is its host.
---
--- Ray of Command joins them in the Departure group, where CR 702.26n needs a
--- permanent whose owner and controller come apart: "untap target creature an
--- opponent controls and gain control of it until end of turn" is the pool's way
--- to phase out a creature under a player who does not own it.
---
--- Clever Concealment joins them as the only printing here whose target slot takes
--- CR 601.2c's variable number: "any number of target nonland permanents you
--- control phase out" is what names a permanent and its own Equipment in one
--- announcement, which is CR 702.26h's tie-break. Its convoke is transcribed and
--- no case here takes it: every board below pays {2}{W}{W} out of lands.
---
--- Synthetic Puppeteer's Yoke joins them for the CR 613.1b layer-2 fold, whose
--- Affected.AttachedPlayerControls arm names a permanent by its CONTROLLER rather
--- than by walking a zone. It is bounded by the battlefield all the same, which
--- is what CR 702.26b then answers.
---
--- Lurking Evil joins them for CR 702.26e: its "this enchantment becomes a 4/4"
--- names its source through a group slot rather than a target, so only rule
--- 702.26e keeps a phased-out Evil out of the set the effect freezes. Jinxed
--- Idol's "target opponent gains control of this artifact" is the same shape for
--- a control change.
+-- \* Pacifism: CR 702.26g's indirect phasing, an Aura on a host.
+-- \* Reality Ripple on Bonesplitter: CR 702.26i's DIRECTLY phased-out attachment,
+--   without the Aura with phasing that has never been printed.
+-- \* Ray of Command: CR 702.26n's owner and controller apart.
+-- \* Clever Concealment: a permanent and its own Equipment in one announcement,
+--   CR 702.26h's tie-break.
+-- \* Synthetic Puppeteer's Yoke: the CR 613.1b fold's
+--   Affected.AttachedPlayerControls, which names a permanent by its CONTROLLER
+--   rather than by walking a zone.
+-- \* Lurking Evil and Jinxed Idol: an effect naming its source through a group
+--   slot, which only CR 702.26e keeps a phased-out source out of.
 module Parun.PhasingSpec where
 
 import qualified Control.Monad as Monad
@@ -165,14 +142,10 @@ concealAll oids spell gs =
     S.cast S.alice spell
     Monad.void Stack.resolveTop
 
--- equippedBoard's Clever Concealment twin: alice's Goblin Piker with a
--- Bonesplitter on it, four Plains, and the spell in hand. Four Plains is EXACTLY
--- {2}{W}{W}, which is rippleBoard's two-Island reasoning carried over -- a board
--- that could not pay would leave the spell in hand and the assertions downstream
--- would pass for the wrong reason, which is why the case asserts the phased-in
--- setup first. The Plains are the only other permanents alice controls and the
--- slot's filter is "nonland", so the Piker and the Bonesplitter are the whole
--- offer and announcing two is announcing all of it.
+-- alice's Goblin Piker with a Bonesplitter on it, four Plains (EXACTLY
+-- {2}{W}{W}), and Clever Concealment in hand. The slot's filter is "nonland",
+-- so the Piker and the Bonesplitter are the whole offer and announcing two is
+-- announcing all of it.
 concealBoard ::
   Printing.Printing ->
   Printing.Printing ->

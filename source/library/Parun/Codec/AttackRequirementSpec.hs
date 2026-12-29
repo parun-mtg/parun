@@ -72,8 +72,7 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
           RequirementArity.EachSubject
       )
       " {\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"while\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Count\",\"value\":{\"aggregation\":{\"type\":\"Members\"},\"filter\":{\"type\":\"And\",\"value\":[]},\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Graveyard\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":7}}}} "
-  -- Public Enemy's shape: CR 508.1d's OBJECT axis, which
-  -- Parun.Types.ActiveAttackRequirement used to be the only carrier of.
+  -- Public Enemy's shape: CR 508.1d's OBJECT axis.
   Spec.it s "a requirement naming whom to attack" $
     CommonSpec.assertCodec
       s

@@ -48,24 +48,11 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- from the Aura the row is minted onto. Pyramids' "target land" is the printed
 -- subject a DestructionR pattern carries.
 --
--- EntryR's pattern is a bare Filter rather than a pattern RECORD, which is CR
--- 614.1c and CR 614.1d collapsing into one field: 614.1c's "as [this permanent]
--- enters" is `Filter.IsSource`, an identity test the generic matcher already
--- answers off its Context, and 614.1d's is an ordinary characteristic filter. CR
--- 109.5's relation rides that Filter too (Filter.HeldBy Holder.Controller), so EntryR needs no
--- ControllerRelation field beside it.
---
--- One EntryR arm serves the printed row and the floating one alike, whatever the
--- rewrite: Gather Specimens installs UnderControlOf You over an opponent's
--- entries, Zameck Guildmage WithCounters over its controller's, and
--- Parun.EntryReplacementSpec's "CR 614.1c a creature entering after the ability
--- resolved enters with the additional counter" is what proves the counter-placing
--- one.
---
--- ZoneChangePattern spells its subject the same way (see that module) and yet
--- KEEPS its relation field, which is not an inconsistency: a zone change is
--- scoped by the moving object's OWNER (CR 400.3), and Filter.HeldBy Holder.Controller asks
--- who controls it -- a different player for anything stolen.
+-- EntryR's pattern is a bare Filter: "as [this permanent] enters" is
+-- Filter.IsSource (CR 614.1c). ZoneChangePattern keeps a relation field besides,
+-- being scoped by OWNER (CR 400.3) where Filter.HeldBy Holder.Controller asks who
+-- controls. Parun.EntryReplacementSpec's "CR 614.1c a creature entering after the
+-- ability resolved enters with the additional counter" proves the floating row.
 --
 -- PhaseR's rewrite is a skip (CR 614.1b), mandatory or, with CR 614.10b's action
 -- after it, optional (Parun.Types.PhaseRewrite).
@@ -75,18 +62,9 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- unbounded skip (Eon Hub) and a resolution's single-occurrence one share one
 -- constructor.
 --
--- Parametric in the EFFECT, which is how the arms that carry effects reach them
--- without a module cycle: CR 615.5's additional effect on DamageR's riders, CR
--- 614.1a's "instead [do something]" on Parun.Types.DamageRewrite's RunEffects
--- Parun.Types.DrawRewrite's RunEffects and Parun.Types.DestructionRewrite's
--- RunEffects, its "instead exile it and [do
--- something]" on Parun.Types.ZoneChangeR's riders,
--- CR 614.1c's "as [this permanent] enters, [do something]" on
--- Parun.Types.EntryRewrite's RunEffects, and CR 701.27i's "as [this permanent]
--- transforms" on Parun.Types.TransformRewrite's RunEffects. Parun.Types.Effect holds
--- this type and this type holds effects. See Parun.Types.DamageR. Every other arm ignores the
--- parameter, so a card writing a rider onto anything but a prevention is a lint's
--- job rather than the type's.
+-- Parametric in the EFFECT so the arms that carry effects reach them without a
+-- module cycle. The other arms ignore it, so a rider on one of those is a lint's
+-- job.
 --
 -- Parametric in the ABILITY for Parun.Types.EntryRewrite's AsCopy, whose CR
 -- 707.9a exception may quote one.

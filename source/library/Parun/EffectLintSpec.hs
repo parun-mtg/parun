@@ -8,22 +8,6 @@
 -- Parun.CardSpec, which keeps the machinery.
 module Parun.EffectLintSpec where
 
--- Aliased Condition.Type, matching Parun.Types.Count below and the project-wide
--- Aliased Filter.Type, not Filter, per the project-wide convention (FilterSpec):
--- Dotted, because Parun.Types.Keyword already holds the short alias here (the
--- The json layer's own modules, for the CR 701.3a completeness cross-check
--- The logic module, alongside Parun.Types.Modal below: unambiguous under one
--- alias because the two modules export disjoint names (TriggerSpec's
--- alone: it counts the atom in a card's ENCODED form, which is a traversal of the
--- convention (FilterSpec/CardSpec's Filter.Type note): Parun.Engine.Condition may
--- hand-maintained one below.
--- later be imported and must not collide.
--- precedent), and Modal.allEffects is how this lint reaches an activated or
--- reverse of TriggerSpec's split).
--- the evaluator module Parun.Engine.Filter may later be imported and must not collide.
--- triggered ability's effects (Card.allEffects only reaches the spell).
--- whole card written by somebody else and so an independent witness to the
-
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
@@ -445,18 +429,12 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 durationQuantities :: Duration.Duration -> [Quantity.Type.Quantity]
 durationQuantities = Foldable.concatMap Resolve.conditionQuantities . CardSpec.durationConditions
 
--- Every Quantity one effect carries: the ones nested in its ObjectRefs, and the
--- ones its own fields hold. ownCounts above is the Count twin, and neither
--- derives from the other -- quantityCounts collapses a Quantity to the Counts
--- beneath it, which loses exactly what a slot reader needs, Quantity.AgainstSlot
--- naming a slot and holding no Count of its own.
+-- Every Quantity one effect carries, in its ObjectRefs and in its own fields:
+-- ownCounts' twin, which keeps what Counts lose (Quantity.AgainstSlot).
 --
--- No recursion into a nested effect list (CR 615.5's rider, CR 608.2f's body, an
--- installed replacement's own effects): effectWithNested has already flattened
--- those into the list this is folded over, so an arm that descended would report
--- the same quantities twice. And no descent into a MINTED object's text either,
--- the boundary effectNestedEffects draws in so many words: a token's number is
--- evaluated in a resolution of its own.
+-- No recursion into a nested effect list, which effectWithNested has already
+-- flattened, nor into a MINTED object's text, evaluated in a resolution of its
+-- own.
 effectQuantities :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [Quantity.Type.Quantity]
 effectQuantities effect = Foldable.concatMap Resolve.objectRefQuantities (Resolve.effectObjectRefs effect) <> ownQuantities effect
 
@@ -694,36 +672,13 @@ isTokenR replacement = case replacement of
   _ -> False
 
 -- #437: does this replacement carry a PhasePattern with a BAKED player in it?
+-- Card data writes PhasePattern.whosePhase relative to the row's "you"; Among is
+-- baked by the engine from a resolution or a pending turn. The codec accepts
+-- both, so this lint fences Among, and InSlot until a card's skip names a slot.
 --
--- Card data writes a PhasePattern.whosePhase relative to the row's "you" -- Eon
--- Hub's "players skip their upkeep steps" names nobody, Necropotence's "skip your
--- draw step" its controller -- and Among is baked by the engine out of a player a
--- resolution named (Resolve.applyEffect's SkipPhase arm, Fatigue's target) or out
--- of a pending extra turn (Replacement.installTurnSkips). Card data cannot name a
--- player at all, and no card's skip names a slot, so InSlot is fenced until one
--- does.
---
--- Nothing enforced that split. Codec.PhasePattern is structural over the record,
--- so it accepts an Among from card JSON -- and a card file could write
--- `"whosePhase": {"type": "Among", "value": [1]}`, which is meaningless. Player 1 is a seat in some game, not
--- a fact about a printed card, and the skip would land on whoever happened to
--- hold that id.
---
--- A LINT rather than a type-level split, which is the call #199 already records
--- for the sibling case (Modification.SetController's baked PlayerId, likewise
--- accepted by its codec and likewise kept out of card data by a lint here).
---
--- What makes the split expensive is that ReplacementEffect is the carrier for both halves:
--- Face.replacementEffects, which a card authors, and ActiveReplacement.effect,
--- which the engine bakes. A card-side / runtime-side split the way Duration and
--- Expiry are split would therefore have to split or parameterize that whole sum,
--- not just PhasePattern. Modification is shared exactly the same way, between
--- StaticAbility.modifications and a stored ContinuousEffect, which is why the
--- two cases want ONE answer rather than two -- what the issue asks be decided
--- once.
---
--- Exhaustive rather than a wildcard, this file's discipline for a sum: a second
--- pattern-carrying replacement must break this build rather than silently pass.
+-- A LINT rather than a type-level split, as for Modification.SetController
+-- (#199): the engine and card data share the whole sum. Exhaustive, so a second
+-- pattern-carrying replacement breaks this build.
 phasePatternOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 phasePatternOffends replacement = case replacement of
   ReplacementEffect.PhaseR r -> case PhasePattern.whosePhase (PhaseR.phases r) of
@@ -790,11 +745,6 @@ phasePatternOffends replacement = case replacement of
 -- - Unprinted: an InstructionR naming an explore, which a permanent and not a
 --   player carries out (CR 701.44a).
 --
--- Every printed row is Multiply 2, AddMore 1, Eligeth's DrawInstead on a scry,
--- Pokey, the Scallywagg's RollD20Instead on a flip, Leader, Super-Genius's
--- PerformFirst DrawCards on a connive, Twists and Turns' PerformFirst Scry on
--- an explore, Plots That Span Centuries' SetTo 3 on a set in motion or
--- Retriever Phoenix's ReturnSourceInstead on a learn.
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 instructionRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 instructionRowOffends replacement =
@@ -1303,26 +1253,14 @@ isDamageR replacement = case replacement of
   ReplacementEffect.DamageR {} -> True
   _ -> False
 
--- CR 615.1: a prevention effect acts like a "shield" around whatever it's
--- affecting, so one affecting nothing is not a prevention effect at all, and CR
--- 614.9's redirection covers a side the same way. Each field that says what a
--- shield covers is independently optional -- a card NAMES its recipients
--- (Mending Hands' "any target", Carom's "target creature"), DESCRIBES them
--- (Divine Deflection's and Harm's Way's "you and/or permanents you control"),
--- or names a SOURCE instead (Dovin, Hand of Control's "dealt by target
--- permanent") -- so no schema can say that at least one has to be there, and
--- Parun.Engine.Resolve's three arms build one row per named object and one row
--- for a description, leaving a shield or redirection that names nothing with no
--- row to install and the card silently doing less than it printed.
+-- CR 615.1, 614.9: a shield or redirection must cover something. Each field
+-- saying what is independently optional, so no schema can require one of them;
+-- naming none leaves Parun.Engine.Resolve no row to install, and the card
+-- silently does less than it printed.
 --
--- The UNBOUNDED shield has a fourth spelling, which is why its arm below reads
--- one more field than the other two: a card may name only the SOURCE and leave
--- the recipient side empty (Pay No Heed's "prevent all damage a source of your
--- choice would deal this turn"), and that shield covers every recipient rather
--- than none. It still has to name that source, because CR 609.7a's chosen id is
--- the only thing the opcode bakes that card data cannot write itself: a shield
--- naming neither a recipient nor a chosen source is Fog's and Luminesce's shape,
--- authored directly as an Effect.Replace carrying a DamageR.
+-- The UNBOUNDED shield may instead name only a chosen SOURCE (Pay No Heed), CR
+-- 609.7a's id being what the opcode alone can bake. With neither it is Fog's
+-- shape, authored as an Effect.Replace carrying a DamageR.
 shieldNamingNothingOffends :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 shieldNamingNothingOffends effect = case effect of
   -- CR 615.7's counted shield has no source-only spelling to admit here: no
@@ -1332,19 +1270,11 @@ shieldNamingNothingOffends effect = case effect of
   -- Effect.NextDamageInstance's arm below and not this one.
   Effect.PreventNextDamage (PreventNextDamage.MkPreventNextDamage _ _ ref whatRecipient whoRecipient _ _ _ _) ->
     Maybe.isNothing ref && Maybe.isNothing whatRecipient && Maybe.isNothing whoRecipient
-  -- `direction` IS read here, because it decides whether `whatRecipient` can
-  -- stand in for `ref`. Beside DealtTo the two are alternative spellings of the
-  -- covered side, and Parun.Engine.Resolve builds one row per named recipient or
-  -- one row for a description, so either alone installs something. Beside DealtBy
-  -- `ref` names CR 120.1's SOURCE and the description is the far END of the
-  -- event: that branch folds over the ids the ref named and conjoins the
-  -- description onto each row, never making a row of its own, so a by-direction
-  -- shield with no ref installs nothing however it describes its recipients.
-  -- `whatSource` is not a substitute on either side -- that one narrows a row
-  -- rather than creating one, and `And []` is its ordinary value. `chosenSource`
-  -- IS one, but only beside DealtTo: that branch installs the source-only
-  -- shield's lone row, where the by-direction branch folds over the ids the ref
-  -- named and has nothing to fold.
+  -- `direction` IS read: beside DealtTo, `ref` and `whatRecipient` are
+  -- alternative spellings of the covered side and either installs a row, as does
+  -- `chosenSource` alone. Beside DealtBy only `ref` makes rows, the description
+  -- being conjoined onto each. `whatSource` never makes one: `And []` is its
+  -- ordinary value.
   Effect.PreventAllDamage (PreventAllDamage.MkPreventAllDamage _ _ ref whatRecipient whoRecipient direction chosenSource _ _ _) ->
     Maybe.isNothing ref && case direction of
       DamageDirection.DealtBy -> True
@@ -1414,30 +1344,16 @@ clausePlayerRefs clause =
       Optionality.Mandatory -> []
       Optionality.Optional ref _ -> [ref]
 
--- Does this carrier pair CR 615.12's "damage can't be prevented" with a
--- scope narrower than the whole table?
+-- Does this carrier pair CR 615.12's "damage can't be prevented", or CR 614.9's
+-- redirection twin, with a scope narrower than the whole table?
 --
--- Parun.Engine.PlayerEffect.unpreventable asks no player, because CR 615.12's
--- sentence is about a damage EVENT and names no player to ask about. It gathers
--- from the whole board instead -- "which seats have such an effect applying?" --
--- which admits the same events as "it applies" exactly when the scope is
--- PlayerScope.Related AnyPlayer, and reads a narrower one as board-wide. This lint is
--- what makes that exactness a property of the pool rather than a hope: no card
--- may author the scope the fold cannot see.
+-- Parun.Engine.PlayerEffect.unpreventable asks no player and gathers from the
+-- whole board, exact only when the scope is PlayerScope.Related AnyPlayer. The
+-- rule narrows by the damage EVENT, never by a player, so a narrower scope is
+-- always an authoring error: a narrowing belongs in the DamagePattern.
 --
--- The rule, not just the engine, is what backs the ban. Every printed narrowing
--- of CR 615.12 narrows by a quality of the damage EVENT and not by a player:
--- Excruciator's source, Frenzied Baloth's kind, Questing Beast's source
--- relation, Whippoorwill's recipient. That axis is the DamagePattern the
--- constructor now carries, never a carrier scope -- a scope names which players
--- an effect applies TO, and a damage event between two creatures applies to no
--- player at all.
---
--- Asked of CR 614.9's redirection twin too, and for the identical reason: its
--- subject is a damage event as well, so its narrowings ride in the same pattern.
---
--- Exhaustive rather than a wildcard, this file's discipline for a sum: a second
--- player effect whose reading depends on its scope must break this build.
+-- Exhaustive: a second player effect whose reading depends on its scope must
+-- break this build.
 unpreventableScopeOffends :: AffectedPlayers.AffectedPlayers PlayerRef.PlayerRef -> PlayerEffect.PlayerEffect -> Bool
 unpreventableScopeOffends scope playerEffect = case playerEffect of
   -- A NAMED seat is a narrowing like any other, and the strictest one there is:
@@ -1520,28 +1436,12 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.Precluded _ -> False
   PlayerEffect.Shows _ -> False
 
--- The OTHER half of the same carrier -- and of CR 614.9's twin beside it, whose
--- narrowing rides in the same type -- now that the narrowing is a DamagePattern:
--- does this card author a field of that pattern the engine bakes?
---
--- `whichRecipient` and `whichSource` are the two, and for engineOnlyOffends'
--- reason -- a card cannot name an ObjectId or a PlayerId. Whippoorwill's "damage
--- that would be dealt to THAT CREATURE" does name a recipient, but the creature
--- is the one its resolution chose, so the pattern is the engine's to bake and
--- never the card file's to write, and CR 609.7a's chosen source is the same kind
--- of answer. `whichKind`, `whatSource`, `whatRecipient` and `whoRecipient` are
--- all authorable here; the first two are exactly what Frenzied Baloth and
--- Excruciator print, and the last two describe a recipient rather than naming
--- one -- Lava Burst's "if Lava Burst would deal damage to a creature" writes
--- `whatRecipient`, and no printing in the pool writes `whoRecipient` on THIS
--- carrier. A `whoRecipient` naming players by id or by slot is the engine's
--- (engineOnlyPatternOffends).
---
--- `boundRecipient` is how Whippoorwill says it and is NOT swept: it names a SLOT,
--- which is printed text's own way of pointing at a target, and
--- Parun.Engine.Resolve.Effect turns it into `whichRecipient` as the effect is
--- stored. So the field this lint guards still has exactly one writer, and it is
--- the engine.
+-- Does this card author a field of that DamagePattern the engine bakes?
+-- `whichRecipient` and `whichSource` name an ObjectId or PlayerId, which no card
+-- can, as does a `whoRecipient` naming players by id or slot
+-- (engineOnlyPatternOffends). Not `boundRecipient`: it names a SLOT, which
+-- Parun.Engine.Resolve.Effect turns into `whichRecipient` as it stores the
+-- effect.
 --
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 unpreventablePatternOffends :: PlayerEffect.PlayerEffect -> Bool
@@ -2343,48 +2243,21 @@ distinctFaceNamesOffends card =
   let names = fmap Face.name (NonEmpty.toList (Card.Type.faces card))
    in Set.size (Set.fromList names) /= Foldable.length names
 
--- CR 709.5a: "Each half of a split card with a shared type line shares the types
--- and subtypes listed on that card's shared type line." parun stores that
--- literally -- both faces of a Room carry the whole line -- and
--- Parun.Engine.Card.roomFace deliberately does not subtract it, citing the rule.
--- Nothing else enforces the duplication: a Room whose faces disagreed would load
--- without complaint, and Parun.Engine.Card.unionTypeLines (set union) would merge
--- the disagreement into a line NEITHER face prints.
+-- CR 709.5a: both faces of a Room carry the whole shared type line, and
+-- Parun.Engine.Card.roomFace does not subtract it. Without this lint a Room whose
+-- faces disagreed would load, and Card.unionTypeLines would merge them into a
+-- line NEITHER prints.
 --
--- Which cards the claim is about is Card.hasSharedTypeLine's answer rather than
--- a `== Layout.Room` here, so that the lint and the engine's own subtraction
--- range over exactly the same cards -- and so that a new layout has to state
--- whether its faces share a line in the one place -Werror already asks.
---
--- Full type-line equality, not just the two sets CR 709.5a names. The types and
--- subtypes are 709.5a's; the supertypes come from CR 709.5's premise instead --
--- "permanent cards with a single shared type line" is one printed line, and a
--- supertype on it is on it for both halves. No printed Room has a supertype, so
--- the stricter reading costs the corpus nothing and is the one that keeps two
--- stored copies of one line honest.
---
--- Over the whole card rather than through anyFace, for distinctFaceNamesOffends'
--- reason: this is a claim about the faces as a set.
+-- Card.hasSharedTypeLine picks the cards, so the lint and the engine range over
+-- the same ones. Whole-line equality, supertypes included (CR 709.5).
 sharedTypeLineOffends :: Card.Type.Card -> Bool
 sharedTypeLineOffends card =
   let lines_ = fmap Face.typeLine (Card.Type.faces card)
    in Card.hasSharedTypeLine card && Foldable.any (/= NonEmpty.head lines_) lines_
 
--- CR 713.1b: the back face of a meld card "fails to determine its
--- characteristics" anywhere but on a melded permanent on the battlefield, so
--- parun stores each half of a meld pair as its front face alone
--- (Parun.Types.Layout's Meld arm). A file that gave one a second face would be
--- storing characteristics no rule can read: every Parun.Engine.Card arm for this
--- layout answers off NonEmpty.head, so the extra face would be silently dropped
--- rather than rejected. This is where that is made loud.
---
--- A match on Layout.Meld rather than an engine classifier, unlike
--- sharedTypeLineOffends above: nothing in Parun.Engine.Card asks "is this a meld
--- card?" -- CR 701.42b's and CR 713.1c's readers case on the layout directly --
--- so there is no shared answer for the lint to range over.
---
--- Over the whole card rather than through anyFace, for distinctFaceNamesOffends'
--- reason: this is a claim about the faces as a set.
+-- CR 713.1b: a meld card is stored as its front face alone (Parun.Types.Layout's
+-- Meld arm). Every Parun.Engine.Card arm for the layout answers off NonEmpty.head,
+-- so a second face would be silently dropped; this makes it loud.
 meldFaceCountOffends :: Card.Type.Card -> Bool
 meldFaceCountOffends card =
   isMeld card && Foldable.length (Card.Type.faces card) /= 1
@@ -2677,8 +2550,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "a restriction admitting no kind of payment is unspendable mana" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 612.2's family gate lives on a modification's CONSTRUCTOR:
-  -- Parun.Engine.Projection.rewriteModificationWith swaps a land-type word only
-  -- inside the two land arms and a creature-type word only inside the two creature
+  -- Parun.Engine.Projection.Rewrite.rewriteModification swaps a land-type word
+  -- only inside the two land arms and a creature-type word only inside the two creature
   -- arms. Subtype and RemoveSubtype carry no family -- they exist for CR
   -- 205.3g's artifact types, CR 205.3h's enchantment types and CR 205.3j's
   -- planeswalker types, which no printed text changer reaches -- and are
@@ -4570,12 +4443,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "a token's controller is its creator" (fmap (S.nameOf . Printing.card) offenders) []
-  -- The lint this used to be held that no printing authored a WithCounters
-  -- turn-up rewrite, which is what Parun.Engine.Replacement.applies rested on when
-  -- it gated that whole rewrite CLASS on CR 702.37b's "if its megamorph cost was
-  -- paid". Bubble Smuggler authors one, so the condition moved onto the ROW it
-  -- belongs to (TurnUpR.requiring) and this moved with it; see #987. What must
-  -- stay unauthored is the CONDITION, not the rewrite.
+  -- Parun.Engine.Replacement.applies gates each ROW on TurnUpR.requiring (CR
+  -- 702.37b), so what must stay unauthored is that CONDITION, not the rewrite.
   --
   -- A card's own CR 614.1e clause states no procedure -- it applies down every
   -- road the rule reaches -- so a printing writing one would be claiming a rule it
@@ -5415,7 +5284,6 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- What makes Parun.Engine.Card.faceNamed's answer unique, and so what makes
   -- referring to a face BY NAME well-defined (CR 709.4a). Held over the whole
   -- pool rather than by construction, because a card file is data.
-  --
   Spec.it s "a card's face names are pairwise distinct" $ do
     ps <- S.allPrintings s corpus
     let offenders = filter (distinctFaceNamesOffends . Printing.card) ps

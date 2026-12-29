@@ -38,14 +38,9 @@ import qualified Parun.Types.TapState as TapState
 -- A card stating one on the wrong zone states something nothing reads, which
 -- Parun.CardSpec lints.
 --
--- Independent riders, not one flag, because the rules make them independent.
--- Tapped is CR 110.5's status category, defaulted by CR 110.5b.
--- Attacking is not a status at all but combat state (CR 506.3, CR 508.4), and a
--- creature put onto the battlefield attacking is NOT tapped by that fact -- CR
--- 508.1f taps only creatures declared as attackers, and CR 508.4c exempts these
--- from declaration. Transformed is neither: CR 712.11a makes it a question of
--- WHICH FACE the card enters showing, which CR 712.11 otherwise answers with the
--- front one.
+-- Independent riders, not one flag: tapped is a status (CR 110.5), attacking is
+-- combat state (CR 508.4) and does not itself tap (CR 508.1f, 508.4c), and
+-- transformed is which face the card enters showing (CR 712.11a).
 --
 -- `attacking` is an EntryAttack rather than an AttackTarget because the effect
 -- names no seat or permanent a card could write: CR 508.4 has the controller
@@ -53,73 +48,25 @@ import qualified Parun.Types.TapState as TapState
 -- attacking, and CR 702.116a's narrows that choice to the player a slot names.
 -- Parun.Engine.Combat.putOntoBattlefieldAttacking applies each.
 --
--- `blocking` is CR 509.4's rider, an EntryBlock for `attacking`'s reason: the
--- rule's main clause has the controller choose as the creature enters
--- (EntryBlock.Chosen, Synthetic Sudden Interposition), and its
--- parenthetical is an effect that names the attacker by slot
--- (EntryBlock.Specified -- Flash Foliage's target, Aetherplasm's trigger
--- binding, Mirror Match's copied attacker).
+-- `blocking` is CR 509.4's rider: the controller chooses as the creature enters
+-- (EntryBlock.Chosen), or the effect names the attacker by slot
+-- (EntryBlock.Specified). Applied by
+-- Parun.Engine.Combat.putOntoBattlefieldBlocking for Create, CreateCopy and
+-- MoveToZone alike; Parun.CardSpec lints it on any zone but the battlefield.
 --
--- Applied by Parun.Engine.Combat.putOntoBattlefieldBlocking, which is where CR
--- 506.3e and CR 509.4a's two no-op conditions live and where CR 509.4b's
--- exemption from the declaration's requirements and restrictions is what NOT
--- asking canBlock amounts to. READ BY ALL THREE opcodes: a Create hands its
--- tokens to that function from the minting loop (Flash
--- Foliage), a CreateCopy hands its copies to it from the same place (Mirror
--- Match's "a token that's a copy of that creature and that's blocking that
--- creature"), and a MoveToZone hands the card it moved to it from moveOne
--- (Aetherplasm's "put a creature card from your hand onto the battlefield
--- blocking that creature"). Nothing in CR 509.4 privileges any door -- the
--- rule is worded "put onto the battlefield", which a card does as much as a
--- token. Parun.CardSpec's corpus lint fences the DESTINATION instead: on any zone
--- but the battlefield the rider says something nothing reads.
+-- `transformed` is a Bool, not a face name: CR 712.11a names no face, and the
+-- layout settles it (Parun.Engine.Card.backFace). MoveToZone of a card alone: no
+-- rule puts a token onto the battlefield transformed, and Parun.CardSpec lints
+-- that no Create sets it.
 --
--- `transformed` is a Bool rather than a face name for the reason CR 712.11a
--- states: "If a spell or ability puts a double-faced card onto the battlefield
--- 'transformed' or 'converted', it enters the battlefield with its BACK face
--- up." The effect names no face -- which face that is falls out of the card's
--- layout (Parun.Engine.Card.backFace), and Parun.Engine.Event.Move.changeZoneEntering
--- is where the rule is applied. That is also what keeps this rider clear of CR
--- 712.8b's choice of face when casting a modal double-faced card: a choice is
--- offered to the player as a list of castable faces, while this is an
--- instruction the effect carries and the player is never asked about.
---
--- Meaningful only for a MoveToZone of a CARD, which is CR 712.11a's own scope --
--- a token is not a card (CR 111.1), and no rule puts a double-faced token onto
--- the battlefield transformed (CR 707.8a decides a copy token's face by copy
--- rules instead). So Parun.Engine.Resolve's Create arm does not read this rider,
--- and Parun.CardSpec's corpus lint holds that no Create in the pool sets it.
---
--- `counters` is CR 122.6's "an object that's given counters as it enters the
--- battlefield", said by the EFFECT rather than by the permanent -- undying's
--- "return it to the battlefield ... with a +1/+1 counter on it" (CR 702.93a) and
--- persist's "... with a -1/-1 counter on it" (CR 702.79a).
--- The same rider one opcode over is incubate's "create an Incubator token that
--- enters the battlefield with N +1/+1 counters on it" (CR 701.53a).
--- A rider and not an Effect.PutCounters afterwards, because the permanent must
--- never exist on the battlefield without them. So Parun.Engine.Event.Core places them
--- INSIDE whichever door the object arrives by: inside the CR 400.7 funnel for a
--- move, before its entry loop and before the Moved event, and for a batch of
--- created tokens after all of them are minted but before any entry loop, so CR
--- 614.12's reading of that batch sees them. Through Event.addEnteringCounters
--- either way, so CR 614.16 applies inside the entry's own CR 616.1 loop and
--- Doubling Season sees them -- the posture EntryRewrite.WithCounters takes for the
--- counters a permanent's OWN text asks for.
---
--- READ BY BOTH opcodes, unlike `transformed` above: a Create hands it to
--- Event.createTokens and a MoveToZone to Event.changeZoneEntering.
--- Parun.ReplacementSpec's Eyes of Gitaxias group proves the Create road, where a
--- token created with three +1/+1 counters on it takes six from Vorinclex.
---
--- A Map by kind, Object.counters' shape: nothing in CR 122.6 limits an effect to
--- a single kind, and empty is the default every other move carries. WithCounters,
--- the permanent's-own-text side, is keyed the same way and for the same reason,
--- though there the empty map is unsayable -- Parun.Types.WithCounters says why.
--- Perennation returns a permanent card "with a hexproof counter and an
--- indestructible counter on it", which is the shape the Map is for -- and the
--- board Parun.ReplacementSpec's Perennation group reads CR 614.5's one
--- opportunity off, since both kinds are pending together before the entry's CR
--- 616.1 loop begins.
+-- `counters` is CR 122.6's "given counters as it enters", said by the EFFECT; a
+-- permanent's own text is EntryRewrite.WithCounters. A rider and not a
+-- PutCounters afterwards, because the permanent must never exist on the
+-- battlefield without them: Parun.Engine.Event.Core places them before the entry
+-- loop and the Moved event, and for a batch of tokens after all are minted but
+-- before any entry loop (CR 614.12), so CR 614.16 applies to them.
+-- Parun.ReplacementSpec's Eyes of Gitaxias group proves the Create road, its
+-- Perennation group CR 614.5 over two kinds at once.
 --
 -- Keyed by an EntryCounter, a kind plus the entrant it is conditioned on (CR
 -- 614.12): Chief Montgomery Scott's "+1/+1 counters on it if it's a creature
@@ -128,123 +75,37 @@ import qualified Parun.Types.TapState as TapState
 -- gets both kinds, and the entry loop asks an unmet one again (CR 616.1f).
 -- Lint-fenced to MoveToZone (Parun.EffectLintSpec).
 --
--- The COUNT is the type parameter, and the two instantiations are the two sides
--- of CR 608.2h. A card writes EntryRiders Quantity -- Printlifter Ooze's "the
--- token enters with X +1/+1 counters on it, where X is the number of other
--- creatures you control", whose X is defined by the ability's own text (CR
--- 107.3) -- while the funnel takes EntryRiders Natural, a settled number.
--- Parun.Engine.Resolve.Common.freezeRiders is the one bridge: it evaluates each count
--- once, when the effect is applied, which is the rule the parameter exists to
--- state. A Quantity reaching the funnel unevaluated is then a type error rather
--- than a context built where there is none to build.
+-- The count is the type parameter: a card writes EntryRiders Quantity and the
+-- funnel takes EntryRiders Natural, each evaluated once as the effect is applied
+-- (CR 608.2h) by Parun.Engine.Resolve.Common.freezeRiders.
 --
 -- CR 122.6a's "may specify which player puts those counters on it" is not
 -- carried: a rider's counters are always put by the rule's default, the object's
 -- controller.
 --
--- `under` is CR 110.2a: the player the effect INSTRUCTS to put the object
--- onto the battlefield, which by default is the resolving controller and for a
--- dies trigger whoever controlled the permanent as it left (CR 603.3a) --
--- Endless Whispers' "that player puts", Thieves' Auction's "each player ...
--- puts" -- or each object's owner (Living Death's "each player ... puts"), or,
--- where the effect states otherwise, the control it states (undying's and
--- persist's "under its OWNER's control", Verdant Mastery's "under an
--- opponent's control"), or divides between two players (Rootweaver Druid). Parun.Engine.Resolve's MoveToZone arm reads it into the
--- player each object enters under and the one putting it there; the funnel sees
--- only those.
--- Inert under a Create, and correctly so: CR 111.2 makes a token's owner the
--- player who created it, which is who CR 110.2a hands it to regardless, and
--- Create names that player in a field of its own. Parun.EffectLintSpec fences it.
--- `exiledFaceDown` is CR 406.3's "cards 'exiled face down'", said by the EFFECT
--- that does the exiling -- Ignorant Bliss' "exile all cards from your hand face
--- down" -- against that rule's face-up default. A rider and not a second write
--- afterwards for `tapped`'s reason: the card must never sit face up in exile for
--- an instant, where the Moved event and any CR 616.1 watcher would read it.
+-- `under` is CR 110.2a: the player instructed to put the object onto the
+-- battlefield, by default the resolving controller, or the control the effect
+-- states. The funnel sees only the players MoveToZone reads it into. Inert under
+-- a Create, which names its creator itself (CR 111.2); Parun.EffectLintSpec
+-- fences it.
+-- `exiledFaceDown` is CR 406.3's, a rider so the card never sits face up in exile
+-- where the Moved event would read it. Not a status (CR 110.5d); see
+-- Object.exiledFaceDown.
 --
--- A rider on the MOVE and not a status on the card, because CR 110.5d denies an
--- exiled card status at all; Object.exiledFaceDown says what it is instead.
+-- `faceDown` is CR 708.3's, applied by Parun.Engine.Event.Move.changeZoneEntering
+-- BEFORE the object enters, so the entry loop, the Moved event and every trigger
+-- see CR 708.2a's characteristics. It carries the listing and the reason (CR
+-- 708.2a, 708.6) because CR 701.40b's turn-face-up action reads the reason
+-- (Parun.Engine.FaceDown.canTurnFaceUp).
 --
--- `faceDown` is CR 708.3's "objects that are put onto the battlefield face
--- down", said by the EFFECT that does the putting -- the "manifest the top card of
--- your library" Soul Summons and Cloudform share (CR 701.40a), and Yedora, Grave
--- Gardener's "return it to the battlefield face down" -- against CR 110.5b's
--- face-up default.
--- A rider and not a write after the move for `exiledFaceDown`'s reason and one
--- of its own: CR 708.3 says the object is turned face down BEFORE it enters, so
--- the CR 614.1c entry loop, the CR 603.2g Moved event and every trigger scanning
--- it must all see a permanent that already has CR 708.2a's characteristics. A
--- permanent turned face down after arriving would have fired its own
--- enters-the-battlefield trigger on the way in, which is the one thing the rule
--- exists to forbid.
---
--- A Maybe FaceDownState and not a Bool, which is CR 708.2a's "unless otherwise
--- specified by the effect that put it onto the battlefield face down" plus CR
--- 708.6's "what ability or rules caused the permanents to be face down". Yedora,
--- Grave Gardener's "It's a Forest land" is the listing and its reason is CR
--- 708.3's own rather than manifest's, which matters because manifest's reason is
--- the one CR 701.40b's special action reads
--- (Parun.Engine.FaceDown.canTurnFaceUp): a rider that could only say "face down"
--- handed Yedora's permanent a turn-face-up its printing never grants.
---
--- The SAME type Facing.FaceDown carries, because the two say the same thing: CR
--- 708.3 turns the object face down before it enters, so what the effect states
--- and what the arriving permanent's status holds are one value, and
--- Event.changeZoneEntering hands it straight to Facing.FaceDown without
--- rebuilding it.
---
--- A SECOND rider beside `exiledFaceDown` and not the same one widened, which is
--- CR 110.5d in as many words: an exiled card's face-downness "has no correlation
--- to the face-down status of a permanent". This one writes Object.facing, which
--- CR 708.2a spends on a wholesale substitution of characteristics; that one
--- writes Object.exiledFaceDown, which is about who may look. Their zones are
--- disjoint, so no move reads both.
---
--- Applied by Parun.Engine.Event.Move.changeZoneEntering, which is also where the
--- battlefield gate lives -- a card stating it on a move anywhere else says
--- something no rule reads, which Parun.CardSpec lints.
---
--- Read by MoveToZone alone, like `transformed`: a token is created face up and
--- no rule puts one onto the battlefield face down, so Parun.Engine.Resolve's
--- Create arm does not read it and the same CardSpec lint holds that no Create in
--- the pool sets it.
---
---
--- `attachedTo` is CR 303.4i's and CR 301.5e's "an effect attempts to put an Aura
--- onto the battlefield attached to" -- the object or player the EFFECT names as the
--- entering permanent's host, where CR 303.4f would otherwise have the controller
--- choose one. Preston Garvey, Minuteman's "create a green Aura enchantment token
--- named Settlement attached to up to one target land you control" is one
--- producer, and its "up to one" is why the rule's undefined case is reachable at
--- all: a seat that announces zero targets leaves the slot naming nothing.
---
--- EntryHost.Specified is a SLOT NAME, EntryBlock.Specified's shape: a targeted
--- slot (Preston Garvey) CR 608.2b has already judged, so the effect has answered
--- the question and the engine never asks -- which is the difference from CR
--- 303.4f, whose whole content is that the effect did NOT name one. A slot naming
--- several is Dunbarrow Revivalist's "attached to one of them", where the effect
--- names the group and CR 608.2d has its controller pick one. Read by the CREATE
--- and the CREATECOPY (Parun.Engine.Resolve.Arms.Objects's specifiedHosts, judged
--- by Event.createTokens) and by a MOVETOZONE
--- onto the battlefield (Parun.Engine.Resolve.Arms.Zones's moveOne, Necrotic Plague's
--- "attached to that creature").
---
--- EntryHost.Chosen is CR 303.4f's choice still made by the controller, but among
--- the hosts the effect's filter admits as well as the Aura's enchant ability --
--- the rule's "and any other applicable effects": Nomad Mythmaker's "attached to
--- a creature you control". Its CardSelection.AtRandom draws the host instead
--- of asking (Infectious Rage), and its chooser asks another player
--- (Takklemaggot's "that creature's controller chooses"). Read by the MOVETOZONE
--- (Parun.Engine.Resolve.Arms.Zones's moveOne), and its random draw by a
--- CREATECOPY of a reference card (Peacekeeper Avatar's Arrest, drawn off
--- Event.mintOutside's counterfactual). Parun.EffectLintSpec fences both
--- arms; putFound carries CR 303.4i's fixed host down its own road instead.
---
--- NOT the road CR 701.58a's cloak takes, though the pairing it needs -- the 2/2
--- with ward {2} FaceDownCharacteristics.disguisedValue is, under
--- FaceDownReason.Cloaked -- is one this rider could carry, and is the one a Bool
--- could not say at all. The keyword action mints it in the engine instead
--- (Parun.Engine.Cloak), rule 701.58a fixing the listing so that no printing has
--- anything to say about it.
+-- Separate from `exiledFaceDown` (CR 110.5d): this writes Object.facing. Read by
+-- MoveToZone alone; Parun.CardSpec lints it on a Create or another zone.
+-- `attachedTo` is CR 303.4i's and CR 301.5e's: the entering permanent's host as
+-- the EFFECT names it, where CR 303.4f would have the controller choose.
+-- EntryHost.Specified is a slot the effect filled, so the engine asks only where
+-- it holds several (CR 608.2d). EntryHost.Chosen is CR 303.4f's choice narrowed
+-- by the effect's filter, and is read by MoveToZone and by a CreateCopy of a
+-- reference card. Parun.EffectLintSpec fences both arms.
 data EntryRiders count ability = MkEntryRiders
   { tapped :: TapState.TapState,
     attacking :: Maybe EntryAttack.EntryAttack,
@@ -290,16 +151,8 @@ data EntryRiders count ability = MkEntryRiders
   }
   deriving (Eq, Ord, Show)
 
--- | The value every carrier elides: a card file carries riders only when the
--- effect really does say otherwise (CR 110.5b for tapped, CR 508.4 for a
--- creature put onto the battlefield attacking, CR 509.4 for one put onto the
--- battlefield blocking, CR 303.4i for the object it arrives attached to, CR
--- 712.11 for the front face a
--- double-faced card enters showing by default, CR 122.6 for the counters an
--- object enters with, CR 110.2a for who it enters under, CR 406.3 for an exiled
--- card being kept face up, CR 110.5b for a permanent entering face up and
--- unflipped, CR 611.2e for a permanent entering under no effect of the instruction's,
--- CR 400.4a for an instant or sorcery card staying where it was).
+-- | The value every carrier elides: a card file writes a rider only where the
+-- effect says otherwise.
 defaultValue :: EntryRiders count ability
 defaultValue =
   MkEntryRiders

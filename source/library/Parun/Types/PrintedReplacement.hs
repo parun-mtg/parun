@@ -21,34 +21,19 @@ import qualified Parun.Types.Zone as Zone
 -- Parametric in the EFFECT and the ABILITY, passing Parun.Types.ReplacementEffect's
 -- parameters through for the reason Parun.Types.DamageR gives.
 data PrintedReplacement card ability effect = MkPrintedReplacement
-  { -- | The ability's "as long as" clause -- Jared Carthalion, True Heir's "while
-    -- you're the monarch" -- or Nothing for one that functions from wherever CR
-    -- 604.2 leaves it functioning, which is every other producer in the pool.
+  { -- | CR 611.3a: the ability's "as long as" clause -- Jared Carthalion, True
+    -- Heir's "while you're the monarch" -- or Nothing for one that functions
+    -- wherever CR 604.2 leaves it functioning. It narrows what `functionsFrom`
+    -- below gathers.
     --
-    -- A SECOND gate, on top of the one CR 604.2 already states, exactly as
-    -- Parun.Types.StaticAbility.condition is: the rule keeps the effect active
-    -- while the permanent is on the battlefield and has the ability, OR while the
-    -- object with the ability stays in the zone rule 113.6 names for it, which
-    -- for an emblem is the command zone (CR 113.6p / 114.4). Both limbs are
-    -- Parun.Engine.Projection.replacementsAffecting's walk, and this narrows what
-    -- that walk gathers further.
+    -- Asked when the event would happen, never latched (CR 604.1).
+    -- Parun.Engine.Projection.replacementsOf asks it against
+    -- Parun.Engine.Projection.boardAsEntering, the live board minus every
+    -- permanent that is materialized but not entered while an entry loop runs
+    -- (CR 614.12a).
     --
-    -- The second limb's SCOPE is `functionsFrom` below, which this clause is
-    -- asked on top of exactly as it is on the battlefield.
-    --
-    -- Asked when the event would happen, never latched: CR 604.1 makes a static
-    -- ability "simply true", so there is no moment at which the clause is checked
-    -- and stored. Parun.Engine.Projection.replacementsOf asks it against
-    -- Parun.Engine.Projection.boardAsEntering, which is the live board outside an
-    -- entry loop -- so the monarchy changing hands turns Jared's shield off with
-    -- no trigger and no resolution in between -- and the live board minus every
-    -- permanent that is materialized but not entered while one runs (CR 614.12a).
-    --
-    -- The twin on Parun.Types.Replace reads the same way, and off the same board,
-    -- for CR 614.1's reason rather than CR 604.1's: it rides the floating row a
-    -- resolution installs and Parun.Engine.Replacement.collect asks it as the
-    -- event would happen. What differs is CR 109.5's "you" -- that row bakes its
-    -- controller, this one reads it live off the battlefield.
+    -- Parun.Types.Replace's twin reads the same board, but its row bakes the
+    -- controller CR 109.5's "you" names, where this one reads it live.
     condition :: Maybe Condition.Condition,
     effect :: ReplacementEffect.ReplacementEffect card ability effect,
     -- | CR 113.6b: the zones this row STATES its ability functions in -- Nexus of

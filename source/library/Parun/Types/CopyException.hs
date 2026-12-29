@@ -82,25 +82,19 @@ data CopyException count ability
   | -- | CR 707.9b: the copy loses these keywords ("loses soulbond", Mirage
     -- Phalanx), every instance of each (Parun.Engine.Keyword.leftAfterLosing).
     LoseKeywords (Set.Set Keyword.Keyword)
-  | -- | CR 707.9a again, one ability kind over: the copy gains the ability this
-    -- copy effect is written inside ("except it has this ability", Unstable
-    -- Shapeshifter), so that ability joins the copiable values.
+  | -- | CR 707.9a: the copy gains the ability this copy effect is written
+    -- inside ("except it has this ability", Unstable Shapeshifter), so that
+    -- ability joins the copiable values.
     --
-    -- NULLARY, and self-referential by construction. The printed words are a
-    -- reference and not a quotation, so there is nothing to carry: the ability is
-    -- read off the resolving object at CR 608.2's execution
-    -- (Parun.Engine.Resolve.Arms.Objects's BecomeCopy arm), and what is written into the
-    -- snapshot is that whole ability -- this exception included. So the copy's
-    -- own instance is what "this ability" names the next time it resolves, which
-    -- is what lets a Shapeshifter copy a second creature and a third. A payload
-    -- would have to be the ability that contains it, which no finite value is.
+    -- NULLARY, since a payload would have to be the ability that contains it:
+    -- the ability is read off the resolving object
+    -- (Parun.Engine.Resolve.Arms.Objects's BecomeCopy arm) and written whole,
+    -- this exception included, so the copy can copy again.
     --
-    -- EITHER KIND of ability, since CR 707.9a names none: the words are read off
-    -- the resolving object's Parun.Types.Source, so a triggered carrier joins the
-    -- copy's triggeredAbilities and an activated one its activatedAbilities
-    -- (Dimir Doppelganger's "{1}{U}{B}: ... except it has this ability"). Inside
-    -- a delayed ability it is the ability that created that one (CR 113.2c,
-    -- Aurora Shifter; Parun.Engine.Resolve.Common.settlingThisAbility).
+    -- EITHER KIND of ability, joining the copy's triggeredAbilities or
+    -- activatedAbilities (Dimir Doppelganger). Inside a delayed ability it is
+    -- the ability that created that one (CR 113.2c, Aurora Shifter;
+    -- Parun.Engine.Resolve.Common.settlingThisAbility).
     GainThisAbility
   | -- | CR 707.9b / 205.1a / 205.1b: the copy is these card types instead of its
     -- own, or in addition to them, as the mode says (Dino DNA's "it's a ...
@@ -136,47 +130,21 @@ data CopyException count ability
     -- exception. So this arm must not clear characteristicPT and must not touch
     -- the keywords a characteristic-defining ability is written as.
     AddSubtypes (Set.Set Subtype.Subtype)
-  | -- | CR 707.9b / 205.1b over CR 205.4a's part of the type line: the copy is
-    -- these supertypes "in addition to its other types" (Sakashima the
-    -- Impostor's "legendary"), so they JOIN the copied supertypes.
-    --
-    -- A UNION for CR 205.4b's reason, which is RemoveSupertypes' reason one
-    -- direction over: an object that gains a supertype "retains any other
-    -- supertypes it had", so a Sakashima copying a snow permanent is snow AND
-    -- legendary.
-    --
-    -- A Set, and its own arm rather than a share of AddSubtypes, for AddSubtypes'
-    -- reason: CR 205.1 makes the three parts of the type line three fields on
-    -- Parun.Types.ProjectedCharacteristics, and Moritte of the Frost's "legendary
-    -- and snow in addition to its other types" names two supertypes in one
-    -- clause.
-    --
-    -- NOTHING ELSE MOVES, for CardTypes' reason: CR 707.9d's last two
-    -- sentences name supertype in the carve-out, so the copied
-    -- characteristic-defining ability stays -- and there would be nothing to
-    -- strip in any case, RemoveSupertypes' reason below.
+  | -- | CR 707.9b / 205.4b: the copy is these supertypes "in addition to its
+    -- other types" (Sakashima the Impostor's "legendary"), so they JOIN the
+    -- copied ones. The copied characteristic-defining ability stays (CR
+    -- 707.9d).
     AddSupertypes (Set.Set Supertype.Supertype)
   | -- | CR 707.9b / 205.1a: these subtypes replace the copy's others of the
     -- same family (Dino DNA's "a ... Dinosaur creature", Shelob, Child of
     -- Ungoliant's "a Food artifact").
     SetSubtypes (Set.Set Subtype.Subtype)
-  | -- | CR 707.9b: the copy is NOT these supertypes, whatever the copied object's
-    -- were ("except it isn't legendary", Multiversal Recruitment).
+  | -- | CR 707.9b: the copy is NOT these supertypes, whatever the copied
+    -- object's were ("except it isn't legendary", Multiversal Recruitment), and
+    -- keeps its others (CR 205.4b).
     --
-    -- A DIFFERENCE and not a replacement of the whole supertype set, which is CR
-    -- 205.4b: an object that loses a supertype "retains any other supertypes it
-    -- had", so a copy of a snow legendary permanent is still snow. The arm is the
-    -- subtractive counterpart of AddSupertypes rather than a SetSupertypes.
-    --
-    -- A Set for CardTypes' reason, though every printing names Legendary
-    -- alone; CR 205.4a lists five supertypes and none of the sentence's shape
-    -- says only one may appear.
-    --
-    -- CR 707.9d's strip has nothing to take here and that is not an omission: it
-    -- drops the characteristic-defining ability that DEFINES the excepted
-    -- characteristic, and no parun characteristic-defining ability defines a
-    -- supertype -- Parun.Types.ProjectedCharacteristics carries characteristicPT
-    -- and reaches subtypes through CR 702.73a's changeling, and nothing else.
+    -- CR 707.9d's strip has nothing to take here: no parun
+    -- characteristic-defining ability defines a supertype.
     RemoveSupertypes (Set.Set Supertype.Supertype)
   | -- | CR 707.9b over CR 201.1's characteristic: the copy's name is this one
     -- rather than the copied object's ("except its name is Sakashima the

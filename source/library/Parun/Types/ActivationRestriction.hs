@@ -48,33 +48,15 @@ data ActivationRestriction
     -- casting prohibitions (Rule of Law, Silence). Three facts about the game
     -- state and nothing else, and every arm below is held to the same discipline.
     SorcerySpeed
-  | -- | CR 500.1: activatable only while the game is in this step or phase, on a
-    -- turn the scope admits. Desert's "Activate only during the end of combat
-    -- step" (CR 511.1) is @Relative AnyPlayer@; Llanowar Augur's "Activate only during your
-    -- upkeep" is @Relative You@.
+  | -- | CR 500.1: activatable only while the game is in this step or phase, on
+    -- a turn the scope admits (CR 102.1) -- Llanowar Augur's "Activate only
+    -- during your upkeep". A rider that names a turn and NO window is
+    -- DuringTurn below.
     --
-    -- TWO axes because CR 500.1 supplies only one: it breaks a turn into phases
-    -- and steps and says nothing about whose turn it is, which CR 102.1 makes a
-    -- separate fact. A rider that names both narrows both, so an arm carrying
-    -- only the phase would be strictly more permissive than the card.
-    --
-    -- A Parun.Types.PhaseSelector rather than a bare Parun.Types.Phase, because
-    -- CR 500.1 breaks three of the five phases into steps and a Phase value is
-    -- one SCHEDULE ENTRY -- so it names a step, or a stepless main phase (CR
-    -- 505.2), and can never name the combat phase as a whole. Jade Statue's
-    -- "Activate only during combat" is PhaseSelector.CombatPhase.
-    -- Parun.Engine.Turn.inWindow is the reader, and it is a containment test
-    -- rather than an equality. Parun.Types.CastingRestriction.DuringPhase now
-    -- carries this same bundle, so both sides read one window vocabulary.
-    --
-    -- The TurnScope is the same type Parun.Types.TriggerCondition.StepBegins
-    -- carries and means the same thing: CR 109.5 makes a printed "your" name the
-    -- ability's controller, which for an activated ability is the player CR 602.2
-    -- already restricts activation to.
-    --
-    -- "An opponent's turn" (Trade Caravan, Nettling Imp) is sayable here --
-    -- @Relative Opponent@ -- beside the window this arm requires. A rider
-    -- that names a turn and NO window is DuringTurn below.
+    -- A Parun.Types.PhaseSelector rather than a bare Parun.Types.Phase, which
+    -- can never name the combat phase as a whole (Jade Statue).
+    -- Parun.Engine.Turn.inWindow reads it, a containment test rather than an
+    -- equality.
     DuringPhase DuringPhase.DuringPhase
   | -- | CR 102.1 alone: activatable only on a turn the scope admits, in any phase
     -- or step of it. Lavinia, Foil to Conspiracy prints the whole rider as
@@ -138,49 +120,32 @@ data ActivationRestriction
     -- 613.1f's named removal reads the abilities an object has, so the two are
     -- not interchangeable.
     OnlyIf Condition.Condition
-  | -- | CR 602.5b's "restriction on its use" counted rather than timed: at most
-    -- this many activations ever. "Activate only once" is 1, which CR 702.177a's
-    -- exhaust and CR 702.193a's power-up rewrite themselves into (Greenbelt
-    -- Guardian); a Parun.Types.RiderClause.AdditionalTime grant raises it
+  | -- | CR 602.5b: at most this many activations ever. "Activate only once" is
+    -- 1, which CR 702.177a's exhaust and CR 702.193a's power-up rewrite
+    -- themselves into; a Parun.Types.RiderClause.AdditionalTime grant raises it
     -- (Wonder Man, Hollywood Hero).
     --
-    -- ONCE PER GAME, not per turn: rule 702.177a's sentence states no period, so
-    -- nothing resets it. CR 602.5b keys it to the OBJECT -- "the restriction
-    -- continues to apply to that object even if its controller changes" -- and CR
-    -- 400.7 then ends it at a zone change, the permanent that returns being a new
-    -- object with no memory. Parun.Types.Object.activatedOnce is that memory and
+    -- ONCE PER GAME, not per turn, and keyed to the OBJECT, surviving a change
+    -- of controller and ending at a zone change (CR 400.7):
+    -- Parun.Types.Object.activatedOnce is the memory,
     -- Parun.Types.Object.newIncarnation the forgetting.
     --
-    -- The one arm whose answer depends on the ABILITY as well as the board, which
-    -- is why Parun.Engine.ActivationRestriction.restrictionsOk takes one: every
-    -- other clause reads a phase, a turn, a combat record or the board, and this
-    -- reads which ability of this object has already been spent. Exhaust's reminder
-    -- text, "Activate each exhaust ability only once", is that grain -- Loot, the
-    -- Pathfinder prints three, and spending one leaves the others.
-    --
-    -- Loot's first is a MANA ability, which CR 605.3b keeps off the stack, so CR
-    -- 605.3a's two windows read this arm through Parun.Types.ManaOption rather
-    -- than through Parun.Engine.Activate.
+    -- Per ABILITY, which is why
+    -- Parun.Engine.ActivationRestriction.restrictionsOk takes one: spending one
+    -- of Loot, the Pathfinder's three leaves the others. Loot's first is a MANA
+    -- ability, so CR 605.3a's two windows read this arm through
+    -- Parun.Types.ManaOption.
     TimesEver Natural.Natural
-  | -- | CR 602.5b's own example of a "restriction on its use", counted: at most
-    -- this many activations each turn. "Activate only once each turn" (Locust
-    -- Swarm) is 1, and CR 702.142a's boast and CR 702.57b's forecast rewrite
-    -- themselves into it; Vampire Bats' "Activate no more than twice each turn"
-    -- is 2.
+  | -- | CR 602.5b: at most this many activations each turn. "Activate only once
+    -- each turn" (Locust Swarm) is 1, and CR 702.142a's boast and CR 702.57b's
+    -- forecast rewrite themselves into it; Vampire Bats' "no more than twice
+    -- each turn" is 2.
     --
-    -- PER TURN, so TimesEver above is not it: the two sentences differ only
-    -- in the period, and this one resets at every turn handoff. Its memory is
-    -- Parun.Types.TurnRegisters.activatedThisTurn rather than an object field for
-    -- exactly that reason -- Parun.Engine.Engine.beginTurnOf clears it beside the
-    -- event log and CR 121.1's draw tally, and a stamp on the object would need a
-    -- sweep of every zone to say the same thing.
-    --
-    -- Keyed by the OBJECT and the ability, the grain both halves of CR 602.5b
-    -- need: the restriction "continues to apply to that object even if its
-    -- controller changes", and a permanent may print the rider on one of two
-    -- abilities (Locust Swarm regenerates freely and untaps once). CR 400.7's
-    -- forgetting is free, the returning permanent being a new object with a new
-    -- id.
+    -- Its memory is Parun.Types.TurnRegisters.activatedThisTurn, which
+    -- Parun.Engine.Engine.beginTurnOf clears, keyed by the OBJECT and the
+    -- ability: the restriction survives a change of controller, a permanent may
+    -- print it on one of two abilities, and a returning permanent has a new id
+    -- (CR 400.7).
     TimesEachTurn Natural.Natural
   | -- | "Activate only any time it makes sense" (Goblin Bookie): activatable
     -- inside CR 706.2's modification of a die roll or over a coin just flipped

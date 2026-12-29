@@ -215,49 +215,31 @@ abilitiesForGiven pcs offBoard oid gs =
         Just Zone.Stack -> zoneAbilitiesOf offProjected Zone.Stack oid gs
         _ -> []
 
--- CR 113.6j + CR 113.6m + CR 702.178b: the AUTHORED abilities a card outside the
--- battlefield offers from the zone it is in. Five zones ask it today -- the
--- graveyard, the hand for Faerie Macabre's "Discard this card: Exile up to
--- two target cards from graveyards", the command zone for Barrin's
--- "Sacrifice a permanent: Return target creature to its owner's hand", exile
--- for the ability Q, Stacking the Deck grants, and the stack for Lightning
--- Storm's -- and the
--- zone is a parameter because nothing in the reading below is about which zone
--- it is: CR 113.6j says an
--- ability functions "from any zone in which its cost can be paid", and
--- functionsIn is the same question asked of whichever zone the card is in.
+-- CR 113.6j + CR 113.6m + CR 702.178b: the AUTHORED abilities a card outside
+-- the battlefield offers from the zone it is in. The zone is a parameter
+-- because nothing below is about which zone it is: CR 113.6j says an ability
+-- functions "from any zone in which its cost can be paid", and functionsIn is
+-- the same question asked of whichever zone the card is in.
 --
--- CR 113.6m -- "an ability whose cost or effect specifies that it moves the
--- object it's on out of a particular zone functions only in that zone" -- is why
--- Loxodon Surveyor's "{3}, Exile this card from your graveyard: Draw a card" and
--- Reassembling Skeleton's "{1}{B}: Return this card from your graveyard to the
--- battlefield tapped" function in the graveyard at all. One states the zone in
--- its cost and the other in its effect, which is the rule's two halves and the
--- two AbilityZone.zonesFunctionedIn reads. DERIVED from the ability either way,
--- never declared by the card, so no card file teaches the closed half a rule it
--- already has.
+-- CR 113.6m is why Loxodon Surveyor's "Exile this card from your graveyard"
+-- cost and Reassembling Skeleton's "Return this card from your graveyard"
+-- effect function in the graveyard. DERIVED from the ability by
+-- AbilityZone.zonesFunctionedIn, never declared by the card.
 --
--- CR 702.178b is a second rule, and the reason the CONDITION is re-asked here:
--- "if an ability granted by a max speed ability states which zones it functions
--- from, the max speed ability that grants that ability functions from those
--- zones". The Surveyor's ability is granted by a max speed ability (CR 702.178a
--- spells that grant as ActivatedAbility.condition), and it states the graveyard,
--- so the GRANT functions in the graveyard too -- which is exactly this gate being
--- asked of a card that is not on the battlefield.
+-- CR 702.178b is the reason the CONDITION is re-asked here: the Surveyor's
+-- ability is granted by a max speed ability (CR 702.178a, spelled as
+-- ActivatedAbility.condition) and states the graveyard, so the GRANT functions
+-- there too.
 --
 -- The abilities are the PROJECTION's (CR 613.1f and CR 707.2 name no zone), so
 -- a graveyard card that Synthetic Mirror of the Fallen made a copy of
 -- Reassembling Skeleton offers the Skeleton's return; Parun.CopySpec's Mirror
 -- pair proves it. The delayed map is the same projection's.
 --
--- The condition's perspective is the OWNER. CR 109.5's "your" is the ability's
--- controller, and the Max Speed glossary entry says which player that is for a
--- card that is not on the battlefield: "that permanent's controller (or that
--- card's owner, if it isn't on the battlefield)". CR 108.4 leaves such a card
--- with no controller to ask about, so activatorOf below answers the owner for the
--- same reason, and the condition reads activatorOf so the two cannot disagree.
--- A face-up plane card is the exception CR 901.6 makes: its planar controller.
--- A spell is the other: CR 108.4 gives it a controller, who activatorOf answers.
+-- The condition's perspective is activatorOf's: the OWNER of a card off the
+-- battlefield (the Max Speed glossary entry, CR 108.4 giving it no controller),
+-- but for a face-up plane card's planar controller (CR 901.6) and a spell's
+-- controller.
 --
 -- The VIEW is Projection.fullView, matching Projection.abilitiesGiven: nothing
 -- here is inside the layer fold, so there is no circularity to bound against.
@@ -392,16 +374,13 @@ activationSourcesGiven grants pcs pid gs =
 -- controller's turn, and only if no player has already activated a loyalty
 -- ability of that permanent this turn.
 --
--- Vacuously true for every ability that is not a loyalty ability, which is what
--- makes this a conjunct rather than an arm of
--- ActivationRestriction.restrictionsOk: CR 606.3 is a rule about what a COST
--- contains (CR 606.2), not a clause a card prints, so it is
--- derived through Parun.Engine.Loyalty.isLoyaltyCost and never read off
--- Parun.Types.ActivationRestriction, whose arms are all printed text.
+-- Vacuously true for every ability that is not a loyalty ability. CR 606.3 is a
+-- rule about what a COST contains (CR 606.2), not a clause a card prints, so it
+-- is derived through Parun.Engine.Loyalty.isLoyaltyCost and never read off
+-- Parun.Types.ActivationRestriction.
 --
--- The window is Turn.sorcerySpeedWindow verbatim, not a near-copy: CR 606.3's
--- first clause and CR 307.5's restricted case are the same three facts, and
--- priority is not re-checked because only the priority holder is asked.
+-- The window is Turn.sorcerySpeedWindow (CR 307.5's facts); priority is not
+-- re-checked because only the priority holder is asked.
 --
 -- The once-per-turn clause is a fold over the CR 608.2i log rather than a stamp,
 -- and it is keyed on the PERMANENT and not on the player: an opponent who
@@ -575,16 +554,16 @@ payableCostAtGiven effects aimable sources board x facts spendable pid srcId gs 
 -- reduces nothing, and it is the only aiming an ability with no target slot has.
 --
 -- That climb rests on the empty aiming being the DEAREST, which a modifier that
--- INCREASES by the targets breaks: under Kopala, Warden of Waves the empty aiming
--- is the cheapest, and an ability whose every legal target is a Merfolk is not
--- payable merely because no target is. So a union gather whose increases differ
--- from the blind one's sends the gate to the whole-announcement search, which is
--- exact. Parun.CostSpec's "a Brittle Effigy whose only targets are alice's
--- Merfolk is not offered on five Plains" proves it.
--- The union gather then guards the climb -- the gather is monotone in the target
--- set, so a union that adjusts nothing leaves every singleton adjusting nothing
--- too -- which keeps every board without a target-naming reducer at one gather
--- and one payability search, as before.
+-- INCREASES by the targets breaks: under Kopala, Warden of Waves the empty
+-- aiming is the cheapest, and an ability whose every legal target is a Merfolk
+-- is not payable merely because no target is. So a union gather whose increases
+-- differ from the blind one's sends the gate to the whole-announcement search,
+-- which is exact. data/scenarios/cost's "CR 601.2f / 602.2b a Brittle Effigy
+-- whose only targets are alice's Merfolk is not offered on five Plains" proves
+-- it. The union gather then guards the climb -- the gather is monotone in the
+-- target set, so a union that adjusts nothing leaves every singleton adjusting
+-- nothing too -- which keeps every board without a target-naming reducer at one
+-- gather and one payability search, as before.
 --
 -- `slotReading` is asked of the cost with the blind gather's components added,
 -- so a criterion arriving on a component CR 601.2f's adjustments add takes the

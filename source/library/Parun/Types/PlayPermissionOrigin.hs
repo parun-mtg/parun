@@ -2,21 +2,9 @@
 
 module Parun.Types.PlayPermissionOrigin where
 
--- | Which RULE granted an ExilePlayPermission. CR 716.3d's last clause is the
--- only thing that asks: "it can't be cast as an Adventure this way, although
--- other effects that allow a player to cast it may allow a player to cast it as
--- an Adventure" -- so the Adventure exclusion is scoped to the permission rule
--- 716.3d itself grants, and a permission from anywhere else carries no such
--- exclusion.
---
--- A CLASSIFICATION of permissions and not of effects: Adventure names rule
--- 716.3d, Granted names "some Effect.GrantPlayFromExile said so", and no
--- consumer may ask WHICH effect that was. That keeps Parun.Engine.Cast reading
--- the rulebook rather than the card pool.
---
--- Not a Bool, for Regenerability's reason: at the call site
--- `origin == Adventure` says which rule is in play, where a `permitsAdventure`
--- flag would record the consequence and lose the fact.
+-- | Which RULE granted an ExilePlayPermission: CR 716.3d's own cannot cast the
+-- card as an Adventure, and no other carries that exclusion. No consumer may ask
+-- WHICH effect granted it.
 data PlayPermissionOrigin
   = -- | CR 716.3d's own permission, written as the Adventure spell resolves.
     Adventure

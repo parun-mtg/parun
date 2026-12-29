@@ -3,43 +3,26 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers CR 723 preparation cards end to end: Parun.Types.Layout's Preparation
--- arm and the Parun.Engine.Card functions that read it (CR 723.4's normal view
--- through `combined`, CR 723.3's offer through `castableFaces`, CR 723.2a's inset
--- frame through `prepareFace`), Parun.Types.Designation's Prepared arm with CR
--- 723.3a's two gates on gaining it, Parun.Engine.Prepare's mint of CR 723.3c's
--- copy into exile and its residency condition, Source.OfCardCopy and the CR
--- 704.5e sweep Parun.Engine.Sba makes of it, the casting permission
--- Parun.Engine.Cast.permitsCastPrepared reads, and CR 601.2i's unpreparing at the
--- moment the copy becomes cast.
+-- Covers CR 723 preparation cards end to end: the Parun.Engine.Card functions
+-- that read the layout (CR 723.4's normal view, CR 723.3's offer, CR 723.2a's
+-- inset frame), Parun.Types.Designation's Prepared arm with CR 723.3a's two
+-- gates on gaining it, Parun.Engine.Prepare's mint of CR 723.3c's copy into
+-- exile, the CR 704.5e sweep of it, Parun.Engine.Cast.permitsCastPrepared, and
+-- CR 601.2i's unpreparing as the copy becomes cast.
 --
--- Every case runs against the printed Encouraging Aviator // Jump: a {2}{U} 2/3
--- Bird Wizard with flying and "whenever this creature attacks, it becomes
--- prepared", whose prepare spell is the {U} instant Jump, "target creature gains
--- flying until end of turn". It was picked because it is the cheapest printing
--- whose prepare spell isolates the machinery: the copy's whole observable effect
--- is one keyword on one other creature, so an assertion about the copy cannot be
--- confused with an assertion about a board sweep.
+-- Encouraging Aviator // Jump, because the copy's whole observable effect is
+-- one keyword on one other creature. Goblin Piker is Jump's target and never
+-- gains flying by any other road, so "the Piker is flying" means the copy
+-- resolved.
 --
--- Goblin Piker is on every board as Jump's target and never gains flying by any
--- other road, so "the Piker is flying" means the copy resolved. Aurelia, the
--- Warleader supplies CR 500.8's additional combat phase, which is how the
--- already-prepared case gets a SECOND attack out of one turn. Clone with
--- Concordant Crossroads is CR 723.2b's board -- a permanent that has a prepare
--- spell because of what it COPIED and not because of what is printed under it,
--- with the haste that lets it attack the turn it arrives -- and Reality Ripple is
--- CR 702.26b's.
+-- The other boards: Aurelia, the Warleader for a SECOND attack in one turn (CR
+-- 500.8); Clone with Concordant Crossroads for a prepare spell that was COPIED
+-- (CR 723.2b); Reality Ripple for "or phases in prepared" (CR 723.3c, CR
+-- 702.26b); and Twincast for a copy of the cast Jump (CR 723.3d), of which
+-- Codie, Ravenous Codex's "a prepared spell" is asked.
 --
--- CR 723.3c's "or phases in prepared" branch has its own board: Reality Ripple
--- takes the prepared Aviator away and alice's next untap step brings it back
--- (CR 702.26a), and Twincast is CR 723.3d's -- a copy of the cast Jump, re-aimed
--- under CR 707.10c at Russet Wolves, which is the second creature only that case
--- needs. Rule 723.3d's second sentence is Codie, Ravenous Codex's "a prepared
--- spell", asked of the Twincast copy.
---
--- CR 723.5's alternative name is asked of the registry, not the engine
--- (Prompt.ChooseCardName offers no candidate list): the last case reads it off
--- the real pool, where two cards hold Seed Suture.
+-- CR 723.5's alternative name is asked of the registry, not the engine:
+-- Prompt.ChooseCardName offers no candidate list.
 module Parun.PreparationSpec where
 
 import qualified Data.Foldable as Foldable
