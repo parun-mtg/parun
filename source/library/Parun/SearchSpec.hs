@@ -257,7 +257,8 @@ spec s registry =
                   ("power", zero {Features.power = 1}, Foldable.sum (fmap (\oid -> max 0 (Maybe.fromMaybe 0 (Projection.powerOf oid gs))) (creatures pid))),
                   ("toughness", zero {Features.toughness = 1}, Foldable.sum (fmap (\oid -> max 0 (Maybe.fromMaybe 0 (Projection.toughnessOf oid gs))) (creatures pid))),
                   ("lands", zero {Features.lands = 1}, toInteger (Foldable.length (filter (\oid -> Set.member CardType.Land (ProjectedCharacteristics.cardTypes (Projection.project oid gs))) (controlled pid)))),
-                  ("permanents", zero {Features.permanents = 1}, toInteger (Foldable.length (controlled pid)))
+                  ("permanents", zero {Features.permanents = 1}, toInteger (Foldable.length (controlled pid))),
+                  ("mana sources", zero {Features.manaSources = 1}, 0)
                 ]
           Spec.assertBool s (not (Foldable.null (creatures attacker))) "the attacker controls a creature"
           Foldable.for_ (counts attacker) $ \(name, feature, count) -> do
@@ -266,6 +267,24 @@ spec s registry =
           Foldable.for_ (foldMap counts (filter (/= attacker) (Map.keys (GameState.players gs)))) $ \(name, feature, count) -> do
             got <- scored (only False feature)
             Spec.assertEqWith s ("their " <> name) got (negate count)
+
+        Spec.it s "CR 605.1 a player's mana sources are the nonland permanents that make them more mana than they cost, turn after turn" $ do
+          let counted mine hers = do
+                built <- S.buildBoardOrFail s registry (S.board (S.battlefield S.alice mine :| [S.battlefield S.bob hers]) S.alice Phase.PostcombatMain)
+                let gs = Staged.state built
+                pure (fmap Features.manaSources (Map.elems (Search.featuresOfAll gs)))
+              growth host = (S.cardSetup "Wild Growth") {Placement.attached = Just (Label.MkLabel (Text.pack host))}
+              forests = ([S.settled "mine" "Forest"], [S.settled "hers" "Forest"])
+          taps <- traverse (\name -> counted [S.cardSetup name] []) ["Talisman of Hierarchy", "Azorius Signet", "Llanowar Elves"]
+          Spec.assertEqWith s "a Talisman, a Signet and an Elf" taps ([1, 0] <$ taps)
+          tapped <- counted [(S.cardSetup "Talisman of Hierarchy") {Placement.tapped = TapState.Tapped}] []
+          Spec.assertEqWith s "a tapped Talisman" tapped [1, 0]
+          others <- traverse (\name -> counted [S.cardSetup name] []) ["Forest", "Lotus Petal", "Mana Cylix", "Everflowing Chalice", "Grizzly Bears"]
+          Spec.assertEqWith s "a land, one spent for its mana, one adding what it costs, one adding none and a Bears" others ([0, 0] <$ others)
+          growing <- counted (growth "mine" : fst forests) (snd forests)
+          Spec.assertEqWith s "Wild Growth on its controller's Forest" growing [1, 0]
+          given <- counted (growth "hers" : fst forests) (snd forests)
+          Spec.assertEqWith s "Wild Growth on the opponent's Forest" given [0, 1]
 
         Spec.it s "cut-off playouts evaluated past a win's score are ranked by their positions, each short of a win" $ do
           (gs, attacker) <- capturing s registry 3 "a declaration of attackers" $ \asked -> case Asked.prompt asked of
@@ -562,6 +581,24 @@ spec s registry =
           Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
             lucky <- traverse (searchedAt s (convinced method) {SearchBudget.playout = Playout.Polar, SearchBudget.finals = 0, SearchBudget.samples = 6, SearchBudget.margin = 2} Weights.neutral asked) [1 .. 8]
             Spec.assertEqWith s ("a pass in every seed, combat random, " <> show method) lucky (Action.Pass <$ lucky)
+
+        Spec.it s "the search bot with two lands and no other spell casts Talisman of Hierarchy, not Lotus Petal, in its last main phase, flat or by an information-set tree" $ do
+          let budget method = PlayOptions.budget {SearchBudget.method = method}
+          rock <- holdingAfterCombat s registry "Talisman of Hierarchy" "Plains"
+          petal <- holdingAfterCombat s registry "Lotus Petal" "Plains"
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+            taken <- traverse (searchedAt s (budget method) Weights.neutral rock) [1 .. 8]
+            Spec.assertBool s (Foldable.all isCast taken) ("the Talisman cast in every seed, " <> show method <> ": " <> show taken)
+            kept <- traverse (searchedAt s (budget method) Weights.neutral petal) [1 .. 8]
+            Spec.assertEqWith s ("the Petal kept in every seed, " <> show method) kept (Action.Pass <$ kept)
+
+        Spec.it s "CR 303.4a the search bot casts Wild Growth on its own Forest, not the opponent's, flat or by an information-set tree" $ do
+          asked <- holdingAfterCombat s registry "Wild Growth" "Forest"
+          let gs = Asked.game asked
+              own = Set.fromList (fmap Recipient.ToObject (filter (\oid -> Projection.View.controllerOf oid gs == Just S.alice) (Set.toList (GameState.battlefield gs))))
+          Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+            taken <- traverse (linedIn s 1 PlayOptions.budget {SearchBudget.method = method} gs) [1 .. 8]
+            Spec.assertBool s (Foldable.all (maybe False ((\at -> not (Set.null at) && Set.isSubsetOf at own) . recipientsOf)) taken) ("Alice's Forest in every seed, " <> show method <> ": " <> show taken)
 
         Spec.it s "CR 303.4a the search bot casting Hero's Resolve enchants its own Grizzly Bears, not the opponent's, flat or by an information-set tree" $ do
           (gs, bears) <- resolveAtBears s registry
@@ -1161,11 +1198,27 @@ tactically s gs found =
 
 -- Alice's priority decision in her precombat main phase with Wall of Fire, an
 -- untapped Mountain and a Grizzly Bears, Bob with two Grizzly Bears.
-wallOfFire :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
+wallOfFire :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Asked.Asked GameState.GameState Action.Action)
 wallOfFire s registry = do
   let alice = (S.battlefield S.alice [S.cardSetup "Mountain", S.settled "wall" "Wall of Fire", S.settled "bears" "Grizzly Bears"]) {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Mountain"))}
       bob = (S.battlefield S.bob [S.settled "his" "Grizzly Bears", S.settled "other" "Grizzly Bears"]) {Seat.library = Seq.fromList (replicate 5 (S.cardSetup "Forest"))}
   gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
+  alicesPriority s gs
+
+-- Alice's priority decision in her postcombat main phase, two of `land`
+-- untapped and `card` alone in hand, Bob with one of `land`: the last chance
+-- this turn to cast it.
+holdingAfterCombat :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> String -> m (Asked.Asked GameState.GameState Action.Action)
+holdingAfterCombat s registry card land = do
+  let library = Seq.fromList (replicate 5 (S.cardSetup land))
+      alice = (S.battlefield S.alice (replicate 2 (S.cardSetup land))) {Seat.hand = Seq.singleton (S.cardSetup card), Seat.library = library}
+      bob = (S.battlefield S.bob [S.cardSetup land]) {Seat.library = library}
+  gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice Phase.PostcombatMain)
+  alicesPriority s gs
+
+-- Alice's priority decision on this board, hers to make first.
+alicesPriority :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> m (Asked.Asked GameState.GameState Action.Action)
+alicesPriority s gs = do
   let first :: (Stack.HasCallStack) => Program.Program (Asked.Asked GameState.GameState) a -> m (Asked.Asked GameState.GameState Action.Action)
       first program = case program of
         Program.Then asked k
@@ -1376,7 +1429,7 @@ isCast action = case action of
 
 -- No feature weighted.
 zero :: Features.Features
-zero = Features.MkFeatures 0 0 0 0 0 0
+zero = Features.MkFeatures 0 0 0 0 0 0 0
 
 -- The game with every player but `pid` at 1 life.
 othersAtOneLife :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState

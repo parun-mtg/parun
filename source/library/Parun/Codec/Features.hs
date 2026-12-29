@@ -17,3 +17,4 @@ codec =
       <*> Fields.required "toughness" Common.integer Features.toughness
       <*> Fields.required "lands" Common.integer Features.lands
       <*> Fields.required "permanents" Common.integer Features.permanents
+      <*> Fields.required "manaSources" Common.integer Features.manaSources
