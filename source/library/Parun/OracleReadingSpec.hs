@@ -3066,6 +3066,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- What an instruction says of the host's controller it does not know of a
     -- host that has left, so it is not read.
     Spec.assertEqWith s "the host's controller" (Foldable.length (said aura "when ~ enters, ~ deals 2 damage to enchanted creature's controller.")) 0
+    -- Targets are chosen before the slot dealing the damage is filled (CR 601.2c).
+    let others = do
+          Ability.Triggered t <- Ability.parse aura (Text.pack "when ~ enters, enchanted creature deals damage equal to its power to any other target.")
+          mode <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          foldMap (pure . TargetSlot.filter) (Mode.targetSlots mode)
+    Spec.assertEqWith s "any other target" others [Just (Filter.Not (Filter.HasAttached Filter.IsSource))]
     -- Doubled, it is several tokens (CR 614.1a).
     let suspected = do
           Effect.ForEach f <- said standing "when ~ enters, create a 2/1 black skeleton creature token and suspect it."
