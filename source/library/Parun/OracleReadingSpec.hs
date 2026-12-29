@@ -260,25 +260,27 @@ surveyed corpus =
 -- | Evaluated as deep as it goes, but for disagreements, which are none.
 answer :: String -> Card.Card -> Surveyed
 answer name card =
-  let heard = fmap (\face -> forced (Oracle.readings face)) (Card.faces card)
+  let scoped = fmap (\face -> (Oracle.scopeOf face, face)) (Card.faces card)
+      heard = fmap (\(scope, face) -> forced (Oracle.readingsIn scope face)) scoped
       -- Every reading found at once: one left unlooked for keeps all the parser tried.
       forced passages = Foldable.foldr (\(_, found) rest -> seq (Foldable.length found) rest) passages passages
       every xs = Foldable.foldr seq xs xs
       faces = zip (fmap Reflexive.inlinedFace (Foldable.toList (Card.faces card))) (Foldable.toList heard)
-      wrong = every (Foldable.concatMap (\(face, passages) -> misread face passages <> unsaid (if overloads face then castWith False face else face) passages) faces)
+      wrong = every (Foldable.concatMap (\((scope, _), (face, passages)) -> misread scope face passages <> unsaid scope (if overloads face then castWith False face else face) passages) (zip (Foldable.toList scoped) faces))
       double = every $ do
         (_, passages) <- faces
         (passage, readings) <- passages
         Monad.guard (Foldable.length (ListUtils.nubOrdOn Meaning.said readings) > 1)
         pure passage
       changed = every $ do
-        (face, passages) <- faces
-        let scope = Oracle.scopeOf face
+        ((scope, _), passages) <- zip (Foldable.toList scoped) (Foldable.toList heard)
         (passage, said : _) <- passages
         -- The box beside a station symbol is not in its text.
         let reading = Ability.boxedBy (const Nothing) said
             wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id scope reading)
-        Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse scope) wordings))
+            -- The passage itself is read as it was.
+            again wording = wording == passage || Maybe.listToMaybe (Ability.parse scope wording) == Just reading
+        Monad.guard (not (Foldable.any again wordings))
         pure passage
       standing = Oracle.standing card faces
       overload = Foldable.any overloads (Card.faces card)
@@ -930,7 +932,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       Right card -> do
         let made = Foldable.toList (Card.faces card)
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
-        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Oracle.scopeOf f) (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
 
   -- CR 603.7: likewise those that trigger later, which are named apart from them.
   Spec.it s "names each ability that triggers later apart" $ do
@@ -942,7 +944,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       Right card -> do
         let made = Foldable.toList (Card.faces card)
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["later", "later 2"]]
-        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Oracle.scopeOf f) (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
 
   -- CR 701.20e: the cards looked at, those taken and those left.
   Spec.it s "reads what is done with cards looked at" $
@@ -1129,7 +1131,7 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
               [PermanentActed.linked (PermanentActsTrigger.acted acts)]
         Spec.assertEqWith s "the offers" (fmap offered made) [[(named "when you do", 1), (named "when you do 2", 1)]]
         Spec.assertEqWith s "the triggers" (fmap watched made) [[named "when you do", named "when you do 2"]]
-        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Oracle.scopeOf f) (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
         Spec.assertEqWith s "and renders" (Oracle.render card) (Just text)
 
   -- CR 702.159a, CR 711.2, CR 715.2, CR 717.2, CR 720.3, CR 722.2.
@@ -4192,9 +4194,9 @@ printed face =
 bare :: Face.Face Card.Card -> Face.Face Card.Card
 bare face = (Oracle.Face.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) Nothing Nothing Map.empty) {Face.vanguard = Face.vanguard face}
 
--- | What a face read in full does and its text does not say.
-unsaid :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-unsaid face passages =
+-- | What a face read in full does and its text does not say, given its scope.
+unsaid :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
+unsaid scope face passages =
   let whole = not (Foldable.null passages) && not (Foldable.any (Foldable.null . snd) passages)
       -- 'held' offers a defining ability in more ways than the text says.
       defining a = case a of
@@ -4202,7 +4204,7 @@ unsaid face passages =
         _ -> False
       first = Foldable.concatMap (Foldable.concatMap spread . take 1 . snd) passages
       known = Set.fromList (Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . snd) passages)
-      lax = Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} . fst) passages
+      lax = Foldable.concatMap (fmap Meaning.said . Foldable.concatMap spread . Ability.parse scope {Scope.lax = True} . fst) passages
       silent a = not (defining a || Set.member (Meaning.said a) known || Foldable.elem (Meaning.said a) lax)
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
@@ -4216,17 +4218,17 @@ unsaid face passages =
            )
 
 -- | The passages of a face, each with its readings, read as nothing the face
--- has.
-misread :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-misread face passages
-  | overloads face && not (Foldable.null (misreadAs face passages)) =
+-- has, given its scope.
+misread :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
+misread scope face passages
+  | overloads face && not (Foldable.null (misreadAs scope face passages)) =
       let target = Text.pack "target"
           -- The text with "each" for "target" (CR 702.96a), which must be read too.
           changed = do
             (passage, _) <- filter (Text.isInfixOf target . fst) passages
-            pure (passage, Ability.parse (Oracle.scopeOf face) (Text.replace target (Text.pack "each") passage))
-       in ListUtils.nubOrd (misreadAs (castWith False face) passages <> fmap fst (filter (Foldable.null . snd) changed) <> misreadAs (castWith True face) changed)
-  | otherwise = misreadAs face passages
+            pure (passage, Ability.parse scope (Text.replace target (Text.pack "each") passage))
+       in ListUtils.nubOrd (misreadAs scope (castWith False face) passages <> fmap fst (filter (Foldable.null . snd) changed) <> misreadAs scope (castWith True face) changed)
+  | otherwise = misreadAs scope face passages
 
 overloads :: Face.Face Card.Card -> Bool
 overloads = Foldable.any (\k -> case k of Keyword.Overload _ -> True; _ -> False) . Map.keys . Face.keywords
@@ -4246,8 +4248,8 @@ castWith overloaded face =
           }
    in face {Face.spell = (Face.spell face) {Modal.modes = fmap within (Modal.modes (Face.spell face))}}
 
-misreadAs :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
-misreadAs face passages =
+misreadAs :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
+misreadAs scope face passages =
   let abilities = held face
       known = Set.fromList (fmap Meaning.said abilities)
       holds :: [Ability.Ability] -> Bool
@@ -4263,7 +4265,7 @@ misreadAs face passages =
       -- Each ability a section comes to is one the face has.
       fits :: [Ability.Ability] -> Bool
       fits = Foldable.any (\reading -> let as = spread reading in not (Foldable.null as) && Foldable.all (\a -> keyworded a || holds [a]) as)
-      agrees (passage, readings) = fits readings || fits (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} passage)
+      agrees (passage, readings) = fits readings || fits (Ability.parse scope {Scope.lax = True} passage)
    in fmap fst (filter (\p -> not (Foldable.null (snd p)) && not (agrees p)) passages)
 
 -- | What a reading comes to in card data ('Ability.spread').

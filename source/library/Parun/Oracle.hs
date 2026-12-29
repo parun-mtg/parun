@@ -263,22 +263,32 @@ passages = passagesBy Normalise.selfReferences
 -- "Exile target creature", on Exile -- is taken for that word where the text
 -- reads no other way (CR 201.5).
 readings :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])]
-readings = fmap fst . stopping Nothing
+readings face = readingsIn (scopeOf face) face
+
+-- | 'readings', given the face's 'scopeOf'.
+readingsIn :: Scope.Scope -> Face.Face Card.Card -> [(Text.Text, [Ability.Ability])]
+readingsIn scope = fmap fst . stoppingIn scope
 
 -- | 'readings', each with what is left of the passage where it stops if it has
 -- none, given what the text melds a pair into where the face does not hold it.
 stopping :: Maybe Card.Card -> Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
 stopping melded face =
   let own = scopeOf face
-      scope = own {Scope.melded = Monad.mplus (Scope.melded own) melded}
-      reading passage = let (found, rest) = Ability.stopping scope passage in ((passage, found), rest)
+   in stoppingIn own {Scope.melded = Monad.mplus (Scope.melded own) melded} face
+
+-- | 'stopping', in the scope given.
+stoppingIn :: Scope.Scope -> Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
+stoppingIn scope face =
+  let reading passage = let (found, rest) = Ability.stopping scope passage in ((passage, found), rest)
       others = fmap (\by -> passagesBy by face) [Normalise.fullReferences, \_ t -> Normalise.nounReferences t]
       settle (passage, candidates) = Maybe.fromMaybe (reading passage) (Foldable.find (not . Foldable.null . snd . fst) (fmap reading (ListUtils.nubOrd (passage : candidates))))
       aligned = filter ((== Foldable.length printed) . Foldable.length) others
       printed = passages face
+      -- Looked at only for a passage not read as it is.
+      nth i = Maybe.mapMaybe (Maybe.listToMaybe . drop i) aligned
       -- What the box beside a station symbol makes of it, which no text says.
       boxed = Ability.boxedBy (Section.boxOf (Foldable.fold (Face.oracleText face)) (Face.staticAbilities face))
-   in fmap (Bifunctor.first (fmap (fmap boxed)) . settle) (zip printed (List.transpose aligned <> repeat []))
+   in fmap (Bifunctor.first (fmap (fmap boxed)) . settle) (zip printed (fmap nth [0 ..]))
 
 -- | How the wordings of what a text is read as stand to the text, the nearest
 -- first, modulo 'Normalise.normalise' and the headings 'passages' drops.
