@@ -1093,8 +1093,9 @@ choosing = noting (\p s -> s {Scope.whom = Just p, Scope.person = Nothing}) (Nou
 chosenTheir :: Grammar PlayerRef.PlayerRef
 chosenTheir = Grammar.admitting (\s _ -> Scope.whom s == Just chosenPlayer) (Grammar.exactly "their" chosenPlayer)
 
--- | "They", the player named last (or who held the object named last), or "those players each", the opponents just
--- dealt damage; either takes a plural verb.
+-- | "They", the player named last (or who held the object named last), or
+-- "those players each", the opponents just dealt damage; either takes a plural
+-- verb.
 severally :: Grammar PlayerRef.PlayerRef
 severally =
   let opponents = PlayerRef.Relative PlayerRelation.Opponent
