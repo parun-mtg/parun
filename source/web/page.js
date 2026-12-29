@@ -735,6 +735,9 @@ function apply(json) {
   const before = lives();
   const docked = dockHeight();
   const focused = document.activeElement;
+  // Where in a sheet the focus is, which its tabs coming with the printed
+  // texts would otherwise take.
+  const held = [".sheet-actions button", "button.close"].find((part) => focused?.matches?.(`.sheet ${part}`));
   arrived = [];
   unkey();
   for (const patch of patches) {
@@ -769,6 +772,7 @@ function apply(json) {
   // A preview the view no longer shows previews again when its card is next
   // focused.
   if (root.querySelector(".sheet-backdrop.peek") === null) peeking = null;
+  castPending();
   placePeek();
   placeSheet();
   syncSettings();
@@ -791,6 +795,8 @@ function apply(json) {
   if (sheet && !hadSheet) {
     returnTo = focused?.matches?.(".card, .stack-item") ? focused : null;
     sheet.querySelector(".sheet-actions button, button.close")?.focus({ preventScroll: true });
+  } else if (sheet && held && !document.activeElement?.matches(`.sheet ${held}`)) {
+    sheet.querySelector(held)?.focus({ preventScroll: true });
   } else if (!sheet && hadSheet) {
     if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
     returnTo = null;
@@ -953,7 +959,7 @@ let peeking = null;
 // card focused.
 let pointer = null;
 function peek(card, at) {
-  if (!card.isConnected || root.querySelector(".sheet-backdrop:not(.peek)")) return;
+  if (!card.isConnected || drag !== null || root.querySelector(".sheet-backdrop:not(.peek)")) return;
   const path = pathOf(card);
   if (path === null) return;
   peeking = card;
@@ -1086,6 +1092,114 @@ root.addEventListener("contextmenu", (event) => {
   readCard(card);
 });
 
+// A card in hand is played by a double tap or by dragging it onto the table
+// (Parun.Web.Card's "cast", on a tile marked data-cast). One you can use
+// but that has no one play opens its sheet, which has its buttons.
+const doubleTime = 400;
+let lastTap = { object: null, time: 0 };
+// The card a double tap plays once the page has caught up with its first tap,
+// whose answer makes this view stale.
+let casting = null;
+function cardFor(object) {
+  return root.querySelector(`.hand .card[data-object="${object}"]`);
+}
+function castCard(card) {
+  const path = pathOf(card);
+  if (path === null) return;
+  endPeek();
+  document.body.classList.add("busy");
+  engine.postMessage({ type: "cast", version: shownVersion, path, value: "" });
+}
+function castPending() {
+  if (casting === null) return;
+  const card = cardFor(casting);
+  casting = null;
+  if (card?.hasAttribute("data-cast")) castCard(card);
+}
+root.addEventListener(
+  "click",
+  (event) => {
+    const card = event.target.closest?.(".hand .card[data-cast]");
+    const object = card?.dataset.object ?? null;
+    const again = object !== null && object === lastTap.object && event.timeStamp - lastTap.time < doubleTime;
+    lastTap = { object: again ? null : object, time: event.timeStamp };
+    // A keyboard's click is no tap, and a phone's sheet covers the card.
+    if (!again || event.detail === 0 || !inspecting.matches) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (document.body.classList.contains("busy")) casting = object;
+    else castCard(card);
+  },
+  true,
+);
+
+// The drag under way: the card pressed, its object, where, and once it has
+// moved far enough to be one, its copy under the pointer.
+const dragSlop = 8;
+// How far a drop on the table must be from the press, so a slip at the
+// hand's edge, or a hand that moves under it, plays nothing.
+const dropReach = 48;
+let drag = null;
+function overTable(event) {
+  if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < dropReach) return false;
+  return Boolean(document.elementFromPoint(event.clientX, event.clientY)?.closest(".play-area"));
+}
+function endDrag() {
+  if (drag === null) return;
+  drag.copy?.remove();
+  cardFor(drag.object)?.classList.remove("dragged");
+  root.querySelector(".play-area")?.classList.remove("dropping");
+  document.body.classList.remove("dragging");
+  drag = null;
+}
+root.addEventListener("pointerdown", (event) => {
+  endDrag();
+  const card = event.target.closest?.(".hand .card.playable");
+  if (!card || !event.isPrimary || event.button !== 0) return;
+  drag = { id: event.pointerId, object: card.dataset.object, x: event.clientX, y: event.clientY, copy: null };
+});
+document.addEventListener("pointermove", (event) => {
+  if (drag === null || event.pointerId !== drag.id) return;
+  // The button let go outside the window.
+  if (event.pointerType === "mouse" && event.buttons === 0) return endDrag();
+  const [dx, dy] = [event.clientX - drag.x, event.clientY - drag.y];
+  if (drag.copy === null) {
+    if (Math.hypot(dx, dy) < dragSlop) return;
+    const card = cardFor(drag.object);
+    if (card === null) return endDrag();
+    letGo();
+    endPeek();
+    const box = card.getBoundingClientRect();
+    drag.copy = card.cloneNode(true);
+    for (const name of ["data-object", "data-read", "data-cast"]) drag.copy.removeAttribute(name);
+    drag.copy.classList.add("drag-copy");
+    drag.copy.setAttribute("aria-hidden", "true");
+    Object.assign(drag.copy.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+    root.append(drag.copy);
+    document.body.classList.add("dragging");
+  }
+  // A patch may have drawn the card and the table afresh.
+  cardFor(drag.object)?.classList.add("dragged");
+  drag.copy.style.transform = `translate(${dx}px, ${dy}px)`;
+  root.querySelector(".play-area")?.classList.toggle("dropping", overTable(event));
+});
+document.addEventListener("pointerup", (event) => {
+  if (drag === null || event.pointerId !== drag.id) return;
+  const { object, copy } = drag;
+  const dropped = copy !== null && overTable(event);
+  endDrag();
+  if (copy === null) return;
+  // The click ending the drag, if the browser sends one, is no tap.
+  dropClick = true;
+  setTimeout(() => (dropClick = false), 0);
+  const card = cardFor(object);
+  if (!dropped || !card?.classList.contains("playable")) return;
+  if (card.hasAttribute("data-cast")) castCard(card);
+  else readCard(card);
+});
+document.addEventListener("pointercancel", endDrag);
+window.addEventListener("blur", endDrag);
+
 // The open card sheet where it is a dialog over the table, as on a phone,
 // rather than beside its card; only then does it take the keys from the
 // prompt.
@@ -1188,11 +1302,16 @@ function placeSheet() {
   }
   const { at, hand } = anchor;
   const prompt = root.querySelector(".side")?.getBoundingClientRect();
-  const width = prompt && prompt.left > 0 && prompt.left - 2 * gap >= box.width ? prompt.left : view.width;
-  const height = prompt && prompt.left === 0 ? prompt.top : view.height;
-  const middle = at.left + at.width / 2 - box.width / 2;
-  if (hand) put(sheet, Math.max(gap, Math.min(width - gap - box.width, middle)), Math.max(gap, at.top - gap - box.height));
-  else put(sheet, beside(at, box.width, width, gap), Math.max(gap, Math.min(height - gap - box.height, at.top + at.height / 2 - box.height / 2)));
+  const place = (width, height) => {
+    const middle = at.left + at.width / 2 - box.width / 2;
+    if (hand) return [Math.max(gap, Math.min(width - gap - box.width, middle)), Math.max(gap, Math.min(height, at.top) - gap - box.height)];
+    return [beside(at, box.width, width, gap), Math.max(gap, Math.min(height - gap - box.height, at.top + at.height / 2 - box.height / 2))];
+  };
+  const clear = ([left, top]) => !prompt || left + box.width <= prompt.left || left >= prompt.right || top + box.height <= prompt.top || top >= prompt.bottom;
+  // Over the prompt only where it fits neither above it nor beside it.
+  const spots = [place(view.width, view.height)];
+  if (prompt) spots.push(place(view.width, prompt.top), place(prompt.left, view.height));
+  put(sheet, ...(spots.find(clear) ?? spots[0]));
 }
 window.addEventListener("resize", placeSheet);
 document.addEventListener("scroll", (event) => openSheet()?.contains(event.target) || placeSheet(), { capture: true, passive: true });
@@ -1250,8 +1369,8 @@ function unkey() {
   }
 }
 
-// Gives the main button Enter, then numbers 1 to 9 and 0 the buttons a
-// card sheet over the table offers, or else the prompt's: in the order
+// Gives the main button Enter, then numbers 1 to 9 and 0 the buttons an open
+// card sheet offers, then, unless it is over the table, the prompt's: in the order
 // shown, but the main button, any with a key of the view's, the damage
 // rows' amounts, cards' tiles and the menu beside Pass. A prompt's numbers follow its own
 // buttons, so the same kind of prompt numbers alike; a meaning that recurs
@@ -1264,7 +1383,7 @@ function rekey() {
   const sheet = modalSheet();
   const main = sheet ? null : mainButton();
   if (main && !main.hasAttribute("aria-keyshortcuts")) give(main, "Enter");
-  const candidates = sheet ? sheet.querySelectorAll(".sheet-actions button") : root.querySelectorAll(".prompt button");
+  const candidates = [...root.querySelectorAll(".sheet-backdrop:not(.peek) .sheet-actions button"), ...(sheet ? [] : root.querySelectorAll(".prompt button"))];
   const numbered = Array.from(candidates).filter((button) => button !== main && !button.disabled && !button.hasAttribute("aria-keyshortcuts") && !button.closest(".segmented, .stepper, .auto-pass") && !button.classList.contains("card"));
   // Buttons that are numbers themselves (choosing X) each take their own digit.
   if (numbered.length > 0 && numbered.every((button) => /^\d+$/.test(button.textContent))) {
@@ -1308,6 +1427,7 @@ document.addEventListener("keydown", (event) => {
   const key = pressed(event);
   const sheet = modalSheet();
   if (key === "Escape") {
+    if (drag !== null) return endDrag();
     const levels = root.querySelector("details.auto-pass[open], details.log[open]");
     if (endPeek()) return;
     if (levels && !root.querySelector(".sheet-backdrop:not(.peek) .sheet")) {
@@ -1371,8 +1491,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (key.length !== 1) return;
   const letter = key.toUpperCase();
-  const scope = sheet ?? root.querySelector(".prompt");
-  const button = scope && Array.from(scope.querySelectorAll("button[aria-keyshortcuts]")).find((b) => !b.disabled && b.getAttribute("aria-keyshortcuts") === letter);
+  const button = Array.from(root.querySelectorAll(sheet ? ".sheet button[aria-keyshortcuts]" : ".sheet button[aria-keyshortcuts], .prompt button[aria-keyshortcuts]")).find((b) => !b.disabled && b.getAttribute("aria-keyshortcuts") === letter);
   if (button) {
     event.preventDefault();
     button.click();

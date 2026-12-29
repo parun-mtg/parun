@@ -2807,8 +2807,7 @@ main.decks-screen {
 /* ---------- The game screen ---------- */
 
 /* A phone stacks the turn bar, the table, the hand and the prompt as a
-   sheet at the foot; from 900px the side column (prompt) stands
-   beside the table and the hand. */
+   sheet at the foot; from 900px the prompt stands beside the hand. */
 body:has(main.game) {
   overflow: hidden;
 }
@@ -4123,6 +4122,37 @@ details.pile.phased .card {
 
 #app .hand-cards > .card.playable {
   translate: 0 -12px;
+  /* Dragged onto the table to play it (page.js), so not scrolled by. */
+  touch-action: none;
+}
+
+/* The card dragged, its place in hand, and the table while it is over it. */
+#app .card.drag-copy {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0.95;
+  box-shadow: var(--sheet-shadow);
+}
+
+#app .hand-cards > .card.dragged {
+  opacity: 0.25;
+}
+
+body.dragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.dragging .sheet-backdrop {
+  visibility: hidden;
+}
+
+.play-area.dropping {
+  outline: 3px solid var(--act);
+  outline-offset: -3px;
 }
 
 #app .hand-cards > .card:hover,
@@ -5086,8 +5116,8 @@ details.pile.phased .card {
   color: var(--act);
 }
 
-/* From 900px: the side column beside the table and the hand, a game's prompt
-   at its foot, a replay's or an onlooker's at its top. */
+/* From 900px: a game's prompt beside the hand, under the table's whole width
+   (Question's table); a replay's or an onlooker's side column beside both. */
 @media (min-width: 900px) {
   main.game {
     grid-template-columns: minmax(0, 1fr) var(--side-w);
@@ -5096,6 +5126,17 @@ details.pile.phased .card {
       "bar bar"
       "play side"
       "hand side";
+  }
+
+  main.game:not(.replay, .spectating) {
+    grid-template-areas:
+      "bar bar"
+      "play play"
+      "hand side";
+  }
+
+  main.game:not(.replay, .spectating) > .side {
+    border-top: 1px solid var(--line);
   }
 
   .side {
@@ -5125,7 +5166,6 @@ details.pile.phased .card {
     max-height: 52dvh;
     margin-top: auto;
     padding: 0;
-    border-top: 1px solid var(--line);
     border-bottom: 0;
   }
 

@@ -105,6 +105,9 @@ data Cue msg = MkCue
     -- and "read"), where the tile previews its sheet and opens it without
     -- what a tap does.
     peek :: Maybe (msg, msg, msg),
+    -- | What a double tap or a drag onto the table sends (page.js's "cast"):
+    -- playing the card in hand, where there is one way to.
+    cast :: Maybe msg,
     -- | What the question's picks so far would have the tile attack, block
     -- or target, drawn dashed until they are answered (proposing).
     proposed :: [Pointer]
@@ -636,10 +639,11 @@ keywords o = case ObjectView.characteristics o of
 tileKeywords :: ObjectView.ObjectView -> [Text.Text]
 tileKeywords = filter (\t -> Text.length t <= 18 && not (Text.any (== '{') t)) . keywords
 
--- | The handlers a previewing tile has, and the mark (data-read) telling
+-- | The handlers a previewing tile has, that of one played by a double tap or
+-- a drag, marked data-cast, and the mark (data-read) telling
 -- page.js its long press reads it.
 peeking :: Cue msg -> [Attribute.Attribute msg]
-peeking cue = foldMap (\(on, off, open) -> [Element.on "peek" on, Element.on "unpeek" off, Element.on "read" open, Element.attr "data-read" Text.empty]) (peek cue)
+peeking cue = foldMap (\(on, off, open) -> [Element.on "peek" on, Element.on "unpeek" off, Element.on "read" open, Element.attr "data-read" Text.empty]) (peek cue) <> foldMap (\play -> [Element.on "cast" play, Element.attr "data-cast" Text.empty]) (cast cue)
 
 -- | The tile read aloud: its name, type and keywords, power and toughness,
 -- status, and what tapping it does.
