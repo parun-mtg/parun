@@ -150,6 +150,9 @@ data Loaded = MkLoaded
     -- | Every card file, read only as far as its characteristics
     -- (Registry.withCharacteristics).
     characteristics :: [(FilePath, Either Text.Text Card.Card)],
+    -- | Every card file, read only as far as it is printed
+    -- (Registry.parsePrinted), beside the whole card, until it is indexed.
+    printed :: [(Either Text.Text Card.Card, Either Text.Text Card.Card)],
     -- | Each deck's colours, by name, as read so far.
     palette :: Map.Map Text.Text (Set.Set Color.Color),
     -- | The decks whose colours are still to read.
@@ -160,13 +163,13 @@ data Loaded = MkLoaded
     scenarioList :: Maybe (Either Text.Text (Map.Map Text.Text [Text.Text]), Map.Map Text.Text Text.Text, [Text.Text]),
     -- | Every puzzle by name, or why one does not decode, once listed.
     puzzleList :: Maybe (Either Text.Text [(Text.Text, Puzzle.Type.Puzzle)]),
-    -- | The card search's index, once built, and whether the builder or the
-    -- Cards screen has asked for it.
+    -- | The card search's index, once built, whether the builder or the
+    -- Cards screen has asked for it, and whether one of them shows now.
     cardIndex :: Maybe (Seq.Seq CardIndex.Entry),
     indexWanted :: Bool,
-    -- | The index built so far, the cards still to index, and when the
-    -- build began, while it runs.
-    indexing :: Maybe (Seq.Seq CardIndex.Entry, [Either Text.Text Card.Card], Double),
+    indexWaited :: Bool,
+    -- | The index built so far, and when the build began, while it runs.
+    indexing :: Maybe (Seq.Seq CardIndex.Entry, Double),
     -- | Why each saved deck breaks its format, by name, as checked so far.
     illegal :: Map.Map Text.Text [Text.Text],
     -- | The built formats each deck is legal in, by name, as checked so far.
@@ -211,7 +214,7 @@ start = do
   (games, gone) <- History.loaded <$> Browser.playedGames
   Foldable.traverse_ Browser.forgetPlayed gone
   entered <- eventKept
-  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] Map.empty [] Nothing Nothing Nothing Nothing False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
+  shell <- MkShell <$> Browser.mount <*> IORef.newIORef (MkLoaded Loading.new Nothing Map.empty Map.empty Nothing [] [] Map.empty [] Nothing Nothing Nothing Nothing False False Nothing Map.empty Map.empty [] Nothing Nothing Map.empty Map.empty Map.empty Map.empty Nothing) <*> IORef.newIORef chosen <*> pure built <*> IORef.newIORef games <*> IORef.newIORef (Lobby.bots Lobby.new) <*> IORef.newIORef Nothing <*> IORef.newIORef (Lobby.options Lobby.new) <*> IORef.newIORef named <*> IORef.newIORef entered
   Exception.catch (opening shell >>= \next -> Browser.locate Browser.MkReplace (Route.render (Navigate.routeOf next)) >> follow shell next) $ \problem ->
     Browser.display (page shell) $ message ["The page stopped on an error:", Exception.displayException (problem :: Exception.SomeException)]
 
@@ -972,8 +975,7 @@ deckBuilder shell initial back =
    in do
         need shell Loading.MkDecks
         need shell Loading.MkCards
-        Monad.when (Maybe.isNothing (Builder.index initial)) $ IORef.modifyIORef' (loaded shell) (\l -> l {indexWanted = True})
-        go initial back
+        (if Maybe.isNothing (Builder.index initial) then awaitingIndex shell else id) (go initial back)
 
 -- | The cards a set's list names, by the set's code, or why they were not
 -- read.
@@ -1011,8 +1013,16 @@ cardsScreen shell chosen =
    in do
         need shell Loading.MkCards
         need shell Loading.MkDecks
-        IORef.modifyIORef' (loaded shell) $ \l -> l {indexWanted = True}
-        go (Web.Cards.new chosen)
+        awaitingIndex shell (go (Web.Cards.new chosen))
+
+-- | Runs a screen that searches the cards, their index built ahead of the
+-- decks' colours and the registry until the screen is left.
+awaitingIndex :: Shell -> IO a -> IO a
+awaitingIndex shell screen = do
+  IORef.modifyIORef' (loaded shell) $ \l -> l {indexWanted = True, indexWaited = True}
+  left <- screen
+  IORef.modifyIORef' (loaded shell) $ \l -> l {indexWaited = False}
+  pure left
 
 -- | The builder once its deck is saved under the name it was saved as, or
 -- the name typed (Builder.saveTarget), as rememberSaved saves it; refused
@@ -2491,8 +2501,9 @@ need shell wanted = do
   Foldable.traverse_ Browser.want chunks
 
 -- | One batch of loading work, if any is ready to do: the deck list, the
--- card list, eight decks' colours, or the registry, which goes before the
--- colours once a game waits on it.
+-- card list, eight decks' colours, the registry, which goes before the
+-- colours once a game waits on it, or the card search's index, which goes
+-- before both while a screen waits on it.
 work :: (Stack.HasCallStack) => Shell -> IO Bool
 work shell =
   let readDecks = do
@@ -2532,7 +2543,7 @@ work shell =
         let files = Registry.readBundles root bundles
             byFile = LazyMap.fromList (fmap (fmap Registry.parseCard) files)
         _ <- Exception.evaluate (LazyMap.size byFile)
-        IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile, characteristics = fmap (fmap Registry.parseCharacteristics) files}
+        IORef.modifyIORef' (loaded shell) $ \l -> l {cards = Just byFile, characteristics = fmap (fmap Registry.parseCharacteristics) files, printed = fmap (\(path, bytes) -> (Registry.parsePrinted bytes, Map.findWithDefault (Left Text.empty) path byFile)) files}
    in do
         now <- IORef.readIORef (loaded shell)
         let ready n = Loading.ready n (loading now)
@@ -2590,22 +2601,22 @@ work shell =
               _ -> Nothing
             -- The card search's index, 500 cards a batch, timed to the console.
             buildIndex = case (cards now, indexing now) of
-              (Just byFile, Nothing)
+              (Just _, Nothing)
                 | indexWanted now,
                   Maybe.isNothing (cardIndex now) -> Just $ do
                     began <- Clock.getMonotonicTime
-                    IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (Seq.empty, LazyMap.elems byFile, began)}
-              (_, Just (built, pending, began)) -> Just $ do
-                let (batch, rest) = splitAt 500 pending
-                    entries = Seq.fromList (Maybe.mapMaybe (either (const Nothing) CardIndex.entryOf) batch)
+                    IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (Seq.empty, began)}
+              (_, Just (built, began)) -> Just $ do
+                let (batch, rest) = splitAt 500 (printed now)
+                    entries = Seq.fromList (Maybe.mapMaybe (uncurry CardIndex.entryRead) batch)
                 _ <- Exception.evaluate (Foldable.foldr (\e n -> Text.length (CardIndex.folded e) + n) 0 entries)
                 if Foldable.null rest
                   then do
                     ended <- Clock.getMonotonicTime
                     let done = built <> entries
                     Browser.logLine (Text.pack ("Indexed " <> show (Seq.length done) <> " cards in " <> show (ended - began) <> " s"))
-                    IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Nothing, cardIndex = Just done}
-                  else IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (built <> entries, rest, began)}
+                    IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Nothing, cardIndex = Just done, printed = []}
+                  else IORef.modifyIORef' (loaded shell) $ \l -> l {indexing = Just (built <> entries, began), printed = rest}
               _ -> Nothing
             -- The legality table and the built formats' checks the deck
             -- checks read, a batch of their own: the table takes seconds to
@@ -2636,6 +2647,7 @@ work shell =
                 Monad.guard (ready Loading.MkCards && Maybe.isNothing (cards now)) >> Just readCards,
                 Monad.guard (ready Loading.MkBoosters && Maybe.isJust (deckFiles now) && Maybe.isNothing (boosterSets now)) >> Just readSets
               ]
+                <> (Monad.guard (indexWaited now) *> [buildIndex])
                 <> (if gameWaits then [buildRegistry, readColours] else [readColours, buildRegistry])
                 <> [buildIndex, loadChecks, checkDecks]
         case Maybe.catMaybes steps of

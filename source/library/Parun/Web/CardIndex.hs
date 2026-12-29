@@ -134,16 +134,28 @@ entryOf c =
                 types = kindsOf,
                 folded = Text.toCaseFold (Text.unlines (fmap faceName printed <> fmap faceType printed <> foldMap faceText printed)),
                 buildable = not (Foldable.any (\x -> Set.member x kindsOf) outside),
-                choices =
-                  Set.fromList
-                    ( do
-                        section <- [DeckList.Main, DeckList.Side, DeckList.Commander]
-                        choice <- [minBound .. maxBound]
-                        Monad.guard (DeckList.makes section choice c)
-                        pure (section, choice)
-                    ),
+                choices = choicesOf c,
                 basic = Set.member Supertype.Basic (TypeLine.supertypes (Face.typeLine front)) && Set.member CardType.Land (TypeLine.types (Face.typeLine front))
               }
+
+-- | 'entryOf' from the card's printed parts (Registry.parsePrinted), which
+-- read faster than the whole card; that is read only once the entry's choices
+-- are.
+entryRead :: Either Text.Text Card.Card -> Either Text.Text Card.Card -> Maybe Entry
+entryRead printed whole = do
+  entry <- either (const Nothing) entryOf printed
+  pure entry {choices = foldMap choicesOf whole}
+
+-- | The choices the card makes, in each section that reads one.
+choicesOf :: Card.Card -> Set.Set (DeckList.Section, DeckList.Choice)
+choicesOf c =
+  Set.fromList
+    ( do
+        section <- [DeckList.Main, DeckList.Side, DeckList.Commander]
+        choice <- [minBound .. maxBound]
+        Monad.guard (DeckList.makes section choice c)
+        pure (section, choice)
+    )
 
 printedOf :: Face.Face Card.Card -> Printed
 printedOf face =
