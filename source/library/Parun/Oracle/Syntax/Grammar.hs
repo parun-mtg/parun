@@ -40,13 +40,14 @@ data Opened = MkOpened
     empties :: Bool,
     -- | The letters it may open with otherwise.
     letters :: Set.Set Char,
-    -- | Words it always opens with otherwise, in lower case.
-    phrase :: Text.Text
+    -- | The words it opens with otherwise, one of these, in lower case: the empty
+    -- one where they are not known.
+    phrases :: [Text.Text]
   }
 
 -- | Whether text may be opened so.
 opened :: Text.Text -> Opening -> Bool
-opened t = maybe True (\o -> empties o || Text.isPrefixOf (phrase o) t)
+opened t = maybe True (\o -> empties o || Foldable.any (\p -> Text.isPrefixOf p t) (phrases o))
 
 -- | Any text might do.
 anything :: Opening
@@ -54,33 +55,50 @@ anything = Nothing
 
 -- | The first letter of one of these words or another, in lower case.
 starting :: [String] -> Opening
-starting literals = Just MkOpened {empties = Foldable.any Foldable.null literals, letters = Set.fromList (foldMap (fmap Char.toLower . take 1) literals), phrase = Text.empty}
+starting literals = Just MkOpened {empties = Foldable.any Foldable.null literals, letters = Set.fromList (foldMap (fmap Char.toLower . take 1) literals), phrases = [Text.empty]}
 
 -- | Exactly these words.
 verbatim :: String -> Opening
-verbatim literal = fmap (\o -> o {phrase = Text.toLower (Text.pack literal)}) (starting [literal])
+verbatim literal = fmap (\o -> o {phrases = [Text.toLower (Text.pack literal)]}) (starting [literal])
 
 -- | What any of these allow.
 anyOf :: [Opening] -> Opening
 anyOf openings = do
   each <- sequenceA openings
-  let common a b = maybe Text.empty (\(both_, _, _) -> both_) (Text.commonPrefixes a b)
-      literals = fmap phrase each
-  pure MkOpened {empties = Foldable.any empties each, letters = foldMap letters each, phrase = if Foldable.null literals then Text.empty else Foldable.foldr1 common literals}
+  pure MkOpened {empties = Foldable.any empties each, letters = foldMap letters each, phrases = shortest (Foldable.concatMap phrases each)}
+
+-- | Words one of which opens any text one of those given does: those opening with
+-- no other of them, or where they are many what they have in common.
+shortest :: [Text.Text] -> [Text.Text]
+shortest ps =
+  let alone = Foldable.foldr (\p kept -> if Foldable.any (\q -> Text.isPrefixOf q p) kept then kept else p : filter (not . Text.isPrefixOf p) kept) [] ps
+      common p q = maybe Text.empty (\(shared, _, _) -> shared) (Text.commonPrefixes p q)
+   in if Foldable.null (drop 8 alone) then alone else [Foldable.foldr1 common alone]
 
 -- | What the first allows, and the second where the first may read nothing.
 followed :: Opening -> Opening -> Opening
 followed first second = case first of
-  Just o | empties o -> fmap (\after_ -> after_ {letters = letters o <> letters after_, phrase = Text.empty}) second
+  Just o | empties o -> anyOf [Just o {empties = False}, second]
   _ -> first
 
--- | Whether text lacks the words that what is yet to be read always opens with, so
--- that what comes before them need not be: a check that costs less. Of a word or
--- two letters it would tell little.
+-- | Whether text lacks the words that what is yet to be read opens with, so that
+-- what comes before them need not be: a check that costs less. A period or comma
+-- opening them may have been moved there out of a quotation, and a word or two
+-- letters would tell little.
 lacking :: Opening -> Text.Text -> Bool
 lacking opening = case opening of
-  Just o | not (empties o), Text.compareLength (phrase o) 2 == GT -> not . Text.isInfixOf (phrase o)
+  Just o
+    | needed <- fmap (\p -> if Foldable.any (\c -> Text.isPrefixOf (Text.singleton c) p) ".," then Text.drop 1 p else p) (phrases o),
+      not (empties o),
+      Foldable.all (\p -> Text.compareLength p 2 == GT) needed ->
+        \t -> not (Foldable.any (\p -> Text.isInfixOf p t) needed)
   _ -> const False
+
+-- | A grammar whose every reading holds words that open so.
+expecting :: Opening -> Grammar s a -> Grammar s a
+expecting opening g =
+  let lacks = lacking opening
+   in g {parse = \s t -> Attempt.unless (lacks t) (parse g s t)}
 
 -- | The readings of the whole text.
 readings :: Grammar s a -> s -> Text.Text -> [(a, s)]
@@ -108,10 +126,7 @@ word literal =
 
 -- | One, then the other.
 both :: Grammar s a -> Grammar s b -> Grammar s (a, b)
-both first second =
-  let g = joined first second
-      lacks = lacking (opens second)
-   in g {parse = \s t -> Attempt.unless (lacks t) (parse g s t)}
+both first second = expecting (opens second) (joined first second)
 
 -- | 'both', where the first is no more to read than what the other opens with is to
 -- look for.
@@ -279,7 +294,7 @@ spelled entries =
         Monad.guard (ends rest || maybe False (not . Char.isAlphaNum . snd) (Text.unsnoc prefix))
         pure (values, rest)
    in MkGrammar
-        { opens = starting (fmap (Text.unpack . fst) entries),
+        { opens = if Foldable.null (drop 8 entries) then anyOf (fmap (verbatim . Text.unpack . fst) entries) else starting (fmap (Text.unpack . fst) entries),
           parse = \s t -> do
             (values, rest) <- Attempt.at t (take 1 (found t))
             a <- Attempt.each values
