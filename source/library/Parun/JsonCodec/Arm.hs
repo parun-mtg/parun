@@ -39,7 +39,7 @@ import qualified Parun.JsonSchema.Schema as Schema
 -- Both directions speak @Maybe Value.Value@: 'Nothing' is a bare tag, 'Just' a
 -- @value@ key.
 data Arm a = MkArm
-  { tag :: String,
+  { tag :: Text.Text,
     -- | The @value@ key if the document had one. What an absence MEANS is the
     -- arm's own business: a nullary arm ignores it, a required one fails, an
     -- optional one reads it as 'Nothing'.
@@ -66,7 +66,7 @@ data ValueSchema
 nullary :: (Eq a) => String -> a -> Arm a
 nullary t x =
   MkArm
-    { tag = t,
+    { tag = Text.pack t,
       decodeValue = \_ -> Right x,
       valueSchema = NoValue,
       projectValue = \y -> if y == x then Just Nothing else Nothing
@@ -77,7 +77,7 @@ nullary t x =
 payload :: String -> Codec.Codec b -> (b -> a) -> (a -> Maybe b) -> Arm a
 payload t c inject project =
   MkArm
-    { tag = t,
+    { tag = Text.pack t,
       decodeValue = \mv -> Common.withValue mv (fmap inject . Codec.decode c),
       valueSchema = RequiredValue (Codec.schema c),
       projectValue = fmap (Just . Codec.encode c) . project
@@ -92,7 +92,7 @@ payload t c inject project =
 optionalPayload :: String -> Codec.Codec b -> (Maybe b -> a) -> (a -> Maybe (Maybe b)) -> Arm a
 optionalPayload t c inject project =
   MkArm
-    { tag = t,
+    { tag = Text.pack t,
       decodeValue = fmap inject . traverse (Codec.decode c),
       valueSchema = OptionalValue (Codec.schema c),
       projectValue = fmap (fmap (Codec.encode c)) . project
@@ -101,7 +101,7 @@ optionalPayload t c inject project =
 -- | The arm's half of encoding: 'Nothing' when this arm does not describe the
 -- value, so 'tagged' can take the first that does.
 armEncode :: Arm a -> a -> Maybe Value.Value
-armEncode arm x = fmap (Common.tagged (tag arm)) (projectValue arm x)
+armEncode arm x = fmap (Common.taggedText (tag arm)) (projectValue arm x)
 
 -- | 'taggedWith' with the encoder derived from @tagOf@ and the arms' matchers:
 -- the tag function picks the arm, the arm's matcher extracts the payload.
@@ -121,7 +121,7 @@ tagged tagOf arms =
 -- | Each tag's first arm, built once per codec rather than scanned for at
 -- every value.
 armsByTag :: [Arm a] -> Map.Map Text.Text (Arm a)
-armsByTag arms = Map.fromListWith (\_ earlier -> earlier) (fmap (\arm -> (Text.pack (tag arm), arm)) arms)
+armsByTag arms = Map.fromListWith (\_ earlier -> earlier) (fmap (\arm -> (tag arm, arm)) arms)
 
 -- | 'tagged' with the encoder written out instead of derived. 'enum' uses it
 -- because a derived encoder would scan every constructor, which for
@@ -180,7 +180,7 @@ enumWith tagOf values =
             Define.define (Name.typeName (Typeable.Proxy :: Typeable.Proxy a)) . pure $
               Schema.oneOf
                 [ Schema.oneOf tags,
-                  Schema.object [Value.pair "type" (Schema.oneOf tags)] [Text.pack "type"]
+                  Schema.object [Value.pair "type" (Schema.oneOf tags)] [Common.typeKey]
                 ]
         }
 
@@ -208,8 +208,8 @@ keyedAnonymous tagOf arms =
                   arm <- Map.lookup (Text.pack (tagOf x)) byTag
                   mv <- projectValue arm x
                   pure $ case mv of
-                    Nothing -> Value.string (tag arm)
-                    Just v -> Value.object [Value.pair (tag arm) v]
+                    Nothing -> Value.text (tag arm)
+                    Just v -> Value.object [Pair.MkPair (String.MkString (tag arm)) v]
              in Maybe.fromMaybe (Value.object []) written,
           Codec.decode = \value -> do
             (t, mv) <- case value of
@@ -227,8 +227,8 @@ keyedAnonymous tagOf arms =
 
 keyedSchema :: Arm a -> Define.SchemaM [Schema.Schema]
 keyedSchema arm =
-  let bare = Schema.constant (Text.pack (tag arm))
-      wrapped s = Schema.object [Value.pair (tag arm) s] [Text.pack (tag arm)]
+  let bare = Schema.constant (tag arm)
+      wrapped s = Schema.object [Pair.MkPair (String.MkString (tag arm)) s] [tag arm]
    in case valueSchema arm of
         NoValue -> pure [bare]
         RequiredValue s -> fmap (pure . wrapped) s
@@ -245,22 +245,22 @@ armSchema arm = case valueSchema arm of
 -- documents the decoder accepts. @value@ IS required on a payload arm, because
 -- 'Common.withValue' fails without it -- 'armObjectOptional' is the one arm
 -- shape where it is not.
-armObject :: String -> Maybe Schema.Schema -> Schema.Schema
+armObject :: Text.Text -> Maybe Schema.Schema -> Schema.Schema
 armObject t ms =
-  let typePair = Value.pair "type" (Schema.constant (Text.pack t))
+  let typePair = Value.pair "type" (Schema.constant t)
    in case ms of
-        Nothing -> Schema.object [typePair] [Text.pack "type"]
+        Nothing -> Schema.object [typePair] [Common.typeKey]
         Just s ->
           Schema.object
             [typePair, Value.pair "value" s]
-            [Text.pack "type", Text.pack "value"]
+            [Common.typeKey, Common.valueKey]
 
 -- | 'armObject'\'s payload case with @value@ NOT in @required@, for
 -- 'OptionalPayload': the decoder accepts an absent @value@, so a schema that
 -- required it would reject a document the codec itself writes and reads.
-armObjectOptional :: String -> Schema.Schema -> Schema.Schema
+armObjectOptional :: Text.Text -> Schema.Schema -> Schema.Schema
 armObjectOptional t s =
-  let typePair = Value.pair "type" (Schema.constant (Text.pack t))
+  let typePair = Value.pair "type" (Schema.constant t)
    in Schema.object
         [typePair, Value.pair "value" s]
-        [Text.pack "type"]
+        [Common.typeKey]

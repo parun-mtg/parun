@@ -14,10 +14,10 @@
 -- decoded, on the decode side only, since encoding cannot fail.
 module Parun.JsonCodec.Fields where
 
-import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Json.Pair as Pair
+import qualified Parun.Json.String as String
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -28,11 +28,13 @@ import qualified Parun.JsonSchema.Schema as Schema
 -- | Assumes distinct keys across the 'required'/'defaulted' fields composed
 -- into one 'Fields': two fields under one key decode the same member, and
 -- 'encode' does not dedupe either, so a duplicate emits two JSON object
--- members -- the first of which wins on the next decode ('Common.membersByKey').
+-- members -- the first of which wins on the next decode ('Common.lookupMember').
 data Fields o a = MkFields
-  { encode :: o -> [Pair.Pair Value.Value],
-    -- | Reads the object's members ('Common.membersByKey'), each field a lookup.
-    decode :: Map.Map Text.Text Value.Value -> Either Text.Text a,
+  { -- | Writes the members before those given, so a record's fields, nested to
+    -- the left, copy no list.
+    encode :: o -> [Pair.Pair Value.Value] -> [Pair.Pair Value.Value],
+    -- | Reads the object's members, each field a lookup ('Common.lookupMember').
+    decode :: [Pair.Pair Value.Value] -> Either Text.Text a,
     schema :: Define.SchemaM ([Pair.Pair Schema.Schema], [Text.Text])
   }
 
@@ -44,13 +46,13 @@ instance Functor (Fields o) where
 instance Applicative (Fields o) where
   pure x =
     MkFields
-      { encode = const [],
+      { encode = const id,
         decode = const (Right x),
         schema = pure ([], [])
       }
   f <*> x =
     MkFields
-      { encode = \o -> encode f o <> encode x o,
+      { encode = \o -> encode f o . encode x o,
         decode = \ps -> decode f ps <*> decode x ps,
         schema = do
           (fp, fr) <- schema f
@@ -58,16 +60,20 @@ instance Applicative (Fields o) where
           pure (fp <> xp, fr <> xr)
       }
 
+-- | A member under a key already packed.
+named :: Text.Text -> a -> Pair.Pair a
+named = Pair.MkPair . String.MkString
+
 -- | A field written whatever its value, and named in the schema's @required@.
 required :: String -> Codec.Codec a -> (o -> a) -> Fields o a
 required key c get =
   let k = Text.pack key
    in MkFields
-        { encode = \o -> [Value.pair key (Codec.encode c (get o))],
-          decode = maybe (Left (Text.pack ("missing field: " <> key))) (Codec.decode c) . Map.lookup k,
+        { encode = \o -> (named k (Codec.encode c (get o)) :),
+          decode = maybe (Left (Text.pack ("missing field: " <> key))) (Codec.decode c) . Common.lookupMember k,
           schema = do
             s <- Codec.schema c
-            pure ([Value.pair key s], [Text.pack key])
+            pure ([named k s], [k])
         }
 
 -- | A field written only when it differs from a default, absent from the
@@ -78,11 +84,11 @@ defaulted key d c get =
    in MkFields
         { encode = \o ->
             let x = get o
-             in if x == d then [] else [Value.pair key (Codec.encode c x)],
-          decode = maybe (Right d) (Codec.decode c) . Map.lookup k,
+             in if x == d then id else (named k (Codec.encode c x) :),
+          decode = maybe (Right d) (Codec.decode c) . Common.lookupMember k,
           schema = do
             s <- Codec.schema c
-            pure ([Value.pair key (Schema.withDefault (Codec.encode c d) s)], [])
+            pure ([named k (Schema.withDefault (Codec.encode c d) s)], [])
         }
 
 -- | A field written exactly when its value is Just, and absent from the
@@ -93,11 +99,11 @@ optional :: String -> Codec.Codec a -> (o -> Maybe a) -> Fields o (Maybe a)
 optional key c get =
   let k = Text.pack key
    in MkFields
-        { encode = foldMap (\x -> [Value.pair key (Codec.encode c x)]) . get,
-          decode = maybe (Right Nothing) (fmap Just . Codec.decode c) . Map.lookup k,
+        { encode = maybe id (\x -> (named k (Codec.encode c x) :)) . get,
+          decode = maybe (Right Nothing) (fmap Just . Codec.decode c) . Common.lookupMember k,
           schema = do
             s <- Codec.schema c
-            pure ([Value.pair key s], [])
+            pure ([named k s], [])
         }
 
 -- | The fields of one record written into another's object, through the getter
@@ -116,8 +122,8 @@ contramap get fields = fields {encode = encode fields . get}
 objectWith :: forall o. (Typeable.Typeable o) => (o -> Either Text.Text o) -> Fields o o -> Codec.Codec o
 objectWith check fields =
   Codec.MkCodec
-    { Codec.encode = Value.object . encode fields,
-      Codec.decode = \v -> Common.asObject v >>= decode fields . Common.membersByKey >>= check,
+    { Codec.encode = Value.object . flip (encode fields) [],
+      Codec.decode = \v -> Common.asObject v >>= decode fields >>= check,
       Codec.schema = Define.define (Name.typeName (Typeable.Proxy :: Typeable.Proxy o)) $ do
         (properties, req) <- schema fields
         pure (Schema.object properties req)
