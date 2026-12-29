@@ -9411,7 +9411,7 @@ payManaWindowThen perform inFlight picked record subject spending pid paidFor su
             -- The routes this window saw REFUSED join the in-flight ones for the
             -- offer alone: a permanent stays on while some other route of it is
             -- open, and `refused` is not handed down to a nested window.
-            offered = Mana.manaSourcesGiven (Set.union inFlight refused) windowCapacity grants pcs off effects pid gs
+            offered = Mana.manaSourcesGiven (Set.union inFlight refused) (midPayment (manaActivationsFor grants (ActivationProhibition.gathered gs) effects pcs off pid gs)) grants pcs off effects pid gs
         case offered of
           [] -> shut activated
           -- CR 724.7: no more mana could be spent on the play. The scenario
@@ -9865,7 +9865,9 @@ tapForManaWith perform window singled inFlight refused activator oid = do
           borrowed = PlayerEffect.tapForManaGrants effects gs oid
           access option = Mana.routeAccess (Mana.mayTakeRoute (Projection.controllerOf oid gs == Just activator) activator oid gs) borrowed (ManaOption.cost option) (ManaOption.ability option)
           permitted = Maybe.isJust . access
-          capacity = window (manaActivationsGiven effects)
+          -- And one supply sweep, off which each option costing mana is judged:
+          -- a source of any combination of colors has one per combination.
+          capacity = window (manaActivationsFor (Projection.controlGrants gs) (ActivationProhibition.gathered gs) effects Map.empty (Projection.projectOffBoard gs) controller gs)
       case filter (\option -> permitted option && not (Mana.inFlightRoute (Set.union inFlight refused) oid (ManaOption.ability option)) && Activations.times (capacity Mana.ForOffer Map.empty controller oid (ManaOption.cost option) (ManaOption.restrictions option) (ManaOption.ability option) gs) > 0) (Production.manaOptionsOf (Just activator) oid gs) of
         [] -> pure (False, noActivations, [], everyRoute)
         first : rest -> do
