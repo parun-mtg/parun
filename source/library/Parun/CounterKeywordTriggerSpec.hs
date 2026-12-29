@@ -989,7 +989,7 @@ rampageSpec s registry =
           Spec.assertBool s (Keyword.rampage 1 /= Keyword.rampage 2) "and the two differ, so N is in the ability"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   bushidoSpec s registry
   flankingSpec s registry
   renownSpec s registry

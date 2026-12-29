@@ -2730,7 +2730,7 @@ biolumeEggSpec s registry =
             [Set.singleton Zone.Battlefield, Set.singleton Zone.Battlefield]
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   permanentLeavesTheBattlefieldSpec s registry
   permanentReturnedToHandSpec s registry
   permanentsReturnedToHandSpec s registry

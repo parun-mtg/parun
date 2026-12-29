@@ -1199,7 +1199,7 @@ maulerSpec s registry =
           Spec.assertEqWith s "and bob kept both Pikers" (Foldable.length (filter (\oid -> S.onBattlefield oid after) [bobFirst, bobSecond])) 2
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   logSpec s registry
   scanSpec s registry
   permanentEntersSpec s registry

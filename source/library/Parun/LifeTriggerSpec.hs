@@ -494,7 +494,7 @@ lifeLossTriggerSpec s =
         (Map.fromList [(Binding.eventAmount, Binding.toAmount 3), (Binding.triggerPlayer, Binding.toPlayer S.alice)])
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Parun.Engine.Trigger" $ do
+spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   lifeGainTriggerSpec s registry
   lifeGainAmountSpec s
   apnapDelayedSpec s registry

@@ -20,7 +20,7 @@ all.
 
 `cabal build all` links three executables; name one to link it alone. The other
 two stay out of `parun`, so a release ships neither: `cabal run
-parun-test-suite -- -p Engine.Trigger` (`-p SUBSTRING` selects
+parun-test-suite -- -p Event.Trigger` (`-p SUBSTRING` selects
 tests and repeats, `--list` prints what it selects without running it, `--seed
 KEY` replays the order a run's summary names, `--fail-fast` stops at the first
 failure, `--json FILE` writes each case's name, failure and nanoseconds,
