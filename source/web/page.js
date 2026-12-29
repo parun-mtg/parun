@@ -151,6 +151,8 @@ document.addEventListener("click", (event) => {
   // The phases, beside the turn that is the log's button, open it too.
   const log = event.target.closest?.(".turn-now")?.querySelector("details.log");
   if (log && !log.contains(event.target)) log.open = !log.open;
+  // So does the sheet beside a card, but a control's click keeps it.
+  if (inspecting.matches && !event.target.closest("button, summary, input, select, textarea, a, label, dialog, .chrome")) openSheet()?.querySelector("button.close")?.click();
 });
 // The log opens below the turn bar (style.css's .log-panel).
 root.addEventListener(
@@ -768,6 +770,7 @@ function apply(json) {
   // focused.
   if (root.querySelector(".sheet-backdrop.peek") === null) peeking = null;
   placePeek();
+  placeSheet();
   syncSettings();
   floatChanges(before);
   announce();
@@ -939,11 +942,11 @@ async function copy(button) {
 
 // A pointer resting on a card (a mouse, not a finger) previews its sheet
 // almost at once, and leaving the card ends the preview (Parun.Web.Card's
-// "peek" and "unpeek"). Where the side column has room for the card tapped
-// (style.css's inspector), a card the keyboard focuses previews too, until
-// the focus leaves the cards.
+// "peek" and "unpeek"). Where the sheet of the card tapped opens beside it
+// (placeSheet), a card the keyboard focuses previews too, until the focus
+// leaves the cards.
 const hovering = matchMedia("(hover: hover) and (pointer: fine)");
-const inspecting = matchMedia("(min-width: 900px)");
+const inspecting = matchMedia("(min-width: 600px) and (min-height: 521px)");
 let resting = null;
 let peeking = null;
 // Where the pointer last was on the card previewed (placePeek); null for a
@@ -1032,6 +1035,7 @@ function readCard(card) {
   const path = card.isConnected ? pathOf(card) : null;
   if (path === null) return;
   endPeek();
+  anchorTo(card);
   engine.postMessage({ type: "read", version: shownVersion, path, value: "" });
 }
 function letGo() {
@@ -1083,8 +1087,8 @@ root.addEventListener("contextmenu", (event) => {
 });
 
 // The open card sheet where it is a dialog over the table, as on a phone,
-// rather than the side column's inspector; only then does it take the
-// keys from the prompt.
+// rather than beside its card; only then does it take the keys from the
+// prompt.
 function modalSheet() {
   return inspecting.matches ? null : openSheet();
 }
@@ -1094,10 +1098,11 @@ function syncSheet() {
   if (inspecting.matches) backdrop.removeAttribute("aria-modal");
   else backdrop.setAttribute("aria-modal", "true");
 }
-// A focused card's preview, which only the inspector's width allows, ends
-// when the window narrows.
+// A focused card's preview, which only that width allows, ends when the
+// window narrows.
 inspecting.addEventListener("change", () => {
   syncSheet();
+  placeSheet();
   if (inspecting.matches || peeking === null || pointer !== null) return;
   endPeek();
 });
@@ -1109,11 +1114,18 @@ function placePeek() {
   const sheet = root.querySelector(".sheet-backdrop.peek .sheet");
   if (!sheet || !peeking?.isConnected) return;
   const at = pointer === null ? peeking.getBoundingClientRect() : { left: pointer.x, right: pointer.x, top: pointer.y, width: 0, height: 0 };
-  const width = document.documentElement.clientWidth;
-  const height = document.documentElement.clientHeight;
-  const gap = 12;
-  // A card's faces side by side (style.css's .faced), stacked where the
-  // row is wider than the window.
+  const { width, height } = stack(sheet);
+  const box = sheet.getBoundingClientRect();
+  const left = beside(at, box.width, width, pointer === null ? gap : 2 * gap);
+  const level = pointer === null ? at.top + at.height / 2 - box.height / 2 : at.top - 2 * gap;
+  put(sheet, left, Math.max(gap, Math.min(height - gap - box.height, level)));
+}
+// What a sheet beside a card or the pointer keeps from it and the window.
+const gap = 12;
+// Stacks a card's faces, side by side (style.css's .faced), where the row is
+// wider than the window, whose size it gives.
+function stack(sheet) {
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
   const faces = sheet.querySelector(".faces");
   if (faces !== null) {
     sheet.classList.remove("stacked");
@@ -1121,18 +1133,69 @@ function placePeek() {
     const row = faces.scrollWidth + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     if (row > width - 2 * gap) sheet.classList.add("stacked");
   }
-  const box = sheet.getBoundingClientRect();
-  const off = pointer === null ? gap : 2 * gap;
-  let left = at.right + off;
-  if (left + box.width > width - gap) left = at.left - off - box.width;
-  if (left < gap) left = Math.max(gap, Math.min(width - gap - box.width, at.left + at.width / 2 - box.width / 2));
-  const level = pointer === null ? at.top + at.height / 2 - box.height / 2 : at.top - 2 * gap;
-  const top = Math.max(gap, Math.min(height - gap - box.height, level));
+  return { width, height };
+}
+// The left of a box this wide to the right of `at` where it fits, else to
+// its left, else over it.
+function beside(at, wide, width, off) {
+  if (at.right + off + wide <= width - gap) return at.right + off;
+  if (at.left - off - wide >= gap) return at.left - off - wide;
+  return Math.max(gap, Math.min(width - gap - wide, at.left + at.width / 2 - wide / 2));
+}
+function put(sheet, left, top) {
   sheet.style.position = "fixed";
   sheet.style.margin = "0";
   sheet.style.left = `${left}px`;
   sheet.style.top = `${top}px`;
 }
+
+// What opened the sheet: the card or the log's link, the object it is, and
+// where it last was, for one no longer drawn.
+let anchor = null;
+function anchorTo(element) {
+  anchor = { element, object: element.dataset.object, at: element.getBoundingClientRect(), hand: element.closest(".hand") !== null };
+}
+root.addEventListener(
+  "click",
+  (event) => {
+    const opener = event.target.closest?.(".reads, .log-card");
+    if (opener && !opener.closest(".sheet-backdrop")) anchorTo(opener);
+  },
+  true,
+);
+// The sheet of the card tapped, where the window has room for it beside the
+// card (inspecting): above a card in hand, else to a card's side, clear of
+// the prompt. On a phone style.css places it.
+function placeSheet() {
+  const sheet = openSheet();
+  if (!sheet) return;
+  if (!inspecting.matches) {
+    for (const name of ["position", "margin", "left", "top"]) sheet.style.removeProperty(name);
+    return;
+  }
+  const view = stack(sheet);
+  if (anchor !== null) {
+    if (!anchor.element.isConnected && anchor.object) anchor.element = cards().find((card) => card.dataset.object === anchor.object) ?? anchor.element;
+    if (anchor.element.isConnected && anchor.element.getClientRects().length > 0) {
+      anchor.at = anchor.element.getBoundingClientRect();
+      anchor.hand = anchor.element.closest(".hand") !== null;
+    }
+  }
+  const box = sheet.getBoundingClientRect();
+  if (anchor === null) {
+    put(sheet, (view.width - box.width) / 2, Math.max(gap, (view.height - box.height) / 2));
+    return;
+  }
+  const { at, hand } = anchor;
+  const prompt = root.querySelector(".side")?.getBoundingClientRect();
+  const width = prompt && prompt.left > 0 && prompt.left - 2 * gap >= box.width ? prompt.left : view.width;
+  const height = prompt && prompt.left === 0 ? prompt.top : view.height;
+  const middle = at.left + at.width / 2 - box.width / 2;
+  if (hand) put(sheet, Math.max(gap, Math.min(width - gap - box.width, middle)), Math.max(gap, at.top - gap - box.height));
+  else put(sheet, beside(at, box.width, width, gap), Math.max(gap, Math.min(height - gap - box.height, at.top + at.height / 2 - box.height / 2)));
+}
+window.addEventListener("resize", placeSheet);
+document.addEventListener("scroll", (event) => openSheet()?.contains(event.target) || placeSheet(), { capture: true, passive: true });
 
 // The keyboard, which the shortcuts list (#keys, opened by ?) spells out:
 // Enter or Space presses the prompt's main button, a digit the button

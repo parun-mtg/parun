@@ -139,7 +139,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     halves <- facesAt (at "APC" "128")
     Spec.assertEqWith s "each half's" halves [("Fire", ["Fire deals 2 damage divided as you choose among any number of target creatures and/or players."]), ("Ice", ["Tap target permanent.", "Draw a card."])]
     unrecorded <- facesAt (at "F06" "12a")
-    Spec.assertEqWith s "none recorded, said so" unrecorded (fmap (\half -> (half, ["No printed text is recorded for this printing."])) ["Fire", "Ice"])
+    Spec.assertEqWith s "none recorded" unrecorded []
 
     -- The two data files agree: each text's printing is one the table names,
     -- with an entry for each of its card's faces, naming a text.
@@ -216,7 +216,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     Spec.assertEqWith s "while its Oracle text is the Angel's" (fmap (fmap (Text.unpack . Side.name) . filter (Maybe.isJust . Side.textIn Side.MkOracle)) sides) [["Serra Angel"]]
     Spec.assertBool s (not (Foldable.null tokens) && Foldable.all (Seq.null . ObjectView.printed) tokens) "tokens have no printing"
     plain <- traverse (sidesIn texts [clone, angel]) tokens
-    Spec.assertBool s (Foldable.all (Foldable.notElem Side.MkPrinted . Web.Card.views) plain) "nor a Printed view"
+    Spec.assertBool s (Foldable.all (Foldable.notElem Side.MkPrinted . Web.Card.views Side.MkRendered) plain) "nor a Printed view"
 
   Spec.it s "CR 713.8 / 731.2 a melded or merged permanent is each of its physical cards" $ do
     bolt <- printingAt "Lightning Bolt" lea
@@ -238,18 +238,28 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     printedTo S.alice (merged down) >>= \got -> Spec.assertEqWith s "a face-down one beneath, to its controller" got both
     printedTo S.bob (merged down) >>= \got -> Spec.assertEqWith s "and to nobody else" got (take 1 both)
 
-  Spec.it s "a sheet says its printed text is coming, or did not load, and never Oracle text in its place" $ do
+  Spec.it s "a sheet offers the printed text only once it comes, where it differs, or says it did not load, and never Oracle text in its place" $ do
     bolt <- printingAt "Lightning Bolt" lea
     let (oid, gs) = S.addHandCard bolt S.alice empty
     o <- viewOf S.alice oid gs
     coming <- sidesIn Printed.MkComing [bolt] o
     failed <- sidesIn Printed.MkFailed [bolt] o
-    Spec.assertEqWith s "coming" (printedIn coming) [("Lightning Bolt", ["Loading the printed text\x2026"])]
+    Spec.assertEqWith s "coming" (printedIn coming) []
     Spec.assertEqWith s "failed" (printedIn failed) [("Lightning Bolt", ["The printed text didn't load. Choose Printed again to retry."])]
-    let reading = Web.Card.MkReading oid coming True (Just Side.MkPrinted)
+    let held said = Printed.MkHeld (PrintedTexts.Type.MkPrintedTexts Text.empty (Map.singleton (Text.pack "LEA") (Map.singleton (Text.pack "161") [Just 0])) (Seq.singleton (Text.pack said)))
+        offeredIn said = fmap (Web.Card.views Side.MkRendered) (sidesIn (held said) [bolt] o)
+    old <- offeredIn "Lightning Bolt does 3 damage to one target."
+    same <- offeredIn "This spell deals 3 damage to any target."
+    textless <- offeredIn ""
+    reminded <- offeredIn "Lightning Bolt deals 3 damage to any target. (A player is one.)"
+    Spec.assertEqWith s "other words" old [Side.MkRendered, Side.MkPrinted]
+    Spec.assertEqWith s "the same but for how it names itself" same [Side.MkRendered]
+    Spec.assertEqWith s "no words" textless [Side.MkRendered]
+    Spec.assertEqWith s "reminder text, which the rendered text lacks" reminded [Side.MkRendered, Side.MkPrinted]
+    let reading = Web.Card.MkReading oid failed True (Just Side.MkPrinted)
         html = Html.toText (Web.Card.sheet Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs) (Just o) reading [] Just Nothing)
         has needle = Text.isInfixOf (Text.pack needle) html
-    Spec.assertBool s (has "aria-pressed=\"true\">Printed</button>") "the third button"
+    Spec.assertBool s (has "aria-pressed=\"true\">Printed</button>") "the button to retry"
     Spec.assertBool s (has ">LEA 161</p>") ("its printing: " <> Text.unpack html)
     Spec.assertBool s (not (has "any target")) "no Oracle text"
 

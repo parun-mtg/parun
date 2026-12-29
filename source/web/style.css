@@ -2807,7 +2807,7 @@ main.decks-screen {
 /* ---------- The game screen ---------- */
 
 /* A phone stacks the turn bar, the table, the hand and the prompt as a
-   sheet at the foot; from 900px the side column (card, prompt) stands
+   sheet at the foot; from 900px the side column (prompt) stands
    beside the table and the hand. */
 body:has(main.game) {
   overflow: hidden;
@@ -4680,7 +4680,7 @@ details.pile.phased .card {
   outline-offset: 2px;
 }
 
-/* ---------- The side column: prompt, card ---------- */
+/* ---------- The side column: prompt ---------- */
 
 /* On a phone, a sheet at the foot of the screen: the prompt. The
    card being read opens over the table. */
@@ -4993,16 +4993,6 @@ details.pile.phased .card {
   border: 1px solid var(--danger);
 }
 
-/* The card being read: an empty inspector shows only on a wide screen. */
-.inspector.empty {
-  display: none;
-}
-
-.inspector-hint {
-  color: var(--muted);
-  font-size: 14px;
-}
-
 /* The log, over the table but below the turn bar, whose foot page.js
    measures into --log-top as the log opens. */
 .log-panel {
@@ -5096,8 +5086,8 @@ details.pile.phased .card {
   color: var(--act);
 }
 
-/* From 900px: the side column beside the table and the hand: the card read
-   (in place of a sheet over the table), then at the foot the prompt; a replay's or an onlooker's prompt comes first. */
+/* From 900px: the side column beside the table and the hand, a game's prompt
+   at its foot, a replay's or an onlooker's at its top. */
 @media (min-width: 900px) {
   main.game {
     grid-template-columns: minmax(0, 1fr) var(--side-w);
@@ -5164,51 +5154,6 @@ details.pile.phased .card {
 
   #app .prompt button {
     min-height: 52px;
-  }
-
-  .inspector {
-    flex: 0 1 auto;
-    min-height: 0;
-    max-height: 45%;
-    overflow-y: auto;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .inspector.empty {
-    display: block;
-    padding: 16px 20px;
-  }
-
-  /* The sheet, as the column's section rather than a dialog over the table. */
-  .inspector .sheet-backdrop {
-    position: static;
-    display: block;
-    padding: 0;
-  }
-
-  #app .inspector button.scrim {
-    display: none;
-  }
-
-  .inspector .sheet {
-    max-width: none;
-    max-height: none;
-    overflow: visible;
-    padding: 16px 20px;
-    border-radius: 0;
-    border-top: 4px solid var(--c);
-    box-shadow: none;
-    animation: none;
-  }
-
-  .inspector .sheet h2 {
-    font-size: 17px;
-  }
-
-  /* The column is short, so the control leaves its height to the text. */
-  #app .inspector .views button {
-    min-height: 32px;
-    padding: 0 0.8em;
   }
 
 }
@@ -5378,18 +5323,28 @@ details.pile.phased .card {
   line-height: 1.45;
 }
 
-/* Over a sheet's text: the control picking which text it shows, then a note
-   on that text. */
+/* Under a sheet's text: tabs picking which text it shows. */
 .views {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.45em;
+  gap: 1.2em;
 }
 
 #app .views button {
   min-height: 44px;
-  padding: 0 1em;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--act-text);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+#app .views button.on {
+  border-bottom-color: var(--act);
+  color: var(--text);
 }
 
 /* Which printing the printed text is of. */
@@ -5430,8 +5385,32 @@ details.pile.phased .card {
   gap: 0.4em;
 }
 
+/* A cross at the sheet's top corner. */
 #app .sheet button.close {
-  text-align: center;
+  position: absolute;
+  top: 0.5em;
+  right: 0.5em;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.sheet button.close::before {
+  content: "\2715";
+  font-size: 18px;
+}
+
+.sheet-backdrop:not(.peek) .sheet:not(.faced) header {
+  padding-right: 40px;
+}
+
+.sheet-backdrop:not(.peek) .sheet.faced {
+  padding-top: 52px;
 }
 
 /* A card of several faces (Parun.Web.Card's sheet): each face a card of its
@@ -5495,6 +5474,48 @@ details.pile.phased .card {
 
 .sheet-backdrop.peek .sheet.stacked .faces {
   flex-direction: column;
+}
+
+/* Where there is room, the sheet of a card tapped stands beside the card
+   (page.js's placeSheet), the table and the prompt still in use. */
+@media (min-width: 600px) and (min-height: 521px) {
+  .sheet-backdrop:not(.peek) {
+    pointer-events: none;
+  }
+
+  #app .sheet-backdrop:not(.peek) .scrim {
+    display: none;
+  }
+
+  .sheet-backdrop:not(.peek) .sheet {
+    pointer-events: auto;
+    width: 340px;
+    max-height: 72dvh;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--control);
+    border-top: 5px solid var(--c);
+    border-radius: 14px;
+    animation: fade-in 0.12s ease-out;
+  }
+
+  .sheet-backdrop:not(.peek) .sheet.faced {
+    width: max-content;
+    max-width: calc(100vw - 2em);
+    padding-top: 52px;
+  }
+
+  .sheet-backdrop:not(.peek) .faces {
+    flex-wrap: nowrap;
+  }
+
+  .sheet-backdrop:not(.peek) .face {
+    flex: 0 0 auto;
+    width: 300px;
+  }
+
+  .sheet-backdrop:not(.peek) .sheet.stacked .faces {
+    flex-direction: column;
+  }
 }
 
 /* ---------- Hand-off and ending ---------- */

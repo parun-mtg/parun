@@ -482,7 +482,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         opponents = "Fiery Confluence deals 2 damage to each opponent."
     Spec.assertEqWith s "the modes" (fmap ObjectView.modes (PlayerView.Type.stack view)) [Seq.fromList (fmap ModeIndex.MkModeIndex [0, 1, 1])]
     Spec.assertEqWith s "the text client's line" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack ("Fiery Confluence with modes \"" <> each <> "\", \"" <> opponents <> "\" and \"" <> opponents <> "\"")]
-    Spec.assertEqWith s "the web client's sheet" (Foldable.concatMap (filter (Text.isPrefixOf (Text.pack "Mode")) . Web.Card.status Wording.unnamed Map.empty view) (PlayerView.Type.stack view)) (fmap (Text.pack . ("Mode: " <>)) [each, opponents, opponents])
+    Spec.assertEqWith s "the web client's sheet" (Foldable.concatMap (filter (Text.isPrefixOf (Text.pack "Mode")) . Web.Card.status False Wording.unnamed Map.empty view) (PlayerView.Type.stack view)) (fmap (Text.pack . ("Mode: " <>)) [each, opponents, opponents])
   -- CR 602.2b / 601.2b: alice, with five Forests, activates Helix Pinnacle's
   -- "{X}: Put X tower counters on this enchantment." with X = 3.
   Spec.it s "CR 602.2b an ability on the stack shows every seat its X" $ do
@@ -545,7 +545,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           _ -> S.aggressiveAnswer p
         attacked = S.runPure banding board (Engine.Combat.declareAttackers S.manaPerformer S.alice)
         view = PlayerView.viewFor (Viewpoint.Seat S.bob) attacked
-        bandLine = filter (Text.isPrefixOf (Text.pack "In a band")) . Web.Card.status Wording.unnamed Map.empty view
+        bandLine = filter (Text.isPrefixOf (Text.pack "In a band")) . Web.Card.status False Wording.unnamed Map.empty view
     Spec.assertEqWith s "all three attack" (Map.keys (PlayerView.Type.attackers view)) attackers
     Spec.assertEqWith s "the band" (PlayerView.Type.bands view) [banded]
     Spec.assertEqWith s "the web client's sheets" (fmap bandLine (PlayerView.Type.battlefield view)) [[Text.pack "In a band with Grizzly Bears"], [Text.pack "In a band with Benalish Hero"], []]
@@ -657,7 +657,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           let view = PlayerView.viewFor (Viewpoint.Seat pid) exiled
               seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
               held = foldMap SeatView.exile (seatOf S.bob view)
-              sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty view) (Foldable.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view <> held))
+              sheet oid = foldMap (Web.Card.status False Wording.unnamed Map.empty view) (Foldable.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view <> held))
           Spec.assertEqWith s (seat <> "the Giant links to the Priest") (fmap ObjectView.links held) [Seq.fromList [ObjectLink.ExiledWith priestId, ObjectLink.ReturnsWhenLeaves priestId]]
           Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack "Exiled with Banisher Priest") . sheet . ObjectView.object) held && not (Foldable.null held)) (seat <> "the Giant's sheet names the Priest")
           Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack "Returns when Banisher Priest leaves the battlefield") . sheet . ObjectView.object) held) (seat <> "and says what returns it")
@@ -768,7 +768,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
       let view = PlayerView.viewFor (Viewpoint.Seat pid) (Staged.state built)
           held = foldMap SeatView.exile (seatOf S.alice view)
       Spec.assertEqWith s (seatWords pid <> "the Bolt by name, and the Growth by none") (fmap (\o -> (Wording.cardName o, ObjectView.exiledBeforeGame o)) held) [(Text.pack "Lightning Bolt", Just (CardName.MkCardName (Text.pack "Arcane Savant"))), (Text.pack "Giant Growth", Nothing)]
-      Spec.assertEqWith s (seatWords pid <> "their sheets") (filter (Text.isPrefixOf (Text.pack "Exiled")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) held)) [Text.pack "Exiled before the game with cards named Arcane Savant"]
+      Spec.assertEqWith s (seatWords pid <> "their sheets") (filter (Text.isPrefixOf (Text.pack "Exiled")) (foldMap (Web.Card.status False Wording.unnamed Map.empty view) held)) [Text.pack "Exiled before the game with cards named Arcane Savant"]
   -- CR 702.75a / 406.3: hideaway's face-down card keeps its link, and the
   -- land names it only as a face-down card to a seat that may not look at it.
   Spec.it s "CR 702.75a a card hidden by Windbrisk Heights links to it, and bob's view of the land names it only as face down" $ do
@@ -786,7 +786,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Nothing -> Spec.assertFailure s "Windbrisk Heights should be on the battlefield"
       Just landId -> do
         let hidden pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat pid) played))
-            sheet pid = foldMap (Web.Card.status Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat pid) played)) (Foldable.find ((== landId) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat pid) played)))
+            sheet pid = foldMap (Web.Card.status False Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat pid) played)) (Foldable.find ((== landId) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat pid) played)))
         Spec.assertEqWith s "bob sees a face-down card" (fmap ObjectView.characteristics (hidden S.bob)) [Nothing]
         Spec.assertEqWith s "and its link to the land" (fmap ObjectView.links (hidden S.bob)) [Seq.singleton (ObjectLink.ExiledWith landId)]
         Spec.assertBool s (Foldable.elem (Text.pack "Exiled with it: a face-down card") (sheet S.bob)) ("bob's sheet of the land: " <> show (sheet S.bob))
@@ -820,7 +820,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         (g, g2) = S.addPermanent giant S.alice g1
         pair partner = Map.adjust (\o -> o {Object.paired = Just (Pairing.MkPairing partner S.alice)})
         gs = g2 {GameState.objects = pair g w (pair w g (GameState.objects g2))}
-        sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)) (Map.lookup oid (Wording.objects (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)))
+        sheet oid = foldMap (Web.Card.status False Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)) (Map.lookup oid (Wording.objects (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)))
         pairings oid = filter (Text.isPrefixOf (Text.pack "Paired")) (sheet oid)
     linkedBoth s gs w (ObjectLink.PairedWith g) "Paired with Hill Giant" "Paired with Wolfir Silverheart"
     Spec.assertEqWith s "the Giant links back" (linksOf S.bob gs g) [ObjectLink.PairedWith w]
@@ -953,7 +953,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
     Spec.assertEqWith s "alice controls it" (Projection.View.controllerOf host gs) (Just S.alice)
     Spec.assertEqWith s "no line" (affectedLines S.bob gs host) []
-    Spec.assertBool s (Foldable.elem (Text.pack "Attached to Goblin Piker") (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup aura (Wording.objects view)))) "the Aura says what it is attached to"
+    Spec.assertBool s (Foldable.elem (Text.pack "Attached to Goblin Piker") (foldMap (Web.Card.status False Wording.unnamed Map.empty view) (Map.lookup aura (Wording.objects view)))) "the Aura says what it is attached to"
   -- CR 613.1a: Mirrorweave aimed at Hill Giant copies it onto the Piker alone.
   Spec.it s "CR 613.1a a creature Mirrorweave made a copy says so, and the one copied not" $ do
     plains <- S.printingOf s registry "Plains"
@@ -2520,7 +2520,7 @@ linkedBoth s gs dependent link mine theirs =
   Foldable.for_ [S.alice, S.bob] $ \pid -> do
     let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
         seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
-        sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view))
+        sheet oid = foldMap (Web.Card.status False Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view))
         other = Web.Card.linkEnd link
     Spec.assertEqWith s (seat <> "the link") (linksOf pid gs dependent) [link]
     Spec.assertBool s (Foldable.elem (Text.pack mine) (sheet dependent)) (seat <> "its sheet: " <> show (sheet dependent))
@@ -2534,13 +2534,13 @@ affectedOf pid gs oid = foldMap (Foldable.toList . ObjectView.affectedBy) (Map.l
 affectedLines :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [Text.Text]
 affectedLines pid gs oid =
   let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
-   in filter (Text.isPrefixOf (Text.pack "Affected by")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
+   in filter (Text.isPrefixOf (Text.pack "Affected by")) (foldMap (Web.Card.status False Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
 
 -- The lines on `oid`'s sheet for the delayed triggers waiting on it.
 delayedLines :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [Text.Text]
 delayedLines pid gs oid =
   let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
-   in filter (Text.isPrefixOf (Text.pack "Delayed trigger")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
+   in filter (Text.isPrefixOf (Text.pack "Delayed trigger")) (foldMap (Web.Card.status False Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view)))
 
 -- The one permanent of this name.
 permanentNamed :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> String -> m ObjectId.ObjectId
@@ -2608,7 +2608,7 @@ comebacks :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
 comebacks pid gs =
   let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
       isComeback line = Foldable.any (\start -> Text.isPrefixOf (Text.pack start) line) ["Returns when", "Phases in when"]
-   in filter isComeback (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.elems (Wording.objects view)))
+   in filter isComeback (foldMap (Web.Card.status False Wording.unnamed Map.empty view) (Map.elems (Wording.objects view)))
 
 -- The permanents of that name, none phased out.
 permanentsNamed :: String -> GameState.GameState -> [ObjectId.ObjectId]

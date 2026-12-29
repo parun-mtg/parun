@@ -40,7 +40,6 @@ import qualified Parun.Web.Replay as Web.Replay
 import qualified Parun.Web.Scenario as Web.Scenario
 import qualified Parun.Web.Screen as Screen
 import qualified Parun.Web.Seat as Seat
-import qualified Parun.Web.Side as Side
 
 -- | The scenarios' names, the manifest's themes (or why it does not
 -- decode), and each scenario's description from the titles
@@ -176,6 +175,7 @@ viewer page moved registry name played solution scenario given = do
         let moveTo target = if target == at then go playing at stop viewing Nothing else reach target >>= \next -> go (playing && target < count) target next viewing Nothing
             read' object pinned = Web.Replay.board frame >>= \board -> readingOf board object pinned
             tappedOpen = maybe False Web.Card.pinned reading
+            askingPrinted event = Monad.when (Web.Question.showsPrinted event) (Browser.askPrinted page (Screen.MkReplay (Web.Replay.MkTable Web.Question.MkPrintedTexts)))
         case tapped of
           Screen.MkReplay event -> case event of
             Web.Replay.MkStep way -> do
@@ -186,11 +186,11 @@ viewer page moved registry name played solution scenario given = do
               maybe (go playing at stop viewing reading) (moveTo . min count) (Web.Replay.scrubbedTo (value : queued))
             Web.Replay.MkPlay on -> go (on && at < count) at stop viewing reading
             Web.Replay.MkSeat pid -> go playing at stop pid reading
-            Web.Replay.MkTable (Web.Question.MkRead object) -> go playing at stop viewing (Foldable.asum [read' object True, reading])
+            Web.Replay.MkTable event'@(Web.Question.MkRead object) -> askingPrinted event' >> go playing at stop viewing (Foldable.asum [read' object True, reading])
             Web.Replay.MkTable (Web.Question.MkPeek object) | not tappedOpen -> go playing at stop viewing (Foldable.asum [read' object False, reading])
             Web.Replay.MkTable Web.Question.MkUnpeek | not tappedOpen -> go playing at stop viewing Nothing
             Web.Replay.MkTable Web.Question.MkPrintedTexts -> go playing at stop viewing reading
-            Web.Replay.MkTable (Web.Question.MkSwitch v) -> Monad.when (v == Side.MkPrinted) (Browser.askPrinted page (Screen.MkReplay (Web.Replay.MkTable Web.Question.MkPrintedTexts))) >> go playing at stop viewing (fmap (\r -> r {Web.Card.choice = Just v}) reading)
+            Web.Replay.MkTable event'@(Web.Question.MkSwitch v) -> askingPrinted event' >> go playing at stop viewing (fmap (\r -> r {Web.Card.choice = Just v}) reading)
             Web.Replay.MkTable Web.Question.MkClose -> go playing at stop viewing Nothing
             Web.Replay.MkDownload k -> Foldable.traverse_ (downloadPlayed k) played >> go playing at stop viewing reading
             Web.Replay.MkBranch -> pure (MkPlayOn at viewing)

@@ -84,16 +84,22 @@ spec s registry = Spec.describe s "WebCard" $ do
     Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "It has no abilities."]]
     Spec.assertBool s (pressed "Rendered" html && has "It has no abilities." html) "opens rendered"
 
-  Spec.it s "an unchanged creature opens on its Oracle text, its abilities rendered beside it" $ do
+  Spec.it s "an unchanged creature opens rendered, its Oracle text offered for its reminder text alone" $ do
     (reading, html) <- sheetOf "Serra Angel" [] still True Nothing
     Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered reading) [[Text.pack "Flying", Text.pack "Vigilance"]]
-    Spec.assertBool s (pressed "Oracle" html && not (has note html)) "opens on Oracle"
+    Spec.assertBool s (pressed "Rendered" html && not (has note html)) "opens rendered"
+    Spec.assertBool s (not (has "Keyword abilities" html)) "which says its keywords once"
+    Spec.assertEqWith s "the text over its tabs" (Text.isInfixOf (Text.pack "class=\"views\"") (snd (Text.breakOn (Text.pack "class=\"oracle\"") (Html.toText html)))) True
+    (_, bears) <- sheetOf "Grizzly Bears" [] still True Nothing
+    Spec.assertBool s (not (has "aria-pressed" bears) && not (has "It has no abilities." bears)) "no abilities: no text and no tabs"
+    (_, archers) <- sheetOf "Elvish Archers" [] still True Nothing
+    Spec.assertBool s (has "<p>First strike</p>" archers && not (has "aria-pressed" archers)) "Oracle text the same: no tabs"
     Spec.assertEqWith s "each button sends its view" (taps "Oracle" html, taps "Rendered" html) (Just (Just Side.MkOracle), Just (Just Side.MkRendered))
 
   Spec.it s "a preview has no control and shows what the sheet opens on" $ do
     (_, plain) <- sheetOf "Serra Angel" [] still False Nothing
     (_, stripped) <- sheetOf "Serra Angel" ["Humility"] still False Nothing
-    Spec.assertBool s (not (has "aria-pressed" plain) && has "Flying" plain) "Oracle"
+    Spec.assertBool s (not (has "aria-pressed" plain) && has "Flying" plain) "plain"
     Spec.assertBool s (not (has "aria-pressed" stripped) && has "It has no abilities." stripped) "Rendered"
 
   Spec.it s "an ability the renderer can't word is a note in the rendered view, and the Oracle text once changed has its own" $ do
