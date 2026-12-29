@@ -30,6 +30,7 @@ import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Effect as Effect
@@ -110,7 +111,7 @@ numbers = [Oracle.Filter.Singular, Oracle.Filter.Plural]
 -- them name.
 untargeted :: ZoneScope.ZoneScope -> String -> Oracle.Filter.Number -> [Grammar ObjectRef.ObjectRef]
 untargeted graveyards place number_ =
-  let chosen (n, f) =
+  let chosen different (n, f) =
         ObjectRef.ChosenCardInGraveyard
           ChosenCardInGraveyard.MkChosenCardInGraveyard
             { ChosenCardInGraveyard.chooser = Chooser.TheController,
@@ -118,11 +119,14 @@ untargeted graveyards place number_ =
               ChosenCardInGraveyard.filter = f,
               ChosenCardInGraveyard.count = n,
               ChosenCardInGraveyard.total = Nothing,
-              ChosenCardInGraveyard.differentIn = Set.empty
+              ChosenCardInGraveyard.differentIn = different
             }
       random (n, f) = ObjectRef.RandomCardInGraveyard RandomCardInGraveyard.MkRandomCardInGraveyard {RandomCardInGraveyard.players = graveyards, RandomCardInGraveyard.filter = f, RandomCardInGraveyard.count = n}
       certain = Grammar.partial (\(n, f) -> case n of HowMany.Exactly q -> Just (q, f); HowMany.UpTo _ -> Nothing) (\(q, f) -> Just (HowMany.Exactly q, f)) (picked number_)
-   in [ Grammar.embed chosen (\r -> case r of ObjectRef.ChosenCardInGraveyard c -> Just (ChosenCardInGraveyard.count c, ChosenCardInGraveyard.filter c); _ -> Nothing) (Grammar.after (picked number_) place),
+      -- CR 201.2b.
+      apart (words_, different) = Grammar.embed (chosen different) (\r -> case r of ObjectRef.ChosenCardInGraveyard c -> Just (ChosenCardInGraveyard.count c, ChosenCardInGraveyard.filter c); _ -> Nothing) (Grammar.after (picked number_) (words_ <> place))
+   in [ apart ("", Set.empty),
+        apart (" with different names", Set.singleton DifferentIn.Names),
         Grammar.embed random (\r -> case r of ObjectRef.RandomCardInGraveyard c -> Just (RandomCardInGraveyard.count c, RandomCardInGraveyard.filter c); _ -> Nothing) (Grammar.choice [Grammar.after certain (" at random" <> place), Scope.rarely (Grammar.after certain (place <> " at random"))])
       ]
 
@@ -143,6 +147,7 @@ fromGraveyards =
         relation <- [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer]
         n <- numbers
         [taking n (relation == PlayerRelation.You) Nothing (Reference.inSlot (Reference.targetCard relation n))]
+      kindred = [taking Oracle.Filter.Plural True Nothing Reference.kindredCards]
       theirs = fmap (\n -> taking n False Nothing (Reference.inSlot (Reference.targetCardOfTheirs n))) numbers
       others = do
         (relation, place) <- [(PlayerRelation.You, " from your graveyard"), (PlayerRelation.AnyPlayer, " from a graveyard"), (PlayerRelation.Opponent, " from an opponent's graveyard")]
@@ -157,7 +162,7 @@ fromGraveyards =
       -- A source that has left is not "~" but the card it became, "it".
       named = Grammar.choice [Grammar.admitting (\s _ -> Maybe.isNothing (Scope.departed s)) Reference.source, Grammar.admitting (\s slot -> slot == Target.selfSlot || Foldable.elem Target.selfSlot (Scope.antecedent s)) (Reference.pronoun "it")]
       itself = taking Oracle.Filter.Singular True (Just Zone.Graveyard) (Reference.inSlot (Grammar.after named " from your graveyard"))
-   in Grammar.choice (targets <> theirs <> others <> every <> [itself])
+   in Grammar.choice (targets <> kindred <> theirs <> others <> every <> [itself])
 
 -- | Cards another ability of the source has exiled (CR 607.2a).
 fromExile :: Grammar Taken

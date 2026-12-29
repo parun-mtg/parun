@@ -32,40 +32,44 @@
                             "value": 2
                           },
                           "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        },
+                        {
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "ref": {
                             "type": "EachMatching",
                             "value": {
                               "type": "And",
                               "value": [
                                 {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsBound",
+                                    "value": "target"
+                                  }
+                                },
+                                {
                                   "type": "HasCardType",
                                   "value": "Creature"
                                 },
                                 {
-                                  "type": "IsInZone",
-                                  "value": "Battlefield"
-                                },
-                                {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "IsBound",
-                                      "value": "target"
-                                    },
-                                    {
-                                      "type": "Shares",
+                                  "type": "Shares",
+                                  "value": {
+                                    "anchor": {
+                                      "type": "Bound",
                                       "value": {
-                                        "anchor": {
-                                          "type": "Bound",
-                                          "value": {
-                                            "slot": "target"
-                                          }
-                                        },
-                                        "trait": {
-                                          "type": "Color"
-                                        }
+                                        "slot": "target"
                                       }
+                                    },
+                                    "trait": {
+                                      "type": "Color"
                                     }
-                                  ]
+                                  }
                                 }
                               ]
                             }

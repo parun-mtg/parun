@@ -45,6 +45,7 @@ import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterSpread as CounterSpread
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnThis as CountersOnThis
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.ExilePermanents as ExilePermanents
@@ -511,6 +512,10 @@ component =
         _ -> False
       others g = Grammar.choice [Grammar.before "other " (Reference.other g), g]
       discarding how (n, f) = CostComponent.DiscardCards DiscardCards.MkDiscardCards {DiscardCards.count = ObjectCount.Exactly n, DiscardCards.whichCards = f, DiscardCards.selection = how, DiscardCards.sharing = Nothing, DiscardCards.differentIn = Set.empty}
+      discards_ make = Grammar.embed make (\c -> Monad.mfilter ((== c) . make) (discarded c))
+      apart c = case c of
+        CostComponent.DiscardCards d -> CostComponent.DiscardCards d {DiscardCards.differentIn = Set.singleton DifferentIn.Names}
+        _ -> c
       discarded c = case c of
         CostComponent.DiscardCards d | ObjectCount.Exactly n <- DiscardCards.count d -> Just (n, DiscardCards.whichCards d)
         _ -> Nothing
@@ -612,8 +617,10 @@ component =
             -- CR 903.4.
             Grammar.exactly "Pay life equal to the number of colors in your commanders' color identity" (CostComponent.PayComputedLife ComputedLife.CommanderColorCount),
             Grammar.embed CostComponent.PayEnergy (\c -> case c of CostComponent.PayEnergy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
-            Grammar.embed (discarding CardSelection.ByChoice) discarded (Grammar.before "Discard " (numbered Noun.Card "")),
-            Grammar.embed (discarding CardSelection.AtRandom) discarded (Grammar.before "Discard " (numbered Noun.Card " at random")),
+            discards_ (discarding CardSelection.ByChoice) (Grammar.before "Discard " (numbered Noun.Card "")),
+            -- CR 201.2b.
+            discards_ (apart . discarding CardSelection.ByChoice) (Grammar.before "Discard " (numbered Noun.Card " with different names")),
+            discards_ (discarding CardSelection.AtRandom) (Grammar.before "Discard " (numbered Noun.Card " at random")),
             Grammar.exactly ("Discard " <> Reference.self) (CostComponent.DiscardThis DiscardCause.Ordinary),
             Grammar.exactly ("Reveal " <> Reference.self <> " from your hand") CostComponent.RevealThis,
             Grammar.exactly "Discard your hand" everything,

@@ -206,6 +206,7 @@ statements mood =
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
     <> (Monad.guard (mood == Mood.Had) *> [Combat.compelled])
     <> [ Changing.change quotation mood,
+         Changing.crowned quotation mood,
          Changing.altered quotation mood,
          Grammar.only (Copying.becoming quotation mood),
          players mood

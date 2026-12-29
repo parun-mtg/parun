@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -47,12 +48,14 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Operand as Operand
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Protection as Protection
 import qualified Parun.Types.Prototype as Prototype
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Splice as Splice
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.SuspendCounters as SuspendCounters
+import qualified Parun.Types.Trait as Trait
 
 type Grammar = Reference.Grammar
 
@@ -80,7 +83,9 @@ alone = Grammar.embed pure (\ks -> case ks of [k] -> Just k; _ -> Nothing) keywo
 -- protection from black and from red".
 several :: String -> Grammar [Keyword.Type.Keyword]
 several conjunction =
-  let front = Grammar.after (Grammar.separated (Grammar.word ", ") keyword) (" " <> conjunction <> " ")
+  let listing = Grammar.separated (Grammar.word ", ") keyword
+      several_ = Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . Just) (Monad.mfilter ((> 1) . Foldable.length) . Just) listing
+      front = Grammar.choice [Grammar.after listing (" " <> conjunction <> " "), Grammar.after several_ (", " <> conjunction <> " ")]
    in Grammar.choice
         [ Grammar.listed conjunction keyword,
           protections,
@@ -97,7 +102,11 @@ protections =
       protected = protecting
       -- What follows the first says "from" and not "protection".
       again = Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse protection s (Text.pack "protection " <> t), Grammar.render = \s k -> foldMap (\(t, after) -> foldMap (\rest -> [(rest, after)]) (Text.stripPrefix (Text.pack "protection ") t)) (Grammar.render protection s k)}
-   in Grammar.before "protection " (Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . Just) (Monad.mfilter ((> 1) . Foldable.length) . Just) (Grammar.listed "and" again))
+   in Grammar.choice
+        [ -- CR 702.16h.
+          Grammar.exactly "protection from each color" Keyword.fromEachColor,
+          Grammar.before "protection " (Grammar.partial (Monad.mfilter ((> 1) . Foldable.length) . Just) (Monad.mfilter ((> 1) . Foldable.length) . Just) (Grammar.listed "and" again))
+        ]
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
@@ -147,13 +156,15 @@ chosenWalk = Grammar.partial (Just . Keyword.Type.Landwalk) (const Nothing) (Gra
 qualified :: [Grammar Keyword.Type.Keyword]
 qualified =
   let parsed literal make = Grammar.partial (Just . make) (const Nothing) (Grammar.before literal (Grammar.admitting (const (not . laden)) quality))
-      -- 'Keyword.quality' has no words for counters.
+      -- 'Keyword.quality' has no words for counters or for an object named before.
       laden f = case f of
         Filter.HasCounters {} -> True
+        Filter.Shares _ (Anchor.Bound _ _) -> True
         _ -> False
    in [ parsed "protection from " (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing)),
         Grammar.partial (Just . (\f -> Keyword.Type.Protection (Protection.MkProtection f Nothing))) (\k -> case k of Keyword.Type.Protection (Protection.MkProtection f Nothing) | laden f -> Just f; _ -> Nothing) (Grammar.before "protection from " (Grammar.admitting (const laden) quality)),
-        parsed "hexproof from " (Keyword.Type.Hexproof . Just),
+        -- Not implemented: "hexproof from each of its colors" (gap #16401).
+        Grammar.admitting (const (/= Keyword.Type.Hexproof (Just (Filter.Shares Trait.Color Anchor.Evaluated)))) (parsed "hexproof from " (Keyword.Type.Hexproof . Just)),
         parsed "affinity for " Keyword.Type.Affinity
       ]
 
@@ -165,7 +176,7 @@ quality =
       valued f = case f of
         Filter.Measures m -> Measures.measure m == Measure.ManaValue
         _ -> False
-      adjectives = fmap Filter.HasColor [minBound .. maxBound] <> [counted Comparison.AtLeast 2, counted Comparison.Exactly 1, Filter.And []] <> types
+      adjectives = fmap Filter.HasColor [minBound .. maxBound] <> [counted Comparison.AtLeast 2, counted Comparison.Exactly 1, Filter.And [], Filter.OfRelatedPlayer PlayerRelation.Opponent, Filter.Shares Trait.Color Anchor.Evaluated, Keyword.amongYours] <> types
    in Grammar.choice
         [ Grammar.spelled (Foldable.concatMap (\f -> fmap (\t -> (t, f)) (take 1 (Keyword.quality Text.empty f))) adjectives),
           Grammar.admitting (const valued) Noun.measured,
@@ -174,6 +185,8 @@ quality =
           Noun.having (Set.member Scope.CardType) (Grammar.exactly "the chosen card type" (Filter.HasChosenCardType ChoiceOrdinal.First)),
           Grammar.before "the " Noun.chosenQuality,
           Grammar.before "that " Noun.settledQuality,
+          -- CR 702.16i.
+          Grammar.before "each of " (Grammar.after (Grammar.embed (Filter.Shares Trait.Color . Anchor.Bound Nothing) (\f -> case f of Filter.Shares Trait.Color (Anchor.Bound Nothing slot) -> Just slot; _ -> Nothing) (Reference.possessed Reference.that)) " colors"),
           Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
         ]
 

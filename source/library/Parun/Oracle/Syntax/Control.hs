@@ -46,6 +46,7 @@ exchanged =
    in Grammar.embed Effect.ExchangeControl (\e -> case e of Effect.ExchangeControl sides -> Just sides; _ -> Nothing) . Reference.forgetting . Grammar.before "exchange control of " $
         Grammar.choice
           [ Grammar.embed (ControlSides.BetweenSlots . uncurry ControlSlots.MkControlSlots) (\sides -> case sides of ControlSides.BetweenSlots (ControlSlots.MkControlSlots a b) -> Just (a, b); _ -> Nothing) (Grammar.both (Grammar.after one " and ") one),
+            Grammar.embed (ControlSides.BetweenSlots . uncurry ControlSlots.MkControlSlots) (\sides -> case sides of ControlSides.BetweenSlots (ControlSlots.MkControlSlots a b) -> Just (a, b); _ -> Nothing) Reference.kindredPair,
             Grammar.embed ControlSides.WithSource (\sides -> case sides of ControlSides.WithSource slot -> Just slot; _ -> Nothing) (Grammar.before (Reference.self <> " and ") one),
             Grammar.embed ControlSides.WithinSlot (\sides -> case sides of ControlSides.WithinSlot slot -> Just slot; _ -> Nothing) (Reference.targetPermanent Oracle.Filter.Plural)
           ]

@@ -112,8 +112,10 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$bears"
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$bears"
+          ]
         }
       },
       "player": "bob",

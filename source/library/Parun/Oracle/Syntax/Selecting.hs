@@ -232,7 +232,11 @@ selecting doing =
         One _ -> es
         Each relation -> [looping relation holder es]
       resting = Grammar.choice [Grammar.word ", then sacrifices the rest", Grammar.word " and sacrifices the rest", Scope.rarely (Grammar.word ", then sacrifices all other creatures they control")]
-      acting = Grammar.before " and " (agreeing doing)
+      -- Of a permanent that can't be sacrificed there would be no choice (CR 608.2d).
+      sacrifices e = case e of
+        Effect.Sacrifice _ -> True
+        _ -> False
+      acting = Grammar.before " and " (Grammar.admitting (const (not . sacrifices)) (agreeing doing))
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens chooser,
           Grammar.parse = \s t -> do

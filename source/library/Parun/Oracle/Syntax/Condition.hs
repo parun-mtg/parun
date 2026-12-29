@@ -32,6 +32,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AbilityAct as AbilityAct
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackedDuring as AttackedDuring
@@ -689,7 +690,9 @@ ofNamed =
       present c = case c of
         Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) | Filter.And (Filter.IsBound slot : fs@(_ : _)) <- Count.Type.filter n -> Just (slot, Noun.conjunction fs)
         _ -> Nothing
-      standing_ = Grammar.choice [described "" (Reference.pronoun "it's "), described " is " Reference.that, denying "" (Reference.pronoun "it isn't "), Syntax.Scope.rarely (denying "" (Reference.pronoun "it's not ")), denying " isn't " Reference.that]
+      standing_ = Grammar.choice [described "" (Reference.pronoun "it's "), described " is " Reference.that, denying "" (Reference.pronoun "it isn't "), Syntax.Scope.rarely (denying "" (Reference.pronoun "it's not ")), denying " isn't " Reference.that, akin]
+      -- Nothing is said to share with itself.
+      akin = Grammar.admitting (const (\(slot, f) -> Foldable.notElem (Noun.likenessOf f) [Nothing, Just (Anchor.Bound Nothing slot)])) (Grammar.both (another (Grammar.choice [Reference.pronoun "it", Reference.that])) (Noun.akinAs " shares " " doesn't share "))
       denying verb = Grammar.embed (fmap Filter.Not) (traverse (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)) . described verb
       -- No spell is on the battlefield, so one is asked of as it is or was.
       aSpell s = Foldable.elem (Text.pack "spell") (Syntax.Scope.called s)
