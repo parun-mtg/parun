@@ -286,11 +286,14 @@ spec s dataRoot registry = Spec.describe s "Draft" $ do
     Spec.assertEqWith s "used" (asks cards used) (Just Draft.MkPick)
     declined <- tapped "No" asked
     Spec.assertEqWith s "declined" (Draft.picks (seatOf 0 declined)) [card "Cogwork Librarian", card "Unsummon"]
-    (card2, cards2, start2) <- dealt [["Archdemon of Paliano", "Ornithopter", "Memnite"], take 3 bears, ["Shock", "Unsummon", "Storm Crow"]]
-    unseen <- answering cards2 start2 [pick (card2 "Archdemon of Paliano")]
-    let hidden = Html.toText (Drafting.view (Drafting.new (Text.pack "Test draft") [] cards2 unseen))
-    Spec.assertBool s (Text.isInfixOf (Text.pack "Draft a card at random") hidden) "at random"
-    Spec.assertBool s (not (Foldable.any (\t -> Text.isInfixOf (Text.pack t) hidden) ["Shock", "Unsummon", "Storm Crow"])) "the pack unseen"
+    (card2, cards2, start2) <- dealt [["Cogwork Librarian", "Ornithopter", "Memnite", "Forest"], bears, ["Shock", "Archdemon of Paliano", "Unsummon", "Swamp"]]
+    unseen <- answering cards2 start2 [pick (card2 "Cogwork Librarian"), pick (card2 "Archdemon of Paliano"), Draft.MkGoOn]
+    more <- answering cards2 unseen [Draft.MkRandom]
+    let shown draft = Html.toText (Drafting.view (Drafting.new (Text.pack "Test draft") [] cards2 draft))
+        passed = fmap (Text.unpack . CardName.unwrap . Draft.nameOf cards2) (foldMap (Draft.pack . seatOf 0 . Draft.during) (Draft.asked cards2 more))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Draft a card at random") (shown unseen)) "at random"
+    Spec.assertEqWith s "an additional card offered of one" (asks cards2 more, Foldable.length passed) (Just Draft.MkAnother, 1)
+    Spec.assertBool s (not (Foldable.any (\t -> Text.isInfixOf (Text.pack t) (shown more)) passed)) "the pack unseen"
 
   Spec.it s "Lore Seeker adds a pack, drafted next and passed on behind the one it came from" $ do
     (card, cards, start) <- dealt [["Lore Seeker", "Ornithopter", "Memnite"], take 3 bears, take 3 birds]

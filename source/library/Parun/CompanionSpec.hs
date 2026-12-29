@@ -50,6 +50,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
+import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Object as Object
@@ -60,6 +61,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.RuleFamily as RuleFamily
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -175,6 +177,17 @@ revealing s registry = Spec.describe s "CR 103.2b the reveal" $ do
   -- CR 103.2b's "if any players WISH to reveal": declining is an answer, and the
   -- default one. The board is alice's from the case above, so the only difference
   -- is what the answerer said.
+  Spec.it s "CR 100.2b / 702.139a Yorion asks twenty cards over a minimum Advantageous Proclamation reduces" $ do
+    yorion <- S.printingOf s registry "Yorion, Sky Nomad"
+    forest <- S.printingOf s registry "Forest"
+    proclamation <- S.printingOf s registry "Advantageous Proclamation"
+    let limited = GameSettings.plain {GameSettings.format = Just (Format.MkFormat RuleFamily.Limited Nothing Set.empty)}
+        revealed conspiring =
+          fmap (Maybe.isJust . Player.companion) . Map.lookup S.alice . GameState.players $
+            setupWith limited revealingAnswer (deckOf yorion [(forest, 55)]) {Deck.conspiracies = conspiring} (Deck.fromCards (Map.singleton forest 40))
+    Spec.assertEqWith s "55 of 35" (revealed (Map.singleton proclamation 1)) (Just True)
+    Spec.assertEqWith s "55 of 40" (revealed Map.empty) (Just False)
+
   Spec.it s "CR 103.2b a player who declines reveals nothing" $ do
     (_, aliceDeck, _) <- decks s registry
     let revealed = setup revealingAnswer aliceDeck aliceDeck

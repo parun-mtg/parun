@@ -46,6 +46,22 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "PlayLand Plains",
+            "Activate $realm"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "PlayLand": "Plains"
       }
