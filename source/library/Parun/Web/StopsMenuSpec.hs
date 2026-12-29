@@ -15,10 +15,11 @@ import qualified Parun.Web.StopsMenu as StopsMenu
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.StopsMenu" $ do
-  let -- The settings the button of this accessible name sends, where the form
+  let menu = StopsMenu.view id Nothing
+      -- The settings the button of this accessible name sends, where the form
       -- it stores reads back as them.
       tap name setting = do
-        let page = StopsMenu.view setting
+        let page = menu setting
         path <- Html.search (\html -> isButton html && Html.spoken html == Text.pack name) page
         next <- Html.handler (Text.pack "click") path page
         kept <- Html.at path page >>= property "data-level" >>= Stops.readStored
@@ -30,11 +31,11 @@ spec s = Spec.describe s "Parun.Web.StopsMenu" $ do
       property name html = case html of
         Html.MkElement node -> Html.propertyOf (Text.pack name) node
         Html.MkText _ -> Nothing
-      buttons = Html.elements (Text.pack "button") . StopsMenu.view
+      buttons = Html.elements (Text.pack "button") . menu
       states name setting = Maybe.mapMaybe (\html -> fmap ((,) (Text.unpack (Html.spoken html)) . Text.unpack) (property name html)) (buttons setting)
-      title = Maybe.listToMaybe . fmap (Text.unpack . Html.content) . Html.elements (Text.pack "summary") . StopsMenu.view
+      title = Maybe.listToMaybe . fmap (Text.unpack . Html.content) . Html.elements (Text.pack "summary") . menu
       set cell stop setting = setting {Stops.grid = Map.insert cell stop (Stops.grid setting)}
-      rows setting = fmap (fmap (Text.unpack . Html.content) . cellsOf) (Html.elements (Text.pack "tr") (StopsMenu.view setting))
+      rows setting = fmap (fmap (Text.unpack . Html.content) . cellsOf) (Html.elements (Text.pack "tr") (menu setting))
       cellsOf row = Html.elements (Text.pack "th") row <> Html.elements (Text.pack "button") row
 
   Spec.it s "presses the preset chosen, and says Custom, none pressed, for any other settings" $ do
@@ -44,6 +45,13 @@ spec s = Spec.describe s "Parun.Web.StopsMenu" $ do
     Spec.assertEqWith s "custom" (presses custom) [("Full control", "false"), ("Standard", "false"), ("Auto", "false")]
     Spec.assertEqWith s "each sends its settings" (fmap (\name -> tap name custom) ["Full control", "Standard", "Auto"]) (fmap Just [Stops.full, Stops.standard, Stops.auto])
     Spec.assertEqWith s "named" (fmap title [Stops.full, Stops.standard, Stops.auto, custom]) (fmap Just ["Stops: Full control", "Stops: Standard", "Stops: Auto", "Stops: Custom"])
+
+  Spec.it s "beside a Pass, holds the other ways to pass, then the stops under their preset's name" $ do
+    let way name = Html.element (Text.pack "button") [] [Html.text (Text.pack name)]
+        joined = StopsMenu.view id (Just [way "Pass to end step"]) Stops.auto
+        named tag = fmap (Text.unpack . Html.spoken) . Html.elements (Text.pack tag)
+    Spec.assertEqWith s "the ways first" (take 2 (named "button" joined)) ["Pass to end step", "Full control"]
+    Spec.assertEqWith s "folded" (named "summary" joined) ["More ways to pass", "Automatic passing: Auto", "Customize"]
 
   Spec.it s "draws every row's stops on the seat's turn and on others', at each preset" $ do
     let every stop = fmap (\row -> [row, stop, stop]) ["Upkeep", "Draw", "Precombat main", "Beginning of combat", "Declare attackers", "Declare blockers", "Combat damage", "End of combat", "Postcombat main", "End step"]

@@ -835,7 +835,7 @@ function dockHeight() {
 function holdDock(height) {
   const side = dock();
   if (!side) return;
-  if (side.querySelector(".prompt > .waiting")) side.style.minHeight = `${height}px`;
+  if (side.querySelector(".prompt .waiting")) side.style.minHeight = `${height}px`;
   else side.style.removeProperty("min-height");
 }
 
@@ -870,7 +870,7 @@ for (const type of events) {
     const chosen = type === "click" ? event.target.closest("[data-level]") : null;
     if (chosen) {
       localStorage.setItem("parun-level", chosen.dataset.level);
-      if (chosen.closest(".presets")) chosen.closest("details").open = false;
+      if (chosen.closest(".presets")) chosen.closest("details.auto-pass").open = false;
     }
     // A tap shows the page busy until the engine next patches it, and a
     // button that answers (data-pending) pending: style.css words it, so the
@@ -878,6 +878,8 @@ for (const type of events) {
     const tapped = type === "click" ? event.target.closest("button") : null;
     if (type === "change") typedWaits = true;
     if (tapped) {
+      // So does a way to pass, in the same menu.
+      if (!chosen && tapped.closest("details.auto-pass")) tapped.closest("details.auto-pass").open = false;
       tapWaits = typedWaits;
       document.body.classList.add("busy");
       if (tapped.hasAttribute("data-pending")) tapped.setAttribute("aria-busy", "true");
@@ -1185,7 +1187,7 @@ function unkey() {
 // Gives the main button Enter, then numbers 1 to 9 and 0 the buttons a
 // card sheet over the table offers, or else the prompt's: in the order
 // shown, but the main button, any with a key of the view's, the damage
-// rows' amounts and cards' tiles. A prompt's numbers follow its own
+// rows' amounts, cards' tiles and the menu beside Pass. A prompt's numbers follow its own
 // buttons, so the same kind of prompt numbers alike; a meaning that recurs
 // has its letter.
 function rekey() {
@@ -1197,7 +1199,7 @@ function rekey() {
   const main = sheet ? null : mainButton();
   if (main && !main.hasAttribute("aria-keyshortcuts")) give(main, "Enter");
   const candidates = sheet ? sheet.querySelectorAll(".sheet-actions button") : root.querySelectorAll(".prompt button");
-  const numbered = Array.from(candidates).filter((button) => button !== main && !button.disabled && !button.hasAttribute("aria-keyshortcuts") && !button.closest(".segmented, .stepper") && !button.classList.contains("card"));
+  const numbered = Array.from(candidates).filter((button) => button !== main && !button.disabled && !button.hasAttribute("aria-keyshortcuts") && !button.closest(".segmented, .stepper, .auto-pass") && !button.classList.contains("card"));
   // Buttons that are numbers themselves (choosing X) each take their own digit.
   if (numbered.length > 0 && numbered.every((button) => /^\d+$/.test(button.textContent))) {
     for (const button of numbered) if (/^\d$/.test(button.textContent)) give(button, button.textContent);

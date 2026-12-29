@@ -237,7 +237,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "skip" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "End turn")) (Just (Question.Web.MkReplied (R.Number 0)))
     Spec.assertEqWith s "not automatic" (Question.Web.automatic Stops.standard request) Nothing
     Spec.assertBool s (Text.isInfixOf (Text.pack "<button class=\"turn\" type=\"button\" aria-keyshortcuts=\"E\" data-pending=\"Passing\x2026\">End turn</button>") page) "E ends the turn, a button in the turn's colour"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "<h3 class=\"subhead\">Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button>") page) "the land play lapses, under its heading, and keeps its name's case"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button>") page) "the land play keeps its name's case"
     -- The hand's Mountain is lit, since the seat may play it, and tapping it reads it.
     Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"hand\"") page) "hand"
     Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"card c-land playable reads\"") page) "playable"
@@ -915,24 +915,24 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     -- The note on the first half's side.
     Spec.assertEqWith s "given flashback" (sheetIn Zone.Graveyard withLier) (Just (Right (take 1 printedText <> [Text.pack "Its abilities have changed; this text may be out of date."] <> drop 1 printedText)))
 
-  Spec.it s "CR 104.3a the turn bar carries the auto-pass level and the settings button, whose concession leaves at the seat's priority" $ do
+  Spec.it s "CR 104.3a the question's foot carries the auto-pass level and the turn bar the settings button, whose concession leaves at the seat's priority" $ do
     let request = requestFor S.threePlayerGame (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         asked = Question.Web.view Wording.unnamed request Question.Web.blank
         watched = Maybe.fromMaybe (Html.text Text.empty) (Question.Web.watching Wording.unnamed (Just S.alice) [] False request Question.Web.blank)
         within prefix = Html.search (Text.isPrefixOf (Text.pack prefix) . Html.toText)
         conceding html = within "<button class=\"settings-button\"" html >>= \path -> Html.handler (Text.pack "concede") path html
-        bar html = within "<div class=\"turn-bar" html >>= \path -> Html.at path html
+        foot html = within "<div class=\"foot\"" html >>= \path -> Html.at path html
         prompt = within "<section class=\"prompt\"" asked >>= \path -> Html.at path asked
-        level html = bar html >>= \inner -> Html.labelled (Text.pack "button") (Text.pack "Auto") inner >>= \path -> Html.handler (Text.pack "click") path inner
+        level html = foot html >>= \inner -> Html.labelled (Text.pack "button") (Text.pack "Auto") inner >>= \path -> Html.handler (Text.pack "click") path inner
         stepped pending = fmap (\event -> Question.Web.step Wording.unnamed pending Set.empty event Text.empty) (conceding (Question.Web.view Wording.unnamed pending Question.Web.blank))
     Spec.assertEqWith s "the menu's Concede leaves at once" (stepped request) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "CR 724.6 but passes where the seat decides for another" (stepped request {Request.question = (Request.question request) {Question.for = Just S.bob}}) (Just (Question.Web.MkReplied (R.Number 0)))
     Spec.assertEqWith s "CR 730.1a in a subgame too" (stepped request {Request.depth = 1}) (Just Question.Web.MkConceded)
     Spec.assertEqWith s "and while the engine moves on, the board only watched" (conceding watched) (Just Question.Web.MkConcede)
-    Spec.assertEqWith s "the level is chosen in the turn bar" (level asked) (Just (Question.Web.MkLevel Stops.auto))
+    Spec.assertEqWith s "the level is chosen in the foot" (level asked) (Just (Question.Web.MkLevel Stops.auto))
     Spec.assertEqWith s "and while watching" (level watched) (Just (Question.Web.MkLevel Stops.auto))
-    Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "aria-pressed=\"false\">Auto</button>") . Html.toText) (bar watched)) "not disabled while watching"
-    Spec.assertBool s (maybe False (\p -> not (Foldable.any (\x -> Text.isInfixOf x (Html.content p)) [Text.pack "Auto-pass", Text.pack "Concede"])) prompt) "the prompt carries neither"
+    Spec.assertBool s (maybe False (Text.isInfixOf (Text.pack "aria-pressed=\"false\">Auto</button>") . Html.toText) (foot watched)) "not disabled while watching"
+    Spec.assertBool s (maybe False (not . Text.isInfixOf (Text.pack "Concede") . Html.content) prompt) "the prompt does not concede"
 
   Spec.it s "CR 104.3a / 104.2a in a game of two the menu concedes at once at any question, which ends the game" $ do
     let choosing gs = requestFor gs (Prompt.DeclareMulligan (Decider.MkDecider S.alice) S.alice (MulliganOffer.MkMulliganOffer 0 1))
@@ -1013,14 +1013,31 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (sees (Just S.alice))) "another seat faced sees nothing of it"
     Spec.assertBool s (not (sees Nothing)) "nor does a screen facing no one"
 
+  Spec.it s "a question's answers stay out of what scrolls, Pass last beside the menu of other ways to" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let (land, gs) = S.addObjectIn Zone.Hand mountain S.alice (inMain (Setup.emptyGame S.bothPlayers))
+        priority = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.Play land Nothing])
+        attack = requestFor gs (Prompt.DeclareAttackers (Decider.MkDecider S.alice) S.alice [land])
+        mulligan = requestFor gs (Prompt.DeclareMulligan (Decider.MkDecider S.alice) S.alice (MulliganOffer.MkMulliganOffer 0 1))
+        part name html = filter (Text.isPrefixOf (Text.pack ("<div class=\"" <> name <> "\"")) . Html.toText) (Html.elements (Text.pack "div") html)
+        buttons name = fmap (Text.unpack . Html.spoken) . foldMap (Html.elements (Text.pack "button")) . part name
+        shown request = Question.Web.view Wording.unnamed request Question.Web.blank
+        waiting = Question.Web.watching Wording.unnamed (Just S.alice) [S.bob] False priority Question.Web.blank
+        menus = fmap (Text.unpack . Html.spoken) . foldMap (Html.elements (Text.pack "summary")) . part "foot"
+    Spec.assertEqWith s "what scrolls" (buttons "question" (shown priority)) ["Play Mountain"]
+    Spec.assertEqWith s "the foot" (take 4 (buttons "foot" (shown priority))) ["End turn", "Pass", "Pass to end step", "Pass until a spell or ability"]
+    Spec.assertEqWith s "the menu beside Pass" (menus (shown priority)) ["More ways to pass", "Automatic passing: Standard", "Customize"]
+    Spec.assertEqWith s "an attack's answers" (take 2 (buttons "foot" (shown attack))) ["No attack", "Attack with all"]
+    Spec.assertEqWith s "a mulligan's" (take 2 (buttons "foot" (shown mulligan))) ["Keep", "Mulligan"]
+    Spec.assertEqWith s "the stops by themselves without a Pass" (menus (shown attack)) ["Automatic passing: Standard", "Customize"]
+    Spec.assertEqWith s "and while others decide" (fmap menus waiting) (Just ["Automatic passing: Standard", "Customize"])
+
   Spec.it s "CR 602.1a an activated ability is offered by its Oracle text" $ do
     sorcerer <- S.printingOf s registry "Prodigal Sorcerer"
     let (oid, gs) = S.addPermanent sorcerer S.alice (inMain (Setup.emptyGame S.bothPlayers))
         request = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice (Action.Pass : fmap (Action.Activate oid) (Projection.abilitiesOf oid gs)))
     -- The tap symbol is drawn, so the text around it is matched.
     Spec.assertBool s (Text.isInfixOf (Text.pack ": Prodigal Sorcerer deals 1 damage to any target.") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))) "labelled"
-    -- CR 117.4: the next step offers it again, so passing gives nothing up.
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "Gone once you pass or end the turn") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))) "not reminded"
 
   Spec.it s "CR 602.1a / 700.7 an ability's button, sheet and stack entry word it alike, \"This creature\" as its card does" $ do
     brigade <- S.printingOf s registry "Goblin Balloon Brigade"
@@ -1294,7 +1311,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         Spec.assertEqWith s "the stack entry" (fmap (Card.stackDetail Wording.unnamed (Card.written lookUp board) board) (PlayerView.Type.stack board)) [[Text.pack "\"Cycling {2}\""]]
       _ -> Spec.assertFailure s ("one activated ability: " <> show (Foldable.length abilities))
 
-  Spec.it s "CR 117.4 only what the step's end gives up is headed as gone once the seat passes" $ do
+  Spec.it s "CR 117.4 what the step's end gives up comes first" $ do
     shock <- S.printingOf s registry "Shock"
     mountain <- S.printingOf s registry "Mountain"
     let (bolt, g1) = S.addObjectIn Zone.Hand shock S.alice (inMain (Setup.emptyGame S.bothPlayers))
@@ -1302,10 +1319,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         (land, gs) = S.addObjectIn Zone.Hand mountain S.alice g2
         reminder menu = Html.toText (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice (Action.Pass : menu))) Question.Web.blank)
         cast = Action.Cast bolt (CardName.MkCardName (Text.pack "Shock")) Facing.FaceUp
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "Gone once you pass or end the turn") (reminder [cast]))) "CR 117.1a: an instant is castable in the next step too"
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "Still yours after you pass") (reminder [cast]))) "and with nothing lapsing, nothing is headed"
-    Spec.assertBool s (Text.isInfixOf (Text.pack "Gone once you pass or end the turn</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button></div><h3 class=\"subhead\">Still yours after you pass</h3><div class=\"actions\"><button type=\"button\" data-pending=\"Casting\x2026\">Cast Shock</button>") (reminder [cast, Action.Play land Nothing])) "CR 305.1: the land play lapses, the instant under the other heading"
-    Spec.assertBool s (not (Text.isInfixOf (Text.pack "you can still") (reminder [cast, Action.Play land Nothing]))) "the buttons are the reminder: no banner repeats them"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<div class=\"actions\"><button type=\"button\" data-pending=\"Playing\x2026\">Play Mountain</button><button type=\"button\" data-pending=\"Casting\x2026\">Cast Shock</button></div>") (reminder [cast, Action.Play land Nothing])) "CR 305.1: the land play lapses, the instant after it"
 
   Spec.it s "CR 106.4 / 500.5 the unspent mana reminder names only the mana that empties" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -1878,7 +1892,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "no chance, so only Accept" (reviewOf unarmed >>= \request -> pure (fmap (tapOn request Set.empty) ["Accept", "Stop it\x2026"])) (Just [replies 0, Nothing])
     Spec.assertEqWith s "neither a level nor a stop passing on answers the review" (fmap (\request -> levels request <> skips request) reviewed) (Just (replicate 5 Nothing))
     Spec.assertEqWith s "nor the priority after stopping it" (fmap (\request -> levels request <> skips request) stopped) (Just (replicate 5 Nothing))
-    Spec.assertEqWith s "which has no Pass" (stopped >>= \request -> tapOn request Set.empty "Pass and resolve") Nothing
+    Spec.assertEqWith s "which has no Pass" (stopped >>= \request -> tapOn request Set.empty "Let it resolve") Nothing
     Spec.assertEqWith s "and says why" (fmap (Text.isInfixOf (Text.pack "You stopped the shortcut, so do something other than pass.") . flip pageText Set.empty) stopped) (Just True)
     three <- ShortcutSpec.gond s registry S.threePlayers >>= ShortcutSpec.lightning s registry S.bob
     let conceding = do
@@ -2822,7 +2836,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
 
   Spec.it s "CR 701.23b a search finds up to its count, none included" $ do
     let request = asking (Text.pack "Search") (R.Object [(Text.pack "from", R.Array [R.Text (Text.pack "$1"), R.Text (Text.pack "$2")]), (Text.pack "names", R.Array [R.Text (Text.pack "Forest"), R.Text (Text.pack "Plains")]), (Text.pack "count", R.Number 1)])
-    Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" aria-pressed=\"false\">Forest</button><button type=\"button\" aria-pressed=\"false\">Plains</button><div class=\"passes\"><button class=\"primary\" type=\"button\" data-pending=\"Working\x2026\">Find nothing</button></div>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "names, and nothing picked finds nothing"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "<button type=\"button\" aria-pressed=\"false\">Forest</button><button type=\"button\" aria-pressed=\"false\">Plains</button></div><div class=\"foot\"><div class=\"passes\"><button class=\"primary\" type=\"button\" data-pending=\"Working\x2026\">Find nothing</button></div>") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "names, and nothing picked finds nothing"
     Spec.assertBool s (Maybe.isJust (Html.labelled (Text.pack "button") (Text.pack "Find") (Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = Set.singleton (0, 0)}))) "a pick finds it"
     Spec.assertEqWith s "none" (Question.Web.step Wording.unnamed request Set.empty Question.Web.MkSubmit Text.empty) (Question.Web.MkReplied (R.Array []))
     Spec.assertBool s (case Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 0 1]) Question.Web.MkSubmit Text.empty of Question.Web.MkRefused _ -> True; _ -> False) "too many"
@@ -3582,7 +3596,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         start = S.withMonarch S.bob (inMain S.fourPlayerGame)
         drew = S.withEvents [GameEvent.Drew (Drew.MkDrew S.alice 1 False)] start {GameState.turn = (GameState.turn start) {TurnRegisters.priority = Just S.alice}}
         shown = PlayerView.viewFor Viewpoint.Everything
-        page gs = foldMap Html.toText ([Board.turnBar Wording.unnamed [] [] (shown gs), Board.view Wording.unnamed marks Map.empty (shown gs)] <> Board.hand Wording.unnamed marks (shown gs))
+        page gs = foldMap Html.toText ([Board.turnBar Wording.unnamed [] (shown gs), Board.view Wording.unnamed marks Map.empty (shown gs)] <> Board.hand Wording.unnamed marks (shown gs))
         openings gs = fmap (Text.takeWhile (/= '>')) (drop 1 (Text.Extra.splitOn ('<' :| "section class=\"seat ") (page gs)))
         logged = snd (Log.unseen Wording.unnamed Map.empty (shown drew))
     Spec.assertEqWith
