@@ -1,0 +1,90 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bog Initiate",
+            "label": "bog",
+            "tapped": true
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "label": "ashaya",
+            "tapped": true
+          },
+          {
+            "card": "Blossoming Tortoise",
+            "label": "tortoise",
+            "tapped": true
+          },
+          {
+            "card": "Wizard's Rockets",
+            "label": "rockets",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Kuldotha Rebirth",
+            "label": "rebirth"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3, 601.2g: Kuldotha Rebirth is not offered where Wizard's Rockets is the only red mana and the only artifact, though Bog Initiate's free mana pays any X",
+  "note": "Ashaya makes Bog Initiate a land and Blossoming Tortoise makes its {1} ability cost {0}, so its black mana has no end. Only the Rockets make red, sacrificed for it before the costs are paid.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bog",
+            "ActivateManaAbility $rockets"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
