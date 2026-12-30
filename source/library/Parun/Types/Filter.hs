@@ -178,7 +178,8 @@ data Filter keyword
     -- check narrows. Host is vacuously false, no joint check standing behind an
     -- attach destination.
     --
-    -- Parun.FilterPositionLintSpec keeps each to the positions that fill it.
+    -- Parun.FilterPositionLintSpec's "no card asks ControllerRelatesToBound"
+    -- keeps each to the positions that fill it.
     ControllerRelatesToBound PlayerRelation.PlayerRelation Hop.Hop SlotName.SlotName
   | -- | CR 201.4: it has a name this chooser chose for the source this resolution (CR 608.2c).
     HasChosenName NameChooser.NameChooser
@@ -295,8 +296,8 @@ data Filter keyword
   | -- | CR 702.122d / 702.196b: an effect says it can't pay this part of a keyword's cost.
     --
     -- Minted only by the keywords' cost builders, never by a card
-    -- (Parun.FilterPositionLintSpec). Vacuously False where no caller supplies
-    -- the set.
+    -- (Parun.FilterPositionLintSpec's "no card asks CantPayKeywordCost").
+    -- Vacuously False where no caller supplies the set.
     CantPayKeywordCost KeywordCostPart.KeywordCostPart
   | -- | CR 702.122c / 702.110b: the actor crewed or exploited the other end earlier this turn.
     ActedOnThisTurn ActedOn.ActedOn
@@ -353,7 +354,8 @@ data Filter keyword
     IsEvaluated
   | -- | CR 303.4b: it is what the source is attached to; False for a player host or none.
     --
-    -- Parun.CardSpec keeps a card to the positions that fill the field.
+    -- Parun.FilterPositionLintSpec's "no card asks IsHostOfSource" keeps a card
+    -- to the positions that fill the field.
     IsHostOfSource
   | -- | CR 400.7 / 701.72c: an effect of the source put it onto the battlefield or assimilated it.
     EnteredWithSource

@@ -15,7 +15,9 @@ data LeftTheGame = MkLeftTheGame
     from :: Zone.Zone,
     -- | Why it left (CR 730.4a, CR 800.4a).
     cause :: GameExit.GameExit,
-    -- | CR 400.2: all players could see the object as it left. (Parun.PlayerViewSpec)
+    -- | CR 400.2: all players could see the object as it left.
+    --
+    -- (Parun.PlayerViewSpec's "a conceding player's hidden cards")
     revealed :: Bool
   }
   deriving (Eq, Ord, Show)

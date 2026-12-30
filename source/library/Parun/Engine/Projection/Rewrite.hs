@@ -209,8 +209,10 @@ manaRewrites pairs =
 -- unrewritten; the traversal's positional match makes a new field a build
 -- error.
 --
--- (data/scenarios/activate, data/scenarios/counterspell,
--- data/scenarios/prevention, Parun.CounterspellSpec.)
+-- (data/scenarios/activate's Presence of Gond scenario,
+-- data/scenarios/counterspell's Clavileño scenario, data/scenarios/prevention's
+-- CR 612.1 scenarios, Parun.CounterspellSpec's
+-- Moonmist case.)
 rewriteEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteEffect pairs effect = case effect of
   -- The new word a text changer names or forbids is text like any other.
@@ -283,7 +285,8 @@ rewriteAsThough pairs asThough =
     then asThough
     else Set.map (rewriteWrittenManaType pairs) asThough
 
--- CR 612.1 through a damage pattern's two criteria (Parun.CounterspellSpec).
+-- CR 612.1 through a damage pattern's two criteria (Parun.CounterspellSpec's
+-- Moonmist case).
 rewriteDamagePattern :: [(TextWord.TextWord, TextWord.TextWord)] -> DamagePattern.DamagePattern -> DamagePattern.DamagePattern
 rewriteDamagePattern pairs =
   Identity.runIdentity
@@ -390,7 +393,8 @@ faceRewrites pair =
       Children.faceModal = Identity.Identity . rewriteModal pair,
       Children.faceActivated = Identity.Identity . rewriteActivatedAbility pair,
       -- CR 604.2's static ability, on the card a token or emblem is defined
-      -- with. rewritePrintedReplacement itself: data/scenarios/shield-counter.
+      -- with. rewritePrintedReplacement itself: data/scenarios/shield-counter's
+      -- "a text change reaches a replacement effect".
       Children.faceReplacement = Identity.Identity . rewritePrintedReplacement pair,
       Children.faceTriggered = Identity.Identity . rewriteTriggeredAbility pair,
       Children.faceStatic = Identity.Identity . rewriteStaticAbility pair,
@@ -495,7 +499,7 @@ ruleRewrites pairs =
 -- EVERY occurrence, since CR 111.4's derived name holds one word per subtype;
 -- whole ones only, since CR 612.2 changes a word only where it is used as a
 -- creature type, and the same letters inside a longer word of a card-authored
--- name are not (data/scenarios/counterspell).
+-- name are not (data/scenarios/counterspell's Ursine Rite pair).
 rewriteTokenName :: Subtype.Type.Subtype -> Subtype.Type.Subtype -> CardName.CardName -> CardName.CardName
 rewriteTokenName from to name = case (Subtype.Type.creatureTypeWord from, Subtype.Type.creatureTypeWord to) of
   (Just f, Just t) -> CardName.MkCardName (replaceWholeWord f t (CardName.unwrap name))
@@ -527,8 +531,9 @@ replaceWholeWord from to =
 
 -- CR 612.1 over an ability record's children, shared by every kind of ability
 -- below. Every Condition takes rewriteCondition, CR 602.5's "activate only if"
--- rider included (data/scenarios/mana). CR 101.1's ceiling on an activated
--- ability's X and CR 107.3c's defined X are Quantities; a regression fence.
+-- rider included (data/scenarios/mana's "a swap naming the rider's own word").
+-- CR 101.1's ceiling on an activated ability's X and CR 107.3c's defined X are
+-- Quantities; a regression fence.
 --
 -- Left as written: an activated ability's keyword stamp, a trigger's "only
 -- once" rider and a static ability's lingering duration. A granted rule ability
@@ -575,7 +580,7 @@ rewritePrintedReplacement pairs = Identity.runIdentity . Children.printedReplace
 
 -- CR 612.1 through the replacement effect itself. An entry option's subtype and
 -- each type a choice of a subtype lists go by CR 205.3
--- (data/scenarios/text-change).
+-- (data/scenarios/text-change's Dawn-Blessed Pennant scenarios).
 --
 -- Kept: a CR 109.5 relation, a baked recipient and the cost a turn-up procedure
 -- must have paid (engine-baked, compared against the payment) name no printed

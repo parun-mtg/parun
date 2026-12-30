@@ -13,7 +13,8 @@ import qualified Parun.Types.Zone as Zone
 
 -- | Only what is in `origin` moves, the zone CR 113.6m's "out of a particular
 -- zone" reads. `placement` is where in a library (CR 401.2) and is inert
--- elsewhere, where Parun.CardSpec forbids EndChosenBy.
+-- elsewhere, where Parun.EffectLintSpec's "leaves the end to an owner off a
+-- library" forbids EndChosenBy.
 --
 -- `duration` is CR 610.3's "until": the move is declined when the event has
 -- already happened (CR 610.3a, CR 610.3b). Card data must not write the return

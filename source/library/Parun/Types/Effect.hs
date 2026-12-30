@@ -442,7 +442,7 @@ data Effect card ability
   | -- | CR 706.1: roll dice, binding the result for a later read as Quantity.InSlot.
     --
     -- A results table (CR 706.3) is clauses gated on a Condition.Compares over
-    -- the slot (Parun.DiceSpec).
+    -- the slot (Parun.DiceSpec's Djinni Windseer case).
     RollDie RollDie.RollDie
   | -- | CR 706.2b / 705.1: rethrow the open die or coin, or failing both a permanent that is a die.
     Rethrow

@@ -269,7 +269,8 @@ putCounters resolution chosen put@PutCounters.MkPutCounters {PutCounters.totalAt
   asked <- fmap Foldable.fold . Traversable.for (PutCounters.parts put) $ \(PutCountersPart.MkPutCountersPart kind alternatives quantity ref) -> do
     -- CR 608.2c: the set is swept as this instruction is reached. A CR 608.2d
     -- choice is asked through askingObjects, and a permanent refusing every
-    -- kind is no option (data/scenarios/counter-restriction).
+    -- kind is no option (data/scenarios/counter-restriction's "Ajani Fells the
+    -- Godsire's counter").
     targets <- Common.askingObjects (Common.Possible State.get (\oid board -> Common.takesAnyOf board (kind : alternatives) oid)) Nothing resolution chosen ref
     gs <- State.get
     let viewOf = Slots.effectViewOf resolution gs
@@ -482,7 +483,7 @@ chooseCardName resolution (ChooseCardName.MkChooseCardName ref restriction among
   --
   -- A source that has LEFT its zone gets the names on its last known
   -- information instead (CR 608.2h), where Game.choiceWithLastKnown reads them
-  -- back (data/scenarios/resolve).
+  -- back (data/scenarios/resolve's Conundrum Sphinx scenario).
   let record standing = case earlier of
         EarlierChoices.Forgotten -> picked
         EarlierChoices.Kept -> Map.unionWith Set.union picked (Maybe.fromMaybe Map.empty standing)
@@ -690,7 +691,8 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot toRef) 
               -- battlefield, every producer in data/cards/ naming permanents on
               -- both sides. The read also catches a phased-out `from`, which is
               -- off GameState.battlefield still bearing its counters
-              -- (CR 702.26d; data/scenarios/move-counter).
+              -- (CR 702.26d; data/scenarios/move-counter's CR 702.26b
+              -- scenario).
               --
               -- `onFrom` leaves out a kind that can't be removed (CR 101.2;
               -- Fear of Sleep Paralysis's ruling of 2024-09-20) and one the
@@ -699,9 +701,10 @@ moveCounters resolution (MoveCounters.MkMoveCounters fromRef kinds mSlot toRef) 
                   -- CR 609.3 for a count larger than the object has. The clamp
                   -- is load-bearing: Event.removeCounters saturates where the
                   -- placement does not, so an unclamped pair would place more
-                  -- counters than it took off (data/scenarios/move-counter). It
-                  -- also subsumes CR 122.5's second impossibility, a kind the
-                  -- first object does not have.
+                  -- counters than it took off (data/scenarios/move-counter's
+                  -- "an answer asking for more counters"). It also subsumes
+                  -- CR 122.5's second impossibility, a kind the first object
+                  -- does not have.
                   --
                   -- The REMOVAL half alone: the placement half happens once for
                   -- the whole instruction, below the sweep (CR 608.2f), as one
@@ -1318,7 +1321,8 @@ learn settle resolution = Learn.learn settle (Resolution.controller resolution) 
 -- cloaked one at a time out of a single library (CR 701.58e), together
 -- otherwise (CR 608.2f). A cloak takes only a card not yet on the battlefield,
 -- so a named card goes to the first instructed player alone. The board each
--- cloak leaves is filed before the next (CR 603.4; data/scenarios/trigger).
+-- cloak leaves is filed before the next (CR 603.4; data/scenarios/trigger's
+-- Hide in Plain Sight scenario).
 cloak :: Settle.Settle -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Cloak.Type.Cloak -> Game.Type.Game ()
 cloak settle resolution chosen (Cloak.Type.MkCloak who cards shuffled tapped mSlot) = do
   gs <- State.get
@@ -1348,7 +1352,8 @@ cloak settle resolution chosen (Cloak.Type.MkCloak who cards shuffled tapped mSl
 --
 -- Each time is its own action and its own event, never one CR 608.2f batch
 -- (CR 701.62b, Valgavoth's Onslaught's ruling), so the board each leaves is
--- filed before the next (CR 603.4; data/scenarios/trigger).
+-- filed before the next (CR 603.4; data/scenarios/trigger's Valgavoth's
+-- Onslaught scenario).
 manifestDread :: Settle.Settle -> Resolution.Resolution -> ManifestDread.Type.ManifestDread -> Game.Type.Game ()
 manifestDread settle resolution (ManifestDread.Type.MkManifestDread ref quantity mSlot) = do
   gs <- State.get
@@ -1428,7 +1433,7 @@ removePlayerCounters resolution (RemovePlayerCounters.MkRemovePlayerCounters ref
 --
 -- A linked payment (CR 607.2d) records the amount PAID on the source, even at
 -- zero, so a later reading finds 0 rather than an earlier payment
--- (data/scenarios/vanguard).
+-- (data/scenarios/vanguard's Maralen of the Mornsong Avatar scenarios).
 payAny :: Settle.Settle -> (PlayerId.PlayerId -> ManaCost.ManaCost -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])) -> Resolution.Resolution -> PayAny.PayAny -> Game.Type.Game ()
 payAny settle payMana resolution (PayAny.MkPayAny resource slot linked payerRef upTo) = do
   gs0 <- State.get
@@ -1845,7 +1850,8 @@ endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame = do
   phase <- State.gets (TurnRegisters.phase . GameState.turn)
   case phase of
     -- CR 725.2g: at a time that is not a combat phase, nothing happens, not
-    -- even the exile of the stack. No cast reaches it (Parun.TurnSpec).
+    -- even the exile of the stack. No cast reaches it (Parun.TurnSpec's
+    -- CR 725.2g case).
     Phase.Combat _ -> do
       -- CR 725.2a, as CR 725.1a: a watermark bump, which is also what makes
       -- CR 725.2f's exception fall out. No test observes it.
@@ -1957,7 +1963,8 @@ takeExtraTurnArm resolution takeExtraTurn = do
       --
       -- CR 805.8: under the shared team turns option one effect giving several
       -- players on a team the same turn gives that team one, so the team's
-      -- first player in APNAP order takes the entry (data/scenarios/team).
+      -- first player in APNAP order takes the entry (data/scenarios/team's "one
+      -- effect gives a team one extra turn").
       takers = Foldable.foldl' (\kept pid -> if Foldable.any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (Common.apnapPlayersOf (TakeExtraTurn.player takeExtraTurn) resolution gs)
   -- CR 500.7: the most recently created turn is taken first, so each taker is
   -- pushed onto the head. Whether the rounds nest inside the APNAP walk is

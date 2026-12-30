@@ -18,7 +18,8 @@ data ForEach effect = MkForEach
     ref :: ObjectRef.ObjectRef,
     -- | Whether the body runs for all swept or for those the controller picks once (CR 608.2d).
     --
-    -- (data/scenarios/attack-keyword-trigger)
+    -- (data/scenarios/attack-keyword-trigger's "at four seats a token is
+    -- minted")
     members :: LoopMembers.LoopMembers,
     -- | The name this iteration's member is bound under; a DEFINITION, never a target (CR 115.10a).
     slot :: SlotName.SlotName,
@@ -50,7 +51,8 @@ data ForEach effect = MkForEach
     -- order (CR 101.4, CR 608.2e), but an `individually` processed loop offers
     -- and acts member by member. PayGate.offeredAt is not read here. What an
     -- earlier loop bound for that member is not in scope (Unprinted, see
-    -- Parun.Engine.Resolve.Effect.loopOffers). (data/scenarios/resolve)
+    -- Parun.Engine.Resolve.Effect.loopOffers). (data/scenarios/resolve's
+    -- "Cleansing makes each land its own offer")
     payGate :: Maybe PayGate.PayGate,
     -- | CR 118.12: bodies run after `body` for the members `payGate`'s other outcomes select.
     outcomes :: Map.Map PayBranch.PayBranch (Seq.Seq effect),

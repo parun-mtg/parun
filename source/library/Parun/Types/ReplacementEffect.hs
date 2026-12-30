@@ -32,8 +32,9 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- UntapR's and DestructionR's subjects are optional: absent, each rewrite names
 -- its subject in its own rule's words. EntryR's pattern is a bare Filter, "as
 -- [this permanent] enters" being Filter.IsSource (CR 614.1c;
--- Parun.EntryReplacementSpec), while ZoneChangePattern keeps a relation field
--- besides, being scoped by OWNER (CR 400.3).
+-- Parun.EntryReplacementSpec's "a creature entering after the ability
+-- resolved"), while ZoneChangePattern keeps a relation field besides, being
+-- scoped by OWNER (CR 400.3).
 --
 -- PhaseR's pattern does not say "next": CR 614.10a's once-and-gone skip is
 -- Uses.Once on the ActiveReplacement holding it.

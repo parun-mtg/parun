@@ -86,7 +86,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     strippedColors :: Set.Set Color.Color,
     -- | The colours its damage is read as coming from (Ghostly Flame); Nothing reads `colors`.
     damageColors :: Maybe (Set.Set Color.Color),
-    -- | CR 202.1: the object's mana cost, copiable (CR 707.2). (data/scenarios/cast)
+    -- | CR 202.1: the object's mana cost, copiable (CR 707.2).
+    -- (data/scenarios/cast's "a graveyard card that is a copy is priced")
     --
     -- Nothing when the object has no card behind it or its face prints no cost,
     -- an unpayable cost rather than a free one (CR 118.6). CR 202.3b/c's
@@ -223,7 +224,8 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- Not copiable (CR 707.2), being written by the fold rather than by the
     -- seed.
     --
-    -- (data/scenarios/mana, data/scenarios/gideon-blackblade)
+    -- (data/scenarios/mana's "Humility strips Dryad Arbor's",
+    -- data/scenarios/gideon-blackblade/cr-613-1f-cast-under-humility-on-his-turn-enters-with-no-loyalty.json)
     lostAbilities :: Set.Set AbilityKind.AbilityKind,
     -- | CR 305.7: did an effect set this land's subtype, taking its rules text's abilities?
     --

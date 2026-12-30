@@ -49,7 +49,7 @@ data ActivationRestriction
     TimesEachTurn Natural.Natural
   | -- | Only over a die roll (CR 706.2) or flipped coin (CR 705.1), or while a permanent is a die.
     --
-    -- (Parun.DiceSpec)
+    -- (data/scenarios/coin/cr-705-1-goblin-bookie-reflips-another-player-s-won-flip.json)
     DuringThrow
   | -- | CR 602.5e's "Activate only as an instant": at priority (CR 304.5), never inside a payment.
     InstantSpeed

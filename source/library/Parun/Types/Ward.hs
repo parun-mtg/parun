@@ -12,7 +12,7 @@ data Ward keyword = MkWard
     cost :: NonEmpty.NonEmpty (Cost.Cost keyword),
     -- | CR 702.21b: X as a multiplier on the cost, read as the ability resolves; Nothing for no X.
     --
-    -- (data/scenarios/leaves-trigger)
+    -- (data/scenarios/leaves-trigger's CR 702.21b scenarios)
     perEach :: Maybe (KeywordCount.KeywordCount keyword)
   }
   deriving (Eq, Ord, Show)

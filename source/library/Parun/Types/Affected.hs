@@ -27,7 +27,10 @@ data Affected
   | -- | Matching without the battlefield gate: every matching OBJECT in every zone (CR 109.1).
     --
     -- Abilities and emblems too, so a card scoped to fewer kinds of thing
-    -- excludes them in its Filter (Parun.ColorSpec, Parun.ProjectionSpec).
+    -- excludes them in its Filter
+    -- (data/scenarios/color/cr-114-3-a-koth-emblem-s-damage-lands-through-protection-from-the-colour-painter.json,
+    -- Parun.ProjectionSpec's
+    -- Maskwood Nexus pair).
     MatchingAnywhere (Filter.Filter Keyword.Keyword)
   | -- | Matching in every zone but the battlefield, the stack included.
     --
@@ -41,7 +44,9 @@ data Affected
     -- (CR 301.5f, 301.6), unless the ability also changes control, name or
     -- text, whose set is asked below layer 4 (CR 613.6).
     --
-    -- (Parun.FilterPositionLintSpec, data/scenarios/aura)
+    -- (Parun.FilterPositionLintSpec's earlyTypedHostOffends,
+    -- data/scenarios/aura's "Control Magic keeps
+    -- a crewed Vehicle")
     Attached
   | -- | CR 303.4b / 303.4m: the matching objects the ENCHANTED PLAYER controls; EMPTY without one.
     AttachedPlayerControls (Filter.Filter Keyword.Keyword)

@@ -16,8 +16,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 --
 -- A Named row holds the ObjectId the ref named as the ability resolved, so a
 -- permanent bounced and replayed is a new object it never named (CR 400.7)
--- (data/scenarios/activation-prohibition). A Matching row is CR 611.2c's class,
--- read against the live board.
+-- (data/scenarios/activation-prohibition/cr-400-7-a-troll-bounced-by-unsummon-and-replayed-the-same-turn-is-no-longer-prohibited.json).
+-- A Matching row is CR 611.2c's class, read against the live board.
 --
 -- No rule observes `timestamp`, since two prohibitions cannot conflict;
 -- Parun.Engine.PlayerView.ruleChanges reads it.

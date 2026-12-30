@@ -21,7 +21,8 @@ data Clause card ability = MkClause
     --
     -- Keyed on whether a named clause's instructions ran, never on the board
     -- afterwards; a mandatory one counts only if its payment was started
-    -- (Parun.Engine.Resolve.recordTaken). (Parun.ResolveSpec)
+    -- (Parun.Engine.Resolve.recordTaken). (Parun.ResolveSpec's "Tweeze's
+    -- discard is not offered")
     --
     -- Not CR 603.12's reflexive "when you do", which uses the stack
     -- (TriggerCondition's Reflexive).

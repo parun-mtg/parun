@@ -200,8 +200,8 @@ data View = MkView
     -- battlefield (CR 707.2) and the printed cost elsewhere.
     --
     -- Just for every OBJECT, an ability on the stack included (CR 109.1,
-    -- 202.3a; Parun.CounterspellSpec). Nothing for a player, or an event
-    -- snapshot carrying no object.
+    -- 202.3a; Parun.CounterspellSpec's Synthetic Weigh the Trigger group).
+    -- Nothing for a player, or an event snapshot carrying no object.
     manaValue :: Maybe Integer,
     -- CR 202.1: the mana cost itself, read where `manaValue` is, and Nothing
     -- also for a CR 202.1b land. Not recoverable from the value.
@@ -528,10 +528,10 @@ data View = MkView
     -- groupHostsFor from Attach.attachmentFor, the function that performs the
     -- move, so the offer and the move cannot disagree.
     --
-    -- False outside an attach, so Parun.FilterPositionLintSpec rejects the atom
-    -- in every position no attach frames. CR 303.4k's is not exempt: there the
-    -- enchant-ability conjunct is the rule's rather than the card's
-    -- (Attach.turnUpHosts).
+    -- False outside an attach, so Parun.FilterPositionLintSpec's "no card asks
+    -- CanHostSubject" rejects the atom in every position no attach frames.
+    -- CR 303.4k's is not exempt: there the enchant-ability conjunct is the
+    -- rule's rather than the card's (Attach.turnUpHosts).
     canHostSubject :: Bool,
     -- CR 701.3a read the other way: could THIS CANDIDATE legally be attached to
     -- the object or player the surrounding instruction fixes
@@ -546,8 +546,8 @@ data View = MkView
     -- LAZY: filling it projects the candidate and sweeps the battlefield for
     -- the fixed host's admission.
     --
-    -- False outside a search, so Parun.FilterPositionLintSpec rejects the atom
-    -- in every other position.
+    -- False outside a search, so Parun.FilterPositionLintSpec's "no card asks
+    -- CanAttachToSubject" rejects the atom in every other position.
     canAttachToSubject :: Bool,
     -- CR 608.2d: could this candidate be put onto the battlefield under some
     -- player still in the game? LAZY, for canAttachToSubject's cost reason.
@@ -772,7 +772,7 @@ data View = MkView
     -- ability, which no ability list holds: every builder answers it through
     -- Parun.Engine.Subtype's intrinsicMana -- intrinsicManaOf where there is a
     -- projection to read CR 613.1f's layer-6 removal off
-    -- (Parun.ProjectionSpec).
+    -- (Parun.ProjectionSpec's "a Mountain has an activated ability in every").
     activatedAbilityCosts :: [(AbilityKind.AbilityKind, Cost.Cost Keyword.Type.Keyword)],
     -- CR 113.1a / 113.3: does the candidate have any ability at all, keywords
     -- and intrinsic abilities included? The abilities it reads are the ones the
@@ -939,7 +939,8 @@ nobodyView =
       leftLibraryThisTurn = Set.empty,
       -- CR 120.1: the DEFAULT and not the answer, here and in the field below:
       -- Parun.Engine.Count.playerView overwrites both, and every road a player
-      -- candidate travels builds the view through it (Parun.DamageSpec).
+      -- candidate travels builds the view through it
+      -- (data/scenarios/damage/cr-120-1-needle-drop-can-be-aimed-at-the-damaged-player-and-not-at-the-untouched-seats.json).
       dealtDamageThisTurn = [],
       dealtDamageBeforeThisTurn = [],
       -- The DEFAULT and not the answer: Parun.Engine.Count.playerView
@@ -1112,7 +1113,8 @@ data Context = MkContext
     -- evaluated, for the Measures atom's EnclosingAmount operand.
     --
     -- Filled only where a card states such an amount and `const Nothing`
-    -- elsewhere, where Parun.FilterPositionLintSpec keeps a card out.
+    -- elsewhere, where Parun.FilterPositionLintSpec's "no card compares against
+    -- an enclosing amount" keeps a card out.
     --
     -- Read for the CANDIDATE'S CONTROLLER (CR 109.4), which a target slot's
     -- amount names as PlayerRef.Candidate, per candidate at CR 601.2c and CR
@@ -1188,21 +1190,22 @@ data Context = MkContext
     -- False or Nothing: a caller inside a resolution must pass the resolution's
     -- own context instead. Parun.Engine.Event.Outside.eligible leaves it empty
     -- too (CR 400.11c; Parun.OutsideTheGameSpec), and
-    -- Parun.FilterPositionLintSpec keeps a card out of that position.
+    -- Parun.FilterPositionLintSpec's CR 400.11c lint keeps a card out of that
+    -- position.
     slotObjects :: Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId),
     -- CR 115.1 / 707.10e: whether the spell or ability a slot holds could have
     -- this object as its every target, for CouldBeTargetedBy. Filled at CR
     -- 603.4's two checks and in a resolution's effectContext
     -- (Parun.Engine.Resolve.Slots.framedByRetargets); `const (const False)`
-    -- elsewhere, where Parun.FilterPositionLintSpec keeps a card out. LAZY for
-    -- slotAmount's reason.
+    -- elsewhere, where Parun.FilterPositionLintSpec's CR 603.4 lint keeps a
+    -- card out. LAZY for slotAmount's reason.
     slotCouldTarget :: SlotName.SlotName -> Recipient.Recipient -> Bool,
     -- CR 106.7: the types of mana an object could produce, for
     -- CouldProduceTypeOf, which runs each ability on the board
     -- (Parun.Engine.Production.couldProduce). Supplied by a target slot's
     -- context, a resolution's effectContext and a spell's reduction of its own
-    -- cost; `const Set.empty` elsewhere, where Parun.FilterPositionLintSpec
-    -- keeps a card out.
+    -- cost; `const Set.empty` elsewhere, where Parun.FilterPositionLintSpec's
+    -- "no card asks CouldProduceTypeOf" keeps a card out.
     couldProduce :: ObjectId.ObjectId -> Set.Set ManaType.ManaType,
     -- CR 702.122d / 702.196b / 101.2: per keyword cost part, the objects an
     -- effect in force says can't pay it, for CantPayKeywordCost. Filled by
@@ -1219,8 +1222,8 @@ data Context = MkContext
     --
     -- Empty in contextFor, so the atom is vacuously False in a position
     -- framedBySlots does not frame -- the ATOM's choice:
-    -- ControllerRelatesToBound chooses True. Parun.FilterPositionLintSpec keeps
-    -- a card out of those positions.
+    -- ControllerRelatesToBound chooses True. Parun.FilterPositionLintSpec's
+    -- CR 709.4a lint keeps a card out of those positions.
     slotNames :: Map.Map SlotName.SlotName (Set.Set CardName.CardName),
     -- CR 702.47a / 608.2h: the names of the cards spliced onto the spells the
     -- slots hold, for Shares Name at Anchor.Spliced, read as the spell last
@@ -1231,8 +1234,8 @@ data Context = MkContext
     -- ControllerRelatesToBound. Filled and lazy as `slotNames`, through CR
     -- 608.2h's last-known reader. A PLAYER a slot holds is here as themselves.
     --
-    -- Parun.FilterPositionLintSpec keeps a card out of the positions this is
-    -- empty in, where the atom is a silent True.
+    -- Parun.FilterPositionLintSpec's CR 110.2 lint keeps a card out of the
+    -- positions this is empty in, where the atom is a silent True.
     --
     -- ABSENT and EMPTY differ: a missing key is a slot nothing has named yet --
     -- CR 601.2c's offer, made before either target is chosen -- and an empty
@@ -1244,8 +1247,9 @@ data Context = MkContext
     -- Hop.Host.
     --
     -- Lazy, filled by Parun.Engine.Projection.framedBySlots, and empty
-    -- elsewhere, where the atom is a silent False; Parun.FilterPositionLintSpec
-    -- keeps a card out of those positions.
+    -- elsewhere, where the atom is a silent False;
+    -- Parun.FilterPositionLintSpec's "no card asks a hopped
+    -- ControllerRelatesToBound" keeps a card out of those positions.
     --
     -- Read LIVE rather than through CR 608.2h's last-known reader: the host is
     -- a question about the board as the ability resolves. CR 608.2b has already
@@ -1258,18 +1262,19 @@ data Context = MkContext
     -- it into the Context it took from its caller.
     --
     -- Empty everywhere else, where the atom is a silent False, and
-    -- Parun.FilterPositionLintSpec keeps a card out of those positions. Empty
-    -- is also an honest answer inside an attach, for a subject attached to
-    -- nothing or to a player (CR 303.4b).
+    -- Parun.FilterPositionLintSpec's CR 205.2a lint keeps a card out of those
+    -- positions. Empty is also an honest answer inside an attach, for a subject
+    -- attached to nothing or to a player (CR 303.4b).
     --
     -- Read through the PROJECTION (CR 613), not the printed face.
     subjectHostCardTypes :: Set.Set CardType.CardType,
     -- CR 205.3m: the CREATURE TYPES of the objects the slots hold, for Shares
     -- CreatureType Bound. Filled by Parun.Engine.Projection.framedBySlots;
-    -- empty elsewhere, where the atom widens, and Parun.FilterPositionLintSpec
-    -- keeps a card out of those positions. Each member's types under its
-    -- controller (CR 110.2), Nothing for one with none, so a narrowed Bound
-    -- reads one player's members and a plain one the union.
+    -- empty elsewhere, where the atom widens, and
+    -- Parun.FilterPositionLintSpec's CR 205.3m lint keeps a card out of those
+    -- positions. Each member's types under its controller (CR 110.2), Nothing
+    -- for one with none, so a narrowed Bound reads one player's members and a
+    -- plain one the union.
     slotCreatureTypes :: Map.Map SlotName.SlotName (Map.Map (Maybe PlayerId.PlayerId) (Set.Set Subtype.Subtype)),
     -- CR 205.2a: the CARD TYPES of the objects the slots hold, for Shares
     -- CardType Bound. Filled, widening and fenced as `slotCreatureTypes`.
@@ -1282,8 +1287,8 @@ data Context = MkContext
     -- CR 608.2c: the MEASURES of the object a resolution's slot holds, for the
     -- Measures atom's OfBound operand. Filled, lazy and last-known (CR 608.2h)
     -- as `slotCreatureTypes`; empty elsewhere, where the atom is vacuously
-    -- False, and Parun.FilterPositionLintSpec keeps a card out of those
-    -- positions.
+    -- False, and Parun.FilterPositionLintSpec's CR 208.1 lint keeps a card out
+    -- of those positions.
     --
     -- ONE number per slot and measure: a slot naming several objects has no key
     -- at all.
@@ -1344,22 +1349,24 @@ data Context = MkContext
     -- the host it had as it left (CR 608.2h, Game.hostWithLastKnown).
     --
     -- Nothing in contextFor, where the atom answers False;
-    -- Parun.FilterPositionLintSpec keeps a card out of those positions.
+    -- Parun.FilterPositionLintSpec's "no card asks IsHostOfSource" keeps a card
+    -- out of those positions.
     sourceAttachedTo :: Maybe ObjectId.ObjectId,
     -- CR 108.3 / 303.4b / 508.5 / 607.2d / 607.2f: the players the SOURCE
     -- names, for IsAttackingPlayer's, HeldBy's and IsPlayer's NamedBySource.
     -- Filled by Parun.Engine.SourceContext through its
     -- sourcePlayersWithLastKnown. Empty in contextFor, where the atom answers
-    -- False; Parun.FilterPositionLintSpec keeps a card out of those positions.
+    -- False; Parun.FilterPositionLintSpec's CR 303.4b lint keeps a card out of
+    -- those positions.
     sourcePlayers :: Map.Map SourcePlayer.SourcePlayer (Set.Set PlayerId.PlayerId),
     -- The object the surrounding Quantity is evaluated against, which
     -- IsAttachedTo Evaluated compares a candidate's host with and IsEvaluated
     -- the candidate itself. Filled by Parun.Engine.Quantity's Count and
     -- DamageDealtThisTurn arms, and with the damage's source (CR 120.1) by
     -- Parun.Engine.Replacement.matchesDamageRecipient; Nothing everywhere else,
-    -- where the atoms answer False. Parun.FilterPositionLintSpec keeps a card
-    -- to the filled positions and the grant Parun.Engine.Projection bakes
-    -- first.
+    -- where the atoms answer False. Parun.FilterPositionLintSpec's CR 613.4c
+    -- lint keeps a card to the filled positions and the grant
+    -- Parun.Engine.Projection bakes first.
     evaluated :: Maybe ObjectId.ObjectId,
     -- That object's view, for Shares at Evaluated. `evaluated`'s filler,
     -- position and lint; the view the Count arm was handed, so the CR 613
@@ -1387,7 +1394,8 @@ data Context = MkContext
     -- Off Object.owner rather than off `perspective`: CR 109.5's "you" is the
     -- CONTROLLER. Filled by Parun.Engine.SourceContext; the atom is MINTED by
     -- the rule (Parun.Engine.Keyword.mutateTarget), and
-    -- Parun.FilterPositionLintSpec keeps card data from writing it.
+    -- Parun.FilterPositionLintSpec's CR 702.140a lint keeps card data from
+    -- writing it.
     --
     -- Nothing in contextFor and for a source the state no longer holds, and the
     -- atom answers False on that Nothing.
@@ -1418,7 +1426,8 @@ data Context = MkContext
     -- half at the event.
     --
     -- Empty elsewhere, where the atom is vacuously False, and
-    -- Parun.FilterPositionLintSpec keeps a card out of those positions.
+    -- Parun.FilterPositionLintSpec's CR 123.6 lint keeps a card out of those
+    -- positions.
     carrierStickers :: Seq.Seq StickerContent.StickerContent,
     -- CR 702.16b / CR 702.16k: the controller of the spell or ability being
     -- AIMED, which CR 702.16k's targeting clause names beside the source
@@ -1805,7 +1814,7 @@ measureOf measure = case measure of
   -- Counted per instance of the word "target", not per recipient: a spell aimed
   -- at one creature through two of them has two targets, which Deflection's
   -- ruling refuses ("targets the same player or object multiple times") and
-  -- Filter.TargetsOnlyOne admits (Parun.TargetSpec).
+  -- Filter.TargetsOnlyOne admits (Parun.TargetSpec's Deflection group).
   Measure.TargetCount -> Just . toInteger . targetCount
   Measure.ActivatedAbilityCount -> Just . toInteger . Foldable.length . activatedAbilityCosts
   -- CR 702.164b: 0 for an object with no ability of the family.
@@ -2404,8 +2413,9 @@ matches context view predicate = case predicate of
   Filter.NameWordsAtLeast n -> Foldable.sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
   Filter.NameHasLetter letters -> Foldable.any ((> 0) . NameWords.letterCount letters . CardName.unwrap) (names view)
   -- CR 206.3's set of names, met by ANY of the candidate's (CR 709.4a;
-  -- Parun.FilterSpec). False for a code the rule does not name, which
-  -- Parun.Codec.Expansion.make keeps out of card data.
+  -- Parun.FilterSpec's "an object showing a listed name among others"). False
+  -- for a code the rule does not name, which Parun.Codec.Expansion.make keeps
+  -- out of card data.
   Filter.HasNameOriginallyPrintedIn e -> case Expansion.names e of
     Nothing -> False
     Just listed -> Foldable.any (\name -> Set.member name listed) (names view)
@@ -2547,7 +2557,7 @@ matches context view predicate = case predicate of
   -- ONE THING, not one recipient: CR 601.2c lets each "target" word choose the
   -- same object, and two words with different pools tag it differently
   -- (ToCreature, ToObject), so the recipients are grouped by object first
-  -- (data/scenarios/copy).
+  -- (data/scenarios/copy's "Leyline of Resonance triggers on a spell").
   --
   -- False where the one recipient has no view: CR 608.2b's gone target.
   Filter.TargetsOnlyOne f -> case ListUtils.nubOrdOn (\r -> maybe (Right r) Left (Recipient.objectOf r)) (Set.toList (targets view)) of
@@ -2759,7 +2769,8 @@ matches context view predicate = case predicate of
     _ -> False
   -- CR 508.1b: the seat compared is the atom's own holder of the battle: a
   -- Siege's PROTECTOR and CONTROLLER are never one player (CR 310.12a;
-  -- Parun.BattleSpec, and Become the Pilot's Siege scenarios).
+  -- data/scenarios/battle/cr-310-9d-whole-card-synthetic-bulwark-snare-reaches-a-creature-attacking-a-battle.json,
+  -- and Become the Pilot's Siege scenarios).
   Filter.IsAttackingBattle holder relation -> case (heldBy holder =<< attackingBattle view, perspective context) of
     (Just seat, Just p) -> relationHolds context relation p seat
     _ -> False
@@ -2849,8 +2860,9 @@ matches context view predicate = case predicate of
   -- unchanged. A count of 0 reads as 1: the atom asks whether damage was dealt
   -- at all.
   --
-  -- AsThisObject adds the earlier turns' damage (data/scenarios/damage). The
-  -- codec refuses ThisCombat, which matches nothing here.
+  -- AsThisObject adds the earlier turns' damage (data/scenarios/damage's
+  -- Gollum, Obsessed Stalker scenarios). The codec refuses ThisCombat, which
+  -- matches nothing here.
   Filter.DealtDamageThisTurn kind by excess atLeast window ->
     let dealt = case window of
           Lookback.ThisTurn -> dealtDamageThisTurn view
@@ -2876,13 +2888,14 @@ matches context view predicate = case predicate of
   -- CR 120.1 / 608.2i: the candidate's own field says whom it dealt damage to,
   -- and the party says which of them the card names. The source is the id it
   -- had, so a dies trigger's "it" still finds the damage (CR 603.10a;
-  -- Parun.DamageSpec). A slot party is MEMBERSHIP, by the id the damage named
-  -- (CR 400.7). The kind narrows to CR 510.2's combat damage. False where the
-  -- party names nothing: no source, no perspective or nothing in the slot.
+  -- data/scenarios/damage/cr-603-10a-brine-hag-s-dies-trigger-reaches-the-creatures-that-dealt-damage-to-it.json).
+  -- A slot party is MEMBERSHIP, by the id the damage named (CR 400.7). The kind
+  -- narrows to CR 510.2's combat damage. False where the party names nothing:
+  -- no source, no perspective or nothing in the slot.
   --
   -- Lookback.AsThisObject adds the earlier turns' damage; Lookback.ThisCombat
   -- keeps the combat phase's alone. An InSlot dealer is any object the slot
-  -- binds, read by id (data/scenarios/planechase).
+  -- binds, read by id (data/scenarios/planechase's Glen Elendra scenarios).
   --
   -- A holder party is the candidate's holder as it is now (Steel Hellkite's
   -- ruling).
@@ -2941,8 +2954,8 @@ matches context view predicate = case predicate of
   -- CR 702.122c / 702.110b. A Candidate actor: the candidate's own field says
   -- what it acted on, and the SOURCE which one the card's "it" names. A Source
   -- actor: the context says what the source acted on, and the candidate's
-  -- identity is the object asked about (data/scenarios/crew; the exploit, the
-  -- Silumgar Scavenger scenarios).
+  -- identity is the object asked about (data/scenarios/crew's Balthier and Fran
+  -- scenarios; the exploit, the Silumgar Scavenger scenarios).
   Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> case actor of
     Actor.Candidate -> case source context of
       Just src -> Set.member (action, src) (actedOnThisTurn view)
