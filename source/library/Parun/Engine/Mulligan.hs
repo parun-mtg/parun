@@ -150,9 +150,9 @@ drawHand pid size = do
 
 -- CR 103.5b / CR 103.6: every action the cards in this player's hand, or in
 -- their library before its shuffle (deckActions), grant from the window `field`
--- names, keyed by the granting card AND which of that card's
--- actions it is, in printed order, and paired with the effects that action
--- performs. A card printing two actions contributes two entries.
+-- names, keyed by the granting card AND which of that card's actions it is, in
+-- printed order, and paired with the effects that action performs. A card
+-- printing two actions contributes two entries.
 --
 -- Read straight off the face (Game.faceOf) and never through the projection:
 -- these abilities function in that zone (CR 113.6).
@@ -172,8 +172,8 @@ actionsFor zone field pid gs =
 -- allowed to everyone.
 --
 -- Evaluated against the CARD WHERE IT IS, with the acting player as CR 109.5's
--- "you", its OWNER clause, since a card in a hand or library has no controller. So the
--- perspective is passed in rather than derived.
+-- "you", its OWNER clause, since a card in a hand or library has no controller.
+-- So the perspective is passed in rather than derived.
 allows :: PlayerId.PlayerId -> ObjectId.ObjectId -> HandAction.HandAction Card.Card -> GameState.GameState -> Bool
 allows pid oid action gs = case HandAction.condition action of
   Nothing -> True
@@ -194,8 +194,9 @@ revealsItself =
    in Foldable.any isSelfReveal . HandAction.effects
 
 -- The shared CR 103.5b / CR 103.6 loop, deckActions' too: offer this player
--- every action their cards in `zone` grant through `field`, on the `question` channel, until they decline or
--- none is left. Performing one is never a mulligan and never a cost.
+-- every action their cards in `zone` grant through `field`, on the `question`
+-- channel, until they decline or none is left. Performing one is never a
+-- mulligan and never a cost.
 --
 -- TERMINATION IS THE PLAYER'S in the CR 103.5b window, whose `cap` is
 -- Repeatable: No-Regrets Egret's action leaves its card in hand, so the same

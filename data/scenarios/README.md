@@ -84,10 +84,11 @@ subdirectory named for that spec.
   808.4, 809.4, likewise keyed); `ChooseCardName` for a hidden agenda (CR
   702.106a); `KeepHand` by index (CR 315.5a); `DeclareMulligan` (CR 103.5,
   `"Keep"`), and `OpeningHandAction`, or ahead of every `Shuffle` `DeckAction`
-  (CR 103.3), `null` declining. A game started this way ends where
-  its timeline does: the first prompt past the last entry stops it, and the
-  rest of that step is answered quietly; `final` checks the state that
-  prompt was asked in. `data/scenarios/mulligan/` starts this way;
+  (CR 103.3), `null` declining. A game started this way ends where its
+  timeline does: the first prompt past the last entry stops it, and the rest
+  of that step is answered quietly; `final` checks the state that prompt was
+  asked in. A `refuse` as the last entry therefore passes whatever the engine
+  does: put an entry after it. `data/scenarios/mulligan/` starts this way;
   `the-starting-player-s-window-comes-before-the-other-player-s.json` is the
   example.
 - **Restart and concession.** A restart (CR 728.1) is driven by Karn

@@ -18,7 +18,7 @@
       "name": "bob"
     }
   ],
-  "note": "An Island pays {R} only through the ability Worldknit gives. The two games differ in where Buried Ogre begins.",
+  "note": "An Island pays {R} only through the ability Worldknit gives. The two games differ in where Buried Ogre begins. The entries after the refusal keep the run going long enough to judge it.",
   "timeline": [
     {
       "do": {
@@ -154,7 +154,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     }
   ]
