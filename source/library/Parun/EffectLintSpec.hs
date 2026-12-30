@@ -1858,8 +1858,9 @@ effectObjectRefs effect =
         -- Urza's Bauble's "a card at random in target player's hand" and
         -- Deadbridge Chant's "a card at random in your graveyard" ask here, and
         -- Extract Brain's "target opponent chooses X cards from their hand" asks
-        -- the hand's owner.
-        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard], ref)]
+        -- the hand's owner. Thieving Aven's heist looks at three at random in a
+        -- library.
+        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard, RandomInLibrary], ref)]
         -- Master of Predicaments' "choose a card in your hand" asks here;
         -- Liar's Pendulum's whole hand asks nothing.
         Effect.Guess guess -> case Guess.subject guess of
@@ -3347,14 +3348,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "a random graveyard card is allowed by a move and a look alone"
       (inert [moves atRandomInGraveyard, looks atRandomInGraveyard, reveals atRandomInGraveyard, discardsThese atRandomInGraveyard, Effect.Tap (Tap.plain atRandomInGraveyard)])
       [False, False, True, True, True]
-    -- The at-random arm over a LIBRARY, the Gates' seek, allowed by a move
-    -- alone: seek reveals nothing, CR 701.9a discards out of a HAND, and no
-    -- look's test reaches it.
+    -- The at-random arm over a LIBRARY, the Gates' seek, allowed by a
+    -- move, and by a look, heist's: seek reveals nothing, and CR 701.9a
+    -- discards out of a HAND.
     Spec.assertEqWith
       s
-      "a sought card is allowed by a move alone"
+      "a sought card is allowed by a move and a look alone"
       (inert [moves sought, looks sought, reveals sought, discardsThese sought, Effect.Tap (Tap.plain sought)])
-      [False, True, True, True, True]
+      [False, False, True, True, True]
     -- Extract Brain's "chooses X cards from their hand", the one choice a look
     -- allows: its other questions are random.
     Spec.assertEqWith
