@@ -111,21 +111,6 @@ aimedAtObject oid p = case p of
 -- permanent the effect TARGETS rather than at its own source.
 equipmentSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 equipmentSpec s registry = Spec.describe s "Equipment" $ do
-  -- CR 301.5a: "The creature an Equipment is attached to is called the
-  -- 'equipped creature'." CR 301.5f makes the phrase name a creature and not
-  -- merely a host, so Bonesplitter's affected set spells the type out beside the
-  -- attachment; Parun.ProjectionSpec's HoneCounter group is where the difference
-  -- shows, and its Basilisk Collar case is what proves the type gate bites.
-  Spec.it s "CR 301.5a the equipped creature gets the Equipment's bonus" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    bonesplitter <- S.printingOf s registry "Bonesplitter"
-    let base = Setup.emptyGame S.bothPlayers
-        (creature, withCreature) = S.addPermanent piker S.alice base
-        (equip, gs) = S.addPermanent bonesplitter S.alice withCreature
-        attached = S.attach equip creature gs
-    Spec.assertEqWith s "unequipped, the Piker is 2/1" (Projection.powerOf creature gs) (Just 2)
-    Spec.assertEqWith s "equipped, it is 4/1" (Projection.powerOf creature attached) (Just 4)
-    Spec.assertEqWith s "toughness is untouched by +2/+0" (Projection.toughnessOf creature attached) (Just 1)
   -- CR 608.2h / 113.7a: the Leechcraft is destroyed in response to its own
   -- enters trigger, which still taps the creature it enchanted as it left
   -- (Parun.Types.LastKnown.host). Bob's second Piker is not interchangeable

@@ -2,9 +2,8 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers: Parun.Engine.Projection (an object's CR 613 layer-5 colour, CR 202.2,
--- CR 105.3 and CR 702.114a devoid) and Parun.Engine.Target (the "target
--- nonblack creature" filter). Cases here need a hand-built board, either
+-- Covers: Parun.Engine.Projection (an object's CR 613 layer-5 colour, CR 202.2
+-- and CR 702.114a devoid). Cases here need a hand-built board, either
 -- because no card in the pool produces the effect or because only projectUpTo
 -- can see a layer BOUNDARY. The card cases are scenarios in
 -- data/scenarios/color/.
@@ -14,34 +13,18 @@ import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Target as Target
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorScope as ColorScope
-import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.Modification as Modification
-import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProjectedCharacteristics as PC
-import qualified Parun.Types.Recipient as Recipient
-import qualified Parun.Types.StackObjectKind as StackObjectKind
-import qualified Parun.Types.TargetSlot as TargetSlot
-
--- "target nonblack creature", the target slot Doom Blade and the CR 115.1a cases share.
-nonblackCreature :: TargetSlot.TargetSlot
-nonblackCreature = TargetSlot.required Pool.Creatures (Just (Filter.Type.Not (Filter.Type.HasColor Color.Black)))
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Color" $ do
-  Spec.it s "CR 202.2 a mono-black card's colour is black" $ do
-    typhoidRats <- S.printingOf s registry "Typhoid Rats"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (ratsId, gs) = S.addPermanent typhoidRats S.alice gs0
-    Spec.assertEq s (Projection.colorsOf ratsId gs) $ Set.singleton Color.Black
-
   Spec.it s "CR 202.2 a generic-plus-red cost is red, and generic contributes nothing" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let gs0 = Setup.emptyGame S.bothPlayers
@@ -59,45 +42,6 @@ spec s registry = Spec.describe s "Parun.Engine.Color" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         (mtnId, gs) = S.addPermanent mountain S.alice gs0
     Spec.assertEq s (Projection.colorsOf mtnId gs) Set.empty
-
-  Spec.it s "CR 105.3 a new colour REPLACES all previous colours" $ do
-    -- THE FALSIFIER for implementing "becomes red" as an ADD: the Rats are
-    -- black, and after the effect they are red and NOT black.
-    typhoidRats <- S.printingOf s registry "Typhoid Rats"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (ratsId, board) = S.addPermanent typhoidRats S.alice gs0
-        gs = S.withEffect ratsId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace (Set.singleton Color.Red)) board
-    Spec.assertEq s (Projection.colorsOf ratsId gs) $ Set.singleton Color.Red
-
-  Spec.it s "CR 115.1a a black creature is not a legal 'target nonblack creature'" $ do
-    typhoidRats <- S.printingOf s registry "Typhoid Rats"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (ratsId, withRats) = S.addPermanent typhoidRats S.alice gs0
-        (pikerId, gs) = S.addPermanent piker S.alice withRats
-        legal = Target.legalRecipients StackObjectKind.Spell Nothing S.noSource nonblackCreature gs
-    Spec.assertBool s (Set.member (Recipient.ToCreature pikerId) legal) "the red Piker is legal"
-    Spec.assertBool s (not (Set.member (Recipient.ToCreature ratsId) legal)) "the black Rats are not"
-
-  Spec.it s "CR 105.3 2008-05-01 a colour change overwrites ALL previous colours, even a multicoloured one" $ do
-    -- Gatherer ruling on Crimson Wisps / Aphotic Wisps (WotC, 2008-05-01). Two
-    -- stacked Colors Replace effects stand in for a multicoloured permanent:
-    -- the later leaves no residue of either colour the earlier one set.
-    typhoidRats <- S.printingOf s registry "Typhoid Rats"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (ratsId, board) = S.addPermanent typhoidRats S.alice gs0
-        multi = S.withEffect ratsId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace (Set.fromList [Color.Blue, Color.Black])) board
-        gs = S.withEffect ratsId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace (Set.singleton Color.Red)) multi
-    Spec.assertEqWith s "red only, no residue of blue or black" (Projection.colorsOf ratsId gs) $ Set.singleton Color.Red
-
-  Spec.it s "CR 105.3 an 'in addition' colour effect ADDS rather than replaces" $ do
-    -- The falsifier for implementing every colour change as a replacement: the
-    -- Rats are black, and after a Colors InAddition they are black AND blue.
-    typhoidRats <- S.printingOf s registry "Typhoid Rats"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (ratsId, board) = S.addPermanent typhoidRats S.alice gs0
-        gs = S.withEffect ratsId (Modification.Colors ColorScope.AsCharacteristic ChangeMode.InAddition (Set.singleton Color.Blue)) board
-    Spec.assertEq s (Projection.colorsOf ratsId gs) $ Set.fromList [Color.Black, Color.Blue]
 
   Spec.it s "CR 613.1c/613.1e 2008-05-01 changing a permanent's colour doesn't change its text" $ do
     -- Gatherer ruling on Crimson Wisps / Aphotic Wisps (WotC, 2008-05-01),

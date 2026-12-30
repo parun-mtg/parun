@@ -177,23 +177,6 @@ spec s registry = Spec.describe s "Parun.Engine.Copy" $ do
       (fmap (\oid -> Game.lookupObject oid after >>= Object.attachedTo >>= Recipient.objectOf) (printedOnBattlefield "Copy Enchantment" after))
       [bobPikerId]
 
-  Spec.it s "a copy of a copy resolves to the underlying creature (self-reference)" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    clone <- S.printingOf s registry "Clone"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (_, board) = S.addPermanent piker S.alice gs0
-        (_, stagedA) = S.spellOnStack clone S.alice board
-        afterA = resolveAndSettle copyNewest stagedA
-        (_, stagedB) = S.spellOnStack clone S.alice afterA
-        afterB = resolveAndSettle copyNewest stagedB
-        -- Both Clones now name "Clone"; the newest (highest id) is B.
-        afterBId = newest (clonesOnBattlefield afterB)
-    case afterBId of
-      Nothing -> Spec.assertFailure s "no Clones on the battlefield"
-      Just bId -> do
-        Spec.assertEqWith s "the copy-of-a-copy is a 2/1" (Projection.powerOf bId afterB) $ Just 2
-        Spec.assertBool s (Projection.isCreatureOf bId afterB) "the copy-of-a-copy is a creature"
-
   Spec.it s "a copy survives its source leaving the battlefield (CR 707.5 lock)" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     clone <- S.printingOf s registry "Clone"

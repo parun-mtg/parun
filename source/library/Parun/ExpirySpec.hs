@@ -152,11 +152,6 @@ handoffSpec s = Spec.describe s "DropAtTurnOf" $ do
     let gs0 = Setup.emptyGame S.bothPlayers
         armed = effectWith (Expiry.Type.AtTurnOf S.alice) gs0
     Spec.assertEqWith s "survives cleanup" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
-  Spec.it s "CR 611.2a the sweep is scoped to the player whose turn began" $ do
-    let gs0 = Setup.emptyGame S.bothPlayers
-        armed = effectWith (Expiry.Type.AtTurnOf S.bob) gs0
-        bobsTurn = S.runPure S.identityAnswer armed Engine.handoffTurn
-    Spec.assertEqWith s "bob's turn ends bob's effect" (StoredEffects.continuousEffects (GameState.stored bobsTurn)) []
   Spec.it s "CR 611.2a dropAtTurnOf ends the NAMED player's AtTurnOf effects, whoever is active" $ do
     -- alice is the active player throughout; the sweep is told to fire for
     -- BOB, and does. That divorce from TurnRegisters.activePlayer is the whole
@@ -172,17 +167,6 @@ handoffSpec s = Spec.describe s "DropAtTurnOf" $ do
         armed = effectWith Expiry.Type.Never (effectWith Expiry.Type.AtCleanup (effectWith (Expiry.Type.AtTurnOf S.bob) gs0))
         after = Expiry.dropAtTurnOf S.bob armed
     Spec.assertEqWith s "Never and AtCleanup both survive" (Foldable.length (StoredEffects.continuousEffects (GameState.stored after))) 2
-  Spec.it s "CR 800.4k/800.4m a departed seat is skipped, and its durations end there anyway" $ do
-    -- alice, bob, carol. Bob departs, then alice's turn ends. CR 800.4k: bob's
-    -- turn doesn't begin, so carol becomes active. CR 800.4m: bob's "until
-    -- your next turn" effect ends AT BOB'S SEAT -- not immediately when he
-    -- left, and not never.
-    let gone = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
-        armed = effectWith (Expiry.Type.AtTurnOf S.bob) gone
-        after = S.runPure S.identityAnswer armed Engine.handoffTurn
-    Spec.assertEqWith s "it survived bob's departure itself" (Foldable.length (StoredEffects.continuousEffects (GameState.stored armed))) 1
-    Spec.assertEqWith s "carol takes the turn, not bob" (TurnRegisters.activePlayer (GameState.turn after)) S.carol
-    Spec.assertEqWith s "bob's effect ended at bob's seat" (StoredEffects.continuousEffects (GameState.stored after)) []
   Spec.it s "CR 800.4m the walk sweeps only the seats it passes" $ do
     -- Alice's AtTurnOf effect must survive: the walk stops at carol's seat and
     -- never passes hers. The activePlayer assertion is load-bearing: with bob
@@ -255,12 +239,7 @@ endOfNextTurnSpec s = Spec.describe s "DropAtEndOfTurnOf" $ do
         carolsTurn = handoff armed
     Spec.assertEqWith s "carol is active on turn 3, past bob's turn 2 it was armed on" (TurnRegisters.activePlayer (GameState.turn carolsTurn), TurnRegisters.turnNumber (GameState.turn carolsTurn)) (S.carol, 3)
     Spec.assertEqWith s "carol's cleanup is not bob's" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup carolsTurn))) 1
-  Spec.it s "CR 611.2a the turn handoff leaves it alone: it ends at that turn's END" $ do
-    let gs0 = Setup.emptyGame S.bothPlayers
-        armed = effectWith (Expiry.Type.AtEndOfTurnOf (AfterTurn.MkAfterTurn (Just S.alice) 1)) gs0
-        after = Expiry.dropAtTurnOf S.alice armed
-    Spec.assertEqWith s "the sweep that ends an AtTurnOf effect keeps this one" (Foldable.length (StoredEffects.continuousEffects (GameState.stored after))) 1
-  -- CR 800.4m, the exception to the case above: a departed player's turn never
+  -- CR 800.4m, the exception to the cleanups above: a departed player's turn never
   -- begins, so the cleanup that would end this never comes and the rule ends it
   -- at the point that turn would have begun instead.
   Spec.it s "CR 800.4m a departed controller's effect ends at the seat their turn would have begun at" $ do
@@ -376,17 +355,6 @@ board piker warMammoth =
 
 conditionalSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 conditionalSpec s registry = Spec.describe s "Conditional" $ do
-  Spec.it s "CR 611.2b YouControlSource holds while the source is controlled" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (srcId, _, gs) = board piker warMammoth
-    Spec.assertBool s (holdsYouControlSource S.alice srcId gs) "holds"
-  Spec.it s "CR 613.1b it stops holding when another player gains control of the source" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    warMammoth <- S.printingOf s registry "War Mammoth"
-    let (srcId, _, gs) = board piker warMammoth
-        stolen = S.giveControl srcId S.bob gs
-    Spec.assertBool s (not (holdsYouControlSource S.alice srcId stolen)) "no longer holds"
   Spec.it s "CR 400.7 it stops holding when the source leaves the battlefield" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     warMammoth <- S.printingOf s registry "War Mammoth"

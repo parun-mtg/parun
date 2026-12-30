@@ -108,8 +108,7 @@ goadedBoard homunculus jace piker centaur decision =
     _ -> Nothing
 
 -- alice mid-declaration against one chosen defending player. Stated rather than
--- run, exactly as DetainSpec's bobAttacks states it: CR 507.1's choice is a
--- turn-based action this fixture does not need to run.
+-- run: CR 507.1's choice is a turn-based action this fixture does not need.
 attacking :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 attacking defender gs =
   gs

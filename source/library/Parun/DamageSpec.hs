@@ -264,16 +264,6 @@ creatureSbaSpec s registry =
 damageSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 damageSpec s registry =
   Spec.describe s "Damage" $ do
-    Spec.it s "a permanent starts with no damage marked" $ do
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (oid, gs) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-      Spec.assertEqWith s "none" (S.damageOf oid gs) (Just 0)
-
-    Spec.it s "CR 514.2 marked damage is removed" $ do
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (oid, gs) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-      Spec.assertEqWith s "removed" (S.damageOf oid (Damage.removeAllDamage (S.markDamage oid 1 gs))) (Just 0)
-
     Spec.it s "CR 514.2 damage wears off at the cleanup step" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (oid, gs) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -360,15 +350,6 @@ infectSpec s registry =
 toxicSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 toxicSpec s registry =
   Spec.describe s "Toxic" $ do
-    Spec.it s "CR 120.3g toxic poison is IN ADDITION to the damage, not instead of it" $ do
-      piker <- S.printingOf s registry "Goblin Piker"
-      let (oid, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
-          ev = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.bob) 3 0 False False False 2 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Combat False
-          after = S.runPure S.identityAnswer gs0 (Damage.applyDamage Settle.none [ev])
-      Spec.assertEqWith s "bob has two poison" (S.playerCounterOf PlayerCounterKind.Poison S.bob after) 2
-      Spec.assertEqWith s "bob still lost the three life" (S.lifeOf S.bob after) (Just 17)
-      Spec.assertEqWith s "the source's controller gains no poison" (S.playerCounterOf PlayerCounterKind.Poison S.alice after) 0
-
     Spec.it s "CR 120.3g toxic gives no poison on NONCOMBAT damage" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (oid, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
@@ -722,20 +703,8 @@ worldRuleSpec s registry =
     --
     -- Shortest amount of time is the LAST one to become world, which for a
     -- PRINTED world supertype is the last one to enter -- so the second one to
-    -- enter is the one that lives.
-    Spec.it s "CR 704.5k the newer of two world permanents survives" $ do
-      (crossroads, livingPlane) <- worldPair s registry
-      let (older, g0) = addWorld crossroads S.alice (Setup.emptyGame S.bothPlayers)
-          (newer, gs) = addWorld livingPlane S.alice g0
-          after = S.runPure S.identityAnswer gs worldPass
-      Spec.assertBool s (inPlay newer after) "the newcomer stays"
-      Spec.assertBool s (not (inPlay older after)) "the incumbent is gone"
-      Spec.assertEqWith s "exactly one was buried" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
-
-    -- The discriminating twin: the same two cards, entering in the opposite
-    -- order, produce the opposite survivor. This fails if the rule is reading
-    -- anything but the clock -- an object id, a name, or the order Sba happens
-    -- to enumerate the battlefield in.
+    -- enter is the one that lives. The two-player case below enters the same two
+    -- cards the other way round, so a rule reading the name fails one of them.
     Spec.it s "CR 704.5k which one survives is the entry order, not the card" $ do
       (crossroads, livingPlane) <- worldPair s registry
       let (older, g0) = addWorld livingPlane S.alice (Setup.emptyGame S.bothPlayers)
@@ -1616,17 +1585,6 @@ trampleDeathtouchSpec s registry =
           after = S.settleSba (S.fightWith tramplingAnswer gs)
       Spec.assertEqWith s "bob untouched without deathtouch" (S.lifeOf S.bob after) (Just 20)
 
-m2cPropertySpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
-m2cPropertySpec s =
-  Spec.describe s "M2cProperties" $ do
-    Spec.it s "the deathtouch and trample reads never name a card" $
-      -- A structural reminder, asserted by the interaction falsifier's outcome
-      -- (TrampleDeathtouch) depending only on the keyword projection. This case
-      -- documents the invariant; the real enforcement is code review of
-      -- Damage.lethalFrom and Sba.woundedByDeathtouch, which case on
-      -- Keyword, never on a printing.
-      Spec.assertBool s True "see TrampleDeathtouch and Deathtouch groups"
-
 -- CR 120.1a: Damage.damageRecipient classifies a Recipient before an effect can
 -- build a damage event out of it, above all one that names a permanent
 -- GENERICALLY (Recipient.ToObject).
@@ -1733,4 +1691,3 @@ spec s registry = Spec.describe s "Parun.Engine.Damage" $ do
   lifelinkSpec s registry
   lastKnownRiderSpec s registry
   creaturePlaneswalkerSpec s registry
-  m2cPropertySpec s

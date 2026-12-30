@@ -100,22 +100,18 @@ hunterBoard s registry atGiant = do
 
 -- Alice's board for the PRINTED carrier's power-filtered affected set: a tapped
 -- Hill Giant (3/3), a tapped Goblin Piker (2/1) and a tapped Typhoid Rats
--- (1/1), with `stone` deciding whether Meekstone is on the battlefield and
--- `anthem` whether Glorious Anthem is, which pushes only the Piker over the
--- threshold.
-meekstoneBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-meekstoneBoard s registry stone anthem = do
+-- (1/1), with `stone` deciding whether Meekstone is on the battlefield.
+meekstoneBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m (ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+meekstoneBoard s registry stone = do
   giant <- S.printingOf s registry "Hill Giant"
   piker <- S.printingOf s registry "Goblin Piker"
   rats <- S.printingOf s registry "Typhoid Rats"
   meekstone <- S.printingOf s registry "Meekstone"
-  gloriousAnthem <- S.printingOf s registry "Glorious Anthem"
   let (giantId, g0) = S.addPermanent giant S.alice (Setup.emptyGame S.bothPlayers)
       (pikerId, g1) = S.addPermanent piker S.alice g0
       (ratsId, g2) = S.addPermanent rats S.alice g1
       g3 = if stone then snd (S.addPermanent meekstone S.alice g2) else g2
-      g4 = if anthem then snd (S.addPermanent gloriousAnthem S.alice g3) else g3
-      tapped = S.tapObject ratsId (S.tapObject pikerId (S.tapObject giantId g4))
+      tapped = S.tapObject ratsId (S.tapObject pikerId (S.tapObject giantId g3))
   pure (giantId, pikerId, ratsId, tapped)
 
 -- Aim every target slot at one object, and leave the mana payment to
@@ -208,7 +204,7 @@ powerSpec s registry = Spec.describe s "Power" $ do
   -- The unit's central claim, with all three creatures asserted on one board so
   -- no assertion can pass on a board the others did not see.
   Spec.it s "CR 502.3/208.1 whole card: under Meekstone the Hill Giant does not untap, and the smaller creatures do" $ do
-    (giantId, pikerId, ratsId, gs) <- meekstoneBoard s registry True False
+    (giantId, pikerId, ratsId, gs) <- meekstoneBoard s registry True
     let untapped = untapStep gs
     Spec.assertBool s (Game.isTapped giantId untapped) "the 3/3 is still tapped"
     Spec.assertBool s (not (Game.isTapped pikerId untapped)) "the 2/1 untapped"
@@ -216,7 +212,7 @@ powerSpec s registry = Spec.describe s "Power" $ do
   -- The same board with Meekstone taken away and nothing else changed, so the
   -- case above cannot be passing because a Hill Giant never untaps.
   Spec.it s "CR 502.3 without Meekstone the Hill Giant untaps too" $ do
-    (giantId, pikerId, ratsId, gs) <- meekstoneBoard s registry False False
+    (giantId, pikerId, ratsId, gs) <- meekstoneBoard s registry False
     let untapped = untapStep gs
     Spec.assertBool s (not (Game.isTapped giantId untapped)) "the 3/3 untapped"
     Spec.assertBool s (not (Game.isTapped pikerId untapped)) "the 2/1 untapped"

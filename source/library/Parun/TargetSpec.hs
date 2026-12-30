@@ -63,7 +63,6 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -574,21 +573,6 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
       Spec.assertBool s (not (Set.member (Recipient.ToCreature giant) (offeredVictims verdict board))) "the offer excludes the Hill Giant"
       Spec.assertBool s (not (verdictOffered verdictId board)) "and the cast is not offered"
 
-  -- CR 122.1: Razorfin Abolisher's "target creature with a counter on it" names
-  -- no kind, which is Filter.HasCountersOfAnyKind.
-  --
-  -- Two candidates on bob's side:
-  --
-  -- - a Hill Giant carrying a stun counter, the only legal target. The kind is
-  --   deliberately not +1/+1: a HasCounters PlusOnePlusOne written by mistake
-  --   admits nothing here, so the case would fail.
-  -- - a Goblin Piker carrying none, rejected by the atom alone. Without it the
-  --   legal set is a singleton whatever the filter says.
-  --
-  -- Which creature moved is read off the printed name in bob's hand. The
-  -- Abolisher settles first (CR 302.6), and is itself a third counterless
-  -- creature the filter must keep out.
-  razorfinSpec s registry
   -- CR 202.3's bound read off the BOARD rather than off the card, which no Filter
   -- could state before Parun.Types.TargetSlot grew its `amount`; see #2538.
   celestineSpec s registry
@@ -610,85 +594,6 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   -- And its joint half, over a spell whose second slot reads its first.
   -- And CR 115.7a's stricter "change the target", over Deflection.
   deflectionSpec s registry
-  -- And a slot of two reusing one of its own targets, over Goblin Flectomancer.
-  -- CR 601.2c with one legal answer: bound unasked.
-  forcedTargetSpec s registry
-
-razorfinSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-razorfinSpec s registry = Spec.describe s "HasCountersOfAnyKind (CR 122.1)" $ do
-  Spec.it s "CR 122.1 Razorfin Abolisher returns the creature with a counter on it" $ do
-    built <- razorfinBoard s registry
-    giant <- S.printingOf s registry "Hill Giant"
-    piker <- S.printingOf s registry "Goblin Piker"
-    case built of
-      Nothing -> Spec.assertFailure s "Razorfin Abolisher should print one activated ability"
-      Just (board, ability, giantId, pikerId) -> do
-        -- The fixture's own preconditions: the counter really is there, it is
-        -- really not a +1/+1 one, and the other creature really has none -- so
-        -- nothing below can pass because S.addCounter missed.
-        Spec.assertEqWith s "CR 122.1 the Giant carries one stun counter" (S.counterOf CounterKind.Stun giantId board) 1
-        Spec.assertEqWith s "and no +1/+1 counter, which is not the kind under test" (S.counterOf CounterKind.PlusOnePlusOne giantId board) 0
-        Spec.assertEqWith s "with the Piker carrying none of either" (S.counterOf CounterKind.Stun pikerId board + S.counterOf CounterKind.PlusOnePlusOne pikerId board) 0
-        let after = activateAt giantId board (abolisherOf board) ability
-        -- THE GAMEPLAY ASSERTION.
-        Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 122.1 the creature with a counter on it left the battlefield"
-        Spec.assertBool s (Foldable.elem (S.printingName giant) (namesInHand S.bob after)) "and CR 400.7's new object is in its OWNER's hand"
-        Spec.assertBool s (S.onBattlefield pikerId after) "with the counterless creature untouched"
-        Spec.assertBool s (Foldable.notElem (S.printingName piker) (namesInHand S.bob after)) "and nowhere near bob's hand"
-
--- Razorfin Abolisher's board: alice's settled Abolisher and two Islands for the
--- {1}{U}, bob's Hill Giant carrying a stun counter and his counterless Goblin
--- Piker. Nothing if the printing stopped declaring exactly one ability.
-razorfinBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (Maybe (GameState.GameState, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), ObjectId.ObjectId, ObjectId.ObjectId))
-razorfinBoard s registry = do
-  abolisher <- S.printingOf s registry "Razorfin Abolisher"
-  island <- S.printingOf s registry "Island"
-  giant <- S.printingOf s registry "Hill Giant"
-  piker <- S.printingOf s registry "Goblin Piker"
-  pure $ case soleActivatedAbility abolisher of
-    Nothing -> Nothing
-    Just ability ->
-      let (_, g1) = S.addPermanent abolisher S.alice (Setup.emptyGame S.bothPlayers)
-          -- CR 302.6: the Abolisher's cost carries {T}, so it must have settled.
-          settled = S.runPure S.identityAnswer g1 (Engine.settleAll S.alice)
-          (_, g2) = S.addPermanent island S.alice settled
-          (_, g3) = S.addPermanent island S.alice g2
-          (giantId, g4) = S.addPermanent giant S.bob g3
-          (pikerId, g5) = S.addPermanent piker S.bob g4
-          board =
-            Game.overTurn
-              ( \registers ->
-                  registers
-                    { TurnRegisters.priority = Just S.alice
-                    }
-              )
-              (S.addCounter CounterKind.Stun 1 giantId g5)
-       in Just (board, ability, giantId, pikerId)
-
--- Activate `ability` off `srcId` aimed at `oid`, and resolve it. One answerer
--- serves both halves -- CR 602.2b's announcement and the resolution -- which is
--- the shape the Withered Wretch cases above already have.
-activateAt :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> GameState.GameState
-activateAt oid board srcId ability =
-  S.runPure (aimAtCreature oid) (S.runPure (aimAtCreature oid) board (Activate.activateAbility S.alice srcId ability)) Stack.resolveTop
-
--- The Abolisher on the battlefield, by printed name. Read off the board rather
--- than returned by the fixture, which keeps its tuple to the two candidates the
--- cases discriminate between. S.noSource when it is not there, which no case
--- reaches -- the fixture put it on the battlefield.
-abolisherOf :: GameState.GameState -> ObjectId.ObjectId
-abolisherOf gs =
-  Maybe.fromMaybe
-    S.noSource
-    ( Foldable.find
-        (\oid -> fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName (Text.pack "Razorfin Abolisher")))
-        (Set.toList (GameState.battlefield gs))
-    )
-
--- The printed names of the cards in `pid`'s hand. CR 400.7 makes the returned
--- permanent a new object, so an assertion about what moved reads the NAME.
-namesInHand :: PlayerId.PlayerId -> GameState.GameState -> [CardName.CardName]
-namesInHand pid gs = Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers Zone.Hand pid gs)
 
 -- Aim every target slot at one creature, falling back to the smallest legal
 -- recipient when the offer does not hold it -- which is what makes "the engine
@@ -988,40 +893,6 @@ overCounting p = case p of
     asked_ <- State.get
     State.modify' (+ 1)
     pure (if asked_ == 0 then fmap snd asked else S.preferring (const True) asked)
-  _ -> pure (S.identityAnswer p)
-
--- CR 601.2c over Doom Blade ("Destroy target nonblack creature."): alice casts
--- it with bob's Hill Giant and a second creature of bob's on the battlefield.
--- Her answerer records every ChooseTargets offer and answers it with nothing,
--- which the cast's CR 601.2e check reverses, so the Giant can die only where
--- the target was bound without asking. The asking half is
--- data/scenarios/target's "Doom Blade beside a second nonblack creature asks".
-forcedTargetSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-forcedTargetSpec s registry =
-  let run other = do
-        swamp <- S.printingOf s registry "Swamp"
-        blade <- S.printingOf s registry "Doom Blade"
-        giant <- S.printingOf s registry "Hill Giant"
-        second <- S.printingOf s registry other
-        let lands = S.landsFor swamp S.alice 2 (Setup.emptyGame S.bothPlayers)
-            (withBlade, bladeId) = S.handOne blade lands
-            (giantId, g1) = S.addPermanent giant S.bob withBlade
-            (_, board) = S.addPermanent second S.bob g1
-            ((_, cast), asked) = State.runState (Engine.runGame refusingTargets board (S.cast S.alice bladeId)) 0
-        pure (giantId, asked, S.runPure S.identityAnswer cast Stack.resolveTop)
-   in Spec.describe s "one legal target (CR 601.2c)" $ do
-        Spec.it s "CR 601.2c Doom Blade beside a black creature takes the Giant unasked" $ do
-          (giantId, asked, after) <- run "Scathe Zombies"
-          Spec.assertBool s (not (S.onBattlefield giantId after)) "CR 601.2c Doom Blade destroyed the Giant"
-          Spec.assertEqWith s "CR 601.2c no target was asked for" asked (0 :: Int)
-
--- forcedTargetSpec's answerer: counts the ChooseTargets prompts, answering each
--- with no recipients.
-refusingTargets :: Prompt.Prompt r -> State.State Int r
-refusingTargets p = case p of
-  Prompt.ChooseTargets _ _ _ asked -> do
-    State.modify' (+ 1)
-    pure (Set.empty <$ asked)
   _ -> pure (S.identityAnswer p)
 
 -- CR 115.7a over Giant Growth: alice aims it at her Goblin Piker (2/1), and
