@@ -589,7 +589,8 @@ applyClaimed scope progress gs event candidate
             Left done -> pure done
             Right (progress1, rewritten) -> loop scope progress1 rewritten
           -- What the covered half applied is its own (CR 614.5); every other
-          -- accumulator runs on.
+          -- accumulator runs on. A fence: a half not rejoined above was moved or
+          -- prevented by the candidate, so `covering` applied nothing else.
           remaining <- loop scope (LoopOutcome.progress covering) {LoopProgress.applied = applied1} rest
           let applied2 = LoopProgress.applied (LoopOutcome.progress remaining)
               dealt = fmap (\de -> Right (de, Set.delete (ReplacementCandidate.identity candidate) applied2)) (Maybe.maybeToList (LoopOutcome.event remaining >>= Replacement.asDamageEvent))
