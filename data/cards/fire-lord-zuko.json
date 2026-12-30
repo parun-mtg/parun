@@ -45,113 +45,61 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "SpellCast",
-            "value": {
-              "scope": {
-                "type": "PlayersTurn",
-                "value": {
-                  "type": "Relative",
-                  "value": "AnyPlayer"
-                }
-              },
-              "spell": {
-                "type": "Matching",
-                "value": {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
-                }
-              },
-              "zone": "Exile"
-            }
-          },
-          "modal": {
-            "modes": [
+            "type": "AnyOf",
+            "value": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "PutCounters",
-                        "value": {
-                          "kind": {
-                            "type": "PlusOnePlusOne"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
-                          }
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Enters",
-            "value": {
-              "permanent": {
-                "type": "Matching",
+                "type": "SpellCast",
                 "value": {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "You"
-                  }
-                }
-              }
-            }
-          },
-          "intervening": {
-            "type": "Compares",
-            "value": {
-              "comparison": "AtLeast",
-              "measured": {
-                "type": "AgainstSlot",
-                "value": {
-                  "quantity": {
-                    "type": "EnteredFrom",
+                  "scope": {
+                    "type": "PlayersTurn",
                     "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Exile"
+                      "type": "Relative",
+                      "value": "AnyPlayer"
                     }
                   },
-                  "slot": "became"
+                  "spell": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  },
+                  "zone": "Exile"
                 }
               },
-              "threshold": {
-                "type": "Literal",
-                "value": 1
+              {
+                "type": "Enters",
+                "value": {
+                  "permanent": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        },
+                        {
+                          "type": "EnteredThisTurn",
+                          "value": {
+                            "from": [
+                              "Exile"
+                            ],
+                            "to": "Battlefield"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
               }
-            }
+            ]
           },
           "modal": {
             "modes": [

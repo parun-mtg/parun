@@ -253,6 +253,9 @@ asWorded =
       -- "Tap target creature. If that land is an Island, that creature doesn't
       -- untap": the land is no creature, so the target is still the one.
       chosen_ slot s
+        -- "That Archer deals that much damage to that creature's controller": the
+        -- creature is still the one dealt damage.
+        | slot == Trigger.combatDamager = reading slot s
         | slot == Target.becameSlot, Just target <- Scope.creature s, Foldable.elem target (Scope.antecedent s) = reading slot s
         | otherwise = s {Scope.antecedent = [slot], Scope.called = kindOf slot s, Scope.plural = False, Scope.unread = Set.delete slot (Scope.unread s)}
    in noting chosen_ Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "that "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
@@ -1329,7 +1332,10 @@ namesakes =
 -- | "That creature", whichever of two events befell, or "the blocking creature",
 -- the one that blocked.
 jointly :: Grammar ObjectRef.ObjectRef
-jointly = jointlyAs id
+jointly =
+  let -- The source's host and whichever creature it fought.
+      both_ = ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatBlockingOrBlockedCreature")) :| fmap ObjectRef.InSlot [Trigger.thatAttacker, Trigger.thatBlocker])
+   in Grammar.choice [jointlyAs id, Grammar.admitting (\s _ -> Foldable.null (Scope.antecedent s) && Scope.joint s == [Trigger.thatAttacker, Trigger.thatBlocker]) (Grammar.exactly "both creatures" both_)]
 
 -- | 'jointly', given what its words are where they are possessive.
 jointlyAs :: (String -> String) -> Grammar ObjectRef.ObjectRef
@@ -1339,9 +1345,9 @@ jointlyAs worded_ =
         one -> one
       -- "It", where nothing else is.
       lone s = Foldable.length (Scope.joint s) > 1 && Foldable.null (Scope.antecedent s) && Maybe.isNothing (Scope.gathered s)
-      called s = fmap (Text.pack . worded_) ("that creature" : (Monad.guard (lone s) *> ["it"]) <> (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> ["the blocking creature"]) <> (Monad.guard (Foldable.length (Scope.joint s) > 1) *> ["the other creature"]))
+      called s = fmap (Text.pack . worded_) ("that creature" : (Monad.guard (lone s) *> ["it"]) <> (Monad.guard (Scope.joint s == [Trigger.thatBlocker]) *> ["the blocking creature"]) <> (Monad.guard (Foldable.length (Scope.joint s) > 1) *> ("the other creature" : fmap (("that " <>) . Text.unpack) (filter (/= Text.pack "creature") (Scope.called s)))))
    in Grammar.MkGrammar
-        { Grammar.opens = Grammar.starting (fmap worded_ ["that creature", "the blocking creature", "the other creature", "it"]),
+        { Grammar.opens = Grammar.starting (fmap worded_ ["that ", "the blocking creature", "the other creature", "it"]),
           Grammar.parse = \s t -> do
             r <- Attempt.each (ref s)
             rest <- foldMap (\literal -> Attempt.strip literal t) (called s)

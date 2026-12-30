@@ -1994,7 +1994,9 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ "If a creature dealt damage this way would die this turn, exile it instead.",
         "Draw a card. If a player is dealt damage this way, scry 1.",
         "If a Dragon is dealt damage this way, destroy it. ~ deals 1 damage to each creature.",
-        "Draw a card. You gain life equal to the damage prevented this way."
+        "Draw a card. You gain life equal to the damage prevented this way.",
+        "Draw a card. When damage is prevented this way, you gain that much life.",
+        "Draw a card. When a creature dealt damage this way dies this turn, scry 1."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
@@ -3782,6 +3784,89 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
           (does (bearing CardType.Artifact "equipped creature") "whenever equipped creature deals damage to a blocking creature, ~ deals that much damage to each other creature defending player controls.")
       )
       "each other creature"
+
+  Spec.it s "reads two events of one subject, and what few triggers watch for" $ do
+    let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.choices = Set.singleton Scope.CardName}
+        bearing kind host = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType kind), Scope.host = [Text.pack host]}
+        equipped = bearing CardType.Artifact "equipped creature"
+        enchanted = bearing CardType.Enchantment "enchanted creature"
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        befalls word scope what = wanting scope (word <> what <> ", draw a card.")
+        unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse permanent (Text.pack text))) 0
+    Foldable.traverse_
+      (befalls "Whenever " permanent)
+      [ -- The subject said once.
+        "an opponent discards a card or mills one or more cards",
+        "~ deals combat damage to a player or dies",
+        "an opponent casts a spell with the chosen name or activates an ability of a source with the chosen name",
+        "you cast a spell from your graveyard or activate an ability of a card in your graveyard",
+        "you cast a spell from exile or a land you control enters from exile",
+        -- Unlike events or subjects.
+        "~ or another nontoken Spirit you control dies or deals combat damage to a player",
+        "one or more creatures you control fight or become blocked",
+        "a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls",
+        "a red creature or spell deals damage",
+        "a player or permanent becomes the target of an ability you control",
+        -- While something holds.
+        "~ saddles a Mount or crews a Vehicle during your main phase",
+        "an opponent attacks you while you're the monarch",
+        "you attack the player who has the initiative",
+        "you remove a time counter from ~ while it's exiled",
+        -- From somewhere.
+        "a creature enters from your graveyard",
+        "~ or another permanent enters from a graveyard",
+        -- Several creatures as one.
+        "~ and another creature attack different players",
+        "~ and at least two Zombies attack",
+        "you attack with exactly two creatures",
+        "all non-Wall creatures you control attack",
+        -- An ability triggering for a reason.
+        "a creature entering under an opponent's control causes a triggered ability of that creature to trigger",
+        "a permanent entering causes a triggered ability to trigger",
+        "a creature you control attacking causes a triggered ability of that creature to trigger",
+        "a creature has four or more charge counters on it",
+        "the fourth spell of a turn is cast",
+        "the first noncreature spell of a turn is cast",
+        "~ deals combat damage to a player who controls more lands than you",
+        "~ deals combat damage to defending player"
+      ]
+    Foldable.traverse_
+      (befalls "When " permanent)
+      [ "~ enters from your hand",
+        "~ enters from your hand, if it's attacking",
+        "~ is exiled from the battlefield while you're activating a craft ability",
+        "you sacrifice ~ while casting a spell with emerge",
+        "~ has flying",
+        "the creature put onto the battlefield with ~ leaves the battlefield",
+        "the creature put onto the battlefield with ~ dies",
+        "a creature put onto the battlefield with ~ dies"
+      ]
+    befalls "Whenever " equipped "equipped creature and at least one other creature attack"
+    befalls "When " enchanted "enchanted creature becomes tapped or is dealt damage"
+    -- What the words after may call what it befell.
+    Foldable.traverse_
+      (uncurry wanting)
+      [ (enchanted, "When enchanted creature becomes tapped or is dealt damage, destroy it."),
+        (permanent, "Whenever an artifact becomes tapped or a player activates an artifact's ability without {T} in its activation cost, ~ deals 1 damage to that artifact's controller."),
+        (equipped, "Whenever equipped creature blocks or becomes blocked by a creature, destroy both creatures."),
+        (permanent, "Whenever an Archer you control deals damage to a creature, that Archer deals that much damage to that creature's controller."),
+        (permanent, "Whenever a creature you control deals damage to a creature, destroy the other creature. It can't be regenerated."),
+        (permanent, "Whenever a red creature or spell deals damage, ~ deals that much damage to that creature's or spell's controller."),
+        (permanent, "Whenever another source you control deals exactly 1 damage to a permanent or player, ~ deals 2 damage to that permanent or player."),
+        (permanent, "Whenever one or more creatures deal combat damage to you while you're the monarch, tap those creatures and put a stun counter on each of them."),
+        (permanent, "Whenever ~ saddles a Mount or crews a Vehicle during your main phase, that Mount or Vehicle gains flying until end of turn."),
+        (permanent, "Whenever a permanent entering causes a triggered ability to trigger, counter that ability unless its controller pays {2}."),
+        (permanent, "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls."),
+        (permanent, "Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control."),
+        (permanent, "Whenever you attack with exactly two creatures, those creatures gain first strike until end of turn, then draw a card. Whenever either of those creatures deals combat damage to a player this combat, put a +1/+1 counter on it."),
+        (Scope.empty, "~ deals 3 damage to target creature. Whenever a creature dealt damage this way dies this turn, draw a card."),
+        (Scope.empty, "Prevent all damage that would be dealt to you this turn by a source of your choice. Whenever damage from a black or red source is prevented this way this turn, you gain that much life."),
+        (Scope.empty, "The next time a source of your choice would deal damage to you this turn, prevent that damage. When damage is prevented this way, ~ deals that much damage to that source's controller and you draw that many cards."),
+        (Scope.empty, "Create a token that's a copy of target creature. The token enters tapped and attacking.")
+      ]
+    -- Cycled, the source is not on the battlefield: the words say it of the other
+    -- card alone.
+    unread "whenever you cycle ~ or cycle another card while ~ is on the battlefield, draw a card."
 
   Spec.it s "reads what a number counts" $ do
     let permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}

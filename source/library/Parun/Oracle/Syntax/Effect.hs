@@ -581,7 +581,7 @@ clauses =
               else Scope.rarely (next (Reference.apart ", then ") (Grammar.ahead "you may " (from place (Just u) False)))
           ]
       next joint rest = Grammar.partial (Just . snd) (\cs -> Monad.guard (not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both joint rest)
-   in Dealing.harming (from 0 Nothing False)
+   in Dealing.shielding (Dealing.harming (from 0 Nothing False))
 
 -- | A payload (CR 700.2): instructions, or a choice among modes.
 modal :: Grammar (Modal.Modal Card.Card Ability)
