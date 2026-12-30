@@ -158,6 +158,7 @@ import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
@@ -2512,6 +2513,82 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       [counted (Quantity.Count (Count.members Zone.Battlefield Count.anyone Filter.IsSource) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})]
     -- Even where the source was "it" before.
     Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
+
+  Spec.it s "reads one-off wordings of how permanents enter" $ do
+    Foldable.for_
+      [ "~ enters tapped and doesn't untap during your untap step.",
+        "~ enters with your choice of two different counters on it from among menace, deathtouch, and lifelink.",
+        "~ enters with a number of stun counters on it equal to three minus X. If X is 2 or less, it enters tapped.",
+        "~ enters with two +1/+1 counters on it unless two or more colors of mana were spent to cast it.",
+        "If at least three mana of the same color was spent to cast ~, ~ enters with a +1/+1 counter on it.",
+        "~ enters tapped unless it's your first, second, or third turn of the game.",
+        "As ~ enters, you may reveal a Dragon card from your hand. If you do or if you control a Dragon, ~ enters with a +1/+1 counter on it.",
+        "As ~ enters, you may reveal a Soldier card from your hand. ~ enters tapped unless you revealed a Soldier card this way or you control a Soldier.",
+        "Each creature you control enters with an additional +1/+1 counter on it for each mana from an artifact source spent to cast it.",
+        "Other creatures you control enter with an additional +1/+1 counter on them for each mana from a Treasure spent to cast them.",
+        "Each creature you control that has an Adventure enters with an additional +1/+1 counter on it.",
+        "Each nontoken creature you control that wasn't cast from your hand enters with two additional +1/+1 counters on it.",
+        "Each other Vehicle and creature you control enters with an additional +1/+1 counter on it if its mana value is 4 or less. Otherwise, it enters with three additional +1/+1 counters on it.",
+        "Each other creature you control enters with a number of additional +1/+1 counters on it equal to ~'s power and as a Mutant in addition to its other types.",
+        "Creatures played by your opponents enter tapped.",
+        "If a creature you control would enter while you control an attacking creature, instead it enters tapped and attacking.",
+        "You may have ~ enter as a copy of any creature on the battlefield, except it enters with X additional +1/+1 counters on it.",
+        "You may have ~ enter as a copy of any creature on the battlefield, except it enters with a shield counter on it if you control that creature.",
+        "You may have ~ enter as a copy of a creature or planeswalker you control, except it enters with an additional +1/+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker, and it isn't legendary.",
+        "Whenever you cast a creature spell, if {S} of any of that spell's colors was spent to cast it, that creature enters with an additional +1/+1 counter on it.",
+        "{T}: Add one mana of any color. If that mana is spent to cast a non-Human creature spell, that creature enters with an additional +1/+1 counter on it.",
+        "{T}: Until end of turn, you may cast creature spells from your graveyard by foraging in addition to paying their other costs."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.announced = True, Scope.known = Scope.Announced})
+    Foldable.for_
+      [ "Return target creature card from your graveyard to the battlefield. If a Hero enters this way, it enters with two additional +1/+1 counters on it.",
+        "Return target permanent card from your graveyard to the battlefield. It enters with an additional +1/+1 counter on it if it's a creature.",
+        "Return target permanent card from your graveyard to the battlefield. If a land enters this way, it enters tapped.",
+        "You may put a creature card from your hand onto the battlefield. It enters with X additional +1/+1 counters on it if it's a creature, where X is the number of lands you control.",
+        "Create a token that's a copy of target creature you control, except it enters with an additional +1/+1 counter on it."
+      ]
+      (inWording Scope.empty)
+    -- Said another way first.
+    let sought scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+    Foldable.for_
+      [ "~ enters with X +1/+1 counters on it. If X is 5 or more, it enters with an additional X +1/+1 counters on it.",
+        "Each other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.",
+        "{T}: Add one mana of any color. If this mana is spent to cast a creature spell, that creature enters with an additional +1/+1 counter on it."
+      ]
+      (sought Scope.empty {Scope.permanent = True, Scope.announced = True, Scope.known = Scope.Announced})
+    sought Scope.empty "Exile target permanent you control. Return that card to the battlefield under its owner's control at the beginning of the next end step. If it enters as a creature, it enters with an additional +1/+1 counter on it."
+    let entries text = do
+          a <- Ability.parse Scope.empty {Scope.permanent = True, Scope.announced = True, Scope.known = Scope.Announced} (Text.toLower (Text.pack text))
+          r <- case a of Ability.Entering y -> [y]; Ability.Replacing ys -> ys; _ -> []
+          ReplacementEffect.EntryR e <- [PrintedReplacement.effect r]
+          pure (PrintedReplacement.condition r, EntryR.matching e, EntryR.rewrite e)
+        counted = EntryRewrite.WithCounters . WithCounters.one CounterKind.PlusOnePlusOne
+        compared q comparison = Condition.Compares . Compares.MkCompares q comparison . Quantity.Literal
+        x = Quantity.InSlot Target.xSlot
+        valued comparison = Filter.Measures . Measures.MkMeasures Measure.ManaValue comparison . Operand.Literal
+        yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+    -- Two effects, the second alone on a condition (CR 614.1c).
+    Spec.assertEqWith
+      s
+      "twice"
+      (entries "~ enters with X +1/+1 counters on it. If X is 5 or more, it enters with an additional X +1/+1 counters on it.")
+      [(Nothing, Filter.IsSource, counted x), (Just (compared x Comparison.AtLeast 5), Filter.IsSource, counted x)]
+    -- Every entrant is one or the other.
+    Spec.assertEqWith
+      s
+      "by mana value"
+      (entries "Each creature you control enters with an additional +1/+1 counter on it if its mana value is 4 or less. Otherwise, it enters with three additional +1/+1 counters on it.")
+      (fmap (\(c, n, k) -> (Nothing, Filter.And [Filter.HasCardType CardType.Creature, yours, valued c n], counted (Quantity.Literal k))) [(Comparison.AtMost, 4, 1), (Comparison.AtLeast, 5, 3)])
+    -- CR 107.1b: no fewer than none.
+    Spec.assertEqWith
+      s
+      "three minus X"
+      (take 1 (entries "~ enters with a number of +1/+1 counters on it equal to three minus X. If X is 2 or less, it enters tapped."))
+      [(Nothing, Filter.IsSource, counted (Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Literal 3) (Quantity.Arithmetic (Arithmetic.Negate x))))))))]
+    Spec.assertEqWith s "one card revealed" (Foldable.length (entries "As ~ enters, you may reveal a Dragon card from your hand. ~ enters tapped unless you revealed a Soldier card this way or you control a Soldier.")) 0
+    Spec.assertEqWith s "fewer than there are" (Foldable.length (entries "~ enters with your choice of two different counters on it from among menace and lifelink.")) 0
+    -- "That creature" is no other spell.
+    Spec.assertEqWith s "a creature spell alone" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "{t}: add one mana of any color. if that mana is spent to cast an artifact spell, that creature enters with an additional +1/+1 counter on it."))) 0
 
   Spec.it s "reads how often abilities trigger" $ do
     Foldable.for_

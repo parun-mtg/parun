@@ -215,7 +215,7 @@ restricted =
 -- | A cost's words as what is done by the way: "discarding a card".
 gerund :: Grammar a -> Grammar a
 gerund g =
-  let verbs = fmap (Bifunctor.bimap Text.pack Text.pack) [("paying ", "pay "), ("discarding ", "discard "), ("sacrificing ", "sacrifice "), ("exiling ", "exile "), ("tapping ", "tap "), ("returning ", "return "), ("removing ", "remove "), ("revealing ", "reveal ")]
+  let verbs = fmap (Bifunctor.bimap Text.pack Text.pack) [("paying ", "pay "), ("discarding ", "discard "), ("sacrificing ", "sacrifice "), ("exiling ", "exile "), ("tapping ", "tap "), ("returning ", "return "), ("removing ", "remove "), ("revealing ", "reveal "), ("foraging", "forage")]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting (fmap (Text.unpack . fst) verbs),
           Grammar.parse = \s t -> foldMap (\(done, base) -> Attempt.strip done t >>= Grammar.parse g s . (base <>)) verbs,

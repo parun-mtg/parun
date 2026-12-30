@@ -50,6 +50,7 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
@@ -472,6 +473,8 @@ isQualifier f = case f of
   Filter.Not Filter.HasCounters {} -> True
   Filter.Not Filter.HasCountersOfAnyKind -> True
   Filter.HasCountersOfAnyKind -> True
+  Filter.HasInsetFrame _ -> True
+  _ | f == uncast -> True
   _ | isAttached f || Past.isPast f || Engaged.isEngaged f || Maybe.isJust (likenessOf f) -> True
   Filter.HasName _ -> True
   Filter.Not (Filter.HasName _) -> True
@@ -484,6 +487,10 @@ isQualifier f = case f of
   Filter.Not (Filter.And [Filter.HasSupertype _, Filter.HasCardType _]) -> True
   Filter.Not g | isChosen g -> True
   _ -> isChosen f
+
+-- | What wasn't cast from your hand (CR 400.7d).
+uncast :: Conjunct
+uncast = Filter.Not (Filter.And [Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile (ControllerRelation.Related PlayerRelation.You)])
 
 -- | What follows the nouns: "you control", "with flying", "with power 2 or
 -- less". Permanents alone are controlled in these words (CR 109.4).
@@ -499,6 +506,8 @@ qualifiers kind number =
         Card -> []
         _ ->
           Grammar.exactly " you control" (holder PlayerRelation.You)
+            -- CR 614.12.
+            : Scope.rarely (Grammar.exactly " you already control" (holder PlayerRelation.You))
             : Grammar.exactly " you don't control" (Filter.Not (holder PlayerRelation.You))
             : thatPlayers
             : defenders
@@ -572,7 +581,11 @@ qualifiers kind number =
               (Permanent, Oracle.Filter.Singular) -> [Grammar.exactly "a basic land" basicLand]
               _ -> []
       basicLand = Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]
-      more = Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> [Past.clause number, Engaged.clause number]))
+      -- CR 716.2, CR 400.7d.
+      native = case number of
+        Oracle.Filter.Singular -> [Grammar.exactly " that has an Adventure" (Filter.HasInsetFrame Layout.Adventure), Grammar.exactly " that wasn't cast from your hand" uncast]
+        Oracle.Filter.Plural -> [Grammar.exactly " that have an Adventure" (Filter.HasInsetFrame Layout.Adventure), Grammar.exactly " that weren't cast from your hand" uncast]
+      more = Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number] <> native)))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =

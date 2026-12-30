@@ -196,7 +196,7 @@ scopeOf face =
       offered =
         Set.fromList $ do
           line <- fmap Text.strip (Text.lines lowered)
-          Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["multikicker ", "teamwork "])
+          Monad.guard (Foldable.any (\w -> Text.isPrefixOf (Text.pack w) line) ["kicker ", "multikicker ", "teamwork "])
           Foldable.concat (take 1 (Ability.keywords line))
       -- What is after each "named " or "Partner with ", and after the "or" of two names.
       naming = do
