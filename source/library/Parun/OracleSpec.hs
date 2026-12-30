@@ -241,10 +241,10 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "normalise drops reminder text and splits a keyword line" $ do
-    Spec.assertEq s (fmap Text.pack ["flying", "trample", "vigilance"]) (Normalise.normalise x (Text.pack "Flying, vigilance\nTrample (This creature can deal excess combat damage.)"))
-    Spec.assertEq s [] (Normalise.normalise x (Text.pack "({T}: Add {G}.)"))
-    Spec.assertEq s [Text.pack "you get {e} equal to its power."] (Normalise.normalise x (Text.pack "You get {E} (an energy counter) equal to its power (as it resolves)."))
-    Spec.assertEq s (fmap Text.pack ["haste", "horsemanship"]) (Normalise.normalise x (Text.pack "Haste; horsemanship (This creature can't be blocked except by creatures with horsemanship.)"))
+    Spec.assertEq s (fmap Text.pack ["flying", "trample", "vigilance"]) (Normalise.normalise TypeLine.empty x (Text.pack "Flying, vigilance\nTrample (This creature can deal excess combat damage.)"))
+    Spec.assertEq s [] (Normalise.normalise TypeLine.empty x (Text.pack "({T}: Add {G}.)"))
+    Spec.assertEq s [Text.pack "you get {e} equal to its power."] (Normalise.normalise TypeLine.empty x (Text.pack "You get {E} (an energy counter) equal to its power (as it resolves)."))
+    Spec.assertEq s (fmap Text.pack ["haste", "horsemanship"]) (Normalise.normalise TypeLine.empty x (Text.pack "Haste; horsemanship (This creature can't be blocked except by creatures with horsemanship.)"))
 
   Spec.it s "CR 207.2a reminders cuts out nested reminder text, and a line break inside one" $ do
     let cut text = let pieces = Normalise.reminders (Text.pack text) in (fmap (fmap Text.unpack) pieces, Text.unpack (Normalise.withoutReminders (Text.pack text)))
@@ -271,12 +271,32 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let rograkh = CardName.MkCardName (Text.pack "Rograkh, Son of Rohgahh")
         shock = CardName.MkCardName (Text.pack "Shock")
         kiora = CardName.MkCardName (Text.pack "Kiora of Fire and Ashes")
-    Spec.assertEq s (Normalise.normalise rograkh (Text.pack "Rograkh, Son of Rohgahh deals 1 damage.")) (Normalise.normalise rograkh (Text.pack "Rograkh deals 1 damage."))
-    Spec.assertEq s [Text.pack "when ~ enters"] (Normalise.normalise kiora (Text.pack "When Kiora enters"))
-    Spec.assertEq s [Text.pack "whenever ~ attacks"] (Normalise.normalise (CardName.MkCardName (Text.pack "Captain James T. Kirk")) (Text.pack "Whenever Captain Kirk attacks"))
-    Spec.assertEq s (Normalise.normalise rograkh (Text.pack "Rograkh deals 1 damage.")) (Normalise.normalise rograkh (Text.pack "This creature deals 1 damage."))
-    Spec.assertEq s [Text.pack "~ deals 2 damage to any target."] (Normalise.normalise shock (Text.pack "Shock deals 2 damage to any target."))
-    Spec.assertEq s [Text.pack "shockwave."] (Normalise.normalise shock (Text.pack "Shockwave."))
+    Spec.assertEq s (Normalise.normalise TypeLine.empty rograkh (Text.pack "Rograkh, Son of Rohgahh deals 1 damage.")) (Normalise.normalise TypeLine.empty rograkh (Text.pack "Rograkh deals 1 damage."))
+    Spec.assertEq s [Text.pack "when ~ enters"] (Normalise.normalise TypeLine.empty kiora (Text.pack "When Kiora enters"))
+    Spec.assertEq s [Text.pack "whenever ~ attacks"] (Normalise.normalise TypeLine.empty (CardName.MkCardName (Text.pack "Captain James T. Kirk")) (Text.pack "Whenever Captain Kirk attacks"))
+    Spec.assertEq s (Normalise.normalise TypeLine.empty rograkh (Text.pack "Rograkh deals 1 damage.")) (Normalise.normalise TypeLine.empty rograkh (Text.pack "This creature deals 1 damage."))
+    Spec.assertEq s [Text.pack "~ deals 2 damage to any target."] (Normalise.normalise TypeLine.empty shock (Text.pack "Shock deals 2 damage to any target."))
+    Spec.assertEq s [Text.pack "shockwave."] (Normalise.normalise TypeLine.empty shock (Text.pack "Shockwave."))
+
+  -- CR 201.5c: a legendary card or a planeswalker by its first name, where that is
+  -- not a word its text uses for something else.
+  Spec.it s "normalise takes a first name for the card, and no other word" $ do
+    let legend = TypeLine.empty {TypeLine.supertypes = Set.singleton Supertype.Legendary}
+        ajani = TypeLine.empty {TypeLine.types = Set.singleton CardType.Planeswalker, TypeLine.subtypes = [Subtype.Ajani]}
+        said line name text = Normalise.normalise line (CardName.MkCardName (Text.pack name)) (Text.pack text)
+        reads_ line name text expected = Spec.assertEqWith s name (said line name text) [Text.pack expected]
+    reads_ legend "Zurgo Helmsmasher" "Zurgo attacks each combat if able." "~ attacks each combat if able."
+    reads_ legend "Ezio Auditore da Firenze" "Whenever Ezio deals combat damage to a player" "whenever ~ deals combat damage to a player"
+    reads_ legend "Tor Wauki the Younger" "Tor Wauki deals 2 damage to any target." "~ deals 2 damage to any target."
+    reads_ legend "Shang-Chi and the Ten Rings" "Put a +1/+1 counter on Shang-Chi." "put a +1/+1 counter on ~."
+    reads_ ajani "Ajani Resolute" "Put a loyalty counter on Ajani." "put a loyalty counter on ~."
+    reads_ ajani "Ajani Resolute" "Create a token named Ajani's Pridemate." "create a token named ajani's pridemate."
+    reads_ legend "Dragon Cultist" "Create a 4/4 red Dragon creature token." "create a 4/4 red dragon creature token."
+    reads_ legend "Don Andres, the Renegade" "Each creature you control but don't own" "each creature you control but don't own"
+    reads_ legend "Space Beleren" "Space sculptor" "space sculptor"
+    reads_ legend "The Ring" "Draw the top card." "draw the top card."
+    reads_ TypeLine.empty "Goblin Assassin" "Whenever this creature or another Goblin enters" "whenever ~ or another goblin enters"
+    reads_ TypeLine.empty "Mana Leak" "Add one mana." "add one mana."
 
   Spec.it s "render prints one keyword per line, and nothing for a vanilla face" $ do
     Spec.assertEq s (Just (Text.pack "Flying\nVigilance")) (Oracle.render (card Layout.Normal [[Keyword.Flying, Keyword.Vigilance]]))

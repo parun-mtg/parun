@@ -14,6 +14,8 @@ data LoyaltyGrant = MkLoyaltyGrant
     -- | Which permanents, asked from the effect's source.
     permanents :: Filter.Filter Keyword.Keyword,
     -- | CR 607.5: only the ability of this name, Nothing for all; read beside OncePerTurn alone.
+    --
+    -- (Comet, Stellar Pup's ruling, 2022-10-07)
     ability :: Maybe AbilityName.AbilityName
   }
   deriving (Eq, Ord, Show)

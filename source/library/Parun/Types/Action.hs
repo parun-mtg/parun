@@ -59,7 +59,7 @@ data Action
   | -- | CR 116.2c: pay a cost to END an effect, by its source, then the resolution that stored it.
     --
     -- One payment ends every effect that resolution stored; two offers from one
-    -- source can coexist.
+    -- source can coexist (Nafs Asp's ruling, 2004-10-04).
     EndEffect ObjectId.ObjectId ObjectId.ObjectId
   | -- | CR 116.2c: pay this source's Parun.Types.LaterPayment of this identity; nothing ends.
     MakeLaterPayment ObjectId.ObjectId Timestamp.Timestamp

@@ -1048,6 +1048,15 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         Spec.assertEqWith s "the stack entry" (fmap (Card.stackDetail Wording.unnamed (Card.written lookUp board') board') (PlayerView.Type.stack board')) [[Text.pack "\"" <> printedLine <> Text.pack "\""]]
       _ -> Spec.assertFailure s ("one activated ability: " <> show (Foldable.length abilities))
 
+  Spec.it s "CR 201.5c an ability's button calls a legendary creature by its first name, as its card does" $ do
+    rasputin <- S.printingOf s registry "Rasputin Dreamweaver"
+    let (oid, gs) = S.addPermanent rasputin S.alice (inMain (Setup.emptyGame S.bothPlayers))
+        card = Printing.card rasputin
+        lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
+        request = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice (Action.Pass : fmap (Action.Activate oid) (Projection.abilitiesOf oid gs)))
+        texts = Card.written lookUp (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)
+    Spec.assertEqWith s "the button" (fmap (take 1) (Map.lookup oid (Question.Web.actionsByObject Wording.unnamed texts request))) (Just [(1, Text.pack "Rasputin Dreamweaver: Remove a dream counter from Rasputin: Add {C}.")])
+
   Spec.it s "CR 716.3d / 702.34a / 903.8 a cast's button names where the card is cast from, unless its seat's hand" $ do
     tactician <- S.printingOf s registry "Ardenvale Tactician"
     twice <- S.printingOf s registry "Think Twice"

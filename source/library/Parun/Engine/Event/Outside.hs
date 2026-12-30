@@ -240,8 +240,9 @@ outsideFallsShort payload source pid gs = not (FromOutsideTheGame.upTo payload) 
 -- CR 608.2d: the seat the pick's relation names, chosen by the player bringing
 -- the cards in where several stand in it (CR 801.5c's nearest where none is in
 -- range), chooses which of the revealed cards come in; the rest stay outside
--- the game. Not asked where the count takes every card, or where nobody stands
--- in the relation (CR 101.3), which brings in nothing.
+-- the game (Extrapolate the Impossible's ruling, 2026-08-21). Not asked where
+-- the count takes every card, or where nobody stands in the relation (CR
+-- 101.3), which brings in nothing.
 pickOutside :: ObjectId.ObjectId -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> OutsidePick.OutsidePick -> Game.Type.Game [OutsideCard.OutsideCard]
 pickOutside source pid revealed (OutsidePick.MkOutsidePick relation count) = do
   gs <- State.get

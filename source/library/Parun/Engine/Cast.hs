@@ -54,6 +54,7 @@ import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
@@ -164,6 +165,7 @@ import qualified Parun.Types.PlayAllowance as PlayAllowance
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayBudget as PlayBudget
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
@@ -513,7 +515,7 @@ candidateModes seed castFor here pid oid face gs =
       onStack = Game.asSpell pid oid gs
       pools = Target.wholePools onStack
       paid = foldMap Object.paidCosts (Game.lookupObject oid gs)
-   in Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf given (Face.spell face)) pools (Just pid) (Map.union seed (unpaidPrinted face)) oid given (trimModalForCandidate castFor paid (Face.spell face)) onStack
+   in Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf given (Face.spell face)) pools (Just pid) (Map.union seed (unpaidPrinted face)) oid given (trimModalForCandidate castFor paid (Face.spell face))
 
 -- CR 303.4a / 702.140a: the target slots `oid` has whatever its modes, as the
 -- board a candidate's announcement makes leaves it: its projected enchant slot
@@ -929,7 +931,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- Parun.TargetSpec's Synthetic Borrowed Exhumation under Kopala that it
         -- reads neither an X nor a stand-in for the player slot.
         pools = Target.wholePools gs
-        coherent slots aiming = Target.jointlyCoherentGiven StackObjectKind.Spell Nothing requirements pools (Just pid) True Map.empty oid slots aiming gs
+        coherent = Target.jointlyCoherentGiven StackObjectKind.Spell Nothing requirements pools (Just pid) True Map.empty oid
         -- Every aiming of one selection's slots, at the counts CR 601.2c admits
         -- for the X this gate is asking about (Target.aimingRanges), and
         -- whether the walk was cut short. Recipients the cost cannot tell apart
@@ -957,7 +959,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
           let sets = setsOf slots
               rangesOf legal = Target.aimingRanges Nothing (Just pid) oid (Just x) slots legal gs
               ranges = rangesOf sets
-              legalUnder bindings slot = Target.legalRecipientsGiven StackObjectKind.Spell Nothing requirements pools (Just pid) True bindings (Game.acquisitionFor Nothing oid gs) oid slot gs
+              legalUnder bindings = Target.legalRecipientsGiven StackObjectKind.Spell Nothing requirements pools (Just pid) True bindings (Game.acquisitionFor Nothing oid gs) oid
               (split, splits) = Target.poolSplits legalUnder ranges slots sets
               apart = Target.apartSlots split slots
               matched = Target.matchedSlots ranges slots sets
@@ -983,7 +985,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- CR 700.2: the modes CR 601.2b announced, or every selection the printed
         -- instruction admits among the fillable modes -- a "choose two" spell
         -- (Ojutai's Command) aims across both.
-        selected modal = maybe (Modal.selections (Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty oid enchant modal gs) (Modal.Type.selection modal)) pure announced
+        selected modal = maybe (Modal.selections (Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty oid enchant modal) (Modal.Type.selection modal)) pure announced
         walks = do
           chosen <- selected trimmed
           pure (aimingsOf (slotsOf trimmed chosen))
@@ -1121,7 +1123,7 @@ entwineOffer pid oid candidates priced@(MkPricedBoard (MkProposalReads _ spell _
   Just face -> do
     cost <- costTotal (Keyword.entwineCosts (Map.keysSet (PC.keywords spell)))
     let modal = Face.spell face
-        legal = Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf (Card.enchantSlotMap face) modal) pools (Just pid) Map.empty oid (Card.enchantSlotMap face) modal gs
+        legal = Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf (Card.enchantSlotMap face) modal) pools (Just pid) Map.empty oid (Card.enchantSlotMap face) modal
     Monad.guard (Natural.length legal == Modal.modeCount modal)
     Monad.guard (Foldable.any (\(extra, narrowing, spending, candidate) -> payableOn priced (Just (Seq.fromList (Set.toAscList legal))) extra spending narrowing pid oid (Cost.plus candidate cost)) candidates)
     pure cost
@@ -1318,7 +1320,7 @@ payableDeclaring admits payable boardReads@(MkProposalReads _ spell _) pid oid b
             -- cr-601-2a-under-hinata-kodama-s-reach-is-offered-for-the-splice-target-its-move-frees
             -- proves it.
             onStack = Game.asSpell pid oid stamped
-            splicings = List.subsequences (loweringSplices spell pid oid stamped (spliceable pid oid (Target.wholePools onStack) onStack))
+            splicings = List.subsequences (loweringSplices spell pid oid stamped (spliceable pid oid (Target.wholePools onStack)))
             askedWith cards modes = asked modes stampedReads (stampSpliced (fmap fst cards) oid stamped) (Foldable.foldl' Cost.plus (withModes modes (withOptionalPayments (Game.faceOf oid board) paid cost)) (fmap snd cards))
          in Foldable.any (\cards -> Foldable.any (askedWith cards) (pricedSelections oid stamped)) splicings
    in Foldable.any declaring (filter (\paid -> admits (Cost.stampPaidCosts paid oid board)) (Cost.gateDeclarations (Map.keysSet (PC.keywords spell))))
@@ -1339,11 +1341,14 @@ splicedSlots sid gs = case Game.lookupObject sid gs of
 
 -- CR 702.47c: the priced board with these cards spliced onto the spell, so CR
 -- 601.2f's per-target changes count the targets they bring. The board's reads
--- stand: spliced text is no characteristic any of them asks for.
+-- and target pools stand: spliced text is no characteristic any of them asks
+-- for.
 splicedUnder :: [ObjectId.ObjectId] -> ObjectId.ObjectId -> PricedBoard -> PricedBoard
 splicedUnder cards sid priced@(MkPricedBoard boardReads snapshot sources pools)
   | Foldable.null cards = priced
-  | otherwise = MkPricedBoard boardReads (Snapshot.withState (stampSpliced cards sid (Snapshot.state snapshot)) snapshot) sources pools
+  | otherwise =
+      let spliced = Snapshot.withState (stampSpliced cards sid (Snapshot.state snapshot)) snapshot
+       in MkPricedBoard boardReads spliced sources pools {Target.board = spliced}
 
 -- CR 702.47a/b: the splice ability a card in the caster's hand offers the spell
 -- being cast, with the cost it adds -- the first one whose [quality] the spell
@@ -1352,8 +1357,9 @@ splicedUnder cards sid priced@(MkPricedBoard boardReads snapshot sources pools)
 -- Read off the card's PROJECTED keywords, so a granted splice ability is offered
 -- as a printed one is; its text is the printing's, which is what
 -- Game.splicedModes reads back.
-spliceOffer :: PlayerId.PlayerId -> ObjectId.ObjectId -> Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> Maybe (ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)
-spliceOffer pid sid pools gs cid = do
+spliceOffer :: PlayerId.PlayerId -> ObjectId.ObjectId -> Target.Pools -> ObjectId.ObjectId -> Maybe (ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)
+spliceOffer pid sid pools cid = do
+  let gs = Snapshot.state (Target.board pools)
   face <- Game.faceOf cid gs
   splicing <- Foldable.find (\splicing -> PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource (Just cid)) (Splice.onto splicing) sid gs) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid gs)))
   let -- CR 612.1: the text as the spell will have it, the text changes reaching
@@ -1361,15 +1367,15 @@ spliceOffer pid sid pools gs cid = do
       modal = Face.spell (textChangedSpell sid gs face)
       -- CR 702.47c: the spell it is spliced onto keeps its own targets beside these.
       requirements = foldMap (\host -> Target.requirementsOf (Card.enchantSlotMap host) (Face.spell (textChangedSpell sid gs host))) (Game.faceOf sid gs) <> Target.requirementsOf Map.empty modal
-      fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid Map.empty modal gs
+      fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid Map.empty modal
       every = List.genericTake (Modal.modeCount modal) (fmap ModeIndex.MkModeIndex [0 ..])
   Monad.guard (Foldable.all (\x -> Set.member x fillable) every)
   pure (cid, Splice.cost splicing)
 
 -- CR 702.47a: every splice the caster's hand offers the spell (spliceOffer),
 -- the spell's own card left out while it is still there (CR 601.2a).
-spliceable :: PlayerId.PlayerId -> ObjectId.ObjectId -> Target.Pools -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]
-spliceable pid sid pools gs = Maybe.mapMaybe (spliceOffer pid sid pools gs) (filter (/= sid) (Game.zoneMembers Zone.Hand pid gs))
+spliceable :: PlayerId.PlayerId -> ObjectId.ObjectId -> Target.Pools -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]
+spliceable pid sid pools = Maybe.mapMaybe (spliceOffer pid sid pools) (filter (/= sid) (Game.zoneMembers Zone.Hand pid (Snapshot.state (Target.board pools))))
 
 -- CR 702.47d / 601.2f: the splices among `offers` whose targets could lower the
 -- total: those adding one, where a cost change reads the targets. The scenario
@@ -3078,8 +3084,24 @@ castSpell perform = castSpellWith perform CastDoor.InWindow
 --
 -- castProposed joins `spending` with the held permission's rider for a cast
 -- made under that permission.
+--
+-- A cast reversed after its modes were drawn at random is made again, the draw
+-- standing (Bookkeeping.drawnModes), until the same answers fail twice, as an
+-- offered cast's do
+-- (docs/decisions/whether-a-cast-taken-back-after-its-mode-is-drawn-draws-again.md).
 castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpellWith perform door pid oid name facing = Event.announcing $ do
+castSpellWith perform door pid oid name facing =
+  let attempt failed = do
+        ((), answered) <- Replay.recording (castSpellOnce perform door pid oid name facing)
+        gs <- State.get
+        let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs))
+            reversed = Foldable.any ((/= Zone.Stack) . Object.zone) (Game.lookupObject oid gs)
+        Monad.when (drawn && reversed && Set.notMember answered failed) (attempt (Set.insert answered failed))
+   in attempt Set.empty
+
+-- One making of castSpellWith's cast.
+castSpellOnce :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
+castSpellOnce perform door pid oid name facing = Event.announcing $ do
   let (timed, offer) = case door of
         CastDoor.InWindow -> (True, Nothing)
         CastDoor.WhileSearching -> (False, Nothing)
@@ -4413,7 +4435,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- `gs`'s reads, shared by the entwine offer, the mode and splice
       -- fillability below and every candidate asked of them.
       here@(MkPricedBoard (MkProposalReads _ hereSpell _) _ _ pools) = pricedBoard pid sid gs
-      fillable m = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid (Card.enchantSlotMap face) m gs
+      fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid (Card.enchantSlotMap face)
       -- CR 700.2a asked one step before CR 601.2b's cost is announced, so
       -- UNIONED OVER EVERY CANDIDATE's own trimmed reading
       -- (trimModalForCandidate, CR 702.33g/702.113b): a mode unfillable as
@@ -4470,7 +4492,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- casting was proposed, which is the state before CR 601.2a's move. CR
       -- 601.6 says the same for a permission lost after the proposal completes.
       reject :: Game.Type.Game ()
-      reject = State.put before >> Game.noteUndoing pid Undoing.IllegalProposal
+      reject = State.modify' (\gs2 -> Game.keepingDrawnModes gs2 before) >> Game.noteUndoing pid Undoing.IllegalProposal
   -- CR 702.42a: entwine, asked BEFORE the mode choice CR 601.2b lists first,
   -- because that rule states the widened selection and the extra payment as ONE
   -- decision.
@@ -4568,6 +4590,13 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
   chosenModes <- case Modal.forcedSelection legal selection of
     _ | entwineWithdrawn -> pure Seq.empty
     Just forced -> pure forced
+    -- CR 700.2a: "choose one at random", the modes an earlier cast of this card
+    -- drew standing (Bookkeeping.drawnModes) while they can be chosen.
+    Nothing
+      | Modal.drawsModes selection -> do
+          let drawable = Modal.selections legal selection
+          drawn <- State.gets (Map.lookup oid . Bookkeeping.drawnModes . GameState.bookkeeping)
+          Maybe.fromMaybe Seq.empty <$> maybe (Game.drawSelection drawable) (pure . Just) (Monad.mfilter (\modes -> Foldable.elem modes drawable) drawn)
     -- CR 700.2e: asked of the chooser, who need not be the caster.
     Nothing -> fmap Seq.sort (Game.choose (Prompt.ChooseModes (Decide.deciderFor modeChooser gs) modeChooser sid legal selection))
   -- Reject-not-repair: an answer that does not satisfy the printed instruction --
@@ -4580,6 +4609,11 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- with the rest of the proposal.
       Monad.when (Modal.facesDilemma chosenModes modal) $
         State.modify' (Event.recordEvent (GameEvent.Instructed (Instructed.MkInstructed InstructedAct.FaceDilemma (Just modeChooser) sid)))
+      -- CR 700.2a: drawn at random, whether or not one selection alone was
+      -- legal. The event is rewound as the dilemma's is; the draw is not.
+      Monad.when (Modal.drawsModes selection) $ do
+        State.modify' (Event.recordAct PlayerAction.ChooseModeAtRandom modeChooser)
+        State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.drawnModes = Map.insert oid chosenModes (Bookkeeping.drawnModes (GameState.bookkeeping g))}})
       -- CR 601.2b: the cost to be paid is announced after the modes and before
       -- X and targets. Only PAYABLE candidates are offered (CR 118.9b makes an
       -- alternative optional); one payable candidate is forced and unprompted.
@@ -4634,7 +4668,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast
       -- below.
-      let splices = filter (offers . snd) (spliceable pid sid pools gs)
+      let splices = filter (offers . snd) (spliceable pid sid pools)
           -- The cards whose targets could lower the total another cost is paid in.
           lowering = loweringSplices hereSpell pid sid gs splices
       announcedOptional <- announceOptionalCosts termsBoard (allowsPaid . optionalUnder) (List.subsequences lowering) chosenModes pid sid keyedCandidates reaching asked gs

@@ -2,7 +2,9 @@
 
 module Parun.Types.LifeLossCause where
 
--- | CR 120.4c / 119.3: how a life loss came about, for a replacement that narrows by it (Worship).
+-- | CR 120.4c / 119.3: how a life loss came about, for a replacement that narrows by it.
+--
+-- Only damage's is Worship's to replace (its ruling, 2004-10-04).
 data LifeLossCause
   = -- | CR 120.3a: lost to damage already dealt in full (CR 120.4c), so lifelink gains all of it.
     ByDamage

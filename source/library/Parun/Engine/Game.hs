@@ -600,6 +600,7 @@ blankBookkeeping =
       Bookkeeping.sinceChoice = LoopTally.Type.empty,
       Bookkeeping.repeatPicks = Nothing,
       Bookkeeping.undone = Map.empty,
+      Bookkeeping.drawnModes = Map.empty,
       Bookkeeping.fellShort = 0,
       Bookkeeping.drawingFromBottom = False,
       Bookkeeping.loopGroups = Map.empty,
@@ -898,6 +899,20 @@ drawDistinct question count candidates
   | otherwise =
       drawAmong question candidates
         >>= maybe (pure []) (\drawn -> (drawn :) <$> drawDistinct question (count - 1) (filter (/= drawn) candidates))
+
+-- | CR 700.2a / 700.2b: "choose one at random" -- one of the selections that
+-- could have been announced, each equally likely, drawn by its position.
+drawSelection :: [Seq.Seq ModeIndex.ModeIndex] -> Game.Game (Maybe (Seq.Seq ModeIndex.ModeIndex))
+drawSelection offered =
+  fmap
+    (>>= \n -> Seq.lookup (Natural.toIntSaturating n - 1) (Seq.fromList offered))
+    (drawAmong (Prompt.RandomNumber 1 . Foldable.maximum) [1 .. Natural.length offered])
+
+-- | CR 734.1: the state a reversal returns to, with the modes drawn at random
+-- up to `since` still known (Bookkeeping.drawnModes), so that casting the spell
+-- again draws nothing anew.
+keepingDrawnModes :: GameState.GameState -> GameState.GameState -> GameState.GameState
+keepingDrawnModes since gs = gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.drawnModes = Bookkeeping.drawnModes (GameState.bookkeeping since)}}
 
 -- chooseAmong and drawAmong's shared none / one / ask / check, @put@ being how
 -- the question is put.

@@ -7919,7 +7919,7 @@ keepingLibraryActions since snapshot =
                 },
             GameState.bookkeeping = (GameState.bookkeeping snapshot) {Bookkeeping.nextEventGroup = Bookkeeping.nextEventGroup (GameState.bookkeeping since)}
           }
-   in Foldable.foldl' (\g logged -> maybe g (\x -> Event.expose x g) (shownCard logged)) restored kept
+   in Foldable.foldl' (\g logged -> maybe g (\x -> Event.expose x g) (shownCard logged)) (Game.keepingDrawnModes since restored) kept
 
 -- The restore every caller that reverts a failed payment to its own snapshot
 -- performs: `before` with what CR 734.1's last sentence keeps standing, read off

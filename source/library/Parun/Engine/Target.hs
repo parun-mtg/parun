@@ -153,7 +153,7 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 -- (requirementsOf).
 legalRecipients :: StackObjectKind.StackObjectKind -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> Set.Set Recipient.Recipient
 legalRecipients kind perspective source slot gs =
-  legalRecipientsGiven kind Nothing [slot] (wholePools gs) perspective False Map.empty (Game.acquisitionOf source gs) source slot gs
+  legalRecipientsGiven kind Nothing [slot] (wholePools gs) perspective False Map.empty (Game.acquisitionOf source gs) source slot
 
 -- CR 115.1: every target requirement a spell or ability could have, in every
 -- mode, beside `extra` (CR 303.4a's enchant slot) -- what Wall of Shadows'
@@ -182,19 +182,19 @@ requirementsOf extra modal = Map.elems extra <> Foldable.concatMap (Map.elems . 
 -- hold (Filter.xUnannounced). True only ahead of the announcement; False at CR
 -- 601.2c and CR 608.2b, where the announcement answers it and such a bound is
 -- vacuously False.
-legalRecipientsGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> Set.Set Recipient.Recipient
-legalRecipientsGiven kind reader requirements pools perspective unannounced bindings acquisition source slot gs =
-  Set.fromDistinctAscList (legalRecipientListGiven kind reader requirements pools perspective unannounced bindings acquisition source slot gs)
+legalRecipientsGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient
+legalRecipientsGiven kind reader requirements pools perspective unannounced bindings acquisition source slot =
+  Set.fromDistinctAscList (legalRecipientListGiven kind reader requirements pools perspective unannounced bindings acquisition source slot)
 
 -- The same recipients ascending, as a LAZY list: fillableModesGiven asks only
 -- whether a slot's floor is met, and stops at the floor's last recipient
 -- rather than judging every candidate (#1448).
-legalRecipientListGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> [Recipient.Recipient]
-legalRecipientListGiven kind reader requirements pools perspective unannounced bindings acquisition source slot gs =
+legalRecipientListGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> [Recipient.Recipient]
+legalRecipientListGiven kind reader requirements pools perspective unannounced bindings acquisition source slot =
   -- The SAME thunk both halves read, so the whole-board projection is taken at
   -- most once per slot even when this is reached through the wrapper above, and
   -- once per enumeration when it is not (admittedGiven's own note).
-  let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants} = board pools
+  let Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.grants = grants} = board pools
       -- CR 115.5's gate, hoisted out of the fold: one scan of the stack per
       -- slot rather than one per candidate.
       sourceOnStack = Foldable.elem source (Game.allStacks gs)
@@ -252,7 +252,7 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
           && Foldable.any
             (\pid -> Foldable.any (\bans -> PlayerEffect.forbidsTargeting bans pid kind aimerView oid gs) (lookup pid playerBans))
             (Projection.controllerOfGiven grants oid gs)
-   in filter keep (admittedListGiven reader pools perspective unannounced bindings acquisition source slot gs)
+   in filter keep (admittedListGiven reader pools perspective unannounced bindings acquisition source slot)
 
 -- CR 801.5a: the recipients @chooser@ may name for an ability of @source@ --
 -- those within their own range, which the controller's cut
@@ -280,11 +280,11 @@ inRangeGiven grants you recipient gs = case (Recipient.playerOf recipient, Recip
 -- enchant slots, so no slot bindings.
 admittedRecipients :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> Set.Set Recipient.Recipient
 admittedRecipients perspective source slot gs =
-  admittedGiven Nothing (wholePools gs) perspective False Map.empty (Game.acquisitionOf source gs) source slot gs
+  admittedGiven Nothing (wholePools gs) perspective False Map.empty (Game.acquisitionOf source gs) source slot
 
-admittedGiven :: Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> Set.Set Recipient.Recipient
-admittedGiven reader pools perspective unannounced bindings acquisition source slot gs =
-  Set.fromDistinctAscList (admittedListGiven reader pools perspective unannounced bindings acquisition source slot gs)
+admittedGiven :: Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient
+admittedGiven reader pools perspective unannounced bindings acquisition source slot =
+  Set.fromDistinctAscList (admittedListGiven reader pools perspective unannounced bindings acquisition source slot)
 
 -- The same recipients ascending and lazily, legalRecipientListGiven's half.
 --
@@ -292,19 +292,19 @@ admittedGiven reader pools perspective unannounced bindings acquisition source s
 -- hold yet admits the union over every seat that could announce it
 -- (chooserSeats): CR 601.2c's offer and every fillability gate ahead of it. askChooser narrows it to the seat that does,
 -- and once stampChoosers has bound that seat, CR 608.2b reads it alone.
-admittedListGiven :: Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> [Recipient.Recipient]
-admittedListGiven reader pools perspective unannounced bindings acquisition source slot gs = case TargetSlot.chooser slot of
+admittedListGiven :: Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> [Recipient.Recipient]
+admittedListGiven reader pools perspective unannounced bindings acquisition source slot = case TargetSlot.chooser slot of
   Just (SlotChooser.MkSlotChooser who (Just bound))
     | not (Map.member bound bindings) ->
-        let seats = foldMap (\you -> chooserSeats you source bindings (Just who) gs) perspective
-            bySeat seat = Set.fromDistinctAscList (admittedOnceGiven reader pools perspective unannounced (Map.insert bound (Binding.toPlayer seat) bindings) acquisition source slot gs)
+        let seats = foldMap (\you -> chooserSeats you source bindings (Just who) (Snapshot.state (board pools))) perspective
+            bySeat seat = Set.fromDistinctAscList (admittedOnceGiven reader pools perspective unannounced (Map.insert bound (Binding.toPlayer seat) bindings) acquisition source slot)
          in Set.toAscList (foldMap bySeat seats)
-  _ -> admittedOnceGiven reader pools perspective unannounced bindings acquisition source slot gs
+  _ -> admittedOnceGiven reader pools perspective unannounced bindings acquisition source slot
 
 -- admittedListGiven under one binding environment.
-admittedOnceGiven :: Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> GameState.GameState -> [Recipient.Recipient]
-admittedOnceGiven reader pools perspective unannounced bindings acquisition source slot gs =
-  let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants} = board pools
+admittedOnceGiven :: Maybe AbilityName.AbilityName -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> [Recipient.Recipient]
+admittedOnceGiven reader pools perspective unannounced bindings acquisition source slot =
+  let Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.grants = grants} = board pools
       pool = TargetSlot.pool slot
       narrowing = TargetSlot.filter slot
       context = slotContext reader perspective unannounced bindings acquisition source (TargetSlot.amount slot) gs
@@ -334,7 +334,7 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
         -- it stands for.
         Recipient.ToPile _ -> Nothing
       offered = do
-        recipient <- Set.toAscList (basePoolGiven pools context (Binding.targetsOf bindings) pool gs)
+        recipient <- Set.toAscList (basePoolGiven pools context (Binding.targetsOf bindings) pool)
         Just view <- [viewOf recipient]
         pure (recipient, view)
       -- CR 109.5 / 115.1: a PLAYER candidate is judged through
@@ -797,9 +797,10 @@ wholePools gs = poolsOf (Snapshot.whole gs)
 -- a GRAVEYARD reads it and `bindings`: CR 400.1's per-player zones make it say
 -- whose, so it is built here per slot where every shared zone's is hoisted into
 -- Pools. CR 406.4's per-chooser narrowing of exile is `piledOffer`'s.
-basePoolGiven :: Pools -> Filter.Context -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Pool.Pool -> GameState.GameState -> Set.Set Recipient.Recipient
-basePoolGiven pools context bindings pool gs =
-  let partnerPool partner = case partner of
+basePoolGiven :: Pools -> Filter.Context -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Pool.Pool -> Set.Set Recipient.Recipient
+basePoolGiven pools context bindings pool =
+  let gs = Snapshot.state (board pools)
+      partnerPool partner = case partner of
         GraveyardPartner.BattlefieldCreatures -> creaturePool pools
         GraveyardPartner.ExiledCards -> exilePool pools
         GraveyardPartner.SpellsAndPermanents -> spellsAndPermanentsPool pools
@@ -1012,7 +1013,7 @@ anteRecipients gs = Set.fromList (fmap Recipient.ToObject (Set.toList (GameState
 stillLegalAlone :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Acquisition.Acquisition -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Set.Set Recipient.Recipient -> GameState.GameState -> Set.Set Recipient.Recipient
 stillLegalAlone kind reader requirements perspective bindings acquisition source slot recipients gs =
   let named = Set.map Recipient.referent recipients
-   in if Set.null named then Set.empty else Set.filter (\recipient -> Set.member (Recipient.referent recipient) named) (legalRecipientsGiven kind reader requirements (resolvingPools gs) perspective False bindings acquisition source slot gs)
+   in if Set.null named then Set.empty else Set.filter (\recipient -> Set.member (Recipient.referent recipient) named) (legalRecipientsGiven kind reader requirements (resolvingPools gs) perspective False bindings acquisition source slot)
 
 -- CR 608.2b over one slot's targets: each judged alone (stillLegalAlone), then
 -- the survivors together against the slot's `total`, which refuses them all
@@ -1032,9 +1033,9 @@ stillLegalAmong kind reader requirements perspective bindings acquisition source
 --
 -- Takes the Pools the CALLER has already built: rebuilding them was one fresh
 -- gather per filtered Aura per state-based-action pass (see #430).
-stillAdmitted :: Pools -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Recipient.Recipient -> TargetSlot.TargetSlot -> GameState.GameState -> Bool
-stillAdmitted pools perspective source recipient slot gs =
-  Set.member recipient (admittedGiven Nothing pools perspective False Map.empty (Game.acquisitionOf source gs) source slot gs)
+stillAdmitted :: Pools -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Recipient.Recipient -> TargetSlot.TargetSlot -> Bool
+stillAdmitted pools perspective source recipient slot =
+  Set.member recipient (admittedGiven Nothing pools perspective False Map.empty (Game.acquisitionOf source (Snapshot.state (board pools))) source slot)
 
 -- CR 601.2c's announcements a payability gate still has to consider, as the
 -- slot maps each would bind: every subset of each slot's WHOLE legal set
@@ -1456,7 +1457,7 @@ withoutItself self = fmap (Set.filter (\recipient -> Recipient.objectOf recipien
 -- computed bound.
 legalSets :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 legalSets kind reader requirements perspective unannounced seed source slots gs =
-  legalSetsGiven kind reader requirements (wholePools gs) perspective unannounced seed source slots gs
+  legalSetsGiven kind reader requirements (wholePools gs) perspective unannounced seed source slots
 
 -- The same map on a board the caller already walked; see legalRecipientsGiven.
 --
@@ -1474,9 +1475,10 @@ legalSets kind reader requirements perspective unannounced seed source slots gs 
 -- A slot whose BOUND names a sibling pays one bound evaluation per announcement
 -- that sibling could make, up to subsetBudget, and one answer per distinct
 -- value (`rebound` below).
-legalSetsGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
-legalSetsGiven kind reader requirements pools perspective unannounced seed source slots gs =
-  let answer bindings slot = legalRecipientsGiven kind reader requirements pools perspective unannounced bindings (Game.acquisitionFor reader source gs) source slot gs
+legalSetsGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
+legalSetsGiven kind reader requirements pools perspective unannounced seed source slots =
+  let gs = Snapshot.state (board pools)
+      answer bindings = legalRecipientsGiven kind reader requirements pools perspective unannounced bindings (Game.acquisitionFor reader source gs) source
       -- The FIRST pass sees the seed alone, which is the only thing bound before
       -- CR 601.2c chooses anything; the second sees it under the first pass's
       -- answers. Map.union is left-biased, so a target slot's own answer wins over
@@ -1518,7 +1520,7 @@ legalSetsGiven kind reader requirements pools perspective unannounced seed sourc
               Nothing
                 | Just values <- membersBoundValues counting announcedX boundValue widened declared slots independent slot ->
                     Set.unions (fmap (\k -> answer widened slot {TargetSlot.amount = Just (Quantity.Type.Literal k)}) values)
-              Nothing -> legalRecipientsGiven kind reader requirements pools perspective True (Map.delete openSlot widened) (Game.acquisitionFor reader source gs) source slot {TargetSlot.amount = fmap (const openBound) (TargetSlot.amount slot)} gs
+              Nothing -> legalRecipientsGiven kind reader requirements pools perspective True (Map.delete openSlot widened) (Game.acquisitionFor reader source gs) source slot {TargetSlot.amount = fmap (const openBound) (TargetSlot.amount slot)}
       dependent = fmap rebound (Map.filter (secondPass declared) slots)
       -- A FILTER naming a sibling, answered against every candidate the sibling
       -- could take at once and joined to the first pass: Glyph of Delusion's
@@ -2069,7 +2071,7 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
         Just targetSlot
           | Set.member slot mine,
             Just bound <- SlotChooser.slot =<< TargetSlot.chooser targetSlot ->
-              Set.intersection (admittedGiven reader (wholePools gs) (Just controller) False (Map.insert bound (Binding.toPlayer chooser) seed) (Game.acquisitionFor reader source gs) source targetSlot gs)
+              Set.intersection (admittedGiven reader (wholePools gs) (Just controller) False (Map.insert bound (Binding.toPlayer chooser) seed) (Game.acquisitionFor reader source gs) source targetSlot)
         _ -> id
       ranges = Map.restrictKeys (Map.intersectionWith (announcedRange counting (Just x)) counted (slotCapacities counting (Just x) counted offered gs)) mine
       variable = Map.keysSet (Map.filter (uncurry (/=)) ranges)
@@ -2400,7 +2402,7 @@ selectionAdmitted kind reader requirements perspective seed source x slots sets 
             Set.isSubsetOf picked legal && size >= demanded && size <= hi && Foldable.all (size <=) (divisionCap counting targetSlot)
    in Set.isSubsetOf (Map.keysSet chosen) (Map.keysSet sets)
         && Foldable.and (Map.elems (Map.mapWithKey slotLegal slots))
-        && jointlyCoherentGiven kind reader requirements (wholePools gs) perspective False seed source slots chosen gs
+        && jointlyCoherentGiven kind reader requirements (wholePools gs) perspective False seed source slots chosen
         -- CR 802.2a: one defending player, whom the targets chose.
         && Foldable.all ((<= 1) . Set.size) (targetsChoseDefending source slots chosen gs)
 
@@ -2464,23 +2466,24 @@ jointlyCoherent kind reader requirements perspective seed source slots chosen gs
 -- unchanged target already refused before the change may stand.
 jointlyIllegal :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 jointlyIllegal kind reader requirements perspective seed source slots chosen gs =
-  jointlyIllegalGiven kind reader requirements (wholePools gs) perspective False seed source slots chosen gs
+  jointlyIllegalGiven kind reader requirements (wholePools gs) perspective False seed source slots chosen
 
 -- The same answers on a board the caller already walked -- see
 -- legalRecipientsGiven, whose `unannounced` this passes through: True for a gate
 -- asking ahead of CR 601.2b's X (Parun.Engine.Cast.castAimable).
-jointlyCoherentGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
-jointlyCoherentGiven kind reader requirements pools perspective unannounced seed source slots chosen gs = Foldable.all Set.null (jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen gs)
+jointlyCoherentGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool
+jointlyCoherentGiven kind reader requirements pools perspective unannounced seed source slots chosen = Foldable.all Set.null (jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen)
 
 -- By object, as CR 608.2b's own re-check (stillLegalAlone) is, since CR 115.7d's
 -- unchanged targets may be tagged as they were when chosen.
-jointlyIllegalGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
-jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen gs =
-  let bindings = Map.union (fmap Binding.toRecipients chosen) seed
+jointlyIllegalGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Bool -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
+jointlyIllegalGiven kind reader requirements pools perspective unannounced seed source slots chosen =
+  let gs = Snapshot.state (board pools)
+      bindings = Map.union (fmap Binding.toRecipients chosen) seed
       refused slot targetSlot =
         let picked = Map.findWithDefault Set.empty slot chosen
          in Set.union
-              (Recipient.withoutReferents picked (legalRecipientsGiven kind reader requirements pools perspective unannounced bindings (Game.acquisitionFor reader source gs) source targetSlot gs))
+              (Recipient.withoutReferents picked (legalRecipientsGiven kind reader requirements pools perspective unannounced bindings (Game.acquisitionFor reader source gs) source targetSlot))
               (Set.union (togetherRefused (Game.acquisitionFor reader source gs) source targetSlot picked gs) (totalRefused (countingBy reader perspective seed source gs) targetSlot picked gs))
    in Map.mapWithKey refused (Map.filter (jointlyJudged (Map.keysSet slots)) slots)
 
@@ -2656,9 +2659,10 @@ zoneHolding gs recipient = do
 -- chooser and CR 603.3c's modal trigger could observe.
 -- Parun.AbilitySlotLintSpec's "no card writes a sibling bound only the capped
 -- search answers" keeps it out of card data.
-jointlyFillableGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Bool
-jointlyFillableGiven kind reader requirements pools perspective seed source slots sets gs =
-  let declared = Map.keysSet slots
+jointlyFillableGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool
+jointlyFillableGiven kind reader requirements pools perspective seed source slots sets =
+  let gs = Snapshot.state (board pools)
+      declared = Map.keysSet slots
       reads_ = siblingReads declared
       readers = Map.filter (not . Set.null . reads_) slots
       -- The slots being ENUMERATED: the ones a reader names, a reader that is
@@ -2687,7 +2691,7 @@ jointlyFillableGiven kind reader requirements pools perspective seed source slot
       coherent chosen =
         let bindings = Map.union (fmap Binding.toRecipients chosen) seed
             admits name slot =
-              let legal = legalRecipientsGiven kind reader requirements pools perspective True bindings (Game.acquisitionFor reader source gs) source slot gs
+              let legal = legalRecipientsGiven kind reader requirements pools perspective True bindings (Game.acquisitionFor reader source gs) source slot
                in Set.isSubsetOf (Map.findWithDefault Set.empty name chosen) legal
                     && Natural.length legal >= demanded slot
          in Foldable.and (Map.elems (Map.mapWithKey admits readers))
@@ -2696,7 +2700,7 @@ jointlyFillableGiven kind reader requirements pools perspective seed source slot
       exact = case Map.elems readers of
         [reader_] -> do
           values <- membersBoundValues counting announced (boundValueUnder reader perspective True source gs reader_) seed declared slots sets reader_
-          pure (Foldable.any (\k -> Natural.length (legalRecipientsGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source reader_ {TargetSlot.amount = Just (Quantity.Type.Literal k)} gs) >= demanded reader_) values)
+          pure (Foldable.any (\k -> Natural.length (legalRecipientsGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source reader_ {TargetSlot.amount = Just (Quantity.Type.Literal k)}) >= demanded reader_) values)
         _ -> Nothing
    in Map.null readers || Maybe.fromMaybe (Foldable.any coherent visited || not (Foldable.null beyond)) exact
 
@@ -2749,17 +2753,17 @@ rememberModes ability modal source chosen gs
 -- Map.empty.
 fillableModes :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> GameState.GameState -> Set.Set ModeIndex.ModeIndex
 fillableModes kind reader requirements perspective seed source extra modal gs =
-  fillableModesGiven kind reader requirements (wholePools gs) perspective seed source extra modal gs
+  fillableModesGiven kind reader requirements (wholePools gs) perspective seed source extra modal
 
 -- The same set on a board the caller already walked -- see legalRecipientsGiven.
 -- This is the half Action.legalActions' activation gate wants: it asks this
 -- question once per permanent, and the wrapper above takes a whole-board sweep
 -- apiece to answer it (#716).
-fillableModesGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> GameState.GameState -> Set.Set ModeIndex.ModeIndex
-fillableModesGiven kind reader requirements pools perspective seed source extra modal gs =
+fillableModesGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set ModeIndex.ModeIndex
+fillableModesGiven kind reader requirements pools perspective seed source extra modal =
   let ms = Foldable.toList (Modal.modes modal)
       fillable i m =
-        if slotsFillableGiven kind reader requirements pools perspective seed source (Map.union extra (Mode.targetSlots m)) gs
+        if slotsFillableGiven kind reader requirements pools perspective seed source (Map.union extra (Mode.targetSlots m))
           then Just (ModeIndex.MkModeIndex i)
           else Nothing
    in Set.fromList (Maybe.mapMaybe (uncurry fillable) (zip [0 :: Natural.Type.Natural ..] ms))
@@ -2786,7 +2790,7 @@ crossModeReads modal =
 -- reads a sibling mode's target slot" keeps it out of card data.
 announceableSelections :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set ModeIndex.ModeIndex -> ModeSelection.ModeSelection -> GameState.GameState -> Maybe [Seq.Seq ModeIndex.ModeIndex]
 announceableSelections kind reader requirements perspective seed source modal legal selection gs =
-  let announceable chosen = slotsFillableGiven kind reader requirements (wholePools gs) (Just perspective) seed source (Modal.Engine.modesTargetSlots chosen modal) gs
+  let announceable chosen = slotsFillableGiven kind reader requirements (wholePools gs) (Just perspective) seed source (Modal.Engine.modesTargetSlots chosen modal)
    in if crossModeReads modal
         then Just (filter announceable (Modal.Engine.selections legal selection))
         else Nothing
@@ -2794,9 +2798,10 @@ announceableSelections kind reader requirements perspective seed source modal le
 -- CR 115.6 / 601.2c: can these target slots be filled by one legal
 -- announcement? fillableModesGiven's question of one mode, and
 -- announceableSelections' of several.
-slotsFillableGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> GameState.GameState -> Bool
-slotsFillableGiven kind reader requirements pools perspective seed source unannounced gs =
-  let counting = countingBy reader perspective seed source gs
+slotsFillableGiven :: StackObjectKind.StackObjectKind -> Maybe AbilityName.AbilityName -> [TargetSlot.TargetSlot] -> Pools -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> ObjectId.ObjectId -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Bool
+slotsFillableGiven kind reader requirements pools perspective seed source unannounced =
+  let gs = Snapshot.state (board pools)
+      counting = countingBy reader perspective seed source gs
       announced = Binding.amountOf Binding.variableX seed
       slots = maybe id (\p -> announcedSlots p source gs) perspective unannounced
       -- CR 601.2b's other FLOOR, the one `short` below cannot spell: a slot's
@@ -2812,7 +2817,7 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
       -- one: Parun.AbilitySlotLintSpec's "every slot a triggered ability reads
       -- is bound for its condition, and every slot it declares is read" rejects
       -- it.
-      sets = legalSetsGiven kind reader requirements pools perspective True seed source slots gs
+      sets = legalSetsGiven kind reader requirements pools perspective True seed source slots
       declared = Map.keysSet slots
       -- A slot judged against no sibling (jointlyJudged) is answered by its
       -- own legal set alone, whose size is then its capacity, and that size
@@ -2821,7 +2826,7 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
       enough slot =
         let demand = floorOf slot
          in demand == 0
-              || not (Foldable.null (List.genericDrop (demand - 1) (legalRecipientListGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source slot gs)))
+              || not (Foldable.null (List.genericDrop (demand - 1) (legalRecipientListGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source slot)))
       -- CR 601.2d: each target of a divided slot gets at least one, so a total
       -- under the count's minimum leaves no legal announcement. A total reading
       -- an X not yet announced (CR 601.2b) refuses nothing, slotCapacities'
@@ -2844,7 +2849,7 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
         | not (Foldable.any (jointlyJudged declared) slots) = Foldable.all enough slots
         | otherwise =
             not (Foldable.or (Map.elems (Map.intersectionWith short slots (slotCapacities counting announced slots sets gs))))
-              && jointlyFillableGiven kind reader requirements pools perspective seed source slots sets gs
+              && jointlyFillableGiven kind reader requirements pools perspective seed source slots sets
       -- CR 601.2b: a slot counting the announced X demands no target until that
       -- announcement exists (countAt), and a seed's X where it holds one (CR
       -- 702.37f's turned-face-up trigger). A printed floor (Face.minimumX,

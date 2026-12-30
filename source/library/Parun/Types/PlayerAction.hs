@@ -70,9 +70,6 @@ data PlayerAction
     DiscardAtRandom
   | -- | CR 601.2c, 603.3d, 115.7: once per announcement or change drawing targets at random.
     SelectTargetAtRandom
-  | -- | CR 700.2b: one or more modes drawn at random, once per instruction.
-    --
-    -- Not implemented: a spell's modes, which can't be drawn as it is cast
-    -- (#14011).
+  | -- | CR 700.2a, 700.2b: one or more modes drawn at random, once per instruction.
     ChooseModeAtRandom
   deriving (Bounded, Enum, Eq, Ord, Show)

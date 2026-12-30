@@ -370,9 +370,9 @@ isBestowed gs oid = maybe False Object.bestowed (Game.lookupObject oid gs)
 --
 -- CR 702.103f's EXCEPTION is subtracted by performStateBasedActions, not here:
 -- a bestowed Aura matching here ceases to be bestowed instead of being buried.
-fallsOff :: Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> Bool
-fallsOff pools gs oid =
-  let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants} = Target.board pools
+fallsOff :: Target.Pools -> ObjectId.ObjectId -> Bool
+fallsOff pools oid =
+  let Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.grants = grants} = Target.board pools
    in case Map.lookup oid pcs of
         Nothing -> False
         Just pc | Set.notMember Subtype.Aura (PC.subtypes pc) -> False
@@ -388,7 +388,7 @@ fallsOff pools gs oid =
               Nothing -> True
               Just recipient ->
                 Recipient.objectOf recipient == Just oid
-                  || not (stillLegalEnchant pools gs oid slot recipient)
+                  || not (stillLegalEnchant pools oid slot recipient)
                   -- CR 303.4c's "and other applicable effects":
                   -- the HOST's own prohibition on what may
                   -- enchant it, the answer Attach.attachmentFor
@@ -417,19 +417,21 @@ fallsOff pools gs oid =
 -- the pass's OWN projection rather than one gather per filtered Aura;
 -- data/scenarios/aura's "CR 704.5m whole cards: Control Magic steals the enchanted
 -- creature" proves the shared board still sees the control change.
-stillLegalEnchant :: Target.Pools -> GameState.GameState -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Recipient.Recipient -> Bool
-stillLegalEnchant pools gs source slot recipient = case (slot, recipient) of
-  (TargetSlot.MkTargetSlot Pool.Creatures Nothing count Nothing Nothing Nothing _ _ _ _ _ _ _, Recipient.ToCreature target) | count == SlotCount.Printed TargetCount.one ->
-    case Map.lookup target (Snapshot.projected (Target.board pools)) of
-      Nothing -> False
-      Just pc ->
-        Set.member CardType.Creature (PC.cardTypes pc)
-          && case Game.lookupObject target gs of
+stillLegalEnchant :: Target.Pools -> ObjectId.ObjectId -> TargetSlot.TargetSlot -> Recipient.Recipient -> Bool
+stillLegalEnchant pools source slot recipient =
+  let Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.grants = grants} = Target.board pools
+   in case (slot, recipient) of
+        (TargetSlot.MkTargetSlot Pool.Creatures Nothing count Nothing Nothing Nothing _ _ _ _ _ _ _, Recipient.ToCreature target) | count == SlotCount.Printed TargetCount.one ->
+          case Map.lookup target pcs of
             Nothing -> False
-            Just obj -> Foldable.elem (Object.owner obj) (Game.stillPlaying gs)
-  -- The Aura is on the battlefield when this SBA asks, so its controller is
-  -- live -- the CR 608.2b case this perspective exists for cannot arise here.
-  _ -> Target.stillAdmitted pools (Projection.controllerOfGiven (Snapshot.grants (Target.board pools)) source gs) source recipient slot gs
+            Just pc ->
+              Set.member CardType.Creature (PC.cardTypes pc)
+                && case Game.lookupObject target gs of
+                  Nothing -> False
+                  Just obj -> Foldable.elem (Object.owner obj) (Game.stillPlaying gs)
+        -- The Aura is on the battlefield when this SBA asks, so its controller is
+        -- live -- the CR 608.2b case this perspective exists for cannot arise here.
+        _ -> Target.stillAdmitted pools (Projection.controllerOfGiven grants source gs) source recipient slot
 
 -- CR 704.5j: the same-named legendary groups one player controls, each with
 -- two or more members. Read from the PROJECTION, so a Clone is caught (CR
@@ -717,14 +719,14 @@ checkOnce given instead = do
       -- ability no longer admits. Judged against the SAME pre-pass pcs/gs as
       -- every other classification above -- see fallsOff's Haddock for why an
       -- Aura whose creature dies THIS pass survives it and falls off the next.
-      unattachedAuras = filter (\oid -> fallsOff pools gs oid && not (isBestowed gs oid)) onBattlefield
+      unattachedAuras = filter (\oid -> fallsOff pools oid && not (isBestowed gs oid)) onBattlefield
       -- CR 702.103f: a bestowed Aura that becomes unattached, or is attached
       -- to an illegal object or player, "ceases to be bestowed" instead, the
       -- exception to CR 704.5m, so the CONDITION is unattachedAuras's. What
       -- reaches it is a host still there that the Aura can no longer enchant,
       -- or an Aura with no enchant ability left; a host that leaves unbestows
       -- it as it goes (Event.Caused.unbestowFrom).
-      unbestowing = filter (\oid -> fallsOff pools gs oid && isBestowed gs oid) onBattlefield
+      unbestowing = filter (\oid -> fallsOff pools oid && isBestowed gs oid) onBattlefield
       -- CR 704.5n and CR 704.5p: computed from the same pre-pass state, for the
       -- same reason. One list because they share an action -- detach, stay on
       -- the battlefield -- and differ only in why the attachment is illegal.
