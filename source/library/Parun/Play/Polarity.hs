@@ -82,6 +82,23 @@ adds effect = case effect of
   Effect.Draw _ -> True
   _ -> False
 
+-- | Whether an effect may change which card a library's owner draws next (CR
+-- 121.1): it reorders, searches or shuffles a library, or moves cards out of
+-- the top of one or into it.
+arranges :: Effect.Effect card ability -> Bool
+arranges effect = case effect of
+  Effect.Arrange _ -> True
+  Effect.Explore _ -> True
+  Effect.Fateseal _ -> True
+  Effect.Mill _ -> True
+  Effect.MoveToZone m -> MoveToZone.zone m == Zone.Library
+  Effect.Scry _ -> True
+  Effect.Search _ -> True
+  Effect.Shuffle _ -> True
+  Effect.ShuffleIntoLibrary _ -> True
+  Effect.Surveil _ -> True
+  _ -> False
+
 -- | Whether `effect` harms or helps the objects or players it acts on where
 -- `names` or `player` holds of the reference to them, Nothing where it refers
 -- to them otherwise or not at all. It reads the effect's kind and its
