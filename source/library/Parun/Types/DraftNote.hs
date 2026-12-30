@@ -23,6 +23,6 @@ data DraftNote
     CreatureType Subtype.Subtype
   | -- | A player, by the seat they sit in this game (Cogwork Tracker). CR 905.2b.
     Player PlayerId.PlayerId
-  | -- | A card removed from the draft face up, with its keywords if it is a creature card (Animus of Predation). CR 905.2b.
+  | -- | A card removed from the draft face up, with a creature card's keywords. CR 905.2b.
     Removed CardName.CardName (Set.Set Keyword.Keyword)
   deriving (Eq, Ord, Show)

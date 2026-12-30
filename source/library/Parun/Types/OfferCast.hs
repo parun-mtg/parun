@@ -11,64 +11,30 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 608.2g: offer a player the cast of the objects a reference names, or of
--- the cards they own outside the game, under CR 310.12b's riders.
+-- the cards they own outside the game.
 data OfferCast = MkOfferCast
-  { -- | WHICH cards are on offer. CR 601.3's offer ranges over a SET as often
-    -- as over one card (Shell of the Last Kappa's
-    -- ObjectRef.EachCardInExiledPile, CR 607.2a). Several cards is a CHOICE
-    -- first, one Prompt.ChooseOfferedCastSpell, and `repetition` below says
-    -- whether it is asked once or over again.
-    --
-    -- Nothing where the offer names no object in the game, which only
-    -- `outsideTheGame` below makes an offer of anything.
+  { -- | Which cards are on offer (CR 601.3), Nothing for none in the game.
     ref :: Maybe ObjectRef.ObjectRef,
-    -- | CR 400.11: whether the offer also ranges over the cards the caster owns
-    -- outside the game (Spawnsire of Ulamog), Parun.Types.CastFromZone's
-    -- `outsideTheGame` beside `ref` as it is beside that type's `from`.
+    -- | CR 400.11: whether the cards the caster owns outside the game are on offer too.
     outsideTheGame :: Bool,
-    -- | WHO casts. Rule 608.2g says "a player" rather than the resolving
-    -- controller, and CR 601.2's announcements then belong to whoever that is --
-    -- Wild Evocation's "that player casts it" is the upkeep player, not the
-    -- enchantment's controller. Defaulted to the resolving controller, which is
-    -- what CR 310.12b's and CR 702.94a's offers mean.
+    -- | CR 608.2g: who casts, and so makes CR 601.2's announcements.
     caster :: PlayerRef.PlayerRef,
-    -- | Whether the cast is CR 608.2g's "instructs" or its "allows" (Wild
-    -- Evocation's "if able" is the mandatory one).
+    -- | Whether CR 608.2g's effect instructs the cast or allows it.
     --
-    -- Mandatory does NOT mean the cast always happens: CR 601.3's prohibitions
-    -- and an unpayable cost still stop it. Nor does it always remove the
-    -- question -- CR 118.8c hands it back where the mandatory additional cost
-    -- names cards of a stated quality in a hidden zone
-    -- (Parun.Engine.Cost.statesHiddenQuality).
+    -- An instruction may still go undone: CR 601.3 can prohibit the cast, its
+    -- cost can be unpayable, and CR 118.8c can hand the question back.
     optionality :: CastObligation.CastObligation,
-    -- | CR 601.1a: whether the offer is to cast the card, or to PLAY it -- cast
-    -- it, or play it as a land under CR 305.2a (Word of Command, Windbrisk
-    -- Heights).
+    -- | CR 601.1a: whether the offer is to cast the card, or to play it, as a land too (CR 305.2a).
     verb :: PermissionVerb.PermissionVerb,
-    -- | Elided when the offer carries neither rider, which is an ordinary cast
-    -- of the card.
+    -- | The riders the cast carries, if any.
     offer :: CastOffer.CastOffer,
-    -- | Whether the offer admits ONE of the cards `ref` names or any number of
-    -- them -- the axis `optionality` above is not. Fevered Suspicion's "you may
-    -- cast any number of spells from among those nonland cards" writes both: a
-    -- may, repeated.
+    -- | Whether the offer admits one of the cards `ref` names or any number of them.
     repetition :: CastRepetition.CastRepetition,
-    -- | CR 707.12: whether what is offered is a COPY of each object `ref`
-    -- names, created in the zone that object is in, rather than the object
-    -- itself (Mizzix's Mastery).
-    --
-    -- A field of THIS type and not of CastOffer because it changes WHICH
-    -- OBJECTS the offer ranges over: Parun.Engine.Resolve.Effect's offerCast
-    -- mints the copies before CR 601.3's choice, and `repetition` above then
-    -- asks per copy (CR 707.12a).
+    -- | CR 707.12: whether a copy of each object `ref` names is offered, not the object itself.
     copied :: Bool,
-    -- | CR 724.2: the resolving controller controls the caster while the spell
-    -- this offer casts resolves (Word of Command).
+    -- | CR 724.2: the resolving controller controls the caster while the spell cast resolves.
     controlWhileResolving :: Bool,
-    -- | CR 400.7h: the slot the SPELL this offer's cast puts on the stack is
-    -- bound under, for a later sentence of the same effect to name (Storm of
-    -- Memories' "if that spell would be put into a graveyard"). Left unbound by
-    -- a declined offer and by CR 601.2e's reversal.
+    -- | CR 400.7h: the slot for the spell cast, unbound if declined or reversed (CR 601.2e).
     slot :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)

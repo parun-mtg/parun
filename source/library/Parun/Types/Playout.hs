@@ -9,13 +9,10 @@ data Playout
     Random
   | -- | The greedy policy (Parun.Play.Search.Policy.greedy).
     Greedy
-  | -- | The greedy policy, each target chosen by its effect's polarity
-    -- (Parun.Play.Search.Policy.polar).
+  | -- | The greedy policy, each target chosen by its effect's polarity.
     Polar
-  | -- | The polar policy, its modes and payments too chosen by their effects'
-    -- classification (Parun.Play.Search.Policy.classified).
+  | -- | The polar policy, its modes and payments too chosen by their effects' classification.
     Classified
-  | -- | The classified policy, combat and the choice among cards and permanents
-    -- made by rules of thumb (Parun.Play.Search.Policy.tactical).
+  | -- | The classified policy, combat and the choice among cards and permanents by rules of thumb.
     Tactical
   deriving (Bounded, Enum, Eq, Ord, Show)

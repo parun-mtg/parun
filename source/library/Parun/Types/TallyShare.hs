@@ -10,7 +10,6 @@ import qualified Parun.Types.CardType as CardType
 data TallyShare
   = -- | A number the total adds (CR 202.3, 202.1).
     Amount Integer
-  | -- | Card types the total counts once each, however many hold them (CR
-    -- 205.2a).
+  | -- | Card types the total counts once each, however many hold them (CR 205.2a).
     Holds (Set.Set CardType.CardType)
   deriving (Eq, Ord, Show)

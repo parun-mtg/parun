@@ -6274,8 +6274,8 @@ training =
 --
 -- CR 702.21b's X rides PayGate.perEach, which
 -- Parun.Engine.Resolve.Effect.payGatePaidBy evaluates against the RESOLUTION --
--- "not locked in as the ability triggers". Parun.Types.Ward.perEach says why
--- the keyword stores it narrower than a Quantity.
+-- "not locked in as the ability triggers". The keyword stores a
+-- KeywordCount, since Quantity names Keyword.
 ward :: Ward.Ward Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ward w =
   let clause = Mint.mandatoryPaying gate (Seq.singleton effect)

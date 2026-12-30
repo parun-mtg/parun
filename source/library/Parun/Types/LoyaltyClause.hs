@@ -6,13 +6,10 @@ import qualified Numeric.Natural as Natural
 
 -- | Which clause of CR 606.3 a Parun.Types.LoyaltyGrant relaxes.
 data LoyaltyClause
-  = -- | CR 606.3's window: the player may activate any time they could cast an
-    -- instant (CR 117.1a) instead (The Wandering Emperor).
+  = -- | CR 606.3's timing: the player may activate any time they could cast an instant (CR 117.1a).
     Window
-  | -- | CR 606.3's once-per-turn limit: one more activation this turn for the
-    -- grant's holder, each grant counted (The Chain Veil's rulings).
+  | -- | CR 606.3's once-per-turn limit: one more activation this turn, each grant counted.
     OncePerTurn
-  | -- | CR 606.3's once-per-turn limit raised to this many, not stacking across
-    -- grants (Kaito, Dancing Shadow's rulings).
+  | -- | CR 606.3's once-per-turn limit raised to this many, not stacking across grants.
     TimesEachTurn Natural.Natural
   deriving (Eq, Ord, Show)

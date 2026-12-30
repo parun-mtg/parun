@@ -11,20 +11,13 @@ import qualified Parun.Types.SlotName as SlotName
 -- the amount goes.
 data PayAny = MkPayAny
   { resource :: PaidResource.PaidResource,
-    -- | Where the amount is bound for a later effect of the same resolution
-    -- to read.
+    -- | Where the amount is bound for a later effect of the same resolution to read.
     slot :: SlotName.SlotName,
-    -- | CR 607.2d: whether another ability of the source refers to the amount
-    -- (Maralen of the Mornsong Avatar's "the amount of life paid with"), which
-    -- is then written to ObjectChoices.number for Quantity.ChosenNumber to read.
+    -- | CR 607.2d: whether the amount is written to ObjectChoices.number for a linked ability.
     linked :: Bool,
-    -- | The ONE player who pays and names the amount: CR 109.5's "you" by
-    -- default, the member of a CR 608.2f loop over the players for Plague of
-    -- Vermin's "each player may pay any amount of life". A reference naming no
-    -- one seat pays nothing (CR 101.3).
+    -- | The ONE player who pays and names the amount; naming no one seat pays nothing (CR 101.3).
     payer :: PlayerRef.PlayerRef,
-    -- | The most that may be paid, read as the offer is made, beside what the
-    -- payer can pay (CR 118.3): Tranquil Frillback's "up to three times".
+    -- | The most that may be paid, read as the offer is made, beside CR 118.3's limit.
     upTo :: Maybe Quantity.Quantity
   }
   deriving (Eq, Ord, Show)

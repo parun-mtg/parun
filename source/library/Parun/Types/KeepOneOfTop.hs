@@ -4,15 +4,12 @@ module Parun.Types.KeepOneOfTop where
 
 import qualified Data.Traversable as Traversable
 
--- | CR 614.1a: how many cards Parun.Types.DrawRewrite.KeepOneOfTopThenDraw looks
--- at, and where all but the one left on top go. Parametric in the count so a
--- walk over it is this type's Traversable.
+-- | CR 614.1a: how many cards Parun.Types.DrawRewrite.KeepOneOfTopThenDraw
+-- looks at, and where all but the one left on top go.
 data KeepOneOfTop quantity
-  = -- | Aladdin's Lamp's "look at the top X cards of your library, put all but
-    -- one of them on the bottom of your library in a random order".
+  = -- | Looks at this many, the others going on the bottom in a random order (Aladdin's Lamp).
     BottomOthers quantity
-  | -- | Scion of Halaster's "look at the top two cards of your library. Put one
-    -- of them into your graveyard and the other back on top of your library".
+  | -- | Looks at two, the other going into the graveyard (Scion of Halaster).
     GraveyardOther
   deriving (Eq, Ord, Show)
 

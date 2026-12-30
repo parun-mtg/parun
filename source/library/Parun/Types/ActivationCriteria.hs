@@ -9,40 +9,27 @@ import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
 
 -- | What narrows a Parun.Types.CostModifier to SOME of the activated abilities
--- of a matching source. Each is a fact about the ABILITY being activated,
--- which the source Filter, asked of the object, cannot answer. Nothing in
--- every Maybe field and EveryCost is every activated ability of a matching
--- source.
+-- of a matching source: facts about the ABILITY, which the source Filter cannot
+-- answer. Nothing in every Maybe field and EveryCost is every activated
+-- ability.
 --
--- PARAMETRIC in the keyword to avoid a module cycle: Filter.IsActivatedAbility
+-- Parametric in the keyword to avoid a module cycle: Filter.IsActivatedAbility
 -- carries one, and Keyword names Filter.
 data ActivationCriteria keyword = MkActivationCriteria
-  { -- | Only an ability under this rule-702 keyword (Parun.Types.ActivatedAbility.keyword):
-    -- Fluctuator's "cycling abilities", Bureau Headmaster's "equip abilities".
-    -- Spell-free because a spell's keywords are the spell's, which the Filter
-    -- reads.
+  { -- | Only an ability under this rule-702 keyword (Parun.Types.ActivatedAbility.keyword).
     grantedBy :: Maybe (KeywordDesignator.KeywordDesignator keyword),
-    -- | CR 605.1a: Zirda, the Dawnwaker's "that aren't mana abilities",
-    -- Suppression Field's "unless they're mana abilities". Spell-free because
-    -- rule 605.1a classifies only abilities.
+    -- | CR 605.1a: only mana abilities, or only the others.
     whichKind :: Maybe AbilityKind.AbilityKind,
-    -- | CR 606.2: Carth the Lion's "planeswalkers' loyalty abilities". Spell-free
-    -- because rule 606.2 classifies only activated abilities.
+    -- | CR 606.2: only loyalty abilities, or only the others.
     whichLoyalty :: Maybe LoyaltyKind.LoyaltyKind,
-    -- | Only the ability of this Parun.Types.ActivatedAbility.name: Sanctum of
-    -- Tranquil Light's "this ability costs {1} less" (CR 602.2b, 601.2f).
+    -- | Only the ability of this Parun.Types.ActivatedAbility.name (CR 602.2b, 601.2f).
     whichAbility :: Maybe AbilityName.AbilityName,
-    -- | CR 602.1a / 107.5: which printed activation costs it reaches, Imprison's
-    -- "with {T} in its activation cost". Spell-free because a spell's cost
-    -- holds no {T}.
+    -- | CR 602.1a / 107.5: which printed activation costs it reaches.
     whichCost :: ProhibitedCost.ProhibitedCost,
-    -- | CR 602.1b: whether these words are an instruction of the keyword
-    -- ability `grantedBy` names -- Plate Armor's "Equip {3}. This ability
-    -- costs {1} less" -- rather than an ability beside it (Ghostfire Blade).
-    -- It names that keyword whole, so one of its family the source was
-    -- granted keeps its cost (CR 113.2c). A `whichAbility` says as much of a
-    -- named one (Parun.Engine.Filter.ofThisAbility). Read of a
-    -- Parun.Types.CostModifier alone.
+    -- | CR 602.1b: whether these words are part of the keyword ability `grantedBy` names.
+    --
+    -- It names that keyword whole, so one of its family the source was granted
+    -- keeps its cost (CR 113.2c). Read of a Parun.Types.CostModifier alone.
     thisAbility :: Bool
   }
   deriving (Eq, Ord, Show)

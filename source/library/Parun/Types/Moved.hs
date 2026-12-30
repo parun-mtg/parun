@@ -15,91 +15,48 @@ import qualified Parun.Types.Sight as Sight
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- | CR 400.7's zone change, plus the moving object's characteristics as of the
--- move, stamped so a CR 608.2i look-back reads the object as it moved.
+-- move, for a CR 608.2i look-back.
 data Moved = MkMoved
   { change :: ZoneChange.ZoneChange,
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,
-    -- | CR 713.8: every arrival after the first, for one permanent leaving the
-    -- battlefield as several cards; `change` above names the departure and the
-    -- FIRST arrival. Empty for every move but a melded permanent's departure,
-    -- or a merged one's (CR 731.3).
+    -- | CR 713.8: every arrival after `change`'s, when several cards leave as one permanent.
     --
-    -- A FIELD ON THE EVENT because the DEPARTURE is one event, which "whenever
-    -- a creature dies" sees once; each later arrival also gets a
-    -- GameEvent.CardArrived of its own. CR 713.8c finds both cards through
-    -- `arrivals` (Parun.Engine.Event.Binding.eventBindings).
-    --
-    -- A Seq in the order the cards arrived in: CR 713.8a's arrangement where
-    -- the owner was asked for one (Parun.Engine.Event.Carry.arrangeComponents),
-    -- and the order they melded in otherwise.
+    -- In arrival order (CR 713.8a). The departure stays one event; each later
+    -- arrival also gets a GameEvent.CardArrived of its own.
     otherArrivals :: Seq.Seq ObjectId.ObjectId,
-    -- | CR 701.42a / CR 713.6: the departure-side twin of `otherArrivals`. A
-    -- meld puts several cards onto the battlefield as one permanent, so `change`
-    -- names the first card that left and this names every one after it, in
-    -- Parun.Engine.Event.Merge.meldable's order. Empty for every other move.
+    -- | CR 701.42a / CR 713.6: every card a meld moved after `change`'s, in the order melded.
     otherDepartures :: Seq.Seq ObjectId.ObjectId,
-    -- | CR 608.2n / 608.3: True only for a spell's own resolution move, to its
-    -- owner's graveyard or the battlefield. It tells those apart from a
-    -- COUNTERED spell's (CR 701.6a), a FIZZLED one's (CR 608.2b) and a
-    -- countered card put onto the battlefield instead (Desertion), which share
-    -- their zone pairs.
+    -- | CR 608.2n / 608.3: True only for a spell's own resolution move.
+    --
+    -- Its zones can't tell: a countered spell (CR 701.6a) and a fizzled one
+    -- (CR 608.2b) share them.
     duringResolution :: Bool,
-    -- | CR 603.10a / 701.9c: how much of the object the players saw as it left:
-    -- revealed as it did (CR 701.20a, 708.9; a hand or a library's top card
-    -- shown to everyone included), otherwise seen by them all (face up in a
-    -- public zone, CR 400.2), or not. Unseen for a card face down in exile.
-    -- Parun.LeavesTriggerSpec's "CR 603.10a an exiled Seeker looks back at" and
-    -- "CR 603.10a the same token does not see a foretold card" cases are the
-    -- proof.
+    -- | CR 603.10a / 701.9c: how much of the object the players saw as it left.
+    --
+    -- (Parun.LeavesTriggerSpec)
     sightLeaving :: Sight.Sight,
-    -- | CR 400.2: all players could see the object as it arrived -- face up in
-    -- a public zone, or shown to everyone. False for a card put onto the
-    -- battlefield or into exile face down (CR 406.3, 708.2).
+    -- | CR 400.2: all players saw it arrive: face up in a public zone, or shown to everyone.
     seenArriving :: Bool,
-    -- | CR 609.1: the spell or ability whose effect made this move, read off
-    -- Scratch.causing as the move happens. Nothing for a move
-    -- no effect made: a cost to cast or activate (CR 601.2h; Guerrilla Tactics'
-    -- ruling of 2004-10-04), a state-based action (CR 704.1), a turn-based
-    -- action, a cast. A CR 118.12 cost paid on resolution records the
-    -- resolving spell or ability (Tamiyo, Collector of Tales'
-    -- ruling of 2019-05-03).
+    -- | CR 609.1: the resolving spell or ability that made it; Nothing for costs and rules.
     causedBy :: Maybe Cause.Cause,
-    -- | CR 701.8a / 701.21a / 701.25a / 614.6: the keyword action this move
-    -- performs, the object bound for its owner's graveyard or wherever a
-    -- replacement sends it (Scratch.removing; Rest in Peace's ruling of
-    -- 2018-03-16). Nothing for a CR 704.5 put-into-graveyard and every other
-    -- move.
+    -- | CR 701.8a / 701.21a / 701.25a: the keyword action done, even if redirected (CR 614.6).
     removal :: Maybe Removal.Removal,
-    -- | CR 608.2i: the leading arrival as it stood once the move finished,
-    -- which `characteristics`, the departing object's, is not (CR 707.5's copy
-    -- entering). Nothing where it no longer existed, and on a hand-built event.
+    -- | CR 608.2i: the leading arrival as it stood once the move finished, if it still existed.
     arrived :: Maybe ObjectSnapshot.ObjectSnapshot,
-    -- | CR 602.2: the activations under way as the object moved
-    -- (Scratch.activating), innermost first -- Market Gnome's "while you're
-    -- activating a craft ability". Empty for a move made outside one.
+    -- | CR 602.2: the activations under way as the object moved, innermost first.
     whileActivating :: [AbilityWasActivated.AbilityWasActivated],
-    -- | CR 110.2a / 116.2a / 608.3a: the player who put the object onto the
-    -- battlefield -- the player the effect instructed, else the controller of
-    -- the effect putting it (CR 608.2c), the player playing it as a land, the
-    -- creator of a token (CR 111.2) or the conjurer of a card, or the
-    -- controller of the permanent spell resolving (Arboria's ruling of
-    -- 2022-12-08: who put it, not under whose control it entered). Nothing for
-    -- any other destination.
+    -- | CR 110.2a / 116.2a / 608.3a: who put it onto the battlefield, not whose control it entered.
     putBy :: Maybe PlayerId.PlayerId,
-    -- | CR 712.11a: the object entered the battlefield transformed
-    -- (Game.entersTransformed).
+    -- | CR 712.11a: the object entered the battlefield transformed.
     enteredTransformed :: Bool,
-    -- | The object was created in this zone, which is not the battlefield: a
-    -- conjured card, or an entry onto the battlefield created there that a CR
-    -- 614.6 redirect took. A card from outside the game (CR 400.11b) was
-    -- somewhere.
-    -- docs/decisions/whether-conjuring-a-card-is-a-zone-change.md.
+    -- | Created in this zone: a conjured card, or a battlefield entry redirected (CR 614.6).
+    --
+    -- (docs/decisions/whether-conjuring-a-card-is-a-zone-change.md)
     fromNothing :: Bool
   }
   deriving (Eq, Ord, Show)
 
--- | The ordinary move: one departure, one arrival, no CR 713.8 split. Every
--- construction site but Parun.Engine.Event's zone-change funnel uses this.
+-- | The ordinary move: one departure, one arrival, no CR 713.8 split.
 moved :: ZoneChange.ZoneChange -> ProjectedCharacteristics.ProjectedCharacteristics -> Moved
 moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, sightLeaving = Sight.Unseen, seenArriving = False, causedBy = Nothing, removal = Nothing, arrived = Nothing, whileActivating = [], putBy = Nothing, enteredTransformed = False, fromNothing = False}
 
@@ -107,14 +64,12 @@ moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.em
 seenLeaving :: Moved -> Bool
 seenLeaving m = sightLeaving m /= Sight.Unseen
 
--- | CR 400.7e's "the new object it became", in the plural CR 713.8c asks for:
--- every incarnation this move minted, first arrival first. A singleton for every
--- move but a melded permanent's departure.
+-- | CR 400.7e's new object, in the plural CR 713.8c asks for: every incarnation
+-- this move minted, first arrival first.
 arrivals :: Moved -> Seq.Seq ObjectId.ObjectId
 arrivals m = ZoneChange.object (change m) <| otherArrivals m
 
--- | CR 400.7's departed incarnations in the plural a meld asks for (CR 701.42a):
--- every id that left its zone in this move, first departure first. A singleton
--- for every move but a meld's entry.
+-- | CR 400.7's departed incarnations, in the plural CR 701.42a asks for: every
+-- id that left its zone in this move, first departure first.
 departures :: Moved -> Seq.Seq ObjectId.ObjectId
 departures m = ZoneChange.departed (change m) <| otherDepartures m

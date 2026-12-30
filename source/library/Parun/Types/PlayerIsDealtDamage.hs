@@ -10,25 +10,15 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.TurnScope as TurnScope
 
 -- | CR 120.3 / 603.2c: which player's damage fires the batch ability, and
--- whether that player's planeswalkers count beside them -- Lich's "whenever
--- you're dealt damage", Vengeful Pharaoh's "whenever combat damage is dealt to
--- you or a planeswalker you control".
+-- whether that player's planeswalkers count beside them.
 data PlayerIsDealtDamage = MkPlayerIsDealtDamage
-  { -- | The damaged players, read against CR 109.5's "you" and the bearer
-    -- (Grievous Wound's "enchanted player", CR 303.4b).
+  { -- | The damaged players, read against CR 109.5's "you" and the bearer (CR 303.4b).
     dealt :: DealtDamage.DealtDamage PlayerScope.PlayerScope,
-    -- | "Or a planeswalker [that player] controls": damage to such a planeswalker
-    -- (CR 120.3c's recipient) matches too, one occurrence per damaged
-    -- planeswalker beside the player's own (Vengeful Pharaoh's ruling,
-    -- 2011-09-22).
+    -- | CR 120.3c: damage to a planeswalker they control matches too, once per planeswalker.
     orTheirPlaneswalkers :: Bool,
-    -- | CR 603.2c: EachOccurrence is one occurrence per damaged player (Lich);
-    -- OneOrMore is one for the whole batch, whoever of the related players
-    -- were dealt damage (Fblthp, Impossibly Lost's "one or more of your
-    -- opponents").
+    -- | CR 603.2c: EachOccurrence, once per damaged player; OneOrMore, once for the whole batch.
     batching :: Batching.Batching,
-    -- | CR 102.1: on whose turns the damage counts (Fblthp, Impossibly Lost's
-    -- "during your turn").
+    -- | CR 102.1: on whose turns the damage counts.
     scope :: TurnScope.TurnScope
   }
   deriving (Eq, Ord, Show)

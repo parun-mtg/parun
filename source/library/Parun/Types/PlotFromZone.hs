@@ -9,8 +9,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- | The payload of Parun.Types.PlayerEffect's PlotFrom arm: whose copy of which
 -- zone CR 702.170f lets plot function in, and which cards in it are covered.
 --
--- A library reference means its TOP CARD, Parun.Engine.Cast.pileCandidates'
--- narrowing for Parun.Types.CastFromZone one type over.
+-- A library reference means its TOP CARD (Parun.Engine.Cast.pileCandidates).
 data PlotFromZone = MkPlotFromZone
   { from :: InZone.InZone,
     matching :: Filter.Filter Keyword.Keyword

@@ -11,24 +11,17 @@ import qualified Parun.Types.SearchMethod as SearchMethod
 data SearchBudget = MkSearchBudget
   { -- | The playouts of each option, each in a world of its own.
     samples :: Natural.Natural,
-    -- | The turns a playout may begin after the decision's before it is cut
-    -- off and its position scored.
+    -- | The turns a playout may begin after the decision's before it is cut off and scored.
     turns :: Natural.Natural,
-    -- | The prompts a playout is answered, concessions aside, before it is cut
-    -- off and its position scored.
+    -- | The prompts a playout is answered, concessions aside, before it is cut off and scored.
     prompts :: Natural.Natural,
-    -- | The worlds dealt once and weighed by how likely the opponents' plays
-    -- were in each, every playout's world drawn among them; none, each
-    -- playout's world dealt fresh.
+    -- | The worlds dealt once, weighed and drawn among; none deals each playout's world fresh.
     candidates :: Natural.Natural,
     -- | Who answers every seat's prompts in a playout.
     playout :: Playout.Playout,
-    -- | The percent of searched decisions at which the option scored best
-    -- among those scored below the best and no lower than a pass is taken, a
-    -- mistake.
+    -- | The percent of decisions taking the best of the options below the best, none below a pass.
     mistakes :: Natural.Natural,
-    -- | The standard errors a priority action's lead over passing must reach
-    -- to be taken; 0, any lead.
+    -- | The standard errors a priority action must lead passing by to be taken; 0, any lead.
     margin :: Natural.Natural,
     -- | The further playouts of each of the options leading after `samples`.
     finals :: Natural.Natural,

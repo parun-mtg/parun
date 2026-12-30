@@ -15,8 +15,7 @@ data Arrival = MkArrival
     owner :: PlayerId.PlayerId,
     -- | Where in the pile it arrived.
     end :: ArrivalEnd.ArrivalEnd,
-    -- | The cards the move placed: one, or a melded permanent's components
-    -- (CR 713.8a).
+    -- | The cards the move placed: one, or a melded permanent's components (CR 713.8a).
     cards :: Seq.Seq ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

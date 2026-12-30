@@ -12,8 +12,7 @@ import qualified Parun.Types.SlotName as SlotName
 data Bid = MkBid
   { -- | The bid "you start the bidding with".
     opening :: Quantity.Quantity,
-    -- | Who bids beside "you", who always does: every player (Illicit
-    -- Auction) or one (Mages' Contest's "target spell's controller").
+    -- | Who bids beside "you", who always does.
     bidders :: PlayerRef.PlayerRef,
     -- | Where the high bid is bound, as a number.
     highBid :: SlotName.SlotName,

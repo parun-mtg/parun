@@ -11,8 +11,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 data InsteadCost
   = -- | CR 118.9: a cost the offer states (miracle's, madness's).
     Stated (Cost.Cost Keyword.Keyword)
-  | -- | CR 118.7: the mana cost of the face being cast, reduced by this amount
-    -- (Parun.Types.KeywordCost's arm of the same name).
+  | -- | CR 118.7: the mana cost of the face being cast, reduced by this amount.
     ManaCostReducedBy ManaCost.ManaCost
   | -- | CR 702.62a: the offered card's own suspend cost (The Face of Boe).
     SuspendCost

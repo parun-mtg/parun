@@ -11,17 +11,13 @@ import qualified Parun.Types.PlayerId as PlayerId
 data LandPlayed = MkLandPlayed
   { -- | The player who played it.
     player :: PlayerId.PlayerId,
-    -- | The land as it arrived (CR 400.7), or the card played where a
-    -- replacement kept it from arriving.
+    -- | The land as it arrived (CR 400.7), or the card played where a replacement stopped it.
     land :: ObjectId.ObjectId,
     -- | Where it was played from: a zone, or outside the game (CR 400.11).
     from :: CastOrigin.CastOrigin,
-    -- | CR 607.2a: the card's link to the object that exiled it, as it left
-    -- exile, since CR 400.7 drops the row with the card (Voltaic Visionary's
-    -- "a card exiled with this creature").
+    -- | CR 607.2a: the card's link to the object that exiled it, as it left exile (CR 400.7).
     exiledWith :: Maybe ExileLink.ExileLink,
-    -- | CR 305.1: the object whose permission the play was made under, as
-    -- Parun.Types.SpellWasCast.permission is.
+    -- | CR 305.1: the object whose permission the play was made under.
     permission :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

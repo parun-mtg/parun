@@ -8,10 +8,10 @@ import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerAction as PlayerAction
 
--- | CR 733.3: which part of the turn's history -- TurnRegisters.events, or
--- TurnRegisters.activationsThisTurn -- a construct reads, as
--- Parun.Engine.Interchangeable.Mentions classifies the effect DSL and
--- Parun.Engine.Fragmented asks. Loop-local, so no codec.
+-- | CR 733.3: which part of the turn's history (TurnRegisters.events or
+-- TurnRegisters.activationsThisTurn) a construct reads, as
+-- Parun.Engine.Interchangeable.Mentions classifies the effect DSL. Loop-local,
+-- so no codec.
 data HistoryRead
   = -- | Acts of these kinds taken (CR 603.2), Parun.Types.PlayerAction.
     Acts (Set.Set PlayerAction.PlayerAction)
@@ -23,8 +23,7 @@ data HistoryRead
     Blockers
   | -- | Attackers that became blocked (CR 509.1h).
     Blocks
-  | -- | Blocking creatures paired with the attackers they block (CR 509.3b,
-    -- 509.3d).
+  | -- | Blocking creatures paired with the attackers they block (CR 509.3b, 509.3d).
     BlockPairs
   | -- | Spells cast (CR 601.2i).
     Casts
@@ -72,16 +71,13 @@ data HistoryRead
     Regenerations
   | -- | Abilities that resolved (CR 608.2).
     Resolutions
-  | -- | What spells and abilities had players do (CR 700.17, 700.3),
-    -- Parun.Types.InstructedAct.
+  | -- | What spells and abilities had players do (CR 700.17, 700.3).
     Instructions (Set.Set InstructedAct.InstructedAct)
   | -- | Permanents sacrificed (CR 701.21a).
     Sacrifices
-  | -- | Acts of this kind one permanent did to another (CR 702.110b, 702.122c),
-    -- Parun.Types.PairedAction.
+  | -- | Acts of this kind one permanent did to another (CR 702.110b, 702.122c).
     PairedActs PairedAction.PairedAction
-  | -- | Acts of this kind a permanent performed (CR 603.2),
-    -- Parun.Types.PermanentAction.
+  | -- | Acts of this kind a permanent performed (CR 603.2).
     PermanentActs PermanentAction.PermanentAction
   | -- | Steps and phases that began (CR 500.1).
     StepBegins

@@ -11,10 +11,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- clause.
 data Guess = MkGuess
   { subject :: GuessSubject.GuessSubject,
-    -- | Who guesses: ONE seat, Parun.Types.ChosenPermanents' chooser.
+    -- | Who guesses: ONE seat.
     guesser :: PlayerRef.PlayerRef,
-    -- | Binds 1 for a right guess and 0 for a wrong one, Effect.FlipCoin's
-    -- shape; cleared when no guess was made.
+    -- | Binds 1 for a right guess and 0 for a wrong one; cleared when no guess was made.
     right :: SlotName.SlotName
   }
   deriving (Eq, Ord, Show)

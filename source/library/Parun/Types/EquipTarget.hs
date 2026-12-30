@@ -2,8 +2,7 @@
 
 module Parun.Types.EquipTarget where
 
--- | What an equip ability attaches its Equipment to. Not a Bool, for
--- Parun.Types.CostScale's reason.
+-- | What an equip ability attaches its Equipment to.
 data EquipTarget
   = -- | CR 702.6a: target creature you control.
     Creature

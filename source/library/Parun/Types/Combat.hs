@@ -11,230 +11,141 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- | The current combat (CR 508/509). Cleared as the end of combat step ENDS
 -- (CR 511.3), not as it begins, so every field here reads live for the whole of
 -- that step.
---
--- A record rather than flat GameState fields because combat state has a
--- LIFETIME the other fields do not -- one combat phase -- and something has to
--- reset it as a unit.
 data Combat = MkCombat
   { attackers :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget,
-    -- | A Set per attacker: multi-blocking is legal (design doc §2.11).
-    -- UNORDERED, deliberately: damage assignment order was REMOVED from the
-    -- game (CR 510.1c), and lethal-in-order survives only inside trample (CR
-    -- 702.19b).
+    -- | Each attacker's blockers, unordered: there is no damage assignment order (CR 510.1c).
     blockers :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId),
-    -- | CR 510.4: which attackers and blockers had first strike or double
-    -- strike as the FIRST combat damage step began. Nothing while that step
-    -- has not happened; Just once it has, so the second combat damage step
-    -- knows who is excluded and the step router knows a second step already
-    -- ran. Reset at CR 511 (end of combat).
+    -- | CR 510.4: who had first or double strike as the first damage step began; Nothing before it.
     --
-    -- Stored, not re-derived: the CR 510.3 window between the two steps can
-    -- change a keyword. Damage.dealCombatDamage reads this snapshot for the
-    -- exclusion and DOUBLE strike live.
+    -- Stored, since the CR 510.3 window between the two steps can change a
+    -- keyword. Damage.dealCombatDamage reads it for the exclusion and double
+    -- strike live.
     struckFirst :: Maybe (Set.Set ObjectId.ObjectId),
-    -- | CR 506.4: who controlled each combatant AS IT JOINED combat -- the
-    -- comparand for "if its controller changes". Keyed by the creature,
-    -- attackers and blockers alike.
+    -- | CR 506.4: who controlled each attacker and blocker as it joined combat, by creature.
     --
-    -- Stored, not re-derived: control is DERIVED (layer 2), and nothing else in
-    -- the game state remembers the earlier value. The ACTIVE PLAYER and
-    -- Combat.defenders do not answer it, CR 802.2 making several players
-    -- defenders at once.
+    -- Stored: control is derived (layer 2), and nothing else remembers the
+    -- earlier value.
     joinedUnder :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
-    -- | CR 802.2a: the defending player each attacking creature's CR 508.1b
-    -- target named AS IT JOINED combat. Stored for joinedUnder's reason: CR
-    -- 506.4 removes the attacked planeswalker from combat the moment its
-    -- controller changes, and rule 802.2a names the seat it had BEFORE that.
+    -- | CR 802.2a: by attacker, the defending player its CR 508.1b target named when chosen.
     --
-    -- Keyed by the ATTACKER, since another creature may be put onto the
-    -- battlefield attacking the same permanent under its new controller (CR
-    -- 508.4).
+    -- Stored, since CR 506.4 removes a planeswalker whose controller changes
+    -- and CR 802.2a names the earlier seat. For a battle that seat is its
+    -- protector (CR 310.9d).
     --
-    -- Written by the two writers of `attackers` and pruned by
-    -- Parun.Engine.Game.removeFromCombat. Read by
-    -- Parun.Engine.Defender.playerOfAttacker, and by
-    -- Parun.Engine.Combat.noteAttackingNothing and
-    -- Parun.Engine.Projection.View.viewOfCharacteristics as CR 506.4's
-    -- comparand for a changed controller or, for a battle, a changed protector
-    -- (CR 310.9d).
+    -- Keyed by the attacker, since another creature may join attacking the same
+    -- permanent under its new controller (CR 508.4). Written beside every aim
+    -- in `attackers`.
     attackedUnder :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
-    -- | CR 506.4 for an attacked BATTLE: who controlled it as the attacking
-    -- creature joined combat -- the comparand for "if its controller ...
-    -- changes".
+    -- | CR 506.4: by attacker, who controlled the attacked battle when it was chosen.
     --
-    -- SEPARATE from attackedUnder, which for a battle holds its PROTECTOR (CR
-    -- 310.9d, 310.9f). A planeswalker gets an entry only when it is a battle
-    -- too, as its attacker joins combat or any time after, the entry being what
+    -- Not attackedUnder, which for a battle holds its protector (CR 310.9d,
+    -- 310.9f). A planeswalker gets an entry only when it is a battle too, which
     -- tells CR 506.4e's second sentence it was one.
     --
-    -- Keyed by the ATTACKER, and written, pruned and read as attackedUnder is;
-    -- noteAttackingNothing also writes the late planeswalker entry.
+    -- Written beside attackedUnder; Parun.Engine.Combat.noteAttackingNothing
+    -- also writes the late planeswalker entry.
     attackedControlledBy :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
-    -- | CR 506.4 for a battle attacked AS A PLANESWALKER: who protected it when
-    -- it was first seen attacked as a battle, the comparand for "if its ...
-    -- protector changes". Keyed by the ATTACKER for attackedControlledBy's
-    -- reason.
+    -- | CR 506.4: by attacker, the first protector of a battle attacked as a planeswalker.
     --
-    -- SEPARATE from attackedUnder: a battle announcement's seat already IS the
-    -- protector (CR 310.9d), while a planeswalker announcement's is the
-    -- controller (CR 508.5). Holds an entry only for a planeswalker
-    -- announcement whose permanent is a battle with a protector, from the first
-    -- CR 117.5 moment it is one
+    -- Not attackedUnder, whose seat for a planeswalker announcement is the
+    -- controller (CR 508.5). Written at the first CR 117.5 moment the permanent
+    -- is a battle with a protector
     -- (docs/synthetic-readings/whether-an-attacked-battles-first-protector-is-a-changed-one.md).
     attackedProtectedBy :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
-    -- | CR 508.8: WHAT has been attacked this combat phase -- the CR 508.1b
-    -- target of each creature declared as an attacker or put onto the
-    -- battlefield attacking. Written by Parun.Engine.Combat.declareAttackers
-    -- and Parun.Engine.Combat.putOntoBattlefieldAttacking, and by nothing else.
+    -- | CR 508.8: the CR 508.1b targets of creatures declared or put in attacking this phase.
     --
     -- Monotone within the phase, unlike `attackers`: CR 506.4's removal leaves
-    -- a creature's having been declared untouched.
-    --
-    -- Read as EMPTINESS by CR 508.8's skip of the declare blockers and combat
-    -- damage steps (Parun.Engine.Combat.skipEmptyCombat), every joining
-    -- creature having exactly one target.
+    -- it untouched.
     attacked :: Set.Set AttackTarget.AttackTarget,
-    -- | CR 508.3b / 508.4: the targets a creature was DECLARED attacking.
-    -- declareAttackers adds to this and to `attacked`;
-    -- putOntoBattlefieldAttacking adds only to `attacked`.
+    -- | CR 508.3b / 508.4: the targets a creature was declared attacking this phase.
     --
-    -- CR 508.8 counts both, but CR 508.4 says a creature put onto the
-    -- battlefield attacking never "attacked", for trigger events AND EFFECTS.
-    -- So anything asking whether a PLAYER OR PERMANENT was attacked THIS COMBAT
-    -- PHASE (CR 702.121a, Filter.DeclaredAttackedThisCombat) reads this one or
-    -- its per-player split below.
-    --
-    -- Never cleared within the phase, as `attacked` is not. A reader wanting
-    -- one STEP wants the field below.
+    -- A creature put onto the battlefield attacking never "attacked"
+    -- (CR 508.4), so anything asking whether a player or permanent was attacked
+    -- this combat phase reads this and not `attacked`.
     declaredAttacked :: Set.Set AttackTarget.AttackTarget,
-    -- | CR 508.1b / 805.10a: `declaredAttacked` split by the attacking player
-    -- whose creatures were declared at each target, for "you attacked": under
-    -- the shared team turns option the whole record cannot answer for one
-    -- player (CR 805.10c). Written beside `declaredAttacked`, with its
-    -- lifetime; the union of its values is that field.
+    -- | CR 508.1b / 805.10a: `declaredAttacked` split by the attacking player, for "you attacked".
+    --
+    -- Written beside `declaredAttacked`, the union of its values, which under
+    -- shared team turns cannot answer for one player (CR 805.10c).
     declaredAttackedBy :: Map.Map PlayerId.PlayerId (Set.Set AttackTarget.AttackTarget),
-    -- | CR 508.6: the targets a creature was declared attacking THIS STEP
-    -- (Rally the Troops). `declaredAttacked` with a shorter lifetime.
+    -- | CR 508.6: the targets a creature was declared attacking this step.
     --
-    -- CLEARED AS EVERY STEP ENDS, in Parun.Engine.Engine.endStep, and not by
-    -- clearCombat. Every step and not just combat's, because CR 500.11 lets any
-    -- step be skipped, and a reset sitting on one step's path would then never
-    -- run.
+    -- Cleared as every step ends (Parun.Engine.Engine.endStep), not by
+    -- clearCombat: any step can be skipped (CR 500.11), and with it a reset
+    -- sitting there.
     declaredAttackedThisStep :: Set.Set AttackTarget.AttackTarget,
-    -- | CR 508.1a: the creatures DECLARED as attackers this combat phase
-    -- (Hollow Warrior), keyed by the CREATURE. Monotone, unlike `attackers`: CR
-    -- 506.4's removal does not undo having been declared.
+    -- | CR 508.1a: the creatures declared as attackers this combat phase, removed ones included.
     --
-    -- Written by Parun.Engine.Combat.attemptAttackDeclaration BEFORE CR
-    -- 508.1j's payment, which Hollow Warrior needs and which is why this is not
-    -- a fold over GameEvent.AttackerDeclared: CR 508.1k records the attack
-    -- after the toll is paid. An unpayable toll rewinds the write, and a
-    -- creature the paid toll took off the battlefield is dropped from it.
+    -- Written before CR 508.1j's payment, for a toll to read;
+    -- GameEvent.AttackerDeclared comes only after it (CR 508.1k). An unpayable
+    -- toll rewinds it, and a creature the toll took off the battlefield is
+    -- dropped.
     --
-    -- NOT written by putOntoBattlefieldAttacking: such a creature was never
+    -- Not written by putOntoBattlefieldAttacking: such a creature was never
     -- declared (CR 508.4).
     declaredAttackers :: Set.Set ObjectId.ObjectId,
-    -- | CR 509.1a: the creatures DECLARED as blockers this combat phase, keyed
-    -- by the BLOCKER.
+    -- | CR 509.1a: the creatures declared as blockers this combat phase.
     --
-    -- Written by Parun.Engine.Combat.attemptBlockDeclaration before CR 509.1f's
-    -- payment: CR 509.1g makes the chosen creatures blocking only after it, so
-    -- a fellow chosen blocker looks unblocking to a toll being paid for
-    -- another. Rewound if the toll cannot be paid, and a creature the paid toll
-    -- took off the battlefield is dropped from it.
+    -- Written before CR 509.1f's payment, since a fellow chosen blocker is not
+    -- blocking until after it (CR 509.1g). An unpayable toll rewinds it, and a
+    -- creature the toll took off the battlefield is dropped.
     --
-    -- NOT written by putOntoBattlefieldBlocking (CR 509.4).
+    -- Not written by putOntoBattlefieldBlocking (CR 509.4).
     declaredBlockers :: Set.Set ObjectId.ObjectId,
-    -- | CR 506.7: the creatures able to attack that some effect required to
-    -- attack (CR 508.1d) as this combat's attackers were declared, whether or
-    -- not they then attacked. Per creature, so a requirement on a player
-    -- (Trove of Temptation, a RequirementArity.AnySubject group) adds
-    -- nothing, per Firkraag, Cunning Instigator's ruling. A goad applied
-    -- later and a creature put onto the battlefield attacking (CR 508.4c)
-    -- never enter it.
+    -- | CR 506.7: creatures able and required to attack (CR 508.1d) as attackers were declared.
+    --
+    -- Per creature: a requirement on a player adds nothing (Firkraag, Cunning
+    -- Instigator's ruling), nor does a later goad or a creature put onto the
+    -- battlefield attacking (CR 508.4c).
     hadToAttack :: Set.Set ObjectId.ObjectId,
-    -- | CR 506.8b: has this combat phase's declare blockers step declared
-    -- blockers? Written at the TOP of Parun.Engine.Combat.declareBlockers, ahead
-    -- of its "nothing is attacking" short-circuit, since the window opens whether
-    -- or not any blocker is declared. Stored rather than derived: a phase whose
-    -- step was skipped never opens it (CR 506.8f), which the current phase cannot
-    -- say.
+    -- | CR 506.8b: whether this combat phase's declare blockers step has declared blockers.
+    --
+    -- Written ahead of declareBlockers' "nothing is attacking" short-circuit,
+    -- since the window opens either way. Stored, since a skipped step never
+    -- opens it (CR 506.8f).
     blockersDeclared :: Bool,
-    -- | CR 506.4c: the attacking creatures that are "not attacking any player,
-    -- planeswalker, or battle", their CR 508.1b target having been removed from
-    -- combat. Keyed by the ATTACKER, since another creature may be put onto the
-    -- battlefield attacking the same permanent (CR 508.4).
+    -- | CR 506.4c: the attacking creatures whose CR 508.1b target was removed from combat.
     --
-    -- Stored, not re-derived: CR 506.4 lists EVENTS, so a control change undone
-    -- later in the same combat leaves the permanent removed, where asking
-    -- whether it is attackable NOW would put it back.
-    --
-    -- Written by Parun.Engine.Combat.noteAttackingNothing and pruned by
-    -- Parun.Engine.Game.removeFromCombat. Readers
-    -- (Parun.Engine.Damage.combatRecipient,
-    -- Parun.Engine.Projection.View.viewOfCharacteristics) also derive it live:
-    -- the record makes the answer stick between samples, the derivation answers
-    -- within one.
+    -- Stored, since CR 506.4 lists events: a control change undone later leaves
+    -- the permanent removed. Readers also derive it live, for the time between
+    -- samples.
     attackingNothing :: Set.Set ObjectId.ObjectId,
-    -- | CR 509.1g: the blocking creatures no longer blocking any attacker still
-    -- in combat, because every attacker they blocked was removed from combat;
-    -- still blocking creatures, and dealing no combat damage (CR 510.1d).
-    -- Keyed by the BLOCKER, for `blockers` is keyed by the attacker whose
-    -- removal drops the key.
+    -- | CR 509.1g: creatures blocking no attacker still in combat, dealing no damage (CR 510.1d).
     blockingNothing :: Set.Set ObjectId.ObjectId,
-    -- | CR 508.5's second sentence: for each creature removed from combat this
-    -- combat, the defending player it was attacking before it was removed.
-    -- Written by Parun.Engine.Game.removeFromCombat and ceaseCombat (and CR
-    -- 800.4a's Parun.Engine.Departure.objectsLeaveWith), read by
-    -- Parun.Engine.Defender.defendingPlayerOf and Parun.Engine.Count.lastKnownView.
-    -- Parun.RemoveCounterSpec's bounced Sensational Spider-Man proves it.
+    -- | CR 508.5: for each creature removed from combat, the defending player it was attacking.
+    --
+    -- Written wherever a creature leaves combat:
+    -- Parun.Engine.Game.removeFromCombat and ceaseCombat, and
+    -- Parun.Engine.Departure.objectsLeaveWith (CR 800.4a).
+    --
+    -- (data/scenarios/remove-counter/cr-508-5-bounced-with-its-trigger-on-the-stack-its-target-is-still-the-defending.json)
     removedDefending :: Map.Map ObjectId.ObjectId PlayerId.PlayerId,
-    -- | Who is defending the combat phase in progress, in APNAP order (CR
-    -- 101.4) -- the order CR 802.4 has them declare blockers in and CR 802.5
-    -- has them assign combat damage in.
+    -- | The players who may be attacked this combat, in APNAP order (CR 101.4, CR 802.4, CR 802.5).
     --
-    -- A LIST: the beginning of combat step settles one player under CR 507.1
-    -- (chosen, CR 703.4h) and every opponent under CR 802.2. CR 802.2a's "a
-    -- defending player" is resolved per attacking creature by
-    -- Parun.Engine.Defender.playerOf.
+    -- Settled at each beginning of combat step (CR 507.1, CR 802.2), so a
+    -- second combat phase settles it again. Empty means no attack is possible.
+    -- Read through Parun.Engine.Defender.defendingPlayers.
     --
-    -- Settled per beginning of combat step and cleared with the rest of the
-    -- record, so a turn with a second combat phase (CR 500.8) settles it again.
-    --
-    -- Empty also means NO ATTACK IS POSSIBLE, what CR 507.1 leaves with no
-    -- candidate to choose. A turn whose active player has left still fills the
-    -- field, CR 800.4h giving that choice to the next player in turn order --
-    -- proved by data/scenarios' "CR 800.4h a turn whose active player has left
-    -- puts the choice to the next player in turn order".
-    --
-    -- Read through Parun.Engine.Defender.defendingPlayers rather than directly.
-    --
-    -- Only the defending players who MAY BE ATTACKED: CR 811.4's opponents not
-    -- seated next to the attacker are `barred` below instead.
+    -- A turn whose active player has left still fills it (CR 800.4h;
+    -- data/scenarios/departed-active-player-choice-passes-on.json).
     defenders :: [PlayerId.PlayerId],
-    -- | CR 802.2 / 811.4: the defending players no creature may attack, in APNAP
-    -- order. Empty outside Alternating Teams. Read through
-    -- Parun.Engine.Defender.designatedPlayers, for a reference to "defending
-    -- player" with no attacking creature to resolve it (CR 802.2a, Yare).
+    -- | CR 802.2 / 811.4: the defending players no creature may attack, in APNAP order.
+    --
+    -- Read through Parun.Engine.Defender.designatedPlayers.
     barred :: [PlayerId.PlayerId],
-    -- | CR 702.22c: the attacking bands announced at CR 508.1e, each a set of
-    -- two or more attackers, no creature in two. CR 702.22e keeps a band
-    -- whatever later happens to its members' banding; CR 702.22f's removal is
-    -- read rather than written, Parun.Engine.Game.bandmatesOf narrowing each
-    -- band to the creatures still in `attackers`. Written by
-    -- Parun.Engine.Combat.attemptAttackDeclaration alone.
+    -- | CR 702.22c: the attacking bands announced at CR 508.1e, each of two or more attackers.
+    --
+    -- Never narrowed here: a band outlasts its members' banding (CR 702.22e),
+    -- and CR 702.22f's removal is read through Parun.Engine.Game.bandmatesOf.
     bands :: [Set.Set ObjectId.ObjectId],
-    -- | CR 509.1 / 700.3 / Camouflage: while a defending player's blockers are
-    -- made from piles, each creature put in a pile mapped to the attackers its
-    -- piles were assigned. Nothing while blockers are declared as usual. Written
-    -- and cleared by Parun.Engine.Combat.declareBlockers around the defending
-    -- players' declarations, and read by Parun.Engine.Combat.blockScopeGiven.
+    -- | CR 509.1 / 700.3: while blocks are made from piles, each piled creature's attackers.
+    --
+    -- Nothing outside Parun.Engine.Combat.declareBlockers, which writes and
+    -- clears it.
     pileBlocks :: Maybe (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)),
-    -- | CR 509.1h: every creature that has blocked each attacker this combat,
-    -- keyed by the attacker. The history `blockers` loses as blockers leave
-    -- combat, monotone within the combat, and read by
-    -- Parun.Engine.Combat.removeUnblocking for "had become blocked by only that
-    -- creature this combat" (Balduvian Warlord's 2006-07-15 ruling).
+    -- | CR 509.1h: every creature that has blocked each attacker this combat, by the attacker.
+    --
+    -- Keeps what `blockers` loses as blockers leave combat.
     blockedBy :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)
   }
   deriving (Eq, Ord, Show)

@@ -11,8 +11,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 data OpenSearch = MkOpenSearch
   { searcher :: PlayerId.PlayerId,
     owner :: PlayerId.PlayerId,
-    -- | CR 701.23f: the cards of the library an effect had the search look
-    -- through in place of the whole, or 'Nothing' for all of it.
+    -- | CR 701.23f: the cards an effect had the search look through, or 'Nothing' for all of them.
     portion :: Maybe (Set.Set ObjectId.ObjectId),
     -- | The cards the search has found so far, which it can't find again.
     found :: Set.Set ObjectId.ObjectId

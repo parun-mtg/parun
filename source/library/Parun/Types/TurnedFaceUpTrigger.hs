@@ -7,14 +7,11 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | CR 708.7 through CR 603.2: which permanent turned face up, and who turned
--- it.
+-- | CR 708.7: which permanent turned face up, and who turned it.
 data TurnedFaceUpTrigger = MkTurnedFaceUpTrigger
-  { -- | The bearer (Skirk Marauder) or a permanent the Filter admits (Aven
-    -- Farseer).
+  { -- | The bearer, or a permanent the Filter admits.
     permanent :: ActingPermanent.ActingPermanent,
-    -- | The player who turned it (Parun.Types.TurnedFaceUp's), against the
-    -- bearer's controller: Growing Dread's "whenever you turn".
+    -- | The player who turned it, against the bearer's controller.
     player :: PlayerRelation.PlayerRelation
   }
   deriving (Eq, Ord, Show)

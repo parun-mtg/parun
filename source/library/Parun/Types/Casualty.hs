@@ -8,11 +8,8 @@ import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Supertype as Supertype
 
 -- | The payload of Parun.Types.Keyword's Casualty arm: CR 702.153a's "Casualty
--- N", plus the copy exceptions (CR 707.9b) a card prints after it (Ob Nixilis,
--- the Adversary). amount is Nothing for CR 107.3's X, announced at CR 601.2b.
---
--- copyLoses and copyLoyalty are fields rather than a list of
--- Parun.Types.CopyException, which imports Keyword and so cannot be named here.
+-- N", plus the copy exceptions (CR 707.9b) a card prints after it. amount is
+-- Nothing for CR 107.3's X, announced at CR 601.2b.
 data Casualty = MkCasualty
   { amount :: Maybe Natural.Natural,
     copyLoses :: Set.Set Supertype.Supertype,

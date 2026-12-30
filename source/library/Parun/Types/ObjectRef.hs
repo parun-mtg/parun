@@ -28,149 +28,85 @@ import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
 
--- | WHICH OBJECTS an object-affecting effect names -- the object-side counterpart
--- of Parun.Types.PlayerRef.
---
--- InSlot stands apart from the other arms: its objects were named BEFORE the
--- effect runs -- a slot, filled at cast or as the ability was placed -- where
--- every other arm's are found AS it runs. That is the distinction CR 115.10a
--- draws: only InSlot can name a target, and AllOf only by holding one.
+-- | Which objects an object-affecting effect names. Only InSlot, whose objects
+-- were named before the effect runs, can name a target, and AllOf by holding
+-- one (CR 115.10a).
 data ObjectRef
-  = -- | CR 601.2c / 608.2b: the objects bound in a slot -- the one Recipient a
-    -- target or a reserved binding put there, or every member where the slot
-    -- holds a group, which is a definition rather than a target (CR 115.10a).
+  = -- | CR 601.2c / 608.2b: the objects a slot holds, a target or a defined group (CR 115.10a).
     InSlot SlotName.SlotName
-  | -- | CR 109.2 / Day of Judgment: every permanent on the battlefield matching
-    -- the Filter, swept when the effect executes (CR 608.2h).
+  | -- | CR 109.2: every permanent matching the filter, swept as the effect executes (CR 608.2h).
     EachMatching (Filter.Filter Keyword.Keyword)
-  | -- | CR 109.2a / Rise of the Dark Realms: every card matching the Filter in the
-    -- graveyards the payload's ZoneScope names.
+  | -- | CR 109.2a: every card matching the filter in the graveyards the ZoneScope names.
     EachCardInGraveyard EachCardInGraveyard.EachCardInGraveyard
-  | -- | CR 109.2a / Ignorant Bliss: every card in the resolving controller's hand,
-    -- nullary because CR 400.2's hidden zone and CR 109.5's "you" leave neither a
-    -- player nor a filter to state.
+  | -- | CR 109.2a: every card in the resolving controller's hand.
     EachCardInYourHand
-  | -- | CR 400.1 / 109.2a / Amnesia, Leveler, Mindblaze: every card the
-    -- optional Filter matches in the hands or libraries the payload names. Not
-    -- CR 701.23a's search, so no search trigger fires and CR 701.24 shuffles
-    -- nothing -- proved by Parun.BoardEffectSpec's "CR 701.23a a sweep is not a
-    -- search, and CR 701.24 shuffles nothing".
-    EachCardInHiddenZone EachCardInHiddenZone.EachCardInHiddenZone
-  | -- | CR 108.2: every card the Filter matches, in every zone at once --
-    -- Static Discharge's "cards you own" (HeldBy Owner) and Glimmervoid Basin's
-    -- "card not on the battlefield". Never a token or a copy, which CR 108.2
-    -- keeps out of "card".
-    EachCard (Filter.Filter Keyword.Keyword)
-  | -- | CR 607.2a / Hoarding Dragon, Synthetic Split Reliquary: every card in
-    -- exile in one of this effect's source's linked piles, narrowed by the
-    -- optional Filter, or only its top card (Parallel Thoughts).
-    EachCardInExiledPile EachCardInExiledPile.EachCardInExiledPile
-  | -- | CR 702.99a / Last Thoughts: every card in exile encoded on this effect's
-    -- source, narrowed by the optional Filter.
-    EachCardEncodedOnSource (Maybe (Filter.Filter Keyword.Keyword))
-  | -- | CR 109.2b / Swift Silence: every spell on the stack matching the Filter,
-    -- abilities excluded (CR 113.9).
-    EachSpell (Filter.Filter Keyword.Keyword)
-  | -- | CR 113.9 / Kadena's Silencer: every activated or triggered ability on the
-    -- stack matching the Filter, spells excluded (CR 112.1). The arm above's
-    -- mirror, over the other kind of object the zone holds.
-    EachAbility (Filter.Filter Keyword.Keyword)
-  | -- | CR 405.1 / Glen Elendra's Answer: every object on the stack matching the
-    -- Filter, without either arm above's kind test.
-    EachOnStack (Filter.Filter Keyword.Keyword)
-  | -- | CR 120.3a: the players a PlayerRef names, narrowed by an optional
-    -- player Filter -- Molten Disaster's "each player", Soul Immolation's "each
-    -- opponent", the seat Stuffy Doll chose, Deflecting Palm's "that source's
-    -- controller" and Disorder's "each player who controls a white creature".
-    -- Parun.ReplacementSpec's Molten Disaster case proves that a clause naming
-    -- this arm beside an EachMatching is one CR 608.2f batch.
-    Players PlayersWho.PlayersWho
-  | -- | CR 401.2 / 121.1 / Count on Luck, Act on Impulse: the cards on top of the
-    -- libraries the payload's PlayerRef names, as deep as its Quantity, deepest
-    -- named last.
-    TopOfLibrary TopOfLibrary.TopOfLibrary
-  | -- | CR 401.2 / Treasure Hunt, Open the Way: the cards on top of a library down
-    -- to and INCLUDING the one whose match completes the payload's count, or
-    -- its cap in cards if that comes first (Thought Dissector).
-    TopOfLibraryUntil TopOfLibraryUntil.TopOfLibraryUntil
-  | -- | CR 404.1: the cards at one end of the graveyards the payload's
-    -- PlayerRef names that match its Filter, as many as its Quantity, newest
-    -- named first, the top being the LAST members of the pile, the opposite
-    -- end from the library arms above (Parun.Engine.Game.insertIntoZone). No
-    -- prompt: CR 404.2 leaves the order out of the players' hands.
-    TopOfGraveyard TopOfGraveyard.TopOfGraveyard
-  | -- | CR 608.2d: a card in a graveyard matching the Filter, chosen as the
-    -- effect runs rather than targeted (CR 115.1). Several picks are
-    -- DISTINCT: Parun.MassEffectSpec's "CR 608.2d each player returns two
-    -- DISTINCT land cards from their own graveyard" proves it.
+  | -- | CR 400.1 / 109.2a: every matching card in the hands or libraries named, which is no search.
     --
-    -- A QUESTION rather than a read, asked by
-    -- Parun.Engine.Resolve.Common.askingObjects; Parun.EffectLintSpec's
-    -- inertChoosers states which opcodes may carry it.
+    -- (Parun.BoardEffectSpec)
+    EachCardInHiddenZone EachCardInHiddenZone.EachCardInHiddenZone
+  | -- | CR 108.2: every card the filter matches, in every zone at once, never a token or a copy.
+    EachCard (Filter.Filter Keyword.Keyword)
+  | -- | CR 607.2a: every matching card, or only the top one, of a linked exile pile of the source.
+    EachCardInExiledPile EachCardInExiledPile.EachCardInExiledPile
+  | -- | CR 702.99a: every matching card in exile encoded on this effect's source.
+    EachCardEncodedOnSource (Maybe (Filter.Filter Keyword.Keyword))
+  | -- | CR 109.2b: every spell on the stack matching the filter, abilities excluded (CR 113.9).
+    EachSpell (Filter.Filter Keyword.Keyword)
+  | -- | CR 113.9: every activated or triggered ability matching the filter, spells excluded.
+    EachAbility (Filter.Filter Keyword.Keyword)
+  | -- | CR 405.1: every object on the stack matching the filter, spell or ability.
+    EachOnStack (Filter.Filter Keyword.Keyword)
+  | -- | CR 120.3a: the players a PlayerRef names, narrowed by any filter (Parun.ReplacementSpec).
+    Players PlayersWho.PlayersWho
+  | -- | CR 401.2 / 121.1: the top cards of the libraries named, deepest named last.
+    TopOfLibrary TopOfLibrary.TopOfLibrary
+  | -- | CR 401.2: a library's top cards through the match completing the count, or up to a cap.
+    TopOfLibraryUntil TopOfLibraryUntil.TopOfLibraryUntil
+  | -- | CR 404.1: the matching cards at one end of the graveyards named, newest named first.
+    --
+    -- A graveyard's top is the last of its pile, the opposite end from a
+    -- library's (Parun.Engine.Game.insertIntoZone).
+    TopOfGraveyard TopOfGraveyard.TopOfGraveyard
+  | -- | CR 608.2d: distinct graveyard cards, chosen as the effect runs (Parun.MassEffectSpec).
+    --
+    -- A question, which only the opcodes in Parun.EffectLintSpec's
+    -- inertChoosers may carry.
     ChosenCardInGraveyard ChosenCardInGraveyard.ChosenCardInGraveyard
-  | -- | CR 608.2d / 402.3 / Karn Liberated: cards in a hand matching the Filter,
-    -- as many as the payload's count, chosen as the effect runs by the seat whose
-    -- hand it is -- which is why one PlayerRef does the chooser's and the zone's
-    -- duty at once.
+  | -- | CR 608.2d / 402.3: matching cards in a hand, chosen as the effect runs by whoever's it is.
     --
     -- Unprinted: a target in a hidden zone. Parun has no target pool over one,
     -- so this is never a target.
     ChosenCardInHand ChosenCardInHand.ChosenCardInHand
-  | -- | CR 608.2d / Commune with the Gods: a card chosen out of the group a slot
-    -- holds -- the printed "from among them" -- read through
-    -- Parun.Engine.Resolve.Common.fromAmongMembers.
+  | -- | CR 608.2d: a card chosen out of the group a slot holds.
     ChosenCardFromAmong ChosenCardFromAmong.ChosenCardFromAmong
-  | -- | CR 608.2c / Mulch: every card in the group a slot holds that the Filter
-    -- matches -- the printed "all land cards revealed this way", the arm above's
-    -- plural and a read rather than a question.
+  | -- | CR 608.2c: every card in the group a slot holds that the filter matches.
     EachCardFromAmong EachCardFromAmong.EachCardFromAmong
-  | -- | CR 701.20a / 701.9b / Merfolk Spy, Fall, Hymn to Tourach, and Alchemy's
-    -- seek / Gate to Seatower: the cards randomness names out of the hidden
-    -- zones the PlayerRef names, asked of the interpreter through
-    -- Prompt.RandomObject and filtered back against the candidates.
+  | -- | CR 701.20a / 701.9b: cards drawn at random from the hidden zones named.
     RandomCard RandomCard.RandomCard
-  | -- | CR 404.1 / 608.2c / Ghoulraiser, Make a Wish: the cards randomness names
-    -- out of the graveyards the ZoneScope names, asked of the interpreter through
-    -- Prompt.RandomObject and filtered back against the candidates. The arm above
-    -- over a PUBLIC zone (CR 400.2), which is why a ZoneScope stands where that
-    -- arm's single PlayerRef does.
+  | -- | CR 404.1 / 608.2c: cards drawn at random from the graveyards the ZoneScope names.
     RandomCardInGraveyard RandomCardInGraveyard.RandomCardInGraveyard
-  | -- | CR 608.2b / 608.2d: one object out of what the inner ref names as the
-    -- effect runs, drawn at random (Capricious Efreet) or chosen by the resolving
-    -- controller (Zack Fair's "an Equipment that was attached to Zack Fair").
+  | -- | CR 608.2b / 608.2d: one of what the ref names as the effect runs, at random or chosen.
     OneAmong CardSelection.CardSelection ObjectRef
-  | -- | CR 608.2d: the permanents on the battlefield -- or the objects
-    -- in another shared zone, Mirror of Fate's exile -- matching the payload's
-    -- Filter that its chooser picks as the effect runs, one or up to a ceiling
-    -- (Hanweir Battlements, Wormfang Crab; Tovolar, Dire Overlord, Teferi, Hero
-    -- of Dominaria). Parun.Engine.Resolve.Common.chosenPermanents asks it.
+  | -- | CR 608.2d: the matching objects of a shared zone its chooser picks as the effect runs.
     ChosenPermanents ChosenPermanents.ChosenPermanents
-  | -- | CR 303.4b / 301.5a / 608.2h / 400.7f: the permanents attached to the object a slot holds,
-    -- or attached as it left, or the Aura cards those became (Rhuk, Hexgold Nabber; Fumble; Cass, Hand of Vengeance).
+  | -- | CR 303.4b / 301.5a / 608.2h / 400.7f: what is or last was attached to a slot's object.
     AttachedToBound AttachedToBound.AttachedToBound
-  | -- | CR 508.1b / 608.2h: the player or planeswalker, never a battle, the creature
-    -- a slot holds is attacking, or was attacking as it left (Scorch Spitter).
+  | -- | CR 508.1b / 608.2h: the player or planeswalker, never a battle, a slot's creature attacks.
     AttackedBy SlotName.SlotName
-  | -- | CR 303.4b / 301.5a / 608.2h: the object the one a slot holds is attached to, or was as that one left, by that id, when the payload's filter admits it.
+  | -- | CR 303.4b / 301.5a / 608.2h: what a slot's object is attached to, or was as it left.
     HostOfBound HostOfBound.HostOfBound
-  | -- | CR 120.1 / 608.2h: who controlled the latest source the Filter admits to damage you this turn, as it dealt it.
+  | -- | CR 120.1 / 608.2h: who then controlled the latest source admitted to damage you this turn.
     LastDamagerController (Filter.Filter Keyword.Keyword)
-  | -- | CR 120.1 / 608.2h: each source of this turn's damage the payload admits,
-    -- as it is now or last existed (Maelstrom Archangel Avatar's "each creature
-    -- you controlled at the time it dealt combat damage to a player this turn").
+  | -- | CR 120.1 / 608.2h: each source of this turn's damage admitted, as it is now or last was.
     DamageSourcesThisTurn DamageSources.DamageSources
-  | -- | CR 400.7j with the printed "from anywhere": the object a slot holds,
-    -- followed to wherever it is now.
+  | -- | CR 400.7j: the object a slot holds, followed to wherever it is now.
     FromAnywhere FromAnywhere.FromAnywhere
-  | -- | CR 113.10 / 607.2a: in a granted ability, the objects this names as the
-    -- grant applies (Massimo, the Magician's "the exiled card").
+  | -- | CR 113.10 / 607.2a: in a granted ability, the objects this names as the grant applies.
     AtGrant ObjectRef
-  | -- | AtGrant's BAKED half, and runtime-only: these objects, while each is
-    -- still the object it was (CR 400.7). Written by
-    -- Parun.Engine.Resolve.Common.bakeAtGrant; no card may write it.
+  | -- | AtGrant's baked half: these objects, while each is still the object it was (CR 400.7).
+    --
+    -- Runtime-only: no card may write it.
     Specific (Set.Set ObjectId.ObjectId)
-  | -- | CR 608.2f: every object each ref names, as one action on all of them --
-    -- Hanweir Battlements' source and chosen permanent, proved by Parun.MeldSpec's
-    -- "CR 608.2f the pair leaves the battlefield in one event".
+  | -- | CR 608.2f: every object each ref names, as one action on all of them (Parun.MeldSpec).
     AllOf (NonEmpty.NonEmpty ObjectRef)
   deriving (Eq, Ord, Show)

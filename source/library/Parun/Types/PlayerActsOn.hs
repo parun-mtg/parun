@@ -8,8 +8,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 -- | CR 603.2: which player's act fires the ability, and which quality the
 -- object the act names has to have (CR 701.21a, 701.9a). Neither half has a
--- default: Mayhem Devil's "whenever a player sacrifices a permanent" spells
--- both out as AnyPlayer and the trivial Filter.
+-- default.
 data PlayerActsOn = MkPlayerActsOn
   { player :: PlayerRelation.PlayerRelation,
     filter :: Filter.Filter Keyword.Keyword

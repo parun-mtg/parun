@@ -10,10 +10,7 @@ import qualified Parun.Types.SlotName as SlotName
 data Designate = MkDesignate
   { designation :: Designation.Designation,
     slot :: SlotName.SlotName,
-    -- | CR 701.37c: the value the mark is set WITH -- "monstrosity X", whose X
-    -- other abilities of that permanent may refer to. Nothing for a mark set
-    -- with no number, which is every printing but a "Monstrosity X", so the key
-    -- is elided rather than written.
+    -- | CR 701.37c: the X a "monstrosity X" sets the mark WITH; Nothing for a mark with no number.
     value :: Maybe Quantity.Quantity
   }
   deriving (Eq, Ord, Show)

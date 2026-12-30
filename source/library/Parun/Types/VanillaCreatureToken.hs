@@ -7,9 +7,8 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Subtype as Subtype
 
--- | CR 111.3 / 111.4: a creature token with no ability, named for its
--- subtypes, where card data cannot nest a Card: a cost inside a keyword, since
--- Parun.Types.Keyword is beneath Parun.Types.Card.
+-- | CR 111.3 / 111.4: a creature token with no ability, named for its subtypes,
+-- for a cost inside a keyword, where card data cannot nest a Card.
 data VanillaCreatureToken = MkVanillaCreatureToken
   { colors :: Set.Set Color.Color,
     subtypes :: [Subtype.Subtype],

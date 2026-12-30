@@ -7,22 +7,17 @@ module Parun.Types.DistinctOf where
 data DistinctOf
   = -- | CR 205.2a: card types (CR 208.2a's Tarmogoyf).
     CardTypes
-  | -- | CR 205.2a: the card types the object the count is evaluated against
-    -- has too (Cemetery Prowler).
+  | -- | CR 205.2a: the card types the object the count is evaluated against has too.
     CardTypesShared
-  | -- | CR 110.4: permanent types, a member's other card types adding none
-    -- (Matzalantli, the Great Door).
+  | -- | CR 110.4: permanent types, a member's other card types adding none.
     PermanentTypes
   | -- | CR 105.1: colors, a colorless member adding nothing (CR 105.2c).
     Colors
-  | -- | CR 105.2 / 105.5: color combinations, each member's whole set of
-    -- colors one value (Niv-Mizzet, Guildpact's color pairs).
+  | -- | CR 105.2 / 105.5: color combinations, each member's whole set of colors one value.
     ColorSets
-  | -- | CR 205.3i / 305.6: Forest, Island, Mountain, Plains and Swamp, the
-    -- domain count ("the number of basic land types among lands you control").
+  | -- | CR 205.3i / 305.6: the five basic land types, the domain count.
     BasicLandTypes
-  | -- | CR 205.3i: the land types other than the five basic ones, Mojave
-    -- Desert's "the number of nonbasic land types among lands that player controls".
+  | -- | CR 205.3i: the land types other than the five basic ones.
     NonbasicLandTypes
   | -- | CR 205.3m: creature types, a changeling adding every one (CR 702.73a).
     CreatureTypes
@@ -36,7 +31,6 @@ data DistinctOf
     PlaneswalkerTypes
   | -- | CR 122.1: kinds of counters, each keyword counter a kind of its own (CR 122.1b).
     CounterKinds
-  | -- | CR 201.2b: names, a member with two (a Room with both doors unlocked,
-    -- CR 709.5) adding both and a nameless one none.
+  | -- | CR 201.2b: names, a fully unlocked Room adding both (CR 709.5), a nameless member none.
     Names
   deriving (Bounded, Enum, Eq, Ord, Show)

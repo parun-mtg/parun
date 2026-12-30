@@ -11,9 +11,8 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.DamageR as DamageR
 
--- | The effect codec is a PARAMETER rather than an import, for the reason
--- Parun.Types.DamageR gives: the record is parametric in the effect so that
--- neither module has to name the other.
+-- | The effect codec is a PARAMETER rather than an import, the record being
+-- parametric in the effect so that neither module has to name the other.
 codec ::
   (Typeable.Typeable effect, Eq effect) =>
   Codec.Codec effect ->

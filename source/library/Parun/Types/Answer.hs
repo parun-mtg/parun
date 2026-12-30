@@ -9,9 +9,10 @@ import qualified Parun.Types.Reply as Reply
 data Answer = MkAnswer
   { prompt :: Text.Text,
     with :: Reply.Reply,
-    -- | The answer is one the prompt does NOT offer, on purpose: a probe of the
-    -- offer, or of the engine's fallback for an answer outside it. The runner
-    -- fails an unflagged answer outside the offer, and a flagged one inside it.
+    -- | The answer is one the prompt does NOT offer, on purpose.
+    --
+    -- The runner fails an unflagged answer outside the offer, and a flagged one
+    -- inside it.
     unoffered :: Bool
   }
   deriving (Eq, Ord, Show)

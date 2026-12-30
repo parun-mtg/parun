@@ -17,8 +17,8 @@ import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 -- already writes for the floating twin. 'Fields.defaulted' elides the
 -- unconditional case rather than writing an explicit null.
 --
--- The effect codec is a PARAMETER rather than an import, for the reason
--- Parun.Types.DamageR gives.
+-- The effect codec is a PARAMETER rather than an import, which would close a
+-- module cycle.
 codec ::
   (Typeable.Typeable card, Eq card, Typeable.Typeable ability, Eq ability, Typeable.Typeable effect, Eq effect) =>
   Codec.Codec card ->

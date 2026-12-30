@@ -11,9 +11,7 @@ import qualified Parun.Types.DrawCountRewrite as DrawCountRewrite
 -- before the row applies, and what happens instead.
 data DrawCountR = MkDrawCountR
   { whose :: ControllerRelation.ControllerRelation,
-    -- | CR 614.1a: Alms Collector's "two or more". An instruction naming fewer
-    -- cards does not meet the row's condition, so it never reaches CR 616.1's
-    -- choice and is never spent under CR 614.5.
+    -- | CR 614.1a: the fewest cards an instruction must name for the row to apply at all.
     atLeast :: Natural.Natural,
     rewrite :: DrawCountRewrite.DrawCountRewrite
   }

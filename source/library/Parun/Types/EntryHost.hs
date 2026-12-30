@@ -13,8 +13,6 @@ import qualified Parun.Types.SlotName as SlotName
 data EntryHost
   = -- | CR 303.4i: the object or player the slot names (Preston Garvey, Minuteman).
     Specified SlotName.SlotName
-  | -- | CR 303.4f: a host among those this matches as well as the Aura's
-    -- enchant ability, picked at random (Infectious Rage) or by the player
-    -- named (Takklemaggot), by default the one it enters under (Nomad Mythmaker).
+  | -- | CR 303.4f: a matching host, picked at random or by this player (Nothing: its controller).
     Chosen CardSelection.CardSelection (Maybe PlayerRef.PlayerRef) (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)

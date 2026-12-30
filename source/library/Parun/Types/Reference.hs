@@ -12,17 +12,14 @@ import qualified Parun.Types.Label as Label
 data Reference
   = -- | The seat or object the board labelled so.
     Labelled Label.Label
-  | -- | The object of this existence with this card name, 1-based in creation
-    -- order across every zone among the objects of that existence (CR 400.7).
+  | -- | The nth such object of this card name, from 1 in creation order, in any zone (CR 400.7).
     Printed Existence.Existence CardName.CardName Natural.Natural
   | -- | CR 603.3: the topmost triggered ability on the stack from this source.
     TriggerOf Reference
   | -- | CR 602.2: the topmost activated ability on the stack from this source.
     AbilityOf Reference
-  | -- | CR 601.2a: the spell this card became when it was last cast this turn,
-    -- whether or not it is still on the stack.
+  | -- | CR 601.2a: the spell this card became when last cast this turn, on the stack or not.
     SpellOf Reference
-  | -- | CR 405.2: the object this many places from the top of the stack,
-    -- 1-based.
+  | -- | CR 405.2: the object this many places from the top of the stack, 1-based.
     OnStack Natural.Natural
   deriving (Eq, Ord, Show)

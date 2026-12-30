@@ -15,9 +15,7 @@ data ShortcutPass = MkShortcutPass
     upTo :: Maybe StepBegan.StepBegan,
     -- | The most times one proposal may repeat it.
     most :: Natural.Natural,
-    -- | Whether it was tried, and stops repeating there; of players passing,
-    -- whether it ends because they can pass no further, with something still
-    -- on the stack or after a later step has begun.
+    -- | Whether it was tried and stops there; for players passing, whether they can go no further.
     exhausted :: Bool
   }
   deriving (Eq, Ord, Show)

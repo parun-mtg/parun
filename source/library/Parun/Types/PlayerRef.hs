@@ -17,139 +17,99 @@ import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
 
--- | CR 400.1: whose zone a scope folds over, or whose MANA POOL a ManaCount
--- reads (CR 106.4).
+-- | CR 400.1: whose zone a scope folds over, or whose MANA POOL a ManaCount reads (CR 106.4).
 --
--- Not Parun.Types.PlayerScope, which is resolved against a perspective alone:
--- this can also name a binding slot, but its Relative arm cannot say "each
--- opponent" (CR 102.3) as one value. Parun.Types.ZoneScope has both.
+-- Unlike Parun.Types.PlayerScope, this can name a binding slot, but its
+-- Relative arm cannot say "each opponent" (CR 102.3) as one value.
+-- Parun.Types.ZoneScope has both.
 data PlayerRef
-  = -- | Every player minus the players a slot names -- Shahrazad's "each player
-    -- who doesn't win the subgame", or CR 104.2c's winning team. The
-    -- perspective stays in the set unless the slot names it.
+  = -- | Every player minus the players a slot names, the perspective included unless named.
     --
     -- A SLOT NAMING NOBODY EXCLUDES NOBODY: a drawn subgame has no winner, and
-    -- "each player who doesn't win" is then the whole table. An unfilled slot
-    -- makes InSlot's readers no-op; here it must widen instead.
+    -- "each player who doesn't win" is then the whole table (Shahrazad).
     EachPlayerExcept SlotName.SlotName
-  | -- | EachPlayerExcept narrowed to CR 102.2 / 102.3's opponents, so the
-    -- perspective is dropped -- CR 702.116a's "each opponent other than
-    -- defending player". A SLOT NAMING NOBODY EXCLUDES NOBODY here too.
+  | -- | CR 102.2 / 102.3: every opponent minus the players a slot names, so never the perspective.
+    --
+    -- A SLOT NAMING NOBODY EXCLUDES NOBODY here too.
     EachOpponentExcept SlotName.SlotName
-  | -- | CR 102.3: every player standing in this relation to the one player a slot
-    -- names -- Standstill's "each of that player's opponents".
+  | -- | CR 102.3: every player standing in this relation to the one player a slot names.
     RelativeToBound PlayerRelation.PlayerRelation SlotName.SlotName
-  | -- | CR 109.5 / 102.2, resolved against the evaluation context's perspective.
-    -- @Relative AnyPlayer@ is CR 102.1's whole table, and every player's copy of
-    -- a zone; for a SHARED zone (CR 400.1) it is the only meaningful value, which
-    -- Parun.Codec.InZone enforces as card data is decoded (#161).
+  | -- | CR 109.5 / 102.2: every player in this relation to the evaluation context's perspective.
+    --
+    -- For a SHARED zone (CR 400.1) AnyPlayer is the only meaningful value,
+    -- which Parun.Codec.InZone enforces as card data is decoded.
     Relative PlayerRelation.PlayerRelation
-  | -- | The player bound in a slot -- Sudden Impact's "that player's hand", where
-    -- the slot was filled by targeting (CR 601.2c).
+  | -- | The one player bound in a slot; a slot naming several names nobody.
     InSlot SlotName.SlotName
-  | -- | InSlot's PLURAL twin: EVERY player a slot names -- the seats that took
-    -- CR 603.5's "may" (Binding.mayPlayers, Jungle Wayfinder), those a CR
-    -- 118.12 gate's answer put in Binding.gatePlayers (Bellowing Mauler), or a
-    -- target slot's (CR 115.3, Parker Luck).
+  | -- | EVERY player a slot names: a CR 603.5 "may", a CR 118.12 gate's answer or CR 115.3 targets.
     --
-    -- Not a widening of InSlot, whose contract is the printed "that player": it
-    -- reads through Binding.onlyOne, so a slot naming several names nobody.
-    --
-    -- A slot naming NOBODY names nobody here too, unlike EachPlayerExcept.
-    -- Non-player recipients are dropped rather than refused.
+    -- A slot naming nobody names nobody, unlike EachPlayerExcept. Non-player
+    -- recipients are dropped rather than refused.
     EachInSlot SlotName.SlotName
-  | -- | InSlot's BAKED half, and runtime-only: one particular player, named
-    -- outright. Parun.Engine.Condition.bakeBound substitutes it for an InSlot
-    -- as a CR 611.2b duration begins, so the condition still answers once the
-    -- resolution's bindings are gone (Garland, Royal Kidnapper).
+  | -- | Runtime-only: one particular player, baked for an InSlot as a CR 611.2b duration begins.
     --
     -- NO CARD MAY WRITE IT. The codec cannot enforce that (an Expiry serialises
     -- through Parun.Codec.Condition); Parun.CardSpec's pool sweep does.
     Specific PlayerId.PlayerId
-  | -- | The player a fold or a per-player instruction is currently looking at:
-    -- a Parun.Types.Scope.OverPlayers candidate (Malignus' "the highest life
-    -- total among your opponents"), the player an instruction is applying to
-    -- (Shahrazad's "THEIR life"), or the one a static ability would affect
-    -- (Angelic Arbiter).
+  | -- | The player a fold or a per-player instruction or effect is currently looking at.
     --
-    -- The fold's is resolved in Parun.Engine.Quantity, off
-    -- Parun.Engine.Filter.playerView's identity; Parun.Engine.Count.playersFor
-    -- holds no candidate. The others are answered by substitution before the
-    -- fold runs (Parun.Engine.Quantity.forCandidate): at the quantity's own
-    -- references and at a nested count's SCOPE, never at that count's
-    -- per-member quantity, which the fold supplies its own candidate for.
+    -- A fold's is resolved in Parun.Engine.Quantity; the others are substituted
+    -- before the fold runs (Parun.Engine.Quantity.forCandidate), at the
+    -- quantity's own references and a nested count's SCOPE, never at that
+    -- count's per-member quantity, which the fold supplies its own candidate
+    -- for.
     --
-    -- Outside a quantity: Parun.Types.Search.owner (substituted by the
-    -- Effect.Search arm), a duration's seat (Parun.Engine.Expiry.perSeat), and
-    -- a target slot's `amount` (Parun.Engine.Target.slotContext).
+    -- Outside a quantity: Parun.Types.Search.owner, a duration's seat
+    -- (Parun.Engine.Expiry.perSeat) and a target slot's `amount`
+    -- (Parun.Engine.Target.slotContext).
     --
-    -- Undeterminable ANYWHERE ELSE, deliberately: it reads Nothing and the
-    -- effect does nothing, rather than silently substituting "you".
+    -- Undeterminable ANYWHERE ELSE, deliberately: the effect does nothing,
+    -- rather than silently substituting "you".
     Candidate
-  | -- | CR 108.3 / 108.4 / 110.2: the controller or owner of the object a slot
-    -- names, or of the permanent that object is attached to (CR 303.4b) --
-    -- Spikeshell Harrier's "that opponent", Soul Bleed's "enchanted creature's
-    -- controller". InSlot reads a slot whose recipient IS a player.
+  | -- | CR 108.3 / 108.4 / 110.2: a slot's object's controller or owner, or its host's (CR 303.4b).
     --
-    -- CR 608.2h is load-bearing: the sentence generally MOVES the object first,
-    -- and a card in a hand has no controller (CR 108.4).
-    -- Parun.Engine.Players.named answers through the controller read its caller
-    -- supplies, a resolution's being Parun.Engine.Projection.controllerAsMoved.
+    -- Read through CR 608.2h: the sentence generally MOVES the object first,
+    -- and a card in a hand has no controller (CR 108.4), so a resolution's
+    -- caller supplies Parun.Engine.Projection.controllerAsMoved.
     --
-    -- Undeterminable where no view can answer: a slot naming no object, or
-    -- several.
+    -- Undeterminable for a slot naming no object, or several.
     HolderOfBound Holder.Holder Hop.Hop SlotName.SlotName
-  | -- | CR 608.2h: HolderOfBound's plural, the holders of every object the slots name, groups included.
+  | -- | CR 608.2h: the holders of every object the slots name, groups included.
     HoldersOfBound Holder.Holder Hop.Hop (NonEmpty.NonEmpty SlotName.SlotName)
-  | -- | CR 607.2a / 108.3: the owners of the cards in exile the object a slot
-    -- names links to in this pile, GO TO JAIL's "the exiled card's owner".
+  | -- | CR 607.2a / 108.3: the owners of the cards in exile a slot's object links to in this pile.
     OwnersOfExiledBy ExiledPile.ExiledPile SlotName.SlotName
-  | -- | CR 303.4b / 303.4m / 608.2h: the player the object a slot names is
-    -- attached to, or was as it left, Paradox Haze's "enchanted player".
+  | -- | CR 303.4b / 303.4m / 608.2h: the player a slot's object is attached to, or was as it left.
     PlayerHostOfBound SlotName.SlotName
-  | -- | CR 508.1b / 608.2h: the players the creature a slot names is attacking,
-    -- or was as it left (Nothing, Capricopian), or attacked in a window (Angel of Destiny's "this turn",
-    -- Territorial Hellkite's "your last combat", CR 109.5's "you").
+  | -- | CR 508.1b / 608.2h: whom a slot's creature is attacking, or was as it left, or in a window.
     AttackedByBound (Maybe AttackedDuring.AttackedDuring) SlotName.SlotName
-  | -- | CR 508.5: the defending player for the creature a slot names, attacking or
-    -- removed from combat: the attacked player, planeswalker's controller or
-    -- battle's protector (Mercadia's Downfall).
+  | -- | CR 508.5: the defending player for a slot's creature, attacking or removed from combat.
     DefendingPlayerOfBound SlotName.SlotName
-  | -- | HolderOfBound's BAKED half, and runtime-only: the controller or owner of
-    -- one particular object, read at each check (CR 611.2b, 108.3, 108.4).
+  | -- | Runtime-only: one object's controller or owner, as of each check (CR 611.2b, 108.3, 108.4).
+    --
     -- Written by Parun.Engine.Quantity.bakePlayerRef; no card may write it.
     HolderOfObject Holder.Holder ObjectId.ObjectId
-  | -- | CR 113.10 / 608.2h: in a granted ability, the player this names as
-    -- the grant applies (Takklemaggot's "that player").
+  | -- | CR 113.10 / 608.2h: in a granted ability, the player this names as the grant applies.
     AtGrant PlayerRef
-  | -- | CR 614.1c / CR 702.174b: the player the object a slot names CHOSE, by
-    -- which choice -- a gift ability's "the chosen player", read off the object
-    -- CR 113.7a's source slot holds. A permanent that has left answers through
-    -- CR 608.2h's last known information. PlayerChoice.Targeted asks instead
-    -- whom its ability targeted (CR 607.1), several players at once.
+  | -- | CR 614.1c / CR 702.174b / CR 608.2h: the player a slot's object CHOSE, by which choice.
+    --
+    -- PlayerChoice.Targeted asks instead whom its ability targeted (CR 607.1),
+    -- several players at once.
     ChosenPlayerOfBound SlotName.SlotName PlayerChoice.PlayerChoice
-  | -- | CR 508.6: the players attacking the player a slot names, narrowed by
-    -- relation -- Curse of Vitality's "each opponent attacking that player". A
-    -- SET, folded off the live combat record by Parun.Engine.Players.named.
-    -- Parun.CountSpec's Synthetic Toll of the Siege proves the count.
+  | -- | CR 508.6: the players attacking the player a slot names, narrowed by relation.
+    --
+    -- (Parun.CountSpec)
     Attacking AttackingPlayers.AttackingPlayers
   | -- | CR 110.1 / 119.1 / 122.1: the players leading or trailing the table on a measure.
     Superlative Superlative.Superlative
-  | -- | CR 119.3: every player each reference names, a player named twice named
-    -- twice -- Angel of Destiny's "you and that player each gain". Only an
-    -- Effect.GainLife's, Effect.Draw's or Discard.Counted's player, a
-    -- discarded RandomCard's, an
-    -- Effect.FlipCoin's flippers, an Effect.Create's creator, a PayGate's payer,
-    -- a QualityChooser.EachPlayer's players, an Optionality's deciders or an
-    -- OrElse's chooser, Parun.FilterPositionLintSpec's Together sweep.
+  | -- | CR 119.3: every player each reference names, a player named twice named twice.
+    --
+    -- Only in the positions Parun.FilterPositionLintSpec's Together sweep
+    -- admits.
     Together (NonEmpty.NonEmpty PlayerRef)
-  | -- | CR 102.1 / 802.2: the players holding a role --
-    -- Stand or Fall's "for each defending player". PlayerScope's InRole, for a
-    -- position that takes a PlayerRef.
+  | -- | CR 102.1 / 802.2: the players holding a role.
     InRole PlayerRole.PlayerRole
-  | -- | CR 103.1 / 800.5: this neighbor of the perspective -- Barroom Brawl's
-    -- "the opponent to your left", Hithlain Rope's "the player to your right".
+  | -- | CR 103.1 / 800.5: this neighbor of the perspective.
     Neighbor Neighbor.Neighbor
-  | -- | CR 104.3: the players who have lost the game, for a Scope.OverPlayers count (Rampant Frogantua).
+  | -- | CR 104.3: the players who have lost the game, for a Scope.OverPlayers count.
     LostTheGame
   deriving (Eq, Ord, Show)

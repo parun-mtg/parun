@@ -12,30 +12,22 @@ import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 602.2: one activated ability a player began to activate this turn, kept
 -- as the facts Parun.Types.CostModifier's criteria ask of an activation,
--- so "the FIRST activated ability you activate" (Professor Hojo) can be asked
--- of the turn's history whatever has happened to the objects since.
+-- whatever has happened to the objects since.
 --
--- Every activation, mana abilities included (CR 605.1a): Tezzeret, Betrayer of
--- Flesh's ruling counts a mana ability as a first activation.
+-- Mana abilities included (CR 605.1a): Tezzeret, Betrayer of Flesh's ruling
+-- counts one as a first activation.
 data PastActivation = MkPastActivation
   { -- | CR 602.2: the player who activated it.
     activator :: PlayerId.PlayerId,
     -- | The ability's source as the activation began.
     source :: ObjectSnapshot.ObjectSnapshot,
-    -- | The ability activated, as announced; Nothing only for CR 305.6's
-    -- intrinsic mana route, which is no printed ability. Its rule 702 keyword
-    -- answers ActivationCriteria.grantedBy, its name whichAbility, its printed
-    -- cost CR 606.2's ActivationCriteria.whichLoyalty (The Chain Veil) and CR
-    -- 107.5's whichCost, and the
-    -- ability itself
-    -- Quantity.TimesHappened's Activated count (Dragon Whelp).
+    -- | The ability as announced; Nothing only for CR 305.6's intrinsic mana ability.
     ability :: Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)),
     -- | CR 605.1a's side of the ability, for ActivationCriteria.whichKind.
     kind :: AbilityKind.AbilityKind,
     -- | CR 601.2c's object targets, as they stood when announced.
     targets :: [ObjectSnapshot.ObjectSnapshot],
-    -- | Bookkeeping.nextEventGroup as the activation began, which orders it
-    -- among another running Grand Melee turn's (Turn.activationsThisTurn).
+    -- | Bookkeeping.nextEventGroup as it began, ordering it among parallel Grand Melee turns'.
     loggedAt :: EventGroup.EventGroup
   }
   deriving (Eq, Ord, Show)

@@ -3,8 +3,7 @@
 module Parun.Types.CostDirection where
 
 -- | CR 601.2f: whether a spell's own cost sentence takes mana off its total,
--- puts mana on it, or restates an additional cost the rules put there. Rides Parun.Types.CostReduction. Not a Bool, for
--- Parun.Types.CostScale's reason.
+-- puts mana on it, or restates an additional cost the rules put there.
 data CostDirection
   = -- | "This spell costs {2} less to cast", Bury in Books.
     Less

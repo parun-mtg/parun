@@ -11,28 +11,23 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
--- | CR 603.6: a card put into a zone other than the battlefield -- which card,
--- from where, on whose turns, and per card or per batch (CR 603.2c).
+-- | CR 603.6: a card put into a zone other than the battlefield, per card or per batch (CR 603.2c).
 --
--- A Matching card's Filter reads each ARRIVAL (CR 731.3's components one by
--- one); the zones are no characteristic of the card and come from the event.
+-- A Matching card's Filter reads each ARRIVAL, a merged permanent's components
+-- one by one (CR 731.3).
 data PutIntoZoneTrigger = MkPutIntoZoneTrigger
   { card :: ActingPermanent.ActingPermanent,
     -- | The zones it may have come from (CR 400.7); empty admits any.
     from :: Set.Set Zone.Zone,
-    -- | Admit too a card created in the zone, which came from nowhere
-    -- (Moved.fromNothing): Stonebinder's Familiar's "put into exile", where The
-    -- War Doctor's prints "from anywhere".
+    -- | Admit too a card created in the zone, which came from nowhere (Moved.fromNothing).
     orFromNothing :: Bool,
     -- | The zone it was put into.
     to :: Zone.Zone,
     scope :: TurnScope.TurnScope,
-    -- | CR 608.2n: admit only a spell's move as the last step of its own
-    -- resolution (CR 702.55a's "put into a graveyard during its resolution").
+    -- | CR 608.2n: admit only a spell's move as the last step of its own resolution.
     duringResolution :: Bool,
     batching :: Batching.Batching,
-    -- | FirstTimeEachTurn: only the turn's first arrival the rest admits, seen
-    -- by the bearer or not (Crawling Sensation).
+    -- | FirstTimeEachTurn: only the turn's first such arrival, seen by the bearer or not.
     frequency :: TriggerFrequency.TriggerFrequency
   }
   deriving (Eq, Ord, Show)

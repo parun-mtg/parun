@@ -2,17 +2,13 @@
 
 module Parun.Types.SideDeck where
 
--- | A supplementary deck a player brings beside their library, which begins
--- the game in the command zone rather than among the deck's cards. One
--- parameter rather than a field apiece on Parun.Types.Deck and
--- Parun.Types.GameState, since every one of them is held the same way: a
--- face-down pile per player, head on top, shuffled before the game begins (CR
--- 103.3a).
+-- | CR 103.3a: a supplementary deck a player brings beside their library,
+-- shuffled before the game and beginning it in the command zone, face down,
+-- head on top.
 data SideDeck
   = -- | CR 718.2: the Attraction deck.
     Attraction
-  | -- | The Contraption deck, from the Unstable FAQ rather than the rules: CR
-    -- 701.45a leaves Unstable's mechanics out of them.
+  | -- | The Contraption deck, by the Unstable FAQ, CR 701.45a leaving Unstable's mechanics out.
     Contraption
   | -- | CR 901.3: the planar deck.
     Planar

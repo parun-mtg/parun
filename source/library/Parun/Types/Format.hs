@@ -12,11 +12,9 @@ import qualified Parun.Types.RuleFamily as RuleFamily
 data Format = MkFormat
   { -- | CR 100.2: the construction rules.
     rules :: RuleFamily.RuleFamily,
-    -- | The key of the format's pool in Parun.Types.LegalityTable, or no pool
-    -- at all: any card, under the rules alone.
+    -- | The key of the format's pool in Parun.Types.LegalityTable; Nothing admits any card.
     pool :: Maybe Text.Text,
-    -- | CR 903.13e / 903.13f: the draft boosters a Commander Draft held; empty
-    -- for every other format.
+    -- | CR 903.13e / 903.13f: the draft boosters a Commander Draft held; empty for other formats.
     boosters :: Set.Set DraftBooster.DraftBooster
   }
   deriving (Eq, Ord, Show)

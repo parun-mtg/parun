@@ -3,8 +3,7 @@
 module Parun.Types.TurnUpEvent where
 
 -- | CR 614.1a: an event that, about to happen to a face-down permanent, turns
--- it face up first and then happens to it: Illusionary Mask. Carried on
--- Parun.Types.FaceDownState's `turnsUpBefore`.
+-- it face up first (Illusionary Mask).
 data TurnUpEvent
   = -- | CR 510.1: it would assign combat damage.
     AssignsCombatDamage

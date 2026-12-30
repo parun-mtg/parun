@@ -7,30 +7,20 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | CR 502.3: how an untap rule bears on the untap step's untap of the permanents
--- it names: an effect's "can't" (CR 101.2), the active player's own
--- determination, a card type they choose, or an untap in a step that is not
--- their controller's. Never alone reaches past the untap step, to every untap
+-- | CR 502.3: how an untap rule bears on the untap step's untap of the
+-- permanents it names. Never alone reaches past the untap step, to every untap
 -- (CR 701.26b).
 data UntapHold
-  = -- | It doesn't untap: "doesn't untap during its controller's untap step"
-    -- (CR 101.2, CR 502.3).
+  = -- | CR 101.2, CR 502.3: it doesn't untap.
     Forbidden
-  | -- | Its controller may leave it tapped: "You may choose not to untap this
-    -- artifact during your untap step" (CR 502.3).
+  | -- | CR 502.3: its controller may leave it tapped.
     Elective
-  | -- | No more than this many of them untap, the active player choosing which:
-    -- "players can't untap more than two permanents during their untap steps"
-    -- (CR 101.2, CR 502.3).
+  | -- | CR 101.2, CR 502.3: no more than this many of them untap, the active player choosing which.
     AtMost Natural.Natural
-  | -- | It untaps in the untap step of each player in this relation to its
-    -- source's controller too (CR 502.3, 613.11).
+  | -- | CR 502.3, 613.11: it untaps in the steps of players so related to its source's controller.
     DuringOthersSteps PlayerRelation.PlayerRelation
-  | -- | Only those of the card type the active player chooses from these untap:
-    -- "each player chooses artifact, creature, or land during their untap step.
-    -- That player can untap only permanents of the chosen type this step"
-    -- (Storage Matrix; CR 101.2, 205.2a, 502.3).
+  | -- | CR 101.2, 205.2a, 502.3: only those of the listed type the active player chooses untap.
     OfChosenType (NonEmpty.NonEmpty CardType.CardType)
-  | -- | It can't become untapped at all (Blossombind; CR 101.2, 614.17, 701.26b).
+  | -- | CR 101.2, 614.17, 701.26b: it can't become untapped at all.
     Never
   deriving (Eq, Ord, Show)

@@ -9,8 +9,8 @@ import qualified Parun.Types.ClauseIndex as ClauseIndex
 -- PerTurn): the ability triggering, or its controller taking the
 -- instruction the limit qualifies.
 data SpentOn
-  = -- | "This ability triggers only once each turn", or that many times: spent as it triggers (CR 702.179d).
+  = -- | Spent as the ability triggers, once or this many times each turn (CR 702.179d).
     Triggering Natural.Natural
-  | -- | "Do this only once each turn": spent as the clause it qualifies is taken (CR 603.2h).
+  | -- | Spent as the clause it qualifies is taken, "do this only once each turn" (CR 603.2h).
     TakingInstruction ClauseIndex.ClauseIndex
   deriving (Eq, Ord, Show)

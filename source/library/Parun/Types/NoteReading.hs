@@ -4,13 +4,13 @@ module Parun.Types.NoteReading where
 
 import qualified Parun.Types.PlayerRef as PlayerRef
 
--- | CR 607.2e: which number noted for its source Parun.Types.Quantity's
--- NotedNumber reads. An undefined one (CR 607.5a) answers nothing.
+-- | CR 607.2e: which number noted for its source is read. An undefined one
+-- (CR 607.5a) answers nothing.
 data NoteReading
-  = -- | The number last noted (Noted.NotedNumber; Sigarda's Splendor).
+  = -- | The number last noted (Noted.NotedNumber).
     Latest
-  | -- | CR 607.1: the running total for the one player named (Noted.NotedTally; Soulgorger Orgg).
+  | -- | CR 607.1: the running total for the one player named (Noted.NotedTally).
     TotalFor PlayerRef.PlayerRef
-  | -- | The greatest number noted this turn (TurnRegisters.notedThisTurn; Bell Borca, Spectral Sergeant).
+  | -- | The greatest number noted this turn (TurnRegisters.notedThisTurn).
     GreatestThisTurn
   deriving (Eq, Ord, Show)

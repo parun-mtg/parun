@@ -16,20 +16,14 @@ import qualified Parun.Types.Zone as Zone
 -- zones, and per permanent or per batch (CR 603.2c).
 data LeavesTrigger = MkLeavesTrigger
   { permanent :: LeavingPermanent.LeavingPermanent,
-    -- | The destinations admitted, any one sufficing; empty for any departure,
-    -- CR 603.6c's leaving the game included.
+    -- | The destinations admitted, any one sufficing; empty for any departure, the game's included.
     destinations :: Set.Set OwnedZone.OwnedZone,
-    -- | The destinations refused, whatever `destinations` admits; CR 700.4's
-    -- graveyard for "without dying", where leaving the game still counts.
+    -- | The destinations refused, whatever `destinations` admits; leaving the game still counts.
     excluded :: Set.Set OwnedZone.OwnedZone,
     batching :: Batching.Batching,
-    -- | CR 602.2: only a departure made while the trigger's controller is
-    -- activating an ability of this rule-702 keyword (Moved.whileActivating) --
-    -- Market Gnome's "while you're activating a craft ability". Nothing for
-    -- every departure.
+    -- | CR 602.2: only while the trigger's controller activates such an ability; Nothing is always.
     whileActivating :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword),
-    -- | CR 701.8a / 701.21a: the departures admitted by the keyword action
-    -- that made them (Moved.removal).
+    -- | CR 701.8a / 701.21a: the departures admitted by the keyword action that made them.
     removal :: RemovalIs.RemovalIs
   }
   deriving (Eq, Ord, Show)

@@ -8,15 +8,11 @@ import qualified Parun.Types.SlotName as SlotName
 -- or an object a slot binds (Parun.Types.DealtDamageTo's dealer,
 -- Parun.Types.ActedOn's actor).
 data Actor
-  = -- | The candidate itself -- Brine Hag's "each creature that dealt damage to
-    -- it", Subterranean Schooner's "creature that crewed it".
+  = -- | The candidate itself.
     Candidate
-  | -- | The evaluation's source -- Steel Hellkite's "dealt combat damage by this
-    -- creature", Balthier and Fran's "Vehicle crewed by Balthier and Fran". CR
-    -- 400.7's id, so a source that has since left still answers.
+  | -- | The evaluation's source, by CR 400.7's id, so one that has since left still answers.
     Source
-  | -- | An object this slot binds -- Glen Elendra's first target, whose combat
-    -- damage names "that player".
+  | -- | An object this slot binds.
     --
     -- Unprinted: an ActedOn actor naming a slot;
     -- Parun.FilterPositionLintSpec's "CR 702.122c no card names a slot as the

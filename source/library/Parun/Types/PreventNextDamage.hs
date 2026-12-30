@@ -14,60 +14,40 @@ import qualified Parun.Types.Quantity as Quantity
 -- | CR 615.7's prevention SHIELD: over whom, of what kind, how much, for how
 -- long, and CR 615.5's additional effect riding it.
 
--- Parametric in the EFFECT rather than in the card, which is what keeps this out
--- of a module cycle: Parun.Types.Effect holds this record and this record holds
--- effects, so naming Effect here would need an hs-boot file. The parameter is
--- instantiated at `Effect card` where the arm is declared.
+-- Parametric in the EFFECT because Parun.Types.Effect holds this record and
+-- this record holds effects, so naming Effect here would need an hs-boot file.
 data PreventNextDamage effect = MkPreventNextDamage
   { duration :: Duration.Duration,
-    -- | PRINTED, not assumed -- Decorated Griffin says "the next 1 COMBAT
-    -- damage", where Mending Hands says only "damage". Nothing is a shield
-    -- naming no kind, taking combat and noncombat alike, and is elided rather
-    -- than written null.
+    -- | The kind the shield names; Nothing takes combat and noncombat damage alike.
     kind :: Maybe DamageKind.DamageKind,
-    -- | The recipients this RESOLUTION names -- Mending Hands' "any target" --
-    -- one CR 615.7 shield each. Nothing for a shield that describes its
-    -- recipients instead, in the two fields below; the two spellings are
-    -- alternatives, and a card writing both is read as the description alone
-    -- (Parun.Engine.Resolve.Arms.Objects.preventNextDamage). A shield writing
-    -- NEITHER surrounds nothing (CR 615.1) and installs no row at all, which
+    -- | The recipients this RESOLUTION names, one CR 615.7 shield each; Nothing if described below.
+    --
+    -- A card writing both is read as the description alone. A shield writing
+    -- NEITHER surrounds nothing (CR 615.1) and installs no row, which
     -- Parun.CardSpec's shieldNamingNothingOffends rejects.
     ref :: Maybe ObjectRef.ObjectRef,
-    -- | CR 611.2c's live description of the objects one shared shield covers:
-    -- Divine Deflection's "permanents you control", which reaches a permanent
-    -- that comes under your control afterwards.
+    -- | CR 611.2c's live description of what one shared shield covers, later arrivals included.
     --
     -- One shield over the whole description (CR 615.7), unlike CR 615.11's
     -- per-creature shields.
     whatRecipient :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | The PLAYER half of that same description -- Divine Deflection's "dealt to
-    -- you" -- as CR 109.5's relation, since no Filter describes a player (CR
-    -- 120.3a). DISJOINED with the field above on the row this installs, so "you
-    -- and/or permanents you control" is one shield covering both.
+    -- | The PLAYER half of that description, CR 109.5's relation, DISJOINED with it on the one row.
     whoRecipient :: Maybe PlayerRelation.PlayerRelation,
-    -- | CR 609.7a's "by a source of your choice" (Healing Grace), as the
-    -- properties the chosen source must have. Nothing is a shield naming no
-    -- source at all, which watches every source; `Just` makes the shield's
-    -- controller choose one source when the effect is created, baked into
-    -- Parun.Types.DamagePattern.whichSource.
+    -- | CR 609.7a's "by a source of your choice", as what it must be; Nothing for no choice.
     --
-    -- The Filter narrows the candidates offered and is also written into
+    -- `Just`, the trivial `And []` included, has the shield's controller choose
+    -- ONE as the effect is created, baked into
+    -- Parun.Types.DamagePattern.whichSource. The Filter also goes into
     -- DamagePattern.whatSource, so CR 609.7b's recheck happens at the damage
-    -- event (CR 615.9). "Any source of your choice" is the trivial `And []`,
-    -- not Nothing.
+    -- event (CR 615.9).
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | CR 609.7b's property-named source, which nobody chooses:
-    -- Parun.Types.PreventAllDamage.whatSource, written into the row's
-    -- DamagePattern.whatSource alike. Torrent of Lava's granted "by Torrent of
-    -- Lava" names its granter (Binding.grantingPermanent), baked to its id.
-    -- `And []` watches every source and is elided.
+    -- | CR 609.7b's property-named source, which nobody chooses; `And []` for any.
+    --
+    -- One naming its granter (Binding.grantingPermanent) is baked to that
+    -- object's id.
     whatSource :: Filter.Filter Keyword.Keyword,
     quantity :: Quantity.Quantity,
-    -- | CR 615.5's additional effect -- Test of Faith's "for each 1 damage
-    -- prevented this way, put a +1/+1 counter on that creature". Empty for a
-    -- shield with no such clause, or one whose clause waits for a delayed trigger
-    -- (Sacred Boon, Quantity.DamagePreventedThisWay), so the key is elided
-    -- rather than written as an empty array.
+    -- | CR 615.5's additional effect; empty if none, or if its clause waits for a delayed trigger.
     riders :: Seq.Seq effect
   }
   deriving (Eq, Ord, Show)

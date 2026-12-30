@@ -36,8 +36,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.72a / 701.72b's "Borg artifact creature", which keeps every prior
--- type but the creature types, and replaces those (CR 205.1b;
--- Parun.Types.Modification's CardType says why InAddition twice).
+-- type but the creature types, and replaces those (CR 205.1b).
 --
 -- The card types come first, though all three sit in layer 4 under one
 -- timestamp: CR 205.3d refuses a creature type to an object that is not a

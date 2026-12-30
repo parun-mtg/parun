@@ -12,38 +12,24 @@ import qualified Parun.Types.Quantity as Quantity
 -- as" duration (CR 611.2b), and an "as long as" clause on a static or
 -- replacement ability (CR 611.3a, 614.1).
 --
--- A duration ENDS a stored effect once, while an "as long as" clause gates one
+-- A duration ends a stored effect once, while an "as long as" clause gates one
 -- re-derived every read.
 --
 -- A Count's Scope may name a slot (PlayerRef.InSlot), and a Condition stored
 -- into a Parun.Types.Expiry.While outlives that slot's binding, so
--- Parun.Engine.Condition.bakeBound substitutes the seat (or, for an object's
--- controller or owner, the object) as the duration begins. Parun.ExpirySpec's
--- Garland, Royal Kidnapper group proves the seat half, and the Synthetic
--- Borrowed Vigil scenario the object half.
+-- Parun.Engine.Condition.bakeBound substitutes the seat or object as the
+-- duration begins
+-- (data/scenarios/expiry/cr-611-2b-it-ends-when-the-crown-moves-to-the-third-player.json,
+-- data/scenarios/cr-611-2b-a-stored-duration-reads-its-target-s-controller-and-owner-after-resolution.json).
 data Condition
-  = -- | One comparison, whose three parts are Parun.Types.Compares -- see there
-    -- for why both sides are a full Quantity.
+  = -- | One comparison (Parun.Types.Compares).
     Compares Compares.Compares
-  | -- | True when ANY of these is -- CR 702.100a's "power is greater ... and/or
-    -- toughness is greater", which is two comparisons of two different
-    -- characteristics and so cannot be folded into one Compares.
-    --
-    -- Filter's Or, transplanted: a flat sibling arm rather than a wrapper type,
-    -- so it nests. `Any []` is False, which is the fold's unit and not a
-    -- trivial-truth arm -- `All []` below spells that.
+  | -- | True when any of these is, CR 702.100a's "and/or"; `Any []` is False.
     Any [Condition]
-  | -- | True when EVERY one of these is: Nissa, Steward of Elements' "a
-    -- creature card with mana value less than or equal to ...". `All []` is
-    -- True.
-    --
-    -- There is no Not: "it's not your turn" is Quantity.IsActivePlayer at 0.
+  | -- | True when every one of these is; `All []` is True.
     All [Condition]
-  | -- | True while the turn is inside this phase or step of the turns its scope
-    -- names, "your" being the reader's perspective (CR 500.1, CR 109.5).
+  | -- | CR 500.1: inside this phase or step of the scope's turns, its "you" the reader (CR 109.5).
     During DuringPhase.DuringPhase
-  | -- | True when the quantity is a number of this kind: Zimone,
-    -- All-Questioning's "a prime number of lands", Chaos Moon's "if the number
-    -- is odd".
+  | -- | True when the quantity is a number of this kind: prime, say, or odd.
     IsNumber NumberClass.NumberClass Quantity.Quantity
   deriving (Eq, Ord, Show)

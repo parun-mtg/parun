@@ -15,7 +15,6 @@ data AttackTrigger
     Attacked AttackedTrigger.AttackedTrigger
   | -- | CR 508.3c / 508.3d: once per declaration.
     Declaration DeclarationTrigger.DeclarationTrigger
-  | -- | CR 508.3f / 509.3g: "attacks and isn't blocked", once per attacker or,
-    -- batched, per attacking player.
+  | -- | CR 508.3f / 509.3g: once per unblocked attacker or, batched, per attacking player.
     Unblocked UnblockedTrigger.UnblockedTrigger
   deriving (Eq, Ord, Show)

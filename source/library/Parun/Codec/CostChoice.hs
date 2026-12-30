@@ -12,8 +12,8 @@ import qualified Parun.Types.CostChoice as CostChoice
 -- named domain type wrapping a collection gets a $defs entry of its own, and the
 -- wrapper adds no key a card author would have to write.
 --
--- 'Common.nonEmpty' is what rejects the empty array on the wire, which
--- Parun.Types.CostChoice says is a cost with no way to pay it.
+-- 'Common.nonEmpty' is what rejects the empty array on the wire, a
+-- cost with no way to pay it.
 codec :: Codec.Codec CostChoice.CostChoice
 codec =
   Common.wrapper

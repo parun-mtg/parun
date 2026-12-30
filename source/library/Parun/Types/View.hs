@@ -40,8 +40,7 @@ data View
     RingBearer
   | -- | CR 205.4: an object's supertypes.
     Supertypes
-  | -- | CR 903.10a: the combat damage each commander has dealt a player, by
-    -- the designated card's name (CR 903.3).
+  | -- | CR 903.10a: combat damage by each commander to a player, by its card's name (CR 903.3).
     CommanderDamage
   | -- | CR 108.3 / 407.3: each card whose owner changed, as `[card, starting owner, owner]`.
     OwnershipChanges
@@ -49,11 +48,9 @@ data View
     Seers
   | -- | CR 701.20a / 701.20e / 608.2d: what a player was shown this turn, in order.
     Witnessed
-  | -- | CR 728.1 / 730.1a / 708.9: what a player was shown in the final turn of
-    -- each game that ended into this one this turn or last, in order.
+  | -- | CR 728.1 / 730.1a / 708.9: Witnessed, of the final turns of games ended this turn or last.
     WitnessedEndedGames
-  | -- | CR 608.2d / 101.1: each player's number chosen for an object, as a
-    -- player's view of it shows them, as `[seat, number]`.
+  | -- | CR 608.2d / 101.1: the numbers chosen for an object, as a player sees: `[seat, number]`.
     ChosenNumbers
   | -- | CR 702.179b: a player's speed, null for a player who has none.
     Speed
@@ -67,6 +64,6 @@ data View
     OutsideTheGame
   | -- | CR 120.1: this turn's damage events, in order, as `[source, recipient, amount]`.
     DamageDealt
-  | -- | CR 615.13: this turn's preventions, in order, each its `[source, recipient, amount]` shares.
+  | -- | CR 615.13: this turn's preventions, in order, as `[source, recipient, amount]` shares.
     Prevented
   deriving (Bounded, Enum, Eq, Ord, Show)

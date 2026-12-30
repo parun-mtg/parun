@@ -10,11 +10,9 @@ import qualified Parun.Types.MergeComponent as MergeComponent
 -- each double-faced component keeps for itself.
 data ShownComponent = MkShownComponent
   { component :: MergeComponent.MergeComponent,
-    -- | CR 712.6c / 712.6d: the face this component shows, as Object.face names
-    -- an unmerged permanent's; Nothing is its front.
+    -- | CR 712.6c / 712.6d: the face this component shows; Nothing is its front.
     face :: Maybe CardName.CardName,
-    -- | CR 731.2e: this component's own status. The topmost component's is the
-    -- permanent's, which Object.facing carries.
+    -- | CR 731.2e: this component's own status; the permanent's is the topmost component's.
     facing :: Facing.Facing
   }
   deriving (Eq, Ord, Show)

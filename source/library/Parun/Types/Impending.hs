@@ -6,10 +6,8 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Cost as Cost
 
 -- | The payload of Parun.Types.Keyword's Impending arm: CR 702.176a's
--- "Impending N--[cost]".
---
--- PARAMETRIC in the keyword for Parun.Types.Reinforce's reason. `counters` is the
--- N time counters the permanent enters with, `cost` the alternative cost.
+-- "Impending N--[cost]". `counters` is the N time counters the permanent enters
+-- with, `cost` the alternative cost.
 data Impending keyword = MkImpending
   { counters :: Natural.Natural,
     cost :: Cost.Cost keyword

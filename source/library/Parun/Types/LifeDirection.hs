@@ -2,11 +2,10 @@
 
 module Parun.Types.LifeDirection where
 
--- | CR 119.3: which way a life total moved. Not a Bool, for
--- Parun.Types.CostDirection's reason.
+-- | CR 119.3: which way a life total moved.
 data LifeDirection
-  = -- | "Gained life" (Angelic Accord).
+  = -- | Life gained.
     Gained
-  | -- | "Lost life" (First Response), damage included (CR 120.3a).
+  | -- | Life lost, damage included (CR 120.3a).
     Lost
   deriving (Bounded, Enum, Eq, Ord, Show)

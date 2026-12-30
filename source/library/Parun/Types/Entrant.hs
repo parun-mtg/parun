@@ -11,8 +11,7 @@ import qualified Parun.Types.Label as Label
 data Entrant = MkEntrant
   { name :: Label.Label,
     deck :: [Text.Text],
-    -- | CR 404.3: whether the player arranges cards put into their graveyard
-    -- at the same time.
+    -- | CR 404.3: whether the player arranges cards put into their graveyard together.
     graveyardOrder :: GraveyardOrder.GraveyardOrder
   }
   deriving (Eq, Ord, Show)

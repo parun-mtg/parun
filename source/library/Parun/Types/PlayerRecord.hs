@@ -7,8 +7,7 @@ module Parun.Types.PlayerRecord where
 data PlayerRecord
   = -- | CR 309.7: dungeons completed (Player.completedDungeons).
     DungeonsCompleted
-  | -- | CR 903.8: commander casts from the command zone, every commander's
-    -- summed (Player.commanderCasts).
+  | -- | CR 903.8: commander casts from the command zone, every commander's summed.
     CommanderCasts
   | -- | CR 701.54c: times the Ring has tempted that player (Player.ringTemptations).
     RingTemptations

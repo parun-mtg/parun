@@ -10,60 +10,36 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.OptionalCost as OptionalCost
 
 -- | CR 118.8 / 118.9 / 601.2f: what a face's rules text says about the cost to
--- cast it, held by Parun.Types.Face and, copiable with that text (CR 707.2),
--- by Parun.Types.ProjectedCharacteristics. Read off the card, or the copy
--- stamp's values where it carries one (Game.castingFaceOf), as the spell states
--- it on the stack (Parun.Engine.Projection.View.faceAsCast).
+-- cast it, held by Parun.Types.Face and, copiable with that text (CR 707.2), by
+-- Parun.Types.ProjectedCharacteristics.
 data CastingCosts = MkCastingCosts
-  { -- | CR 118.8: this face's printed additional costs (Village Rites), which
-    -- leave its mana cost alone (CR 118.8d).
+  { -- | CR 118.8: the face's MANDATORY additional costs, beside its mana cost (CR 118.8d).
     --
-    -- MANDATORY, every one of them: an additional cost whose payment offers the
-    -- caster a choice, or one that pays mana, rides 'additionalCostChoices'
-    -- below, and an optional one paid a counted number of times
-    -- 'optionalCosts'.
+    -- One that offers a choice or pays mana rides 'additionalCostChoices', and
+    -- an optional one 'optionalCosts'.
     additionalCosts :: [CostComponent.CostComponent Keyword.Keyword],
-    -- | CR 118.8 / 601.2b: this face's printed additional costs whose payment
-    -- offers the caster a CHOICE (Caustic Exhale's "behold a Dragon or pay
-    -- {1}").
+    -- | CR 118.8 / 601.2b: the face's additional costs that offer the caster a CHOICE (CR 118.9d).
     --
     -- A mandatory additional cost paying MANA is a choice of one option here
-    -- (Water Whip's "waterbend {5}", CR 701.67b): a CostComponent is the
-    -- non-mana half of a cost alone.
-    --
-    -- Every option applies on top of whichever candidate cost the caster
-    -- announced (CR 118.9d).
+    -- (CR 701.67b): a CostComponent is the non-mana half of a cost alone.
     additionalCostChoices :: [CostChoice.CostChoice],
-    -- | CR 118.8b / 601.2b: this face's printed optional additional costs
-    -- announced as a count -- Taste of Paradise's "you may pay {1}{G} any
-    -- number of times", Undergrowth's "you may pay {2}{R}". Parun.Engine.Cast
-    -- binds each count under Binding.optionalCostPaid, which "for each
-    -- additional {1}{G} you paid" and "if this spell's additional cost was
-    -- paid" read; no keyword offers them, so they never make a spell kicked
-    -- (CR 702.33d).
+    -- | CR 118.8b / 601.2b: the face's printed optional additional costs, announced as a count.
+    --
+    -- No keyword offers them, so they never make a spell kicked (CR 702.33d).
     optionalCosts :: [OptionalCost.OptionalCost],
-    -- | CR 118.9: this face's printed alternative costs, which its controller
-    -- MAY pay rather than the spell's mana cost (Fireblast).
+    -- | CR 118.9: the face's printed alternative costs, the caster picking one (CR 118.9a).
     --
-    -- A LIST of CANDIDATES the caster picks one from (CR 118.9a;
-    -- Parun.Engine.Cost.costsFor). Each carries its OWN mana part (CR 118.6a):
-    -- Fireblast's is Just [], a real, taxable {0}, not Nothing.
+    -- Each carries its OWN mana part (CR 118.6a): Just [] is a real, taxable
+    -- {0}, not Nothing. Flashback's rides its keyword instead, its gate being a
+    -- ZONE (CR 702.34a).
     --
-    -- Printed only. An alternative cost an effect applies is in
-    -- Parun.Types.CastOffer or Parun.Types.PlayerEffect's
-    -- PayRatherThanManaCost, and one an effect grants the card is
-    -- ProjectedCharacteristics.grantedAlternativeCosts;
-    -- Parun.Engine.Cost.candidateCostsFor offers them all side by side.
-    -- Flashback's rides its keyword, its gate being a ZONE (CR 702.34a). CR
-    -- 118.9 is about SPELLS, so ActivatedAbility has none.
+    -- Printed only: one an effect grants the card is
+    -- ProjectedCharacteristics.grantedAlternativeCosts.
     --
-    -- An ability (CR 113.6d), so Parun.Engine.Cost.candidateCostsGiven offers
-    -- none once a layer-6 wipe is in force on the card where it lies (CR
-    -- 613.1f).
+    -- An ability (CR 113.6d), so none is offered once a layer-6 wipe is in
+    -- force on the card where it lies (CR 613.1f).
     alternativeCosts :: [AlternativeCost.AlternativeCost],
-    -- | CR 601.2f / 113.6d: this face's printed reductions of ITS OWN cost to
-    -- cast (Thrasta, Tempest's Roar), every one of which applies.
-    -- Parun.Types.CostReduction says why Face.playerAbilities cannot hold one.
+    -- | CR 601.2f / 113.6d: the face's printed reductions of ITS OWN cost, all of which apply.
     --
     -- Dropped when a layer-6 wipe is in force on the object (CR 113.6d,
     -- 613.1f). A GRANTED one is read off the projection instead

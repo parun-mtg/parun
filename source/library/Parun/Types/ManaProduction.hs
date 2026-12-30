@@ -11,53 +11,38 @@ import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaType as ManaType
 
--- | CR 106.3: how an AddMana effect decides WHICH mana it puts into the pool.
--- The rules core does not case on this: it asks Production.produced for the
--- options and prompts among them.
+-- | CR 106.3: how an AddMana effect decides which mana it puts into the pool.
 data ManaProduction
   = OfType ManaType.ManaType
-  | -- | CR 105.4 / 608.2d: mana of types among those printed, chosen as the instruction is carried out (Domri, Chaos Bringer's "Add {R} or {G}").
+  | -- | CR 105.4 / 608.2d: mana of types among those printed, chosen as the instruction applies.
     OneOf ManaAmong.ManaAmong
   | -- | CR 105.4: mana of colours the producing player chooses, spread as given.
     AnyColor ColorSpread.ColorSpread
-  | -- | CR 607.2d: one mana of the colour an ability linked to this one chose
-    -- (Coldsteel Heart), or an earlier ChooseQuality in the same resolution
-    -- (CR 608.2d; Radiant Lotus). Read off ObjectChoices.colors, last known
-    -- information included (CR 608.2h).
+  | -- | CR 607.2d: the colour a linked ability chose, or an earlier choice applying it (CR 608.2d).
     --
-    -- NOT A CHOICE: the colour is settled, so nothing prompts. No colour chosen
-    -- yields NO option rather than a fallback colour, which would be the engine
-    -- making a player's choice.
+    -- No colour chosen yields no option: a fallback colour would be the engine
+    -- making the choice.
     Chosen
-  | -- | CR 106.11: an effect that would add mana represented by a snow mana
-    -- symbol adds that much COLORLESS mana instead. One symbol, one mana. NOT
-    -- spelled `OfType Colorless` in card data:
-    -- Parun.Engine.Production.produced owns the rewrite.
+  | -- | CR 106.11: one colorless mana for one {S}, snow only if its source is (CR 107.4h).
     --
-    -- Carries NO snow-ness: CR 107.4h asks whether the SOURCE is snow, so a
-    -- nonsnow permanent that adds {S} adds mana that cannot pay {S}.
+    -- Card data writes this and never `OfType Colorless`.
     SnowSymbol
-  | -- | CR 607.2e: the run of mana a linked ability noted for the source (GameState.notes), settled whole (Ice Cauldron) or chosen among its types, spread as given (Jeweled Amulet).
+  | -- | CR 607.2e: the mana a linked ability noted: whole under Nothing, else one of its types.
     Noted (Maybe ColorSpread.ColorSpread)
-  | -- | CR 106.7: a type other permanents could produce (Star Compass).
+  | -- | CR 106.7: a type other permanents could produce.
     CouldProduce CouldProduce.CouldProduce
-  | -- | CR 701.10f: as much of each type as the counted pool holds, doubling
-    -- it (Doubling Cube).
+  | -- | CR 701.10f: as much of each type as the counted pool holds, doubling it.
     Pooled ManaCount.ManaCount
-  | -- | CR 106.12a: a type the permanent this ability saw tapped for mana
-    -- produced (Binding.manaSource), Mana Flare's "any type that land produced".
+  | -- | CR 106.12a: a type the permanent this ability saw tapped for mana produced.
     ProducedByTapped
-  | -- | CR 903.4 / 702.124c: one mana of a colour in the producing player's
-    -- commanders' combined colour identity (Command Tower); none without a
-    -- commander (CR 903.4f).
+  | -- | CR 903.4 / 702.124c: a colour in the player's commanders' identity, if any (CR 903.4f).
     InCommanderIdentity
-  | -- | CR 207.5: one mana of either colour circled on the source as its deck
-    -- was built (Cryptic Spires), read off ProjectedCharacteristics.circled.
+  | -- | CR 207.5: one mana of either colour circled on the source as its deck was built.
     Circled
-  | -- | CR 905.2b: one mana of a colour the producing player noted during the draft for cards of this name (Paliano, the High City).
+  | -- | CR 905.2b: a colour the producing player noted during the draft for cards of this name.
     DraftNoted CardName.CardName
-  | -- | CR 105.2 / 106.1a: mana of the colours among the objects the filter matches, each settled (Bloom Tender) or one chosen (Pit of Offerings).
+  | -- | CR 105.2 / 106.1a: colours among the matched objects, each settled or one chosen.
     ColorAmong ColorAmong.ColorAmong
-  | -- | CR 106.8-106.11: the mana the mana costs of the objects the filter matches represent, a half chosen per hybrid symbol (Elemental Resonance, Charmed Pendant).
+  | -- | CR 106.8-106.11: what the matched mana costs represent, a half chosen per hybrid symbol.
     ManaCostOf ManaCostOf.ManaCostOf
   deriving (Eq, Ord, Show)

@@ -9,9 +9,7 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 -- Parun.Types.Snapshots.
 data HeldBoard state = MkHeldBoard
   { board :: !state,
-    -- | Every state trigger armed on `board`, one an earlier board also armed
-    -- included: Parun.Engine.Event.Trigger.stateTriggersArmedOn of it, kept so
-    -- that no later scan reads the board again.
+    -- | Every state trigger armed on `board`, even if already on an earlier one; saves a rescan.
     armed :: ![PendingTrigger.PendingTrigger]
   }
   deriving (Eq, Ord, Show)

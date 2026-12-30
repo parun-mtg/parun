@@ -22,53 +22,47 @@ import qualified Parun.Types.Undoing as Undoing
 -- | CR 400.2 / 724.4: everything one viewpoint (Parun.Types.Viewpoint) may see
 -- of a game, and nothing else.
 data PlayerView = MkPlayerView
-  { -- | The seat whose view it is, "you" to whoever words it; Nothing for a
-    -- viewpoint of no seat's, to which nobody is.
+  { -- | The seat whose view it is, "you" to whoever words it; Nothing for a viewpoint of no seat's.
     viewer :: Maybe PlayerId.PlayerId,
-    -- | CR 728.1 / 730.1a: which game of the match this is
-    -- (MatchScope.gameNumber), whose turns `turn` counts.
+    -- | CR 728.1 / 730.1a: which game of the match this is, whose turns `turn` counts.
     game :: Natural.Natural,
     turn :: Natural.Natural,
-    -- | CR 103.8: whether the first turn has begun (not Parun.Engine.Turn.pregame),
-    -- False while the players mulligan.
+    -- | CR 103.8: whether the first turn has begun, False while the players mulligan.
     begun :: Bool,
     phase :: Phase.Phase,
-    -- | CR 500.1: the steps still scheduled this turn after `phase`, in
-    -- order, as TurnRegisters.remaining.
+    -- | CR 500.1: the steps still scheduled this turn after `phase`, in order.
     remaining :: Seq.Seq Phase.Phase,
-    -- | CR 500.8 / 500.9: whether `phase` is an extra step or phase
-    -- (Parun.Engine.PlayerView.extraStep).
+    -- | CR 500.8 / 500.9: whether `phase` is an extra step or phase.
     extra :: Bool,
     active :: PlayerId.PlayerId,
     priority :: Maybe PlayerId.PlayerId,
-    -- | In turn order (Parun.Engine.Turn.turnOrder), departed seats included.
+    -- | In turn order, departed seats included.
     seats :: [SeatView.SeatView],
     battlefield :: [ObjectView.ObjectView],
-    -- | CR 702.26b: the phased-out permanents, which every seat sees though
-    -- the game treats them as though they don't exist.
+    -- | CR 702.26b: the phased-out permanents, which every seat sees.
     phasedOut :: [ObjectView.ObjectView],
-    -- | CR 408: what is face up in the command zone: emblems, dungeons,
-    -- commanders, planes and schemes.
+    -- | CR 408: what is face up in the command zone.
     command :: [ObjectView.ObjectView],
-    -- | Top first, as TurnRegisters.stack.
+    -- | Top first.
     stack :: [ObjectView.ObjectView],
-    -- | CR 508.1b: each attacking creature and what it attacks, as Combat.attackers.
+    -- | CR 508.1b: each attacking creature and what it attacks.
     attackers :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget,
-    -- | CR 509.1a: each blocked attacker and the creatures blocking it, as Combat.blockers.
+    -- | CR 509.1a: each blocked attacker and the creatures blocking it.
     blockers :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId),
-    -- | CR 508.1e / 702.22c: the attacking bands, each the two or more creatures of it still attacking (CR 702.22f).
+    -- | CR 508.1e / 702.22c: the attacking bands, each its creatures still attacking (CR 702.22f).
+    --
+    -- Of two or more creatures.
     bands :: [Set.Set ObjectId.ObjectId],
-    -- | CR 807.5: each parked Grand Melee turn's stack, top first, by its
-    -- marker's number (GameState.parkedTurns).
+    -- | CR 807.5: each parked Grand Melee turn's stack, top first, by its marker's number.
     parkedStacks :: Map.Map Natural.Natural [ObjectView.ObjectView],
     -- | This turn's log entries the viewpoint witnessed (CR 400.2, 701.20a, 701.20e).
     witnessed :: [LoggedEvent.LoggedEvent],
-    -- | The previous turn's log entries the viewpoint witnessed, for a client that
-    -- last looked before that turn ended (CR 514.1's discard, for one).
+    -- | The previous turn's, for a client that last looked before it ended (CR 514.1's discard).
     witnessedLastTurn :: [LoggedEvent.LoggedEvent],
-    -- | CR 728.1 / 730.1a: the final turn, as the viewpoint witnessed it, of each
-    -- game that ended into this one this turn or last (Turn.lately), whose
-    -- end-of-game reveals (CR 708.9) it may have been asked nothing since.
+    -- | CR 728.1 / 730.1a: the final turn, as witnessed, of each game that ended into this lately.
+    --
+    -- This turn or last: the viewpoint may have been asked nothing since that
+    -- game's end-of-game reveals (CR 708.9).
     endedGames :: Seq.Seq EndedGame.EndedGame,
     -- | CR 726.1: who holds each crown.
     crowns :: Map.Map Crown.Crown PlayerId.PlayerId,
@@ -77,9 +71,9 @@ data PlayerView = MkPlayerView
     -- | CR 732.1: day or night, Nothing until it first becomes either.
     daytime :: Maybe Daytime.Daytime,
     result :: Maybe Result.Result,
-    -- | CR 734.1: why the seat's last action at priority or combat declaration
-    -- was reversed, until it next chooses one (Bookkeeping.undone); Nothing for
-    -- no seat.
+    -- | CR 734.1: why the seat's last action or declaration was reversed, until it next chooses.
+    --
+    -- Nothing for no seat.
     undone :: Maybe Undoing.Undoing
   }
   deriving (Eq, Show)

@@ -13,15 +13,11 @@ import qualified Parun.Types.PayGate as PayGate
 data OfferNamedCopy = MkOfferNamedCopy
   { -- | Where the copied cards' names come from.
     names :: NamedCopySource.NamedCopySource,
-    -- | How many copies, per object where the names come from objects: Jhoira of
-    -- the Ghitu Avatar's "three".
+    -- | How many copies, per object where the names come from objects.
     count :: Natural.Natural,
-    -- | What the offer says about the cast (CR 118.9's "without paying its mana
-    -- cost").
+    -- | What the offer says about the cast (CR 118.9).
     offer :: CastOffer.CastOffer,
-    -- | CR 118.12: a cost the controller may pay once the copies are made, the
-    -- offer standing only if they do (Maelstrom Archangel Avatar's "You may pay
-    -- {3}. If you do").
+    -- | CR 118.12: a cost to pay once the copies are made, the offer standing only if it is.
     payGate :: Maybe PayGate.PayGate,
     -- | What is offered of the copies.
     choice :: CopyChoice.CopyChoice

@@ -43,8 +43,7 @@ data Placement = MkPlacement
     lights :: Set.Set Natural.Natural,
     -- | CR 207.5: the colours circled on its printing, a Cryptic Spires'.
     circled :: Set.Set Color.Color,
-    -- | CR 607.2n: the name of the cards its owner exiled it with before the
-    -- game, in exile only.
+    -- | CR 607.2n: the name of the cards its owner exiled it with before the game, in exile only.
     exiledWith :: Maybe CardName.CardName,
     -- | The marks it carries on entering the scenario: a Contraption's sprocket (the Unstable FAQ).
     designations :: Set.Set Designation.Designation,

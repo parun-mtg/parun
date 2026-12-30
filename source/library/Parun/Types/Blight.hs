@@ -6,21 +6,13 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's Blight arm: CR 701.68a's "these players,
--- this many", plus the name CR 701.68c's "blighted creature" is read under.
---
--- Parun.Types.PlayerQuantity's two fields with one more, SPUN OUT rather than
--- bolted onto that record, which is the rule that record's own haddock states.
--- Parun.Types.Mill and Parun.Types.LifeLoss left the same way.
+-- | The payload of Parun.Types.Effect's Blight arm: CR 701.68a's "these
+-- players, this many", plus the name CR 701.68c's "blighted creature" is read
+-- under.
 data Blight = MkBlight
   { player :: PlayerRef.PlayerRef,
     quantity :: Quantity.Quantity,
-    -- | CR 701.68c: the creature the blighting player chose to put the counters
-    -- on, bound for a later effect of the same resolution to name. Absent for
-    -- every blight nothing looks back at.
-    --
-    -- ACROSS blighters, the slot being one name: one blighted creature takes
-    -- the single binding and several take the group.
+    -- | CR 701.68c: where the blighted creature is bound, several blighters' creatures as a group.
     slot :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)

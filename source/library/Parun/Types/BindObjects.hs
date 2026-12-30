@@ -11,8 +11,9 @@ import qualified Parun.Types.SlotName as SlotName
 data BindObjects = MkBindObjects
   { objects :: ObjectRef.ObjectRef,
     slot :: SlotName.SlotName,
-    -- | CR 608.2d: the act the objects are picked for, so one it can't be done to
-    -- is not offered; Nothing for a pick no act narrows:
+    -- | CR 608.2d: the act the objects are picked for, so one it can't be done to is not offered.
+    --
+    -- Nothing for a pick no act narrows:
     -- docs/decisions/whether-a-choose-then-put-offers-a-card-that-cannot-enter.md.
     act :: Maybe PickedAct.PickedAct
   }

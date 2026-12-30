@@ -8,27 +8,18 @@ import qualified Parun.Types.CardName as CardName
 -- | CR 607.2a: which of the cards in exile linked to a source a reader means,
 -- as Parun.Engine.Binding.isLinkedExile answers it.
 data ExiledPile
-  = -- | CR 607.2a / 607.4: every card an ability the source has of its own
-    -- exiled (Steward of the Harvest, Sutured Ghoul, Patchwork Crawler).
+  = -- | CR 607.2a / 607.4: every card an ability the source has of its own exiled.
     OwnAbilities
-  | -- | CR 607.2a: every card the named ability of the source exiled (Synthetic
-    -- Split Reliquary).
+  | -- | CR 607.2a: every card the named ability of the source exiled.
     OfAbility AbilityName.AbilityName
-  | -- | CR 607.2d: the one card of OwnAbilities' pile last chosen for the source
-    -- (Koh, the Face Stealer).
+  | -- | CR 607.2d: the one card of OwnAbilities' pile last chosen for the source.
     LastChosen
-  | -- | CR 607.2b / 614.14: every card the source's as-enters exile took
-    -- (Mimeoplasm, Revered One).
+  | -- | CR 607.2b / 614.14: every card the source's as-enters exile took.
     AsItEntered
-  | -- | CR 702.167c: the cards exiled to craft the source (Locus of
-    -- Enlightenment).
+  | -- | CR 702.167c: the cards exiled to craft the source.
     CraftMaterials
-  | -- | CR 607.1d: the cards exiled by the linked ability of the object that
-    -- created the source: a token's, the card its creating ability exiled
-    -- (Hofri Ghostforge's Spirits); an emblem's, every card exiled with its
-    -- creator (Tibalt, Cosmic Impostor).
+  | -- | CR 607.1d: the card a token's creating ability exiled, or all an emblem's creator exiled.
     OfCreator
-  | -- | CR 607.2n: every card the reading player exiled before the game with
-    -- cards of that name (Arcane Savant), whatever the source.
+  | -- | CR 607.2n: every card the reader exiled before the game with cards of that name.
     WithCardsNamed CardName.CardName
   deriving (Eq, Ord, Show)

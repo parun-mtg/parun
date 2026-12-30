@@ -10,11 +10,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 500.12: the game as a turn began, TurnRegisters.asTurnBegan's record.
 data TurnOpening = MkTurnOpening
-  { -- | CR 502.1: every permanent and every card in a hand, phased-out
-    -- permanents being none (CR 702.26b).
+  { -- | CR 502.1: every permanent and every card in a hand, nothing phased out (CR 702.26b).
     objects :: Map.Map ObjectId.ObjectId LastKnown.LastKnown,
-    -- | CR 119.1: each player's life total, a teammate's being the team's (CR
-    -- 810.9a).
+    -- | CR 119.1: each player's life total, a teammate's being the team's (CR 810.9a).
     lives :: Map.Map PlayerId.PlayerId Integer,
     -- | CR 726.3: who held each crown, GameState.crowns.
     crowns :: Map.Map Crown.Crown PlayerId.PlayerId,

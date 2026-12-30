@@ -13,51 +13,26 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Throw as Throw
 
--- | What the roads below Parun.Engine.Resolve reach of the resolver. A
--- PARAMETER rather than an import because Resolve sits above them in the module
--- graph. Built by Parun.Engine.Resolve.Effect.settleWith; a road with no
--- resolver to reach passes `none`.
+-- | What code below Parun.Engine.Resolve in the module graph reaches of the
+-- resolver, built by Parun.Engine.Resolve.Effect.settleWith.
 data Settle = MkSettle
-  { -- | CR 614.11a: run what a replacement queued in an event's place
-    -- (Resolve.runReplacementEffects).
+  { -- | CR 614.11a: run what a replacement queued in an event's place.
     queued :: Game.Game (),
-    -- | CR 614.1c with CR 616.1g's Voice of All example: run the effects the
-    -- entries so far queued whose EntryRun the predicate admits, so a member of
-    -- a batch acts as it enters, before the next member's entry applies. The
-    -- rest wait, EntryRun.ThenByPutter's while an event is open.
-    --
-    -- Called too as each EntryRun.AsEnters rewrite applies (CR 616.1f,
-    -- Parun.Engine.Event.Entry.runEntryEffectNow).
+    -- | CR 614.1c / 616.1f / 616.1g: run now the queued entry effects whose EntryRun it admits.
     entryEffects :: (EntryRun.EntryRun -> Bool) -> Game.Game (),
-    -- | CR 706.1: throw a roll settled below Resolve -- Pokey, the
-    -- Scallywagg's instead of a coin flip (CR 614.6), the planar die (CR 901.9)
-    -- -- recording it and answering the kept results as its last step. Nothing
-    -- where no thrower reaches, which keeps Pokey's substitution out of the
-    -- offer (Parun.Engine.Event.Core.proposeFlips).
+    -- | CR 706.1: throw and record a roll, answering the kept results; Nothing if no thrower.
     throwRecorded :: Maybe (Throw.Throw -> Game.Game (LandedThrow.LandedThrow [Natural.Natural])),
-    -- | CR 706.1: roll one die with this many sides for this player, as a cost
-    -- does (Clay Golem), recorded; answers its final result (CR 706.2), Nothing
-    -- where no thrower reaches.
+    -- | CR 706.1: roll and record a die of this many sides, for its result; Nothing if no thrower.
     rollDie :: PlayerId.PlayerId -> Natural.Natural -> Game.Game (Maybe Natural.Natural),
-    -- | CR 705.1: the window Goblin Bookie's reflip is activated in, over
-    -- every coin the flipper flipped at once, each beside the member it is for,
-    -- and the places of those told apart;
-    -- answers the place of the coin to flip again, Nothing for none.
+    -- | CR 705.1: the reflip window over these coins, those places told apart; the one to reflip.
     reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Natural] -> Game.Game (Maybe Natural.Natural),
-    -- | CR 610.3 / 610.4: what the event just over ends or returns, observed
-    -- before the next one (Resolve.Common.observeAction) -- as each part of a
-    -- cost paid outside a resolution is, and the untap step's phasing.
+    -- | CR 610.3 / 610.4: observe what the event just over ends or returns, before the next one.
     observed :: Game.Game (),
-    -- | CR 607.1: what the road notes of the object it puts onto the
-    -- battlefield before the entry's replacements apply, for the as-enters
-    -- effects that read it (Apex Observatory's craft materials). Run once, by
-    -- Parun.Engine.Event.Core.runEntry, which hands an entry nested in that one
-    -- none.
+    -- | CR 607.1: run once as an object enters, before its replacements apply; notes for them.
     entering :: ObjectId.ObjectId -> Game.Game ()
   }
 
--- | A road that reaches no resolver: nothing queued runs, no roll is thrown and
--- no reflip window opens, and an event is observed at the next settle.
+-- | Reaches no resolver; an event is observed at the next settle instead.
 none :: Settle
 none =
   MkSettle

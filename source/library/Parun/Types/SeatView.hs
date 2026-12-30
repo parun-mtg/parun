@@ -23,25 +23,20 @@ data SeatView = MkSeatView
   { player :: PlayerId.PlayerId,
     -- | CR 800.4a: whether the player is still in the game or has left it.
     status :: Status.Status,
-    -- | CR 808.1: the team the player is on, Nothing in a game not played
-    -- between teams (CR 102.4).
+    -- | CR 808.1: the player's team; Nothing in a game not played between teams (CR 102.4).
     team :: Maybe TeamId.TeamId,
-    -- | CR 904.2a / 904.12b: whether the player is an archenemy
-    -- (Parun.Engine.Archenemy.isArchenemy).
+    -- | CR 904.2a / 904.12b: whether the player is an archenemy.
     archenemy :: Bool,
-    -- | CR 810.4: the team's shared total where its life is shared
-    -- (Parun.Engine.Game.lifeSharers keeps each member's equal to it).
+    -- | CR 810.4: the player's life total, the team's where its life is shared.
     life :: Integer,
     counters :: Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural,
     handSize :: Natural.Natural,
     hand :: [ObjectView.ObjectView],
-    -- | CR 400.2: the unseen cards of `handSize` the viewer saw earlier and
-    -- can still be sure are in the hand (Parun.Engine.PlayerView.knownHand); none for no seat.
+    -- | CR 400.2: unseen hand cards the viewer saw earlier and knows are there; none for no seat.
     knownHand :: [ObjectView.ObjectView],
     librarySize :: Natural.Natural,
     library :: [ObjectView.ObjectView],
-    -- | The whole library by its cards' names, top first, for
-    -- Viewpoint.Everything alone.
+    -- | The whole library's card names, top first, for Viewpoint.Everything alone.
     libraryNames :: [CardName.CardName],
     -- | CR 718.2 / 901.3 / 904.3: the player's supplementary decks likewise.
     sideDeckNames :: Map.Map SideDeck.SideDeck [CardName.CardName],
@@ -50,7 +45,7 @@ data SeatView = MkSeatView
     -- | CR 407.2: the player's cards in the ante, which any player may examine.
     ante :: [ObjectView.ObjectView],
     manaPool :: Mana.Mana,
-    -- | CR 500.5: the mana the pool would lose were the current step or phase to end now (Parun.Engine.Mana.emptying).
+    -- | CR 500.5: the mana the pool would lose were the current step or phase to end now.
     emptying :: Mana.Mana,
     -- | CR 701.54c: how many times the Ring has tempted the player.
     ringTemptations :: Natural.Natural,
@@ -62,7 +57,7 @@ data SeatView = MkSeatView
     completedDungeons :: Natural.Natural,
     -- | CR 905.2b: Player.draftNotes, which every seat may look at.
     draftNotes :: Map.Map CardName.CardName (Seq.Seq DraftNote.DraftNote),
-    -- | CR 903.10a: the combat damage each commander has dealt the player, by the seat whose deck designated it (CR 903.3) and its name.
+    -- | CR 903.10a: combat damage from each commander, by its deck's seat (CR 903.3) and its name.
     commanderDamage :: Map.Map PlayerId.PlayerId (Map.Map CardName.CardName Natural.Natural)
   }
   deriving (Eq, Show)

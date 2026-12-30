@@ -17,111 +17,52 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.WaitingPeriod as WaitingPeriod
 
--- | CR 603.10 / 608.2h: the game as it stood at earlier moments, held whole as
--- GameState.snapshots, `state` being the whole game a board snapshot keeps.
+-- | CR 603.10 / 608.2h: the game as it stood at earlier moments, `state` being
+-- a whole board; a board held in a field has that same field empty.
+--
 -- Written as the board changes, never as a change of their own, so
 -- Parun.Engine.Resolve.Common.happenedBetween skips the whole record.
 data Snapshots state = MkSnapshots
-  { -- | CR 608.2h / 113.7a: last known information, keyed by the id an object
-    -- had before it left a zone (CR 400.7) or, a countered ability, ceased
-    -- (CR 701.6a). Grows for the whole game.
+  { -- | CR 608.2h / 113.7a: last known information, by an object's id before it left or ceased.
     lastKnown :: !(Map.Map ObjectId.ObjectId LastKnown.LastKnown),
-    -- | CR 800.4i: by each player who has left the game, everything they owned or
-    -- controlled just before leaving, phased-out permanents being none (CR
-    -- 702.26b). Apart from `lastKnown`, since a permanent they only controlled
-    -- can outlast them. Written by Parun.Engine.Departure.leaveAll and read by
-    -- Parun.Engine.Count.departedHoldings.
+    -- | CR 800.4i: by departed player, all they owned or controlled just before, if phased in.
     departedHoldings :: !(Map.Map PlayerId.PlayerId (Map.Map ObjectId.ObjectId LastKnown.LastKnown)),
-    -- | CR 608.2h for a STACK object, keyed by the id it had before it left the
-    -- stack (CR 400.7), so an effect can still copy it (CR 707.10) or cast one
-    -- from exile (rule 702.192a's paradigm). The whole object and not a
-    -- LastKnown record, because CR 707.10 copies the DECISIONS -- modes,
-    -- targets, X, costs -- none of them a characteristic (CR 109.3).
+    -- | CR 608.2h: each departed stack object, whole, since a copy copies decisions (CR 707.10).
     --
-    -- THREE writers, and the ARMING one wins: an effect that arms a copier
-    -- files the object as that effect copies it (Parun.Engine.Resolve.applyEpic
-    -- files the spell without its own ability, CR 702.50a); the zone-change
-    -- funnel files whatever is left unfiled as it leaves the stack
-    -- (Parun.Engine.Event.Core.changeZoneAttaching); and
-    -- Parun.Engine.Game.cease files an ability as it ceases. Grows for the
-    -- whole game, as `lastKnown` does.
+    -- The first filing stands: an effect arming a copier files its own version
+    -- before the zone change or Parun.Engine.Game.cease would (CR 702.50a).
     stackArchive :: !(Map.Map ObjectId.ObjectId Object.Object),
-    -- | CR 603.10: the battlefield as it stood immediately after each unscanned
-    -- event, keyed by group, one lazy entry per group; read by
-    -- Event.eventTriggers, cleared as the scan consumes the log.
+    -- | CR 603.10: the battlefield just after each unscanned event, by group, one lazy entry each.
     battlefieldWhenTriggered :: !(Map.Map EventGroup.EventGroup (Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate ProjectedCharacteristics.ProjectedCharacteristics))),
-    -- | CR 603.4: the whole game as it stood immediately after each unscanned
-    -- event, keyed by group, which an intervening "if" is checked against; each
-    -- entry's own copy of this field is empty. Written by
-    -- Parun.Engine.Event.Trigger.fileBoards, cleared with `battlefieldWhenTriggered`.
+    -- | CR 603.4: the whole game just after each unscanned event, by group; cleared once scanned.
     boardAfterEvent :: !(Map.Map EventGroup.EventGroup state),
-    -- | CR 603.10a / 603.10b / 603.10c / 603.10d / 603.10f: the whole game
-    -- immediately before each unscanned event that took a permanent off the
-    -- battlefield, phased one out, unattached one, changed a permanent's
-    -- controller or saw a player leave, keyed by group, the board a look-back
-    -- ability reads; each entry's own copy of this field, of `boardAfterEvent`
-    -- and of `boardAtControlSample` is empty. Written by
-    -- Parun.Engine.Event.Record.fileBoardBefore, cleared with
-    -- `battlefieldWhenTriggered`.
+    -- | CR 603.10a-d / CR 603.10f: the game just before each unscanned look-back event, by group.
     boardBeforeEvent :: !(Map.Map EventGroup.EventGroup state),
-    -- | Who controlled each permanent the last time
-    -- Parun.Engine.Event.Record.sampleControl looked; diffing it against the live
-    -- projection is what yields GameEvent.ControlChanged (CR 603.2). Rebuilt
-    -- at every sample, so a first sighting is not a change.
+    -- | Who controlled each permanent when last sampled; a difference is a change (CR 603.2).
     controlSample :: !(Map.Map ObjectId.ObjectId PlayerId.PlayerId),
-    -- | The whole game as `controlSample` was taken from it, the board a
-    -- control change the next sample finds is filed as having followed
-    -- (`boardBeforeEvent`). Its own copy of this field and of the filed boards is
-    -- empty.
+    -- | The whole game as `controlSample` was taken, before any change the next sample finds.
     boardAtControlSample :: !(Maybe state),
-    -- | CR 101.2 / 613.1b: the players `boardAtControlSample` bars from gaining
-    -- control of each permanent (Guardian Beast), taken with `controlSample`.
-    -- Projection.View.controllerOfGiven keeps a sampled controller a layer-2
-    -- change would hand to one of them; held here because that module sits
-    -- below Parun.Engine.ObjectRestriction, which answers it.
+    -- | CR 101.2 / 613.1b: who couldn't gain control of each permanent at `controlSample`.
     controlBarred :: !(Map.Map ObjectId.ObjectId (Set.Set PlayerId.PlayerId)),
-    -- | CR 603.8: each board since triggers were last placed that armed a state
-    -- trigger no earlier one had, oldest first, beside what it armed. Each
-    -- entry's own copy of this field and of the filed boards is empty. Written by
-    -- Parun.Engine.Event.Trigger.holdBoard, cleared as triggers are placed.
+    -- | CR 603.8: each board since triggers were last placed that newly armed a state trigger.
     heldBoards :: ![HeldBoard.HeldBoard state],
-    -- | CR 601.2i: the whole game as each spell whose text holds a
-    -- Quantity.AsCast, or which is a permanent spell, became cast, beside the
-    -- spell's id on it, so that reading answers what its text says when it is
-    -- read (CR 612.1) of the board its caster cast it on. Keyed by the spell's
-    -- id, then by the permanent's it became (CR 400.7d,
-    -- Parun.Engine.Event.Carry.recast). Each entry's own copy of this field and
-    -- of the other filed boards is empty. Grows for the whole game, as
-    -- `lastKnown` does.
+    -- | CR 601.2i: the game as a spell became cast, by its id or its permanent's (CR 400.7d).
+    --
+    -- Beside it is the spell's id on it. Filed only for a permanent spell or
+    -- one whose text holds a Quantity.AsCast.
     boardAsCast :: !(Map.Map ObjectId.ObjectId (ObjectId.ObjectId, state)),
-    -- | CR 614.6 / 608.2f: the destruction whose replacement's queued effects
-    -- are running, a loop's one action over all its members, a simultaneous
-    -- clause, or the payments of one offer (Parun.Engine.Event.Caused.asPartOf),
-    -- its board's own copy of this field empty. Nothing outside those four.
+    -- | CR 614.6 / 608.2f: the one event the running actions are part of (Event.Caused.asPartOf).
     enclosingEvent :: !(Maybe (EnclosingEvent.EnclosingEvent state)),
-    -- | CR 614.4 / 614.12: the board the first entry of the event under way began
-    -- on, its entrants taken off, held until the event ends: the life totals a
-    -- later member's condition reads, and the permanents whose effects still
-    -- apply once a member's own entry took them
+    -- | CR 614.4 / 614.12: the board an event's first entry began on, less its entrants.
+    --
+    -- The effects of a permanent an entry took still apply
     -- (docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md).
-    -- Its own copy of this field is empty. Nothing outside an entry.
     boardAsEntryBegan :: !(Maybe state),
-    -- | CR 611.2b: the rows a resolution stored whose "for as long as"
-    -- duration has yet to begin, held off the board on a copy of it holding
-    -- no other row until a later instruction of that resolution begins them
-    -- (Parun.Engine.Expiry.sweepConditional). Its own copy of this field and
-    -- of the filed boards is empty. Nothing while none waits.
+    -- | CR 611.2b: rows whose "for as long as" duration has yet to begin, on a board of their own.
     unbegunRows :: !(Maybe state),
-    -- | CR 611.2b: how far each "for as long as" duration a spell or ability on
-    -- the stack states has run, by that object and then by the duration's
-    -- condition, its slots baked. Written by Parun.Engine.WaitingPeriod.sample
-    -- and read by Parun.Engine.Expiry.arm.
+    -- | CR 611.2b: how far each stack object's "for as long as" durations have run, by condition.
     waitingPeriods :: !(Map.Map ObjectId.ObjectId (Map.Map Condition.Condition WaitingPeriod.WaitingPeriod)),
-    -- | CR 400.2: by each card that is or was in a hand, the latest sight of it there of each
-    -- other player a standing effect, control of its owner (CR 724.4) or a team
-    -- (CR 810.5) has shown it to. Written by
-    -- Parun.Engine.Event.Reveal.settleShown and read by
-    -- Parun.Engine.PlayerView.knownHand.
+    -- | CR 400.2: by card once in a hand, each other player's last granted sight of it there.
     handSights :: !(Map.Map ObjectId.ObjectId (Map.Map PlayerId.PlayerId HandSight.HandSight))
   }
   deriving (Eq, Ord, Show)

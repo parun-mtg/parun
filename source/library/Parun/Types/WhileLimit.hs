@@ -6,6 +6,6 @@ module Parun.Types.WhileLimit where
 data WhileLimit
   = -- | CR 611.2b: none; the condition alone ends it.
     Unlimited
-  | -- | CR 514.2: "until end of turn, for as long as" (Temporal Aperture).
+  | -- | CR 514.2: "until end of turn, for as long as".
     UntilEndOfTurn
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -5,12 +5,10 @@ module Parun.Types.ProhibitedCost where
 -- | Which activation costs Parun.Types.Filter.HasActivatedAbility or
 -- Parun.Types.ActivationCriteria.whichCost reaches.
 data ProhibitedCost
-  = -- | Any cost: Arrest's "its activated abilities can't be activated".
+  = -- | Any cost.
     EveryCost
-  | -- | A cost with CR 107.5's tap symbol: Serra Bestiary's "its activated
-    -- abilities with {T} in their costs".
+  | -- | A cost with CR 107.5's tap symbol.
     WithTapSymbol
-  | -- | A cost without CR 107.5's tap symbol: Haunting Wind's "an artifact's
-    -- ability without {T} in its activation cost".
+  | -- | A cost without CR 107.5's tap symbol.
     WithoutTapSymbol
   deriving (Bounded, Enum, Eq, Ord, Show)

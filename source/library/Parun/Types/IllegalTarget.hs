@@ -7,7 +7,6 @@ module Parun.Types.IllegalTarget where
 data IllegalTarget
   = -- | CR 608.2b as written: the slot's targets count.
     Removes
-  | -- | CR 101.1: the card overrides CR 608.2b for this slot (Gilded Drake's
-    -- "This ability still resolves if its target becomes illegal").
+  | -- | CR 101.1: the card overrides CR 608.2b for this slot (Gilded Drake).
     StillResolves
   deriving (Bounded, Enum, Eq, Ord, Show)

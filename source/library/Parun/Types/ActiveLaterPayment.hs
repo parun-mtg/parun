@@ -12,8 +12,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- leaves the row in place: "any time ... for as long as the effect allows it".
 data ActiveLaterPayment = MkActiveLaterPayment
   { cost :: Cost.Cost Keyword.Keyword,
-    -- | What a payment runs, in the resolution's environment, with CR 109.5's
-    -- "you" and the source baked: the spell has since left the stack (CR 400.7).
+    -- | What a payment runs, CR 109.5's "you" and the source baked: the spell is gone (CR 400.7).
     payoff :: PreventionRider.PreventionRider,
     -- | The row's identity: Action.MakeLaterPayment names the row by it.
     createdAt :: Timestamp.Timestamp,

@@ -13,8 +13,7 @@ data EndedGame = MkEndedGame
     game :: Natural.Natural,
     -- | The number of its final turn.
     turn :: Natural.Natural,
-    -- | That turn's log (Turn.runningLog), oldest first, its CR 708.9 /
-    -- 702.106e end-of-game reveals included; in a seat's view, what it witnessed.
+    -- | That turn's log, oldest first, end-of-game reveals included; in a seat's view, what it saw.
     events :: Seq.Seq LoggedEvent.LoggedEvent
   }
   deriving (Eq, Ord, Show)

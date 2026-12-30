@@ -6,21 +6,12 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 
--- | CR 702.179: "reduce that opponent's speed by 1. This effect can't reduce
--- their speed below 1" (Spikeshell Harrier). Not a Parun.Types.PlayerQuantity,
--- which has no floor.
+-- | CR 702.179: reduce a player's speed, though not below `floor` (Spikeshell Harrier).
 data SpeedDecrease = MkSpeedDecrease
-  { -- | Whose speed drops. PlayerRef.HolderOfBound is what the one producer
-    -- writes -- "that opponent" is the player whose permanent the ability
-    -- targeted, and CR 608.2h is what still answers once the same ability has
-    -- bounced it.
+  { -- | Whose speed drops.
     player :: PlayerRef.PlayerRef,
-    -- | By how much. A Quantity like every other printed amount, though the one
-    -- producer prints a literal 1.
     quantity :: Quantity.Quantity,
-    -- | The lowest speed this effect may leave, the CARD's own clause: CR
-    -- 702.179 sets no floor, so a card that printed none writes 0. Shadows the
-    -- Prelude's `floor`, the wire format's key being the field name.
+    -- | The lowest speed this effect may leave, by the card's own clause; 0 where it prints none.
     floor :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

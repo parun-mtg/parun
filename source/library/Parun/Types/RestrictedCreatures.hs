@@ -5,23 +5,13 @@ module Parun.Types.RestrictedCreatures where
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
--- | Which objects a resolution-generated rules-modifying effect covers, by CR
--- 611.2c's two readings: the objects it named when it began, and a class it
--- re-reads thereafter. Creatures for every combat carrier; Exhaustion's
--- prohibition reaches lands too.
---
--- PARAMETRIC in what the first arm names: a card writes @RestrictedCreatures
--- ObjectRef@ and the store holds @RestrictedCreatures ObjectId@, the ref having
--- been read once as the effect began.
+-- | Which objects a resolution-generated rules-modifying effect covers, by
+-- CR 611.2c's two readings: the objects it named when it began, and a class it
+-- re-reads thereafter. Not only creatures: Exhaustion's prohibition reaches
+-- lands too.
 data RestrictedCreatures named
-  = -- | The permanents a ref names, read once at resolution -- Netter en-Dal's
-    -- "target creature". A fixed object, not a class: CR 400.7 makes the same
-    -- card returning a new object, so a frozen id is exactly the printed set.
+  = -- | The permanents a ref names, read once; one that leaves and returns isn't one (CR 400.7).
     Named named
-  | -- | CR 611.2c's third sentence: every object matching the Filter, re-read
-    -- whenever the effect is asked -- Chronomantic Escape's "creatures". A
-    -- restriction on a declaration modifies no characteristic and no controller,
-    -- so it reaches permanents that were not on the battlefield when it began.
-    -- Bad Wolf Bay's entry prohibition matches cards in exile.
+  | -- | CR 611.2c: every object matching, re-read whenever asked, later arrivals included.
     Matching (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)

@@ -8,6 +8,6 @@ import qualified Numeric.Natural as Natural
 data RolledNumber
   = -- | A number printed on the card (Critical Hit's "a natural 20").
     Stated Natural.Natural
-  | -- | CR 706.1a: the N of the die rolled (Netherese Puzzle-Ward's "highest natural result").
+  | -- | CR 706.1a: the N of the die rolled.
     Highest
   deriving (Eq, Ord, Show)

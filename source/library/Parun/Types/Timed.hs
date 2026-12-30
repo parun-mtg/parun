@@ -10,9 +10,7 @@ import qualified Parun.Types.When as When
 -- timeline order.
 data Timed = MkTimed
   { when :: When.When,
-    -- | The object whose prompt this answers, where several prompts share one
-    -- moment in an order a scenario cannot predict (CR 510.1's per-attacker
-    -- assignments). It selects the entry rather than annotating the head.
+    -- | The object whose prompt this answers, where several prompts share a moment (CR 510.1).
     source :: Maybe Reference.Reference,
     entry :: Entry.Entry
   }

@@ -10,8 +10,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.SpellExile as SpellExile
 
 -- | CR 616.1: ONE CANDIDATE of the choice of which applicable replacement or
--- prevention effect to apply next: the part of a
--- Parun.Types.ReplacementCandidate the player being asked is shown.
+-- prevention effect to apply next, as the player being asked is shown it.
 --
 -- EQUAL ENTRIES must IMPLY INTERCHANGEABLE CANDIDATES
 -- (Parun.Engine.Replacement.choose's `distinguishing`). Two candidates alike
@@ -19,16 +18,12 @@ import qualified Parun.Types.SpellExile as SpellExile
 -- where one source installed two floating rows of one effect, and `origin` is
 -- constant across the bucket.
 --
--- `effect` is the DISCRIMINATOR (#74): Coldsteel Heart's "This artifact enters
--- tapped" and "As this artifact enters, choose a color" are two applicable
--- entry replacements on one source, in one CR 616.1e bucket.
---
--- The EFFECT ITSELF rather than an ordinal index, for TriggerEntry's reasons.
+-- `effect` is the DISCRIMINATOR between two applicable replacements on one
+-- source in one bucket.
 data ReplacementEntry = MkReplacementEntry
   { source :: ObjectId.ObjectId,
     effect :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
-    -- | CR 702.88a / 716.3d: what tells rebound's exile of a spell from its
-    -- Adventure's, equal in both fields above.
+    -- | CR 702.88a / 716.3d: what tells rebound's exile of a spell from its Adventure's.
     spellExile :: Maybe SpellExile.SpellExile
   }
   deriving (Eq, Ord, Show)

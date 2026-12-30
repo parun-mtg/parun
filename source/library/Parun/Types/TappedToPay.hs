@@ -14,8 +14,7 @@ data TappedToPay = MkTappedToPay
     -- | The spell, or the permanent whose ability it is (CR 113.7).
     source :: ObjectId.ObjectId,
     keyword :: Maybe KeywordFamily.KeywordFamily,
-    -- | CR 608.2i: the permanent as it was tapped; Nothing where the rest of the
-    -- payment moved it, whose last known information (CR 608.2h) answers.
+    -- | CR 608.2i: the permanent as tapped; Nothing if the payment then moved it (CR 608.2h).
     snapshot :: Maybe ObjectSnapshot.ObjectSnapshot
   }
   deriving (Eq, Ord, Show)

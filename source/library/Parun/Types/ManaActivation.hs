@@ -6,23 +6,16 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ObjectId as ObjectId
 
--- | One mana ability a payer activated in a CR 605.3a mana window, as CR 734.1
--- offers it back: its sources, and the mana it took from and gave to the
--- payer's pool, which the rule's "unless" clause reads.
+-- | One mana ability a payer activated in a CR 605.3a mana window, as CR 734.1 offers it back.
 --
--- Deliberately no codec: a payment in flight is never serialised.
+-- No codec: a payment in flight is never serialised.
 data ManaActivation = MkManaActivation
-  { -- | The source whose ability this was -- or, where re-based activations
-    -- could not be told apart, every one of their sources.
+  { -- | Its source, or every source of re-based activations that could not be told apart.
     sources :: NonEmpty.NonEmpty ObjectId.ObjectId,
-    -- | The mana its cost took from the payer's pool (CR 602.2b); for a group,
-    -- what its members took from outside it (Parun.Engine.Cost.groupActivations).
+    -- | What its cost took from the payer's pool (CR 602.2b); a group's, only from outside it.
     spent :: [ManaUnit.ManaUnit],
-    -- | The mana it, and the triggered mana abilities it caused, added to the
-    -- payer's pool (CR 106.4); for a group, what its members' costs left of
-    -- it.
+    -- | What it and its triggers added to the pool (CR 106.4); a group's, less its members' costs.
     added :: [ManaUnit.ManaUnit],
-    -- | Whether CR 734.1 offers it back: False for a CR 116.2c special action
-    -- taken in the window, which is no mana ability and stands.
+    -- | Whether CR 734.1 offers it back: False for a CR 116.2c special action, no mana ability.
     reversible :: Bool
   }

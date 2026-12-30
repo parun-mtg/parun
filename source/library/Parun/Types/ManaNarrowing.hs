@@ -8,25 +8,17 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.XConfinement as XConfinement
 
--- | CR 601.2h / 602.2b: the mana a payment's own spend rule admits, resolved
--- from its Parun.Types.ManaSpecification -- the types (Nothing for any;
--- Throne of Eldraine), and the production tags every mana must carry (CR
--- 106.3; Security Rhox).
+-- | CR 601.2h / 602.2b: the mana a payment's own spend rule admits: its types
+-- (Nothing for any), and the production tags every mana must carry (CR 106.3).
 --
--- The announced cost narrows nothing: it is the one fact about the payment's
--- cost that Parun.Engine.Cost.substituteX erases, carried here because every
--- road asking CR 106.6's question already carries this record. Nor does the X
--- confinement: it narrows the mana X takes and no other, so
--- Parun.Engine.Cost.confineX lays it on the total cost.
+-- `announcedCost` narrows nothing, and `onX` only the mana X takes
+-- (Parun.Engine.Cost.confineX).
 data ManaNarrowing = MkManaNarrowing
   { types :: Maybe (Set.Set ManaType.ManaType),
     tags :: Set.Set ProductionTag.ProductionTag,
-    -- | CR 107.3 / 601.2b: the mana cost as announced, its {X} still a symbol,
-    -- which Rosheen Meanderer's "costs that contain {X}" reads once the cost
-    -- paid has none left (Parun.Engine.Mana.admitsUnder).
+    -- | CR 107.3 / 601.2b: the mana cost as announced, {X} still a symbol, unlike the cost paid.
     announcedCost :: ManaCost.ManaCost,
-    -- | CR 601.2h / 602.2b: the mana an activation's X admits
-    -- (Parun.Types.ActivationRestriction.SpendOnlyOnX), Nothing for any.
+    -- | CR 601.2h / 602.2b: the mana an activation's X admits, Nothing for any.
     onX :: Maybe XConfinement.XConfinement
   }
   deriving (Eq, Ord, Show)

@@ -5,17 +5,11 @@ module Parun.Types.TargetCount where
 import qualified Numeric.Natural as Natural
 
 -- | CR 601.2c: how many targets one instance of the word "target" takes,
--- `least` through `most`. "Target creature" is 1 to 1, CR 115.6's "up to one
--- target creature" 0 to 1, and "any number of target creatures" 0 to no
--- maximum.
+-- `least` through `most`. Nothing is "any number", so read `most` through
+-- `ceilingOn`.
 --
--- `most` is a Maybe because "any number" names no maximum. The board is then
--- the only ceiling, so every reader of `most` asks `ceilingOn` with the
--- candidate count rather than reading the field.
---
--- `least <= most` and `1 <= most` are invariants nothing in this module
--- maintains: Parun.Codec.TargetCount rejects a range that breaks either. An
--- impossible range makes a mode unfillable rather than making anything crash.
+-- `least <= most` and `1 <= most` are not maintained here:
+-- Parun.Codec.TargetCount rejects a range that breaks either.
 data TargetCount = MkTargetCount
   { least :: Natural.Natural,
     most :: Maybe Natural.Natural
@@ -34,13 +28,11 @@ upTo n = MkTargetCount {least = 0, most = Just n}
 anyNumber :: TargetCount
 anyNumber = MkTargetCount {least = 0, most = Nothing}
 
--- CR 601.2c: the most targets this count can be announced with on a board
--- offering `candidates` legal recipients -- the printed maximum where the card
--- states one, and the candidates themselves where it says "any number".
+-- CR 601.2c: the most targets this count can be announced with, out of
+-- `candidates` legal recipients.
 ceilingOn :: Natural.Natural -> TargetCount -> Natural.Natural
 ceilingOn candidates = maybe candidates (min candidates) . most
 
--- May this count be answered with more than one target? True for "any number",
--- which states no maximum to compare against.
+-- May this count be answered with more than one target? True for "any number".
 plural :: TargetCount -> Bool
 plural = maybe True (> 1) . most

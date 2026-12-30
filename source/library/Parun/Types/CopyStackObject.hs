@@ -10,49 +10,32 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's CopyStackObject arm: CR 707.10's "put a
--- copy of it onto the stack" (Twincast, Lithoform Engine). ONE opcode for a
--- spell and both kinds of ability, the executor reading which off the object's
--- Source.
---
--- `targets` is stated by the card: a copy carries the original's targets (CR
--- 707.10) unless the effect says otherwise.
+-- | CR 707.10's "put a copy of it onto the stack", for a spell and both kinds
+-- of ability. A copy carries the original's targets unless `targets` says
+-- otherwise.
 data CopyStackObject ability = MkCopyStackObject
   { ref :: ObjectRef.ObjectRef,
     targets :: CopyTargets.CopyTargets,
-    -- | How many copies of each named object: CR 702.40a's "copy it for each
-    -- other spell that was cast before it this turn"; a printed "copy" is one.
+    -- | How many copies of each named object; a printed "copy" is one.
     quantity :: Quantity.Quantity,
-    -- | CR 707.10: who puts the copy onto the stack, and so owns and controls
-    -- it -- Meletis Charlatan's "the controller of target instant or sorcery
-    -- spell copies it" (PlayerRef.HolderOfBound). CR 109.5's "you" is the value
-    -- the codec elides.
+    -- | CR 707.10: who puts the copy onto the stack, so owns and controls it.
     --
-    -- PLURAL where the reference names several seats: one copy per named
-    -- player, in turn order from the active player (CR 405.3), Curse of Echoes'
-    -- "each other player".
-    --
-    -- The copy's controller is also CR 707.10c's chooser: data/scenarios/copy's
-    -- "CR 707.10 the Charlatan's copy is bob's, and bob chooses its new target"
-    -- proves it.
+    -- One copy per player where the reference names several, in turn order from
+    -- the active player (CR 405.3). The copy's controller is also CR 707.10c's
+    -- chooser
+    -- (data/scenarios/copy/cr-707-10-the-charlatan-s-copy-is-bob-s-and-bob-chooses-its.json).
     copier :: PlayerRef.PlayerRef,
-    -- | CR 707.9's "except ..." clause, empty for a copy effect that states
-    -- none (Double Major's "except it isn't legendary"). Applied by
-    -- Parun.Engine.Replacement.applyCopyExceptions into the copiable snapshot
-    -- the executor stamps on the copy.
+    -- | CR 707.9's "except ..." clause, written into the copy's copiable snapshot; empty for none.
     --
-    -- A copy of an ABILITY takes none: every arm of CopyException writes a
+    -- A copy of an ability takes none: every arm of CopyException writes a
     -- characteristic, and an ability on the stack has no card behind it to
     -- write one onto (CR 405.1).
     exceptions :: [CopyException.CopyException Quantity.Quantity ability],
-    -- | The slot the copies made are bound under, Parun.Types.CreateCopy's
-    -- `slot` over CR 707.10's copies -- Spinerock Tyrant's "those spells gain
-    -- wither". data/scenarios/spinerock-tyrant proves it.
+    -- | The slot the copies made are bound under (data/scenarios/spinerock-tyrant).
     slot :: Maybe SlotName.SlotName,
-    -- | The card that becomes the copy, moved from its zone onto the stack
-    -- rather than a cardless copy minted: Ertai's Meddling's "puts it onto the
-    -- stack as a copy of the original spell". Nothing is CR 707.10's ordinary
-    -- copy. data/scenarios/ertais-meddling proves it.
+    -- | The card that itself becomes the copy, moved onto the stack; Nothing mints a cardless one.
+    --
+    -- (data/scenarios/ertais-meddling)
     carrier :: Maybe ObjectRef.ObjectRef
   }
   deriving (Eq, Ord, Show)
@@ -61,7 +44,6 @@ data CopyStackObject ability = MkCopyStackObject
 defaultQuantity :: Quantity.Quantity
 defaultQuantity = Quantity.Literal 1
 
--- | CR 707.10's own answer when the effect names nobody else: the copy is put onto
--- the stack by the resolving ability's controller. The value the codec elides.
+-- | CR 707.10: the resolving ability's controller, the value the codec elides.
 defaultCopier :: PlayerRef.PlayerRef
 defaultCopier = PlayerRef.Relative PlayerRelation.You

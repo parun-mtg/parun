@@ -13,84 +13,42 @@ import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 601.3's PROHIBITION half -- a rule or effect that stops a player casting
--- a spell -- printed on a card about itself (Rally the Troops).
--- Parun.Types.CastingPermission is the other half.
---
--- A LIST of these on a card, ALL of which must hold: the printed templates join
--- their clauses with "and only if".
+-- a spell -- printed on a card about itself. ALL of a card's list of these must
+-- hold.
 --
 -- Casing on it is casing on a RESTRICTION's classification, not on an effect's
 -- identity: Parun.Engine.Cast alone may, and Parun.Engine.Cost on its payment
 -- rules.
 data CastingRestriction
-  = -- | CR 500.1: castable only while the game is in the window the rider
-    -- names, on a turn its scope admits: Rally the Troops' "only during the
-    -- declare attackers step", Necrologia's "only during your end step".
-    -- Parun.Types.ActivationRestriction's arm of this name carries the same
-    -- bundle.
+  = -- | CR 500.1: only while the game is in the window the rider names, on a turn its scope admits.
     --
-    -- Parun.TurnSpec's "EndTheCombatPhase" group asserts both directions of the
-    -- PhaseSelector.CombatPhase rider on one board (Mandate of Peace).
+    -- (Parun.TurnSpec)
     DuringPhase DuringPhase.DuringPhase
-  | -- | "And only if you've been attacked this step" -- Rally the Troops,
-    -- beside its declare attackers window. A question about the combat record
-    -- asked of the CASTING player (CR 506.2, 508.1k),
-    -- Parun.Engine.Turn.attackedThisStep's: a creature needs to have attacked
-    -- YOU (Eightfold Maze's ruling). Parun.Types.ActivationRestriction has the
-    -- same arm.
-    --
-    -- data/cards/synthetic-belated-rally.json is the one card without the step
-    -- clause beside it, which is what lets a test tell CR 500.1's step from the
-    -- combat phase.
+  | -- | Only if the CASTING player has been attacked this step (CR 506.2, 508.1k).
     AttackedThisStep
-  | -- | CR 506.8b: "Cast this spell only during combat after blockers are
-    -- declared" (Curtain of Light): from the declare blockers step to the end
-    -- of the combat phase, a window no Parun.Types.PhaseSelector names.
+  | -- | CR 506.8b: only during combat after blockers are declared, in any combat phase (CR 506.8c).
     --
-    -- Parun.Engine.Turn.afterBlockersDeclared asks the combat record rather
-    -- than the phase, so CR 506.8f's skipped step admits the spell nowhere in
-    -- that phase, and every combat phase of the turn has its own window (CR
-    -- 506.8c). Parun.Types.ActivationRestriction's arm of this name shares it
-    -- (CR 506.8g).
-    --
-    -- NULLARY, rather than an after half beside BeforeStep below, which lacks
-    -- CR 506.8c's every-combat reading.
+    -- Asked of the combat record rather than the phase, so CR 506.8f's skipped
+    -- step admits the spell nowhere in that phase.
     AfterBlockersDeclared
-  | -- | CR 506.8 / 506.8d: "Cast this spell only after combat" (Jabari's
-    -- Influence): once the turn's first combat phase has ended. Nullary
-    -- rather than an after half of BeforeStep below, whose point is a step's
-    -- BEGINNING; this one is a phase's END, which no Phase names. Reader:
-    -- Parun.Engine.Turn.afterCombat.
+  | -- | CR 506.8 / 506.8d: only once the turn's first combat phase has ended.
     AfterCombat
-  | -- | CR 506.8 / 506.8d: "Cast this spell only before [the step]" -- Blood
-    -- Frenzy's "before the combat damage step". The mirror of
-    -- Parun.Types.ActivationRestriction's arm of this name (CR 506.8g), sharing
-    -- Parun.Engine.Turn.beforeStep as its reader.
+  | -- | CR 506.8 / 506.8d: only before this step first begins this turn.
     BeforeStep Phase.Phase
-  | -- | CR 506.8b / 506.8c: only during a combat phase, short of this step:
-    -- Panic's "during combat before blockers are declared". Reader:
-    -- Parun.Engine.Turn.duringCombatBefore. Proved by data/scenarios' "Panic:
-    -- the window is shut from the declare blockers step on" case.
+  | -- | CR 506.8b / 506.8c: only during a combat phase, before this step.
+    --
+    -- (data/scenarios/panic-is-refused-once-the-declare-blockers-step-begins.json)
     DuringCombatBefore CombatStep.CombatStep
-  | -- | CR 102.1: castable only on a turn the scope admits, in any phase or
-    -- step of it -- Siren's Call's "during an opponent's turn". The mirror of
-    -- Parun.Types.ActivationRestriction's arm of this name.
+  | -- | CR 102.1: only on a turn the scope admits, in any phase or step of it.
     DuringTurn TurnScope.TurnScope
-  | -- | CR 601.3: not castable during the caster's first this-many turns of the
-    -- game -- Serra Avenger's "your first, second, or third turns" is 3.
+  | -- | CR 601.3: not castable during the caster's first this-many turns of the game.
     NotDuringFirstTurns Natural.Natural
-  | -- | CR 601.3: castable only if this condition holds (Illusory Angel).
+  | -- | CR 601.3: castable only if this condition holds.
     OnlyIf Condition.Condition
-  | -- | CR 601.3 / 113.6f: castable from this zone and no other (Haakon,
-    -- Stromgald Scourge's graveyard).
+  | -- | CR 601.3 / 113.6f: castable from this zone and no other.
     OnlyFrom Zone.Zone
-  | -- | CR 601.2h: only this mana may pay the spell's X -- Consume Spirit's
-    -- "Spend only black mana on X", Emblazoned Golem's colored mana of distinct
-    -- colors. A payment rule, not a gate: Parun.Engine.Cost.confineX reads it.
+  | -- | CR 601.2h: only this mana may pay the spell's X. A payment rule, not a gate.
     SpendOnlyOnX XConfinement.XConfinement
-  | -- | CR 601.2h: only this mana may be spent to cast the spell, whichever cost
-    -- is paid -- Myr Superion's "mana produced by creatures". The mirror of
-    -- Parun.Types.ActivationRestriction's arm of this name. A payment rule, not
-    -- a gate: Parun.Engine.Cost.withSpendRules reads it.
+  | -- | CR 601.2h: only this mana may be spent to cast it, at any cost. A payment rule, not a gate.
     SpendOnly ManaSpecification.ManaSpecification
   deriving (Eq, Ord, Show)

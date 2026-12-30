@@ -7,7 +7,6 @@ module Parun.Types.DivisionBound where
 data DivisionBound
   = -- | CR 601.2d: all of it ("distribute three +1/+1 counters").
     Exactly
-  | -- | CR 601.2d: any of it ("distribute up to that many +1/+1 counters",
-    -- Lathiel, the Bounteous Dawn).
+  | -- | CR 601.2d: any of it ("distribute up to that many +1/+1 counters").
     UpTo
   deriving (Bounded, Enum, Eq, Ord, Show)

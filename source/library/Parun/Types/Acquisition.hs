@@ -7,16 +7,13 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 607.5: which acquisition of an object's abilities an ability came with.
--- A pair of linked abilities acquired by one effect is linked only to each
--- other, so information one of them notes is keyed by this, and the other reads
+-- What a linked ability notes is keyed by this, and the other of its pair reads
 -- only what was noted under its own.
 data Acquisition
-  = -- | CR 607.1: the abilities the object has of its own -- printed, or the
-    -- copiable values it entered with (CR 707.5).
+  = -- | CR 607.1: its own, printed or in the copiable values it entered with (CR 707.5).
     Own
-  | -- | CR 607.5: the abilities a copy effect, or an exchange of text boxes (CR
-    -- 612.5), gave it after it entered, named by that effect's timestamp (CR 613.7).
+  | -- | CR 607.5: given after it entered by a copy effect or CR 612.5's exchange, by its timestamp.
     Copied Timestamp.Timestamp
-  | -- | CR 607.5: abilities another object lends it, named by each lender, the last first (Parun.Engine.Binding.acquiredSources).
+  | -- | CR 607.5: lent by other objects, named by each lender, the last first.
     Lent (NonEmpty.NonEmpty ObjectId.ObjectId)
   deriving (Eq, Ord, Show)

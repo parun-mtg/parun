@@ -9,7 +9,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.CounterKind as CounterKind
 
--- | PARAMETRIC for Parun.Types.CounterKind's reason: the keyword codec is
+-- | PARAMETRIC in the keyword: its codec is
 -- threaded through rather than closed over, so 'Keyword' below never names
 -- 'Parun.Codec.Keyword' directly. CR 122.1b's keyword counter carries the
 -- keyword it grants, which is why that arm has a payload at all rather than

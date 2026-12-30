@@ -3,8 +3,8 @@
 module Parun.Types.PlayPermissionOrigin where
 
 -- | Which RULE granted an ExilePlayPermission: CR 716.3d's own cannot cast the
--- card as an Adventure, and no other carries that exclusion. No consumer may ask
--- WHICH effect granted it.
+-- card as an Adventure, and no other carries that exclusion. No consumer may
+-- ask WHICH effect granted it.
 data PlayPermissionOrigin
   = -- | CR 716.3d's own permission, written as the Adventure spell resolves.
     Adventure

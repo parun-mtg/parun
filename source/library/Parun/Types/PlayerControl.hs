@@ -7,24 +7,18 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 724: one player being controlled by another -- who decides for them, for
--- how long, and what rule 724.7's restriction says they may do.
---
--- Keyed per controlled player in GameState.control. A record and not a bare
--- Decider because rule 724.2's control is scoped to one resolution while rule
--- 724.1's runs for a turn, and rule 724.3 lets neither assume the controlled
--- player is the active one; see #881.
+-- how long, and what CR 724.7's restriction says they may do. Keyed per
+-- controlled player in GameState.control; the controlled player need not be the
+-- active one (CR 724.3).
 data PlayerControl = MkPlayerControl
   { decider :: Decider.Decider,
     duration :: ControlDuration.ControlDuration,
-    -- | CR 724.7's restriction, in the one form a card prints it: Word of
-    -- Command's "the player can activate mana abilities only if they're from
-    -- lands that player controls and only if mana they produce is spent".
-    -- False is CR 724.1's unrestricted control.
+    -- | CR 724.7: mana abilities only of lands they control and only if the mana is spent.
     manaFromLandsOnly :: Bool,
-    -- | When the controlling effect was created, which is what CR 724.1a's
-    -- "the last one to be created is the one that works" orders by -- not when
-    -- its row took hold. A static ability's effect is as old as its permanent
-    -- (CR 613.7a), so an Opposition Agent already on the battlefield loses to a
+    -- | CR 724.1a: when the controlling effect was CREATED, by which the last one works.
+    --
+    -- Not when its row took hold: a static ability's effect is as old as its
+    -- permanent (CR 613.7a), so an Opposition Agent already out loses to a
     -- Mindslaver activated after it.
     timestamp :: Timestamp.Timestamp
   }

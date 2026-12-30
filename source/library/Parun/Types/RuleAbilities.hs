@@ -21,13 +21,10 @@ import qualified Parun.Types.TargetRestriction as TargetRestriction
 import qualified Parun.Types.UntapRestriction as UntapRestriction
 
 -- | CR 613.11: the ability families whose continuous effects "affect game rules
--- rather than objects" -- the lists Parun.Types.Face carries beside its
--- keywords and its static abilities, and which no layer of CR 613 touches.
+-- rather than objects", which no layer of CR 613 touches.
 --
--- ONE bundle rather than a field each on Parun.Types.ProjectedCharacteristics,
--- so CR 702.140e's union is one `<>` and CR 707.2a's copy one field, and a new
--- family cannot be left out of either. Face keeps them apart because a card's
--- JSON names each one.
+-- ONE bundle, so that a new family cannot be left out of CR 702.140e's union or
+-- CR 707.2a's copy.
 data RuleAbilities = MkRuleAbilities
   { -- | CR 602.5: "its activated abilities can't be activated" (Arrest).
     activationProhibitions :: [ActivationProhibition.ActivationProhibition],
@@ -35,51 +32,38 @@ data RuleAbilities = MkRuleAbilities
     attachRestrictions :: [AttachRestriction.AttachRestriction],
     -- | CR 508.1h: Ghostly Prison's {2} per attacking creature.
     attackCosts :: [AttackCost.AttackCost],
-    -- | CR 702.3b / 302.6 / 514.2: "this creature can attack as though it didn't
-    -- have defender" (Prison Barricade kicked), "as though it had haste",
-    -- "damage isn't removed from this creature during cleanup steps".
+    -- | CR 702.3b / 302.6 / 514.2: "this creature can attack as though it didn't have defender".
     rulePermissions :: [RulePermission.RulePermission],
-    -- | CR 508.1d: "creatures ... attack each combat if able" (Curse of the
-    -- Nightly Hunt).
+    -- | CR 508.1d: "creatures ... attack each combat if able".
     attackRequirements :: [AttackRequirement.AttackRequirement],
     -- | CR 509.1d: Oppressive Rays' {3} per blocking creature.
     blockCosts :: [BlockCost.BlockCost],
-    -- | CR 509.1a: "this creature can block an additional creature each combat"
-    -- (Foriysian Brigade).
+    -- | CR 509.1a: "this creature can block an additional creature each combat".
     blockPermissions :: [BlockPermission.BlockPermission],
     -- | CR 509.1c: "all creatures able to block enchanted creature do so" (Lure).
     blockRequirements :: [BlockRequirement.BlockRequirement],
     -- | CR 508.1c / 509.1b: "enchanted creature can't attack or block" (Pacifism).
     combatRestrictions :: [CombatRestriction.CombatRestriction],
-    -- | CR 122.1 / 122.6: "counters can't be put on ..." (Solemnity) or "removed from ..." (Fear of Sleep Paralysis).
+    -- | CR 122.1 / 122.6: "counters can't be put on ..." or "removed from ...".
     counterRestrictions :: [CounterRestriction.CounterRestriction],
-    -- | CR 702.122d / 702.196b: "enchanted creature can't ... crew Vehicles"
-    -- (Revoke Privileges), "can't be beamed up" (Marooned).
+    -- | CR 702.122d / 702.196b: "enchanted creature can't ... crew Vehicles", "can't be beamed up".
     keywordCostRestrictions :: [KeywordCostRestriction.KeywordCostRestriction],
-    -- | CR 101.2 / CR 400.4a (see Parun.Types.EntryRestriction): "creature cards
-    -- in graveyards and libraries can't enter the battlefield" (Grafdigger's Cage).
+    -- | CR 101.2 / CR 400.4a: "creature cards in graveyards and libraries can't enter ...".
     entryRestrictions :: [EntryRestriction.EntryRestriction],
-    -- | CR 101.2: "creatures you control but don't own ... can't be sacrificed"
-    -- (Garland, Royal Kidnapper), "it can't be turned face up" (Unable to Scream).
+    -- | CR 101.2: "creatures ... can't be sacrificed", "it can't be turned face up".
     objectRestrictions :: [ObjectRestriction.ObjectRestriction],
-    -- | CR 115 / 101.2: "creatures can't be the targets of spells" (Dense
-    -- Foliage).
+    -- | CR 115 / 101.2: "creatures can't be the targets of spells".
     targetRestrictions :: [TargetRestriction.TargetRestriction Affected.Affected],
-    -- | CR 502.3: "each land with an activated ability that isn't a mana ability
-    -- doesn't untap during its controller's untap step" (Tsabo's Web), and "you
-    -- may choose not to untap this artifact during your untap step" (Amber
-    -- Prison).
+    -- | CR 502.3: "each land ... doesn't untap", "you may choose not to untap this artifact".
     untapRestrictions :: [UntapRestriction.UntapRestriction],
-    -- | CR 122.4: "can't have more than seven dream counters on it" (Rasputin
-    -- Dreamweaver).
+    -- | CR 122.4: "can't have more than seven dream counters on it".
     counterLimits :: [CounterLimit.CounterLimit]
   }
   deriving (Eq, Ord, Show)
 
 -- | CR 702.140e: a merged permanent has all abilities of each card representing
--- it, which for these families is concatenation. Field by field rather than a
--- derived instance, so a new field cannot be added without -Werror naming this
--- site.
+-- it. Field by field rather than a derived instance, so a new field cannot be
+-- added without -Werror naming this site.
 instance Semigroup RuleAbilities where
   left <> right =
     MkRuleAbilities
@@ -101,9 +85,7 @@ instance Semigroup RuleAbilities where
         counterLimits = counterLimits left <> counterLimits right
       }
 
--- | An object with no card behind it (an ability on the stack) has none of
--- these, which is also what CR 613.1f's strip would leave if any layer reached
--- them.
+-- | An object with no card behind it (an ability on the stack) has none of these.
 instance Monoid RuleAbilities where
   mempty =
     MkRuleAbilities

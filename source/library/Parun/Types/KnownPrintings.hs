@@ -18,8 +18,7 @@ import qualified Parun.Types.Zone as Zone
 -- asks of all of them. Built by `fromMap` alone, which derives the lazy fields
 -- from `byId`, so they never go stale; comparing or showing one reads `byId`.
 data KnownPrintings = UnsafeKnownPrintings
-  { -- | By the id the objects carry; two ids naming one card is benign
-    -- (CR 109.3).
+  { -- | By the id the objects carry; two ids naming one card is benign (CR 109.3).
     byId :: !(Map.Map PrintingId.PrintingId Printing.Printing),
     -- | Those with a static ability on any face.
     withStatics :: Set.Set PrintingId.PrintingId,

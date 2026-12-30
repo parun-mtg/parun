@@ -14,8 +14,7 @@ data Request = MkRequest
     question :: Question.Question,
     -- | Why the previous answer to this question could not be read.
     problem :: Maybe Text.Text,
-    -- | CR 730.1a: how many games the question's game is a subgame within, 0
-    -- for the main game (Asked.enclosing).
+    -- | CR 730.1a: how many games the question's game is a subgame within, 0 for the main game.
     depth :: Natural.Natural
   }
   deriving (Eq, Show)

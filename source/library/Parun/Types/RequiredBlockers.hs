@@ -7,10 +7,8 @@ import qualified Numeric.Natural as Natural
 -- | CR 509.1c: how many creatures blocking an attacker obey a group blocking
 -- requirement (Parun.Types.RequirementArity.AnySubject).
 data RequiredBlockers
-  = -- | This many or more: one for "must be blocked if able" (Gaea's Protector),
-    -- two for "by two or more creatures" (Gorm the Great).
+  = -- | This many or more; one is "must be blocked if able".
     AtLeast Natural.Natural
-  | -- | Exactly one, as ONE requirement, so a second blocker un-obeys it
-    -- (Nacatl War-Pride and its ruling).
+  | -- | Exactly one, as ONE requirement, so a second blocker un-obeys it (Nacatl War-Pride).
     ExactlyOne
   deriving (Eq, Ord, Show)

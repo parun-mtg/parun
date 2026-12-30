@@ -11,30 +11,19 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourceChoices as SourceChoices
 
--- | CR 113.7: the source of a player-effect row, as
--- Parun.Engine.PlayerEffect.applying hands it to every consumer.
---
--- Runtime-only and never written: no codec, because nothing stores one.
+-- | CR 113.7: the source of a player-effect row, runtime-only.
 data RowSource = MkRowSource
   { -- | The object the row came from, Nothing for a row no object printed.
     object :: Maybe ObjectId.ObjectId,
-    -- | CR 608.2h: a stored row's choices, baked as it began
-    -- (Parun.Types.ActivePlayerEffect.choices). Nothing for a printed row,
-    -- whose choices CR 611.3a reads off the permanent live.
+    -- | CR 608.2h: a stored row's choices, baked as it began; Nothing reads a printed row's live.
     choices :: Maybe SourceChoices.SourceChoices,
-    -- | CR 607.5: the name of the ability a stored row came from
-    -- (Parun.Types.ActivePlayerEffect.ability), which pairs its references to
-    -- exiled cards. Nothing for a printed row, a static ability no object
-    -- acquires from an exiled card.
+    -- | CR 607.5: the name of the ability a stored row came from; Nothing for a printed row.
     ability :: Maybe AbilityName.AbilityName,
-    -- | A stored row's bound slots (Parun.Types.ActivePlayerEffect.slots),
-    -- which a Filter.IsBound in the row reads. Empty for a printed row.
+    -- | A stored row's bound slots, for a Filter.IsBound in the row; empty for a printed row.
     slots :: Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId),
-    -- | CR 109.5: the row's controller, its "you". Nothing for a source built
-    -- only to match a filter against (liveSource).
+    -- | CR 109.5: the row's "you"; Nothing for a source built only to match a filter against.
     controller :: Maybe PlayerId.PlayerId,
-    -- | When a stored row began (Parun.Types.ActivePlayerEffect.began).
-    -- Nothing for a printed row, which CR 611.3a applies at any moment.
+    -- | When a stored row began; Nothing for a printed row, applying at any moment (CR 611.3a).
     began :: Maybe EventGroup.EventGroup
   }
   deriving (Eq, Ord, Show)

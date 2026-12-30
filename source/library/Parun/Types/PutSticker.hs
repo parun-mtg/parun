@@ -21,11 +21,9 @@ data PutSticker = MkPutSticker
     ticketCap :: Maybe Quantity.Quantity,
     -- | CR 123.3c: "without paying that sticker's ticket cost".
     free :: Bool,
-    -- | CR 123.6e: the slot the placed sticker is bound under, for "that
-    -- sticker".
+    -- | CR 123.6e: the slot the placed sticker is bound under.
     bound :: Maybe SlotName.SlotName,
-    -- | CR 123.3: "you may put", the placer declining among the stickers
-    -- (Knight in _____ Armor's as-enters placement, which no clause wraps).
+    -- | CR 123.3: whether the placer may decline among the stickers.
     optional :: Bool
   }
   deriving (Eq, Ord, Show)

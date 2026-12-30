@@ -12,13 +12,11 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
--- | CR 603.7a: the delayed triggered ability a Parun.Types.WhenSpent created as its
--- mana was produced, carried on each unit (Parun.Types.ManaUnit) until the unit
--- is spent. CR 106.6a: one per mana produced.
+-- | CR 603.7a: a delayed triggered ability created as its mana was produced,
+-- one per mana (CR 106.6a), carried on the unit until it is spent.
 --
--- The ability's text, source and controller are fixed at creation (CR 603.7a,
--- 603.7e), so they are stamped here rather than looked up at the spend, when the
--- source may be gone.
+-- Its text, source and controller are fixed then (CR 603.7e) and stamped here,
+-- since the source may be gone by the spend.
 data SpendTrigger = MkSpendTrigger
   { casts :: Filter.Filter Keyword.Keyword,
     activations :: Bool,
@@ -26,9 +24,7 @@ data SpendTrigger = MkSpendTrigger
     ability :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card),
     source :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId,
-    -- | CR 603.7b's stated duration, begun as the mana was produced
-    -- (Parun.Types.DelayedTrigger's expiry). Parun.Engine.Expiry's sweeps end the
-    -- ability and leave the mana.
+    -- | CR 603.7b: the stated duration, whose end takes the ability and leaves the mana.
     expiry :: Maybe Expiry.Expiry
   }
   deriving (Eq, Ord, Show)

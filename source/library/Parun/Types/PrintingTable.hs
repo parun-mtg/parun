@@ -11,8 +11,7 @@ import qualified Parun.Types.PrintingEntry as PrintingEntry
 data PrintingTable = MkPrintingTable
   { -- | The day MTGJSON's data was built.
     date :: Text.Text,
-    -- | By set code, as MTGJSON writes it (upper case), then by collector
-    -- number.
+    -- | By set code, as MTGJSON writes it (upper case), then by collector number.
     printings :: Map.Map Text.Text (Map.Map Text.Text PrintingEntry.PrintingEntry)
   }
   deriving (Eq, Show)

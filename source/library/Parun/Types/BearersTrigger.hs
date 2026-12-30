@@ -8,18 +8,15 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 
 -- | A rule over the triggering of an object's triggered abilities, a
--- permanent's, a spell's (Echoes of Eternity) or a dungeon's (Hama Pashar, Ruin
--- Seeker), whatever their event, read for the player whose abilities they are
--- (Parun.Types.PlayerEffect.BearersTrigger).
+-- permanent's, a spell's or a dungeon's, whatever their event, read for the
+-- player whose abilities they are (Parun.Types.PlayerEffect.BearersTrigger).
 data BearersTrigger = MkBearersTrigger
-  { -- | CR 113.7: whose abilities it applies to, CR 109.5's "you" being the
-    -- bearer's controller, or a dungeon card's owner. Neither a dungeon card
-    -- (CR 309.2c) nor a spell (CR 112.1) is a permanent, so a row about
-    -- permanents says IsInZone Battlefield (Parun.CardSpec's "CR 309.2c / 109.2
-    -- no bearer filter reaches a dungeon card or a spell unless it names one").
+  { -- | CR 113.7: whose abilities; CR 109.5's "you" is the bearer's controller or dungeon's owner.
+    --
+    -- A dungeon card (CR 309.2c) and a spell (CR 112.1) match too, so a row
+    -- about permanents says IsInZone Battlefield (Parun.CardSpec).
     bearers :: Filter.Filter Keyword.Keyword,
-    -- | CR 702: which of them, by the keyword that minted them (Nowhere to
-    -- Run's "ward abilities"), or Nothing for every one (Sanctum of All).
+    -- | CR 702: which of them, by the keyword that minted them; Nothing for every one.
     abilities :: Maybe (KeywordDesignator.KeywordDesignator Keyword.Keyword),
     triggering :: EntryTriggering.EntryTriggering
   }

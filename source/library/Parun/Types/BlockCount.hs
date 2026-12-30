@@ -14,7 +14,6 @@ data BlockCount
     Once
   | -- | CR 509.3b / 509.3d: once for each admitted creature on the other side.
     EachCreature (Filter.Filter Keyword.Keyword)
-  | -- | CR 509.3e: once as the admitted creatures on the other side reach at
-    -- least this many.
+  | -- | CR 509.3e: once as the admitted creatures on the other side reach at least this many.
     AtLeast Natural.Natural (Filter.Filter Keyword.Keyword)
   deriving (Eq, Ord, Show)

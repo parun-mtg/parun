@@ -54,68 +54,47 @@ import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 
--- | CR 603.2: the pattern that fires a triggered ability. Only
--- Parun.Engine.Event.Core may case on it for RULES purposes.
+-- | CR 603.2: the pattern that fires a triggered ability.
 --
--- A Self- condition compares ids, so it never needs CR 608.2h last known
--- information. A filtered condition reads the subject's characteristics, and so
--- does.
+-- A Self- condition compares ids and needs no last known information
+-- (CR 608.2h); a filtered one reads the subject's characteristics, and so does.
 data TriggerCondition
   = -- | CR 603.6a: a permanent enters the battlefield.
     Enters EntersTrigger.EntersTrigger
-  | -- | CR 603.2b: "at the beginning of [each|your] <step>"; the TurnScope
-    -- decides whose turn qualifies.
+  | -- | CR 603.2b: a step or phase begins, on a turn the TurnScope admits.
     StepBegins StepBegins.StepBegins
-  | -- | CR 603.8: a state trigger, armed again only once the ability has left
-    -- the stack.
+  | -- | CR 603.8: a state trigger, armed again only once the ability has left the stack.
     StateIs StateTrigger.StateTrigger
-  | -- | CR 603.2 / 120.1: a permanent or spell dealt damage (Spirit Link,
-    -- Questing Beast, Phage the Untouchable, Teysa, Envoy of Ghosts).
+  | -- | CR 603.2 / 120.1: a permanent or spell dealt damage.
     DealsDamage DamageTrigger.DamageTrigger
-  | -- | CR 120.3 / 603.2c: a permanent was dealt damage of the kind, once per
-    -- simultaneous batch or per source (Ripjaw Raptor, Belltower Sphinx).
+  | -- | CR 120.3 / 603.2c: a permanent was dealt damage of the kind, once per batch or per source.
     IsDealtDamage PermanentIsDealtDamage.PermanentIsDealtDamage
-  | -- | CR 120.3 / 603.2c: a player the relation admits, or one of their
-    -- planeswalkers, was dealt damage of the kind, once per simultaneous batch
-    -- or per damaged recipient (Fblthp, Impossibly Lost; Lich, Vengeful Pharaoh).
+  | -- | CR 120.3 / 603.2c: a player or their planeswalker was dealt damage, per batch or each.
     PlayerIsDealtDamage PlayerIsDealtDamage.PlayerIsDealtDamage
-  | -- | CR 603.2c's batch reading of DealsDamage's damage to a player, once per
-    -- simultaneous batch, damagers' controller and damaged player (Pia Nalaar,
-    -- Chief Mechanic; The Thing, Ben Grimm).
+  | -- | CR 603.2c: permanents dealt damage to a player, once per batch, controller and player.
     PermanentsDealDamageToPlayer PermanentsDealDamageToPlayer.PermanentsDealDamageToPlayer
-  | -- | CR 726.2: a creature dealt combat damage to the holder of this crown.
-    -- Borne by no card.
+  | -- | CR 726.2: a creature dealt combat damage to this crown's holder. Borne by no card.
     CreatureDealtCombatDamageToMonarch Crown.Crown
-  | -- | CR 727.2: one or more creatures a player controls dealt combat damage to
-    -- the player who has the initiative. Borne by no card.
+  | -- | CR 727.2: a player's creatures dealt combat damage to the initiative's holder. On no card.
     CreaturesDealtCombatDamageToInitiative
   | -- | CR 727.2: "you" took the initiative. Borne by no card.
     PlayerTookInitiative
-  | -- | CR 702.94a: "when you reveal this card this way" -- miracle's triggered
-    -- half, linked (CR 603.11) to the static half. Self-scoped.
+  | -- | CR 702.94a: the bearer was revealed for miracle.
     SelfRevealedForMiracle
-  | -- | CR 603.11 / 607.2h: "whenever you reveal a [quality] card this way" --
-    -- the triggered half linked to the bearer's draw-time reveal (Rowen).
+  | -- | CR 603.11 / 607.2h: a card was revealed by the bearer's linked draw-time reveal.
     RevealedThisWay RevealedThisWay.RevealedThisWay
-  | -- | CR 701.9a / 702.29c / 702.35a: a card was discarded (Bartered Cow,
-    -- Megrim, Prickly Marmoset, madness's linked half).
+  | -- | CR 701.9a / 702.29c / 702.35a: a card was discarded.
     Discards DiscardTrigger.DiscardTrigger
-  | -- | CR 701.17a: a player milled cards the Filter admits (Glowing One, The
-    -- Wise Mothman), not every library-to-graveyard move, which PutIntoZone reads.
+  | -- | CR 701.17a: a player milled matching cards, which not every library-to-graveyard move is.
     Mills MillTrigger.MillTrigger
-  | -- | CR 121.1: "whenever [a player] draws their Nth card each turn" (Erudite
-    -- Wizard), by equality on the ordinal the event carries; without an ordinal,
-    -- "whenever [a player] draws a card" (Teferi, Hero of Dominaria's emblem).
+  | -- | CR 121.1: a player drew a card or, by equality on the event's ordinal, their Nth each turn.
     PlayerDrawsNthCard PlayerDrawsNthCard.PlayerDrawsNthCard
-  | -- | CR 508.3: a trigger on attackers being declared, as a function of
-    -- Parun.Types.AttackTrigger's arity and fields.
+  | -- | CR 508.3: attackers were declared.
     Attacks AttackTrigger.AttackTrigger
-  | -- | CR 509.3: "whenever [a creature] blocks" or "becomes blocked", in each
-    -- of CR 509.3a-e's counts. Every producer reaches it: CR 509.1's
-    -- declaration, an effect that causes a creature to block or become blocked,
-    -- and a creature put onto the battlefield blocking (CR 509.4).
-    -- data/scenarios/combat-cost, data/scenarios/false-orders and
-    -- data/scenarios/keyword-trigger prove it.
+  | -- | CR 509.3: a creature blocked or became blocked, without a declaration too (CR 509.4).
+    --
+    -- (data/scenarios/combat-cost, data/scenarios/false-orders,
+    -- data/scenarios/keyword-trigger)
     Blocks BlockTrigger.BlockTrigger
   | -- | CR 603.6c: a permanent leaves the battlefield, a CR 603.10a look-back.
     Leaves LeavesTrigger.LeavesTrigger
@@ -123,224 +102,124 @@ data TriggerCondition
     LeavesZone LeavesZoneTrigger.LeavesZoneTrigger
   | -- | CR 603.6: a card is put into a zone other than the battlefield.
     PutIntoZone PutIntoZoneTrigger.PutIntoZoneTrigger
-  | -- | CR 701.26a / 701.26b / 603.2c: a permanent became tapped or untapped, per
-    -- permanent or per tapping (City of Brass, Mesmeric Orb, Deeproot Pilgrimage).
+  | -- | CR 701.26a / 701.26b / 603.2c: a permanent became tapped or untapped, each or per tapping.
     BecomesTapState BecomesTapState.BecomesTapState
-  | -- | CR 106.12a: a permanent was tapped for mana, the one the bearer is
-    -- attached to (Wild Growth) or one a Filter admits (Autumn Willow, Harmony).
+  | -- | CR 106.12a: a permanent was tapped for mana.
     TappedForMana TappedForManaTrigger.TappedForManaTrigger
-  | -- | CR 605.1b's "mana being added to a player's mana pool": "whenever a
-    -- land's ability causes you to add one or more mana of the chosen color"
-    -- (Caged Sun).
+  | -- | CR 605.1b: an ability's mana was added to a player's mana pool.
     AbilityAddsMana AbilityAddsMana.AbilityAddsMana
-  | -- | CR 605.1b's first alternative, self-scoped: "whenever a mana ability of
-    -- this creature resolves" (Tyvar the Bellicose), with the mana the
-    -- activation produced bound under Parun.Engine.Binding.eventAmount.
-    --
-    -- RESOLUTION and not that rule's other half, a mana ability being ACTIVATED
-    -- (CR 605.3b), which no card prints and which would need its own arm and
-    -- event.
+  | -- | CR 605.1b: a mana ability of the bearer resolved, its mana bound under Binding.eventAmount.
     SelfManaAbilityResolves
-  | -- | CR 701.6a: a spell or ability was countered, by a spell or ability a
-    -- related player controlled -- "a spell or ability you control counters a
-    -- spell" (Baral, Chief of Compliance), "an ability is countered" (Synthetic
-    -- Echo Silencer), "a spell you've cast is countered" (Multani's Presence,
-    -- CR 603.10e).
+  | -- | CR 701.6a: a spell or ability was countered, by one a related player controlled.
     Countered CounteringTrigger.CounteringTrigger
-  | -- | CR 615.13: "whenever damage that would be dealt to you is prevented"
-    -- (Selfless Squire), blind to which prevention effect applied.
+  | -- | CR 615.13: damage that would be dealt to a player was prevented, by whatever effect.
     DamageToPlayerPrevented PlayerRelation.PlayerRelation
-  | -- | CR 615.13 the other way round: "when damage is prevented this way"
-    -- (Phyrexian Vindicator), matching where CR 614.5's applying instance names
-    -- the bearer as its source; the Filter is over CR 120.1's damage source.
+  | -- | CR 615.13: the bearer's own effect prevented damage from a matching source (CR 120.1).
     SelfPreventsDamage (Filter.Filter Keyword.Keyword)
-  | -- | CR 701.19a / 603.7: "when it regenerates this way" (Skeleton Scavengers),
-    -- a delayed ability matching a regeneration by the shield its own
-    -- resolution created.
+  | -- | CR 701.19a / 603.7: a regeneration by the shield this ability's own resolution created.
     --
     -- Unprinted: one on an ability no resolution armed, which matches nothing;
     -- Parun.AbilitySlotLintSpec's selfRegeneratesUndelayed keeps it out.
     SelfRegenerates
-  | -- | CR 119.3 / 119.9: "whenever [a player] gains life" (Ajani's Pridemate) or
-    -- "loses life" (Exquisite Blood); CR 702.179d's "one or more opponents lose
-    -- life during your turn" too.
+  | -- | CR 119.3 / 119.9: a player gained or lost life.
     LifeChanges LifeTrigger.LifeTrigger
-  | -- | CR 603.2 / 122.6: counters of a kind were put on or removed from a
-    -- permanent (CR 715.2b's chapters, CR 310.12b's Siege, Chandra, Fire
-    -- Artisan, Protean Hydra, Wickersmith's Tools, Cloaked Cadet).
+  | -- | CR 603.2 / 122.6: counters of a kind were put on or removed from a permanent.
     CountersChange CounterTrigger.CounterTrigger
-  | -- | CR 717.2a: "when this Class becomes level N" (Stormchaser's Talent), a
-    -- crossing rather than an equality.
+  | -- | CR 717.2a: the bearer became level N, a crossing rather than an equality.
     SelfBecomesClassLevel ClassLevel.ClassLevel
-  | -- | CR 601.2i: a spell became cast, the bearer itself (Desolation Twin) or one
-    -- a Filter admits (Young Pyromancer).
+  | -- | CR 601.2i: a spell became cast, the bearer itself or one a Filter admits.
     SpellCast SpellCast.SpellCast
-  | -- | CR 602.2b / 601.2i: "whenever you activate an ability [of a ...]"
-    -- (Kurkesh, Onakke Ancient, Elrond, Moon-Reader), the Filter read against
-    -- the ability with its activator at "thatPlayer" (Avalanche of Sector 7).
+  | -- | CR 602.2b / 601.2i: an ability the Filter admits was activated, by its "thatPlayer".
     AbilityActivated (Filter.Filter Keyword.Keyword)
-  | -- | CR 601.2i / 602.2b / 603.3 / 707.10: a spell or ability the Filter admits was put onto the stack.
+  | -- | CR 601.2i / 602.2b / 603.3 / 707.10: a matching spell or ability was put onto the stack.
     PutOntoStack (Filter.Filter Keyword.Keyword)
-  | -- | CR 601.2c / 603.2c: a permanent or a player became the target of a spell
-    -- or ability (CR 702.21a's ward, Professor Hojo, Dormant Gomazoa).
+  | -- | CR 601.2c / 603.2c: a permanent or a player became the target of a spell or ability.
     BecomesTargeted BecomesTargetedTrigger.BecomesTargetedTrigger
-  | -- | CR 709.5h: "when you unlock this door", however the named half was
-    -- unlocked. Self-scoped plus the half, which is what separates a Room's two
-    -- doors.
+  | -- | CR 709.5h: the bearer's named half was unlocked, however it was.
     SelfHalfUnlocked CardName.CardName
-  | -- | CR 709.5i: the permanent gained the unlocked designation it lacked, or
-    -- gained both. Not self-scoped (Balemurk Leech).
+  | -- | CR 709.5i: a permanent became fully unlocked, by a player in the relation.
     --
-    -- The PlayerRelation reads the player who unlocked, proved by data/scenarios/room's
-    -- "CR 709.5i 'you' is the player who unlocked, not the Room's controller".
+    -- (data/scenarios/room)
     RoomFullyUnlocked PlayerRelation.PlayerRelation
-  | -- | CR 603.1b: several conditions, any of which fires the one ability that
-    -- bears them (Balemurk Leech); Parun.CardSpec's lint forbids a StateIs or a
-    -- nested AnyOf inside one.
+  | -- | CR 603.1b: any of these fires it; Parun.CardSpec forbids a StateIs or AnyOf inside.
     AnyOf [TriggerCondition]
-  | -- | CR 609.1: the condition, narrowed to an event a spell or ability's
-    -- effect caused (Sacred Ground, Spiritual Focus). Read off the
-    -- events that record a cause (Parun.Engine.Event.Binding.causeOf).
+  | -- | CR 609.1: the condition, narrowed to an event a spell or ability's effect caused.
     CausedBy (CausedBy.CausedBy TriggerCondition)
-  | -- | CR 708.7 through CR 603.2: a face-down permanent is turned face up, the
-    -- bearer itself (Skirk Marauder) or one the Filter admits (Aven Farseer), by
-    -- a player in the relation (Growing Dread).
+  | -- | CR 708.7: a face-down permanent was turned face up, by a player in the relation.
     TurnedFaceUp TurnedFaceUpTrigger.TurnedFaceUpTrigger
-  | -- | CR 701.27f: a permanent transformed, the bearer (Howlpack Piper) or one
-    -- the Filter admits (Cult of the Waxing Moon), into a face of a name or any.
+  | -- | CR 701.27f: a permanent transformed, into a face of a name or any.
     Transforms TransformTrigger.TransformTrigger
-  | -- | CR 708.9: "whenever a face-down permanent is revealed as it leaves the
-    -- battlefield" (Synthetic Unmasking Witness).
+  | -- | CR 708.9: a face-down permanent was revealed as it left the battlefield.
     FaceDownPermanentLeavesRevealed
-  | -- | A permanent the Filter admits gained this designation -- CR 702.112b's
-    -- renown (Valeron Wardens) and CR 701.37b's monstrous (Arbor Colossus).
+  | -- | CR 702.112b / CR 701.37b: a permanent the Filter admits gained this designation.
     PermanentBecomesDesignated PermanentBecomesDesignated.PermanentBecomesDesignated
-  | -- | CR 702.134c: the creature the bearer is attached to mentored another
-    -- (Aegis of the Legion). Attachment-scoped, so vacuously False while
-    -- attached to nothing or to a player (CR 303.4).
+  | -- | CR 702.134c: the creature the bearer is attached to mentored another.
     AttachedCreatureMentors
-  | -- | CR 702.110b: a creature exploited a creature (Qarsi Sadist, Skull
-    -- Skaab).
-    --
-    -- Parun.CardTriggerSpec's "CR 702.110b bounces the opponents' creatures
-    -- under the exploited creature's toughness" proves the exploited creature's
-    -- slot is readable.
+  | -- | CR 702.110b: a creature exploited a creature (Parun.CardTriggerSpec).
     Exploits ExploitTrigger.ExploitTrigger
-  | -- | CR 702.122b / 702.122e / 702.171c: the bearer crewed a Vehicle
-    -- (Gearshift Ace) or saddled a Mount (Canyon Vaulter), or, as a Vehicle,
-    -- became crewed (Mobilizer Mech).
+  | -- | CR 702.122b / 702.122e / 702.171c: the bearer crewed or saddled, or became crewed.
     --
-    -- An intervening "if" counts Parun.Engine.Binding.crewers rather than the
-    -- board, so it means only the creatures that paid for the activation that
-    -- caused the trigger (CR 702.122e). data/scenarios/crew's "CR 702.122e a
-    -- second crewing this turn does not trigger it again" proves it.
+    -- An intervening "if" counts Parun.Engine.Binding.crewers, only the
+    -- creatures that paid for this activation (data/scenarios/crew).
     Crews CrewRole.CrewRole
-  | -- | CR 603.10a: "whenever an opponent sacrifices an artifact" (Vengeful
-    -- Tracker) or "whenever you sacrifice one or more Foods" (Camellia, the
-    -- Seedmiser) -- the CR 701.21a game action, not the zone change Leaves reads.
+  | -- | CR 603.10a: permanents were sacrificed, the CR 701.21a action and not the zone change.
     PermanentSacrificed SacrificeTrigger.SacrificeTrigger
-  | -- | CR 603.3b's second class: a triggered ability triggered (Historian's
-    -- Boon, Firebender Ascension) or finished resolving (Tom Bombadil, CR
-    -- 608.2n), against GameEvent.AbilityTriggered and TriggeredAbilityFinished.
+  | -- | CR 603.3b: a triggered ability triggered, or finished resolving (CR 608.2n).
     AbilityWatch AbilityWatch.AbilityWatch
-  | -- | CR 726.1: "whenever [a player] becomes the monarch" (Custodi Lich),
-    -- however the crown was won.
+  | -- | CR 726.1: a player became the monarch, however the crown was won.
     PlayerBecomesMonarch PlayerRelation.PlayerRelation
-  | -- | CR 603.10d / 603.7: "when you lose control of" the bearer (Khârn, the
-    -- Betrayer) or an object bound earlier (Ray of Command); CR 603.10: "when you
-    -- gain control of" the bearer (Risky Move).
+  | -- | CR 603.10d / CR 603.10: "you" lost control of the bearer or a bound object, or gained it.
     ControlChanges ControlTrigger.ControlTrigger
-  | -- | CR 309.4c: "when you move your venture marker into this room".
-    -- Self-scoped through the bearer and the room index; minted by
-    -- Parun.Engine.Dungeon rather than written by card data.
+  | -- | CR 309.4c: the venture marker moved into this room, minted by Parun.Engine.Dungeon.
     RoomEntered RoomIndex.RoomIndex
-  | -- | CR 603.9: "whenever a player loses the game" (Withengar Unbound),
-    -- "when the chosen player loses the game" (Shinryu, Transcendent Rival), "when
-    -- they lose the game" of a player bound earlier (Miss Highwater), against
-    -- GameEvent.LostTheGame.
+  | -- | CR 603.9: the player named lost the game.
     PlayerLosesGame PlayerRef.PlayerRef
-  | -- | CR 305.1: "whenever you play a land" (Fastbond), from a zone or not
-    -- (Urianger Augurelt's "from exile"), against GameEvent.LandPlayed.
+  | -- | CR 305.1: a player played a land, from a named zone or any.
     PlayerPlaysLand PlaysLand.PlaysLand
-  | -- | CR 701.62b: "whenever you manifest dread" (Paranormal Analyst), against
-    -- GameEvent.ManifestedDread.
+  | -- | CR 701.62b: a player manifested dread.
     PlayerManifestsDread PlayerRelation.PlayerRelation
-  | -- | CR 700.17: "whenever you face a dilemma" (Melkotian Adjudicator),
-    -- against GameEvent.Instructed.
+  | -- | CR 700.17: a player faced a dilemma.
     PlayerFacesDilemma PlayerRelation.PlayerRelation
-  | -- | CR 700.13: "whenever you commit a crime" (Vadmir, New Blood), against
-    -- GameEvent.CommittedCrime.
+  | -- | CR 700.13: a player committed a crime.
     PlayerCommitsCrime PlayerRelation.PlayerRelation
-  | -- | CR 700.14: "whenever you expend N" (Bark-Knuckle Boxer), against
-    -- GameEvent.Expended.
+  | -- | CR 700.14: a player expended N.
     PlayerExpends PlayerExpends.PlayerExpends
-  | -- | CR 311.7: "whenever chaos ensues", a plane's chaos ability, against a
-    -- GameEvent.ChaosEnsued.
+  | -- | CR 311.7: chaos ensued.
     ChaosEnsues
-  | -- | CR 732.1a: "whenever day becomes night or night becomes day" (Firmament
-    -- Sage), against a GameEvent.DaytimeChanged.
+  | -- | CR 732.1a: day became night or night became day.
     DaytimeChanges
-  | -- | CR 701.38a: "whenever players finish voting" (Erestor of the Council),
-    -- against a GameEvent.VoteFinished.
+  | -- | CR 701.38a: players finished voting.
     PlayersFinishVoting
-  | -- | "At the beginning of the game" (Seshiro the Anointed Avatar), against a
-    -- GameEvent.GameBegan.
+  | -- | The game began (Seshiro the Anointed Avatar).
     GameBegins
-  | -- | CR 901.8 / 901.9: "whenever you roll the planar die", or a stated face
-    -- on it, against a GameEvent.PlanarDieRolled.
+  | -- | CR 901.8 / 901.9: a player rolled the planar die, or a stated face on it.
     PlayerRollsPlanarDie PlanarDieTrigger.PlanarDieTrigger
-  | -- | CR 904.9 / 312.5 / 701.31d: "When you set this scheme in motion", "When
-    -- you encounter [this phenomenon]" and "When you planeswalk to [this
-    -- plane]" (Self), and CR 701.32b's "whenever you set a non-ongoing scheme
-    -- in motion" (Matching, My Laughter Echoes), against a
-    -- GameEvent.TurnedUpOffDeck.
+  | -- | CR 904.9 / 312.5 / 701.31d / CR 701.32b: a card was turned up off its side deck.
     TurnedUpOffDeck ActingPermanent.ActingPermanent
-  | -- | CR 701.31d / 603.10g: "When you planeswalk away from [this plane]",
-    -- against a GameEvent.TurnedUpOffDeck naming the ability's own card among
-    -- those walked away from. A look-back.
+  | -- | CR 701.31d / 603.10g: the bearer was planeswalked away from, a look-back.
     SelfPlaneswalkedAwayFrom
-  | -- | CR 706.2 / 701.52a: "whenever you roll a 6" (Night Shift of the Living
-    -- Dead) or "a 4 or higher" (Mr. House, President and CEO), once per die whose
-    -- result, after every modifier, compares so with the stated number, or
-    -- whose natural result is its highest (Netherese Puzzle-Ward); for a roll
-    -- to visit, the one result the visit reads.
+  | -- | CR 706.2 / 701.52a: a die's final result compares so, or its natural one is its highest.
     PlayerRollsResult RollTrigger.RollTrigger
-  | -- | CR 702.159a: Visit -- its controller rolled to visit their Attractions
-    -- and the result is lit up on this one.
+  | -- | CR 702.159a: its controller rolled to visit, and the result is lit up on this Attraction.
     Visit
-  | -- | CR 705.2: a player won or lost a coin flip (Tavern Scoundrel, Karplusan
-    -- Minotaur).
+  | -- | CR 705.2: a player won or lost a coin flip; one nobody wins or loses matches neither.
     --
-    -- The two outcomes are not exhaustive: CR 705.2's first sentence describes
-    -- a flip nobody wins or loses, which neither matches -- proved by
-    -- data/scenarios/card-trigger's "CR 705.2 a winnerless flip fires neither
-    -- trigger".
+    -- (data/scenarios/card-trigger)
     FlipsCoin CoinFlipTrigger.CoinFlipTrigger
-  | -- | CR 702.170a / 702.170c: "when this card becomes plotted" (Aloe
-    -- Alchemist). Self-scoped, and watched for from exile.
+  | -- | CR 702.170a / 702.170c: the bearer became plotted, watched for from exile.
     SelfBecomesPlotted
-  | -- | CR 701.3a / 701.3d: an attachment link with the bearer at one end was
-    -- made or broken (Bramble Elemental, Enormous Energy Blade, Grafted Wargear).
+  | -- | CR 701.3a / 701.3d: an attachment link with the bearer at one end was made or broken.
     AttachmentChanges AttachmentTrigger.AttachmentTrigger
-  | -- | CR 603.12's reflexive triggered ability: "when you do" (The Fugitive
-    -- Doctor). It matches no GameEvent: the arm runs only when the action it
-    -- hangs off actually happened
-    -- (Parun.Engine.Resolve.Common.applyClauseEffects), so
-    -- Parun.Engine.Event.Trigger.delayedPending fires it once at the next
-    -- gather.
+  | -- | CR 603.12: "when you do": matches no event, and fires once at the next gather.
     --
-    -- CR 603.12a's "once for each of those times" is one arm per occurrence, in
-    -- a loop over them; the scenarios named under-doubling-season prove Etched
-    -- Slith's.
+    -- One arm per occurrence (CR 603.12a).
+    --
+    -- (data/scenarios/etched-slith-under-doubling-season-removes-a-counter-for-each-counter-placed.json)
     Reflexive
-  | -- | CR 603.2: "whenever [a permanent] <acts>" (Renegade Krasis, Wildgrowth
-    -- Walker), the actor being the bearer itself or one the Filter admits, per
-    -- actor or per batch (CR 603.2c).
+  | -- | CR 603.2: a permanent acts, the bearer or one admitted, each or per batch (CR 603.2c).
     PermanentActs PermanentActsTrigger.PermanentActsTrigger
-  | -- | CR 603.2: "whenever [a player] <acts>", the actor read against CR
-    -- 109.5's "you", every time or the first time each turn (Matoya, Archon
-    -- Elder; Whispering Snitch).
+  | -- | CR 603.2: a player acts, read against CR 109.5's "you", every time or the turn's first.
     PlayerActs PlayerActsTrigger.PlayerActsTrigger
-  | -- | CR 123.3: Wee Champion's "whenever you place a sticker".
+  | -- | CR 123.3: a player placed a sticker.
     PlacesSticker PlacesSticker.PlacesSticker
   deriving (Eq, Ord, Show)

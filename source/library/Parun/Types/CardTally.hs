@@ -9,9 +9,8 @@ import qualified Parun.Types.Color as Color
 data CardTally
   = -- | CR 202.3: each card's mana value.
     ManaValue
-  | -- | CR 202.1 / 107.4: the mana symbols of this colour in each card's mana
-    -- cost, a hybrid symbol counting once (Baron Helmut Zemo).
+  | -- | CR 202.1 / 107.4: this colour's mana symbols in each card's cost, a hybrid counting once.
     ManaSymbolsOf Color.Color
-  | -- | CR 205.2a: the distinct card types among them (Nethergoyf).
+  | -- | CR 205.2a: the distinct card types among them.
     CardTypes
   deriving (Eq, Ord, Show)

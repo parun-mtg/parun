@@ -9,7 +9,6 @@ import qualified Parun.Types.Quantity as Quantity
 data Again
   = -- | CR 608.2d: that player is asked after each run whether to go again.
     AskPlayer PlayerRef.PlayerRef
-  | -- | CR 608.2c: that many more runs, read once before the first; nobody is
-    -- asked.
+  | -- | CR 608.2c: that many more runs, read once before the first.
     MoreTimes Quantity.Quantity
   deriving (Eq, Ord, Show)

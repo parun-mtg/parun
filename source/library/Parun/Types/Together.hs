@@ -8,16 +8,12 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 -- | CR 601.2c: a restriction a slot's text places on its targets TOGETHER
 -- rather than on each one.
 data Together
-  = -- | Decompose's "from a single graveyard", Misinformation's "from an
-    -- opponent's graveyard": every target in one zone (CR 400.1).
+  = -- | CR 400.1: every target in one zone, "from a single graveyard".
     InOneZone
-  | -- | Behold the Sinister Six!'s "with different names": no two targets
-    -- share a value on the axis (CR 201.2b).
+  | -- | CR 201.2b: no two targets share a value on the axis, "with different names".
     Differing DifferentIn.DifferentIn
-  | -- | V.A.T.S.'s "with equal toughness": every target holds one value on the
-    -- axis in common (CR 601.2c).
+  | -- | CR 601.2c: every target holds one value on the axis in common, "with equal toughness".
     Sharing DifferentIn.DifferentIn
-  | -- | Selective Snare's "of the creature type of your choice": every target
-    -- of one subtype of the family, which the caster chooses (CR 601.2c, 205.3m).
+  | -- | CR 601.2c, 205.3m: every target of one subtype of the family, which the caster chooses.
     OfChosenSubtype SubtypeFamily.SubtypeFamily
   deriving (Eq, Ord, Show)

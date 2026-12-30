@@ -2,27 +2,18 @@
 
 module Parun.Types.CounterKindFamily where
 
--- | WHICH KIND a Parun.Types.CounterKind is, with its payload dropped. One
--- constructor for every 'Parun.Types.CounterKind' constructor, nullary ones
--- included.
+-- | Which kind a Parun.Types.CounterKind is, with its payload dropped: one
+-- constructor for every 'Parun.Types.CounterKind' constructor.
 --
--- CR 122.1 makes counters with the same name interchangeable, so
--- Parun.Codec.CounterName must reject the spelling of every kind below, and
--- that set has to be COMPLETE. Bounded and Enum here enumerate it;
--- 'Parun.Types.CounterKind' cannot derive them, two arms carrying payloads.
--- Parun.Codec.CounterName.familyOf takes no wildcard, so a new kind must pass
--- through a constructor here.
---
--- It imports NOTHING: 'Parun.Types.CounterKind' names Parun.Types.CounterName,
--- so naming the kind back would close a cycle. No codec: nothing puts a family
--- on the wire.
+-- Parun.Codec.CounterName must reject the spelling of every kind below
+-- (CR 122.1), so the set has to be COMPLETE: Bounded and Enum enumerate it, and
+-- that module's familyOf takes no wildcard.
 data CounterKindFamily
   = -- | CR 122.1a: Parun.Types.CounterKind.PlusOnePlusOne.
     PlusOnePlusOne
   | -- | CR 122.1a: Parun.Types.CounterKind.MinusOneMinusOne.
     MinusOneMinusOne
   | -- | CR 122.1b: Parun.Types.CounterKind.Keyword, whichever keyword it carries.
-    -- The payload is dropped exactly as Parun.Types.KeywordFamily drops toxic's N.
     Keyword
   | -- | CR 122.1e: Parun.Types.CounterKind.Loyalty.
     Loyalty
@@ -46,12 +37,10 @@ data CounterKindFamily
     Level
   | -- | CR 122.1j: Parun.Types.CounterKind.Hone.
     Hone
-  | -- | CR 122.1a: Parun.Types.CounterKind.UnsafePowerToughness, whatever its
-    -- numbers.
+  | -- | CR 122.1a: Parun.Types.CounterKind.UnsafePowerToughness, whatever its numbers.
     PowerToughness
-  | -- | CR 122.1: Parun.Types.CounterKind.Named, whichever name it carries. The
-    -- open arm, and with PowerToughness one of the two that reserve no
-    -- spelling -- the names it carries are what the reserved set is checked
-    -- AGAINST.
+  | -- | CR 122.1: Parun.Types.CounterKind.Named, whichever name it carries.
+    --
+    -- With PowerToughness, one of the two that reserve no spelling.
     Named
   deriving (Bounded, Enum, Eq, Ord, Show)

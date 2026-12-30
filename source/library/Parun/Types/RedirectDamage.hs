@@ -15,65 +15,29 @@ import qualified Parun.Types.Uses as Uses
 
 -- | CR 614.9's redirection: for a duration, damage of some kind headed for one
 -- recipient is dealt to another instead.
-
--- 'from' and 'to' are both an ObjectRef and are the two ends of the same
--- rewrite, so they are named rather than positional: a card file that swapped
--- them would redirect damage in the wrong direction and still decode.
 data RedirectDamage = MkRedirectDamage
   { duration :: Duration.Duration,
-    -- | PRINTED, not assumed -- Turn the Tables says "all COMBAT damage".
-    -- Nothing is a redirect naming no kind, and is elided rather than written
-    -- null.
+    -- | The kind of damage redirected; Nothing is every kind.
     kind :: Maybe DamageKind.DamageKind,
-    -- | Harm's Way's "the next 2 damage": the amount the redirection moves before
-    -- it is spent, CR 615.7's counted shape on a rule-614 rewrite. Nothing is
-    -- Turn the Tables' "all", which only the duration and `uses` end.
+    -- | CR 615.7: how much damage it moves before it is spent; Nothing is no limit.
     amount :: Maybe Quantity.Quantity,
-    -- | The recipients the redirection covers, NAMED -- Carom's "target creature".
-    -- Nothing where the card describes them instead, through the two fields
-    -- below; Parun.Types.PreventNextDamage's split. Beside a DealtBy
-    -- @direction@ it names the SOURCE instead, and the two fields below are the
-    -- far end of the event.
+    -- | The covered recipients by ref, or beside DealtBy the SOURCE; Nothing where described below.
     from :: Maybe ObjectRef.ObjectRef,
-    -- | The covered recipients DESCRIBED -- Harm's Way's "permanents you control"
-    -- -- read live at each damage event (CR 611.2c), as DamagePattern's
-    -- whatRecipient is.
+    -- | The covered recipients DESCRIBED, read live at each damage event (CR 611.2c).
     whatRecipient :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | The covered PLAYER, as CR 109.5's relation to the controller -- Harm's
-    -- Way's "you"; DamagePattern.whoRecipient's half.
+    -- | The covered PLAYER, as CR 109.5's relation to the controller.
     whoRecipient :: Maybe PlayerRelation.PlayerRelation,
-    -- | Where the damage goes: an ObjectRef the resolution settles, or CR
-    -- 108.4a's controller of the damage source, read at the event (Aegis of Honor).
+    -- | Where the damage goes (CR 614.9).
     to :: RedirectDestination.RedirectDestination ObjectRef.ObjectRef,
-    -- | CR 609.7a's "by a source of your choice" (Oracle's Attendants), as the
-    -- PROPERTIES the chosen source must have. Nothing is a redirection naming
-    -- no source at all (Turn the Tables), which watches every source; `Just`
-    -- makes the effect's controller choose ONE source as the effect is created,
-    -- and Parun.Engine.Resolve bakes that id into
-    -- Parun.Types.DamagePattern.whichSource.
-    --
-    -- The Filter also narrows at the damage event (CR 609.7b), through
-    -- DamagePattern.whatSource. An unqualified "a source of your choice" is the
-    -- trivial `And []`, not Nothing.
+    -- | CR 609.7a / 609.7b: what the source to choose must be; `And []` any, Nothing no choice.
     chosenSource :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | CR 614.3's use count: Jade Monolith's "the next time" is Once, a
-    -- redirection spent by the first damage it moves, every simultaneous hit;
-    -- Unlimited for every other.
+    -- | CR 614.3: Once is spent by the first damage it moves, every simultaneous hit of it.
     uses :: Uses.Uses,
-    -- | CR 609.7b's property-named source, Parun.Types.PreventAllDamage's field of
-    -- the same name: Kjeldoran Royal Guard's "by unblocked creatures", rechecked
-    -- at each damage event and asking nobody to choose. `And []` for a
-    -- redirection that describes no source.
+    -- | CR 609.7b: the source described, rechecked at each event, nobody choosing; `And []` is any.
     whatSource :: Filter.Filter Keyword.Keyword,
-    -- | Which side of the damage event @from@ names (CR 120.1): the covered
-    -- recipients (Carom), or the SOURCE (Mirror Strike's "by target unblocked
-    -- creature"), whose id is baked into DamagePattern.whichSource beside the
-    -- recipient description, as Parun.Types.PreventAllDamage's field of the same
-    -- name. @chosenSource@ is not read beside DealtBy.
+    -- | CR 120.1: which side of the event `from` names; `chosenSource` is not read beside DealtBy.
     direction :: DamageDirection.DamageDirection,
-    -- | CR 614.9's redirection offered rather than imposed: Blood of the
-    -- Martyr's "you may have that damage dealt to you instead", the effect's
-    -- controller asked as each damage event is replaced (DamageR.optional).
+    -- | Whether the effect's controller may decline, asked as each damage event is replaced.
     optional :: Bool
   }
   deriving (Eq, Ord, Show)

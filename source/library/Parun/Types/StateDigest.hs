@@ -15,35 +15,22 @@ import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 733.3: a game state as Parun.Engine.Fragmented.digest leaves it for
 -- comparison, its object ids and timestamps renumbered by rank (CR 400.7).
--- Ordered by a few cheap, id-free fields, then a fingerprint, before the
--- canonical text, so two states that differ in who holds priority, how much is
--- on the stack or the battlefield, what is in a mana pool, or anything the
--- fingerprint reads -- most pairs a loop compares that are no recurrence --
--- never render every object.
+-- Cheap fields and a fingerprint are compared first, so most pairs that differ
+-- never render `canonical`.
 data StateDigest = MkStateDigest
-  { -- | The cheap fields, compared first: the worked turn's priority holder,
-    -- passes, stack size and step, then the object count, battlefield size,
-    -- mana pools and hand sizes.
+  { -- | Compared first: priority, passes, stack, step; object and battlefield counts, mana, hands.
     cheap :: ((Maybe PlayerId.PlayerId, Set.Set PlayerId.PlayerId, Int, Phase.Phase), (Int, Int, Map.Map PlayerId.PlayerId Mana.Mana, Map.Map PlayerId.PlayerId Int)),
-    -- | Compared after `cheap`: a hash of id-free fields `canonical` renders,
-    -- equal wherever `canonical` is. Lazy, so `cheap` settling a comparison
-    -- never computes it.
+    -- | Compared next: a lazy hash of id-free fields, equal wherever `canonical` is.
     fingerprint :: Fingerprint.Fingerprint,
-    -- | The state, less what the digest drops, rendered with every object id
-    -- and timestamp replaced by its rank among those it holds. The only field
-    -- compared bar `cheap` and `fingerprint`, and lazy, so a comparison either
-    -- settles never renders it.
+    -- | Compared last, lazily: what the digest keeps, rendered with ids and timestamps as ranks.
     canonical :: String,
-    -- | The rank `canonical` gives each object id the state holds, so a
-    -- choice made in this state can be compared under the same renaming.
+    -- | The rank `canonical` gives each object id, to compare choices under the same renaming.
     objectRanks :: Map.Map Natural.Natural Int,
-    -- | The dropped TurnRegisters.events, carried uncompared so a recurrence can
-    -- ask which of them the loop wrote.
+    -- | The dropped TurnRegisters.events, uncompared, so a recurrence can ask which the loop wrote.
     events :: Seq.Seq LoggedEvent.LoggedEvent,
     -- | The dropped TurnRegisters.activationsThisTurn, carried the same way.
     activations :: Seq.Seq PastActivation.PastActivation,
-    -- | CR 807.4b: the same two logs of each parked Grand Melee turn, by its
-    -- marker's number.
+    -- | CR 807.4b: the same two logs of each parked Grand Melee turn, by its marker's number.
     parkedLogs :: Map.Map Natural.Natural (Seq.Seq LoggedEvent.LoggedEvent, Seq.Seq PastActivation.PastActivation)
   }
   deriving (Show)

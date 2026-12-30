@@ -8,37 +8,26 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 
--- | The payload of Parun.Types.ReplacementEffect's ZoneChangeR arm: the zone
--- change intercepted, the zone the object goes to instead, and the actions the
--- redirect may perform alongside the move. Parametric in the effect for
--- `riders`, Parun.Types.DamageR's reason.
+-- | The zone change intercepted, the zone the object goes to instead, and what
+-- else is done with the move.
 data ZoneChangeR effect = MkZoneChangeR
   { matching :: ZoneChangePattern.ZoneChangePattern,
     destination :: Zone.Zone,
-    -- | CR 701.20a: show the moving card to all players, as Nexus of Fate's
-    -- "reveal Nexus of Fate and shuffle it into its owner's library instead"
-    -- does.
+    -- | CR 701.20a: show the moving card to all players.
     revealing :: Bool,
-    -- | CR 701.24a: randomize the moving card's owner's library, which is what
-    -- separates "shuffle it into its owner's library" from putting it on the
-    -- bottom.
+    -- | CR 701.24a: shuffle the library the card goes to, its owner's.
     shuffling :: Bool,
-    -- | CR 401.2: the end of the library a redirect into one puts the card on --
-    -- Library of Leng's "on top of your library". Ignored for any other
-    -- destination.
+    -- | CR 401.2: the end of the library a redirect into one uses; ignored for other zones.
     position :: LibraryPosition.LibraryPosition,
-    -- | CR 614.1a's "you MAY ... instead": the row's controller is asked as it
-    -- applies, and declining leaves the event standing.
+    -- | CR 614.1a: whether the row's controller is asked; declining leaves the event standing.
     optional :: Bool,
-    -- | CR 122.1 / 614.1a: the counters the object arrives with, Goliath
-    -- Daydreamer's "exile that card with a dream counter on it instead".
-    -- Dropped when a later row moves the destination again.
+    -- | CR 122.1 / 614.1a: the counters it arrives with, dropped if a later row redirects it.
     counters :: Maybe WithCounters.WithCounters,
-    -- | CR 614.1a / 614.6: what the modified event does beside the move
-    -- (Kalitas, Traitor of Ghet). The moved object is bound under
-    -- Parun.Engine.Binding.departedPermanent as it last existed (CR 608.2h),
-    -- what it arrived as in a public zone under Binding.became (CR 400.7), and
-    -- in a hand under Binding.handArrival.
+    -- | CR 614.1a / 614.6: what the modified event does beside the move.
+    --
+    -- The moved object is bound as it last existed (CR 608.2h) under
+    -- Parun.Engine.Binding.departedPermanent, and as it arrived (CR 400.7)
+    -- under became or, in a hand, handArrival.
     riders :: Seq.Seq effect
   }
   deriving (Eq, Ord, Show)

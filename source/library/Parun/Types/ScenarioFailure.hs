@@ -40,13 +40,11 @@ data ScenarioFailure
     MkUnknownProtector Label.Label
   | -- | A spell on the board's stack whose owner names no seat.
     MkUnknownOwner Label.Label
-  | -- | A spell on the board's stack whose cast would have chosen a mode or
-    -- target (CR 601.2b-c), which a board cannot name.
+  | -- | A spell on the board's stack whose cast would have chosen a mode or target (CR 601.2b-c).
     MkUnannouncedSpell CardName.CardName
   | -- | A placement shows a face its card does not have (CR 712.6), card first.
     MkUnknownFace CardName.CardName CardName.CardName
-  | -- | A placement attached to a label that names nothing on the board, or to
-    -- something CR 301.5 / 303.4 forbid it from being attached to.
+  | -- | A placement attached to a label naming nothing, or where CR 301.5 / 303.4 forbid it.
     MkIllegalAttachment Label.Label
   | -- | A token placed off the battlefield, where CR 111.7 says it would not exist.
     MkTokenOffBattlefield CardName.CardName
@@ -54,16 +52,13 @@ data ScenarioFailure
     MkExiledWithOutsideExile CardName.CardName
   | -- | An emperor seat on no team, or a second emperor on one team (CR 809.2).
     MkIllegalEmperor Label.Label
-  | -- | A seat whose life differs from a teammate's on a board whose teams share
-    -- a life total (CR 810.4).
+  | -- | A seat whose life differs from a teammate's where teams share a life total (CR 810.4).
     MkUnsharedLife Label.Label
-  | -- | A seat the board's teams and emperors don't allow there (CR 808.2, 809.2,
-    -- 809.6a, 811.3; Parun.Engine.Seating.misseated).
+  | -- | A seat the board's teams and emperors don't allow there (CR 808.2, 809.2, 809.6a, 811.3).
     MkMisseated Label.Label
   | -- | A crown names no seat.
     MkUnknownMonarch Label.Label
-  | -- | The reference named no object, with whether the board did label
-    -- one so -- a stale label and a typo read alike otherwise.
+  | -- | The reference named no object, with whether the board did label one so.
     MkUnknownObject Reference.Reference Bool
   | -- | A label naming a seat where only an object will do.
     MkNotAnObject Reference.Reference
@@ -71,13 +66,11 @@ data ScenarioFailure
     MkNotAPlayer Label.Label
   | -- | The reference resolved, but the prompt did not offer it.
     MkUnofferedObject When.When Text.Text Text.Text [Text.Text]
-  | -- | A target entry naming a slot its triggered ability does not have, with
-    -- the slots it does.
+  | -- | A target entry naming a slot its triggered ability does not have, with the slots it does.
     MkUnknownSlot When.When Move.Move Text.Text [Text.Text]
   | -- | A source qualifier on a prompt with no source, which nothing matches.
     MkUnexpectedQualifier When.When Text.Text Reference.Reference
-  | -- | A prompt no entry answers: the depth of the game asking it (CR
-    -- 730.1a), its turn, step and decider, its kind, and what it offered.
+  | -- | A prompt no entry answers: its game's depth (CR 730.1a), moment, decider, kind and offer.
     MkUnscheduledPrompt Natural.Natural Natural.Natural Phase.Phase (Maybe Label.Label) Text.Text [Text.Text]
   | MkUnexpectedPrompt When.When Entry.Entry Text.Text [Text.Text]
   | MkActionNotOffered When.When Move.Move [Text.Text]
@@ -89,24 +82,16 @@ data ScenarioFailure
   | -- | An Answer flagged unoffered that its prompt did offer.
     MkOfferedAnswer When.When Move.Move Text.Text
   | MkUnusedActionChoices When.When Move.Move Choices.Choices
-  | -- | A move the timeline said the engine would refuse, which stood: the
-    -- prompt asked next (Nothing when none was), not the one it answered.
+  | -- | A move marked refused that stood, with the prompt asked next (Nothing when none was).
     MkUnrefusedMove When.When Move.Move (Maybe Text.Text)
-  | -- | A move the timeline took at priority that the engine never made: the
-    -- next priority prompt found it unmade (CR 734.1).
+  | -- | A priority move the engine never made: the next priority prompt found it unmade (CR 734.1).
     MkUnmadeMove When.When Move.Move
-  | -- | Between two priority prompts, the event log failed to account for the
-    -- board (Parun.Engine.Ledger), at the depth, turn and step of the later
-    -- prompt.
+  | -- | The event log failed to account for the board, by the later priority prompt's moment.
     MkUnloggedChanges Natural.Natural Natural.Natural Phase.Phase (NonEmpty.NonEmpty Discrepancy.Discrepancy)
-  | -- | Entries whose moment never came, at least one of them a move, and the
-    -- turn and step the run stopped at.
+  | -- | Entries whose moment never came, at least one a move, and where the run stopped.
     MkUnreachedEntries Natural.Natural Phase.Phase (Seq.Seq Timed.Timed)
-  | -- | Checks whose moment never came: assertions that never ran, which must
-    -- never read like ones that ran false.
+  | -- | Checks whose moment never came, which must never read like ones that ran false.
     MkUnrunChecks Natural.Natural Phase.Phase (Seq.Seq Timed.Timed)
-  | -- | A check that ran false, its moment (Nothing for a final check), what
-    -- was observed instead, and the entries still queued for earlier steps,
-    -- which never ran.
+  | -- | A check that ran false, its moment (Nothing if final), what was seen, and what was queued.
     MkCheckFailed (Maybe When.When) Check.Check Text.Text (Seq.Seq Timed.Timed)
   deriving (Eq, Ord, Show)

@@ -11,15 +11,12 @@ data Happening
     ToAbility AbilityAct.AbilityAct
   | -- | CR 701.26a: it became tapped.
     BecameTapped
-  | -- | CR 508.1a: it was declared as an attacker, which a creature put onto
-    -- the battlefield attacking never was (CR 508.4).
+  | -- | CR 508.1a: it was declared as an attacker, not put in attacking (CR 508.4).
     Attacked
   | -- | CR 702.140d: a mutating creature spell merged with it.
     Mutated
-  | -- | CR 701.19a: it regenerated, a regeneration shield replacing its
-    -- destruction.
+  | -- | CR 701.19a: it regenerated.
     Regenerated
-  | -- | CR 903.8: it was cast from the command zone, counted per commander card
-    -- (CR 903.3) rather than per object.
+  | -- | CR 903.8: it was cast from the command zone, counted per commander card (CR 903.3).
     CastFromCommandZone
   deriving (Eq, Ord, Show)
