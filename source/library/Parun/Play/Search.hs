@@ -452,9 +452,10 @@ sample (MkPrior prior) memory viewer gs =
 -- are up to 'broadest'. Where some action 'exposes' a creature, every action is
 -- played out 'farther'.
 --
--- Past its own mana sources and pool, it reads the whole game only through
--- 'sample', which deals every card its seat cannot see and does not remember
--- (`recalled`), and the opponents' plays (`watched`) only through 'plausibility'.
+-- Past its own mana sources and pool, and what a rule of thumb reads
+-- (Parun.Play.Tactics), it reads the whole game only through 'sample', which
+-- deals every card its seat cannot see and does not remember (`recalled`), and
+-- the opponents' plays (`watched`) only through 'plausibility'.
 -- Each prompt a playout answers waits on `breathe` first, letting the caller's
 -- other work run, and each searched decision stops once `clock` runs out.
 search :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Prior -> Game.Play m [Watched] -> Game.Play m Memory -> Aim m -> Game.Play m () -> Clock m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
@@ -1879,8 +1880,9 @@ boon player oid effects gs =
           Just _ -> if favouredBy player gs polarity recipient then 1 else -1
     )
 
--- | The classified policy with rules of thumb (Parun.Play.Tactics) for combat
--- and for what to discard, keep, sacrifice and take; its targets ranked
+-- | The classified policy with rules of thumb (Parun.Play.Tactics) for combat,
+-- for what to discard, keep, sacrifice and take, and for the colour or subtype
+-- to choose; its targets ranked
 -- ('tacticalTargets') and what it deals them divided ('tacticalDivision'), the
 -- permanents an effect has it choose by polarity ('tacticalPermanent'), its
 -- spells cast dearest first ('tacticalAction') and
