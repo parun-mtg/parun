@@ -18,6 +18,7 @@ import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -167,7 +168,9 @@ kept g =
   let named slot h s = s {Scope.deeds = (deed h) {Scope.done = slot} : Scope.deeds s, Scope.filled = Set.insert slot (Scope.filled s)}
       -- Who could not discard is asked of what was (CR 101.3).
       unable rest h = Foldable.elem (Text.pack "discarded") (Scope.participles (deed h)) && Foldable.any (\w -> Text.isInfixOf (Text.pack w) rest) ["opponent who can't", "opponents who can't"]
-      asked rest h = unable rest h || Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace partings Text.empty rest)) (Scope.participles (deed h))
+      -- "When you discard a card this way".
+      watched rest h = Foldable.any (\verb -> Foldable.any (\now -> Text.isInfixOf (Text.pack " this way") (snd (Text.breakOn (Text.pack ("when you " <> now <> " ")) rest))) (lookup (Text.unpack verb) presents)) (Scope.participles (deed h))
+      asked rest h = unable rest h || watched rest h || Foldable.any (\verb -> Text.isInfixOf (verb <> Text.pack " this way") (if Scope.carded (deed h) then rest else Text.replace partings Text.empty rest)) (Scope.participles (deed h))
       -- "Sacrifice a creature. You gain life equal to that creature's toughness":
       -- the one thing it was done to, which is then the object named last.
       done h w = fmap (\verb -> Text.pack "the " <> verb <> Text.pack " " <> w) (Scope.participles (deed h))
@@ -285,6 +288,52 @@ happened =
           Grammar.parse = \s t -> fmap (\(c, after, rest) -> (c, spoken c after, rest)) (Grammar.parse (whole s) s t),
           Grammar.render = \s c -> fmap (fmap (spoken c)) (Grammar.render (whole s) s c)
         }
+
+-- | "You discard a nonland card this way", "one or more cards are milled this
+-- way", after "when" (CR 603.12).
+occurring :: Grammar Condition.Type.Condition
+occurring =
+  let some d = let kind = if Scope.carded d then Noun.Card else Noun.Permanent in (Cost.articled kind, Grammar.before "one or more " (Noun.filtered (Noun.phrase kind Oracle.Filter.Plural)))
+      asks d = Grammar.partial (\f -> Just (Comparing.compares (Quantity.Count (Count.done d f)) Comparison.AtLeast 1)) (const Nothing)
+      -- Each wording of it, and whether it is of one.
+      ways :: Scope.Deed -> [(Bool, Grammar Noun.Conjunct)]
+      ways d = do
+        verb <- fmap Text.unpack (Scope.participles d)
+        let (one, many) = some d
+        [(True, Grammar.after one (" is " <> verb <> " this way")), (False, Grammar.after many (" are " <> verb <> " this way"))]
+          <> foldMap (\now -> [(True, Grammar.before ("you " <> now <> " ") (Grammar.after one " this way")), (False, Grammar.before ("you " <> now <> " ") (Grammar.after many " this way"))]) (lookup verb presents)
+      worded (d, (single, g)) =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens g,
+            Grammar.parse = \s t -> fmap (\(c, after, rest) -> (c, named d single c after, rest)) (Grammar.parse (asks d g) s t),
+            Grammar.render = \s c -> case c of
+              Condition.Type.Compares (Compares.MkCompares (Quantity.Count n) Comparison.AtLeast (Quantity.Literal 1)) -> do
+                f <- Count.undone d n
+                fmap (fmap (named d single c)) (Grammar.render g s f)
+              _ -> []
+          }
+      -- "That card" is the one, and "that many" how many there were.
+      named d single c s =
+        let q = case c of
+              Condition.Type.Compares (Compares.MkCompares x _ _) -> x
+              _ -> Quantity.Literal 0
+            heeded = Scope.heeding q s
+            called = Text.pack "that card" : fmap (\verb -> Text.pack "the " <> verb <> Text.pack " card") (Scope.participles d)
+         in if single
+              then heeded {Scope.antecedent = [Scope.done d], Scope.called = [Text.pack "card"], Scope.worded = [(called, Scope.done d)], Scope.gathered = Nothing, Scope.plural = False}
+              else heeded {Scope.antecedent = [], Scope.much = Just q}
+      -- Any number, of which only how many is known.
+      tallied s = do
+        ((_, many), q) <- Scope.tallies s
+        let (noun, verb) = Text.breakOnEnd (Text.pack " ") many
+        now <- foldMap pure (lookup (Text.unpack verb) presents)
+        [Reference.noting (\_ after -> (Scope.heeding q after) {Scope.antecedent = [], Scope.much = Just q}) (Grammar.exactly ("you " <> now <> " one or more " <> Text.unpack noun <> "this way") (Comparing.compares q Comparison.AtLeast 1))]
+      whole s = Grammar.choice (fmap worded (Foldable.concatMap (\d -> fmap ((,) d) (ways d)) (Scope.wrought s)) <> tallied s)
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["you ", "a ", "one "], Grammar.parse = \s t -> Grammar.parse (whole s) s t, Grammar.render = \s c -> Grammar.render (whole s) s c}
+
+-- | What is done, by the word for its having been.
+presents :: [(String, String)]
+presents = [("discarded", "discard"), ("exiled", "exile"), ("sacrificed", "sacrifice")]
 
 -- | "For each creature destroyed this way, its controller creates a 1/1 white
 -- Spirit creature token": the same for each, "it" being the one (CR 608.2f).

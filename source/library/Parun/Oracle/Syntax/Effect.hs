@@ -541,8 +541,9 @@ units place =
         -- "You may choose a card from it. If you do, ... If you don't, ..."
         spanning 3 (Grammar.embed (uncurry (:)) List.uncons (Grammar.both taking (Sentence.two following (Conditional.refusing place (Grammar.before ". if you don't, " sentences))))),
         (spanning 1 (Grammar.only (Payment.gated branching))) {branched = True},
-        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal]) {closing = True},
+        (spanning 1 . Grammar.only . Grammar.choice $ [Prompting.reflexive modal, Prompting.compelled modal, Prompting.prompted sentence modal, Prompting.connived sentence modal]) {closing = True},
         (spanning 2 (Prompting.vanished modal)) {closing = True},
+        (spanning 1 (Grammar.only (Conditional.prompting modal))) {closing = True},
         spanning 2 (Conditional.exhumed sentence),
         spanning 1 (Grammar.only (Grammar.choice [unless, Payment.apiece unless])),
         spanning 2 (Payment.priceLast sooner unless),
