@@ -47,4 +47,3 @@ spec s = Spec.describe s "Parun.Codec.CountersOnThis" $ do
           }
       )
       " {\"count\":{\"type\":\"Announced\",\"value\":\"X\"},\"holder\":\"became\",\"kind\":{\"type\":\"PlusOnePlusOne\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -13,7 +13,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AffectPlayers" $ do
   -- A player effect installed over the players named, for a duration. The
   -- AffectedPlayers here is the SLOT instantiation, which is the only one with a
@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.AffectPlayers" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"players\":{\"type\":\"Scoped\",\"value\":{\"type\":\"Opponent\"}},\"effect\":{\"type\":\"CantCastSpells\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AffectPlayers.codec

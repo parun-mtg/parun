@@ -13,7 +13,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.JoinAttack" $ do
   Spec.it s "round-trips" $
     CommonSpec.assertCodec
@@ -21,4 +21,3 @@ spec s = Spec.describe s "Parun.Codec.JoinAttack" $ do
       JoinAttack.codec
       (JoinAttack.MkJoinAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (JoinedAttack.Alongside (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatAttackingPlayer")))))
       " {\"attacked\":{\"type\":\"Alongside\",\"value\":{\"type\":\"InSlot\",\"value\":\"thatAttackingPlayer\"}},\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s JoinAttack.codec

@@ -811,20 +811,6 @@ disguiseSpec s registry =
               Spec.assertEqWith s "CR 708.6 it is face down, disguised, with the listing on it" (fmap Object.facing (Game.lookupObject permanent after)) (Just disguised)
           Spec.assertEqWith s "CR 702.168a three mana paid, not six" (S.tappedCount S.alice after) 3
 
-        -- THE PAIR: the same cast of a morph card, whose rule lists nothing (CR
-        -- 702.37c), so the 2/2 has no ward. Without this the ward assertion above
-        -- could be passing because every face-down permanent had one.
-        Spec.it s "CR 702.37c a morph cast becomes a 2/2 with NO ward" $ do
-          plains <- S.printingOf s registry "Plains"
-          ainok <- S.printingOf s registry ainokName
-          let (gs, oid) = morphBoard plains ainok 3
-              (after, entered) = castAndResolve ainok morphed gs oid
-          case entered of
-            Nothing -> Spec.assertFailure s "the morph cast did not reach the battlefield"
-            Just permanent -> do
-              Spec.assertBool s (not (Projection.hasKeyword ward2 permanent after)) "CR 702.37c the morph listing names no keyword"
-              Spec.assertEqWith s "and it is the same 2/2" (S.powerToughnessOf permanent after) (Just (2, 2))
-
         -- CR 702.168d: the special action, at the disguise cost and at no other.
         -- Eight Plains -- three for the cast, five for {4}{W} -- and the whole
         -- board is tapped by the end, which is what tells rule 702.168d's price
@@ -890,23 +876,7 @@ disguiseSpec s registry =
               Spec.assertBool s (maybe False (Facing.isFaceDown . Object.facing) (Game.lookupObject permanent down)) "the permanent really is face down"
               Spec.assertEqWith s "CR 702.168d no procedure is affordable" (FaceDown.turnableFaceUp S.alice down) []
 
-        -- THE PAIR: a morph card offers CR 702.37e's procedure and never CR
-        -- 702.168d's, so the two special actions are told apart by the card's
-        -- keyword rather than by the facing. Mountains rather than Plains, and
-        -- that is the Tracker's {4}{R} rather than anything about the rule: eight
-        -- of them pay the {3} cast and the morph cost, as eight Plains pay the {3}
-        -- cast and the Phantom's {4}{W} above.
-        Spec.it s "CR 702.37e a morph card offers the morph procedure and not the disguise one" $ do
-          mountain <- S.printingOf s registry "Mountain"
-          ainok <- S.printingOf s registry ainokName
-          let (gs, oid) = morphBoard mountain ainok 8
-              (down, entered) = castAndResolve ainok morphed gs oid
-          case entered of
-            Nothing -> Spec.assertFailure s "the morph cast did not reach the battlefield"
-            Just permanent ->
-              Spec.assertEqWith s "CR 702.37e the morph procedure alone" (FaceDown.turnableFaceUp S.alice down) [(permanent, TurnUpProcedure.Morph)]
-
-        -- THE PAIR, and the case that makes the one above and
+        -- THE PAIR, and the case that makes
         -- data/scenarios/face-down/cr-702-21a-paying-the-listed-ward-cost-leaves-the-spell-to.json
         -- about the LISTING rather than about the board: the same three seats, the same Giant Growth, the
         -- same {3} face-down cast, with a morph card underneath. Rule 702.37c

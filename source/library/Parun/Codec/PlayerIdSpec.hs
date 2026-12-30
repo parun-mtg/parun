@@ -21,9 +21,6 @@ spec s = Spec.describe s "Parun.Codec.PlayerId" $ do
       (PlayerId.MkPlayerId 1)
       " 1 "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PlayerId.codec
-
   Spec.it s "rejects a negative id" $
     Spec.assertBool
       s

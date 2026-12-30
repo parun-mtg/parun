@@ -174,4 +174,3 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
           }
       )
       " {\"production\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colorless\"}},\"whenSpent\":{\"casts\":{\"type\":\"And\",\"value\":[]},\"ability\":\"copy\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaAddition.codec

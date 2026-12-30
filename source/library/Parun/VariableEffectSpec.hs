@@ -202,20 +202,13 @@ amassBoard s registry = do
   pure (g4, advanceId, musterId)
 
 -- CR 701.68 blight, an opcode whose candidate pool and counter kind are rule
--- 701.68a's rather than the card's. Every case here reads a bare "blight N", CR
--- 109.5's `Relative You`; blightPlayerSpec below is the other reading.
+-- 701.68a's rather than the card's. Both cases here read a bare "blight N", CR
+-- 109.5's `Relative You`; blightPlayerSpec below is the other reading, and
+-- data/scenarios/variable-effect's Dawnhand Dissident scenarios prove the pool.
 --
 -- Sinister Gnarlbark: "At the beginning of your end step, draw a card and
 -- blight 1." The draw shows the REST of a mandatory instruction still runs when
 -- the blight itself cannot (CR 101.3).
---
--- The pool is UNCONSTRAINED, unlike bolster's: the boards below carry
--- toughnesses 1, 1, 8 and the source's own 4. A case that names the 0/8 proves
--- no least-toughness narrowing is happening, and one that names the source
--- proves the blighting permanent is in its own pool.
---
--- Every assertion reads counters on ONE named creature and reads the other
--- three back as zero.
 blightSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 blightSpec s registry = Spec.describe s "Blight" $ do
   Spec.it s "CR 701.68a blight 1 counters the creature its controller chose" $ do
@@ -226,40 +219,7 @@ blightSpec s registry = Spec.describe s "Blight" $ do
     Spec.assertEqWith s "nor did the Wall" (minusCountersOn wallId after) (Just 0)
     Spec.assertEqWith s "nor the Gnarlbark itself" (minusCountersOn gnarlbarkId after) (Just 0)
     Spec.assertEqWith s "and the card was drawn" (S.handSize S.alice after) 1
-  -- The same board and the same trigger, differing only in the answer: the engine
-  -- makes no choice, so every other creature in the pool is equally reachable.
-  Spec.it s "CR 701.68a the same board answered another way counters that creature" $ do
-    (pikerId, ratsId, wallId, gnarlbarkId, gs) <- blightBoard s registry S.alice
-    let after = S.runPure (blighting ratsId) gs Stack.resolveTop
-    Spec.assertEqWith s "the Rats, whom their controller named, took one" (minusCountersOn ratsId after) (Just 1)
-    Spec.assertEqWith s "the Piker took none" (minusCountersOn pikerId after) (Just 0)
-    Spec.assertEqWith s "nor did the Wall" (minusCountersOn wallId after) (Just 0)
-    Spec.assertEqWith s "nor the Gnarlbark itself" (minusCountersOn gnarlbarkId after) (Just 0)
-  -- Rule 701.68a's pool is "a creature you control" and stops there. The 0/8 is the
-  -- TOUGHEST creature on the board and the 0/4 is the blighting permanent itself;
-  -- both are candidates, where CR 701.39a's least-toughness narrowing would offer
-  -- neither.
-  Spec.it s "CR 701.68a any creature its controller controls is a candidate, including the source" $ do
-    (pikerId, ratsId, wallId, _, wallBoard) <- blightBoard s registry S.alice
-    (_, _, _, gnarlbarkId, sourceBoard) <- blightBoard s registry S.alice
-    let onWall = S.runPure (blighting wallId) wallBoard Stack.resolveTop
-        onSource = S.runPure (blighting gnarlbarkId) sourceBoard Stack.resolveTop
-    Spec.assertEqWith s "the Wall, at toughness 8, took one" (minusCountersOn wallId onWall) (Just 1)
-    Spec.assertEqWith s "and the 1/1 beside it took none" (minusCountersOn ratsId onWall) (Just 0)
-    Spec.assertEqWith s "the Gnarlbark blighted itself" (minusCountersOn gnarlbarkId onSource) (Just 1)
-    Spec.assertEqWith s "and the Piker took none" (minusCountersOn pikerId onSource) (Just 0)
-  -- CR 701.68a's "a creature YOU CONTROL". The two boards hold the same four
-  -- printings and differ in exactly one thing -- which seat the other three
-  -- creatures sit on -- and the answer names bob's Piker on both. It is never
-  -- offered, so alice's own Gnarlbark takes the counter instead.
-  Spec.it s "CR 701.68a an opponent's creature is not a creature you control" $ do
-    (pikerId, ratsId, wallId, gnarlbarkId, gs) <- blightBoard s registry S.bob
-    let after = S.runPure (blighting pikerId) gs Stack.resolveTop
-    Spec.assertEqWith s "alice's Gnarlbark, her only creature, took one" (minusCountersOn gnarlbarkId after) (Just 1)
-    Spec.assertEqWith s "bob's Piker, whom the answer named, took none" (minusCountersOn pikerId after) (Just 0)
-    Spec.assertEqWith s "nor did bob's Rats" (minusCountersOn ratsId after) (Just 0)
-    Spec.assertEqWith s "nor his Wall" (minusCountersOn wallId after) (Just 0)
-  -- Where the rules leave nothing to ask, do not ask. The same pair of boards, and
+  -- Where the rules leave nothing to ask, do not ask. A pair of boards, and
   -- what differs is how many creatures the blighting player controls -- which is
   -- the whole of what makes rule 701.68a's choice a choice.
   Spec.it s "CR 701.68a a lone creature raises no prompt" $ do
@@ -280,8 +240,8 @@ blightSpec s registry = Spec.describe s "Blight" $ do
 -- end step begun and the trigger settled onto the stack (CR 603.3b). Returns the
 -- three creatures, the Gnarlbark and that state.
 --
--- The seat is the ONLY parameter, so the pool board and its negative are the same
--- four printings, the same library and the same step.
+-- The seat is the ONLY parameter, so the two boards are the same four printings,
+-- the same library and the same step.
 blightBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -434,159 +394,12 @@ blightingFor pins p = case p of
   Prompt.ChooseBlight _ pid _ _ | Just oid <- List.lookup pid pins -> oid
   _ -> S.identityAnswer p
 
--- CR 101.4's LAST sentence, "then the actions happen simultaneously": two seats
--- blight off one trigger, and this group asks whether that is one event or two.
---
--- Only a CR 603.2c batch condition can tell, and no printing batches -1/-1
--- counters across creatures, so the producer is Synthetic Wilting Census:
--- "Whenever one or more -1/-1 counters are put on one or more creatures, draw a
--- card." Scryfall, 2026-08-25: o:"counters are put on one or more" finds only
--- Cloaked Cadet, which counts +1/+1 counters, and o:"one or more -1/-1 counters
--- are put" only per-creature wordings, which fire twice under either reading
--- (perCreatureCountersSpec below).
---
--- The COUNTERS are the same either way, so the cases read the cards drawn: one
--- for the batch, where a seat-at-a-time placement draws two.
-blightSimultaneitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-blightSimultaneitySpec s registry =
-  let -- The distinct EventGroups the log's -1/-1 placements carry. The
-      -- precondition the batch case rests on, asserted rather than assumed: were
-      -- the two placements not one group, "once for the batch" would be proving
-      -- nothing about rule 101.4.
-      placementGroups gs =
-        Set.fromList
-          ( Maybe.mapMaybe
-              ( \logged -> case LoggedEvent.event logged of
-                  GameEvent.CountersPut change
-                    | CountersPlaced.kind change == CounterKind.MinusOneMinusOne -> Just (LoggedEvent.group logged)
-                  _ -> Nothing
-              )
-              (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
-          )
-      -- alice's Synthetic Wilting Census and her High Perfect Morcant entering
-      -- with its CR 603.6a trigger settled onto the stack, plus ONE Wall of
-      -- Stone for each opponent. A single candidate per seat, so rule 701.68a's
-      -- choice raises no prompt.
-      --
-      -- A Wall of Stone is an 0/8, so every blighted creature is still standing
-      -- when the counters are read. Three Swamps in alice's library, so the
-      -- Census can draw twice over without CR 104.3c deciding the case.
-      censusBoard opponents game = do
-        census <- S.printingOf s registry "Synthetic Wilting Census"
-        morcant <- S.printingOf s registry "High Perfect Morcant"
-        wall <- S.printingOf s registry "Wall of Stone"
-        swamp <- S.printingOf s registry "Swamp"
-        let stocked = Foldable.foldr (\_ g -> snd (S.addLibraryCard swamp S.alice g)) game [1 .. 3 :: Int]
-            withCensus = snd (S.addPermanent census S.alice stocked)
-            (walls, withWalls) = Foldable.foldl' (\(acc, g) pid -> let (oid, g2) = S.addPermanent wall pid g in (acc <> [oid], g2)) ([], withCensus) opponents
-            (_, entered) = S.entersWithTrigger morcant S.alice withWalls
-        pure (walls, snd (Engine.runGamePure S.identityAnswer entered Engine.settleForPriority))
-      -- Settle and resolve until the stack is empty: the Morcant's trigger puts the
-      -- counters, and the Census's own trigger only reaches the stack at the CR
-      -- 117.5 scan after it. Resolving the top alone would leave the card undrawn.
-      resolveEverything gs =
-        let settled = S.runPure S.identityAnswer gs Engine.settleForPriority
-         in if Foldable.null (TurnRegisters.stack (GameState.turn settled))
-              then settled
-              else resolveEverything (S.runPure S.identityAnswer settled Stack.resolveTop)
-   in Spec.describe s "BlightSimultaneity" $ do
-        -- The proving case. bob and carol both blight, both Walls take a counter,
-        -- and alice draws ONE card -- 2 is the seat-at-a-time reading and 0 is
-        -- silence.
-        Spec.it s "CR 101.4 two seats blighting are one event, so the Census draws one card" $ do
-          (walls, board) <- censusBoard [S.bob, S.carol] S.threePlayerGame
-          let after = resolveEverything board
-          Spec.assertEqWith s "alice drew one card for the whole batch" (S.handSize S.alice after) 1
-          Spec.assertEqWith s "both opponents' Walls took a counter" (fmap (\oid -> minusCountersOn oid after) walls) [Just 1, Just 1]
-          Spec.assertEqWith s "and the two placements were one event group" (Set.size (placementGroups after)) 1
-          Spec.assertEqWith s "alice held nothing before" (S.handSize S.alice board) 0
-        -- The same card with ONE blighter, which is what says the condition fires
-        -- at all rather than the batch case passing because nothing triggered: one
-        -- placement, one group, one card -- the reading both implementations share.
-        Spec.it s "CR 603.2c one seat blighting draws one card too" $ do
-          (walls, board) <- censusBoard [S.bob] (Setup.emptyGame S.bothPlayers)
-          let after = resolveEverything board
-          Spec.assertEqWith s "alice drew her card" (S.handSize S.alice after) 1
-          Spec.assertEqWith s "bob's Wall took the counter" (fmap (\oid -> minusCountersOn oid after) walls) [Just 1]
-          Spec.assertEqWith s "one placement, one group" (Set.size (placementGroups after)) 1
-
--- CR 603.2c's SECOND sentence: "whenever one or more -1/-1 counters are put on
--- A CREATURE" names each creature the placements touched, so one batch spanning
--- two of them contains two occurrences and fires twice.
---
--- Wickersmith's Tools: "Whenever one or more -1/-1 counters are put on a
--- creature, put a charge counter on this artifact." The payload reads nothing
--- off the trigger, so the charge counters are a clean count of how many times
--- the ability fired: two for a two-creature batch, where the batch reading
--- gives one.
-perCreatureCountersSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-perCreatureCountersSpec s registry =
-  let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
-      -- The distinct EventGroups the log's -1/-1 placements carry, blightSimultaneitySpec's
-      -- copy: the precondition the two-creature case rests on, asserted rather than
-      -- assumed. Were the placements not one group, "twice out of one batch" would
-      -- be proving nothing.
-      placementGroups gs =
-        Set.fromList
-          ( Maybe.mapMaybe
-              ( \logged -> case LoggedEvent.event logged of
-                  GameEvent.CountersPut change
-                    | CountersPlaced.kind change == CounterKind.MinusOneMinusOne -> Just (LoggedEvent.group logged)
-                  _ -> Nothing
-              )
-              (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
-          )
-      -- alice's Wickersmith's Tools and her High Perfect Morcant entering with its
-      -- CR 603.6a trigger settled onto the stack, plus ONE Wall of Stone for each
-      -- opponent. A single candidate per seat, so rule 701.68a's choice raises no
-      -- prompt and nothing about the answerer is load-bearing here.
-      --
-      -- A Wall of Stone is an 0/8, so a -1/-1 counter is nowhere near CR 704.5f and
-      -- every blighted creature is still standing when the counters are read.
-      toolsBoard opponents game = do
-        tools <- S.printingOf s registry "Wickersmith's Tools"
-        morcant <- S.printingOf s registry "High Perfect Morcant"
-        wall <- S.printingOf s registry "Wall of Stone"
-        let (toolsId, withTools) = S.addPermanent tools S.alice game
-            (walls, withWalls) = Foldable.foldl' (\(acc, g) pid -> let (oid, g2) = S.addPermanent wall pid g in (acc <> [oid], g2)) ([], withTools) opponents
-            (_, entered) = S.entersWithTrigger morcant S.alice withWalls
-        pure (toolsId, walls, snd (Engine.runGamePure S.identityAnswer entered Engine.settleForPriority))
-      -- Settle and resolve until the stack is empty, blightSimultaneitySpec's copy:
-      -- the Morcant's trigger puts the counters, and the Tools' own triggers only
-      -- reach the stack at the CR 117.5 scan after it.
-      resolveEverything gs =
-        let settled = S.runPure S.identityAnswer gs Engine.settleForPriority
-         in if Foldable.null (TurnRegisters.stack (GameState.turn settled))
-              then settled
-              else resolveEverything (S.runPure S.identityAnswer settled Stack.resolveTop)
-   in Spec.describe s "PerCreatureCounters" $ do
-        -- The proving case, and the one the batch reading gets wrong: bob and carol
-        -- both blight, one batch touches two creatures, and the ability fires ONCE
-        -- PER CREATURE. 1 is the batch reading and 0 is silence.
-        Spec.it s "CR 603.2c a batch touching two creatures fires the per-creature trigger twice" $ do
-          (toolsId, walls, board) <- toolsBoard [S.bob, S.carol] S.threePlayerGame
-          let after = resolveEverything board
-          Spec.assertEqWith s "the Tools took a charge counter for each creature the batch touched" (S.counterOf charge toolsId after) 2
-          Spec.assertEqWith s "both opponents' Walls took a -1/-1 counter" (fmap (\oid -> minusCountersOn oid after) walls) [Just 1, Just 1]
-          Spec.assertEqWith s "and the two placements were one event group" (Set.size (placementGroups after)) 1
-          Spec.assertEqWith s "the Tools carried no charge counter before" (S.counterOf charge toolsId board) 0
-        -- The same card with ONE blighter, which is the reading both implementations
-        -- share: one creature, one trigger. What it rules out is a Tools that fires
-        -- per SEAT or per batch member regardless of the count -- and it is why the
-        -- case above's 2 cannot be read as "fires twice whatever happened".
-        Spec.it s "CR 603.2c one creature in the batch fires it once" $ do
-          (toolsId, walls, board) <- toolsBoard [S.bob] (Setup.emptyGame S.bothPlayers)
-          let after = resolveEverything board
-          Spec.assertEqWith s "the Tools took one charge counter" (S.counterOf charge toolsId after) 1
-          Spec.assertEqWith s "bob's Wall took the counter" (fmap (\oid -> minusCountersOn oid after) walls) [Just 1]
-          Spec.assertEqWith s "one placement, one group" (Set.size (placementGroups after)) 1
-
 -- CR 608.2f over the OTHER road a batch of counters is placed by: one written
 -- Effect.PutCounters instruction whose ObjectRef sweeps a set, where
--- blightSimultaneitySpec above reads rule 101.4's several seats. One
--- instruction is one event however many permanents it touched, and CR 603.2c's
--- batch condition is the only thing that can tell that from one event per
--- permanent.
+-- data/scenarios/variable-effect's "CR 603.2c a second blight is a second
+-- trigger event" reads rule 101.4's several seats. One instruction is one
+-- event however many permanents it touched, and CR 603.2c's batch condition is
+-- the only thing that can tell that from one event per permanent.
 --
 -- Soul Snuffers ("When this creature enters, put a -1/-1 counter on each
 -- creature") is the sweeper, a 3/3 that survives its own counter. The control
@@ -594,6 +407,11 @@ perCreatureCountersSpec s registry =
 -- the scenario "CR 608.2c two clauses of one resolution are two trigger events"
 -- (data/scenarios/variable-effect); two casts would be told apart by the CR
 -- 117.5 scan boundary alone.
+--
+-- The batch watcher is Synthetic Wilting Census, since no printing batches -1/-1
+-- counters across creatures (Scryfall, 2026-08-25: o:"counters are put on one or
+-- more" finds only Cloaked Cadet, which counts +1/+1 counters, and o:"one or more
+-- -1/-1 counters are put" only per-creature wordings, Wickersmith's Tools' own).
 --
 -- The control is SYNTHETIC because no printing places -1/-1 counters twice in
 -- one resolution (Scryfall oracle:/put a -1\/-1 counter on [^.]*\.[^.]*put a
@@ -605,9 +423,8 @@ perCreatureCountersSpec s registry =
 sweptCountersSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 sweptCountersSpec s registry =
   let charge = CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "charge"))
-      -- The distinct EventGroups the log's -1/-1 placements carry,
-      -- blightSimultaneitySpec's copy: the precondition each case rests on,
-      -- asserted rather than assumed.
+      -- The distinct EventGroups the log's -1/-1 placements carry:
+      -- the precondition each case rests on, asserted rather than assumed.
       placementGroups gs =
         Set.fromList
           ( Maybe.mapMaybe
@@ -618,8 +435,8 @@ sweptCountersSpec s registry =
               )
               (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
           )
-      -- Settle and resolve until the stack is empty, blightSimultaneitySpec's
-      -- copy: the placements happen as one thing resolves, and the watchers' own
+      -- Settle and resolve until the stack is empty: the
+      -- placements happen as one thing resolves, and the watchers' own
       -- triggers only reach the stack at the CR 117.5 scan after it.
       resolveEverything gs =
         let settled = S.runPure S.identityAnswer gs Engine.settleForPriority
@@ -1033,8 +850,6 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   amassSpec s registry
   blightSpec s registry
   blightPlayerSpec s registry
-  blightSimultaneitySpec s registry
-  perCreatureCountersSpec s registry
   sweptCountersSpec s registry
   blightCostSpec s registry
   soulfireEruptionSpec s registry

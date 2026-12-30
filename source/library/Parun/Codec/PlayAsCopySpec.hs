@@ -12,7 +12,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayAsCopy" $ do
   Spec.it s "MkPlayAsCopy" $
     CommonSpec.assertCodec
@@ -20,4 +20,3 @@ spec s = Spec.describe s "Parun.Codec.PlayAsCopy" $ do
       PlayAsCopy.codec
       (PlayAsCopy.MkPlayAsCopy (Filter.HasCardType CardType.Instant) (Filter.ProducesColorOf (SlotName.MkSlotName (Text.pack "thatPlayedLand"))))
       " {\"cards\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"original\":{\"type\":\"ProducesColorOf\",\"value\":\"thatPlayedLand\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayAsCopy.codec

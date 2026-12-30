@@ -22,5 +22,3 @@ spec s = Spec.describe s "Parun.Codec.CoinFace" $ do
       CoinFace.codec
       CoinFace.Tails
       " \"Tails\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s CoinFace.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CoinFace.codec

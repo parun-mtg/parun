@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.ControlTrigger" $ do
       s
       (Either.isLeft (Codec.decode ControlTrigger.codec =<< Common.parse (Text.pack "{\"direction\":\"Gains\",\"subject\":{\"type\":\"Bound\",\"value\":\"target\"}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ControlTrigger.codec

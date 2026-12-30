@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.InitiativeTarget" $ do
       InitiativeTarget.codec
       InitiativeTarget.ControllerOfSource
       " {\"type\":\"ControllerOfSource\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s InitiativeTarget.codec

@@ -2580,8 +2580,6 @@ library
     Parun.Extra.Clock
     Parun.Extra.Concurrent
     Parun.Extra.ConcurrentSpec
-    Parun.Extra.Either
-    Parun.Extra.EitherSpec
     Parun.Extra.Encoding
     Parun.Extra.EncodingSpec
     Parun.Extra.Exception

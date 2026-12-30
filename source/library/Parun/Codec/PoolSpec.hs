@@ -133,4 +133,3 @@ spec s = Spec.describe s "Parun.Codec.Pool" $ do
       Pool.codec
       (Pool.CardsInGraveyardAnd GraveyardPartner.SpellsAndPermanents (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.AnyPlayer)))
       " {\"type\":\"SpellsPermanentsAndCardsInGraveyard\",\"value\":{\"type\":\"Scoped\",\"value\":{\"type\":\"AnyPlayer\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Pool.codec

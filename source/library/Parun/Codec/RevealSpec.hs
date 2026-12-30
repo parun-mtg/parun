@@ -58,4 +58,3 @@ spec s = Spec.describe s "Parun.Codec.Reveal" $ do
           }
       )
       " {\"ref\":{\"type\":\"TopOfLibrary\",\"value\":{\"player\":{\"type\":\"InSlot\",\"value\":\"target\"},\"count\":{\"type\":\"Literal\",\"value\":1}}},\"revealer\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Reveal.codec

@@ -18,5 +18,3 @@ spec s = Spec.describe s "Parun.Codec.Answer" $ do
     CommonSpec.assertCodec s Answer.codec (Answer.Type.MkAnswer (Text.pack "X") (Reply.Type.Array [Reply.Type.Null, Reply.Type.Boolean True, Reply.Type.Number 3, Reply.Type.Object [(Text.pack "type", Reply.Type.Text (Text.pack "Keep"))]]) False) " {\"prompt\":\"X\",\"with\":[null,true,3,{\"type\":\"Keep\"}]} "
   Spec.it s "an answer the prompt does not offer, on purpose" $
     CommonSpec.assertCodec s Answer.codec (Answer.Type.MkAnswer (Text.pack "RollDie") (Reply.Type.Number 7) True) " {\"prompt\":\"RollDie\",\"with\":7,\"unoffered\":true} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Answer.codec

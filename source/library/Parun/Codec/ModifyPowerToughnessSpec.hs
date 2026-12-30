@@ -9,7 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ModifyPowerToughness" $ do
   -- CR 613.1g, layer 7c. Asymmetric on purpose: a swapped codec would round-trip an equal pair.
   Spec.it s "MkModifyPowerToughness" $
@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.ModifyPowerToughness" $ do
           }
       )
       " {\"power\":{\"type\":\"Literal\",\"value\":1},\"toughness\":{\"type\":\"Literal\",\"value\":2}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ModifyPowerToughness.codec

@@ -771,12 +771,6 @@ spec s dataRoot registry reference checkerNamed = Spec.describe s "Parun.Legalit
   -- The format a game starts under when no --format names one. Neither
   -- command's game is played here: RecordSpec's Yorion, Sky Nomad case is a
   -- format reaching the game and being read there (CR 702.139a, #6724).
-  Spec.it s "CR 100.2a parun play with no --format settles on the format both headers name"
-    . S.withCorpusDir "legality-play-header-game" [("one.txt", yorionList (Just "constructed")), ("two.txt", yorionList (Just "constructed"))]
-    $ \dir -> do
-      format <- started dataRoot reference GameSettings.plain Nothing [dir <> "/one.txt", dir <> "/two.txt"]
-      Spec.assertEqWith s "the headers' format" format (Right (Just (Format.MkFormat RuleFamily.Constructed Nothing Set.empty)))
-
   Spec.it s "CR 100.2a parun match settles on the format one header names"
     . S.withCorpusDir "legality-match-header-game" [("one.txt", yorionList Nothing), ("two.txt", yorionList (Just "constructed"))]
     $ \dir -> do

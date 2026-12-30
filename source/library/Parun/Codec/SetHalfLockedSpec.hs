@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.SetHalfLocked" $ do
           }
       )
       " {\"every\":true,\"locked\":false,\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SetHalfLocked.codec

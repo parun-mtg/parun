@@ -35,4 +35,3 @@ spec s =
           let decoded n = Common.parse (Text.pack ("{\"count\":" <> show (n :: Int) <> ",\"from\":[{\"count\":{\"type\":\"Literal\",\"value\":1},\"kind\":{\"type\":\"Keyword\",\"value\":{\"type\":\"Deathtouch\"}}},{\"count\":{\"type\":\"Literal\",\"value\":1},\"kind\":{\"type\":\"Keyword\",\"value\":{\"type\":\"Lifelink\"}}}]}")) >>= Codec.decode ChoiceOfCounters.codec
           Spec.assertBool s (Either.isLeft (decoded 0)) "zero"
           Spec.assertBool s (Either.isLeft (decoded 2)) "the whole pool"
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChoiceOfCounters.codec

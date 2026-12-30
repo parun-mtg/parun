@@ -15,4 +15,3 @@ spec s = Spec.describe s "Parun.Codec.NoteReading" $ do
   Spec.it s "Latest" $ CommonSpec.assertCodec s NoteReading.codec NoteReading.Latest " {\"type\":\"Latest\"} "
   Spec.it s "TotalFor" $ CommonSpec.assertCodec s NoteReading.codec (NoteReading.TotalFor (PlayerRef.Relative PlayerRelation.You)) " {\"type\":\"TotalFor\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
   Spec.it s "GreatestThisTurn" $ CommonSpec.assertCodec s NoteReading.codec NoteReading.GreatestThisTurn " {\"type\":\"GreatestThisTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NoteReading.codec

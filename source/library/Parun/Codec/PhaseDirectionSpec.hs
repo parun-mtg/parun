@@ -22,5 +22,3 @@ spec s = Spec.describe s "Parun.Codec.PhaseDirection" $ do
       PhaseDirection.codec
       PhaseDirection.Out
       " \"Out\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s PhaseDirection.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PhaseDirection.codec

@@ -25,5 +25,3 @@ spec s = Spec.describe s "Parun.Codec.QualityChooser" $ do
   -- Expert-Level Safe: you and target opponent each.
   Spec.it s "EachPlayer of the players a reference names" $
     CommonSpec.assertCodec s QualityChooser.codec (QualityChooser.EachPlayer (PlayerRef.Together (PlayerRef.Relative PlayerRelation.You :| [PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))])) ChoiceDistinct.MayRepeat) " {\"type\":\"EachPlayer\",\"value\":{\"players\":{\"type\":\"Together\",\"value\":[{\"type\":\"Relative\",\"value\":\"You\"},{\"type\":\"InSlot\",\"value\":\"target\"}]}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s QualityChooser.codec

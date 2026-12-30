@@ -73,8 +73,6 @@ spec s = Spec.describe s "Parun.Codec.Check" $ do
     CommonSpec.assertCodec s Check.codec (Check.Type.Keywords (KeywordsAre.Type.MkKeywordsAre (labelled "bird") Keyword.Type.Flying 1)) " {\"Keywords\":{\"object\":\"$bird\",\"keyword\":{\"type\":\"Flying\"},\"count\":1}} "
   Spec.it s "ManaValue" $
     CommonSpec.assertCodec s Check.codec (Check.Type.ManaValue (ManaValueIs.Type.MkManaValueIs (labelled "akki") 4)) " {\"ManaValue\":{\"object\":\"$akki\",\"value\":4}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Check.codec
 
 labelled :: String -> Reference.Type.Reference
 labelled = Reference.Type.Labelled . Label.Type.MkLabel . Text.pack

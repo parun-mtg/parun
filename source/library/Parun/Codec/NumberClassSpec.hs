@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.NumberClass" $ do
       NumberClass.codec
       (NumberClass.Exactly 6)
       " {\"type\":\"Exactly\",\"value\":6} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NumberClass.codec

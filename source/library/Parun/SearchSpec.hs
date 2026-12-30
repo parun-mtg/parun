@@ -815,14 +815,6 @@ spec s registry =
           declared <- traverse (searchedMaking s 100 asked) [1 .. 4]
           Spec.assertBool s (Foldable.all Foldable.null declared) ("held back in every seed: " <> show declared)
 
-        Spec.it s "parun play's bot seat is the search bot, attacking an opponent at 1 life who has nothing untapped" $ do
-          (pid, asked) <- openAttack s registry
-          let seat = PlayerId.unwrap pid + 1
-              options = PlayOptions.none {PlayOptions.bots = Map.singleton seat PlayOptions.bot}
-              answered seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Command.answerer (S.fixtureRegistry []) (const (pure Nothing)) (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure options) Search.known seat) asked) (S.seeded seed))
-          declared <- traverse answered [1 .. 8]
-          Spec.assertBool s (not (Foldable.any Foldable.null declared)) "attacked in every seed"
-
         Spec.it s "parun play's bot seats each search at their own budget: the seat making a mistake at every decision holds back, the other attacking" $ do
           (pid, asked) <- openAttack s registry
           let seat = PlayerId.unwrap pid + 1

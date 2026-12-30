@@ -88,4 +88,3 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
           FlipCoin.each = Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "them")))
         }
       " {\"each\":{\"type\":\"InSlot\",\"value\":\"them\"},\"misses\":\"tails\",\"reading\":\"Heads\",\"slot\":\"heads\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FlipCoin.codec

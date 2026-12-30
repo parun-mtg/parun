@@ -42,4 +42,3 @@ spec s = Spec.describe s "Parun.Codec.ConjureCards" $ do
       codec
       (ConjureCards.Reference (FromReference.MkFromReference (Filter.HasCardType CardType.Creature) Nothing))
       " {\"type\":\"Reference\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

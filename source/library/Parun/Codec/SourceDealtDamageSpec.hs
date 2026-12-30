@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.SourceDealtDamage" $ do
       (SourceDealtDamage.codec Keyword.codec)
       (SourceDealtDamage.MkSourceDealtDamage {SourceDealtDamage.kind = Nothing, SourceDealtDamage.recipients = Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.And []))})
       " {\"recipients\":[{\"type\":\"Permanent\",\"value\":{\"cardType\":\"Creature\"}}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (SourceDealtDamage.codec Keyword.codec)

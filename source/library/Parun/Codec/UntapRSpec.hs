@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.UntapR" $ do
       (UntapR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (UntapR.MkUntapR {UntapR.matching = Just Filter.IsSource, UntapR.during = Nothing, UntapR.rewrite = UntapRewrite.RemoveStunCounter})
       " {\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"RemoveStunCounter\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (UntapR.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

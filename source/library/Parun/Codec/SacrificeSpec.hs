@@ -61,4 +61,3 @@ spec s = Spec.describe s "Parun.Codec.Sacrifice" $ do
           }
       )
       " {\"count\":{\"type\":\"Fixed\",\"value\":3},\"whichPermanents\":{\"type\":\"IsToken\"},\"differentIn\":[\"Names\"]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

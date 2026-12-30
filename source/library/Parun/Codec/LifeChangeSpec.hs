@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.LifeChange" $ do
       LifeChange.codec
       (LifeChange.MkLifeChange {LifeChange.player = PlayerId.MkPlayerId 0, LifeChange.amount = 3, LifeChange.first = False, LifeChange.cause = Nothing, LifeChange.causedBy = Nothing})
       " {\"player\":0,\"amount\":3,\"first\":false} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeChange.codec

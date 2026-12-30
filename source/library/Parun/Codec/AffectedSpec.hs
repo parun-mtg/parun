@@ -92,4 +92,3 @@ spec s = Spec.describe s "Parun.Codec.Affected" $ do
       Affected.codec
       (Affected.PlayedThisWay Duration.Indefinite)
       " {\"type\":\"PlayedThisWay\",\"value\":{\"type\":\"Indefinite\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Affected.codec

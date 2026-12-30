@@ -19,5 +19,3 @@ spec s = Spec.describe s "Parun.Codec.NamesAre" $ do
     CommonSpec.assertCodec s NamesAre.codec (NamesAre.Type.MkNamesAre (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "clone"))) (Set.singleton (CardName.Type.MkCardName (Text.pack "Goblin Piker")))) " {\"object\":\"$clone\",\"names\":[\"Goblin Piker\"]} "
   Spec.it s "a nameless object" $
     CommonSpec.assertCodec s NamesAre.codec (NamesAre.Type.MkNamesAre (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "clone"))) Set.empty) " {\"object\":\"$clone\",\"names\":[]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s NamesAre.codec

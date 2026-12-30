@@ -75,4 +75,3 @@ spec s = Spec.describe s "Parun.Codec.AffectedUnless" $ do
           }
       )
       " {\"affected\":{\"type\":\"Attached\"},\"amount\":{\"type\":\"Literal\",\"value\":3}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AffectedUnless.codec

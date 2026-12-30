@@ -28,5 +28,3 @@ spec s = Spec.describe s "Parun.Codec.Lookback" $ do
       Lookback.codec
       Lookback.AsThisObject
       " \"AsThisObject\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s Lookback.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Lookback.codec

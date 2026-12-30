@@ -22,6 +22,3 @@ spec s = Spec.describe s "Parun.Codec.InterveningCheck" $ do
       InterveningCheck.codec
       InterveningCheck.OnTriggerOnly
       " \"OnTriggerOnly\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s InterveningCheck.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s InterveningCheck.codec

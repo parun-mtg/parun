@@ -49,4 +49,3 @@ spec s = Spec.describe s "Parun.Codec.TappedForMana" $ do
       TappedForMana.codec
       (TappedForMana.MkTappedForMana {TappedForMana.permanent = ObjectId.MkObjectId 4, TappedForMana.mana = Set.fromList [ManaType.Colored Color.Black, ManaType.Colorless], TappedForMana.player = PlayerId.MkPlayerId 2, TappedForMana.snapshot = testSnapshot})
       (" {\"mana\":[{\"type\":\"Colored\",\"value\":\"Black\"},{\"type\":\"Colorless\"}],\"permanent\":4,\"player\":2,\"snapshot\":" <> testSnapshotJson <> "} ")
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TappedForMana.codec

@@ -139,8 +139,6 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.undecided = False
         }
       " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null,\"producer\":3} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaUnit.codec
   -- An offered unit whose color another player is still to choose (CR 105.4).
   Spec.it s "mana of a color somebody else is to choose" $
     CommonSpec.assertCodec

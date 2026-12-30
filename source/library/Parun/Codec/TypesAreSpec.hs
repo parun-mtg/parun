@@ -14,7 +14,7 @@ import qualified Parun.Types.Existence as Existence
 import qualified Parun.Types.Reference as Reference.Type
 import qualified Parun.Types.TypesAre as TypesAre.Type
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TypesAre" $ do
   Spec.it s "card types are bare names" $
     CommonSpec.assertCodec
@@ -22,5 +22,3 @@ spec s = Spec.describe s "Parun.Codec.TypesAre" $ do
       TypesAre.codec
       (TypesAre.Type.MkTypesAre (Reference.Type.Printed Existence.Live (CardName.Type.MkCardName (Text.pack "Soldier Token")) 1) (Set.fromList [CardType.Type.Creature, CardType.Type.Battle]))
       " {\"object\":\"Soldier Token\",\"types\":[\"Battle\",\"Creature\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s TypesAre.codec

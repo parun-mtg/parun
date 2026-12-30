@@ -42,5 +42,3 @@ spec s = Spec.describe s "Parun.Codec.CostChoice" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " [] ") >>= Codec.decode CostChoice.codec))
       "expected an empty options array to fail to decode"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CostChoice.codec

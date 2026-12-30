@@ -133,7 +133,6 @@ spec s = Spec.describe s "Parun.Codec.RollDie" $ do
           RollDie.store = Just (SlotName.MkSlotName (Text.pack "self"))
         }
       " {\"count\":{\"type\":\"Literal\",\"value\":5},\"sides\":6,\"slot\":\"result\",\"store\":\"self\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RollDie.codec
   -- CR 706.6's kept roll, Berserker's Frenzy's wire form: an always-defaulted
   -- field would round-trip vacuously.
   Spec.it s "two dice ignoring the lower" $

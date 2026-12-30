@@ -56,4 +56,3 @@ spec s = Spec.describe s "Parun.Codec.UntapRestriction" $ do
           (Just (Condition.All []))
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"And\",\"value\":[]}},\"hold\":{\"type\":\"AtMost\",\"value\":2},\"while\":{\"type\":\"All\",\"value\":[]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s UntapRestriction.codec

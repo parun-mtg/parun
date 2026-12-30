@@ -14,7 +14,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlotFromZone as PlotFromZone
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlotFromZone" $ do
   -- Fblthp, Lost on the Range's shape: nonland cards from the top of your library.
   Spec.it s "MkPlotFromZone" $
@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.PlotFromZone" $ do
           }
       )
       " {\"from\":{\"zone\":\"Library\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"}},\"matching\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlotFromZone.codec

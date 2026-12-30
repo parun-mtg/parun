@@ -87,4 +87,3 @@ spec s = Spec.describe s "Parun.Codec.BlockRequirement" $ do
       BlockRequirement.codec
       (BlockRequirement.MkBlockRequirement Nothing (Just (Affected.Matching Filter.IsSource)) Nothing RequirementArity.AnySubject RequiredBlockers.ExactlyOne)
       " {\"attacker\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"arity\":\"AnySubject\",\"blockers\":{\"type\":\"ExactlyOne\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlockRequirement.codec

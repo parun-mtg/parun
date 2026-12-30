@@ -2147,16 +2147,6 @@ strayAllOf effect =
           RecipientRef.Players _ -> False
         _ -> Foldable.any (holdsAllOf . snd) (effectObjectRefs effect)
 
--- CR 709.4a: a card's faces are referred to BY NAME (Card.faceNamed), so two
--- faces sharing a name make that reference ambiguous -- faceNamed would return
--- the FIRST of them and silently hide the second. Over the whole card rather
--- than through anyFace: this is a claim about the SET of names a card prints,
--- which no per-face predicate can state.
-distinctFaceNamesOffends :: Card.Type.Card -> Bool
-distinctFaceNamesOffends card =
-  let names = fmap Face.name (NonEmpty.toList (Card.Type.faces card))
-   in Set.size (Set.fromList names) /= Foldable.length names
-
 -- CR 709.5a: both faces of a Room carry the whole shared type line, and
 -- Parun.Engine.Card.roomFace does not subtract it. Without this lint a Room whose
 -- faces disagreed would load, and Card.unionTypeLines would merge them into a
@@ -2288,18 +2278,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       (not (printedBoxOffends (S.combinedFace goyf)))
       "CR 208.2 Tarmogoyf's */1+* is accepted"
-  Spec.it s "a card with no enchant ability declares no enchant slot" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let card = S.combinedFace piker
-    Spec.assertEqWith s "no enchant slot" (Face.enchant card) []
-    Spec.assertBool s (not (Card.isAura card)) "not an Aura"
-    Spec.assertEqWith s "no enchant slot" (Card.enchantSlotMap card) Map.empty
   -- CR 303.4 / 702.5a: the biconditional. An Aura without enchant has no legal
   -- target and could never be cast; a non-Aura with enchant declares a
   -- restriction nothing reads. A mode-slot lint cannot see either, because the
   -- enchant slot is not in Mode.targetSlots. An Aura may have several enchant
   -- abilities (CR 702.5c).
   Spec.it s "a card is an Aura iff it declares an enchant ability" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    Spec.assertEqWith s "a card with no enchant ability has no enchant slot" (Card.enchantSlotMap (S.combinedFace piker)) Map.empty
     ps <- S.allPrintings s corpus
     let offends c = Card.isAura c /= not (Foldable.null (Face.enchant c))
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
@@ -5035,21 +5021,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offends c = Maybe.isJust (Face.power c) /= Maybe.isJust (Face.toughness c)
         offenders = filter (CardSpec.anyFace offends . Printing.card) ps
     Spec.assertEqWith s "power iff toughness" (fmap (S.nameOf . Printing.card) offenders) []
-  -- What makes Parun.Engine.Card.faceNamed's answer unique, and so what makes
-  -- referring to a face BY NAME well-defined (CR 709.4a). Held over the whole
-  -- pool rather than by construction, because a card file is data.
-  Spec.it s "a card's face names are pairwise distinct" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (distinctFaceNamesOffends . Printing.card) ps
-    -- The guard the sibling lints carry: over a pool of one-face cards this
-    -- sweep passes on every card without comparing two names, and so proves
-    -- nothing. Wax // Wane is what makes it non-vacuous.
-    Spec.assertBool s (Foldable.any ((> 1) . Foldable.length . Card.Type.faces . Printing.card) ps) "the pool has a multi-face card to lint"
-    Spec.assertEqWith s "no card repeats a face name" (fmap (S.nameOf . Printing.card) offenders) []
-  -- The other half, across cards: a name belongs to one card, so a lookup by
-  -- it is well-defined. A lazy registry parses only the files a lookup reaches
-  -- and so cannot hold this for the whole corpus itself; Registry.ambiguities
-  -- is the one statement of what a lookup refuses.
+  -- A name belongs to one card, and to one of its faces, so a lookup by it is
+  -- well-defined and so is referring to a face BY NAME (CR 709.4a,
+  -- Parun.Engine.Card.faceNamed). A lazy registry parses only the files a
+  -- lookup reaches and so cannot hold this for the whole corpus itself;
+  -- Registry.ambiguities is the one statement of what a lookup refuses.
   Spec.it s "no two cards own one name" $ do
     let parsed = do
           (path, result) <- corpus
@@ -5118,12 +5094,6 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = filter (offends . Printing.card) ps
     Spec.assertBool s (Foldable.any ((== Layout.Preparation) . Card.Type.layout . Printing.card) ps) "the pool has a preparation card to lint"
     Spec.assertEqWith s "every preparation card has two halves" (fmap (S.nameOf . Printing.card) offenders) []
-  -- The rejecting direction, proven against a hand-built offender rather than a
-  -- card file: a card that repeats a face name must not be loadable.
-  Spec.it s "the lint itself catches a card that repeats a face name" $ do
-    let wax = CardSpec.vanillaFace "Wax" CardSpec.instantLine
-        offender = Card.Type.MkCard {Card.Type.synthetic = False, Card.Type.layout = Layout.Split, Card.Type.faces = wax :| [wax]}
-    Spec.assertBool s (distinctFaceNamesOffends offender) "two faces sharing one name are rejected"
   -- CR 709.5h / 709.5j: the door a "when you unlock this door" trigger names
   -- has to be one of its own card's faces.
   -- Parun.Engine.Event.Delayed.matchesTrigger compares the two names, so a

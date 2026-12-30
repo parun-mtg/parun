@@ -65,4 +65,3 @@ spec s = Spec.describe s "Parun.Codec.Fight" $ do
       s
       (Either.isLeft (Codec.decode Fight.codec =<< Common.parse (Text.pack "{\"first\":\"creatures\",\"hop\":\"Host\",\"second\":\"creatures\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Fight.codec

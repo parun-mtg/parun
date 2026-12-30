@@ -3,36 +3,20 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 101.2 / CR 400.4a's ENTRY PROHIBITION --
--- Parun.Types.EntryRestriction and the two places Parun.Engine.EntryRestriction
--- is asked: Parun.Engine.Event.Core.changeZoneAttaching, which every
--- battlefield MOVE reaches, and Event.createTokens, gated apart because a token
--- takes no move (CR 111.5). Also CR 608.3e, whose refused permanent spell goes
--- to its owner's graveyard, and CR 701.40f's refused manifest.
---
--- Grafdigger's Cage is the first group's fixture; its second sentence is
--- Parun.CastSpec's. What makes these cases discriminating:
---
--- \* TWO GRAVEYARDS: the prohibition is symmetric and names no controller.
--- \* A HARDCAST CREATURE SPELL. Spelling the Cage as
---   Affected.MatchingOffBattlefield alone would match a creature spell on the
---   STACK too; EntryRestriction.origins exists for that, and only this leg
---   proves it.
--- \* A CREATURE card on top of the library for the manifest case, since the
---   Cage's filter ignores any other.
--- \* A PAIRED BOARD without the Cage for each negative, since an absence passes
---   for free where the move never happened.
+-- Parun.Types.EntryRestriction, where Event.createTokens asks
+-- Parun.Engine.EntryRestriction, gated apart from
+-- Parun.Engine.Event.Core.changeZoneAttaching because a token takes no move (CR
+-- 111.5). The moves, CR 608.3e's refused permanent spell and CR 701.40f's
+-- refused manifest are scenarios under data/scenarios/entry-restriction.
 module Parun.EntryRestrictionSpec where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
-import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Replay as Replay
-import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
@@ -41,19 +25,13 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.GameState as GameState
-import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Response as Response
-import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = do
-  Spec.describe s "Grafdigger's Cage" $ do
-    exhumeCase s registry
+spec s registry =
   Spec.describe s "Worms of the Earth" $ do
-    tokenCase s registry
     replacedTokenCase s registry
 
 -- The names of the permanents `after` has that `before` did not, sorted. CR 400.7
@@ -62,92 +40,6 @@ arrivals :: GameState.GameState -> GameState.GameState -> [Maybe CardName.CardNa
 arrivals before after =
   List.sort
     (fmap (\oid -> fmap S.nameOf (Game.cardOf oid after)) (Set.toList (Set.difference (GameState.battlefield after) (GameState.battlefield before))))
-
--- Where an id is now, and what card it still is. Read as a PAIR because the two
--- questions are what separate a refusal from a redirect: a redirect leaves the
--- captured id dangling (Nothing, Nothing), a refusal leaves it exactly as it was.
-whereIs :: ObjectId.ObjectId -> GameState.GameState -> (Maybe Zone.Zone, Maybe CardName.CardName)
-whereIs oid gs =
-  ( fmap Object.zone (Game.lookupObject oid gs),
-    fmap S.nameOf (Game.cardOf oid gs)
-  )
-
--- THE HEADLINE. Exhume ("each player puts a creature card from their graveyard
--- onto the battlefield") under a Cage: CR 101.2's "can't" beats the sorcery's
--- "puts", so nothing enters -- but the sorcery still instructs each player to
--- CHOOSE, and CR 400.4a leaves each chosen card in the graveyard as the same
--- object.
-exhumeCase :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-exhumeCase s registry = do
-  let -- alice has four Swamps -- twice Exhume's cost, so a payment that taps one
-      -- source at a time cannot fail for reasons of its own -- and Exhume in hand.
-      -- Each seat's graveyard holds TWO creature cards, all four named
-      -- differently: two so that CR 608.2d's choice is a real one the prompt
-      -- cannot short-circuit past, and distinct so that no seat's card can stand
-      -- in for another's. Returns (the spell, the four graveyard ids, the board).
-      board exhume swamp buried cage =
-        let place (g, ids) (printing, pid) = let (oid, g4) = S.addGraveyardCard printing pid g in (g4, ids <> [oid])
-            (g1, graves) = Foldable.foldl' place (S.landsInPlay swamp 4, []) buried
-            g2 = Foldable.foldr (\c g -> snd (S.addPermanent c S.alice g)) g1 cage
-            (g3, spell) = S.handOne exhume g2
-         in (spell, graves, g3)
-      run spell gs =
-        let ((_, after), responses) = Replay.record S.identityAnswer gs (S.cast S.alice spell >> Stack.resolveTop)
-         in (after, responses)
-      asked responses = Foldable.length (Maybe.mapMaybe (\response -> case response of Response.ChoseCardInGraveyard _ -> Just (); _ -> Nothing) responses)
-      fixtures = do
-        exhume <- S.printingOf s registry "Exhume"
-        swamp <- S.printingOf s registry "Swamp"
-        piker <- S.printingOf s registry "Goblin Piker"
-        maiden <- S.printingOf s registry "Bird Maiden"
-        wraith <- S.printingOf s registry "Bog Wraith"
-        sentry <- S.printingOf s registry "Ogre Sentry"
-        cage <- S.printingOf s registry "Grafdigger's Cage"
-        pure (exhume, swamp, [(piker, S.alice), (maiden, S.alice), (wraith, S.bob), (sentry, S.bob)], cage)
-  -- THE PAIRED CONTROL, run first so a reader knows the board can return
-  -- creatures at all: the same cast on the same board with no Cage brings both
-  -- creatures back. Without this leg every assertion below passes for free on a
-  -- board where Exhume never resolved.
-  Spec.it s "CR 608.2d without the Cage each player's chosen creature enters" $ do
-    (exhume, swamp, buried, _) <- fixtures
-    let (spell, graves, before) = board exhume swamp buried []
-        (after, responses) = run spell before
-    Spec.assertEqWith s "the sorcery resolved into alice's graveyard (CR 608.2n)" (Foldable.elem (S.printingName exhume) (namesIn Zone.Graveyard S.alice after)) True
-    Spec.assertEqWith s "both players were asked" (asked responses) 2
-    Spec.assertEqWith s "one creature per seat is on the battlefield" (Foldable.length (arrivals before after)) 2
-    Spec.assertEqWith s "and two of the four buried cards left their graveyards (CR 400.7)" (Foldable.length (filter ((== (Nothing, Nothing)) . (\x -> whereIs x after)) graves)) 2
-
--- CR 111.5: Worms of the Earth's "lands can't enter the battlefield" names no
--- zone and so reaches a token; Autumn Willow, Harmony's enters trigger creates
--- a 1/1 green Forest Dryad LAND creature token.
---
--- The Willow's mana sentence is proved by the scenario
--- mana/cr-106-12a-tapping-alice-s-own-land-creature-for-mana-adds-the-willow-s-additional-g
--- and Worms of the Earth's each-upkeep offer by Parun.ResolveSpec's "an
--- either-or announced by each player" group.
-tokenCase :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-tokenCase s registry = do
-  let -- The Willow enters WITH its CR 603.6a event, so settleForPriority finds
-      -- the trigger pending; the prohibition, where one is named, is arranged
-      -- beside it and takes no move of its own.
-      board willow prohibition =
-        let g1 = Foldable.foldr (\c g -> snd (S.addPermanent c S.alice g)) (Setup.emptyGame S.bothPlayers) prohibition
-         in snd (S.entersWithTrigger willow S.alice g1)
-      settled gs = snd (Engine.runGamePure S.identityAnswer gs Engine.settleForPriority)
-      run gs = S.runPure S.identityAnswer (settled gs) Stack.resolveTop
-      fixtures = do
-        willow <- S.printingOf s registry "Autumn Willow, Harmony"
-        worms <- S.printingOf s registry "Worms of the Earth"
-        cage <- S.printingOf s registry "Grafdigger's Cage"
-        pure (willow, worms, cage)
-      token = CardName.MkCardName (Text.pack "Forest Dryad Token")
-  -- THE PAIRED CONTROL: the same board with no prohibition mints the token, so
-  -- the empty answers below are absences of something this board can produce.
-  Spec.it s "CR 111.2 without the prohibition the enters trigger mints its land token" $ do
-    (willow, _, _) <- fixtures
-    let before = board willow []
-        after = run before
-    Spec.assertEqWith s "one Forest Dryad token entered" (arrivals before after) [Just token]
 
 -- CR 614.17c: a token creation that can't happen offers no replacement, and CR
 -- 111.5 refuses an appended token by itself. Both boards hold Worms of the
@@ -198,11 +90,3 @@ replacedTokenCase s registry = do
     after <- squirrel []
     Spec.assertEqWith s "one Treasure" (onBoard S.alice "Treasure Token" after) 1
     Spec.assertEqWith s "and one Squirrel" (onBoard S.alice "Squirrel Token" after) 1
-
--- The card names in one player's zone. Local rather than hoisted into
--- Parun.Support, which rebuilds every spec in the tree.
-namesIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [CardName.CardName]
-namesIn zone pid gs = do
-  oid <- Game.zoneMembers zone pid gs
-  card <- foldMap pure (Game.cardOf oid gs)
-  pure (S.nameOf card)

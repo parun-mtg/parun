@@ -19,7 +19,7 @@ import qualified Parun.Types.Quantity as Quantity
 codec :: Codec.Codec (AgainstLastCardExiledWith.AgainstLastCardExiledWith Quantity.Quantity)
 codec = AgainstLastCardExiledWith.codec Quantity.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AgainstLastCardExiledWith" $ do
   -- Which linked card to aim at, then what to read off it.
   Spec.it s "MkAgainstLastCardExiledWith" $
@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.AgainstLastCardExiledWith" $ do
           }
       )
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

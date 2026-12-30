@@ -140,9 +140,9 @@ namedAnyNumberSpec s registry = Spec.describe s "CR 122.5 moving any number of c
             (_, g3) = S.addPermanent wall S.bob g2
             seated = Foldable.foldl' (\gs p -> snd (S.addPermanent p S.alice gs)) g3 seats
         pure (bandarId, takerId, counters bandarId seated)
-      -- alice's upkeep begins, the printed trigger goes on the stack and resolves
-      -- -- Parun.CounterspellSpec's bitterblossomChain, with the prompt count
-      -- threaded so a case whose point is that NOTHING was asked can say so.
+      -- alice's upkeep begins, the printed trigger goes on the stack and resolves,
+      -- with the prompt count threaded so a case whose point is that NOTHING was
+      -- asked can say so.
       upkeep = Phase.Beginning BeginningStep.Upkeep
       begin wanted (bandarId, takerId, ready) =
         let begun =

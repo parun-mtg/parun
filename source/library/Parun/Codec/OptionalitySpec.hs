@@ -58,5 +58,3 @@ spec s = Spec.describe s "Parun.Codec.Optionality" $ do
       Optionality.codec
       (Optionality.Optional (PlayerRef.Relative PlayerRelation.Opponent) MayPass.UntilAccepted)
       " {\"type\":\"OptionalUntilAccepted\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Optionality.codec

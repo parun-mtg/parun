@@ -12,7 +12,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityAddsMana" $ do
   -- Caged Sun's payload: you, a land's ability, mana of the chosen color.
   Spec.it s "MkAbilityAddsMana, every key" $
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.AbilityAddsMana" $ do
           }
       )
       " {\"player\":\"You\",\"source\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"mana\":{\"type\":\"ChosenColor\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AbilityAddsMana.codec

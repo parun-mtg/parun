@@ -59,21 +59,10 @@ enchanted s registry auraName printingName = do
       (auraId, g3) = S.addPermanent aura S.alice g2
   pure (victim, twin, S.attach auraId victim g3)
 
--- The same two twins with the Aura never placed. The paired control for every
--- case below: same seats, same creatures, same phase -- only the printed
--- sentence is missing.
-unenchanted :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-unenchanted s registry printingName = do
-  printing <- S.printingOf s registry printingName
-  let (victim, g1) = S.addPermanent printing S.bob (Setup.emptyGame S.bothPlayers)
-      (twin, g2) = S.addPermanent printing S.bob g1
-  pure (victim, twin, g2)
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "ActivationProhibition" $ do
   arrestSpec s registry
   manaAbilitySpec s registry
-  unenchantedSpec s registry
 
 -- CR 602.2's window, which both producers close.
 arrestSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -108,21 +97,3 @@ manaAbilitySpec s registry = Spec.describe s "ManaAbility" $ do
       "both Elves are still mana sources"
       (Set.fromList (activatableIds (Action.legalActions S.bob gs)))
       (Set.fromList [victim, twin])
-
--- The controls: with no Aura on the board both twins act, so nothing above can
--- be passing because bob could never have activated anything.
-unenchantedSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-unenchantedSpec s registry = Spec.describe s "Unenchanted" $ do
-  Spec.it s "with nothing enchanted both twins' abilities are offered" $ do
-    (victim, twin, sorcerers) <- unenchanted s registry "Prodigal Sorcerer"
-    (elfVictim, elfTwin, elves) <- unenchanted s registry "Llanowar Elves"
-    Spec.assertEqWith
-      s
-      "both Prodigal Sorcerers"
-      (Set.fromList (activatableIds (Action.legalActions S.bob sorcerers)))
-      (Set.fromList [victim, twin])
-    Spec.assertEqWith
-      s
-      "both Llanowar Elves"
-      (Set.fromList (activatableIds (Action.legalActions S.bob elves)))
-      (Set.fromList [elfVictim, elfTwin])

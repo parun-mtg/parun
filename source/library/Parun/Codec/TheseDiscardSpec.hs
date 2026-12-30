@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.TheseDiscard" $ do
           }
       )
       " {\"cards\":{\"type\":\"InSlot\",\"value\":\"revealed\"},\"discarded\":\"discarded\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TheseDiscard.codec

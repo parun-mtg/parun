@@ -10,7 +10,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttachBound" $ do
   -- CR 701.3a: the bound object moves to the targeted destination, so the two
   -- slot names are not interchangeable and both keys are required.
@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.AttachBound" $ do
           }
       )
       " {\"subject\":\"became\",\"destination\":\"target\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttachBound.codec

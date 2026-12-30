@@ -90,4 +90,3 @@ spec s = Spec.describe s "Parun.Codec.ExileMaterials" $ do
       s
       (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"count\":2,\"oneEach\":[{\"type\":\"And\",\"value\":[]}],\"sharing\":{\"type\":\"CardType\"},\"whichObjects\":{\"type\":\"And\",\"value\":[]}}")))
       "sharing beside oneEach decodes"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.AimedAt" $ do
           }
       )
       " {\"defenders\":{\"type\":\"Scoped\",\"value\":{\"type\":\"You\"}},\"kinds\":[\"OfPlaneswalker\"],\"permanents\":{\"type\":\"HasSubtype\",\"value\":\"Jace\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AimedAt.codec

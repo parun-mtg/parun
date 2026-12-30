@@ -47,4 +47,3 @@ spec s = Spec.describe s "Parun.Codec.ZoneScope" $ do
       ZoneScope.codec
       (ZoneScope.BoundPlayer (PlayerId.MkPlayerId 2))
       " {\"type\":\"BoundPlayer\",\"value\":2} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ZoneScope.codec

@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.AttackTarget" $ do
       AttackTarget.codec
       (AttackTarget.OfBattle (ObjectId.MkObjectId 3))
       " {\"type\":\"OfBattle\",\"value\":3} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackTarget.codec

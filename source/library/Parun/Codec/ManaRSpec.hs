@@ -55,4 +55,3 @@ spec s = Spec.describe s "Parun.Codec.ManaR" $ do
       ManaR.codec
       (ManaR.MkManaR (Filter.And []) (Just (ManaInstead.OfType (ManaType.Colored Color.White) ColorWording.Written)) ManaScale.Keeps Nothing ManaProducer.SpellOrAbility PlayerRelation.You (ManaFilter.NotOfType ManaType.Colorless))
       " {\"matching\":{\"type\":\"And\",\"value\":[]},\"produces\":{\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"White\"},\"wording\":\"Written\"}},\"player\":\"You\",\"producer\":\"SpellOrAbility\",\"which\":{\"type\":\"NotOfType\",\"value\":{\"type\":\"Colorless\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaR.codec

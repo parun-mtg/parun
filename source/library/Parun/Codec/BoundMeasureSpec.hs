@@ -11,7 +11,7 @@ import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.BoundMeasure" $ do
   Spec.it s "MkBoundMeasure" $
     CommonSpec.assertCodec
@@ -19,4 +19,3 @@ spec s = Spec.describe s "Parun.Codec.BoundMeasure" $ do
       BoundMeasure.codec
       (BoundMeasure.MkBoundMeasure (SlotName.MkSlotName (Text.pack "thatExploitedCreature")) Measure.Toughness)
       " {\"slot\":\"thatExploitedCreature\",\"measure\":\"Toughness\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BoundMeasure.codec

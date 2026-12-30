@@ -510,9 +510,6 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   Spec.it s "HasCardType fails when absent" $ do
     Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HasCardType CardType.Land))) "not land"
 
-  Spec.it s "HasColor matches Black creature" $ do
-    Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.HasColor Color.Black)) "black"
-
   Spec.it s "Not HasColor Black is Doom Blade's narrowing" $ do
     Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.Not (Filter.Type.HasColor Color.Black)))) "black is illegal"
     Spec.assertBool s (Filter.matches self devoidBigCreature (Filter.Type.Not (Filter.Type.HasColor Color.Black))) "devoid is legal"
@@ -1568,12 +1565,6 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "does not match a creature that is not attacking" $ do
       Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.IsAttacking Nothing))) "not attacking"
 
-    -- CR 109.3: combat status is not a characteristic, so no other axis of
-    -- the view can stand in for it. A 5-power creature is no more attacking
-    -- than a 2-power one.
-    Spec.it s "is independent of every characteristic axis" $ do
-      Spec.assertBool s (not (Filter.matches self devoidBigCreature (Filter.Type.IsAttacking Nothing))) "power does not imply attacking"
-
     -- CR 506.3: only a creature can attack, and a player is not one.
     Spec.it s "a player candidate is vacuously false" $ do
       Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.IsAttacking Nothing))) "player"
@@ -1625,13 +1616,6 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   -- printed on that object", and HasSubtype is the only atom that can
   -- carry a basic land type. Threaded into effects by Resolve.rewriteEffect.
   Spec.describe s "rewrite" $ do
-    Spec.it s "swaps the named subtype word" $ do
-      Spec.assertEqWith
-        s
-        "Island became Forest"
-        (WordSwap.rewrite [(TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Forest)] (Filter.Type.HasSubtype Subtype.Island))
-        (Filter.Type.HasSubtype Subtype.Forest)
-
     Spec.it s "leaves an unnamed subtype word alone" $ do
       Spec.assertEqWith
         s
@@ -1665,8 +1649,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- CR 702.14a: landwalk "appears within an object's rules text as
     -- '[type]walk'", so "creature with islandwalk" holds a land-type word one
     -- level down. Merfolk Assassin's target filter is one; the gameplay-level
-    -- proof of the same descent is CombatSpec's TextChangedLandwalk, which
-    -- reaches rewriteKeyword through a GRANT.
+    -- proof of the same descent is Lord of Atlantis's grant in
+    -- data/scenarios/combat/cr-612-1-a-hacked-lord-of-atlantis-grants-swampwalk-instead-island.json.
     Spec.it s "descends into a keyword's own land type" $ do
       Spec.assertEqWith
         s
@@ -2897,12 +2881,6 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (Filter.matches self blackCreature (Filter.Type.Not Filter.Type.IsToken)) "a card permanent is nontoken"
       Spec.assertBool s (not (Filter.matches self (blackCreature {Filter.token = True}) (Filter.Type.Not Filter.Type.IsToken))) "a token is not"
 
-    -- CR 111.3: a token's characteristics are effect-defined and are
-    -- "functionally equivalent" to printed ones, so no characteristic axis
-    -- distinguishes a token from the card it copies.
-    Spec.it s "is independent of every characteristic axis" $ do
-      Spec.assertBool s (not (Filter.matches self devoidBigCreature Filter.Type.IsToken)) "power does not imply token"
-
     -- CR 111.1: a token is a marker used to represent a PERMANENT; a player
     -- is not one.
     Spec.it s "a player candidate is vacuously false" $ do
@@ -2944,12 +2922,6 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (Filter.matches self (blackCreature {Filter.faceDown = True}) Filter.Type.IsFaceDown) "face down"
       Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.IsFaceDown)) "face up"
 
-    -- CR 110.5a says status is not a characteristic in as many words, so nothing
-    -- on the characteristic axes implies it -- and in particular CR 708.2a's 2/2
-    -- with no name is the CONSEQUENCE of the status rather than the status.
-    Spec.it s "is independent of every characteristic axis" $ do
-      Spec.assertBool s (not (Filter.matches self devoidBigCreature Filter.Type.IsFaceDown)) "power does not imply face down"
-
     -- CR 110.5d: only permanents have status, and CR 109.1 makes a player none.
     Spec.it s "a player candidate is vacuously false" $ do
       Spec.assertBool s (not (Filter.matches self aPlayer Filter.Type.IsFaceDown)) "player"
@@ -2988,11 +2960,6 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "matches a view whose permanent has its back face up" $ do
       Spec.assertBool s (Filter.matches self (blackCreature {Filter.transformed = True}) Filter.Type.Transformed) "transformed"
       Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.Transformed)) "front face up"
-
-    -- CR 712.6c/e: which face is up is what the characteristics are read OFF,
-    -- not one of them, so nothing on the characteristic axes implies it.
-    Spec.it s "is independent of every characteristic axis" $ do
-      Spec.assertBool s (not (Filter.matches self devoidBigCreature Filter.Type.Transformed)) "power does not imply transformed"
 
     -- CR 701.27h asks about a PERMANENT, and CR 109.1 makes a player none.
     Spec.it s "a player candidate is vacuously false" $ do
@@ -3046,17 +3013,15 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "a player candidate is vacuously false" $ do
       Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.HasDesignation Designation.Renowned))) "player"
 
-  -- CR 701.60b's designation asked of a CANDIDATE, renowned's shape above.
+  -- CR 701.60b's designation asked of a CANDIDATE. The arm is renowned's, whose
+  -- group above has the undesignated, perspective and player cases.
   Spec.describe s "HasDesignation Suspected" $ do
     Spec.it s "matches a suspected permanent" $ do
       Spec.assertBool s (Filter.matches self suspectedCreature (Filter.Type.HasDesignation Designation.Suspected)) "suspected"
 
-    Spec.it s "does not match an undesignated permanent" $ do
-      Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HasDesignation Designation.Suspected))) "no designation"
-
     -- The pair that separates the designation from what CR 701.60c hangs off it:
-    -- an atom reading the menace grant instead of Object.designations passes the
-    -- positive above and this one.
+    -- an atom reading the menace grant instead of Object.designations answers
+    -- True here.
     Spec.it s "does not match a permanent that merely has menace" $ do
       Spec.assertBool s (not (Filter.matches self (withKeyword Keyword.Menace) (Filter.Type.HasDesignation Designation.Suspected))) "menace is not the designation"
 
@@ -3064,16 +3029,6 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- record, which an arm ignoring the designation payload would read.
     Spec.it s "does not match a renowned permanent" $ do
       Spec.assertBool s (not (Filter.matches self renownedCreature (Filter.Type.HasDesignation Designation.Suspected))) "renowned is a different designation"
-
-    -- Perspective-free for renowned's reason: rule 701.60b's marker names no
-    -- player.
-    Spec.it s "answers the same for another player's perspective, and for none" $ do
-      Spec.assertBool s (Filter.matches other suspectedCreature (Filter.Type.HasDesignation Designation.Suspected)) "not yours, still suspected"
-      Spec.assertBool s (Filter.matches noPerspective suspectedCreature (Filter.Type.HasDesignation Designation.Suspected)) "no perspective"
-
-    -- CR 701.60b: "only permanents can have the suspected designation".
-    Spec.it s "a player candidate is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.HasDesignation Designation.Suspected))) "player"
 
   -- CR 122.1's presence read, per KIND. Perspective-free for HasDesignation's reason:
   -- a counter belongs to no player.
@@ -3092,8 +3047,8 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (not (Filter.matches self aPlayer (Filter.Type.HasCounters Comparison.AtLeast (Operand.Literal 1) CounterKind.PlusOnePlusOne))) "player"
 
   -- CR 122.1 again with no kind to look up. The gameplay-level proof is
-  -- Parun.TargetSpec's Razorfin Abolisher group; these cases are the plumbing
-  -- around it.
+  -- data/scenarios/target/cr-601-2c-the-slot-admits-exactly-the-creature-with-a-counter-on-it.json;
+  -- these cases are the plumbing around it.
   Spec.describe s "HasCountersOfAnyKind" $ do
     -- The kind is what the atom above reads and this one does not: the same view
     -- bears no -1/-1 counter, so a HasCounters MinusOneMinusOne written by

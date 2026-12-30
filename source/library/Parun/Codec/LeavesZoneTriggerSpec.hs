@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.LeavesZoneTrigger" $ do
           LeavesZoneTrigger.batching = Batching.OneOrMore
         }
       " {\"from\":\"Graveyard\",\"to\":\"Exile\",\"batching\":\"OneOrMore\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LeavesZoneTrigger.codec

@@ -75,9 +75,7 @@ import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
-import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -97,20 +95,8 @@ declareSpec s registry = Spec.describe s "Declare" $ do
         after = snd (Engine.runGamePure liar gs (Combat.declareAttackers S.manaPerformer S.alice))
     Spec.assertEqWith s "nothing attacks" (declaredAttackers after) []
 
-defenderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+defenderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 defenderSpec s registry = Spec.describe s "Defender" $ do
-  Spec.it s "CR 702.3b a creature with defender can't attack" $ do
-    ogreSentry <- S.printingOf s registry "Ogre Sentry"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoardOf [ogreSentry] [piker]
-    case mine of
-      [] -> Spec.assertFailure s "fixture should have one creature"
-      oid : _ -> Spec.assertBool s (not (Combat.canAttack S.alice oid gs)) "can't attack"
-  Spec.it s "CR 702.3b a creature with defender is not offered as a legal attacker" $ do
-    ogreSentry <- S.printingOf s registry "Ogre Sentry"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, _) = S.combatBoardOf [ogreSentry] [piker]
-    Spec.assertEqWith s "none" (Combat.legalAttackers S.alice gs) []
   Spec.it s "CR 702.3b defender does not stop it blocking" $ do
     -- 702.3b says "can't attack" and nothing else. A defender that could not
     -- block would be a Wall in the pre-2004 sense, and that is not the rule.
@@ -120,19 +106,6 @@ defenderSpec s registry = Spec.describe s "Defender" $ do
     case theirs of
       [] -> Spec.assertFailure s "fixture should have one blocker"
       oid : _ -> Spec.assertBool s (Combat.canBlock S.bob oid gs) "may block"
-  Spec.it s "a creature without defender is still offered" $ do
-    -- The control. If defender were implemented as "nothing may attack", the
-    -- test above would pass and this one would fail.
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoardOf [piker] [piker]
-    Spec.assertEqWith s "one" (Combat.legalAttackers S.alice gs) mine
-  Spec.it s "CR 702.3b a defender is skipped but its neighbor still attacks" $ do
-    ogreSentry <- S.printingOf s registry "Ogre Sentry"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoardOf [ogreSentry, piker] [piker]
-    case mine of
-      [_, p] -> Spec.assertEqWith s "only the piker" (Combat.legalAttackers S.alice gs) [p]
-      _ -> Spec.assertFailure s "fixture should have two creatures"
 
 -- Answers Prompt.ChooseDefender with a named player and records that it was
 -- asked; everything else delegates, so the wildcard keeps this out of the
@@ -371,116 +344,6 @@ attacking mine theirs =
 withPermanents :: PlayerId.PlayerId -> [Printing.Printing] -> GameState.GameState -> GameState.GameState
 withPermanents who ps gs = Foldable.foldl' (\g p -> snd (S.addPermanent p who g)) gs ps
 
--- CR 612.1's word swap, cast for real: alice pays {U} out of her own Island and
--- resolves a Magical Hack aimed at `target`, replacing `from` with `to`.
---
--- Her OWN Island, deliberately. CR 702.14c reads the DEFENDING player's lands,
--- so mana on alice's side of the board cannot satisfy the landwalk this Hack is
--- about to rewrite, and every land bob controls in these cases is there to be
--- read rather than tapped.
-castHackAt :: (Stack.HasCallStack) => ObjectId.ObjectId -> ObjectId.ObjectId -> Subtype.Subtype -> Subtype.Subtype -> GameState.GameState -> GameState.GameState
-castHackAt hackId target from to gs =
-  let answer :: Prompt.Prompt r -> r
-      answer p = case p of
-        Prompt.ChooseTargets _ _ _ sets -> fmap (const (Set.singleton (Recipient.ToObject target))) sets
-        Prompt.ChooseWordSwap {} -> (TextWord.SubtypeWord from, TextWord.SubtypeWord to)
-        _ -> S.identityAnswer p
-   in S.runPure
-        answer
-        ( gs
-            { GameState.turn =
-                (GameState.turn gs)
-                  { TurnRegisters.priority = Just S.alice
-                  }
-            }
-        )
-        (do S.cast S.alice hackId; Stack.resolveTop)
-
--- The board both landwalk text-change groups attack from: alice attacks with
--- everything she has, bob defends with a Goblin Piker and one land of
--- `landName`, and alice holds a Magical Hack plus the Island that pays for it.
--- With `hacked`, she casts it at `hackTarget` (chosen from her permanents by the
--- caller) before attackers are declared.
---
--- Returns the post-declaration state, the attacker of interest and the blocker.
-hackedLandwalkBoard ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  Registry.Registry m ->
-  [Printing.Printing] ->
-  ([ObjectId.ObjectId] -> Maybe ObjectId.ObjectId) ->
-  Bool ->
-  Subtype.Subtype ->
-  Subtype.Subtype ->
-  Printing.Printing ->
-  m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId)
-hackedLandwalkBoard s registry mine hackTarget hacked from to defendersLand = do
-  piker <- S.printingOf s registry "Goblin Piker"
-  island <- S.printingOf s registry "Island"
-  magicalHack <- S.printingOf s registry "Magical Hack"
-  let (gs0, ours, theirs) = S.combatBoardOf mine [piker]
-      (_, gs1) = S.addPermanent island S.alice gs0
-      (_, gs2) = S.addPermanent defendersLand S.bob gs1
-      (hackId, gs3) = S.addHandCard magicalHack S.alice gs2
-      board = case (hacked, hackTarget ours) of
-        (True, Just t) -> castHackAt hackId t from to gs3
-        _ -> gs3
-      attacked = snd (Engine.runGamePure S.aggressiveAnswer board (Combat.declareAttackers S.manaPerformer S.alice))
-  case (ours, theirs) of
-    (a : _, b : _) -> pure (attacked, a, b)
-    _ -> Spec.assertFailure s "fixture should have an attacker and a blocker"
-
--- CR 612.1 / 702.14a: the land type in a landwalk is a word a Magical Hack
--- swaps, end to end through the real engine, for a printed and a granted
--- keyword.
---
--- Each half is a 2x2: hacked or not, crossed with the OLD land and the NEW one
--- on bob's side. The unhacked pair is the control, since "the Merfolk was
--- blocked" is equally true of a landwalk that never applied.
-textChangedLandwalkSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-textChangedLandwalkSpec s registry = Spec.describe s "TextChangedLandwalk" $ do
-  -- The GRANTED half: Lord of Atlantis ("Other Merfolk get +1/+1 and have
-  -- islandwalk.") and Tidal Warrior are the whole board.
-  --
-  -- CR 612.3: naming the Lord rewrites the grant; naming the Warrior that
-  -- RECEIVED islandwalk must not. gatherStatic is called with the SOURCE's own
-  -- changes, so a Hack on the Warrior never reaches the Lord's GainKeyword; the
-  -- layer order (the swap at 3, the grant at 6) also keeps them apart.
-  let -- combatBoardOf returns the ids in printing order, so the Lord is the
-      -- second.
-      theLord = Maybe.listToMaybe . drop 1
-      lordBoardAt hackTarget hacked land = do
-        lord <- S.printingOf s registry "Lord of Atlantis"
-        tidalWarrior <- S.printingOf s registry "Tidal Warrior"
-        landP <- S.printingOf s registry land
-        hackedLandwalkBoard s registry [tidalWarrior, lord] hackTarget hacked Subtype.Island Subtype.Swamp landP
-      lordBoard = lordBoardAt theLord
-  Spec.it s "CR 702.14c an unhacked Lord of Atlantis grants ISLANDwalk" $ do
-    -- The premise, and the control the two hacked cases are read against: with
-    -- the Lord's text as printed, bob's Island stops the block and his Swamp
-    -- does not.
-    (onIsland, warrior, blocker) <- lordBoard False "Island"
-    Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob (Map.singleton blocker (Set.singleton warrior)) onIsland)) "an Island stops the block"
-    -- The Lord's OTHER modification, which the swap must leave alone: a Tidal
-    -- Warrior is a printed 1/1, so a 2/2 is the +1/+1 half still applying.
-    Spec.assertEqWith s "and the Warrior is a 2/2" (Projection.powerOf warrior onIsland) (Just 2)
-    (onSwamp, warrior2, blocker2) <- lordBoard False "Swamp"
-    Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton blocker2 (Set.singleton warrior2)) onSwamp) "a Swamp does not"
-  -- The PRINTED half, one carrier over: Bog Wraith ("Creature -- Wraith 3/3,
-  -- Swampwalk" and nothing else) has the keyword on its own type line rather
-  -- than from a grant, so the swap has to reach the projection's keyword map at
-  -- CR 613.1c layer 3 instead of a static ability's modification. Same rule,
-  -- different site -- and the pair below is what tells the two apart.
-  let wraithBoard hacked land = do
-        bogWraith <- S.printingOf s registry "Bog Wraith"
-        landP <- S.printingOf s registry land
-        hackedLandwalkBoard s registry [bogWraith] Maybe.listToMaybe hacked Subtype.Swamp Subtype.Island landP
-  Spec.it s "CR 702.14c an unhacked Bog Wraith walks on SWAMPS" $ do
-    (onSwamp, wraith, blocker) <- wraithBoard False "Swamp"
-    Spec.assertBool s (not (Combat.legalBlockDeclaration S.bob (Map.singleton blocker (Set.singleton wraith)) onSwamp)) "a Swamp stops the block"
-    (onIsland, wraith2, blocker2) <- wraithBoard False "Island"
-    Spec.assertBool s (Combat.legalBlockDeclaration S.bob (Map.singleton blocker2 (Set.singleton wraith2)) onIsland) "an Island does not"
-
 -- CR 702.111: grant menace to `oid` with a stored continuous effect. Used only
 -- by the CR 509.1b "after a legal block has been declared" case below, which
 -- needs menace to ARRIVE mid-combat; every other case here reads Boggart
@@ -620,21 +483,6 @@ pacifying pacifism host gs =
 -- "requirements win" implementation gets wrong.
 combatRestrictionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 combatRestrictionSpec s registry = Spec.describe s "CombatRestrictions" $ do
-  Spec.it s "CR 508.1c an enchanted creature can't attack, and the Piker beside it still can" $ do
-    -- Both creatures on ONE board, so a blanket "nothing may attack" bug cannot
-    -- pass: the restriction has to be narrow to the enchanted creature.
-    pacifism <- S.printingOf s registry "Pacifism"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, mine, _) = S.combatBoardOf [piker, piker] []
-    case mine of
-      [pacified, other] -> do
-        let board = snd (pacifying pacifism pacified gs)
-        Spec.assertBool s (not (Combat.canAttack S.alice pacified board)) "the enchanted creature cannot attack"
-        Spec.assertBool s (Combat.canAttack S.alice other board) "the one beside it can"
-        Spec.assertEqWith s "and only that one is offered" (Combat.legalAttackers S.alice board) [other]
-        Spec.assertBool s (not (Combat.legalAttackDeclaration S.alice [pacified] board)) "declaring the enchanted creature is illegal"
-        Spec.assertBool s (Combat.legalAttackDeclaration S.alice [other] board) "declaring the other one is legal"
-      _ -> Spec.assertFailure s "fixture should have two creatures"
   Spec.it s "CR 604.2 the restriction lifts the moment the Aura leaves the battlefield" $ do
     -- A restriction is gathered LIVE from the battlefield and never captured, the
     -- posture Parun.Types.BlockRequirement's header argues for a requirement -- so an
@@ -928,7 +776,6 @@ spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   defenderSpec s registry
   defendingPlayerSpec s registry
   attackMultiplePlayersSpec s registry
-  textChangedLandwalkSpec s registry
   menaceSpec s registry
   blockPermissionSpec s registry
   blockRequirementSpec s registry

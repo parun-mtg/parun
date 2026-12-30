@@ -42,5 +42,3 @@ spec s = Spec.describe s "Parun.Codec.Activator" $ do
       Activator.codec
       (Activator.Player (PlayerRef.Relative PlayerRelation.You))
       " {\"type\":\"Player\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Activator.codec

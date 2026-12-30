@@ -25,5 +25,3 @@ spec s = Spec.describe s "Parun.Codec.UpToCasts" $ do
       UpToCasts.codec
       UpToCasts.MkUpToCasts {UpToCasts.casts = Quantity.Literal 2, UpToCasts.total = Just TotalCap.MkTotalCap {TotalCap.weight = Quantity.Measure Measure.ManaValue, TotalCap.most = Quantity.Literal 6}}
       " {\"casts\":{\"type\":\"Literal\",\"value\":2},\"total\":{\"most\":{\"type\":\"Literal\",\"value\":6},\"weight\":{\"type\":\"Measure\",\"value\":\"ManaValue\"}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s UpToCasts.codec

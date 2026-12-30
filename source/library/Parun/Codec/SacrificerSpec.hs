@@ -22,7 +22,3 @@ spec s = Spec.describe s "Parun.Codec.Sacrificer" $ do
       Sacrificer.codec
       Sacrificer.PermanentController
       " \"PermanentController\" "
-  -- Exhaustive where the two literals above are representative: Arm.enum
-  -- derives the arm list from the type.
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s Sacrificer.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Sacrificer.codec

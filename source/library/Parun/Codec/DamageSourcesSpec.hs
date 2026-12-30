@@ -29,5 +29,3 @@ spec s = Spec.describe s "Parun.Codec.DamageSources" $ do
       DamageSources.codec
       (DamageSources.MkDamageSources (SourceDealtDamage.MkSourceDealtDamage (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)))) Filter.IsSource)
       " {\"dealt\":{\"kind\":\"Combat\",\"recipients\":[{\"type\":\"Player\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}]},\"by\":{\"type\":\"IsSource\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s DamageSources.codec

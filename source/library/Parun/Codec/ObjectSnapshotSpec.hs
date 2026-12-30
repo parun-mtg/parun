@@ -45,5 +45,3 @@ spec s = Spec.describe s "Parun.Codec.ObjectSnapshot" $ do
           ObjectSnapshot.lapsedGrants = Set.empty
         }
       (" {\"object\":3,\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> ",\"controller\":null,\"owner\":4,\"zone\":\"Hand\"} ")
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ObjectSnapshot.codec

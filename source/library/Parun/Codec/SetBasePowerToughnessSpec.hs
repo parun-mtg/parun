@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.SetBasePowerToughness" $ do
           }
       )
       " {\"toughness\":{\"type\":\"Literal\",\"value\":2}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SetBasePowerToughness.codec

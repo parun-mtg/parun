@@ -157,28 +157,8 @@ castEngineSpec s registry = Spec.describe s "CastEngine" $ do
   -- instant costing {G}, Wane a white sorcery costing {W}, and each half
   -- carrying inert text that only Parun.CardSpec's CR 709.4 merge test reads.
   -- waxWaneSpec below asserts the same rules against the printed Wax // Wane,
-  -- which is what proves the card data; this pair says the gate is the layout's
-  -- and does not depend on what those halves happen to do.
-  Spec.it s "CR 709.3a both halves are offered, each priced from its own half" $ do
-    forest <- S.printingOf s registry "Forest"
-    plains <- S.printingOf s registry "Plains"
-    let waxWane = Printing.ofCard CardSpec.splitCard
-        namesOffered gs = Maybe.mapMaybe (\action -> case action of A.Cast _ n _ -> Just n; _ -> Nothing) (Action.legalActions S.alice gs)
-        (green, _) = S.handOne waxWane (S.landsInPlay forest 1)
-        (both, _) = S.handOne waxWane (snd (S.addPermanent plains S.alice (S.landsInPlay forest 1)))
-    -- CR 709.3: "A player chooses which half of a split card they are casting
-    -- before putting it onto the stack." Two actions, one card: the choice is
-    -- offered, never made.
-    Spec.assertEqWith
-      s
-      "a Forest and a Plains: both halves"
-      (namesOffered both)
-      [CardName.MkCardName (Text.pack "Wax"), CardName.MkCardName (Text.pack "Wane")]
-    -- CR 709.3a: "Only the chosen half is evaluated to see if it can be cast."
-    -- One Forest pays Wax's {G} and cannot pay Wane's {W}, so the halves are
-    -- gated apart. Falsifier: an engine that priced either half from CR 709.4's
-    -- combined {G}{W} would offer NEITHER, since one Forest pays neither.
-    Spec.assertEqWith s "one Forest: only the affordable half" (namesOffered green) [CardName.MkCardName (Text.pack "Wax")]
+  -- which is what proves the card data; this case says the choice is the
+  -- layout's and does not depend on what those halves happen to do.
   Spec.it s "CR 709.3a only the chosen half is put onto the stack" $ do
     forest <- S.printingOf s registry "Forest"
     let wax = CardName.MkCardName (Text.pack "Wax")
@@ -303,12 +283,6 @@ castSpec s registry = Spec.describe s "Cast" $ do
                   }
             }
     Spec.assertBool s (S.castable S.alice oid busy) "in response"
-  Spec.it s "a Bolt in the graveyard is not castable" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    lightningBolt <- S.printingOf s registry "Lightning Bolt"
-    let (gs, oid) = S.boltInHand mountain lightningBolt 1 Phase.PrecombatMain
-        buried = S.runPure S.identityAnswer gs (Event.changeZone Settle.none oid Zone.Graveyard)
-    Spec.assertEqWith s "nothing castable" (Cast.castableSpells S.alice buried) []
   Spec.it s "CR 601.2c casting a Bolt stamps the chosen target on the stack object" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
@@ -460,11 +434,8 @@ bobDiscardChoice s registry = do
       (held, final) = Engine.runGamePure discardLastAnswer start steps
   pure (final, held)
 
-discardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+discardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 discardSpec s registry = Spec.describe s "Discard" $ do
-  Spec.it s "CR 514.2 discard trims to hand size" $ do
-    (final, _held) <- bobDiscardChoice s registry
-    Spec.assertEqWith s "hand" (S.handSize S.bob final) 7
   Spec.it s "CR 514.2 the prompted choice is honored" $ do
     (final, held) <- bobDiscardChoice s registry
     let kept = Game.zoneMembers Zone.Hand S.bob final

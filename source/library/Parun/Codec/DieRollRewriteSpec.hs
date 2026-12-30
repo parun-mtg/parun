@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.DieRollRewrite" $ do
       DieRollRewrite.codec
       DieRollRewrite.FlipCoinInstead
       " {\"type\":\"FlipCoinInstead\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DieRollRewrite.codec

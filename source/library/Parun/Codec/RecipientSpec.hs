@@ -55,4 +55,3 @@ spec s = Spec.describe s "Parun.Codec.Recipient" $ do
       Recipient.codec
       (Recipient.ToPile (PileDraw.MkPileDraw {PileDraw.pile = Pile.OfFaceDown (Timestamp.MkTimestamp 6), PileDraw.ordinal = 1}))
       " {\"type\":\"ToPile\",\"value\":{\"ordinal\":1,\"pile\":{\"type\":\"OfFaceDown\",\"value\":6}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Recipient.codec

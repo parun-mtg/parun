@@ -9,6 +9,7 @@
 module Parun.DecksSpec where
 
 import qualified Control.Exception as Exception
+import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Either as Either
@@ -55,9 +56,6 @@ spec s dataRoot registry checkerNamed =
         let root = Decks.rootIn dataRoot
         decks <- MonadIO.liftIO (Decks.listRoot root)
         Spec.describe s "Decks" $ do
-          Spec.it s "the listing reaches a set's own directory" $
-            Spec.assertEqWith s "sets/m15/all.txt listed" (Foldable.elem (root <> "/sets/m15/all.txt") decks) True
-
           -- The web client's deck browser names a precon's set from it.
           Spec.it s "sets.json names and dates every set a directory holds decks for, and no other" $ do
             table <- Decks.loadFile (Decks.setsPath dataRoot)
@@ -71,11 +69,14 @@ spec s dataRoot registry checkerNamed =
 
           -- The web client's lobby starts a game under the format the lists'
           -- headers name (Parun.Web.Lobby.opponents), so each must be legal there.
-          Foldable.for_ decks $ \path -> Spec.it s (drop (Foldable.length root + 1) path <> " is legal under the format its header names") $ do
+          -- Read for the header alone here, so that a list naming no format has no
+          -- case that asserts nothing.
+          headed <- MonadIO.liftIO (Monad.filterM (fmap (Foldable.any (Foldable.any (Text.isPrefixOf (Text.pack "Format:")) . Text.lines)) . Decks.loadFile) decks)
+          Foldable.for_ headed $ \path -> Spec.it s (drop (Foldable.length root + 1) path <> " is legal under the format its header names") $ do
             listed <- readListed path
             case listed of
               Right one | Just _ <- DeckList.format one -> Command.settleBy checkerNamed dataRoot GameSettings.plain Nothing [(path, one)] >>= \settled -> Spec.assertEqWith s (path <> ": refusals") (Either.fromLeft [] settled) []
-              Right _ -> pure ()
+              Right _ -> Spec.assertFailure s "the header names no format"
               Left problem -> Spec.assertFailure s problem
 
           -- CR 903.6, 903.7. Seen as the first turn ends: the first question is the

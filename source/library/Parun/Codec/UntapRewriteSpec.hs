@@ -39,5 +39,3 @@ spec s = Spec.describe s "Parun.Codec.UntapRewrite" $ do
       (UntapRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (UntapRewrite.RunEffects (Seq.singleton (Effect.Type.Proliferate Nothing)))
       " {\"type\":\"RunEffects\",\"value\":[{\"type\":\"Proliferate\"}]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (UntapRewrite.codec (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

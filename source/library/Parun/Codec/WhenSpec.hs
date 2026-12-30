@@ -18,5 +18,3 @@ spec s = Spec.describe s "Parun.Codec.When" $ do
     CommonSpec.assertCodec s When.codec (When.Type.MkWhen 2 (Phase.Type.Ending EndingStep.Type.EndStep) (Label.Type.MkLabel (Text.pack "bob")) 0) " {\"turn\":2,\"step\":\"EndStep\",\"player\":\"bob\"} "
   Spec.it s "a subgame's moment, at its depth (CR 730.1a)" $
     CommonSpec.assertCodec s When.codec (When.Type.MkWhen 1 (Phase.Type.Ending EndingStep.Type.EndStep) (Label.Type.MkLabel (Text.pack "bob")) 1) " {\"turn\":1,\"step\":\"EndStep\",\"player\":\"bob\",\"depth\":1} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s When.codec

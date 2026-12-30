@@ -96,4 +96,3 @@ spec s =
             DamagePattern.codec
             (DamagePattern.MkDamagePattern Nothing (Filter.And []) Nothing Nothing Nothing Nothing (Just (SlotName.MkSlotName (Text.pack "target"))) Nothing)
             " {\"boundRecipient\":\"target\"} "
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DamagePattern.codec

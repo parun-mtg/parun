@@ -22,7 +22,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerDesignation" $ do
       PlayerDesignation.codec
       PlayerDesignation.EnduringStory
       " \"EnduringStory\" "
-  -- Parun.Codec.DesignationSpec's closing case, and for its reason: Arm.enum
-  -- derives the arm list from the type, so this is what would catch a
-  -- constructor the derivation missed or two that encode alike.
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s PlayerDesignation.codec

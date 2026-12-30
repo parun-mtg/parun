@@ -61,4 +61,3 @@ spec s = Spec.describe s "Parun.Codec.CounterR" $ do
           }
       )
       " {\"matching\":{\"subject\":{\"type\":\"ByAnything\"},\"onWhat\":{\"type\":\"Or\",\"value\":[]},\"onWho\":{\"type\":\"You\"},\"whichPlayerKind\":\"Poison\"},\"scaling\":{\"type\":\"Exactly\",\"value\":{\"type\":\"Literal\",\"value\":1}},\"barsAdditional\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterR.codec

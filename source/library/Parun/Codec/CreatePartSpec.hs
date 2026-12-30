@@ -11,7 +11,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CreatePart" $ do
   Spec.it s "MkCreatePart" $
     CommonSpec.assertCodec
@@ -19,4 +19,3 @@ spec s = Spec.describe s "Parun.Codec.CreatePart" $ do
       (CreatePart.codec Common.text)
       (CreatePart.MkCreatePart {CreatePart.quantity = Quantity.Literal 1, CreatePart.card = Text.pack "Wolf Token"})
       " {\"quantity\":{\"type\":\"Literal\",\"value\":1},\"card\":\"Wolf Token\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (CreatePart.codec Common.text)

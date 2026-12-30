@@ -333,8 +333,8 @@ covers ability = maybe True (\named -> (ActivatedAbility.name =<< ability) == Ju
 -- CR 602.5: ActivationRestriction.riderOk over the grants reaching this
 -- ability -- Leonin Shikari's reads CR 602.5d's clause as CR 602.5e's, Birgi's
 -- raises CR 602.5b's per-turn count, Wonder Man's its once-only count, Elvish
--- Refueler's lifts it. Parun.ActivateSpec's InstantSpeedEquip group proves the
--- first, data/scenarios/activate's Birgi cases the second, and data/scenarios'
+-- Refueler's lifts it. data/scenarios/activate's Leonin Shikari case proves the
+-- first and its Birgi cases the second, and data/scenarios'
 -- wonder-man-hollywood-hero and elvish-refueler cases the last two.
 riderOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 riderOk pid srcId ability gs =

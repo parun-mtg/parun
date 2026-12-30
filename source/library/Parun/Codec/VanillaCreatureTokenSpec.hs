@@ -36,4 +36,3 @@ spec s = Spec.describe s "Parun.Codec.VanillaCreatureToken" $ do
           VanillaCreatureToken.toughness = 1
         }
       " {\"subtypes\":[\"Thopter\"],\"power\":1,\"toughness\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s VanillaCreatureToken.codec

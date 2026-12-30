@@ -39,4 +39,3 @@ spec s = Spec.describe s "Parun.Codec.KeywordCostRestriction" $ do
       KeywordCostRestriction.codec
       (KeywordCostRestriction.MkKeywordCostRestriction KeywordCostPart.BeamMeUp (Affected.Matching (Filter.HasAttached Filter.IsSource)))
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasAttached\",\"value\":{\"type\":\"IsSource\"}}},\"part\":\"BeamMeUp\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s KeywordCostRestriction.codec

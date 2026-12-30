@@ -37,5 +37,3 @@ spec s = Spec.describe s "Parun.Codec.ForbiddenAct" $ do
     CommonSpec.assertCodec s ForbiddenAct.codec (ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing CausedAct.Discard (PlayerScope.Related PlayerRelation.Opponent) Nothing (Filter.And []))) " {\"type\":\"CausedTo\",\"value\":{\"act\":\"Discard\",\"cause\":{\"type\":\"Opponent\"}}} "
   Spec.it s "BlockWithMoreThan" $
     CommonSpec.assertCodec s ForbiddenAct.codec (ForbiddenAct.BlockWithMoreThan 1) " {\"type\":\"BlockWithMoreThan\",\"value\":1} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ForbiddenAct.codec

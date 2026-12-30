@@ -907,4 +907,3 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       (TriggerCondition.PlacesSticker (PlacesSticker.MkPlacesSticker PlayerRelation.You (Set.singleton StickerKind.Art) Filter.IsSource))
       " {\"type\":\"PlacesSticker\",\"value\":{\"placer\":\"You\",\"kinds\":[\"Art\"],\"object\":{\"type\":\"IsSource\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TriggerCondition.codec

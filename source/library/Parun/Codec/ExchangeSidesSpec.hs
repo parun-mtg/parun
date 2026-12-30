@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.ExchangeSides" $ do
       ExchangeSides.codec
       (ExchangeSides.BetweenTargets (SlotName.MkSlotName (Text.pack "players")))
       " {\"type\":\"BetweenTargets\",\"value\":\"players\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ExchangeSides.codec

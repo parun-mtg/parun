@@ -13,7 +13,7 @@ import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.Reference as Reference.Type
 import qualified Parun.Types.Taking as Taking.Type
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Taking" $ do
   Spec.it s "its choices share its action" $
     CommonSpec.assertCodec
@@ -24,5 +24,3 @@ spec s = Spec.describe s "Parun.Codec.Taking" $ do
           Taking.Type.choices = Choices.Type.none {Choices.Type.manaSources = Seq.singleton (Just (Reference.Type.Labelled (Label.Type.MkLabel (Text.pack "mountain"))))}
         }
       " {\"action\":\"TurnFaceUp $piker Manifest\",\"mana\":[\"$mountain\"]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Taking.codec

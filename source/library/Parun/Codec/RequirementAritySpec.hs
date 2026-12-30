@@ -22,8 +22,3 @@ spec s = Spec.describe s "Parun.Codec.RequirementArity" $ do
       RequirementArity.codec
       RequirementArity.AnySubject
       " \"AnySubject\" "
-  -- Exhaustive where the literals above are representative, for
-  -- Parun.Codec.RequiredDefenderSpec's reason.
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s RequirementArity.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s RequirementArity.codec

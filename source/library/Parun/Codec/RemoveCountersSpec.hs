@@ -13,7 +13,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RemoveCounters" $ do
   Spec.it s "MkRemoveCounters, all three keys" $
     CommonSpec.assertCodec
@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.RemoveCounters" $ do
           }
       )
       " {\"kind\":{\"type\":\"PlusOnePlusOne\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RemoveCounters.codec

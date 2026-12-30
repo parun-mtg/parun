@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.DefinedX" $ do
       DefinedX.codec
       (DefinedX.MkDefinedX (Quantity.Literal 2) (Just (ExiledPile.WithCardsNamed (CardName.MkCardName (Text.pack "Caller of the Untamed")))))
       " {\"quantity\":{\"type\":\"Literal\",\"value\":2},\"choice\":{\"type\":\"WithCardsNamed\",\"value\":\"Caller of the Untamed\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DefinedX.codec

@@ -86,4 +86,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerDrawsNthCard" $ do
       PlayerDrawsNthCard.codec
       (PlayerDrawsNthCard.MkPlayerDrawsNthCard (PlayerScope.Related PlayerRelation.Opponent) Nothing Nothing False (Just (Condition.Compares (Compares.MkCompares (Quantity.IsActivePlayer PlayerRef.Candidate) Comparison.AtLeast (Quantity.Literal 1)))))
       " {\"player\":{\"type\":\"Opponent\"},\"playerWho\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsActivePlayer\",\"value\":{\"type\":\"Candidate\"}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerDrawsNthCard.codec

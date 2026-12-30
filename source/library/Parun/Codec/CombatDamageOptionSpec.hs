@@ -13,4 +13,3 @@ spec s = Spec.describe s "Parun.Codec.CombatDamageOption" $ do
   Spec.it s "AsThoughUnblocked" $
     CommonSpec.assertCodec s CombatDamageOption.codec CombatDamageOption.Type.AsThoughUnblocked " \"AsThoughUnblocked\" "
   Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s CombatDamageOption.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CombatDamageOption.codec

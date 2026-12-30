@@ -14,7 +14,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChooseDamageSource" $ do
   Spec.it s "MkChooseDamageSource, a source you control (Desperate Gambit)" $
     CommonSpec.assertCodec
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.ChooseDamageSource" $ do
           }
       )
       " {\"filter\":{\"type\":\"HeldBy\",\"value\":{\"holder\":\"Controller\",\"relation\":\"You\"}},\"slot\":\"source\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChooseDamageSource.codec

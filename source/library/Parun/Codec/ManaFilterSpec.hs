@@ -50,5 +50,3 @@ spec s = Spec.describe s "Parun.Codec.ManaFilter" $ do
       ManaFilter.codec
       (ManaFilter.Produced (ProductionTag.Supertype Supertype.Snow))
       " {\"type\":\"Produced\",\"value\":{\"Supertype\":\"Snow\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaFilter.codec

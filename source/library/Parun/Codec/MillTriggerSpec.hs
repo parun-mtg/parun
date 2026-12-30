@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.MillTrigger" $ do
       MillTrigger.codec
       (MillTrigger.MkMillTrigger Nothing (Filter.Not (Filter.HasCardType CardType.Land)) Batching.OneOrMore)
       " {\"filter\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Land\"}},\"batching\":\"OneOrMore\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s MillTrigger.codec

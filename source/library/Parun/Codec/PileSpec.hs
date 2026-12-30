@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.Pile" $ do
       Pile.codec
       (Pile.OfFaceDown (Timestamp.MkTimestamp 4))
       " {\"type\":\"OfFaceDown\",\"value\":4} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Pile.codec

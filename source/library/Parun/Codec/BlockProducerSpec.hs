@@ -22,4 +22,3 @@ spec s = Spec.describe s "Parun.Codec.BlockProducer" $ do
       BlockProducer.codec
       (BlockProducer.ByEffect (Set.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 4]))
       " {\"type\":\"ByEffect\",\"value\":[3,4]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlockProducer.codec

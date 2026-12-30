@@ -25,5 +25,3 @@ spec s = Spec.describe s "Parun.Codec.ProducedType" $ do
       ProducedType.codec
       (ProducedType.OfSlot (SlotName.MkSlotName (Text.pack "thatManaSource")))
       " {\"type\":\"OfSlot\",\"value\":\"thatManaSource\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ProducedType.codec

@@ -64,4 +64,3 @@ spec s = Spec.describe s "Parun.Codec.CantBeBlockedBy" $ do
           }
       )
       " {\"affected\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"blockers\":{\"type\":\"Measures\",\"value\":{\"measure\":\"Power\",\"comparison\":\"LessThan\",\"operand\":{\"type\":\"EnclosingAmount\"}}},\"amount\":{\"type\":\"Literal\",\"value\":3}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CantBeBlockedBy.codec

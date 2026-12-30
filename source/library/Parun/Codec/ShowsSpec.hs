@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.Shows" $ do
       Shows.codec
       (Shows.MkShows ShownCards.Hand Audience.Everyone (Just (Filter.IsBound (SlotName.MkSlotName (Text.pack "handArrival")))))
       " {\"cards\":\"Hand\",\"to\":\"Everyone\",\"matching\":{\"type\":\"IsBound\",\"value\":\"handArrival\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Shows.codec

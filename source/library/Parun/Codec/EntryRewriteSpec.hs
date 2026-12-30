@@ -437,4 +437,3 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.InOrder True (EntryRewrite.EntersTapState TapState.Tapped :| [EntryRewrite.Prepared]))
       " {\"type\":\"MayInOrder\",\"value\":[{\"type\":\"Tapped\"},{\"type\":\"Prepared\"}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))

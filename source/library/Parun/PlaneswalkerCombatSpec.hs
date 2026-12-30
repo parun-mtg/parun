@@ -11,7 +11,6 @@ module Parun.PlaneswalkerCombatSpec where
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -22,13 +21,11 @@ import qualified Parun.CombatEffectSpec as CombatEffectSpec
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
-import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
@@ -80,45 +77,6 @@ jaceBoard jace mine =
         -- rather than an `error`: S.noSource names no object, so a fixture that
         -- somehow got here fails the first assertion instead of the suite.
         _ -> (gs, ours, S.noSource)
-
--- Record every CR 508.1b announcement the engine asks for -- the creature and the
--- options it was offered -- and answer it with the planeswalker. The prompt is
--- elided at one candidate, so an empty log is the assertion that nothing was
--- asked.
-announcementLog :: Prompt.Prompt r -> State.State [(ObjectId.ObjectId, [AttackTarget.AttackTarget])] r
-announcementLog p = case p of
-  Prompt.ChooseAttackTarget _ _ oid options -> do
-    State.modify' (\seen -> seen <> [(oid, NonEmpty.toList options)])
-    pure (CombatEffectSpec.attackThePlaneswalker p)
-  _ -> pure (CombatEffectSpec.attackThePlaneswalker p)
-
--- Declare attackers under the recording interpreter, keeping the log.
-announcementsFor :: GameState.GameState -> [(ObjectId.ObjectId, [AttackTarget.AttackTarget])]
-announcementsFor gs = State.execState (Engine.runGame announcementLog gs (Combat.declareAttackers S.manaPerformer S.alice)) []
-
-planeswalkerAttackSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-planeswalkerAttackSpec s registry = Spec.describe s "AttackingAPlaneswalker" $ do
-  -- The pair that makes the announcement a choice: ONE board, two interpreters,
-  -- two different games. An engine that answered CR 508.1b for the player could
-  -- not produce both lines.
-  Spec.it s "CR 508.1b both answers are reachable: the same board, attacked the other way" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    jace <- S.printingOf s registry "Jace Beleren"
-    let (gs, _, jaceId) = jaceBoard jace [piker]
-        atJace = S.runCombat CombatEffectSpec.attackThePlaneswalker gs
-        atBob = S.runCombat S.aggressiveAnswer gs
-    Spec.assertEqWith s "attacking Jace: bob is untouched" (S.lifeOf S.bob atJace) (Just 20)
-    Spec.assertEqWith s "attacking Jace: two counters gone" (S.counterOf CounterKind.Loyalty jaceId atJace) 1
-    Spec.assertEqWith s "attacking bob: he takes two" (S.lifeOf S.bob atBob) (Just 18)
-    Spec.assertEqWith s "attacking bob: Jace keeps all three" (S.counterOf CounterKind.Loyalty jaceId atBob) 3
-  -- The regression guard, and the elision: CR 508.1b calls for no announcement
-  -- when the defending player controls no planeswalker, so the engine must not
-  -- ask -- and the board must play exactly as it did before the prompt existed.
-  Spec.it s "CR 508.1b with no planeswalker the announcement is not asked at all" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (gs, _, _) = S.combatBoardOf [piker, piker] []
-    Spec.assertEqWith s "nothing was asked" (announcementsFor gs) []
-    Spec.assertEqWith s "and the two Pikers still connect for 4" (S.lifeOf S.bob (S.runCombat CombatEffectSpec.attackThePlaneswalker gs)) (Just 16)
 
 -- Run whole combat steps under a MONADIC interpreter, so an assignment prompt can
 -- be recorded as well as answered. S.runCombat's interpreter is pure and cannot
@@ -283,64 +241,13 @@ aimedAtObject oid p = case p of
     fmap (\(_, candidates) -> Set.filter (\r -> Recipient.objectOf r == Just oid) candidates) sets
   _ -> S.identityAnswer p
 
--- CR 802.2a: alice attacks CAROL's Jace Beleren with a Bog Wraith at three
--- seats, both opponents defending (CR 802.2). bob is FIRST in CR 802.4's
--- APNAP order, so folding "a defending player" onto the group's head answers
--- bob where the rule answers carol.
---
--- Bog Wraith's only text is Swampwalk (CR 702.14c). `bobsLand` and `carolsLand`
--- are the ONE thing the two cases below differ in.
-splitDefenderJaceBoard ::
-  (Stack.HasCallStack, Monad m) =>
-  Spec.Spec m n ->
-  Registry.Registry m ->
-  String ->
-  String ->
-  m (GameState.GameState, ObjectId.ObjectId, ObjectId.ObjectId, ObjectId.ObjectId)
-splitDefenderJaceBoard s registry bobsLand carolsLand = do
-  bogWraith <- S.printingOf s registry "Bog Wraith"
-  piker <- S.printingOf s registry "Goblin Piker"
-  jace <- S.printingOf s registry "Jace Beleren"
-  bobs <- S.printingOf s registry bobsLand
-  carols <- S.printingOf s registry carolsLand
-  let (gs0, ours, _, hers) = S.threePlayerCombat [bogWraith] [piker, bobs] [jace, carols, piker]
-  case (ours, hers) of
-    ([wraith], [jaceId, _, blocker]) -> do
-      let staged = S.addCounter CounterKind.Loyalty 3 jaceId gs0
-          settled = S.runPure S.identityAnswer staged (Engine.runTurnBasedActions (Phase.Combat CombatStep.BeginningOfCombat))
-       in pure (S.runPure CombatEffectSpec.attackThePlaneswalker settled (Combat.declareAttackers S.manaPerformer S.alice), wraith, blocker, jaceId)
-    _ -> Spec.assertFailure s "fixture should give alice a Wraith and carol a Jace and a blocker"
-
 -- CR 802.2a: with several defending players, "a defending player" is resolved per
 -- attacking creature from what that creature is attacking -- never off the head of
 -- the group. The planeswalker arm is what this proves; Parun.BattleSpec's own
 -- "CR 802.2a" pair is the battle arm's.
-splitDefenderSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+splitDefenderSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 splitDefenderSpec s registry = Spec.describe s "SplitDefendingPlayer" $ do
-  let blocks blocker wraith = Combat.legalBlockDeclaration S.carol (Map.singleton blocker (Set.singleton wraith))
-      blockOf pid blocker attacker = Combat.legalBlockDeclaration pid (Map.singleton blocker (Set.singleton attacker))
-  Spec.it s "CR 802.2a the swampwalking attacker reads the planeswalker's controller, not the first defending player" $ do
-    -- bob holds the Swamp and carol the Island. Carol controls the attacked
-    -- Jace, so CR 702.14c asks about HER lands and the block is legal; an engine
-    -- answering bob finds his Swamp and calls it illegal.
-    (gs, wraith, blocker, jaceId) <- splitDefenderJaceBoard s registry "Swamp" "Island"
-    Spec.assertBool s (blocks blocker wraith gs) "CR 702.14c carol has no Swamp, so her block is legal"
-    -- The premises, after the gameplay assertion so neither can absorb a
-    -- mutation of it: two defending players with bob at the head, and the Wraith
-    -- really attacking carol's Jace.
-    Spec.assertEqWith s "CR 802.2 both opponents defend, bob first" (Combat.Type.defenders (TurnRegisters.combat (GameState.turn gs))) [S.bob, S.carol]
-    Spec.assertEqWith
-      s
-      "and the Wraith is attacking carol's Jace"
-      (Map.lookup wraith (Combat.Type.attackers (TurnRegisters.combat (GameState.turn gs))))
-      (Just (AttackTarget.OfPlaneswalker jaceId))
-    Spec.assertEqWith s "which carol controls" (Projection.controllerOf jaceId gs) (Just S.carol)
-  Spec.it s "CR 702.14c and the same board with the lands swapped stops that block" $ do
-    -- THE FALSIFIER, differing in one thing: carol now holds the Swamp. Without
-    -- it the case above would pass on an engine that had lost swampwalk
-    -- altogether rather than one that reads the right seat.
-    (gs, wraith, blocker, _) <- splitDefenderJaceBoard s registry "Island" "Swamp"
-    Spec.assertBool s (not (blocks blocker wraith gs)) "CR 702.14c carol's own Swamp stops her block"
+  let blockOf pid blocker attacker = Combat.legalBlockDeclaration pid (Map.singleton blocker (Set.singleton attacker))
   -- CR 506.4c's creature at three seats: Jace is buried after the
   -- declaration, so the Piker is attacking nothing but may still be blocked.
   -- By whom is CR 802.2a, the controller of the planeswalker it was
@@ -362,8 +269,7 @@ splitDefenderSpec s registry = Spec.describe s "SplitDefendingPlayer" $ do
 -- CR 506.4c at three seats: alice attacks CAROL's Jace Beleren with a Goblin
 -- Piker, both opponents defend (CR 802.2), and each holds a Goblin Piker to
 -- block with. With `bolted`, alice's Lightning Bolt buries Jace after the
--- declaration (CR 704.5i), so the attacker is attacking nothing. `bolted` is
--- the ONE thing the two cases above differ in.
+-- declaration (CR 704.5i), so the attacker is attacking nothing.
 removedJaceBlockBoard ::
   (Stack.HasCallStack, Monad m) =>
   Spec.Spec m n ->
@@ -465,7 +371,6 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Regi
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   putOntoBattlefieldAttackingSpec s registry
   towershellSpec s registry
-  planeswalkerAttackSpec s registry
   trampleOverPlaneswalkersSpec s registry
   sharedBlockerSpec s registry
   splitDefenderSpec s registry

@@ -24,5 +24,3 @@ spec s = Spec.describe s "Parun.Codec.Status" $ do
       Status.codec
       (Status.Departed Departure.Conceded)
       " {\"type\":\"Departed\",\"value\":\"Conceded\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Status.codec

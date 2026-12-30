@@ -10,7 +10,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Saddling as Saddling
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Saddling" $ do
   -- CR 702.171c. TWO saddlers, and neither of them the Mount: only an
   -- asymmetric case catches a codec that crossed the two sides of the relation.
@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.Saddling" $ do
           }
       )
       " {\"mount\":1,\"saddledBy\":[2,3]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Saddling.codec

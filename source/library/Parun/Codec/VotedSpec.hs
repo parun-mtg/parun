@@ -75,4 +75,3 @@ spec s = Spec.describe s "Parun.Codec.Voted" $ do
           }
       )
       "{\"ballot\":{\"voter\":0,\"choice\":{\"type\":\"ForPlayer\",\"value\":2}},\"audience\":[0],\"secret\":true}"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Voted.codec

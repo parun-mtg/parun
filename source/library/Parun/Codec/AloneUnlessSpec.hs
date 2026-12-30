@@ -50,4 +50,3 @@ spec s = Spec.describe s "Parun.Codec.AloneUnless" $ do
       AloneUnless.codec
       (AloneUnless.MkAloneUnless Affected.Attached Nothing CompanyCount.NoOthers Nothing Nothing)
       " {\"affected\":{\"type\":\"Attached\"},\"others\":{\"type\":\"NoOthers\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AloneUnless.codec

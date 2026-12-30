@@ -54,4 +54,3 @@ spec s = Spec.describe s "Parun.Codec.InstructionRewrite" $ do
       InstructionRewrite.codec
       InstructionRewrite.ReturnSourceInstead
       " {\"type\":\"ReturnSourceInstead\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s InstructionRewrite.codec

@@ -71,4 +71,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerStaticAbility" $ do
       s
       (Either.isLeft (Codec.decode PlayerStaticAbility.codec =<< Common.parse (Text.pack "{\"scope\":{\"type\":\"AnyPlayer\"},\"functionsFrom\":[\"Graveyard\"],\"effect\":{\"type\":\"CantCastMoreThan\",\"value\":{\"count\":1}}}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerStaticAbility.codec

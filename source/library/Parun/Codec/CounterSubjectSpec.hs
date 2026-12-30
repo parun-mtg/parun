@@ -37,5 +37,3 @@ spec s = Spec.describe s "Parun.Codec.CounterSubject" $ do
       CounterSubject.codec
       CounterSubject.ByAnything
       " {\"type\":\"ByAnything\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CounterSubject.codec

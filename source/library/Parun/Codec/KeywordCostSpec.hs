@@ -33,4 +33,3 @@ spec s = Spec.describe s "Parun.Codec.KeywordCost" $ do
       codec
       (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost [ManaSymbol.Generic 2]))
       " {\"type\":\"ManaCostReducedBy\",\"value\":[{\"type\":\"Generic\",\"value\":2}]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

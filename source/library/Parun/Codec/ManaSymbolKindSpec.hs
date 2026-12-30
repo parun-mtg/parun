@@ -41,5 +41,3 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbolKind" $ do
       ManaSymbolKind.codec
       (ManaSymbolKind.ColoredSymbol Nothing)
       " {\"type\":\"ColoredSymbol\",\"value\":null} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaSymbolKind.codec

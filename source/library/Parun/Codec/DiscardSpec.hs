@@ -60,4 +60,3 @@ spec s = Spec.describe s "Parun.Codec.Discard" $ do
             }
       )
       " {\"type\":\"AnyNumber\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"cards\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Discard.codec

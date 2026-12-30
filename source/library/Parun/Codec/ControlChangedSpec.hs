@@ -10,7 +10,7 @@ import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ControlChanged" $ do
   -- CR 613.1b. BEFORE and AFTER are both a PlayerId and deliberately differ --
   -- Parun.Engine.Event.Record.sampleControl only mints the event when they do, and a
@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.ControlChanged" $ do
           }
       )
       " {\"object\":1,\"before\":0,\"after\":1} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ControlChanged.codec

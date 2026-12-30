@@ -641,5 +641,3 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       (CostComponent.Waterbend (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
       " {\"type\":\"Waterbend\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s codec

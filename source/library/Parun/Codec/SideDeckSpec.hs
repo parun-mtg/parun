@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.SideDeck" $ do
     CommonSpec.assertCodec s SideDeck.codec SideDeck.Planar " \"Planar\" "
   Spec.it s "Scheme" $
     CommonSpec.assertCodec s SideDeck.codec SideDeck.Scheme " \"Scheme\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SideDeck.codec

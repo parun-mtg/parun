@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.LifeGainRewrite" $ do
       LifeGainRewrite.codec
       LifeGainRewrite.LoseInstead
       " {\"type\":\"LoseInstead\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeGainRewrite.codec

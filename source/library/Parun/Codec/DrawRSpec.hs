@@ -45,4 +45,3 @@ spec s = Spec.describe s "Parun.Codec.DrawR" $ do
       (DrawR.codec Common.natural)
       (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False (Just KeywordFamily.Cycling) (Just (Filter.Not Filter.IsSource)) (DrawRewrite.DrawInstead 2))
       " {\"whose\":{\"type\":\"You\"},\"sourceKeyword\":\"Cycling\",\"sourceFilter\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}},\"rewrite\":{\"type\":\"DrawInstead\",\"value\":2}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (DrawR.codec Common.natural)

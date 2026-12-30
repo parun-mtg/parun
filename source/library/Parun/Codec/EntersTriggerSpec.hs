@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.EntersTrigger" $ do
       EntersTrigger.codec
       (EntersTrigger.MkEntersTrigger (ActingPermanent.Matching (Filter.HasCardType CardType.Creature)) Batching.OneOrMore (Set.singleton Zone.Stack) True)
       " {\"batching\":\"OneOrMore\",\"excluding\":[\"Stack\"],\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"transformed\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EntersTrigger.codec

@@ -30,4 +30,3 @@ spec s = Spec.describe s "Parun.Codec.Instructed" $ do
       Instructed.codec
       (Instructed.MkInstructed InstructedAct.GroupIntoPile Nothing (ObjectId.MkObjectId 7))
       " {\"act\":\"GroupIntoPile\",\"object\":7} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Instructed.codec

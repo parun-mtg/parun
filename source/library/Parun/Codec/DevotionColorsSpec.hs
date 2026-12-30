@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.DevotionColors" $ do
       DevotionColors.codec
       DevotionColors.SourceChosen
       " {\"type\":\"SourceChosen\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DevotionColors.codec

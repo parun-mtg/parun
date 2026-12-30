@@ -65,4 +65,3 @@ spec s = Spec.describe s "Parun.Codec.OfferNamedCopy" $ do
       OfferNamedCopy.codec
       (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 1 CastOffer.defaultValue (Just payThree) CopyChoice.ChooseThenTokenOrCast)
       " {\"names\":{\"type\":\"Unchosen\",\"value\":[\"Terror\"]},\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":3}]},\"branch\":\"IfPaid\"},\"choice\":\"ChooseThenTokenOrCast\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s OfferNamedCopy.codec

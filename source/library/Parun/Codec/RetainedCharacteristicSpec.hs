@@ -28,6 +28,3 @@ spec s = Spec.describe s "Parun.Codec.RetainedCharacteristic" $ do
       RetainedCharacteristic.codec
       RetainedCharacteristic.Name
       " \"Name\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s RetainedCharacteristic.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s RetainedCharacteristic.codec

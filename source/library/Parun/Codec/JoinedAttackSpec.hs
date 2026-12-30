@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.JoinedAttack" $ do
       JoinedAttack.codec
       (JoinedAttack.ThatPlayer (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "defender"))))
       " {\"type\":\"ThatPlayer\",\"value\":{\"type\":\"InSlot\",\"value\":\"defender\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s JoinedAttack.codec

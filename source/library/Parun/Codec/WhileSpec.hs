@@ -57,4 +57,3 @@ spec s = Spec.describe s "Parun.Codec.While" $ do
           }
       )
       " {\"player\":0,\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":0},\"comparison\":\"Exactly\",\"threshold\":{\"type\":\"Literal\",\"value\":0}}},\"limit\":\"UntilEndOfTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s While.codec

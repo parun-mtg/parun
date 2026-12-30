@@ -42,5 +42,3 @@ spec s = Spec.describe s "Parun.Codec.CandidateId" $ do
             }
       )
       " {\"type\":\"OfFloating\",\"value\":{\"source\":3,\"timestamp\":8}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s CandidateId.codec

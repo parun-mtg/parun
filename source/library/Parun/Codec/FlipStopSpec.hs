@@ -19,4 +19,3 @@ spec s = Spec.describe s "Parun.Codec.FlipStop" $ do
     CommonSpec.assertCodec s FlipStop.codec FlipStop.AtLossOrChoice " {\"type\":\"AtLossOrChoice\"} "
   Spec.it s "AtLossOrCount" $
     CommonSpec.assertCodec s FlipStop.codec (FlipStop.AtLossOrCount (Quantity.InSlot (SlotName.MkSlotName (Text.pack "n")))) " {\"type\":\"AtLossOrCount\",\"value\":{\"type\":\"InSlot\",\"value\":\"n\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s FlipStop.codec

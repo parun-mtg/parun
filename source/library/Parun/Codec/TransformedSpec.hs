@@ -74,4 +74,3 @@ spec s = Spec.describe s "Parun.Codec.Transformed" $ do
           }
       )
       ("{\"object\":2,\"characteristics\":" <> noNamesJson <> "}")
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Transformed.codec

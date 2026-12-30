@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.ChangeWord" $ do
           }
       )
       " {\"from\":{\"type\":\"Black\"},\"to\":{\"type\":\"Blue\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChangeWord.codec

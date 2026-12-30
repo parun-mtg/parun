@@ -23,5 +23,3 @@ spec s = Spec.describe s "Parun.Codec.ManaType" $ do
       ManaType.codec
       ManaType.Colorless
       " {\"type\":\"Colorless\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaType.codec

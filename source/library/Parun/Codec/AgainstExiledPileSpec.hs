@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.AgainstExiledPile" $ do
       codec
       AgainstExiledPile.MkAgainstExiledPile {AgainstExiledPile.pile = ExiledPile.OwnAbilities, AgainstExiledPile.filter = Filter.HasCardType CardType.Creature, AgainstExiledPile.quantity = Quantity.Measure Measure.Power}
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"pile\":{\"type\":\"OwnAbilities\"},\"quantity\":{\"type\":\"Measure\",\"value\":\"Power\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

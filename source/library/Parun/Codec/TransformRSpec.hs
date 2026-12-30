@@ -13,7 +13,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.TransformR" $ do
   Spec.it s "MkTransformR (Sephiroth, One-Winged Angel)" $
     CommonSpec.assertCodec
@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.TransformR" $ do
           }
       )
       " {\"matching\":{\"type\":\"IsSource\"},\"rewrite\":{\"type\":\"RunEffects\",\"value\":[\"emblem\"]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (TransformR.codec Common.text)

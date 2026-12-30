@@ -12,7 +12,7 @@ import qualified Parun.Types.ChooseCastSpell as ChooseCastSpell
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ChooseCastSpell" $ do
   Spec.it s "MkChooseCastSpell, a sorcery spell (Backdraft)" $
     CommonSpec.assertCodec
@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.ChooseCastSpell" $ do
           }
       )
       " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Sorcery\"},\"player\":\"caster\",\"spell\":\"sorcery\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChooseCastSpell.codec

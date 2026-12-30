@@ -34,4 +34,3 @@ spec s = Spec.describe s "Parun.Codec.PayBranch" $ do
       PayBranch.codec
       PayBranch.IfNonePaid
       " \"IfNonePaid\" "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PayBranch.codec

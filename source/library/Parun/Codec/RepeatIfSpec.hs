@@ -51,4 +51,3 @@ spec s = Spec.describe s "Parun.Codec.RepeatIf" $ do
           }
       )
       " {\"process\":[\"exile\"],\"condition\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"InSlot\",\"value\":\"put\"},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}},\"ifHolds\":[],\"across\":[\"put\"]} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

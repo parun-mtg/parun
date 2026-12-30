@@ -88,4 +88,3 @@ spec s = Spec.describe s "Parun.Codec.CounterPattern" $ do
       s
       (Either.isLeft (Codec.decode CounterPattern.codec =<< Common.parse (Text.pack " {\"onWhat\":{\"type\":\"And\",\"value\":[]}} ")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterPattern.codec

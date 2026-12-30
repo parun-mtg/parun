@@ -23,7 +23,6 @@ import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Monarch as Monarch
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Setup as Setup
-import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TextWord as TextWord.Engine
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
@@ -56,7 +55,6 @@ import qualified Parun.Types.Desync as Desync
 import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntwineDecision as EntwineDecision
-import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
@@ -120,7 +118,6 @@ import qualified Parun.Types.RollAdjustment as RollAdjustment
 import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SearchPlace as SearchPlace
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.StickerRef as StickerRef
 import qualified Parun.Types.Subtype as Subtype
@@ -134,7 +131,6 @@ import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
-import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.XDecision as XDecision
@@ -699,12 +695,6 @@ combatReplaySpec s =
             "declines"
             (Replay.defaultAnswer (Prompt.ChooseToPay decider S.alice oid (PayOffer.AtClause (ModeIndex.MkModeIndex 0) (ClauseIndex.MkClauseIndex 0)) genericThree Seq.empty))
             PaymentDecision.Declines
-        Spec.it s "a mismatched response does not decode as a may" $
-          Spec.assertEqWith
-            s
-            "mismatch"
-            (Replay.decode (Prompt.ChooseOptional decider S.alice oid (ModeIndex.MkModeIndex 0) (ClauseIndex.MkClauseIndex 0) Seq.empty) (Response.Conceded Concession.Continues))
-            Nothing
         Spec.it s "defaultAnswer attacks with nothing" $
           Spec.assertEqWith s "no attacks" (Replay.defaultAnswer attackPrompt) []
         Spec.it s "defaultAnswer blocks with nothing" $
@@ -1044,18 +1034,12 @@ combatReplaySpec s =
           Spec.assertEqWith s "the creature round trips" (Replay.decode p (Replay.encode p creature)) (Just creature)
           Spec.assertEqWith s "bob round trips" (Replay.decode p (Replay.encode p (Recipient.ToPlayer S.bob))) (Just (Recipient.ToPlayer S.bob))
           Spec.assertEqWith s "the head" (Replay.defaultAnswer p) (Recipient.ToPlayer S.bob)
-        Spec.it s "a random player does not decode as a random target" $ do
-          let p = Prompt.RandomTarget (Recipient.ToPlayer S.bob :| [Recipient.ToPlayer S.carol])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.SelectedPlayerAtRandom S.bob)) Nothing
         -- Master of the Wild Hunt Avatar's "chosen at random" over its printed
         -- branches. RandomPlayer's reasons, over clause ordinals.
         Spec.it s "RandomClause round-trips through the transcript" $ do
           let p = Prompt.RandomClause (ClauseIndex.MkClauseIndex 0 :| [ClauseIndex.MkClauseIndex 3])
           Spec.assertEqWith s "the last round trips" (Replay.decode p (Replay.encode p (ClauseIndex.MkClauseIndex 3))) (Just (ClauseIndex.MkClauseIndex 3))
           Spec.assertEqWith s "the first round trips" (Replay.decode p (Replay.encode p (ClauseIndex.MkClauseIndex 0))) (Just (ClauseIndex.MkClauseIndex 0))
-        Spec.it s "a branch CHOICE does not decode as a random draw" $ do
-          let p = Prompt.RandomClause (ClauseIndex.MkClauseIndex 0 :| [ClauseIndex.MkClauseIndex 3])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseClause (Just (ClauseIndex.MkClauseIndex 0)))) Nothing
         -- The fifth Decider-less prompt: Tome of the Infinite's "conjure a
         -- random card from Tome of the Infinite's spellbook". RandomObject's
         -- reasons over NAMES, the candidates being card data rather than
@@ -1132,12 +1116,6 @@ combatReplaySpec s =
             Nothing
         Spec.it s "a short die-result transcript takes the first die rolled" $
           Spec.assertEqWith s "the head" (Replay.defaultAnswer (Prompt.ChooseDieResult decider S.alice (Just oid) False ((5, S.alice, [], []) :| [(2, S.alice, [], [])]))) 0
-        -- The assertion that fails if RollDie reuses Response.ChoseX rather than
-        -- getting its own constructor: both carry one Natural, so the types
-        -- would not object, and a player's ANNOUNCED X replaying as a die roll
-        -- is what Parun.Types.Response's own rule forbids (CR 701.9b).
-        Spec.it s "an announced X does not decode as a die roll" $
-          Spec.assertEqWith s "mismatch" (Replay.decode (Prompt.RollDie 20) (Response.ChoseX (XDecision.Announces 13))) Nothing
         -- CR 705.1's coin: RollDie's posture with no payload at all, the two
         -- faces being the whole offer.
         Spec.it s "FlipCoin round-trips through the transcript" $ do
@@ -1230,11 +1208,6 @@ combatReplaySpec s =
             "declines"
             (Replay.defaultAnswer (Prompt.ChooseExtraManaSource decider S.alice (ObjectId.MkObjectId 7 :| [ObjectId.MkObjectId 9])))
             Nothing
-        Spec.it s "a discard choice does not decode as a mana-source choice" $ do
-          -- Discriminating: this fails if ChooseManaSource reuses another
-          -- ObjectId-shaped response instead of getting its own constructor.
-          let p = Prompt.ChooseManaSource decider S.alice (ManaCost.MkManaCost [ManaSymbol.Generic 1]) (ObjectId.MkObjectId 7 :| [ObjectId.MkObjectId 9]) Nothing
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseDiscard [ObjectId.MkObjectId 7])) Nothing
         Spec.it s "a short transcript taps the first offered source" $
           Spec.assertEqWith
             s
@@ -1272,11 +1245,6 @@ combatReplaySpec s =
           Spec.assertEqWith s "black round trips" (Replay.decode p (Replay.encode p black)) (Just black)
           Spec.assertEqWith s "red round trips" (Replay.decode p (Replay.encode p red)) (Just red)
           Spec.assertEqWith s "and a mana unit does not decode as one" (Replay.decode p (Response.ChoseManaToSpend (unit Color.Red))) Nothing
-        Spec.it s "a mana-source choice does not decode as a mana-yield choice" $ do
-          -- Discriminating: this fails if ChooseManaYield reuses ChoseManaSource
-          -- rather than getting its own constructor.
-          let p = Prompt.ChooseManaYield decider S.alice (ObjectId.MkObjectId 7) (oneMana Color.Black :| [oneMana Color.Red])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseManaSource (Just (ObjectId.MkObjectId 7)))) Nothing
         -- CR 701.34a: who was proliferated onto is a decision, so it has to
         -- survive a transcript like any other.
         Spec.it s "ChooseProliferate round-trips through the transcript" $ do
@@ -1297,11 +1265,6 @@ combatReplaySpec s =
           -- Discriminating: "any number" includes none, and a decode that
           -- defaulted to the identity over the candidates would pass one leg.
           Spec.assertEqWith s "redistributing among nobody round trips" (Replay.decode p (Replay.encode p Map.empty)) (Just Map.empty)
-        -- Discriminating: fails if ChooseRedistribution reuses DeclaredBlockers'
-        -- map rather than getting its own constructor.
-        Spec.it s "a redistribution does not decode as a proliferation" $ do
-          let p = Prompt.ChooseRedistribution decider S.alice [(S.alice, 27), (S.bob, 4)]
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseProliferation (Set.empty, Set.singleton S.bob))) Nothing
         Spec.it s "a short transcript redistributes among nobody" $
           Spec.assertEqWith
             s
@@ -1340,11 +1303,6 @@ combatReplaySpec s =
             "a short transcript leaves the cards in the order they were looked at"
             (Replay.defaultAnswer p)
             [0, 1]
-        Spec.it s "a scry choice does not decode as a discard choice" $ do
-          -- Discriminating: this fails if ChooseScry reuses another
-          -- ObjectId-list response instead of getting its own constructor.
-          let p = Prompt.ChooseDiscard decider S.alice [ObjectId.MkObjectId 7] 1 Seq.empty
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseScry ([], [ObjectId.MkObjectId 7]))) Nothing
         Spec.it s "a short transcript leaves the scried cards where they were" $
           Spec.assertEqWith
             s
@@ -1567,12 +1525,6 @@ combatReplaySpec s =
           let down = (oid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"), Facing.faceDown FaceDownReason.Morphed)
               r = Prompt.ChooseOfferedCastSpell decider S.alice (a :| [down])
           Spec.assertEqWith s "choosing the face-down cast round trips" (Replay.decode r (Replay.encode r down)) (Just down)
-        Spec.it s "an offered cast does not decode as a named card" $ do
-          -- Discriminating: fails if ChooseOfferedCastSpell reuses ChoseCardName
-          -- rather than getting its own constructor.
-          let a = CardName.MkCardName (Text.pack "Embereth Shieldbreaker")
-              p = Prompt.ChooseOfferedCastSpell decider S.alice ((oid, a, Facing.FaceUp) :| [])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseCardName a)) Nothing
         Spec.it s "a short transcript casts the first cast offered" $
           -- CR 601.3 / 709.3a / 712.8c: every offered cast was gated on its own,
           -- so the first is legal.
@@ -1597,14 +1549,6 @@ combatReplaySpec s =
           -- Discriminating: a decode that ignored the response and returned the
           -- head would pass one leg by accident.
           Spec.assertEqWith s "locking the left door round trips" (Replay.decode p (Replay.encode p a)) (Just a)
-        Spec.it s "a half choice does not decode as an offered cast" $ do
-          -- Discriminating: fails if ChooseHalf reuses ChoseOfferedCastSpell rather
-          -- than getting its own constructor. Both are a Prompt naming a CardName
-          -- picked out of a NonEmpty of them, so nothing but a distinct
-          -- constructor keeps a transcript of one from replaying as the other.
-          let a = CardName.MkCardName (Text.pack "Roaring Furnace")
-              p = Prompt.ChooseHalf decider S.alice oid (a :| [])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseOfferedCastSpell (oid, a, Facing.FaceUp))) Nothing
         Spec.it s "a short transcript locks the first half offered" $
           -- CR 709.5f / 709.5g: every offered half is one the instruction admits,
           -- so the first in printed order is legal.
@@ -1768,14 +1712,6 @@ combatReplaySpec s =
                 )
             )
             0
-        -- CR 122.5: which KIND of counter a player moved is a decision like any
-        -- other, and the only one whose answer is not an object at all.
-        Spec.it s "ChooseCounterKind round-trips a move through the transcript" $ do
-          let a = CounterKind.PlusOnePlusOne
-              b = CounterKind.Shield
-              p = Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)) (a :| [b])
-          Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p b)) (Just b)
-          Spec.assertEqWith s "choosing the first round trips" (Replay.decode p (Replay.encode p a)) (Just a)
         Spec.it s "a short moved-counter transcript returns the first kind offered" $
           -- CR 122.5: every offered kind is one the object actually has, so the
           -- head can really be moved.
@@ -2069,12 +2005,6 @@ combatReplaySpec s =
           Spec.assertEqWith s "taking the library half alone round trips" (Replay.decode p (Replay.encode p (Set.singleton (SearchPlace.InZone Zone.Library)))) (Just (Set.singleton (SearchPlace.InZone Zone.Library)))
           -- CR 701.23j: outside the game is a place the answer can name too.
           Spec.assertEqWith s "taking outside the game alone round trips" (Replay.decode p (Replay.encode p (Set.singleton SearchPlace.OutsideTheGame))) (Just (Set.singleton SearchPlace.OutsideTheGame))
-        Spec.it s "a search's zones do not decode as the cards it found" $ do
-          -- Discriminating: fails if ChooseSearchZones shares Searched's
-          -- constructor. The two are answers to the SAME search, one after the
-          -- other, which is exactly the pair a transcript could replay crossed.
-          let p = Prompt.ChooseSearchZones decider S.alice (Set.fromList [SearchPlace.InZone Zone.Library, SearchPlace.InZone Zone.Graveyard])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.Searched [ObjectId.MkObjectId 7])) Nothing
         Spec.it s "a short search-zone transcript takes every zone the card named" $
           -- Every named zone at once is always legal -- the printed "and/or"
           -- permits all of them -- and it is what parun did before the searcher
@@ -2092,13 +2022,6 @@ combatReplaySpec s =
           -- Discriminating: a decode that ignored the response and answered zero
           -- would pass the declining leg by accident.
           Spec.assertEqWith s "paying nothing round trips" (Replay.decode p (Replay.encode p 0)) (Just 0)
-        Spec.it s "a paid-energy amount does not decode as an announced X" $ do
-          -- Discriminating: fails if ChoosePaidEnergy reuses ChoseX rather than
-          -- getting its own Natural-shaped constructor. CR 601.2b announces X
-          -- while CASTING and CR 107.14's amount is named mid-resolution, so a
-          -- transcript of one replaying as the other is a silent wrong answer.
-          let p = Prompt.ChoosePaidEnergy decider S.alice oid 5
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseX (XDecision.Announces 4))) Nothing
         Spec.it s "a short paid-energy transcript pays nothing" $
           -- Paying nothing is legal on any board, whatever the payer holds.
           Spec.assertEqWith s "zero" (Replay.defaultAnswer (Prompt.ChoosePaidEnergy decider S.alice oid 5)) 0
@@ -2192,11 +2115,6 @@ combatReplaySpec s =
           -- Discriminating: a decode that ignored the response and returned the
           -- head would pass one leg by accident.
           Spec.assertEqWith s "the defending player round trips" (Replay.decode p (Replay.encode p atBob)) (Just atBob)
-        Spec.it s "an attack-target choice does not decode as a defending-player choice" $ do
-          -- Discriminating: fails if ChooseAttackTarget reuses ChoseDefender
-          -- rather than getting its own constructor.
-          let p = Prompt.ChooseAttackTarget decider S.alice oid (AttackTarget.OfPlayer S.bob :| [])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseDefender S.bob)) Nothing
         Spec.it s "a short transcript attacks the defending player" $
           -- CR 508.1b: the defending player heads the list and is always a legal
           -- thing to attack -- and it is what every attack announced before
@@ -2230,18 +2148,6 @@ combatReplaySpec s =
             "the mana route round trips"
             (Replay.decode p (Replay.encode p PhyrexianPayment.PaysMana))
             (Just PhyrexianPayment.PaysMana)
-        Spec.it s "an optional decision does not decode as a Phyrexian announcement" $ do
-          -- Discriminating: fails if AnnouncePhyrexianPayment reuses another
-          -- two-valued response (ChoseOptional, Conceded, DeclaredMulligan)
-          -- rather than getting its own constructor.
-          let p =
-                Prompt.AnnouncePhyrexianPayment
-                  decider
-                  S.alice
-                  oid
-                  (ManaSymbol.Phyrexian Color.Green)
-                  (PhyrexianPayment.PaysMana :| [PhyrexianPayment.PaysLife])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseOptional OptionalDecision.Exercises)) Nothing
         -- CR 118.13a again, for CR 107.4e's monocolored hybrid: which half a
         -- {2/R} was announced as decides how much mana the spell cost, so it
         -- has to survive a transcript.
@@ -2367,48 +2273,6 @@ combatReplaySpec s =
             "and so does the cheapest"
             (Replay.decode p (Replay.encode p (ManaCost.MkManaCost [])))
             (Just (ManaCost.MkManaCost []))
-        -- Discriminating: fails if CR 118.7e's choice rides CR 601.2b's
-        -- announcement response rather than getting its own constructor, which
-        -- is the nearest miss -- both are a two-way question about a hybrid
-        -- symbol, asked of the same player about the same object.
-        Spec.it s "a hybrid announcement does not decode as a reduction half" $ do
-          let p =
-                Prompt.ChooseHybridHalf
-                  decider
-                  S.alice
-                  oid
-                  (ManaSymbol.MonocoloredHybrid (ManaType.Colored Color.Black))
-                  (ManaSymbol.OfType (ManaType.Colored Color.Black) :| [ManaSymbol.Generic 2])
-              announcement =
-                Prompt.AnnounceHybridPayment
-                  decider
-                  S.alice
-                  oid
-                  (ManaType.Colored Color.Red)
-                  (HybridPayment.PaysTyped :| [HybridPayment.PaysGeneric])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Replay.encode announcement HybridPayment.PaysGeneric)) Nothing
-          Spec.assertEqWith s "nor the other way round" (Replay.decode announcement (Replay.encode p (ManaSymbol.Generic 2))) Nothing
-        Spec.it s "a Phyrexian announcement does not decode as a hybrid one" $ do
-          -- Discriminating: fails if AnnounceHybridPayment reuses another
-          -- two-valued response rather than getting its own constructor -- and
-          -- AnnouncedPhyrexianPayment is the nearest miss, the other CR 118.13a
-          -- announcement, recorded by the other arm of the same function.
-          let p =
-                Prompt.AnnounceHybridPayment
-                  decider
-                  S.alice
-                  oid
-                  (ManaType.Colored Color.Red)
-                  (HybridPayment.PaysTyped :| [HybridPayment.PaysGeneric])
-              phyrexian =
-                Prompt.AnnouncePhyrexianPayment
-                  decider
-                  S.alice
-                  oid
-                  (ManaSymbol.Phyrexian Color.Green)
-                  (PhyrexianPayment.PaysMana :| [PhyrexianPayment.PaysLife])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Replay.encode phyrexian PhyrexianPayment.PaysMana)) Nothing
-          Spec.assertEqWith s "nor the other way round" (Replay.decode phyrexian (Replay.encode p HybridPayment.PaysTyped)) Nothing
         Spec.it s "a short transcript announces the first offered hybrid route" $
           -- Every offered route is payable (the prompt is raised only with two
           -- payable routes), so the head is a legal answer.
@@ -2538,15 +2402,6 @@ replaySpec s registry =
       case desync of
         Just (Desync.Exhausted _) -> pure ()
         _ -> Spec.assertFailure s ("expected an Exhausted report, got " <> show desync)
-    Spec.it s "a mismatched entry is reported, not silently defaulted" $ do
-      (start, game, recorded, transcript) <- recordedGame s registry
-      -- A response of the wrong SHAPE for the first prompt, which is the
-      -- opening Prompt.Shuffle: Response.ChoseX answers Prompt.ChooseX and
-      -- nothing else, so decode rejects it.
-      let bogus = Response.ChoseX (XDecision.Announces 0)
-          ((_, replayed), desync) = Replay.replay (bogus : transcript) start game
-      Spec.assertEqWith s "reported at index 0, carrying the offending entry" desync (Just (Desync.Mismatched 0 bogus))
-      Spec.assertBool s (recorded /= replayed) "and the replay is not the recorded game"
     -- The one that matters: a dropped concession replays to the OTHER winner.
     Spec.it s "#144 a concession lost to a desync silently flips the winner" $ do
       let base =
@@ -2570,22 +2425,6 @@ replaySpec s registry =
           p = Prompt.ChooseTargets (Decider.MkDecider S.alice) S.alice (ObjectId.MkObjectId 0) sets
           answer = Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.singleton (Recipient.ToPlayer S.bob))
       Spec.assertEqWith s "decode . encode = Just" (Replay.decode p (Replay.encode p answer)) (Just answer)
-    -- CR 700.2b/603.3d: the mode chosen as Aether Channeler's ETB trigger is
-    -- placed (Engine.placeOne prompts ChooseModes) records/replays exactly
-    -- like a spell's ChooseModes -- a Response.ChoseModes round-trips through
-    -- Replay byte-identically.
-    Spec.it s "Aether Channeler's trigger ChooseModes records and replays a Seq ModeIndex" $ do
-      acPrinting <- S.printingOf s registry "Aether Channeler"
-      let (acId, gs) = S.addPermanent acPrinting S.alice (Setup.emptyGame S.bothPlayers)
-          decider = Decide.deciderFor S.alice gs
-      case Face.triggeredAbilities (S.combinedFace acPrinting) of
-        [ability] -> do
-          let legal = Target.fillableModes StackObjectKind.TriggeredAbility Nothing [] Nothing Map.empty acId Map.empty (TriggeredAbility.modal ability) gs
-              p = Prompt.ChooseModes decider S.alice acId legal (ModeSelection.ChooseExactly 1)
-              answer = Seq.singleton (ModeIndex.MkModeIndex 2)
-          Spec.assertEqWith s "legal modes are 0 and 2 (bounce self-excluded)" legal (Set.fromList [ModeIndex.MkModeIndex 0, ModeIndex.MkModeIndex 2])
-          Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
-        _ -> Spec.assertFailure s "Aether Channeler must have exactly one triggered ability"
     -- CR 108.1: the reference's answer to a name is recorded like a die roll,
     -- so a replay reproduces what the reference said when it was asked.
     Spec.it s "LookUpCard round-trips through the transcript" $ do

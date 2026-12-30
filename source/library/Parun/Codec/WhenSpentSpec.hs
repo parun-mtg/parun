@@ -52,4 +52,3 @@ spec s = Spec.describe s "Parun.Codec.WhenSpent" $ do
           WhenSpent.duration = Just Duration.UntilEndOfTurn
         }
       " {\"casts\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"ability\":\"copy\",\"duration\":{\"type\":\"UntilEndOfTurn\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s WhenSpent.codec

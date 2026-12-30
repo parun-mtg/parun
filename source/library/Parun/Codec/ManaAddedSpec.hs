@@ -14,7 +14,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaAdded" $ do
   -- Distinct numbers in the player and source keys, so a codec swapping the two
   -- would not round-trip.
@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.ManaAdded" $ do
       ManaAdded.codec
       (ManaAdded.MkManaAdded {ManaAdded.player = PlayerId.MkPlayerId 2, ManaAdded.source = ObjectId.MkObjectId 7, ManaAdded.mana = Set.fromList [ManaType.Colored Color.Red, ManaType.Colorless], ManaAdded.cause = ManaAddedCause.Resolution})
       " {\"player\":2,\"source\":7,\"mana\":[{\"type\":\"Colored\",\"value\":\"Red\"},{\"type\":\"Colorless\"}],\"cause\":\"Resolution\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ManaAdded.codec

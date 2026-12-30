@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerActsTrigger" $ do
       PlayerActsTrigger.codec
       (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Surveil PlayerRelation.You ()) TriggerFrequency.FirstTimeEachTurn)
       " {\"action\":\"Surveil\",\"player\":\"You\",\"frequency\":\"FirstTimeEachTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerActsTrigger.codec

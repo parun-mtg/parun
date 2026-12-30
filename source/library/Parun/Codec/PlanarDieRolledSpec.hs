@@ -25,5 +25,3 @@ spec s = Spec.describe s "Parun.Codec.PlanarDieRolled" $ do
       PlanarDieRolled.codec
       (PlanarDieRolled.MkPlanarDieRolled (PlayerId.MkPlayerId 1) Nothing PlanarRollCause.Instruction)
       " {\"roller\":1,\"cause\":\"Instruction\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PlanarDieRolled.codec

@@ -64,4 +64,3 @@ spec s = Spec.describe s "Parun.Codec.BlockTrigger" $ do
       s
       (Either.isLeft (Codec.decode BlockTrigger.codec =<< Common.parse (Text.pack "{\"role\":\"Attacker\",\"count\":{\"type\":\"AtLeast\",\"value\":{\"floor\":2}},\"frame\":\"Counterpart\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s BlockTrigger.codec

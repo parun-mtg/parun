@@ -19,7 +19,7 @@ import qualified Parun.Types.SlotName as SlotName
 codec :: Codec.Codec (AtMost.AtMost Quantity.Quantity)
 codec = AtMost.codec Quantity.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s =
   let slot = Quantity.InSlot . SlotName.MkSlotName . Text.pack
    in Spec.describe s "Parun.Codec.AtMost" $ do
@@ -29,4 +29,3 @@ spec s =
             codec
             AtMost.MkAtMost {AtMost.quantity = slot "dealt", AtMost.limits = slot "life" :| [slot "toughness"]}
             " {\"quantity\":{\"type\":\"InSlot\",\"value\":\"dealt\"},\"limits\":[{\"type\":\"InSlot\",\"value\":\"life\"},{\"type\":\"InSlot\",\"value\":\"toughness\"}]} "
-        Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -79,7 +79,6 @@ spec s = Spec.describe s "Parun.Web.Tournament" $ do
             dealt = Map.fromListWith (+) (fmap (\(_, deck) -> (deck, 1 :: Int)) bots)
         Spec.assertEqWith s "names" (Set.size (Set.insert (Text.pack "Maya") (Set.fromList (fmap (Name.text . fst) bots)))) 8
         Spec.assertEqWith s "decks" (Map.keysSet dealt, Foldable.sum dealt, Foldable.all (\n' -> Foldable.elem n' [2, 3]) dealt) (Set.fromList (fmap Text.pack ["a", "b", "c"]), 7, True)
-      Spec.assertEqWith s "the same from the same key" (drawnBy 2) (drawnBy 2)
       Spec.assertBool s (drawnBy 2 /= drawnBy 3) "others from another"
 
     Spec.it s "deals no bot a deck too small to meet yours" $

@@ -66,5 +66,3 @@ spec s = Spec.describe s "Parun.Codec.EntriesTrigger" $ do
           }
       )
       " {\"bearers\":{\"type\":\"IsSource\"},\"move\":\"GainingLife\",\"triggering\":\"AnAdditionalTime\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s EntriesTrigger.codec

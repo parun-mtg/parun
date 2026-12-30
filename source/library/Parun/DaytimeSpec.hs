@@ -26,7 +26,6 @@ module Parun.DaytimeSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
-import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -64,7 +63,6 @@ untapStep gs = S.runPure S.identityAnswer gs (Engine.runTurnBasedActions (Phase.
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Daytime" $ do
-  untapCheckSpec s registry
   entrySpec s registry
 
 -- alice controls Tovolar and five Forests, exactly Infestation Expert's {4}{G},
@@ -178,19 +176,3 @@ pinTarget :: Recipient.Recipient -> Prompt.Prompt r -> r
 pinTarget recipient p = case p of
   Prompt.ChooseTargets _ _ _ asked -> fmap (\(_, offered) -> Set.filter (== recipient) offered) asked
   _ -> S.identityAnswer p
-
-untapCheckSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-untapCheckSpec s registry = Spec.describe s "UntapCheck" $ do
-  -- CR 732.2's input, taken through the rules rather than written: alice casts a
-  -- Lightning Bolt, the turn is handed on, and the count the next untap step will
-  -- read is the one her turn ended with. The event log it is folded from is
-  -- cleared by that same handoff, which files it under her (History.pastTurns).
-  Spec.it s "CR 732.2 the handoff records what the previous turn's active player cast" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    lightningBolt <- S.printingOf s registry "Lightning Bolt"
-    let (gs, spellId) = S.handOne lightningBolt (S.landsInPlay mountain 1)
-        cast = S.runPure S.castAnswer gs (S.cast S.alice spellId)
-        handed = Engine.beginTurnOf S.bob cast
-    Spec.assertEqWith s "nothing was on the books before the turn ended" (Game.spellsCastLastTurn gs) 0
-    Spec.assertEqWith s "one spell rode across the handoff" (Game.spellsCastLastTurn handed) 1
-    Spec.assertEqWith s "and the log it was folded from is gone" (Seq.null (TurnRegisters.events (GameState.turn handed))) True

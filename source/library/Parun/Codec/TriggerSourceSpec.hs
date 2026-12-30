@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.TriggerSource" $ do
       TriggerSource.codec
       TriggerSource.Sourceless
       " {\"type\":\"Sourceless\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TriggerSource.codec

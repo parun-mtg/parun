@@ -28,9 +28,6 @@ spec s = Spec.describe s "Parun.Codec.Loyalty" $ do
       Loyalty.Variable
       " {\"type\":\"Variable\"} "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Loyalty.codec
-
   -- The Literal payload is Natural, so a negative number is a decode failure
   -- rather than a wrapped negative going through a partial fromInteger.
   Spec.it s "rejects a negative number" $

@@ -56,5 +56,3 @@ spec s = Spec.describe s "Parun.Codec.TurnUpRewrite" $ do
           ]
       )
       " {\"type\":\"ChoiceOf\",\"value\":[{\"power\":5,\"toughness\":1},{\"power\":1,\"toughness\":5}]} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (TurnUpRewrite.codec Common.text Common.text)

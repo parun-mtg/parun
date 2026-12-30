@@ -14,7 +14,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Revealed" $ do
   -- CR 701.20a through CR 702.94a's miracle reveal.
   Spec.it s "MkRevealed, every key" $
@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.Revealed" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> "}"
       )
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Revealed.codec

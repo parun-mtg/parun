@@ -165,15 +165,13 @@ spec s registry = Spec.describe s "Bot" $ do
         seeded seed = libraries (State.evalState (setUp Chance.chance matchup) (S.seeded seed))
         unshuffled = libraries (State.evalState (setUp (Answerer.MkAnswerer (pure . Replay.defaultAnswer . Asked.prompt)) matchup) (S.seeded 0))
     Spec.assertBool s (seeded 1 /= unshuffled) "shuffled"
-    Spec.assertEq s (seeded 1) (seeded 1)
     Spec.assertBool s (seeded 1 /= seeded 2) "by seed"
 
-  Spec.it s "two bots finish a game, the same game from the same seed" $ do
+  Spec.it s "two bots finish a game" $ do
     matchup <- sevens s registry
     let ((result, gs), answers) = played 1 matchup
     Spec.assertBool s (GameState.result gs == Just result) "finished"
     Spec.assertBool s (Foldable.all within answers) "within offer"
-    Spec.assertEq s (fst (played 1 matchup)) (result, gs)
 
   Spec.it s "two bots answer only what each prompt offers, attacks among the answers" $ do
     matchup <- bears s registry

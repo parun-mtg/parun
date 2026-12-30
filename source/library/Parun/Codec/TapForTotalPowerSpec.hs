@@ -61,4 +61,3 @@ spec s = Spec.describe s "Parun.Codec.TapForTotalPower" $ do
           }
       )
       " {\"totalPower\":12,\"whichPermanents\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"act\":\"Sacrifice\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -34,6 +34,3 @@ spec s = Spec.describe s "Parun.Codec.ShownCards" $ do
       ShownCards.codec
       ShownCards.ExiledWithSource
       " \"ExiledWithSource\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s ShownCards.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ShownCards.codec

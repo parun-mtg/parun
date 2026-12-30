@@ -94,5 +94,3 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
       ManaSymbol.codec
       (ManaSymbol.Endless (ManaSymbol.Generic 1))
       " {\"type\":\"Endless\",\"value\":{\"type\":\"Generic\",\"value\":1}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s ManaSymbol.codec

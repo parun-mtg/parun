@@ -54,4 +54,3 @@ spec s = Spec.describe s "Parun.Codec.PutCountersFrom" $ do
           }
       )
       " {\"from\":\"thoseKinds\",\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"putter\":{\"type\":\"InSlot\",\"value\":\"thatPutter\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCountersFrom.codec

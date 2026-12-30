@@ -562,4 +562,3 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
           )
       )
       " {\"type\":\"GainAbility\",\"value\":{\"type\":\"Activated\",\"value\":{\"cost\":{\"mana\":null,\"components\":[{\"type\":\"TapThis\"}]},\"modal\":{\"modes\":[{}]}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

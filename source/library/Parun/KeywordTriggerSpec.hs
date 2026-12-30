@@ -223,45 +223,7 @@ selfBlocksAtLeastSpec s registry =
               (True, False)
           _ -> Spec.assertFailure s "fixture should give bob one Lairwatch Giant"
 
--- CR 509.3a: the blocking side's declaration trigger.
---
--- Pride Guardian 0/3, "Defender / Whenever this creature blocks, you gain 3
--- life": its payload names nothing about the attacker it blocked, and 0 power
--- keeps combat damage from moving the number the assertions read.
---
--- The blocker is BOB's (CR 509.1), so every life total below is read off the
--- defending seat.
-selfBlocksSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-selfBlocksSpec s registry =
-  let -- Attacks with everything and declines every block. aggressiveAnswer's
-      -- control leg: the same game with CR 509.1's declaration switched off, and
-      -- the only difference between the two answerers.
-      noBlocks :: Prompt.Prompt r -> r
-      noBlocks p = case p of
-        Prompt.DeclareBlockers {} -> Map.empty
-        _ -> S.aggressiveAnswer p
-      board mine theirs = do
-        ours <- traverse (S.printingOf s registry) mine
-        yours <- traverse (S.printingOf s registry) theirs
-        pure (S.combatBoardOf ours yours)
-   in Spec.describe s "SelfBlocks" $ do
-        -- The proving test, and its control. alice attacks with a 2/1 Goblin
-        -- Piker; bob blocks with the Guardian. 20 + 3 = 23 blocking, and
-        -- 20 - 2 = 18 declining -- distinct numbers, and neither reachable from
-        -- the other by an off-by-one.
-        Spec.it s "CR 509.3a whole card: blocking gains 3 life, declining to block gains none" $ do
-          (gs, _, theirs) <- board ["Goblin Piker"] ["Pride Guardian"]
-          let blocked = S.runCombat S.aggressiveAnswer gs
-              unblocked = S.runCombat noBlocks gs
-          case theirs of
-            [guardian] -> do
-              Spec.assertEqWith s "the 0/3 Guardian survives the Piker's 2" (S.lifeOf S.bob blocked) (Just 23)
-              Spec.assertBool s (S.onBattlefield guardian blocked) "and is still on the battlefield"
-              Spec.assertEqWith s "alice gains nothing: the trigger is the blocker controller's (CR 603.3a)" (S.lifeOf S.alice blocked) (Just 20)
-              Spec.assertEqWith s "control leg: no block, no gain, and the Piker's 2 gets through" (S.lifeOf S.bob unblocked) (Just 18)
-            _ -> Spec.assertFailure s "fixture should give bob one Pride Guardian"
-
--- CR 509.3b: selfBlocksSpec's condition with the attacker NAMED, bound under
+-- CR 509.3b: CR 509.3a's condition with the attacker NAMED, bound under
 -- Binding.blockedCreature and compared against the condition's own Filter.
 --
 -- Loyal Sentry 1/1, "When this creature blocks a creature, destroy that
@@ -271,11 +233,7 @@ selfBlocksSpec s registry =
 -- the trigger's (CR 509.2a) and never combat's.
 selfBlocksCreatureSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 selfBlocksCreatureSpec s registry =
-  let noBlocks :: Prompt.Prompt r -> r
-      noBlocks p = case p of
-        Prompt.DeclareBlockers {} -> Map.empty
-        _ -> S.aggressiveAnswer p
-      -- aggressiveAnswer blocks the FIRST attacker with everything, which cannot
+  let -- aggressiveAnswer blocks the FIRST attacker with everything, which cannot
       -- tell "the attacker the bearer blocked" from "the first attacker". This
       -- one blocks the SECOND.
       blockSecond :: Prompt.Prompt r -> r
@@ -289,27 +247,8 @@ selfBlocksCreatureSpec s registry =
         yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
       atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage) S.aggressiveAnswer
-      atDamageWithout = S.runToStep (Phase.Combat CombatStep.CombatDamage) noBlocks
       atDamageSecond = S.runToStep (Phase.Combat CombatStep.CombatDamage) blockSecond
    in Spec.describe s "CreatureBlocksCreature" $ do
-        -- The proving test, and its control: the same board with CR 509.1's
-        -- declaration switched off. Blocking, both creatures are gone before
-        -- damage; declining, both are alive and the Piker's 2 gets through.
-        Spec.it s "CR 509.3b whole card: blocking destroys the attacker and the Sentry" $ do
-          (gs, mine, theirs) <- board ["Goblin Piker"] ["Loyal Sentry"]
-          case (mine, theirs) of
-            ([piker], [sentry]) -> do
-              Spec.assertEqWith
-                s
-                "both are gone at the combat damage step, and bob took nothing"
-                (S.onBattlefield piker (atDamage gs), S.onBattlefield sentry (atDamage gs), S.lifeOf S.bob (S.runCombat S.aggressiveAnswer gs))
-                (False, False, Just 20)
-              Spec.assertEqWith
-                s
-                "control leg: no block, so neither dies and the Piker's 2 gets through"
-                (S.onBattlefield piker (atDamageWithout gs), S.onBattlefield sentry (atDamageWithout gs), S.lifeOf S.bob (S.runCombat noBlocks gs))
-                (True, True, Just 18)
-            _ -> Spec.assertFailure s "fixture should give each seat one creature"
         -- "That creature" is the attacker THIS blocker was declared against.
         -- alice attacks with a 2/1 Piker and a 3/3 Hill Giant; the Sentry
         -- blocks the Giant.
@@ -1121,42 +1060,34 @@ exploitSpec s registry =
 -- pile (CR 702.72b, CR 607.2k), on Wanderwine Prophets, "Champion a Merfolk".
 -- Its extra-turn combat-damage trigger is not driven here.
 --
--- TWO BOARDS DIFFERING IN THE QUALITY ALONE: alice controls a Goblin Piker and
--- two more creatures, which are Merfolk on one board and not on the other. "The
--- Piker was not exiled" says the [object] filter narrowed rather than the entry
--- ability exiling whatever it found.
---
--- The champion'd Merfolk is BOB's card under alice's control, so rule 702.72a's
--- "under its owner's control" cannot collapse onto the controller that exiled
--- it.
-championSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- alice controls three creatures and none is a Merfolk, so the [object] filter
+-- leaves nothing to exile. The exile taken and the card coming back are
+-- data/scenarios/keyword-trigger/cr-702-72a-the-prophet-leaving-returns-the-exiled-card-under-its-owner-s-control.json.
+championSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 championSpec s registry =
   let prophetsName = CardName.MkCardName $ Text.pack "Wanderwine Prophets"
-      abolisherName = CardName.MkCardName $ Text.pack "Razorfin Abolisher"
       pikerName = CardName.MkCardName $ Text.pack "Goblin Piker"
-      -- Takes rule 702.72a's offer and exiles the NAMED candidate, which is the
-      -- second one offered -- a fixture taking the first would prove nothing
-      -- about which permanent the choice reached.
+      -- Takes rule 702.72a's offer and exiles the NAMED candidate, so an engine
+      -- offering a non-Merfolk loses it.
       exiling :: ObjectId.ObjectId -> Prompt.Prompt r -> r
       exiling victim p = case p of
         Prompt.ChooseOptional {} -> OptionalDecision.Exercises
         Prompt.ChoosePermanent _ _ _ offered _ _ ->
           Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== victim) (NonEmpty.toList offered))
         _ -> S.identityAnswer p
-      -- alice's Goblin Piker, alice's `first`, and bob's `second` under alice's
+      -- alice's Goblin Piker and Hill Giant, and bob's Russet Wolves under her
       -- control; the Prophets on the stack over them.
-      prophetsBoard first second = do
+      prophetsBoard = do
         prophets <- S.printingOf s registry "Wanderwine Prophets"
         piker <- S.printingOf s registry "Goblin Piker"
-        firstP <- S.printingOf s registry first
-        secondP <- S.printingOf s registry second
+        giant <- S.printingOf s registry "Hill Giant"
+        wolves <- S.printingOf s registry "Russet Wolves"
         let base = Setup.emptyGame S.bothPlayers
             (_, withPiker) = S.addPermanent piker S.alice base
-            (_, withFirst) = S.addPermanent firstP S.alice withPiker
-            (secondId, withSecond) = S.addPermanent secondP S.bob withFirst
-            lent = S.giveControl secondId S.alice withSecond
-            (spell, staged) = S.spellOnStack prophets S.alice lent
-        pure (spell, secondId, staged)
+            (_, withGiant) = S.addPermanent giant S.alice withPiker
+            (wolvesId, withWolves) = S.addPermanent wolves S.bob withGiant
+            (_, staged) = S.spellOnStack prophets S.alice (S.giveControl wolvesId S.alice withWolves)
+        pure (wolvesId, staged)
       -- The spell resolves, rule 702.72a's entry trigger is placed (CR 603.3) and
       -- resolves.
       played :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
@@ -1164,27 +1095,9 @@ championSpec s registry =
         S.runPure answer staged (Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop)
       namesIn zone pid gs =
         Maybe.mapMaybe (\oid -> fmap Face.name (Game.faceOf oid gs)) (Game.zoneMembers zone pid gs)
-      battlefieldNamed name pid gs =
-        Foldable.find (\oid -> fmap Face.name (Game.faceOf oid gs) == Just name) (Game.zoneMembers Zone.Battlefield pid gs)
    in Spec.describe s "Champion" $ do
-        -- The proving case: the Merfolk alice named goes to exile and the Prophet
-        -- stays, which is rule 702.72a's "unless" taken.
-        Spec.it s "CR 702.72a exiling another Merfolk keeps the Prophet on the battlefield" $ do
-          (_, abolisherId, staged) <- prophetsBoard "Tidal Warrior" "Razorfin Abolisher"
-          let after = played (exiling abolisherId) staged
-          Spec.assertEqWith s "CR 702.72a the Prophet is on the battlefield" (S.countOnBattlefieldByName prophetsName S.alice after) 1
-          Spec.assertBool s (Foldable.notElem prophetsName (namesIn Zone.Graveyard S.alice after)) "and not in the graveyard"
-          Spec.assertEqWith s "CR 702.72a the Merfolk alice named is in its owner's exile" (namesIn Zone.Exile S.bob after) [abolisherName]
-          Spec.assertBool s (Maybe.isNothing (battlefieldNamed abolisherName S.bob after)) "and off the battlefield"
-          -- The other Merfolk she did not name, and the Piker the [object] filter
-          -- never offered, both stay: one exile, and a narrowed one.
-          Spec.assertEqWith s "the Tidal Warrior she did not name stayed" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Tidal Warrior")) S.alice after) 1
-          Spec.assertEqWith s "and the Goblin Piker, which is no Merfolk, stayed" (S.countOnBattlefieldByName pikerName S.alice after) 1
-        -- THE PAIR. The same board with the two companions' creature types
-        -- changed and nothing else: with no other Merfolk there is nothing to
-        -- exile, so rule 702.72a's sacrifice is what happens.
         Spec.it s "CR 702.72a with no other Merfolk to exile the Prophet is sacrificed" $ do
-          (_, wolvesId, staged) <- prophetsBoard "Hill Giant" "Russet Wolves"
+          (wolvesId, staged) <- prophetsBoard
           let after = played (exiling wolvesId) staged
           Spec.assertEqWith s "CR 702.72a the Prophet is in its owner's graveyard" (filter (== prophetsName) (namesIn Zone.Graveyard S.alice after)) [prophetsName]
           Spec.assertEqWith s "and not on the battlefield" (S.countOnBattlefieldByName prophetsName S.alice after) 0
@@ -1347,8 +1260,8 @@ graftSpec s registry =
             entered = S.runPure S.identityAnswer g4 (Event.changeZone Settle.none landCard Zone.Battlefield)
             -- RE-FOUND rather than tracked: CR 400.7 makes the permanent a NEW
             -- object, so the hand card's id names nothing on the battlefield. The
-            -- Reborn is the only permanent there, and the first assertion below
-            -- reads its counter, so a wrong id fails loudly rather than quietly.
+            -- Reborn is the only permanent there, and the declined case below reads
+            -- its counter, so a wrong id fails loudly rather than quietly.
             landId = Maybe.fromMaybe landCard (Maybe.listToMaybe (Game.zoneMembers Zone.Battlefield S.alice entered))
         pure (landId, pikerCard, giantCard, plainsCard, initiateCard, entered)
       -- The entrant arrives, CR 603.3 places what it triggered, and the ability
@@ -1359,21 +1272,7 @@ graftSpec s registry =
       entersUnder :: (forall r. Prompt.Prompt r -> r) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
       entersUnder answer oid gs = S.runPure answer (placed answer oid gs) Stack.resolveTop
    in Spec.describe s "Graft" $ do
-        -- The proving case, and both halves of rule 702.58a at once: the land came
-        -- in carrying the counter, and the counter leaves it for the creature that
-        -- entered.
-        Spec.it s "CR 702.58a the land enters with its counter and hands it to an entering creature" $ do
-          (landId, pikerCard, _, _, _, board) <- grafted
-          Spec.assertEqWith s "CR 702.58a the land entered with one +1/+1 counter" (plusOnes landId board) 1
-          let after = entersUnder taking pikerCard board
-          case newestOnBattlefield (CardName.MkCardName $ Text.pack "Goblin Piker") after of
-            Nothing -> Spec.assertFailure s "the Goblin Piker did not reach the battlefield"
-            Just pikerId -> do
-              Spec.assertEqWith s "CR 702.58a the counter is on the creature that entered" (plusOnes pikerId after) 1
-              Spec.assertEqWith s "CR 702.58a and off the land it was moved from" (plusOnes landId after) 0
-              Spec.assertEqWith s "so the printed 2/1 is a 3/2" (Projection.powerOf pikerId after, Projection.toughnessOf pikerId after) (Just 3, Just 2)
-        -- THE PAIR ON THE COUNTER. The same board once the counter has gone: rule
-        -- 702.58a's intervening "if" has nothing to find, so a second creature
+        -- THE COUNTER. Once it has gone, rule 702.58a's intervening "if" has nothing to find, so a second creature
         -- entering takes nothing and the first keeps what it has.
         Spec.it s "CR 603.4 with no counter left a second creature entering takes nothing" $ do
           (landId, pikerCard, giantCard, _, _, board) <- grafted
@@ -1389,9 +1288,8 @@ graftSpec s registry =
               -- trigger would be PLACED, so nothing reached the stack to decline.
               Spec.assertEqWith s "CR 603.4 no trigger was placed at all" (Foldable.length (TurnRegisters.stack (GameState.turn (placed taking giantCard once)))) 0
             _ -> Spec.assertFailure s "both creatures should have reached the battlefield"
-        -- THE PAIR ON THE ANSWER. The first board with alice's one decision
-        -- changed and nothing else: rule 702.58a's "you may" declined leaves the
-        -- counter where it was.
+        -- THE ANSWER. Rule 702.58a's "you may" declined leaves the counter where
+        -- it was.
         Spec.it s "CR 702.58a declining the may leaves the counter on the land" $ do
           (landId, pikerCard, _, _, _, board) <- grafted
           let after = entersUnder declining pikerCard board
@@ -1401,8 +1299,8 @@ graftSpec s registry =
               Spec.assertEqWith s "CR 702.58a the creature got nothing" (plusOnes pikerId after) 0
               Spec.assertEqWith s "and the land kept its counter" (plusOnes landId after) 1
               Spec.assertEqWith s "the trigger still reached the stack -- a declined may is not a fizzle" (Foldable.length (TurnRegisters.stack (GameState.turn (placed declining pikerCard board)))) 1
-        -- THE PAIR ON THE ENTRANT'S TYPE. The first board with a LAND entering
-        -- instead of a creature: rule 702.58a says "another CREATURE".
+        -- THE ENTRANT'S TYPE. A LAND entering instead of a creature: rule 702.58a
+        -- says "another CREATURE".
         Spec.it s "CR 702.58a a land entering does not fire it" $ do
           (landId, _, _, plainsCard, _, board) <- grafted
           let after = entersUnder taking plainsCard board
@@ -1504,7 +1402,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   incrementSpec s registry
   recoverSpec s
   suspendSpec s
-  selfBlocksSpec s registry
   selfBlocksAtLeastSpec s registry
   selfBlocksOneOrMoreSpec s registry
   creatureBecomesBlockedByAtLeastSpec s registry

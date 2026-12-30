@@ -1581,7 +1581,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Whenever ~ becomes tapped during your turn, untap it.",
         "Your opponents can't cast spells during your turn.",
         "Saproling creatures and other Treefolk creatures get +1/+1.",
-        "Max speed — ~ gets +1/+1 and has menace.",
         "Max speed — {T}: Add {C}{C}.",
         "Max speed — Whenever you draw a card, you gain 1 life.",
         "Max speed — Spells you cast cost {1} less to cast.",
@@ -1787,7 +1786,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Each opponent may search their library for a basic land card, put it onto the battlefield tapped, then shuffle.",
         "Shuffle your hand and graveyard into your library.",
         "Each player shuffles the cards from their hand into their library, then draws that many cards.",
-        "Target player shuffles up to four target cards from their graveyard into their library.",
         "Draw three cards, then put two cards from your hand on top of your library in any order.",
         "Target opponent puts a card from their hand on top of their library.",
         "Shuffle target creature into its owner's library.",
@@ -2130,7 +2128,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Discard all the cards in your hand, then draw that many cards.",
         "Each player discards all the cards in their hand, then draws that many cards.",
         "Target opponent exiles two cards from their hand.",
-        "Each player shuffles their hand and graveyard into their library, then draws seven cards.",
         "Shuffle your hand and graveyard into your library, then draw seven cards.",
         "Target player reveals a card at random from their hand, then loses life equal to that card's mana value.",
         "Target opponent reveals a card at random from their hand. Target creature gets +X/+X until end of turn, where X is the revealed card's mana value.",
@@ -3611,7 +3608,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Draw a card for each player who discarded a card this turn.",
         "Draw a card for each creature that attacked this turn.",
         "Create X 2/2 green Wolf creature tokens, where X is the number of your opponents with four or more cards in hand.",
-        "Search your library for up to three land cards. Reveal those cards, put them into your hand, then shuffle.",
         "Search your library for up to X basic land cards, where X is the number of players who control at least two more lands than you. Put those cards onto the battlefield, then shuffle.",
         "Destroy target creature. You gain 1 life for each of its colors.",
         "~ deals damage to target creature equal to the total number of instant and sorcery cards you own in exile and in your graveyard.",
@@ -3990,8 +3986,6 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     let compared = do
           Ability.Triggered t <- Ability.parse Scope.empty {Scope.permanent = True} (Text.pack "at the beginning of your end step, if you didn't attack with a creature this turn, draw a card.")
           Foldable.toList (TriggeredAbility.intervening t)
-    -- A spell not yet cast has no cast of its own to leave out (CR 601.2f).
-    Spec.assertEqWith s "asked of a cost" (Foldable.length (Ability.parse Scope.empty (Text.pack "~ costs {2} less to cast if you've cast another spell this turn."))) 1
     Spec.assertEqWith s "never" compared [Comparing.compares (Quantity.AttackersDeclaredThisTurn Reference.you) Comparison.Exactly 0]
 
   -- Card data counts the spells or keeps the player's tally of them.

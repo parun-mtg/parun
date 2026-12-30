@@ -183,4 +183,3 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
       ActivationRestriction.codec
       (ActivationRestriction.SpendOnlyOnX (XConfinement.EachAs (ManaSymbol.OfType (ManaType.Colored Color.Black))))
       " {\"type\":\"SpendOnlyOnX\",\"value\":{\"type\":\"EachAs\",\"value\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActivationRestriction.codec

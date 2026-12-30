@@ -1731,26 +1731,23 @@ creatureExploitsSpec s registry =
           Spec.assertBool s (not (S.onBattlefield humanId after)) "CR 702.110a the Cabal Evangel was the creature sacrificed"
 
 -- Null Summoner's "if you cast it" (CR 603.4) and Massacre Girl, Most Wanted's
--- "another" (CR 603.10a), each refused on a board paired with the one where the
--- trigger fires. Asked here rather than in their scenarios: a wrongly fired
+-- "another" (CR 603.10a), each refused; their root-level scenarios have the
+-- trigger firing. Asked here rather than there: a wrongly fired
 -- trigger targets an opponent, and the scenario runner fails on that unscheduled
 -- target prompt before any check can read the stack (data/scenarios/README.md).
 -- Under S.identityAnswer the prompt is answered, so the stack is what differs.
 -- Three seats, so "target opponent" has two candidates.
-nullSummonerSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+nullSummonerSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
-  -- alice has an Island and three Swamps, paying either {3}{B} or {2}{U}{B},
-  -- and Zombify in hand; the legs differ in where the Summoner starts and which
-  -- card she casts.
-  let summonerBoard castIt =
+  -- alice has an Island and three Swamps, Zombify in hand and the Summoner in
+  -- her graveyard.
+  let summonerBoard =
         let summoner = S.aliased "summoner" (S.cardSetup "Null Summoner")
             zombify = S.aliased "zombify" (S.cardSetup "Zombify")
          in S.board
               ( (S.battlefield S.alice (fmap S.permanent ["Island", "Swamp", "Swamp", "Swamp"]))
-                  { Seat.hand = Seq.fromList (if castIt then [zombify, summoner] else [zombify]),
-                    Seat.graveyard =
-                      Seq.fromList
-                        (Monad.guard (not castIt) *> [summoner])
+                  { Seat.hand = Seq.fromList [zombify],
+                    Seat.graveyard = Seq.fromList [summoner]
                   }
                   :| [S.hand S.bob [S.cardSetup "Hill Giant"], S.hand S.carol [S.cardSetup "Grizzly Bears"]]
               )
@@ -1761,17 +1758,8 @@ nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
         let cast = S.runPure S.identityAnswer gs (S.cast S.alice spell)
             resolved = S.runPure S.identityAnswer cast Stack.resolveTop
          in S.runPure S.identityAnswer resolved Engine.settleForPriority
-  Spec.it s "CR 603.4 cast from hand, its enters trigger exiles a card from an opponent's hand" $ do
-    built <- S.buildBoardOrFail s registry (summonerBoard True)
-    case aliasIn "summoner" built of
-      Just summonerId -> do
-        let settled = arrive summonerId (Staged.state built)
-            after = S.runPure S.identityAnswer settled Stack.resolveTop
-        Spec.assertEqWith s "the trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
-        Spec.assertEqWith s "and took one card from the opponents' hands" (opponentsHand after) 1
-      Nothing -> Spec.assertFailure s "fixture should alias the Summoner"
   Spec.it s "CR 603.4 put onto the battlefield by Zombify, it was not cast, so nothing triggers" $ do
-    built <- S.buildBoardOrFail s registry (summonerBoard False)
+    built <- S.buildBoardOrFail s registry summonerBoard
     case aliasIn "zombify" built of
       Just zombifyId -> do
         let settled = arrive zombifyId (Staged.state built)
@@ -1780,29 +1768,21 @@ nullSummonerSpec s registry = Spec.describe s "Null Summoner" $ do
         Spec.assertEqWith s "so the opponents keep their hands" (opponentsHand settled) 2
       Nothing -> Spec.assertFailure s "fixture should alias Zombify"
 
-massacreGirlSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+massacreGirlSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 massacreGirlSpec s registry = Spec.describe s "Massacre Girl, Most Wanted" $ do
-  -- alice's 4/4 Girl and Grizzly Bears, one of them placed with lethal damage:
-  -- CR 704.5g destroys it at the settle, which places what its death triggered.
-  let girlBoard girlDies =
-        let lethal n p = p {Placement.damage = n}
-            girl = S.aliased "girl" (S.cardSetup "Massacre Girl, Most Wanted")
-            bears = S.aliased "bears" (S.cardSetup "Grizzly Bears")
+  -- alice's 4/4 Girl with lethal damage, and Grizzly Bears: CR 704.5g destroys
+  -- her at the settle, which would place what her death triggered.
+  let girlBoard =
+        let girl = S.aliased "girl" (S.cardSetup "Massacre Girl, Most Wanted")
          in S.board
-              ( S.battlefield S.alice (if girlDies then [lethal 4 girl, bears] else [girl, lethal 2 bears])
+              ( S.battlefield S.alice [girl {Placement.damage = 4}, S.permanent "Grizzly Bears"]
                   :| [S.playerSetup S.bob, S.playerSetup S.carol]
               )
               S.alice
               S.precombatMain
       lives gs = fmap (\x -> S.lifeOf x gs) [S.alice, S.bob, S.carol]
-  Spec.it s "CR 603.10a another creature alice controls dying pings an opponent" $ do
-    built <- S.buildBoardOrFail s registry (girlBoard False)
-    let settled = S.runPure S.identityAnswer (Staged.state built) Engine.settleForPriority
-        after = S.runPure S.identityAnswer settled Stack.resolveTop
-    Spec.assertEqWith s "the Bears' death put the trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
-    Spec.assertEqWith s "which dealt 1 to bob and gained alice 1" (lives after) [Just 21, Just 19, Just 20]
   Spec.it s "CR 603.10a the Girl sees her own death, which another excludes" $ do
-    built <- S.buildBoardOrFail s registry (girlBoard True)
+    built <- S.buildBoardOrFail s registry girlBoard
     case aliasIn "girl" built of
       Just girlId -> do
         let settled = S.runPure S.identityAnswer (Staged.state built) Engine.settleForPriority
@@ -1812,17 +1792,17 @@ massacreGirlSpec s registry = Spec.describe s "Massacre Girl, Most Wanted" $ do
       Nothing -> Spec.assertFailure s "fixture should alias the Girl"
 
 -- Vraska, the Cutting Glare's "if you control six or more lands" (CR 603.4),
--- refused on a board paired with the one where the trigger fires, for Null
--- Summoner's reason: a wrongly fired trigger targets, and the scenario runner
--- fails on its target prompt. Three seats, each opponent with one creature.
-vraskaSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- refused at five. Asked here for Null Summoner's reason: a wrongly fired
+-- trigger targets, and the scenario runner fails on its target prompt. Three
+-- seats, each opponent with one creature.
+vraskaSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 vraskaSpec s registry = Spec.describe s "Vraska, the Cutting Glare" $ do
-  -- alice pays {B}{B}{G} from two Swamps and a Forest; the legs differ in
-  -- whether a third Island makes her lands six or five.
-  let vraskaBoard islands =
+  -- alice pays {B}{B}{G} from two Swamps and a Forest; two Islands make five
+  -- lands.
+  let vraskaBoard =
         let vraska = S.aliased "vraska" (S.cardSetup "Vraska, the Cutting Glare")
          in S.board
-              ( (S.battlefield S.alice (fmap S.permanent (["Swamp", "Swamp", "Forest"] <> replicate islands "Island")))
+              ( (S.battlefield S.alice (fmap S.permanent ["Swamp", "Swamp", "Forest", "Island", "Island"]))
                   { Seat.hand = Seq.fromList [vraska]
                   }
                   :| [S.battlefield S.bob [S.permanent "Hill Giant"], S.battlefield S.carol [S.permanent "Grizzly Bears"]]
@@ -1832,48 +1812,33 @@ vraskaSpec s registry = Spec.describe s "Vraska, the Cutting Glare" $ do
       opponentsCreatures gs =
         S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Hill Giant")) S.bob gs
           + S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Grizzly Bears")) S.carol gs
-      arrive islands = do
-        built <- S.buildBoardOrFail s registry (vraskaBoard islands)
-        pure $ case aliasIn "vraska" built of
-          Just vraskaId ->
-            let cast = S.runPure S.identityAnswer (Staged.state built) (S.cast S.alice vraskaId)
-                resolved = S.runPure S.identityAnswer cast Stack.resolveTop
-             in Just (S.runPure S.identityAnswer resolved Engine.settleForPriority)
-          Nothing -> Nothing
-  Spec.it s "CR 603.4 with six lands, its enters trigger destroys an opponent's creature" $ do
-    arrived <- arrive 3
-    case arrived of
-      Just settled -> do
-        let after = S.runPure S.identityAnswer settled Stack.resolveTop
-        Spec.assertEqWith s "the trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
-        Spec.assertEqWith s "and destroyed one of the opponents' creatures" (opponentsCreatures after) 1
-      Nothing -> Spec.assertFailure s "fixture should alias Vraska"
+      arrive built = do
+        vraskaId <- aliasIn "vraska" built
+        let cast = S.runPure S.identityAnswer (Staged.state built) (S.cast S.alice vraskaId)
+            resolved = S.runPure S.identityAnswer cast Stack.resolveTop
+        pure (S.runPure S.identityAnswer resolved Engine.settleForPriority)
   Spec.it s "CR 603.4 with five lands, nothing triggers" $ do
-    arrived <- arrive 2
-    case arrived of
+    built <- S.buildBoardOrFail s registry vraskaBoard
+    case arrive built of
       Just settled -> do
         Spec.assertEqWith s "Vraska entered" (S.countOnBattlefieldByName (CardName.MkCardName (Text.pack "Vraska, the Cutting Glare")) S.alice settled) 1
         Spec.assertEqWith s "and no trigger is on the stack" (TurnRegisters.stack (GameState.turn settled)) []
         Spec.assertEqWith s "so the opponents keep their creatures" (opponentsCreatures settled) 2
       Nothing -> Spec.assertFailure s "fixture should alias Vraska"
 
--- Uldaros Theorix's "if you cast him" (CR 603.4), refused on a board paired
--- with the one where the trigger fires, for Null Summoner's reason. A Shock in
--- alice's graveyard is a target either leg's trigger could take.
-uldarosSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- Uldaros Theorix's "if you cast him" (CR 603.4), refused. Asked here for Null
+-- Summoner's reason. A Shock in alice's graveyard is a target a wrongly fired
+-- trigger could take.
+uldarosSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
-  -- alice has two Swamps and four Islands, paying {3}{U}{B}{B} or {3}{B}, and
-  -- Zombify in hand; the legs differ in where Uldaros starts and which card
-  -- she casts.
-  let uldarosBoard castIt =
+  -- alice has six lands, Zombify in hand and Uldaros in her graveyard.
+  let uldarosBoard =
         let uldaros = S.aliased "uldaros" (S.cardSetup "Uldaros Theorix")
             zombify = S.aliased "zombify" (S.cardSetup "Zombify")
          in S.board
               ( (S.battlefield S.alice (fmap S.permanent ["Island", "Swamp", "Swamp", "Island", "Island", "Island"]))
-                  { Seat.hand = Seq.fromList (if castIt then [zombify, uldaros] else [zombify]),
-                    Seat.graveyard =
-                      Seq.fromList
-                        (S.cardSetup "Shock" : (Monad.guard (not castIt) *> [uldaros]))
+                  { Seat.hand = Seq.fromList [zombify],
+                    Seat.graveyard = Seq.fromList [S.cardSetup "Shock", uldaros]
                   }
                   :| [S.playerSetup S.bob, S.playerSetup S.carol]
               )
@@ -1883,15 +1848,8 @@ uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
         let cast = S.runPure S.identityAnswer gs (S.cast S.alice spell)
             resolved = S.runPure S.identityAnswer cast Stack.resolveTop
          in S.runPure S.identityAnswer resolved Engine.settleForPriority
-  Spec.it s "CR 603.4 cast from hand, its enters trigger goes on the stack" $ do
-    built <- S.buildBoardOrFail s registry (uldarosBoard True)
-    case aliasIn "uldaros" built of
-      Just uldarosId -> do
-        let settled = arrive uldarosId (Staged.state built)
-        Spec.assertEqWith s "the trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
-      Nothing -> Spec.assertFailure s "fixture should alias Uldaros"
   Spec.it s "CR 603.4 put onto the battlefield by Zombify, he was not cast, so nothing triggers" $ do
-    built <- S.buildBoardOrFail s registry (uldarosBoard False)
+    built <- S.buildBoardOrFail s registry uldarosBoard
     case aliasIn "zombify" built of
       Just zombifyId -> do
         let settled = arrive zombifyId (Staged.state built)
@@ -1900,8 +1858,7 @@ uldarosSpec s registry = Spec.describe s "Uldaros Theorix" $ do
       Nothing -> Spec.assertFailure s "fixture should alias Zombify"
 
 -- Roiling Canopy's "a Forest you control", "five other Forests" and "you
--- control" (CR 603.4), each refused on a board paired with the one where the
--- trigger fires. Asked here for Null Summoner's reason: a wrongly fired trigger
+-- control" (CR 603.4), each refused. Asked here for Null Summoner's reason: a wrongly fired trigger
 -- raises a target prompt the scenario cannot schedule. The pump resolving is
 -- what differs, so each leg reads Grizzly Bears' power and toughness after the
 -- priority loop has played the land and emptied the stack.
@@ -1926,9 +1883,6 @@ roilingCanopySpec s registry = Spec.describe s "Roiling Canopy" $ do
         case aliasIn "bears" built of
           Just bearsId -> pure (Just (S.powerToughnessOf bearsId (S.runPure S.playLandAnswer (Staged.state built) Engine.priorityLoop)))
           Nothing -> pure Nothing
-  Spec.it s "CR 603.4 a Forest entering beside five other Forests gives Grizzly Bears +3/+3" $ do
-    after <- bearsAfter (canopyBoard S.alice 5 ["Forest"] [])
-    Spec.assertEqWith s "the Bears are 5/5" after (Just (Just (5, 5)))
   Spec.it s "CR 603.4 four other Forests are too few, the entering one and bob's two uncounted" $ do
     after <- bearsAfter (canopyBoard S.alice 4 ["Forest"] [])
     Spec.assertEqWith s "the Bears stay 2/2" after (Just (Just (2, 2)))
@@ -1938,53 +1892,6 @@ roilingCanopySpec s registry = Spec.describe s "Roiling Canopy" $ do
   Spec.it s "CR 603.4 a Forest bob plays is not one alice controls" $ do
     after <- bearsAfter (canopyBoard S.bob 5 [] ["Forest"])
     Spec.assertEqWith s "the Bears stay 2/2" after (Just (Just (2, 2)))
-
--- Tether Technician's "When you do" (CR 603.12), refused on a board paired with
--- the one where the reflexive trigger fires. Asked here for Null Summoner's
--- reason: a wrongly fired trigger raises a target prompt the scenario cannot
--- schedule. The legs differ only in whether alice pays the discard.
-tetherTechnicianSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-tetherTechnicianSpec s registry = Spec.describe s "Tether Technician" $ do
-  -- alice holds the Technician, five Mountains to cast it and a Plains to
-  -- discard.
-  let technicianBoard =
-        let technician = S.aliased "technician" (S.cardSetup "Tether Technician")
-         in S.board
-              ( (S.battlefield S.alice (fmap S.permanent (replicate 5 "Mountain")))
-                  { Seat.hand = Seq.fromList [technician, S.cardSetup "Plains"]
-                  }
-                  :| [S.playerSetup S.bob, S.playerSetup S.carol]
-              )
-              S.alice
-              S.precombatMain
-      paying :: Prompt.Prompt r -> r
-      paying p = case p of
-        Prompt.ChooseToPay {} -> PaymentDecision.Pays
-        _ -> S.identityAnswer p
-      -- Cast and resolve the Technician, then resolve its enters trigger under
-      -- the leg's answerer: what is left on the stack is the reflexive trigger.
-      entered :: (forall r. Prompt.Prompt r -> r) -> Staged.Staged -> Maybe GameState.GameState
-      entered answer built = do
-        technicianId <- aliasIn "technician" built
-        let cast = S.runPure answer (Staged.state built) (S.cast S.alice technicianId)
-            resolved = S.runPure answer cast Stack.resolveTop
-            arrived = S.runPure answer resolved Engine.settleForPriority
-            triggered = S.runPure answer arrived Stack.resolveTop
-        pure (S.runPure answer triggered Engine.settleForPriority)
-  Spec.it s "CR 603.12 discarding a card arms the reflexive damage trigger" $ do
-    built <- S.buildBoardOrFail s registry technicianBoard
-    case entered paying built of
-      Just settled -> do
-        Spec.assertEqWith s "the reflexive trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
-        Spec.assertEqWith s "and alice discarded the Plains" (S.handSize S.alice settled) 0
-      Nothing -> Spec.assertFailure s "fixture should alias the Technician"
-  Spec.it s "CR 603.12 declining the discard, nothing triggers" $ do
-    built <- S.buildBoardOrFail s registry technicianBoard
-    case entered S.identityAnswer built of
-      Just settled -> do
-        Spec.assertEqWith s "no trigger is on the stack" (TurnRegisters.stack (GameState.turn settled)) []
-        Spec.assertEqWith s "and alice kept the Plains" (S.handSize S.alice settled) 1
-      Nothing -> Spec.assertFailure s "fixture should alias the Technician"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
@@ -2020,4 +1927,3 @@ spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   vraskaSpec s registry
   uldarosSpec s registry
   roilingCanopySpec s registry
-  tetherTechnicianSpec s registry

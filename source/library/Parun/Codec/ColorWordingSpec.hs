@@ -14,5 +14,3 @@ spec s = Spec.describe s "Parun.Codec.ColorWording" $ do
     CommonSpec.assertCodec s ColorWording.codec ColorWording.Written " \"Written\" "
   Spec.it s "Unwritten" $
     CommonSpec.assertCodec s ColorWording.codec ColorWording.Unwritten " \"Unwritten\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s ColorWording.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ColorWording.codec

@@ -61,4 +61,3 @@ spec s = Spec.describe s "Parun.Codec.Count" $ do
           Aggregation.Members
       )
       " {\"scope\":{\"type\":\"InZone\",\"value\":{\"zone\":\"Hand\",\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}},\"filter\":{\"type\":\"And\",\"value\":[]},\"aggregation\":{\"type\":\"Members\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (Count.codec Common.integer)

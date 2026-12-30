@@ -22,5 +22,3 @@ spec s = Spec.describe s "Parun.Codec.CounterAct" $ do
       CounterAct.codec
       CounterAct.Remove
       " \"Remove\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s CounterAct.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterAct.codec

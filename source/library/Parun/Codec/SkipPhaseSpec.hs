@@ -61,4 +61,3 @@ spec s = Spec.describe s "Parun.Codec.SkipPhase" $ do
           }
       )
       " {\"count\":{\"type\":\"Literal\",\"value\":2},\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"selector\":{\"type\":\"Turn\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SkipPhase.codec

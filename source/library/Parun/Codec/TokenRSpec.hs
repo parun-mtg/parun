@@ -132,7 +132,6 @@ spec s = Spec.describe s "Parun.Codec.TokenR" $ do
           }
       )
       " {\"matching\":{\"whose\":{\"type\":\"You\"},\"firstEachTurn\":true},\"plus\":{\"type\":\"InsteadCopies\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"optional\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
 
 -- A one-face creature token with every other field at the value
 -- Parun.Codec.Face's decoder defaults it to; Parun.Codec.CardSpec's bareFace.

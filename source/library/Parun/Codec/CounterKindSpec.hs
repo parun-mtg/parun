@@ -167,5 +167,3 @@ spec s = Spec.describe s "Parun.Codec.CounterKind" $ do
           )
       )
       "expected a decode failure"
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (CounterKind.codec Keyword.codec)

@@ -24,5 +24,3 @@ spec s = Spec.describe s "Parun.Codec.AwaitedEvent" $ do
       AwaitedEvent.codec
       AwaitedEvent.Planeswalked
       " {\"type\":\"Planeswalked\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s AwaitedEvent.codec

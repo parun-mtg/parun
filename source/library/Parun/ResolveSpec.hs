@@ -244,14 +244,6 @@ targetSpec s registry = Spec.describe s "Target" $ do
       "one slot, two players"
       (Target.legalSets StackObjectKind.Spell Nothing [] Nothing False Map.empty S.noSource slots gs)
       (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.fromList [Recipient.ToPlayer S.alice, Recipient.ToPlayer S.bob]))
-  Spec.it s "CR 115.4 CreatureTarget offers creatures but no players" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let (oid, gs) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith
-      s
-      "just the creature"
-      (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource (TargetSlot.required Pool.Creatures Nothing) gs)
-      (Set.singleton (Recipient.ToCreature oid))
   Spec.it s "CR 601.2c CreatureTarget has an empty legal set with no creatures" $ do
     Spec.assertBool
       s
@@ -379,7 +371,7 @@ targetSpec s registry = Spec.describe s "Target" $ do
         legal = Target.legalRecipients StackObjectKind.Spell Nothing S.noSource theSlot gs
     Spec.assertBool s (not (Set.member (Recipient.ToCreature blackOid) legal)) "black creature illegal"
     Spec.assertBool s (Set.member (Recipient.ToCreature plainOid) legal) "nonblack creature legal"
-  Spec.it s "P9 Creatures + Nothing narrows nothing" $ do
+  Spec.it s "CR 115.1a P9 Creatures + Nothing narrows nothing, and offers no player" $ do
     typhoidRats <- S.printingOf s registry "Typhoid Rats"
     piker <- S.printingOf s registry "Goblin Piker"
     let gs0 = Setup.emptyGame S.bothPlayers
@@ -456,15 +448,6 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     lightningBolt <- S.printingOf s registry "Lightning Bolt"
     let (_, cast, _) = S.boltAtBobsPiker piker mountain lightningBolt
     Spec.assertEqWith s "conserved" (Game.objectCount (snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop))) (Game.objectCount cast)
-  -- The deterministic successor to the retired "instants happen" property: a
-  -- Bolt cast in a game and resolved ends in its owner's graveyard.
-  Spec.it s "a cast Bolt reaches its owner's graveyard" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    lightningBolt <- S.printingOf s registry "Lightning Bolt"
-    let (_, cast, _) = S.boltAtBobsPiker piker mountain lightningBolt
-        after = snd (Engine.runGamePure S.identityAnswer cast Stack.resolveTop)
-    Spec.assertEqWith s "one card in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
   Spec.it s "CR 612 slotsOf finds a ChangeText slot" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
     Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)

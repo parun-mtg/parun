@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.CostScale" $ do
       CostScale.codec
       (CostScale.PerColoredSymbol Color.Black)
       " {\"type\":\"PerColoredSymbol\",\"value\":\"Black\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostScale.codec

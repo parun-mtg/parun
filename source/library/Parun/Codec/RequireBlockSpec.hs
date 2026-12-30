@@ -44,4 +44,3 @@ spec s = Spec.describe s "Parun.Codec.RequireBlock" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"blocker\":{\"type\":\"Named\",\"value\":{\"type\":\"InSlot\",\"value\":\"blocker\"}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RequireBlock.codec

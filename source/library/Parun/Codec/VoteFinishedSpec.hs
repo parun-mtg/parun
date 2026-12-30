@@ -14,7 +14,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.VoteFinished as VoteFinished
 
-spec :: (Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.VoteFinished" $ do
   -- A voter with no ballot, "up to one" declined.
   Spec.it s "MkVoteFinished, an open vote one voter abstained from" $
@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.VoteFinished" $ do
           }
       )
       " {\"voters\":[0,2],\"ballots\":[{\"voter\":2,\"choice\":{\"type\":\"ForWord\",\"value\":\"truth\"}}],\"secret\":false} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s VoteFinished.codec

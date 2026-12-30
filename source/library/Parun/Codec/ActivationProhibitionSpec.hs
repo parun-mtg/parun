@@ -65,4 +65,3 @@ spec s = Spec.describe s "Parun.Codec.ActivationProhibition" $ do
           Nothing
       )
       " {\"affected\":{\"type\":\"Attached\"},\"criteria\":{\"whichCost\":\"WithTapSymbol\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActivationProhibition.codec

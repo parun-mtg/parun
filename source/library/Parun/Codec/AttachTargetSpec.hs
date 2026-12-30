@@ -12,7 +12,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.SlotName as SlotName
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AttachTarget" $ do
   -- CR 701.3: attach the slot's object to a permanent matching the filter.
   Spec.it s "MkAttachTarget, both keys" $
@@ -25,4 +25,3 @@ spec s = Spec.describe s "Parun.Codec.AttachTarget" $ do
           }
       )
       " {\"slot\":\"target\",\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttachTarget.codec

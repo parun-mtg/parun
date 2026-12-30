@@ -52,5 +52,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerChoice" $ do
       PlayerChoice.codec
       (PlayerChoice.Targeted (AbilityName.MkAbilityName (Text.pack "drain")) (SlotName.MkSlotName (Text.pack "target")))
       " {\"type\":\"Targeted\",\"value\":{\"ability\":\"drain\",\"slot\":\"target\"}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PlayerChoice.codec

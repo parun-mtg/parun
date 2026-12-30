@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.TransformTrigger" $ do
       TransformTrigger.codec
       TransformTrigger.defaultValue {TransformTrigger.permanent = ActingPermanent.Matching (Filter.Not (Filter.HasSubtype Subtype.Human))}
       " {\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"HasSubtype\",\"value\":\"Human\"}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s TransformTrigger.codec

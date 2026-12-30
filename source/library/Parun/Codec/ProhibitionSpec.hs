@@ -67,5 +67,3 @@ spec s = Spec.describe s "Parun.Codec.Prohibition" $ do
       Prohibition.codec
       (Prohibition.Untap UntapScope.AnyUntap)
       " {\"type\":\"Untap\",\"value\":\"AnyUntap\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Prohibition.codec

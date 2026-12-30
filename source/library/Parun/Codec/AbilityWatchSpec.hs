@@ -11,7 +11,7 @@ import qualified Parun.Types.ChapterMoment as ChapterMoment
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.AbilityWatch" $ do
   -- Tom Bombadil's payload.
   Spec.it s "MkAbilityWatch, both keys" $
@@ -24,4 +24,3 @@ spec s = Spec.describe s "Parun.Codec.AbilityWatch" $ do
           }
       )
       " {\"ability\":{\"type\":\"SagaFinalChapter\",\"value\":\"Resolves\"},\"controller\":\"You\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AbilityWatch.codec

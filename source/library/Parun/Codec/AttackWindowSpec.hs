@@ -22,5 +22,3 @@ spec s = Spec.describe s "Parun.Codec.AttackWindow" $ do
       AttackWindow.codec
       AttackWindow.ThisCombat
       " \"ThisCombat\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s AttackWindow.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackWindow.codec

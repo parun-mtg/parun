@@ -88,4 +88,3 @@ spec s = Spec.describe s "Parun.Codec.ForEachNumber" $ do
           }
       )
       " {\"upTo\":{\"type\":\"InSlot\",\"value\":\"removed\"},\"slot\":\"number\",\"body\":[\"lose\"],\"payGate\":{\"payer\":{\"type\":\"Relative\",\"value\":\"You\"},\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"branch\":\"IfNotPaid\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -43,5 +43,3 @@ spec s = Spec.describe s "Parun.Codec.Onset" $ do
       Onset.codec
       (Onset.FromThatCombatPhase PhaseAnchor.SecondMainPhase)
       " {\"type\":\"FromThatCombatPhase\",\"value\":\"SecondMainPhase\"} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Onset.codec

@@ -37,5 +37,3 @@ spec s = Spec.describe s "Parun.Codec.ColorSpread" $ do
       ColorSpread.codec
       (ColorSpread.DifferentColors 2)
       " { \"DifferentColors\": 2 } "
-
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ColorSpread.codec

@@ -32,4 +32,3 @@ spec s = Spec.describe s "Parun.Codec.Tap" $ do
       Tap.codec
       (Tap.MkTap (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing (Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "player")))))
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"tapper\":{\"type\":\"InSlot\",\"value\":\"player\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Tap.codec

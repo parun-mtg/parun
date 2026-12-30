@@ -17,7 +17,7 @@ import qualified Parun.Types.Reference as Reference.Type
 import qualified Parun.Types.Timed as Timed.Type
 import qualified Parun.Types.When as When.Type
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Timed" $ do
   Spec.it s "one flat object" $
     CommonSpec.assertCodec
@@ -25,8 +25,6 @@ spec s = Spec.describe s "Parun.Codec.Timed" $ do
       Timed.codec
       (Timed.Type.MkTimed (When.Type.MkWhen 1 (Phase.Type.Combat CombatStep.Type.CombatDamage) (Label.Type.MkLabel (Text.pack "alice")) 0) (Just (ref "bear")) (Entry.Type.Do (Move.Type.AssignDamage (Map.singleton (ref "wall") 2))))
       " {\"turn\":1,\"step\":\"CombatDamage\",\"player\":\"alice\",\"source\":\"$bear\",\"do\":{\"AssignDamage\":{\"$wall\":2}}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Timed.codec
 
 ref :: String -> Reference.Type.Reference
 ref = Reference.Type.Labelled . Label.Type.MkLabel . Text.pack

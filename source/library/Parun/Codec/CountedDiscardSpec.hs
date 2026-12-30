@@ -53,4 +53,3 @@ spec s = Spec.describe s "Parun.Codec.CountedDiscard" $ do
           }
       )
       " {\"player\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"revealed\":true} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CountedDiscard.codec

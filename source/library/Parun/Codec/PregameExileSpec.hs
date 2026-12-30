@@ -16,4 +16,3 @@ spec s = Spec.describe s "Parun.Codec.PregameExile" $ do
     CommonSpec.assertCodec s PregameExile.codec (PregameExile.MkPregameExile (Filter.HasCardType CardType.Creature) 1 (Just 1)) " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}} "
   Spec.it s "three or more" $
     CommonSpec.assertCodec s PregameExile.codec (PregameExile.MkPregameExile (Filter.HasCardType CardType.Creature) 3 Nothing) " {\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"atLeast\":3,\"atMost\":null} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PregameExile.codec

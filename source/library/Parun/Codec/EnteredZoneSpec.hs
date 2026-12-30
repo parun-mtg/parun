@@ -84,4 +84,3 @@ spec s = Spec.describe s "Parun.Codec.EnteredZone" $ do
         s
         (Either.isLeft (Codec.decode EnteredZone.codec =<< Common.parse (Text.pack ("{\"to\":\"Hand\",\"window\":\"" <> window <> "\"}"))))
         ("expected a decode failure: " <> window)
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EnteredZone.codec

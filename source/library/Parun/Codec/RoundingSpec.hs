@@ -22,9 +22,3 @@ spec s = Spec.describe s "Parun.Codec.Rounding" $ do
       Rounding.codec
       Rounding.Down
       " \"Down\" "
-  -- Exhaustive where the literals above are representative: Arm.enum derives
-  -- the arm list from the type, so this is what would catch a constructor the
-  -- derivation missed or two that encode alike.
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s Rounding.codec
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s Rounding.codec

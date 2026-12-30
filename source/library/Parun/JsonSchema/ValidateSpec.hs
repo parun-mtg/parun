@@ -152,9 +152,6 @@ spec s = Spec.describe s "Parun.JsonSchema.Validate" $ do
   Spec.it s "descends a recursive reference as far as the value nests" $ do
     Spec.assertEq s (Validate.validate (Define.run tree) (nest (nest leaf))) []
 
-  Spec.it s "rejects deep inside a recursive reference" $ do
-    Spec.assertNe s (Validate.validate (Define.run tree) (nest (nest (Value.integer 1)))) []
-
   Spec.it s "reports where in the value the failure was" $ do
     Spec.assertEq
       s

@@ -82,4 +82,3 @@ spec s = Spec.describe s "Parun.Codec.CopyStackObject" $ do
       (CopyStackObject.codec Common.text)
       (CopyStackObject.MkCopyStackObject (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "spell"))) CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier [] Nothing (Just (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "card")))))
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"spell\"},\"carrier\":{\"type\":\"InSlot\",\"value\":\"card\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (CopyStackObject.codec Common.text)

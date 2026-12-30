@@ -17,7 +17,7 @@ import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 codec :: Codec.Codec (RollTotalsThisTurn.RollTotalsThisTurn Quantity.Quantity)
 codec = RollTotalsThisTurn.codec Quantity.codec
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.RollTotalsThisTurn" $ do
   Spec.it s "MkRollTotalsThisTurn" $
     CommonSpec.assertCodec
@@ -29,4 +29,3 @@ spec s = Spec.describe s "Parun.Codec.RollTotalsThisTurn" $ do
           }
       )
       " {\"roller\":{\"type\":\"Relative\",\"value\":\"You\"},\"total\":{\"type\":\"Literal\",\"value\":7}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

@@ -37,4 +37,3 @@ spec s = Spec.describe s "Parun.Codec.ControlPlayerNext" $ do
           }
       )
       " {\"slot\":\"second\",\"during\":\"NextTurn\",\"decider\":{\"type\":\"InSlot\",\"value\":\"first\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ControlPlayerNext.codec

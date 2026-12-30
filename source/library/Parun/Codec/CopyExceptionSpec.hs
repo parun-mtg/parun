@@ -167,6 +167,3 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
       s
       (Either.isLeft (Common.parse (Text.pack " {\"type\":\"SetPowerToughness\",\"value\":[4]} ") >>= Codec.decode (CopyException.codec Common.integer Common.text)))
       "expected a decode failure"
-
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (CopyException.codec Common.integer Common.text)

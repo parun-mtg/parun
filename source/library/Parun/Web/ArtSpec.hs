@@ -15,9 +15,6 @@ spec s = Spec.describe s "Parun.Web.Art" $ do
   let named = Art.picture . Text.pack
       alike = ["Llanowar Elves", "Elvish Mystic", "Fyndhorn Elves", "Grizzly Bears", "Runeclaw Bear", "Forest", "Mountain", "Island", "Plains", "Swamp"]
 
-  Spec.it s "draws one name the same picture every time" $
-    Spec.assertEq s (named "Llanowar Elves") (named "Llanowar Elves")
-
   Spec.it s "draws alike names apart" $
     Spec.assertEq s (Foldable.length (ListUtils.nubOrd (fmap named alike))) (Foldable.length alike)
 

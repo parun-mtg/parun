@@ -90,4 +90,3 @@ spec s = Spec.describe s "Parun.Codec.ArmDelayedTrigger" $ do
           }
       )
       " {\"name\":\"boon\",\"boon\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (ArmDelayedTrigger.codec Common.text)

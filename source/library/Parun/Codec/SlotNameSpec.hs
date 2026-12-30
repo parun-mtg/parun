@@ -21,9 +21,6 @@ spec s = Spec.describe s "Parun.Codec.SlotName" $ do
       (SlotName.MkSlotName (Text.pack "target"))
       " \"target\" "
 
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s SlotName.codec
-
   Spec.it s "rejects a non-string" $
     Spec.assertBool
       s

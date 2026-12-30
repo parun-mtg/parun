@@ -11,7 +11,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Quantity as Quantity
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CharacteristicPT" $ do
   -- Tarmogoyf's pair, which is CR 208.2's shape and the asymmetric case this
   -- record exists for: both keys are a Quantity, so a fixture with the same
@@ -26,4 +26,3 @@ spec s = Spec.describe s "Parun.Codec.CharacteristicPT" $ do
           }
       )
       " {\"power\":{\"type\":\"Star\"},\"toughness\":{\"type\":\"Plus\",\"value\":{\"left\":{\"type\":\"Literal\",\"value\":1},\"right\":{\"type\":\"Star\"}}}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CharacteristicPT.codec

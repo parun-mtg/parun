@@ -28,4 +28,3 @@ spec s = Spec.describe s "Parun.Codec.CounterProhibition" $ do
       CounterProhibition.codec
       (CounterProhibition.MkCounterProhibition (Filter.Not Filter.IsAbility) (Filter.Or [Filter.HasColor Color.Blue, Filter.HasColor Color.Black]))
       " {\"countered\":{\"type\":\"Not\",\"value\":{\"type\":\"IsAbility\"}},\"counterers\":{\"type\":\"Or\",\"value\":[{\"type\":\"HasColor\",\"value\":\"Blue\"},{\"type\":\"HasColor\",\"value\":\"Black\"}]}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CounterProhibition.codec

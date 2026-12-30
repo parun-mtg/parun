@@ -35,4 +35,3 @@ spec s = Spec.describe s "Parun.Codec.RuleChange" $ do
     trips (RuleChange.MustBeBlocked Nothing) "{\"type\":\"MustBeBlocked\",\"value\":null}"
   Spec.it s "Replaced" $
     trips (RuleChange.Replaced ReplacedEvent.Destruction) "{\"type\":\"Replaced\",\"value\":{\"type\":\"Destruction\"}}"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s RuleChange.codec

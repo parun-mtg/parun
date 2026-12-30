@@ -146,7 +146,6 @@ spec s = Spec.describe s "Parun.Codec.AttackRequirement" $ do
       s
       (Either.isLeft (Codec.decode AttackRequirement.codec =<< Common.parse (Text.pack "{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"ifAttacking\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsSource\"}},\"arity\":\"AnySubject\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackRequirement.codec
 
 opponentsCreatures :: Affected.Affected
 opponentsCreatures = Affected.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)])

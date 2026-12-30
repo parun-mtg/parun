@@ -38,4 +38,3 @@ spec s = Spec.describe s "Parun.Codec.CardArrivedIn" $ do
       CardArrivedIn.codec
       (CardArrivedIn.MkCardArrivedIn {CardArrivedIn.to = Zone.Battlefield, CardArrivedIn.excluding = Set.empty, CardArrivedIn.turn = WhichTurn.LastTurn})
       " {\"to\":\"Battlefield\",\"turn\":\"LastTurn\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CardArrivedIn.codec

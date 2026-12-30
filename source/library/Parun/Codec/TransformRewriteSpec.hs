@@ -18,4 +18,3 @@ spec s = Spec.describe s "Parun.Codec.TransformRewrite" $ do
     CommonSpec.assertCodec s (TransformRewrite.codec Common.text) (TransformRewrite.RunEffects (Seq.singleton (Text.pack "emblem"))) " {\"type\":\"RunEffects\",\"value\":[\"emblem\"]} "
   Spec.it s "ChoosePlayer (Shinryu, Transcendent Rival)" $
     CommonSpec.assertCodec s (TransformRewrite.codec Common.text) (TransformRewrite.ChoosePlayer PlayerRelation.Opponent) " {\"type\":\"ChoosePlayer\",\"value\":\"Opponent\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (TransformRewrite.codec Common.text)

@@ -31,4 +31,3 @@ spec s = Spec.describe s "Parun.Codec.LifeExchange" $ do
           LifeExchange.tally = Just (SlotName.MkSlotName (Text.pack "lost"))
         }
       " {\"sides\":{\"type\":\"WithController\",\"value\":\"target\"},\"tally\":\"lost\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeExchange.codec

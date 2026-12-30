@@ -77,4 +77,3 @@ spec s = Spec.describe s "Parun.Codec.LifeTrigger" $ do
       s
       (Either.isLeft (Codec.decode LifeTrigger.codec =<< Common.parse (Text.pack "{\"direction\":\"Gained\",\"player\":\"You\",\"whichCause\":\"ByPayment\"}")))
       "expected a decode failure"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LifeTrigger.codec

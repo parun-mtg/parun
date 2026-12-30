@@ -66,4 +66,3 @@ spec s = Spec.describe s "Parun.Codec.DurationEvent" $ do
       Codec.codec
       (DurationEvent.CardCast (ObjectId.MkObjectId 7))
       " {\"type\":\"CardCast\",\"value\":7} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Codec.codec

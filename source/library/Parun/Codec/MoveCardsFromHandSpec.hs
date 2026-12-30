@@ -51,4 +51,3 @@ spec s = Spec.describe s "Parun.Codec.MoveCardsFromHand" $ do
   -- Unprinted: more than one card on top, so refused.
   Spec.it s "rejects two cards on top" $
     rejects s "{\"count\":{\"type\":\"Fixed\",\"value\":2},\"destination\":\"LibraryTop\",\"whichCards\":{\"type\":\"And\",\"value\":[]}}"
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec

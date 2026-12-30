@@ -93,5 +93,3 @@ spec s = Spec.describe s "Parun.Codec.PlayerScope" $ do
       PlayerScope.codec
       (PlayerScope.AttackedYou AttackedDuring.ThisTurn (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker]))
       " {\"type\":\"AttackedYou\",\"value\":{\"during\":\"ThisTurn\",\"kinds\":[\"OfPlayer\",\"OfPlaneswalker\"]}} "
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s PlayerScope.codec

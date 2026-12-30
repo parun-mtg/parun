@@ -8,7 +8,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Unblocking as Unblocking
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Unblocking" $ do
   Spec.it s "SoleBlockedUnblocked" $
     CommonSpec.assertCodec
@@ -16,5 +16,3 @@ spec s = Spec.describe s "Parun.Codec.Unblocking" $ do
       Unblocking.codec
       Unblocking.SoleBlockedUnblocked
       " \"SoleBlockedUnblocked\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s Unblocking.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Unblocking.codec

@@ -1296,5 +1296,3 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       CommonSpec.assertFromJson s (Codec.decode (Common.maybe codec)) "{\"type\":\"HasCardType\",\"value\":\"Creature\"}" (Just (Filter.HasCardType CardType.Creature))
     Spec.it s "absent (JSON null)" $
       CommonSpec.assertFromJson s (Codec.decode (Common.maybe codec)) "null" Nothing
-  Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s codec

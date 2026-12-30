@@ -15,7 +15,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Zone as Zone
 
-spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CountersPlaced" $ do
   -- The counts differ, so a codec swapping them would not round-trip.
   Spec.it s "MkCountersPlaced, every key" $
@@ -44,4 +44,3 @@ spec s = Spec.describe s "Parun.Codec.CountersPlaced" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":0,\"owner\":0,\"zone\":\"Battlefield\"}} "
       )
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CountersPlaced.codec

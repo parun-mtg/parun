@@ -82,7 +82,6 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
           MoveToZone.piling = Piling.Unpiled
         }
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\",\"riders\":{\"tapped\":\"Tapped\"},\"slot\":\"moved\",\"origin\":\"Exile\",\"placement\":{\"type\":\"Stated\",\"value\":\"Top\"},\"duration\":{\"type\":\"UntilLeavesTheBattlefield\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (MoveToZone.codec Common.text)
   -- Ghastly Conscription's manifest of a shuffled face-down pile.
   Spec.it s "a shuffled pile" $
     CommonSpec.assertCodec

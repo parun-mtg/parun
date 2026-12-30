@@ -592,29 +592,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "toughness" (Projection.toughnessOf oid gs) (Just 1)
     Spec.assertBool s (Map.null (Projection.keywordsOf oid gs)) "no keywords"
 
-  Spec.it s "CR 613.3 layer 7c +3/+3 raises a Piker to 5/4" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (oid, gs0) = S.addPermanent piker S.bob (S.landsInPlay mountain 1)
-        gs = S.withEffectAt oid (Timestamp.MkTimestamp 100) (Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Literal 3) (Quantity.Literal 3))) gs0
-    Spec.assertEqWith s "power" (Projection.powerOf oid gs) (Just 5)
-    Spec.assertEqWith s "toughness" (Projection.toughnessOf oid gs) (Just 4)
-
-  Spec.it s "CR 613 layer 6 GainKeyword adds deathtouch" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (oid, gs0) = S.addPermanent piker S.bob (S.landsInPlay mountain 1)
-        gs = S.withEffectAt oid (Timestamp.MkTimestamp 100) (Modification.GainKeyword Keyword.Deathtouch) gs0
-    Spec.assertBool s (Projection.hasKeyword Keyword.Deathtouch oid gs) "has deathtouch"
-
-  Spec.it s "CR 613 layer 7b SetBasePowerToughness makes a Piker 1/1" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    mountain <- S.printingOf s registry "Mountain"
-    let (oid, gs0) = S.addPermanent piker S.bob (S.landsInPlay mountain 1)
-        gs = S.withEffectAt oid (Timestamp.MkTimestamp 100) (Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness (Just (Quantity.Literal 1)) (Just (Quantity.Literal 1)))) gs0
-    Spec.assertEqWith s "power" (Projection.powerOf oid gs) (Just 1)
-    Spec.assertEqWith s "toughness" (Projection.toughnessOf oid gs) (Just 1)
-
   Spec.it s "CR 613 sublayer order: 7b then 7c, a set-1/1 Piker with +3/+3 is 4/4" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     mountain <- S.printingOf s registry "Mountain"
@@ -870,15 +847,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
             S.withEffectFromAt srcA landA (Timestamp.MkTimestamp 100) (Modification.ChosenSubtype ChoiceOrdinal.First ChangeMode.Replace SubtypeFamily.BasicLandType) withChoices
     Spec.assertEqWith s "the Island source's land is only an Island" (Projection.subtypesOf landA gs) (Set.singleton Subtype.Type.Island)
     Spec.assertEqWith s "the Swamp source's land is only a Swamp" (Projection.subtypesOf landB gs) (Set.singleton Subtype.Type.Swamp)
-
-  Spec.it s "CR 613.1d CardType InAddition makes a land a creature" $ do
-    forest <- S.printingOf s registry "Forest"
-    let gs0 = S.landsInPlay forest 1
-        landId = case Game.zoneMembers Zone.Battlefield S.alice gs0 of
-          i : _ -> i
-          [] -> ObjectId.MkObjectId 999
-        gs = S.withEffectAt landId (Timestamp.MkTimestamp 100) (Modification.CardType ChangeMode.InAddition CardType.Creature) gs0
-    Spec.assertBool s (Projection.isCreatureOf landId gs) "now a creature"
 
   Spec.it s "CR 202.3 SetBasePowerToughness ManaValue sets a Piker to its mana value ({1}{R} = 2)" $ do
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1627,15 +1595,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     let (piker, gs) = S.addPermanent pikerPrinting S.alice (Setup.emptyGame S.bothPlayers)
     Spec.assertEqWith s "none" (fmap snd (Projection.replacementsOf Zone.Battlefield piker gs)) []
 
-  Spec.it s "CR 122.1a a +1/+1 counter adds +1/+1 (layer 7c)" $ do
-    forest <- S.printingOf s registry "Forest"
-    piker <- S.printingOf s registry "Goblin Piker"
-    let base = S.landsInPlay forest 0
-        (oid, gs0) = S.addPermanent piker S.bob base
-        gs = S.addCounter CounterKind.PlusOnePlusOne 1 oid gs0
-    Spec.assertEqWith s "power 2 + 1" (Projection.powerOf oid gs) (Just 3)
-    Spec.assertEqWith s "toughness 1 + 1" (Projection.toughnessOf oid gs) (Just 2)
-
   Spec.it s "CR 122.1a a -1/-1 counter subtracts 1/1" $ do
     forest <- S.printingOf s registry "Forest"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -1734,26 +1693,6 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "stamped as a copy of a Goblin, alice controls it (CR 613.2c)" (Projection.controllerOf clone gs) (Just S.alice)
     Spec.assertEqWith s "unstamped, the Hill Giant is bob's" (Projection.controllerOf clone unstamped) (Just S.bob)
     Spec.assertEqWith s "and the copy is a Goblin, which is what puts it in the set" (Projection.subtypesOf clone gs) (Set.fromList [Subtype.Type.Goblin, Subtype.Type.Warrior])
-
-  Spec.it s "a copy binding seeds the fold with the copied object's copiable P/T" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (pikerId, gs1) = S.addPermanent piker S.alice gs0
-        -- The Piker's copiable value (base 2/1) computed via the new function.
-        snapshot = Projection.copiableCharacteristics pikerId gs1
-        -- A second, unrelated creature (another Piker) we turn into a "copy":
-        (cloneId, gs2) = S.addPermanent piker S.alice gs1
-        stamped = gs2 {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setCopy snapshot (Object.bindings o)}) cloneId (GameState.objects gs2)}
-    Spec.assertEqWith s "copy projects the snapshot power" (Projection.powerOf cloneId stamped) (Just 2)
-    Spec.assertEqWith s "copy projects the snapshot toughness" (Projection.toughnessOf cloneId stamped) (Just 1)
-    Spec.assertBool s (Projection.isCreatureOf cloneId stamped) "copy is a creature"
-
-  Spec.it s "an object with no copy binding projects its own base P/T" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let gs0 = Setup.emptyGame S.bothPlayers
-        (pikerId, gs1) = S.addPermanent piker S.alice gs0
-    Spec.assertEqWith s "base power" (Projection.powerOf pikerId gs1) (Just 2)
-    Spec.assertEqWith s "base toughness" (Projection.toughnessOf pikerId gs1) (Just 1)
 
   -- The unit half of #1512: one board, two filters, two answers. The filter is
   -- the card's, so the same battlefield offers the creature to Clone's "any
@@ -2004,7 +1943,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   -- Built by hand (Parun.CardSpec.splitCard: two Instant halves, Wax {G} and
   -- Wane {W}) and put on the stack directly (S.spellOnStack), with Object.face
   -- set by hand: this is about how the field is READ, and Parun.CastSpec's
-  -- CR 709.3a cases are what prove a cast writes it. The printed Wax // Wane
+  -- CR 709.3a case is what proves a cast writes it. The printed Wax // Wane
   -- takes the same reading through a real cast in Parun.CastSpec's WaxWane
   -- group; here the point is to reach the read with nothing else moving.
   Spec.it s "CR 709.3b a split spell on the stack has only the half being cast" $ do

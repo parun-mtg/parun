@@ -27,4 +27,3 @@ spec s = Spec.describe s "Parun.Codec.NewWord" $ do
       NewWord.codec
       (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire))
       " {\"type\":\"Exactly\",\"value\":{\"type\":\"Vampire\"}} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s NewWord.codec

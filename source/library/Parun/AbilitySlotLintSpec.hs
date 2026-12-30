@@ -262,49 +262,6 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 import qualified Parun.Types.ZoneScope as ZoneScope
 
--- CR 400.1: "each player has their own library, hand, and graveyard. The
--- other zones are shared by all players." Battlefield/Stack/Exile/Command/Ante
--- are shared; Library/Hand/Graveyard are per-player.
-isSharedZone :: Zone.Zone -> Bool
-isSharedZone zone = case zone of
-  Zone.Library -> False
-  Zone.Hand -> False
-  Zone.Graveyard -> False
-  Zone.Battlefield -> True
-  Zone.Stack -> True
-  Zone.Exile -> True
-  Zone.Command -> True
-  Zone.Ante -> True
-
--- A Count over a shared zone paired with anything but Relative AnyPlayer names a
--- per-player fold over a zone no player individually owns -- permitted by the
--- type, not by the rules. Parun.Codec.InZone.undividedShared is what ENFORCES
--- this, at the decoder, so a card file carrying the pairing never reaches a
--- registry; this restates the rule over the loaded pool rather than calling
--- that predicate, so the two have to agree independently, see #161.
-scopeOffends :: Scope.Scope keyword -> Bool
-scopeOffends scope = case scope of
-  Scope.InZone (InZone.MkInZone zone ref) -> isSharedZone zone && ref /= PlayerRef.Relative PlayerRelation.AnyPlayer
-  Scope.InHistory _ -> False
-  -- No zone at all, shared or otherwise: this scope folds the players a
-  -- PlayerRef names rather than a copy of a zone each of them owns, so the
-  -- pairing the lint rejects cannot arise.
-  Scope.OverPlayers _ -> False
-  -- No zone at all either: this scope folds the objects a binding names,
-  -- wherever they are, so there is no per-player copy of a zone for the pairing
-  -- the lint rejects to arise in.
-  Scope.OverBound {} -> False
-  -- The InZone arm's pairing, asked of a position in a zone.
-  Scope.InPosition _ inZone -> scopeOffends (Scope.InZone inZone)
-  -- The InZone arm's pairing, asked of a zone as the turn began.
-  Scope.AsTurnBegan inZone -> scopeOffends (Scope.InZone inZone)
-  -- Every zone at once, so no player's copy of one to pair with.
-  Scope.Anywhere -> False
-
-cardOffendsSharedZoneScope :: Face.Face Card.Type.Card -> Bool
-cardOffendsSharedZoneScope card =
-  Foldable.any (scopeOffends . Count.Type.scope) (CardSpec.cardCounts card)
-
 -- CR 601.2c's OTHER dataflow question: a slot whose count may exceed one holds
 -- a set of recipients, and only a reader that takes a set can see all of them
 -- (Parun.Types.SlotArity). A card aiming "up to two target creatures" at an
@@ -1746,7 +1703,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         cardOffends face = Foldable.any (\ability -> triggeredAbilityOffendsGiven (CardSpec.armedReads face) (inherited face <> enteredX face ability) ability) (Face.triggeredAbilities face)
         sweeps = CardSpec.anyFaceOrMinted (cardOffends . CardSpec.surveyedFace)
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (cardOffends . CardSpec.surveyedFace) . snd) pool)
-        -- Rule 702.70a's shape, as a targetless read of "that player".
+        -- Rule 702.70a's shape, as a targetless read of "that player". No
+        -- committed card misauthors the pairing, so the pair below and not the
+        -- sweep is what proves the lint.
         tokenDrawing condition = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))]}
     Spec.assertEqWith s "no dangling triggered-ability slot" (fmap (S.nameOf . Printing.card) offenders) []
     Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))) "a token's dies trigger reading thatPlayer is caught"
@@ -1762,39 +1721,6 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardOffends (drawingBy (countOf (Scope.OverBound BoundReading.AsBound Binding.devoured) goblins)))) "a devour trigger counting the Goblins it devoured is accepted"
     Spec.assertBool s (cardOffends (drawingBy (countOf (Scope.OverBound BoundReading.AsBound Binding.sacrificedAsEntered) goblins))) "and one counting the sacrificed record by its scope is caught"
     Spec.assertBool s (cardOffends (drawingBy (countOf battlefield (Filter.Type.And [goblins, Filter.Type.IsBound Binding.sacrificedAsEntered])))) "and so is one naming it in a Filter"
-  -- The sweep above passes VACUOUSLY: no committed card misauthors the
-  -- pairing, so the sweep proves nothing about the lint. Both directions are
-  -- proven here instead, against a hand-built offender (never a card file --
-  -- a misauthored card must not be loadable) and against the real pairing.
-  --
-  -- Both reserved event slots, because a classification that answered "every
-  -- slot, always" would pass the offending half of either one alone.
-  Spec.it s "the lint itself catches a reserved event slot the condition never binds" $ do
-    roaches <- S.printingOf s registry "Endless Cockroaches"
-    let -- Endless Cockroaches' own payload: "return it to its owner's hand".
-        returnIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
-        -- Rule 702.70a's shape, as a targetless read of "that player".
-        thatPlayerDraws = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing)
-    Spec.assertBool
-      s
-      (triggeredAbilityOffends (CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) returnIt))
-      "CR 400.7e became under an enters trigger is rejected"
-    Spec.assertBool
-      s
-      (not (triggeredAbilityOffends (CardSpec.oneEffectTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) returnIt)))
-      "and under a dies trigger it is accepted"
-    Spec.assertBool
-      s
-      (triggeredAbilityOffends (CardSpec.oneEffectTrigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) thatPlayerDraws))
-      "CR 702.70a thatPlayer under a dies trigger is rejected"
-    Spec.assertBool
-      s
-      (not (triggeredAbilityOffends (CardSpec.oneEffectTrigger Mint.dealsCombatDamageToAPlayer thatPlayerDraws)))
-      "and under a combat-damage trigger it is accepted"
-    Spec.assertBool
-      s
-      (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities (S.combinedFace roaches))))
-      "the real card's dies trigger is accepted"
   -- The same equality, on the read that is NOT an effect's operand: CR 603.2's
   -- "that player" may be named by a target slot's own FILTER (Trygon Predator),
   -- which Resolve.modeSlots sees through BoundSlots.boundSlots. Without that clause
@@ -2727,33 +2653,19 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         activated face = activatedAbilityOffendsGiven (CardSpec.armedReads face) (CardSpec.modalActivated arming)
     Spec.assertEqWith s "the condition naming the slot is accepted" (fmap ($ named) [spell, triggered, activated]) [False, False, False]
     Spec.assertEqWith s "and one naming no slot leaves it unread" (fmap ($ unnamed) [spell, triggered, activated]) [True, True, True]
-  -- CR 400.1: every InZone Count over a shared zone (battlefield, stack,
-  -- exile, command) must pair with PlayerRef.Relative AnyPlayer -- the type
-  -- permits any PlayerRef there, but only Relative AnyPlayer is meaningful for a
-  -- zone no player owns individually, see #161. A REGRESSION FENCE rather than
-  -- the guard: the decoder refuses such a file (Parun.RegistrySpec's "CR 400.1 a
-  -- lookup reaching a card dividing a shared zone between players fails").
-  Spec.it s "every InZone Count over a shared zone pairs with Relative AnyPlayer" $ do
-    ps <- S.allPrintings s corpus
-    let offenders =
-          filter
-            (CardSpec.anyFace cardOffendsSharedZoneScope . Printing.card)
-            ps
-    Spec.assertEqWith s "no shared-zone scope with a ref other than Relative AnyPlayer" (fmap (S.nameOf . Printing.card) offenders) []
-    -- The sweep above is vacuous on any Count position the traversal forgets, so
-    -- the newest one is asserted positively: Sphere of Safety's CR 508.1h share
-    -- counts "enchantments you control", the only Count a cost to attack can
-    -- hold, and cardCounts must see it.
+  -- A sweep over cardCounts is vacuous on any Count position the traversal
+  -- forgets, so two are asserted positively. Sphere of Safety's CR 508.1h share
+  -- counts "enchantments you control", the only Count a cost to attack can hold.
+  Spec.it s "cardCounts sees a cost to attack's share and a counter move's giver" $ do
     sphere <- S.printingOf s registry "Sphere of Safety"
     Spec.assertEqWith
       s
-      "a cost to attack's counted share is in the sweep"
+      "a cost to attack's counted share is seen"
       (fmap Count.Type.scope (CardSpec.cardCounts (S.combinedFace sphere)))
       [Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))]
-    -- And the newest position of all, planted rather than read off a card: CR
-    -- 122.5's GIVER became an ObjectRef when the first side was widened to a
-    -- group, so a library walk's depth there is a Count position this traversal
-    -- has to reach. No printing can exercise it -- rule 122.5 moves counters
+    -- And one planted rather than read off a card: CR 122.5's GIVER became an
+    -- ObjectRef when the first side was widened to a group, so a library walk's
+    -- depth there is a Count position this traversal has to reach. No printing can exercise it -- rule 122.5 moves counters
     -- between two things on the battlefield, so a giver naming a card in a
     -- library moves nothing -- and the arm reading the moved kinds alone kept
     -- compiling (#2729).
@@ -2766,7 +2678,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 Nothing
                 (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "recipient")))
             )
-    Spec.assertEqWith s "a counter move's giver puts its depth's Count in the sweep" (CardSpec.effectCounts moving) [counted]
+    Spec.assertEqWith s "a counter move's giver yields its depth's Count" (CardSpec.effectCounts moving) [counted]
   -- CR 611.2b, swept over the pool. See chosenPlayerStoredOffends.
   Spec.it s "CR 611.2b no card writes a chosen player in a stored condition" $ do
     let offenders = fmap fst (filter (Foldable.any chosenPlayerStoredOffends . snd) pool)

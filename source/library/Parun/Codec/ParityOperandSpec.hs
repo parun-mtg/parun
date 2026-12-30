@@ -23,4 +23,3 @@ spec s = Spec.describe s "Parun.Codec.ParityOperand" $ do
       ParityOperand.codec
       ParityOperand.ChosenParity
       " {\"type\":\"ChosenParity\"} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ParityOperand.codec

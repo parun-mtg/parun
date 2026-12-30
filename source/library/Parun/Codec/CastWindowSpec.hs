@@ -34,5 +34,3 @@ spec s = Spec.describe s "Parun.Codec.CastWindow" $ do
       CastWindow.codec
       CastWindow.OtherThanEvaluated
       " \"OtherThanEvaluated\" "
-  Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s CastWindow.codec
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CastWindow.codec
