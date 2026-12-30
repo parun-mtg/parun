@@ -1420,12 +1420,15 @@ representativeEvents cond =
         -- names -- the spell under `thatSpell`, the caster or copier under
         -- `thatPlayer` -- so the two sides agree on the pair. A Self subject binds
         -- nothing whichever ids the event names, since the spell IS the bearer.
+        -- A second cast was paid for with a sacrifice, which it names too.
         TriggerCondition.SpellCast (SpellCast.MkSpellCast _ _ _ _ _ _ copies _ _) ->
-          let cast = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False))
+          let castFor sacrificed = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False sacrificed))
+              cast = castFor Set.empty
+              sacrificedFor = castFor (Set.singleton departed)
               copied = noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived))
            in case copies of
-                Copies.NoCopies -> cast :| []
-                Copies.AlsoCopies -> cast :| [copied]
+                Copies.NoCopies -> cast :| [sacrificedFor]
+                Copies.AlsoCopies -> cast :| [sacrificedFor, copied]
                 Copies.OnlyCopies -> copied :| []
         -- CR 602.2b's activation, binding the ability and its activator, and one
         -- paid for with life and a sacrifice, which it names too.
@@ -1435,7 +1438,7 @@ representativeEvents cond =
         -- CR 601.2i / 602.2b / 603.3 / 707.10: each arrival, binding the object and
         -- its controller.
         TriggerCondition.PutOntoStack _ ->
-          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False))
+          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False Set.empty))
             :| [ noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived)),
                  noTable (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing 0 Set.empty)),
                  noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived))

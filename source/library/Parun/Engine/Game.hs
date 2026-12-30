@@ -3171,11 +3171,17 @@ activationBy kind pid onStack srcId ability =
 -- (CR 119.4) and every permanent sacrificed.
 activationPaidFor :: Map.Map SlotName.SlotName Binding.Type.Binding -> AbilityWasActivated.AbilityWasActivated -> AbilityWasActivated.AbilityWasActivated
 activationPaidFor paid activation =
+  activation
+    { AbilityWasActivated.lifePaid = Maybe.fromMaybe 0 (Binding.amountOf Binding.lifePaid paid),
+      AbilityWasActivated.sacrificed = sacrificedToPay paid
+    }
+
+-- CR 601.2h: every permanent a payment sacrificed, off the slots it bound,
+-- another effect's added cost's included.
+sacrificedToPay :: Map.Map SlotName.SlotName Binding.Type.Binding -> Set.Set ObjectId.ObjectId
+sacrificedToPay paid =
   let taken slot = foldMap (Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.lookup slot (Binding.targetsOf paid))
-   in activation
-        { AbilityWasActivated.lifePaid = Maybe.fromMaybe 0 (Binding.amountOf Binding.lifePaid paid),
-          AbilityWasActivated.sacrificed = Set.union (taken Binding.sacrificedPermanent) (taken Binding.sacrificedBeside)
-        }
+   in Set.union (taken Binding.sacrificedPermanent) (taken Binding.sacrificedBeside)
 
 -- | Every ProhibitedCost reaching a printed activation cost with or without
 -- {T} (Filter.reachesTapping), AbilityFacts.costs.
