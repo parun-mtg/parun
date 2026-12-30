@@ -279,8 +279,9 @@ dealt dealer =
       alongside = Grammar.separated (Grammar.word " and ") damaged
       -- What is of both descriptions is dealt damage once ('Reference.eachOf').
       overlapping refs = Foldable.length (filter (\r -> case r of ObjectRef.EachMatching _ -> True; _ -> False) refs) > 1
-      part = Grammar.both (Grammar.after Number.measured " damage to ") damaged
-      twofold = Grammar.partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both part (Grammar.before " and " part))
+      part = Grammar.choice [Grammar.both (Grammar.after Number.measured " damage to ") damaged, half]
+      half = Grammar.both (Grammar.after (Count.halfX "damage") ", to ") damaged
+      twofold = Grammar.partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both part (Grammar.choice [Grammar.before " and " part, Scope.rarely (Grammar.before ", and " part)]))
       -- Whichever of the two the event says was dealt damage.
       either_ = Grammar.admitting (\s _ -> Foldable.null (Scope.targeted s) && Scope.person s == Just Trigger.thatPlayer && Scope.befallen s == [Trigger.combatDamager]) (Grammar.exactly "that permanent or player" (fmap ObjectRef.InSlot [Target.becameSlot, Trigger.thatPlayer]))
       -- "Its power" is the dealer's.

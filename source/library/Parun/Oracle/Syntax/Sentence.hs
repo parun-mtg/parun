@@ -28,6 +28,7 @@ import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
@@ -56,6 +57,7 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotCount as SlotCount
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -386,15 +388,23 @@ overall g =
         Effect.ModifyTarget m | Modification.ModifyPowerToughness c <- ModifyTarget.modification m -> foldMap (pure . snd) (Count.unresized (ModifyPowerToughness.power c, ModifyPowerToughness.toughness c))
         Effect.TakeExtraTurn x -> [TakeExtraTurn.count x]
         _ -> Const.getConst (SharedAmount.amounts (Const.Const . pure) e)
-      unnamed s = s {Scope.antecedent = [], Scope.befallen = [], Scope.gathered = Nothing, Scope.person = Nothing}
       -- "For each five counters removed this way".
       batched =
         Grammar.embed
           (\(n, q) -> Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.rounding = Rounding.Down, Quotient.quantity = q, Quotient.divisor = Quantity.Literal n}))
           (\q -> case q of Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient _ m (Quantity.Literal n))) -> Just (n, m); _ -> Nothing)
           (Grammar.both (Grammar.after Number.several " ") (Grammar.after (Count.counting Oracle.Filter.Plural) ", "))
-      body = g {Grammar.parse = Grammar.parse g . unnamed, Grammar.render = Grammar.render g . unnamed}
-   in Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) (Grammar.both (Grammar.before "for each " (Grammar.choice [Grammar.after (Count.counting Oracle.Filter.Singular) ", ", Grammar.exactly "opponent, " Count.opponents, batched])) body)
+      unnamed s = s {Scope.antecedent = [], Scope.befallen = [], Scope.gathered = Nothing}
+      -- "That player" is none of several counted, but whoever was named before
+      -- any objects are.
+      crowd q = case q of
+        Quantity.Count c | Scope.Type.OverPlayers _ <- Count.Type.scope c -> True
+        _ -> False
+      nobody s = s {Scope.person = Nothing}
+      body among = Reference.supposing (if among then nobody . unnamed else unnamed) g
+      each = Grammar.choice [Grammar.after (Count.counting Oracle.Filter.Singular) ", ", Grammar.exactly "opponent, " Count.opponents, batched]
+      of_ among = Grammar.both (Grammar.before "for each " (Grammar.admitting (const ((== among) . crowd)) each)) (body among)
+   in Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) (Grammar.choice (fmap of_ [False, True]))
 
 -- | An instruction so many times over, where that is one instruction of as much.
 -- Damage dealt so many times is not.

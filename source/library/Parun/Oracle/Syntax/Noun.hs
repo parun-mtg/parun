@@ -50,6 +50,7 @@ import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameChooser as NameChooser
@@ -526,6 +527,8 @@ qualifiers kind number =
           Grammar.before " with " (Grammar.embed Filter.HasKeyword (\f -> case f of Filter.HasKeyword k -> Just k; _ -> Nothing) keyword),
           Grammar.before " without " (Grammar.embed (Filter.Not . Filter.HasKeyword) (\f -> case f of Filter.Not (Filter.HasKeyword k) -> Just k; _ -> Nothing) keyword),
           Grammar.before " with " keywordFamily,
+          -- CR 702.29e.
+          Grammar.exactly " with a cycling ability" (Filter.HasKeywordFamily KeywordFamily.Cycling),
           Grammar.before " with " measured,
           Grammar.before " with " (compared variable),
           Grammar.before " with " outnumbered,

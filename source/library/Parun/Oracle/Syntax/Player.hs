@@ -47,6 +47,7 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
@@ -91,7 +92,6 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Reveal as Reveal
-import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Search as Search
@@ -126,26 +126,26 @@ action person who =
         Mood.Third -> third <> " "
         _ -> base <> " "
       plain = Number.counted "card" "cards"
-      cards = Grammar.choice [plain, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
+      their = if who == Reference.you then "your" else "their"
+      cards = Grammar.choice [plain, Count.halfX "cards", manyAndOne, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
+      -- "That many cards plus one".
+      manyAndOne = Number.stepped (Grammar.after (Number.thatMuch "that many") " cards")
       -- A draw step's own draw is what another adds to (CR 504.1).
       drawn = Grammar.choice [cards, Scope.rarely (Number.counted "additional card" "additional cards")]
-      life = Grammar.choice [Count.scaled (Grammar.after Number.amount " life"), Grammar.after Number.measured " life", Grammar.before "life equal to " Count.amount, Count.halved (Grammar.exactly ("half " <> (case person of Mood.Third -> "their"; _ -> "your") <> " life") (Quantity.LifeTotal own))]
+      life = Grammar.choice [Count.scaled (Grammar.after Number.amount " life"), Grammar.after Number.measured " life", Count.halfX "life", Grammar.before "life equal to " Count.amount, Count.halved (Grammar.exactly ("half " <> their <> " life") (Quantity.LifeTotal own))]
       -- Each of several has a life total of their own.
       own = case who of
         PlayerRef.Relative relation | relation /= PlayerRelation.You -> PlayerRef.Candidate
+        PlayerRef.EachInSlot _ -> PlayerRef.Candidate
+        PlayerRef.EachPlayerExcept _ -> PlayerRef.Candidate
         _ -> who
+      half literal zone = Count.halved (Grammar.exactly ("half " <> literal) (Quantity.Count (Count.members zone own (Filter.And []))))
       pair = PlayerQuantity.MkPlayerQuantity who
       draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
       draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
-      discards = Grammar.embed (\n -> Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = n, CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False})) (\e -> case e of Effect.Discard (Discard.Counted d) | not (CountedDiscard.revealed d) -> Just (CountedDiscard.quantity d); _ -> Nothing) (Grammar.before (verb "discard" "discards") cards)
-      -- "Half their library, rounded down".
-      halved = Grammar.choice $ do
-        -- Each of several players has a library of their own to halve.
-        Monad.guard (who == Reference.you || case who of PlayerRef.InSlot _ -> True; _ -> False)
-        (literal, rounding) <- [("down", Rounding.Down), ("up", Rounding.Up)]
-        pure (Grammar.exactly ("half " <> (if who == Reference.you then "your" else "their") <> " library, rounded " <> literal) (Quantity.Arithmetic (Arithmetic.Quotient Quotient.MkQuotient {Quotient.quantity = Quantity.Count (Count.members Zone.Library who (Filter.And [])), Quotient.divisor = Quantity.Literal 2, Quotient.rounding = rounding})))
+      discards = Grammar.embed (\n -> Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = n, CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False})) (\e -> case e of Effect.Discard (Discard.Counted d) | not (CountedDiscard.revealed d) -> Just (CountedDiscard.quantity d); _ -> Nothing) (Grammar.before (verb "discard" "discards") (Grammar.choice [cards, half ("the cards in " <> their <> " hand") Zone.Hand]))
       mills =
-        let milled slot = Grammar.embed (\n -> Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = n, Mill.tally = Nothing, Mill.slot = slot}) (\e -> case e of Effect.Mill m -> Just (Mill.quantity m); _ -> Nothing) (Grammar.before (verb "mill" "mills") (Grammar.choice [cards, halved]))
+        let milled slot = Grammar.embed (\n -> Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = n, Mill.tally = Nothing, Mill.slot = slot}) (\e -> case e of Effect.Mill m -> Just (Mill.quantity m); _ -> Nothing) (Grammar.before (verb "mill" "mills") (Grammar.choice [cards, half (their <> " library") Zone.Library]))
             among :: Grammar Effect
             among = Reference.noting (\_ s -> s {Scope.pile = Just (Pile.heap Scope.Milled who)}) (milled (Just Pile.milledSlot))
          in Grammar.foreseeing (Monad.guard (who == Reference.you) *> [" from among them ", " from among the milled cards", " from among the cards milled this way", " milled this way into ", " milled this way to ", " milled this way onto "]) among (milled Nothing)
@@ -215,7 +215,19 @@ action person who =
             Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))
           ]
       -- "A creature of their choice for each blood counter on ~".
-      offered = Grammar.choice [chosenBy offerings, Count.perEach (chosenBy offerings), Scope.rarely qualified]
+      offered = Grammar.choice [chosenBy offerings, Count.perEach (chosenBy offerings), halving, Scope.rarely qualified]
+      -- "Half the permanents they control of their choice, rounded down".
+      held = case who of
+        PlayerRef.InSlot slot -> Filter.HeldByBound Holder.Controller slot
+        _ | who == Reference.you -> Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+        _ -> Filter.HeldByRecipient Holder.Controller
+      halving =
+        Grammar.partial
+          (\(q, ()) -> case q of Quantity.Arithmetic (Arithmetic.Quotient x) | Quantity.Count c <- Quotient.quantity x -> Just (q, Noun.conjunction (List.delete held (Noun.conjuncts (Count.Type.filter c)))); _ -> Nothing)
+          (\(q, f) -> case q of Quantity.Arithmetic (Arithmetic.Quotient x) | Quotient.quantity x == owning f -> Just (q, ()); _ -> Nothing)
+          (Count.halvedOf (Grammar.partial (\f -> Just (owning f, ())) (\(q, ()) -> case q of Quantity.Count c | f <- Noun.conjunction (List.delete held (Noun.conjuncts (Count.Type.filter c))), owning f == q -> Just f; _ -> Nothing) (Grammar.before "half the " (if who == Reference.you then Grammar.after unheld " you control" else Grammar.after unheld " they control of their choice"))))
+      owning f = Quantity.Count (Count.members Zone.Battlefield Count.anyone (Noun.conjunction (Noun.conjuncts f <> [held])))
+      unheld = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))
       -- "A permanent of their choice that shares a card type with it".
       qualified =
         Grammar.partial
@@ -250,7 +262,7 @@ tokened who kind =
    in Grammar.embed
         (\n -> Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = who, PlayerCounters.kind = kind, PlayerCounters.quantity = n, PlayerCounters.also = []})
         (\e -> case e of Effect.GainPlayerCounters c -> Just (PlayerCounters.quantity c); _ -> Nothing)
-        (Grammar.choice [Count.scaled plain, plain, Grammar.before equal Count.amount])
+        (Grammar.choice [Count.scaled plain, plain, Count.halfX (word <> " counters"), Grammar.before equal Count.amount])
 
 -- | 'action', and what is done in a number the words after may ask for: "each
 -- opponent loses 3 life. You gain life equal to the life lost this way", "discard

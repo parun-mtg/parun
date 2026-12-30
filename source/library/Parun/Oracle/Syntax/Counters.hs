@@ -333,6 +333,12 @@ placed =
           (\((kind, r), n) -> Just (n, (kind, r)))
           (\(n, (kind, r)) -> Monad.guard (told n) *> Just ((kind, r), n))
           (Grammar.both (Grammar.before "a number of " (Grammar.both (Grammar.after CounterWord.counterKind " counters on ") aboard)) (Grammar.before " equal to " Count.amount))
+      -- "A number of +1/+1 counters equal to its power on target creature".
+      numbered_ =
+        Grammar.partial
+          (\((kind, n), r) -> Just (n, (kind, r)))
+          (\(n, (kind, r)) -> Monad.guard (computed n) *> Just ((kind, n), r))
+          (Grammar.both (Grammar.before "a number of " (Grammar.both (Grammar.after CounterWord.counterKind " counters equal to ") Count.amount)) (Grammar.before " on " aboard))
       computed n = case n of
         Quantity.Literal _ -> False
         Quantity.InSlot _ -> False
@@ -349,7 +355,7 @@ placed =
    in Grammar.embed
         (\(n, (kind, r)) -> PutCountersPart.MkPutCountersPart {PutCountersPart.kind = kind, PutCountersPart.alternatives = [], PutCountersPart.quantity = Count.sourced n, PutCountersPart.ref = r})
         (\part -> Just (Count.unsourced (PutCountersPart.quantity part), (PutCountersPart.kind part, PutCountersPart.ref part)))
-        (Grammar.choice [on, Count.perEach on, equal computed, Scope.rarely (equal held)])
+        (Grammar.choice [on, Count.perEach on, equal computed, Scope.rarely (equal held), Scope.rarely numbered_])
 
 -- | "Monstrosity N" (CR 701.37a), whose X other abilities may read (CR 701.37c).
 monstrosity :: Grammar (Clause.Clause Card.Card Ability)

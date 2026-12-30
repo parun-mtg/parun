@@ -63,6 +63,16 @@ reckoned =
   let plus = Grammar.embed (\(n, k) -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n (Quantity.Literal k)))) (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n (Quantity.Literal k))) -> Just (n, k); _ -> Nothing)
    in Grammar.choice [doubled (Grammar.choice [thatMuch "that much", unsaid]), plus (Grammar.both x (Grammar.before " plus " (Grammar.admitting (const (> 0)) Grammar.digits)))]
 
+-- | A number and one more or less: "that many cards plus one", "X minus one".
+stepped :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
+stepped g =
+  let by (end, k) =
+        Grammar.embed
+          (\n -> Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n (Quantity.Literal k))))
+          (\q -> case q of Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n _)) -> Just n; _ -> Nothing)
+          (Grammar.after g end)
+   in Grammar.choice (fmap by [(" plus one", 1), (" minus one", -1)])
+
 -- | X, but written only where no words say what it is: "twice the number of cards
 -- in your hand" is not "twice X, where X is" that.
 unsaid :: Grammar Quantity.Quantity

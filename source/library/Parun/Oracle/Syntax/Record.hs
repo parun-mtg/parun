@@ -239,6 +239,7 @@ number count =
       counted = Grammar.embed Quantity.Count (\q -> case q of Quantity.Count c -> Just c; _ -> Nothing)
       opponents = plural "opponent" "opponents"
       people = [(opponents, PlayerRelation.Opponent), (plural "player" "players", PlayerRelation.AnyPlayer)] <> (Monad.guard (count == Oracle.Filter.Plural) *> [("your opponents", PlayerRelation.Opponent)])
+      besidesFirst n = Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n (Quantity.Arithmetic (Arithmetic.Negate (Quantity.Literal 1)))))))
       among relation f = Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative relation), Count.filter = f, Count.aggregation = Aggregation.Members}
       -- Each such player once, however much is counted of them.
       once q = Quantity.AtMost AtMost.MkAtMost {AtMost.quantity = q, AtMost.limits = Quantity.Literal 1 :| []}
@@ -255,6 +256,8 @@ number count =
         pure (Grammar.exactly (who <> that <> plural "was" "were" <> " dealt " <> harm <> " this turn") (dealtDamage relation kind))
    in Grammar.choice
         [ counted (spells count),
+          -- "Other than the first".
+          Grammar.partial (Just . besidesFirst) (\q -> case q of Quantity.Arithmetic (Arithmetic.NonNegative (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus n _)))) -> Monad.guard (besidesFirst n == q) *> Just n; _ -> Nothing) (Grammar.after (counted (spells count)) " other than the first"),
           tally discarded (Grammar.before cards (Grammar.after (did "discarded" "discarded") " this turn")),
           tally drawn (Grammar.before cards (Grammar.after (did "drew" "drawn") " this turn")),
           -- A cycled card is discarded (CR 702.29a).

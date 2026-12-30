@@ -714,6 +714,10 @@ totalled =
 targetPlayer :: Grammar SlotName.SlotName
 targetPlayer =
   let opponent = Filter.IsPlayer (ControllerRelation.Related PlayerRelation.Opponent)
+      -- "Another target player", than the one targeted last.
+      besides =
+        let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly "another target player" (TargetSlot.required Pool.Players (Just (Filter.Not (Filter.IsBound slot))))]) (Monad.mfilter (\slot -> Foldable.elem slot (Scope.targeted s)) (Scope.person s)))
+         in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["another "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
       upToOne f = (TargetSlot.required Pool.Players f) {TargetSlot.count = SlotCount.Printed (TargetCount.upTo 1)}
    in noting (\slot s -> s {Scope.person = Just slot}) $
         announced
@@ -722,6 +726,7 @@ targetPlayer =
                 Grammar.exactly "target opponent" (TargetSlot.required Pool.Players (Just opponent)),
                 Grammar.exactly "target player who lost life this turn" (TargetSlot.required Pool.Players (Just Filter.LostLifeThisTurn)),
                 Grammar.exactly "target player who attacked this turn" (TargetSlot.required Pool.Players (Just Past.attacked)),
+                besides,
                 Grammar.exactly "up to one target player" (upToOne Nothing),
                 Grammar.exactly "up to one target opponent" (upToOne (Just opponent))
               ]
@@ -1042,6 +1047,7 @@ damaged =
           pursued,
           noting (\_ s -> s {Scope.whom = Just (PlayerRef.Relative PlayerRelation.Opponent)}) (Grammar.exactly "each opponent" (players PlayerRelation.Opponent)),
           Grammar.exactly "each player" (players PlayerRelation.AnyPlayer),
+          among allied,
           among otherPlayers,
           among otherOpponents,
           Grammar.exactly "you" (ObjectRef.InSlot Target.youSlot),
@@ -1377,10 +1383,17 @@ player =
           [ Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
             Scope.rarely (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
             Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer),
+            allied,
             otherPlayers,
             otherOpponents
           ]
     ]
+
+-- | "Each friend" or "each foe", as each player was chosen to be.
+allied :: Grammar PlayerRef.PlayerRef
+allied =
+  let named s = Grammar.choice (foldMap (\slot -> [Grammar.exactly "each friend" (PlayerRef.EachInSlot slot), Grammar.exactly "each foe" (PlayerRef.EachPlayerExcept slot)]) (Scope.friends s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s p -> Grammar.render (named s) s p}
 
 -- | A separator after which a subject is said again.
 apart :: String -> Grammar ()

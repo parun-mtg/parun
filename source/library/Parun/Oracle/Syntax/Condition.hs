@@ -116,7 +116,7 @@ yourTurn = Comparing.compares (Quantity.IsActivePlayer Reference.you) Comparison
 -- on the battlefield.
 condition :: Grammar Condition.Condition
 condition =
-  Grammar.choice
+  Comparing.parting . Grammar.choice $
     [ conditionOver
         (\f -> Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsSource, f]))
         (\n -> case Count.Type.filter n of Filter.And [Filter.IsSource, f] -> Just f; _ -> Nothing),
