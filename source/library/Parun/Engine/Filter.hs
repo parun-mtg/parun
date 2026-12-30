@@ -193,6 +193,11 @@ data View = MkView
     -- and Measure.BaseToughness.
     basePower :: Maybe Integer,
     baseToughness :: Maybe Integer,
+    -- CR 208.2: the printed numbers beside them
+    -- (ProjectedCharacteristics.printedPower), Nothing in the same places. Read
+    -- by Measure.PrintedPower and Measure.PrintedToughness.
+    printedPower :: Maybe Integer,
+    printedToughness :: Maybe Integer,
     -- Alchemy's intensity (Parun.Types.ProjectedCharacteristics.intensity), read
     -- off the projection in every zone. No Filter atom consults it: it is here
     -- for Parun.Engine.Quantity's Intensity arm.
@@ -1045,6 +1050,8 @@ nobodyView =
       toughness = Nothing,
       basePower = Nothing,
       baseToughness = Nothing,
+      printedPower = Nothing,
+      printedToughness = Nothing,
       intensity = Nothing,
       -- CR 202.3 reads a mana cost, which is printed on an OBJECT (CR 202.1); a
       -- player has none.
@@ -2120,6 +2127,8 @@ measureOf measure = case measure of
   Measure.TotalPowerAndToughness -> \view -> (+) <$> power view <*> toughness view
   Measure.BasePower -> basePower
   Measure.BaseToughness -> baseToughness
+  Measure.PrintedPower -> printedPower
+  Measure.PrintedToughness -> printedToughness
   Measure.ManaValue -> manaValue
   Measure.ColorCount -> Just . toInteger . Set.size . colors
   Measure.CreatureTypeCount -> Just . toInteger . Set.size . Set.filter Subtype.Engine.isCreatureType . subtypes
@@ -2764,6 +2773,7 @@ matches context view predicate = case predicate of
   -- All its names together, by It Came from Planet Glurg's ruling of
   -- 2022-10-07 ("six words in its name").
   Filter.NameWordsAtLeast n -> Foldable.sum (fmap NameWords.wordCount (Set.toList (names view))) >= n
+  Filter.NameHasLetter letters -> Foldable.any ((> 0) . NameWords.letterCount letters . CardName.unwrap) (names view)
   -- The same membership test, against the set CR 206.3 defines rather than one
   -- name the card gives. ANY of the candidate's names, which is CR 709.4a's
   -- reading exactly as HasName's is -- Parun.FilterSpec's "CR 709.4a matches an
@@ -3104,7 +3114,10 @@ matches context view predicate = case predicate of
   -- Vacuously False for an object candidate, which has no playerIdentity, and
   -- for a Related match with no perspective.
   --
-  -- Unprinted: an InSlot, Among or Neighbor relation, which admit nobody.
+  -- CR 103.1's neighbor is HeldBy's (Gravitational Capture's "the player on
+  -- their left").
+  --
+  -- Unprinted: an InSlot or Among relation, which admit nobody.
   -- Parun.FilterPositionLintSpec's CR 303.4b lint rejects each.
   Filter.IsPlayer rel -> case (playerIdentity view, rel) of
     (Nothing, _) -> False
@@ -3112,7 +3125,7 @@ matches context view predicate = case predicate of
     (Just candidate, ControllerRelation.NamedBySource which) -> Foldable.any (Set.member candidate) (Map.lookup which (sourcePlayers context))
     (Just _, ControllerRelation.InSlot _) -> False
     (Just _, ControllerRelation.Among _) -> False
-    (Just _, ControllerRelation.Neighbor _ _) -> False
+    (Just candidate, ControllerRelation.Neighbor neighbor anchor) -> neighborOfAnchor context neighbor anchor == Just candidate
   -- ControlledByRole's two readings, asked of the candidate PLAYER rather than
   -- an object's controller. Vantress Gargoyle's CR 508.1c gate reads it per
   -- defending player; its scenario
@@ -3424,9 +3437,10 @@ matches context view predicate = case predicate of
   -- CR 602.2b / 702.171c: ActedOnThisTurn's relation over any of the source's
   -- abilities, or with Just one keyword's, read off its own field. Vacuously
   -- False for a context with no source, ConvokedSourceThisTurn's reason.
-  Filter.TappedToPaySourceThisTurn paying -> case source context of
-    Just src -> Foldable.any (\(paidFor, keyword) -> paidFor == src && maybe True ((== keyword) . Just) paying) (tappedToPayThisTurn view)
-    Nothing -> False
+  -- With a slot, asked of what it holds instead.
+  Filter.TappedToPaySourceThisTurn paying named ->
+    let holders = maybe (foldMap Set.singleton (source context)) (\slot -> Map.findWithDefault Set.empty slot (slotObjects context)) named
+     in Foldable.any (\(paidFor, keyword) -> Set.member paidFor holders && maybe True ((== keyword) . Just) paying) (tappedToPayThisTurn view)
   -- CR 302.6: not a look-back over the log at all, unlike DeclaredThisTurn,
   -- LeftLibraryThisTurn and DealtDamageThisTurn -- the engine keeps the answer as
   -- Object.sickness, written as the turn begins and cleared whenever control
@@ -3839,6 +3853,8 @@ manaValueThresholds predicate = case predicate of
       Measure.TotalPowerAndToughness -> []
       Measure.BasePower -> []
       Measure.BaseToughness -> []
+      Measure.PrintedPower -> []
+      Measure.PrintedToughness -> []
     -- No literal to report. Position is what keeps the caller's argument whole:
     -- Parun.FilterPositionLintSpec's CR 601.3a lint keeps every read of the
     -- candidate's mana value through any other operand, on either side, out of
@@ -3878,6 +3894,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CouldProduceTypeOf _ -> []
   Filter.HasName _ -> []
   Filter.NameWordsAtLeast _ -> []
+  Filter.NameHasLetter _ -> []
   Filter.HasNameOriginallyPrintedIn _ -> []
   Filter.HasKeyword _ -> []
   Filter.HasKeywordFamily _ -> []
@@ -3954,7 +3971,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CountersMovedThisTurn _ _ -> []
   Filter.ActedOnThisTurn _ -> []
   Filter.ConvokedSourceThisTurn -> []
-  Filter.TappedToPaySourceThisTurn _ -> []
+  Filter.TappedToPaySourceThisTurn _ _ -> []
   Filter.ControlledSinceTurnBegan -> []
   Filter.AttackedInControllersLastTurn -> []
   -- Descended into, which OVER-reports for Controls' reason: the
@@ -4060,6 +4077,7 @@ statesAQuality predicate = case predicate of
   -- find one that is there, and CR 701.23d's "must find" does not apply.
   Filter.HasName _ -> True
   Filter.NameWordsAtLeast _ -> True
+  Filter.NameHasLetter _ -> True
   -- CR 701.23b for HasName's reason: "with a name originally printed in the
   -- Arabian Nights expansion" states a quality as squarely as one name does.
   Filter.HasNameOriginallyPrintedIn _ -> True
@@ -4150,7 +4168,7 @@ statesAQuality predicate = case predicate of
   Filter.CountersMovedThisTurn _ _ -> True
   Filter.ActedOnThisTurn _ -> True
   Filter.ConvokedSourceThisTurn -> True
-  Filter.TappedToPaySourceThisTurn _ -> True
+  Filter.TappedToPaySourceThisTurn _ _ -> True
   Filter.ControlledSinceTurnBegan -> True
   Filter.AttackedInControllersLastTurn -> True
   -- True whatever the nest says, for Controls' reason: "attached to
@@ -4286,6 +4304,7 @@ readsSourceValues predicate = case predicate of
   -- countsAsNamedFor), and a wish's candidates are outside the game.
   Filter.HasName _ -> False
   Filter.NameWordsAtLeast _ -> False
+  Filter.NameHasLetter _ -> False
   Filter.HasNameOriginallyPrintedIn _ -> False
   -- A keyword's own Filter is compared, never matched (statesAQuality's
   -- HasKeyword arm), so nothing inside it reads the context.
@@ -4362,7 +4381,7 @@ readsSourceValues predicate = case predicate of
   Filter.CountersMovedThisTurn _ _ -> False
   Filter.ActedOnThisTurn _ -> False
   Filter.ConvokedSourceThisTurn -> False
-  Filter.TappedToPaySourceThisTurn _ -> False
+  Filter.TappedToPaySourceThisTurn _ _ -> False
   Filter.ControlledSinceTurnBegan -> False
   Filter.AttackedInControllersLastTurn -> False
   Filter.AttachedTo f -> readsSourceValues f
@@ -4446,6 +4465,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.CouldProduceTypeOf {} -> False
   Filter.HasName {} -> False
   Filter.NameWordsAtLeast {} -> False
+  Filter.NameHasLetter {} -> False
   Filter.HasNameOriginallyPrintedIn {} -> False
   Filter.HasKeyword {} -> False
   Filter.HasKeywordFamily {} -> False

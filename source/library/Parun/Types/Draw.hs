@@ -32,6 +32,8 @@ data Draw = MkDraw
     -- | CR 121.2a: binds the cards the instruction drew at whatever count a
     -- replacement left it
     -- (docs/decisions/whether-one-of-them-reaches-the-cards-of-an-enlarged-draw.md).
-    among :: Maybe SlotName.SlotName
+    among :: Maybe SlotName.SlotName,
+    -- | CR 121.1: whether the cards come off the bottom of the library rather than the top.
+    fromBottom :: Bool
   }
   deriving (Eq, Ord, Show)

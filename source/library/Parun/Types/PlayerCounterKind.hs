@@ -21,4 +21,6 @@ data PlayerCounterKind
     Point
   | -- | CR 122.1: read by no rule, only by card text.
     Contract
+  | -- | CR 122.1: The Merch Booth's symbol, got and spent as energy is (CR 107.14).
+    Merch
   deriving (Bounded, Enum, Eq, Ord, Show)

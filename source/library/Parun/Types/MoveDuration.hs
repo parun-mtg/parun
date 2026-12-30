@@ -12,6 +12,6 @@ data MoveDuration
     UntilLeavesTheBattlefield (Maybe SlotName.SlotName)
   | -- | CR 726 (Palace Jailer): "until an opponent becomes the monarch".
     UntilAnOpponentBecomesTheMonarch
-  | -- | CR 901.11 (Unyaro): "until a player planeswalks".
-    UntilAPlayerPlaneswalks
+  | -- | CR 901.11: "until a player planeswalks"; where True, away from the ability's source.
+    UntilAPlayerPlaneswalks Bool
   deriving (Eq, Ord, Show)

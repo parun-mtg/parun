@@ -248,7 +248,7 @@ wheels who =
         _ | who == Reference.you -> Quantity.BoundCount discardedSlot
         -- Each player's own.
         _ -> Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound discardedSlot, Count.filter = Filter.HeldByRecipient Holder.Owner, Count.aggregation = Aggregation.Members}
-      drawn n = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
+      drawn n = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
       -- Yours is one hand too.
       literal = if who == Reference.you then "discard all the cards in your hand, then draw that many cards" else "discards all the cards in their hand, then draws that many cards"
       stepped k = Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus count (Quantity.Literal k)))
@@ -375,7 +375,7 @@ condition =
 -- (CR 608.2d).
 together :: Grammar [Effect]
 together =
-  let make n = [discarding (Just discardedSlot) (cards (ZoneScope.InSlot mayPlayers) Nothing), Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.EachInSlot mayPlayers, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}]
+  let make n = [discarding (Just discardedSlot) (cards (ZoneScope.InSlot mayPlayers) Nothing), Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.EachInSlot mayPlayers, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}]
       match es = case es of
         [_, Effect.Draw d] -> Just (Draw.quantity d)
         _ -> Nothing
@@ -427,7 +427,7 @@ purge =
       asked e = case e of
         Effect.Search x -> Just (Search.owner x, ((Search.quantity x, Search.upTo x), Search.filter x))
         _ -> Nothing
-      drawn who = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = Quantity.BoundCount fromHandSlot, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
+      drawn who = Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = Quantity.BoundCount fromHandSlot, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
       make (search, draws) = if draws then [sought search (Just fromHandSlot), drawn (fst search)] else [sought search Nothing]
       match es = case es of
         [e] -> fmap (\search -> (search, False)) (asked e)

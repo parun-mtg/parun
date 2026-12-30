@@ -1657,7 +1657,7 @@ cycling cost searchFor =
   -- activated it, and rule 702.29e prints "your library". The reveal is part of
   -- the destination because it is part of that same sentence (CR 701.23e).
   let effect = case searchFor of
-        Nothing -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing Nothing)
+        Nothing -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing Nothing False)
         -- CR 702.29e's "search your library for a [quality] card", so one card is
         -- the whole instruction's count.
         Just filter_ ->
@@ -3247,7 +3247,8 @@ insteadCostOf payload = case payload of
   KeywordCost.ManaCostReducedBy amount -> InsteadCost.ManaCostReducedBy amount
 
 -- CR 702.34a / 702.97a / 702.84a / 702.128a / 702.141a / 702.168a / 702.152a /
--- 702.180a / 702.187b / 702.56a / 702.119a / 702.138a / 702.196a: the keyword a
+-- 702.180a / 702.187b / 702.56a / 702.119a / 702.138a / 702.196a / 702.74a: the
+-- keyword a
 -- Modification.GainKeywordAtManaCost names, its [cost] priced off the receiving
 -- object: its mana cost, which an escape's payload adds to, or its mana value,
 -- which is 0 rather than unpayable with no mana cost (CR 202.3a) and announces
@@ -3269,6 +3270,7 @@ withCost keyword receiver =
         CostKeyword.Encore OwnPrice.ManaValue -> Keyword.Encore (stating (fmap generic (PC.manaValue =<< receiver)))
         CostKeyword.Disguise -> Keyword.Disguise cost
         CostKeyword.Blitz -> Keyword.Blitz cost
+        CostKeyword.Evoke amount -> Keyword.Evoke (stating (fmap (CostAdjustments.Engine.reducedManaCost amount) (PC.manaCost =<< receiver)))
         CostKeyword.Harmonize -> Keyword.Harmonize cost
         CostKeyword.Mayhem -> Keyword.Mayhem (Just cost)
         CostKeyword.Replicate -> Keyword.Replicate cost
@@ -4242,7 +4244,7 @@ whilePaid paid modifications =
 -- battlefield, draw a card" -- CR 700.4's "dies", a CR 603.10a look-back.
 blitzDraw :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 blitzDraw =
-  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
+  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
    in Mint.trigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) (Seq.singleton effect)
 
 -- CR 702.161a. ADDS two card types and sets none (CR 205.1b), so the Vehicle
@@ -6636,7 +6638,7 @@ giftEffect :: Gift.Gift -> KeywordInstance.KeywordInstance -> Effect.Effect Card
 giftEffect something instance_ =
   let chosen = PlayerRef.ChosenPlayerOfBound Binding.triggerSource (PlayerChoice.Promised (printedGift something) instance_)
    in case something of
-        Gift.Card -> Effect.Draw Draw.MkDraw {Draw.player = chosen, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
+        Gift.Card -> Effect.Draw Draw.MkDraw {Draw.player = chosen, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
         Gift.TappedFish subtype -> giftToken chosen TapState.Tapped (blueCreatureToken subtype 1 1)
         Gift.Octopus subtype -> giftToken chosen TapState.Untapped (blueCreatureToken subtype 8 8)
         Gift.Food -> giftToken chosen TapState.Untapped foodToken
@@ -6781,7 +6783,7 @@ spiritToken =
 -- trigger alone.
 ravenous :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ravenous =
-  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
+  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
    in Mint.triggerIf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
         ( Condition.Compares

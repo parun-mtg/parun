@@ -8,10 +8,18 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.OwnPrice as OwnPrice
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostKeyword" $ do
+  Spec.it s "Evoke takes off a mana cost" $
+    CommonSpec.assertCodec
+      s
+      CostKeyword.codec
+      (CostKeyword.Evoke (ManaCost.MkManaCost [ManaSymbol.Generic 3]))
+      " {\"Evoke\":[{\"type\":\"Generic\",\"value\":3}]} "
   Spec.it s "Scavenge" $
     CommonSpec.assertCodec
       s

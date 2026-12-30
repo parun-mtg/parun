@@ -85,6 +85,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.KeywordFamily as KeywordFamily.Type
 import qualified Parun.Types.Lookback as Lookback.Type
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Operand as Operand
@@ -113,6 +114,7 @@ codec keywordCodec =
       Arm.payload "CouldProduceTypeOf" ProducedType.codec Filter.CouldProduceTypeOf (\x -> case x of Filter.CouldProduceTypeOf y -> Just y; _ -> Nothing),
       Arm.payload "HasName" CardName.codec Filter.HasName (\x -> case x of Filter.HasName y -> Just y; _ -> Nothing),
       Arm.payload "HasNameOriginallyPrintedIn" Expansion.codec Filter.HasNameOriginallyPrintedIn (\x -> case x of Filter.HasNameOriginallyPrintedIn y -> Just y; _ -> Nothing),
+      Arm.payload "NameHasLetter" Common.text Filter.NameHasLetter (\x -> case x of Filter.NameHasLetter y -> Just y; _ -> Nothing),
       Arm.payload "NameWordsAtLeast" Common.natural Filter.NameWordsAtLeast (\x -> case x of Filter.NameWordsAtLeast y -> Just y; _ -> Nothing),
       Arm.payload "HasKeyword" keywordCodec Filter.HasKeyword (\x -> case x of Filter.HasKeyword y -> Just y; _ -> Nothing),
       Arm.payload "HasKeywordFamily" KeywordFamily.codec Filter.HasKeywordFamily (\x -> case x of Filter.HasKeywordFamily y -> Just y; _ -> Nothing),
@@ -193,7 +195,8 @@ codec keywordCodec =
       Arm.payload "LeftLibraryThisTurn" LibraryDeparture.codec Filter.LeftLibraryThisTurn (\x -> case x of Filter.LeftLibraryThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "ActedOnThisTurn" ActedOn.codec Filter.ActedOnThisTurn (\x -> case x of Filter.ActedOnThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "ConvokedSourceThisTurn" Filter.ConvokedSourceThisTurn,
-      Arm.optionalPayload "TappedToPaySourceThisTurn" KeywordFamily.codec Filter.TappedToPaySourceThisTurn (\x -> case x of Filter.TappedToPaySourceThisTurn y -> Just y; _ -> Nothing),
+      Arm.optionalPayload "TappedToPaySourceThisTurn" KeywordFamily.codec (\y -> Filter.TappedToPaySourceThisTurn y Nothing) (\x -> case x of Filter.TappedToPaySourceThisTurn y Nothing -> Just y; _ -> Nothing),
+      Arm.payload "TappedToPayBoundThisTurn" tappedToPayBound (uncurry Filter.TappedToPaySourceThisTurn . fmap Just) (\x -> case x of Filter.TappedToPaySourceThisTurn keyword (Just slot) -> Just (keyword, slot); _ -> Nothing),
       Arm.payload "CantPayKeywordCost" KeywordCostPart.codec Filter.CantPayKeywordCost (\x -> case x of Filter.CantPayKeywordCost y -> Just y; _ -> Nothing),
       Arm.optionalPayload "DealtDamageThisTurn" (dealtDamageThisTurn keywordCodec) (maybe (Filter.DealtDamageThisTurn Nothing Nothing False 1 Lookback.Type.ThisTurn) (\(k, b, e, n, w) -> Filter.DealtDamageThisTurn k b e n w)) (\x -> case x of Filter.DealtDamageThisTurn Nothing Nothing False 1 Lookback.Type.ThisTurn -> Just Nothing; Filter.DealtDamageThisTurn k b e n w -> Just (Just (k, b, e, n, w)); _ -> Nothing),
       Arm.nullary "LostLifeThisTurn" Filter.LostLifeThisTurn,
@@ -434,6 +437,7 @@ tagOf x = case x of
   Filter.CouldProduceTypeOf {} -> "CouldProduceTypeOf"
   Filter.HasName {} -> "HasName"
   Filter.HasNameOriginallyPrintedIn {} -> "HasNameOriginallyPrintedIn"
+  Filter.NameHasLetter {} -> "NameHasLetter"
   Filter.NameWordsAtLeast {} -> "NameWordsAtLeast"
   Filter.HasKeyword {} -> "HasKeyword"
   Filter.HasKeywordFamily {} -> "HasKeywordFamily"
@@ -506,7 +510,8 @@ tagOf x = case x of
   Filter.LeftLibraryThisTurn {} -> "LeftLibraryThisTurn"
   Filter.ActedOnThisTurn {} -> "ActedOnThisTurn"
   Filter.ConvokedSourceThisTurn {} -> "ConvokedSourceThisTurn"
-  Filter.TappedToPaySourceThisTurn {} -> "TappedToPaySourceThisTurn"
+  Filter.TappedToPaySourceThisTurn _ Nothing -> "TappedToPaySourceThisTurn"
+  Filter.TappedToPaySourceThisTurn _ (Just _) -> "TappedToPayBoundThisTurn"
   Filter.CantPayKeywordCost {} -> "CantPayKeywordCost"
   Filter.DealtDamageThisTurn {} -> "DealtDamageThisTurn"
   Filter.LostLifeThisTurn {} -> "LostLifeThisTurn"
@@ -569,3 +574,11 @@ tagOf x = case x of
   Filter.Or {} -> "Or"
   Filter.Not {} -> "Not"
   Filter.Unwritten {} -> "Unwritten"
+
+-- TappedToPaySourceThisTurn's payload where it names a slot.
+tappedToPayBound :: Codec.Codec (Maybe KeywordFamily.Type.KeywordFamily, SlotName.SlotName)
+tappedToPayBound =
+  Fields.object $
+    (,)
+      <$> Fields.optional "keyword" KeywordFamily.codec fst
+      <*> Fields.required "slot" SlotName.codec snd

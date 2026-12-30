@@ -1,0 +1,145 @@
+{
+  "faces": [
+    {
+      "name": "Omenpath Instability",
+      "oracleText": "When you encounter this phenomenon, each player creates an Entropy enchantment token with \"Sacrifice this enchantment: Chaos ensues. Activate only as a sorcery\" and an Omenpath enchantment token with \"Sacrifice this enchantment: Planeswalk. Activate only as a sorcery.\" (Then Planeswalk away from this phenomenon.)",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "activatedAbilities": [
+                                      {
+                                        "cost": {
+                                          "components": [
+                                            {
+                                              "type": "SacrificeThis"
+                                            }
+                                          ],
+                                          "mana": []
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "Planeswalk",
+                                                      "value": {}
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        "restrictions": [
+                                          {
+                                            "type": "SorcerySpeed"
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "name": "Omenpath",
+                                    "typeLine": {
+                                      "types": [
+                                        "Enchantment"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
+                          "card": {
+                            "faces": [
+                              {
+                                "activatedAbilities": [
+                                  {
+                                    "cost": {
+                                      "components": [
+                                        {
+                                          "type": "SacrificeThis"
+                                        }
+                                      ],
+                                      "mana": []
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "ChaosEnsues"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    "restrictions": [
+                                      {
+                                        "type": "SorcerySpeed"
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "name": "Entropy",
+                                "typeLine": {
+                                  "types": [
+                                    "Enchantment"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "creator": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Phenomenon"
+        ]
+      }
+    }
+  ]
+}

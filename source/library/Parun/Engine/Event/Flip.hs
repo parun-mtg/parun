@@ -123,7 +123,7 @@ flipSettled reflip flipper stated flips = do
         Nothing | Throw.instead settled -> fmap Just (Throwing.throwingFor member (callCoin flipper))
         _ -> pure call
       pure (coins, call')
-    pure ((member, Throw.ignored settled), units)
+    pure ((member, (Throw.ignored settled, Throw.ignoredAtWill settled)), units)
   pure $ do
     landed <- traverse (traverse (traverse (\(coins, call) -> fmap ((,) call) (Monad.replicateM (Natural.toIntSaturating coins) (Game.ask Prompt.FlipCoin))))) called
     pure (landedCoins reflip flipper stated landed)
@@ -144,7 +144,7 @@ callCoin flipper = do
 
 -- | `flipSettled`'s coins once they have landed: each flip's member, CR 706.6
 -- ignore and units, each unit its call and its coins' faces.
-landedCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [((Maybe Recipient.Recipient, Natural.Type.Natural), [(Maybe CoinFace.CoinFace, [CoinFace.CoinFace])])] -> LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]
+landedCoins :: (PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> [((Maybe Recipient.Recipient, (Natural.Type.Natural, Natural.Type.Natural)), [(Maybe CoinFace.CoinFace, [CoinFace.CoinFace])])] -> LandedThrow.LandedThrow [[(CoinFace.CoinFace, Bool, GameEvent.GameEvent)]]
 landedCoins reflip flipper stated flips =
   let shown = ThrownBeside.MkThrownBeside flipper . fmap (fmap ThrowResult.CoinCameUp)
       -- Each coin beside everything a card can tell it by.
@@ -182,12 +182,15 @@ landedCoins reflip flipper stated flips =
           fmap ((call, Maybe.fromMaybe face (Coin.statedFace stated)) :) (keeping (place + 1) rest)
       keepingFlips place held = case held of
         [] -> pure []
-        ((member, ignored), units) : rest -> do
+        ((member, (ignored, atWill)), units) : rest -> do
           kept <- keeping place units
           -- Two coins tied for the lowest can be a won flip and a lost one, so
           -- CR 706.6's "the player chooses" is asked of them
           -- (Dice.ignoreLowest), each shown with its flip's event.
-          survivors <- Throwing.throwingFor member $ Dice.ignoreLowest flipper (toInteger . resultOfFace . fst) snd (\(face, won) -> (resultOfFace face, flipper, [flipped won], [])) ignored (fmap outcome kept)
+          -- Probability Flux's ignored roll is any of them, so all are of one
+          -- value there.
+          let ignoring valueOf = Dice.ignoreLowest flipper valueOf snd (\(face, won) -> (resultOfFace face, flipper, [flipped won], []))
+          survivors <- Throwing.throwingFor member $ ignoring (toInteger . resultOfFace . fst) ignored (fmap outcome kept) >>= ignoring (const 0) atWill
           fmap ((member, survivors) :) (keepingFlips (place + List.genericLength units) rest)
    in LandedThrow.MkLandedThrow
         { LandedThrow.showing = shown (fmap fst coins),

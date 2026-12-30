@@ -347,6 +347,8 @@ measure m = case m of
   Measure.TotalPowerAndToughness -> []
   Measure.BasePower -> [Text.pack "base power"]
   Measure.BaseToughness -> [Text.pack "base toughness"]
+  Measure.PrintedPower -> [Text.pack "printed power"]
+  Measure.PrintedToughness -> [Text.pack "printed toughness"]
   Measure.ManaValue -> [Text.pack "mana value"]
   Measure.ColorCount -> []
   Measure.CreatureTypeCount -> []

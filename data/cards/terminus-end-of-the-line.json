@@ -1,0 +1,97 @@
+{
+  "faces": [
+    {
+      "name": "Terminus, End of the Line",
+      "oracleText": "When you planeswalk here, each player puts all creatures they control on the bottom of their deck in a random order.\nEach card in your hand has miracle. Its miracle cost is equal to its mana cost minus {4}. (You may cast a card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingOffBattlefield",
+            "value": {
+              "matching": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "IsInZone",
+                    "value": "Hand"
+                  },
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Owner",
+                      "relation": "You"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Miracle",
+                "value": {
+                  "type": "ManaCostReducedBy",
+                  "value": [
+                    {
+                      "type": "Generic",
+                      "value": 4
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "placement": {
+                            "type": "RandomOrder",
+                            "value": "Bottom"
+                          },
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
+                          },
+                          "zone": "Library"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Atlanta"
+        ],
+        "types": [
+          "Plane"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "faces": [
+    {
+      "name": "Probability Flux",
+      "oracleText": "When you encounter this phenomenon, until your next turn, if a player would roll one or more dice, instead they roll that many dice plus one and ignore one of the results.\n(Then planeswalk away from this phenomenon.)",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Replace",
+                        "value": {
+                          "duration": {
+                            "type": "UntilNextTurnOf",
+                            "value": {
+                              "type": "Relative",
+                              "value": "You"
+                            }
+                          },
+                          "effect": {
+                            "type": "DieRollR",
+                            "value": {
+                              "rewrite": {
+                                "type": "ExtraIgnoring",
+                                "value": "One"
+                              },
+                              "whose": {
+                                "type": "AnyPlayer"
+                              }
+                            }
+                          },
+                          "origin": "Other",
+                          "uses": "Unlimited"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Phenomenon"
+        ]
+      }
+    }
+  ]
+}

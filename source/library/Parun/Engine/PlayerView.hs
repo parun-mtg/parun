@@ -803,7 +803,7 @@ awaitedEvent gs oid = do
   case ending of
     ReturnEnding.Leaves _ -> Nothing
     ReturnEnding.OpponentCrowned watch -> Just (AwaitedEvent.OpponentCrowned (MonarchWatch.controller watch))
-    ReturnEnding.Planeswalked _ -> Just AwaitedEvent.Planeswalked
+    ReturnEnding.Planeswalked _ _ -> Just AwaitedEvent.Planeswalked
 
 -- | CR 731.2: a component of a merged permanent by the face it shows: its
 -- own (ShownComponent.face), a conjured duplicate's name (Object.duplicate),

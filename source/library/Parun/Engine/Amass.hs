@@ -84,8 +84,8 @@ import qualified Parun.Types.TypeLine as TypeLine
 -- Black is a colorIndicator (CR 202.2e). The 0\/0 survives an amass of one or
 -- more because the counters land before any state-based action is checked (CR
 -- 704.3).
-armyToken :: Subtype.Type.Subtype -> Card.Card
-armyToken subtype =
+armyToken :: Subtype.Type.Subtype -> Color.Color -> Card.Card
+armyToken subtype color =
   Card.MkCard
     { Card.layout = Layout.Normal,
       Card.synthetic = False,
@@ -122,7 +122,7 @@ armyToken subtype =
               Face.draftAbilities = [],
               Face.countsAsNamedFor = Set.empty,
               Face.keywords = Map.empty,
-              Face.colorIndicator = Set.singleton Color.Black,
+              Face.colorIndicator = Set.singleton color,
               Face.characteristicPT = Nothing,
               Face.characteristicColors = Nothing,
               Face.staticAbilities = [],
@@ -186,7 +186,7 @@ jaceToken =
           (Set.singleton Color.Blue)
           Nothing
           [ loyaltyAbility 1 (Effect.Surveil (Surveil.MkSurveil you (Quantity.Literal 1) Nothing)),
-            loyaltyAbility 3 (Effect.Draw (Draw.MkDraw you (Quantity.Literal 1) Nothing Nothing Nothing Nothing))
+            loyaltyAbility 3 (Effect.Draw (Draw.MkDraw you (Quantity.Literal 1) Nothing Nothing Nothing Nothing False))
           ]
       you = PlayerRef.Relative PlayerRelation.You
    in card {Card.faces = fmap (\face -> face {Face.loyalty = Just (Loyalty.Literal 0)}) (Card.faces card)}
@@ -217,13 +217,13 @@ loyaltyAbility n effect =
 -- | The token CR 701.47a or 701.71a creates.
 tokenOf :: AmassKind.AmassKind -> Card.Card
 tokenOf kind = case kind of
-  AmassKind.Army subtype -> armyToken subtype
+  AmassKind.Army subtype color -> armyToken subtype color
   AmassKind.EmpowerJace -> jaceToken
 
 -- | The counters the keyword action puts on the chosen object.
 counterKindOf :: AmassKind.AmassKind -> CounterKind.CounterKind keyword
 counterKindOf kind = case kind of
-  AmassKind.Army _ -> CounterKind.PlusOnePlusOne
+  AmassKind.Army _ _ -> CounterKind.PlusOnePlusOne
   AmassKind.EmpowerJace -> CounterKind.Loyalty
 
 -- | The pool the choice is made out of: armiesOf, or CR 701.71a's "a Jace
@@ -231,7 +231,7 @@ counterKindOf kind = case kind of
 -- and a token (CR 111.1), so a Jace CARD is not a candidate.
 candidatesOf :: AmassKind.AmassKind -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 candidatesOf kind pid gs = case kind of
-  AmassKind.Army _ -> armiesOf pid gs
+  AmassKind.Army _ _ -> armiesOf pid gs
   AmassKind.EmpowerJace ->
     List.sort
       ( filter
@@ -297,7 +297,7 @@ amass settle pid source resolving kind n = do
       gs2 <- State.get
       case kind of
         AmassKind.EmpowerJace -> pure ()
-        AmassKind.Army subtype ->
+        AmassKind.Army subtype _ ->
           Monad.unless (Set.member subtype (Projection.subtypesOf chosen gs2)) $ do
             -- CR 603.8: the counters are on it before it gains the subtype.
             let (ts, gs3) = Game.freshTimestamp (Trigger.fileBoards gs2)

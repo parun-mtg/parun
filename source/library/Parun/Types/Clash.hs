@@ -12,6 +12,10 @@ data Clash = MkClash
     slot :: SlotName.SlotName,
     -- | Where the player clashed with is bound; Nothing where only the outcome is read.
     opponent :: Maybe SlotName.SlotName,
+    -- | Where the player who won, whoever they are, is bound; nobody on a tie (CR 701.30d).
+    winner :: Maybe SlotName.SlotName,
+    -- | Where the card that player revealed is bound.
+    winningCard :: Maybe SlotName.SlotName,
     -- | Who the controller clashes with; Nothing is CR 701.30b's opponent of their choice.
     with :: Maybe PlayerRef.PlayerRef
   }

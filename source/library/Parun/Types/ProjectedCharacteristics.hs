@@ -108,6 +108,10 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     basePower :: Maybe Integer,
     -- | CR 208.4b: toughness as the fold left layer 7b.
     baseToughness :: Maybe Integer,
+    -- | CR 208.2: the copiable power, a star as layer 7a left it.
+    printedPower :: Maybe Integer,
+    -- | CR 208.2: the copiable toughness, likewise.
+    printedToughness :: Maybe Integer,
     -- | CR 306.5 / 109.3: the object's printed loyalty, copiable (CR 707.2).
     --
     -- A permanent's actual loyalty is its CounterKind.Loyalty counters

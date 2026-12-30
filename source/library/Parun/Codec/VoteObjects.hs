@@ -20,4 +20,5 @@ codec =
       <$> Fields.required "filter" (Filter.codec Keyword.codec) VoteObjects.filter
       <*> Fields.required "slot" SlotName.codec VoteObjects.slot
       <*> Fields.defaulted "anyVotes" False Common.boolean VoteObjects.anyVotes
+      <*> Fields.optional "others" SlotName.codec VoteObjects.others
       <*> Fields.optional "graveyards" PlayerScope.codec VoteObjects.graveyards

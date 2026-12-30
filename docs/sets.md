@@ -3,8 +3,7 @@
 A set is complete when `data/decks/sets/<set>/all.txt` lists it: the suite
 reads every list, so its cards stay in the pool. `data/decks/sets.json` holds
 each set's name and release date. What is still missing: #16376 (un-cards),
-#16377 (digital-only), #16378 (playtest), #16379 (challenge decks) and #16381
-(planes).
+#16377 (digital-only), #16378 (playtest) and #16379 (challenge decks).
 
 ## Left out
 
@@ -17,7 +16,13 @@ otherwise. Every other card of these sets is in the pool.
 | Legends (LEG) | Falling Star, a dexterity card |
 | Secret Lair Drop (SLD), no list | 6 un-cards: Applejack, Blacker Lotus, Fluttershy, Pinkie Pie, Rainbow Dash and the sticker sheet (#16376) |
 | Mystery Booster 2 (MB2), no list | Its playtest cards (#16378) |
-| Black Lotus Unknown Planechase (OUNK), Secret Lair Showcase Planes (PSSC) | Every plane printed only there (#16381) |
+| Black Lotus Unknown Planechase (OUNK) | Reading what a player wears, says, has done or is: Demo Tables, Explore the Local Scene, Game Knights Live, High Noon At Thunder Junction, LobbyCon, Multiversal Field Trip, New Player's Journey, Omega-Level Threat, Pin Collector's Booth, Pin Trading, Through the Wormhole |
+| Black Lotus Unknown Planechase (OUNK) | Art or taste: National Museum, The Art of Magic |
+| Black Lotus Unknown Planechase (OUNK) | Dexterity: Shrinking Plane, Windmill Farm |
+| Black Lotus Unknown Planechase (OUNK) | Reading what no card data holds: Clamilton Estate (printed lines), Multiversal High Council (universes), Secret Lair (foils), Fleem-for-All (a token with no published characteristics), The Big Aquarium (marine animals), Sorin's Remastered Manor (horror movie monsters) |
+| Black Lotus Unknown Planechase (OUNK) | Stroopwafel Cafe, whose Food is sacrificed from a library, which CR 701.21a doesn't allow |
+| Black Lotus Unknown Planechase (OUNK) | Unknown Event, Royal Booster, The Pro Tour (#16504); Year-End Review, The Command Zone (#16505); Team-Up! (#16506); the six ranks, Captain through Navigator (#16509); Jace's Bloomburrow (#16510); Mad Labs (#16511) |
+| Secret Lair Showcase Planes (PSSC) | Imaginary Friends (#16507), Deceptive Divination (#16508) |
 
 ## Unfiled leads
 

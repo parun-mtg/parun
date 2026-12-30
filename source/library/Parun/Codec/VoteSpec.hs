@@ -37,6 +37,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
                   { VoteObjects.filter = Filter.HasCardType CardType.Creature,
                     VoteObjects.slot = SlotName.MkSlotName (Text.pack "elected"),
                     VoteObjects.anyVotes = False,
+                    VoteObjects.others = Nothing,
                     VoteObjects.graveyards = Nothing
                   },
             Vote.secret = False,
@@ -56,6 +57,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
                   { VoteObjects.filter = Filter.HasCardType CardType.Creature,
                     VoteObjects.slot = SlotName.MkSlotName (Text.pack "elected"),
                     VoteObjects.anyVotes = False,
+                    VoteObjects.others = Nothing,
                     VoteObjects.graveyards = Nothing
                   },
             Vote.secret = True,
@@ -75,6 +77,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
                   { VoteObjects.filter = Filter.HasCardType CardType.Creature,
                     VoteObjects.slot = SlotName.MkSlotName (Text.pack "elected"),
                     VoteObjects.anyVotes = True,
+                    VoteObjects.others = Nothing,
                     VoteObjects.graveyards = Nothing
                   },
             Vote.secret = True,
@@ -82,6 +85,26 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
           }
       )
       " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Objects\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"elected\",\"anyVotes\":true}},\"secret\":true} "
+  Spec.it s "MkVote, Crime Scene's secret object vote binding the others that got a vote" $
+    CommonSpec.assertCodec
+      s
+      Vote.codec
+      ( Vote.MkVote
+          { Vote.starter = PlayerRef.Relative PlayerRelation.You,
+            Vote.choices =
+              VoteChoices.Objects
+                VoteObjects.MkVoteObjects
+                  { VoteObjects.filter = Filter.HasCardType CardType.Creature,
+                    VoteObjects.slot = SlotName.MkSlotName (Text.pack "elected"),
+                    VoteObjects.anyVotes = False,
+                    VoteObjects.others = Just (SlotName.MkSlotName (Text.pack "others")),
+                    VoteObjects.graveyards = Nothing
+                  },
+            Vote.secret = True,
+            Vote.upToOne = False
+          }
+      )
+      " {\"starter\":{\"type\":\"Relative\",\"value\":\"You\"},\"choices\":{\"type\":\"Objects\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"slot\":\"elected\",\"others\":\"others\"}},\"secret\":true} "
   Spec.it s "MkVote, Custodi Squire's vote for a card in your graveyard" $
     CommonSpec.assertCodec
       s
@@ -94,6 +117,7 @@ spec s = Spec.describe s "Parun.Codec.Vote" $ do
                   { VoteObjects.filter = Filter.HasCardType CardType.Creature,
                     VoteObjects.slot = SlotName.MkSlotName (Text.pack "elected"),
                     VoteObjects.anyVotes = False,
+                    VoteObjects.others = Nothing,
                     VoteObjects.graveyards = Just (PlayerScope.Related PlayerRelation.You)
                   },
             Vote.secret = False,

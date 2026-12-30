@@ -169,6 +169,8 @@ viewOfCardLapsed lapsed face =
           -- CR 208.4b: no layer applies to a printed face.
           Filter.basePower = printedPower face,
           Filter.baseToughness = printedToughness face,
+          Filter.printedPower = printedPower face,
+          Filter.printedToughness = printedToughness face,
           -- The printed starting intensity; no intensify effect reaches a face.
           Filter.intensity = fmap toInteger (Face.startingIntensity face),
           -- CR 202.3: printed on the card, and rule 202.3 names no zone.
@@ -560,6 +562,8 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.toughness = PC.toughness pc,
       Filter.basePower = PC.basePower pc,
       Filter.baseToughness = PC.baseToughness pc,
+      Filter.printedPower = PC.printedPower pc,
+      Filter.printedToughness = PC.printedToughness pc,
       Filter.intensity = PC.intensity pc,
       -- CR 202.3 / 707.2 off the PROJECTION: mana cost is copiable, so layer 1
       -- replaces it. The printed cost is read in baseCharacteristics.
@@ -1335,6 +1339,8 @@ applyCopyException this own snapshot exception = case exception of
         PC.toughness = Just t,
         PC.basePower = Just p,
         PC.baseToughness = Just t,
+        PC.printedPower = Just p,
+        PC.printedToughness = Just t,
         PC.characteristicPT = Nothing
       }
   -- CR 707.9a / 604.3a(2): the quoted ability joins the copiable values as a
@@ -1364,6 +1370,8 @@ applyCopyException this own snapshot exception = case exception of
           PC.toughness = PC.toughness mine,
           PC.basePower = PC.power mine,
           PC.baseToughness = PC.toughness mine,
+          PC.printedPower = PC.power mine,
+          PC.printedToughness = PC.toughness mine,
           PC.characteristicPT = Nothing
         }
   -- CR 707.9a: the gained abilities join those copied, so this ADDS rather than
@@ -2028,6 +2036,8 @@ noCharacteristics =
       PC.toughness = Nothing,
       PC.basePower = Nothing,
       PC.baseToughness = Nothing,
+      PC.printedPower = Nothing,
+      PC.printedToughness = Nothing,
       PC.loyalty = Nothing,
       PC.defense = Nothing,
       PC.intensity = Nothing,
@@ -2220,6 +2230,8 @@ baseCharacteristics printed oid gs = case printed of
               PC.toughness = seedToughness,
               PC.basePower = seedPower,
               PC.baseToughness = seedToughness,
+              PC.printedPower = seedPower,
+              PC.printedToughness = seedToughness,
               -- CR 306.5a: a literal number, copied through rather than evaluated.
               PC.loyalty = Face.loyalty face,
               -- CR 310.4a: a literal number, likewise.
@@ -2400,6 +2412,8 @@ inPrototypeFrame frame pc =
           PC.toughness = Just (Prototype.toughness frame),
           PC.basePower = Just (Prototype.power frame),
           PC.baseToughness = Just (Prototype.toughness frame),
+          PC.printedPower = Just (Prototype.power frame),
+          PC.printedToughness = Just (Prototype.toughness frame),
           PC.colors = recolored (PC.colors pc),
           PC.underlyingColors = recolored (PC.underlyingColors pc),
           PC.strippedColors = recolored (PC.strippedColors pc),

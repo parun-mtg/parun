@@ -765,6 +765,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.CouldProduceTypeOf {} -> False
   Filter.Type.HasName {} -> False
   Filter.Type.NameWordsAtLeast {} -> False
+  Filter.Type.NameHasLetter {} -> False
   Filter.Type.HasNameOriginallyPrintedIn {} -> False
   Filter.Type.HasKeyword {} -> False
   Filter.Type.HasKeywordFamily {} -> False
@@ -2501,7 +2502,7 @@ slotAttackedAtoms wanted = decodedAtoms "IsAttackingPlayer" (\atom -> case atom 
 -- The atom asked outside `sourceFramed`, the traversal and the codec disagreeing
 -- about how many the card holds (hostOfSourceOffends' fence), a relation
 -- naming a resolution's players but where slotAttackedCounts admits it, or an
--- attacked player or a candidate player who is someone's neighbor.
+-- attacked player who is someone's neighbor.
 attackedPlayerOffends :: CardSpec.Surveyed -> Bool
 attackedPlayerOffends card =
   holdsRelationAtoms card
@@ -2515,7 +2516,6 @@ attackedPlayerOffends card =
              || framed + elsewhere /= relationAtomsIn sourceRelation encoded
              || relationAtomsIn baked encoded /= fst (slotAttackedCounts card)
              || decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.Neighbor _ _) -> True; _ -> False) encoded /= 0
-             || decodedAtoms "IsPlayer" (\atom -> case atom of Filter.Type.IsPlayer (ControllerRelation.Neighbor _ _) -> True; _ -> False) encoded /= 0
 
 -- The pools Parun.Engine.SourceContext.framedWith fills as Filter.Shares
 -- anchors them, in an encoding: Anchor.AnyObject's ExiledCards (CR 406.1,
@@ -4263,7 +4263,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- gathers no pool.
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)))]
-        planted = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching atom)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))]}
+        planted = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching atom)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing False))]}
     Spec.assertEqWith s "a planted atom in an entry trigger's filter is an offence" (otherCandidateCounts (CardSpec.survey planted)) (0, 1)
     -- And in a target slot's filter, and a chosen permanent's on the
     -- battlefield, but not in exile: chosenCandidates' exile arm never calls
@@ -4333,7 +4333,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Archangel of Strife", 2), ("Beckoning Will-o'-Wisp", 1), ("Bitter Feud", 2), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Crown of Doom", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Forsaken", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Curse of Vengeance", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Tenuous Truce", 1), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
-    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Echoing Assault", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
+    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Echoing Assault", 1), ("Goldengrave", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation naming a sibling in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -4373,7 +4373,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (S.combinedFace curse)))) "and the Curse itself is not"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsAttackingPlayer (ControllerRelation.Neighbor toTheLeft Nothing))))) "an attacked player to your left is an offence"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.HeldBy Holder.Controller (ControllerRelation.Neighbor toTheLeft Nothing)))))) "and HeldBy's is not"
-    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.Neighbor toTheLeft Nothing))))) "but IsPlayer's is"
+    Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsPlayer (ControllerRelation.Neighbor toTheLeft Nothing)))))) "nor IsPlayer's"
   -- CR 508.3a / 508.7a. See misnamedAttackedPlayers.
   Spec.it s "CR 508.7a no attack trigger reading the attacked player names them by the creature's filter" $ do
     let offends = (/= 0) . CardSpec.surveyedWalk (Text.pack "IsAttackingPlayer") misnamedAttackedPlayers
@@ -4381,7 +4381,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "each names them by the trigger's target" (fmap (S.nameOf . Printing.card) offenders) []
     piker <- S.printingOf s registry "Goblin Piker"
     let attacking = Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent)
-        drawing reader = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = attacking})) (Effect.Draw (Draw.MkDraw reader (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))]}
+        drawing reader = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = attacking})) (Effect.Draw (Draw.MkDraw reader (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing False))]}
     Spec.assertBool s (offends (CardSpec.survey (drawing (PlayerRef.InSlot Binding.triggerPlayer)))) "a planted reader is an offence"
     Spec.assertBool s (not (offends (CardSpec.survey (drawing (PlayerRef.Relative PlayerRelation.You))))) "and a trigger reading nobody is not"
   -- A holder's player view is answerable only where Filter.Context.holderMatches
@@ -4812,7 +4812,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- A PERMANENT's trigger condition is source-framed, but CR 704.5n has
     -- unattached an Equipment before a CR 603.10a look-back is matched, so it
     -- is refused.
-    let onTrigger = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching buried)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))]}
+    let onTrigger = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching buried)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing False))]}
     Spec.assertEqWith s "a trigger condition asking it is an offence too" (hostOfSourceCounts (CardSpec.survey onTrigger)) (0, 1)
     -- CastOffer.payingInstead carries SlotlessCostFramed and is paid framed by
     -- the OFFERED card (Parun.Engine.Resolve.Effect.offerCastOnce), so neither the
@@ -6374,7 +6374,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Hellish Rebuke's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace rebuke))) 1
     Spec.assertEqWith s "Takklemaggot's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace takklemaggot)) /= 0) True
     piker <- S.printingOf s registry "Goblin Piker"
-    let draw = Effect.Draw (Draw.MkDraw (PlayerRef.AtGrant (PlayerRef.Relative PlayerRelation.You)) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing)
+    let draw = Effect.Draw (Draw.MkDraw (PlayerRef.AtGrant (PlayerRef.Relative PlayerRelation.You)) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing False)
         planted = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton draw)}
     Spec.assertEqWith s "an AtGrant outside a grant is seen" (unbakedAtGrants (CardSpec.survey planted)) 1
     massimo <- S.printingOf s registry "Massimo, the Magician"
@@ -6535,7 +6535,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 { Face.triggeredAbilities =
                     [ CardSpec.oneEffectTrigger
                         (TriggerCondition.Enters (EntersTrigger.matching buried))
-                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))
+                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing False))
                     ]
                 }
             ),
@@ -6784,7 +6784,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 { Face.triggeredAbilities =
                     [ CardSpec.oneEffectTrigger
                         (TriggerCondition.Enters (EntersTrigger.matching buried))
-                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))
+                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing False))
                     ]
                 }
             ),
@@ -6989,7 +6989,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.triggeredAbilities =
                 [ CardSpec.oneEffectTrigger
                     (TriggerCondition.Enters (EntersTrigger.matching buried))
-                    (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))
+                    (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing False))
                 ]
             }
     Spec.assertEqWith
@@ -7188,9 +7188,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.triggeredAbilities = [(CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) draw) {TriggeredAbility.intervening = Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Comparison.AtLeast (Quantity.Type.Literal 1)))}]}
             )
           ]
-        draw = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing)
+        draw = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing False)
         choosingAsItEnters quality = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality PlayerRelation.You quality))) Set.empty Nothing]
-        drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing Nothing Nothing)
+        drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing Nothing Nothing False)
         scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Foldable.for_
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
@@ -7328,7 +7328,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let counting tag =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing Nothing Nothing)))
+                Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing Nothing Nothing False)))
             }
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Legendary)))) "a count of mana from a legendary source is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Snow))))) "and the same count from a snow source is not"
@@ -7400,7 +7400,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                   (Map.singleton slot (TargetSlot.required Pool.Spells Nothing))
                   ( Seq.fromList
                       [ Effect.Counter (Counter.MkCounter (ObjectRef.InSlot slot) Nothing Nothing Nothing),
-                        Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And [Filter.Type.Or [Filter.Type.IsFaceDown]]) Aggregation.Members)) Nothing Nothing Nothing Nothing)
+                        Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And [Filter.Type.Or [Filter.Type.IsFaceDown]]) Aggregation.Members)) Nothing Nothing Nothing Nothing False)
                       ]
                   )
             }
@@ -7445,7 +7445,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let counting atom =
           (S.combinedFace ramses)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.AttackerDeclared AttackWindow.ThisTurn)) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)) Nothing Nothing Nothing Nothing)))
+                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.AttackerDeclared AttackWindow.ThisTurn)) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)) Nothing Nothing Nothing Nothing False)))
             }
     Spec.assertEqWith s "Ramses, Assassin Lord as printed is accepted" (misreads (S.combinedFace ramses)) 0
     Spec.assertEqWith

@@ -1,0 +1,303 @@
+{
+  "faces": [
+    {
+      "name": "Goldengrave",
+      "oracleText": "When you planeswalk here, each player secretly chooses a Tarkir clan. Reveal the choices, then each player joins the clan they chose for as long you are on this plane.\nWhenever you attack a player not in your clan, creatures attacking that player get +2/+0 until end of turn.\nWhenever chaos ensues, each player in your clan draws two cards and creates a Treasure token.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ChooseQuality",
+                        "value": {
+                          "chooser": {
+                            "type": "EachPlayer",
+                            "value": {}
+                          },
+                          "linked": true,
+                          "quality": {
+                            "type": "Word",
+                            "value": [
+                              "Abzan",
+                              "Jeskai",
+                              "Mardu",
+                              "Sultai",
+                              "Temur"
+                            ]
+                          },
+                          "secret": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "Attacks",
+            "value": {
+              "type": "Attacked",
+              "value": {
+                "attacked": {
+                  "type": "Related",
+                  "value": {
+                    "relation": "AnyPlayer"
+                  }
+                },
+                "attacker": "You"
+              }
+            }
+          },
+          "intervening": {
+            "type": "Any",
+            "value": [
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "LessThan",
+                  "measured": {
+                    "type": "ChosenNumber",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "thatPlayer"
+                    }
+                  },
+                  "threshold": {
+                    "type": "ChosenNumber",
+                    "value": {
+                      "type": "Relative",
+                      "value": "You"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "Compares",
+                "value": {
+                  "comparison": "GreaterThan",
+                  "measured": {
+                    "type": "ChosenNumber",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "thatPlayer"
+                    }
+                  },
+                  "threshold": {
+                    "type": "ChosenNumber",
+                    "value": {
+                      "type": "Relative",
+                      "value": "You"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
+                            "type": "ModifyPowerToughness",
+                            "value": {
+                              "power": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "toughness": {
+                                "type": "Literal",
+                                "value": 0
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "IsAttackingPlayer",
+                                  "value": {
+                                    "type": "InSlot",
+                                    "value": "thatPlayer"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "ChaosEnsues"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "Draw",
+                              "value": {
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 2
+                                }
+                              }
+                            },
+                            {
+                              "type": "Create",
+                              "value": {
+                                "card": {
+                                  "faces": [
+                                    {
+                                      "activatedAbilities": [
+                                        {
+                                          "cost": {
+                                            "components": [
+                                              {
+                                                "type": "TapThis"
+                                              },
+                                              {
+                                                "type": "SacrificeThis"
+                                              }
+                                            ],
+                                            "mana": []
+                                          },
+                                          "modal": {
+                                            "modes": [
+                                              {
+                                                "clauses": [
+                                                  {
+                                                    "effects": [
+                                                      {
+                                                        "type": "AddMana",
+                                                        "value": {
+                                                          "production": {
+                                                            "type": "AnyColor"
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ],
+                                      "name": "Treasure Token",
+                                      "typeLine": {
+                                        "subtypes": [
+                                          "Treasure"
+                                        ],
+                                        "types": [
+                                          "Artifact"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                "creator": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            }
+                          ],
+                          "individually": true,
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              },
+                              "whose": {
+                                "type": "Compares",
+                                "value": {
+                                  "comparison": "Exactly",
+                                  "measured": {
+                                    "type": "ChosenNumber",
+                                    "value": {
+                                      "type": "Candidate"
+                                    }
+                                  },
+                                  "threshold": {
+                                    "type": "ChosenNumber",
+                                    "value": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "slot": "player"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Tarkir"
+        ],
+        "types": [
+          "Plane"
+        ]
+      }
+    }
+  ]
+}

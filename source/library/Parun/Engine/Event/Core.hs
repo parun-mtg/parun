@@ -161,6 +161,7 @@ import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.KeepOneOfTop as KeepOneOfTop
@@ -3102,14 +3103,16 @@ apply settle batch applied batchPrevented candidate event =
     -- Resolve.Effect.throwSettled throws every die before any is ignored, the
     -- order CR 706.6 requires.
     (ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ rewrite), ProposedEvent.WouldThrow throw) -> case rewrite of
-      DieRollRewrite.ExtraIgnoring _ -> do
+      DieRollRewrite.ExtraIgnoring which -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
+        let atWill = which == IgnoredRoll.One
         pure
           ( Just
               ( ProposedEvent.WouldThrow
                   throw
                     { Throw.units = Throw.units throw |> 1,
-                      Throw.ignored = Throw.ignored throw + 1
+                      Throw.ignored = Throw.ignored throw + (if atWill then 0 else 1),
+                      Throw.ignoredAtWill = Throw.ignoredAtWill throw + (if atWill then 1 else 0)
                     }
               )
           )
@@ -3954,7 +3957,7 @@ proposeFlips :: Settle.Settle -> PlayerId.PlayerId -> [(Maybe Recipient.Recipien
 proposeFlips settle pid calls stated = do
   proposals <- Traversable.for (zip [0 ..] calls) $ \(place, (member, called)) -> do
     gs <- State.get
-    let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Coins, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
+    let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Coins, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.ignoredAtWill = 0, Throw.instead = False}
         kept :: Replacement.Allowances
         kept = case Settle.throwRecorded settle of
           Just _ -> Map.empty
@@ -5602,15 +5605,15 @@ drawCardSpentReturning kind settle spent pid = do
         Just (drawer, drawn) -> performDraw settle drawn drawer
 
 -- The CARD a draw by this player would take: their library's top one (CR 121.1),
--- or its bottom one where an effect says so (River Song). A token shuffled in
--- waits there for CR 704.5d (CR 111.7) and is no card. Proved by
+-- or its bottom one where an effect says so (River Song, Draw.fromBottom). A
+-- token shuffled in waits there for CR 704.5d (CR 111.7) and is no card. Proved by
 -- data/scenarios/game-outcome/cr-111-7-lich-s-mirror-draws-seven-cards-past-a-token-it-shuffled-in.json.
 -- Read too by the rewrites that name that card, Zur's Weirding's and Uba
 -- Mask's; one that prints "the top card" reads the library itself.
 nextDraw :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 nextDraw pid gs =
   let cards = Game.cardsIn Zone.Library pid gs
-   in Maybe.listToMaybe (if PlayerEffect.drawsFromBottom pid gs then reverse cards else cards)
+   in Maybe.listToMaybe (if PlayerEffect.drawsFromBottom pid gs || Bookkeeping.drawingFromBottom (GameState.bookkeeping gs) then reverse cards else cards)
 
 -- The draw itself, once CR 616.1's loop has left it standing. Split out so that
 -- rule 614.11's ordering is visible: the proposal above runs BEFORE the library

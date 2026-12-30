@@ -1616,7 +1616,7 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 
 draw :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Draw.Draw -> Game.Type.Game ()
-draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong) = do
+draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong fromBottom) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -1651,7 +1651,13 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
     -- before the next (CR 614.11a).
     held <- State.gets (Seq.length . drewOf pid)
     short <- State.gets (Bookkeeping.fellShort . GameState.bookkeeping)
+    -- CR 121.1: a replacement's own draws in this one's place are from that end
+    -- too.
+    let bottom to g = g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.drawingFromBottom = to}}
+    outer <- State.gets (Bookkeeping.drawingFromBottom . GameState.bookkeeping)
+    State.modify' (bottom fromBottom)
     (unmodified, got) <- Event.drawInstructionReturning settle DrawKind.Other Set.empty pid (Integer.toNaturalSaturating (Map.findWithDefault 0 pid instructed))
+    State.modify' (bottom outer)
     -- What this drawer really drew, a replacement's draws (CR 614.11a)
     -- included: the growth of their own tally.
     own <- State.gets (Seq.drop held . drewOf pid)
@@ -2022,10 +2028,13 @@ fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref 
 clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Clash.Clash -> Game.Type.Game ()
 clash resolving source controller legal payload = do
   gs <- State.get
-  (won, opponents) <- Common.clash resolving source controller (fmap (Slots.playerRefPlayers legal resolving source controller gs) (Clash.with payload))
+  (won, opponents, winning) <- Common.clash resolving source controller (fmap (Slots.playerRefPlayers legal resolving source controller gs) (Clash.with payload))
   State.modify' (Common.bindAmountSlot resolving (Clash.slot payload) won)
   Foldable.for_ (Clash.opponent payload) $ \slot ->
     Monad.unless (Foldable.null opponents) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList opponents)))
+  Foldable.for_ winning $ \(winner, card) -> do
+    Foldable.for_ (Clash.winner payload) $ \slot -> State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton winner))
+    Foldable.for_ (Clash.winningCard payload) $ \slot -> State.modify' (Common.bindObjectsSlot resolving slot (Seq.singleton card))
 
 -- CR 702.85b: each "as you cascade" action the cascading player has, taken
 -- over the exiled batch before the cast decision. Each is "you may put a
@@ -2814,6 +2823,8 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
               -- Trespassers' "put that many stun counters on it".
               tallies = Map.fromList (fmap (\oid -> (Recipient.ToObject oid, Natural.length (filter (== Just (BallotChoice.ForObject oid)) ballots))) voted)
           State.modify' (Common.bindObjectsSlot resolving (VoteObjects.slot objects) (Seq.fromList bound))
+          Foldable.for_ (VoteObjects.others objects) $ \slot ->
+            State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList (filter (not . flip Foldable.elem winners) voted)))
           State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger tallies)}) (VoteObjects.slot objects)))
     -- CR 701.38b's words. No sweep and no empty case: the listed choices are
     -- printed on the card, so the list cannot come up empty the way a

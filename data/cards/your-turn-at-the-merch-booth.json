@@ -1,0 +1,161 @@
+{
+  "faces": [
+    {
+      "name": "Your Turn at the Merch Booth",
+      "oracleText": "When you encounter this phenomenon, each player gets @@@. Starting with you, each player may spend their @.\n@@ — Draw a card.\n@ — Create a 1/1 Fblthp Toy artifact creature token.\n(Then planeswalk away from this phenomenon.)",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "TurnedUpOffDeck",
+            "value": {
+              "type": "Self"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "ChooseNumber",
+                              "value": {
+                                "chooser": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "slot": "cards",
+                                "upTo": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            },
+                            {
+                              "type": "ChooseNumber",
+                              "value": {
+                                "chooser": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "slot": "toys",
+                                "upTo": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "right": {
+                                      "type": "Negate",
+                                      "value": {
+                                        "type": "Times",
+                                        "value": {
+                                          "factor": {
+                                            "type": "Literal",
+                                            "value": 2
+                                          },
+                                          "quantity": {
+                                            "type": "InSlot",
+                                            "value": "cards"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "type": "Draw",
+                              "value": {
+                                "player": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "quantity": {
+                                  "type": "InSlot",
+                                  "value": "cards"
+                                }
+                              }
+                            },
+                            {
+                              "type": "Create",
+                              "value": {
+                                "card": {
+                                  "faces": [
+                                    {
+                                      "name": "Fblthp",
+                                      "power": {
+                                        "type": "Literal",
+                                        "value": 1
+                                      },
+                                      "toughness": {
+                                        "type": "Literal",
+                                        "value": 1
+                                      },
+                                      "typeLine": {
+                                        "subtypes": [
+                                          "Toy"
+                                        ],
+                                        "types": [
+                                          "Artifact",
+                                          "Creature"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                "creator": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                },
+                                "quantity": {
+                                  "type": "InSlot",
+                                  "value": "toys"
+                                }
+                              }
+                            }
+                          ],
+                          "individually": true,
+                          "order": {
+                            "type": "StartingWith",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              }
+                            }
+                          },
+                          "slot": "player"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Phenomenon"
+        ]
+      }
+    }
+  ]
+}

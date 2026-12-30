@@ -26,6 +26,8 @@ data Throw = MkThrow
     kind :: ThrowKind.ThrowKind,
     units :: Seq.Seq Natural.Natural,
     ignored :: Natural.Natural,
+    -- | CR 706.6: how many more are thrown away at the roller's choice, after those.
+    ignoredAtWill :: Natural.Natural,
     instead :: Bool
   }
   deriving (Eq, Ord, Show)

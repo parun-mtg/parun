@@ -945,7 +945,7 @@ endingNames :: ReturnEnding.ReturnEnding -> Set.Set ObjectId.ObjectId
 endingNames ending = case ending of
   ReturnEnding.Leaves watched -> Set.singleton watched
   ReturnEnding.OpponentCrowned (MonarchWatch.MkMonarchWatch _controller _due) -> Set.empty
-  ReturnEnding.Planeswalked _due -> Set.empty
+  ReturnEnding.Planeswalked left _due -> foldMap Set.singleton left
 
 -- The objects a GameState.exilePiles row names beyond its key: none. Its value is
 -- CR 406.4's pile stamp, which names a pile rather than an object. Positional for

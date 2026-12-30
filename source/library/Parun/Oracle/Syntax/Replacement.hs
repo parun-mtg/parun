@@ -437,7 +437,7 @@ undrawn saying =
         [Effect.GainLife (PlayerQuantity.MkPlayerQuantity who (Quantity.Literal n))] | who == Reference.you, Just k <- Integer.toNatural n -> DrawRewrite.GainLife k
         [e@(Effect.Draw d)] | Quantity.Literal n <- Draw.quantity d, e == drawing_ n, Just k <- Integer.toNatural n -> DrawRewrite.DrawInstead k
         _ -> DrawRewrite.RunEffects False (Seq.fromList es)
-      drawing_ n = Effect.Draw Draw.MkDraw {Draw.player = Reference.you, Draw.quantity = Quantity.Literal n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}
+      drawing_ n = Effect.Draw Draw.MkDraw {Draw.player = Reference.you, Draw.quantity = Quantity.Literal n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}
       match r = case r of
         DrawRewrite.GainLife n -> Just [Effect.GainLife (PlayerQuantity.MkPlayerQuantity Reference.you (Quantity.Literal (toInteger n)))]
         DrawRewrite.DrawInstead n -> Just [drawing_ (toInteger n)]

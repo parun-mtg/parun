@@ -203,7 +203,7 @@ zoneOfComponent component = case component of
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
-  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.PayPlayerCounters _ _ -> Nothing
   CostComponent.AddLoyaltyToThis _ -> Nothing
   CostComponent.RemoveLoyaltyFromThis _ -> Nothing
   -- CR 122.1's counter is a marker and not an object, so removing one moves

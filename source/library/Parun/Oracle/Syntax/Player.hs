@@ -49,6 +49,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Cloak as Cloak
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedDiscard as CountedDiscard
@@ -147,7 +148,7 @@ action person who =
       half literal zone = Count.halved (Grammar.exactly ("half " <> literal) (Quantity.Count (Count.members zone own (Filter.And []))))
       pair = PlayerQuantity.MkPlayerQuantity who
       draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
-      draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
+      draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing, Draw.among = Nothing, Draw.fromBottom = False}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
       discards = Grammar.embed (\n -> Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = n, CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False})) (\e -> case e of Effect.Discard (Discard.Counted d) | not (CountedDiscard.revealed d) -> Just (CountedDiscard.quantity d); _ -> Nothing) (Grammar.before (verb "discard" "discards") (Grammar.choice [cards, half ("the cards in " <> their <> " hand") Zone.Hand]))
       mills =
         let milled slot = Grammar.embed (\n -> Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = n, Mill.tally = Nothing, Mill.slot = slot}) (\e -> case e of Effect.Mill m -> Just (Mill.quantity m); _ -> Nothing) (Grammar.before (verb "mill" "mills") (Grammar.choice [cards, half (their <> " library") Zone.Library]))
@@ -186,8 +187,8 @@ action person who =
       -- CR 701.47a.
       amasses =
         Grammar.embed
-          (\(kind, n) -> Effect.Amass Amass.MkAmass {Amass.player = who, Amass.quantity = n, Amass.kind = AmassKind.Army kind, Amass.slot = Nothing})
-          (\e -> case e of Effect.Amass a | AmassKind.Army kind <- Amass.kind a -> Just (kind, Amass.quantity a); _ -> Nothing)
+          (\(kind, n) -> Effect.Amass Amass.MkAmass {Amass.player = who, Amass.quantity = n, Amass.kind = AmassKind.Army kind Color.Black, Amass.slot = Nothing})
+          (\e -> case e of Effect.Amass a | AmassKind.Army kind Color.Black <- Amass.kind a -> Just (kind, Amass.quantity a); _ -> Nothing)
           (Grammar.before (verb "amass" "amasses") (Grammar.both (Grammar.after armies " ") Number.amount))
       armies = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\word -> (Oracle.Filter.pluralOf word, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
       -- CR 500.7.
@@ -264,6 +265,7 @@ tokened who kind =
         PlayerCounterKind.Experience -> named
         PlayerCounterKind.Point -> named
         PlayerCounterKind.Contract -> named
+        PlayerCounterKind.Merch -> sigil "\10070"
    in Grammar.embed
         (\n -> Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = who, PlayerCounters.kind = kind, PlayerCounters.quantity = n, PlayerCounters.also = []})
         (\e -> case e of Effect.GainPlayerCounters c -> Just (PlayerCounters.quantity c); _ -> Nothing)

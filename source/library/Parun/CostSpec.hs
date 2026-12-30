@@ -310,14 +310,14 @@ doorSpec s registry =
       let (oid, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
           two = S.addPlayerCounter PlayerCounterKind.Energy 2 S.alice gs0
           one = S.addPlayerCounter PlayerCounterKind.Energy 1 S.alice gs0
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid (CostComponent.PayEnergy (CostAmount.Fixed 2)) two) "two energy pays PayEnergy 2"
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice oid (CostComponent.PayEnergy (CostAmount.Fixed 2)) one)) "one energy cannot"
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice oid (CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed 2)) two) "two energy pays PayEnergy 2"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice oid (CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed 2)) one)) "one energy cannot"
     -- CR 107.14: paying energy removes exactly that many counters.
     Spec.it s "CR 107.14 paying PayEnergy removes that many energy counters" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       let (oid, gs0) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
           three = S.addPlayerCounter PlayerCounterKind.Energy 3 S.alice gs0
-          after = S.runPure S.identityAnswer three (Monad.void (Cost.payComponent S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice oid (CostComponent.PayEnergy (CostAmount.Fixed 2))))
+          after = S.runPure S.identityAnswer three (Monad.void (Cost.payComponent S.manaPerformer PaymentMoment.OutsideResolution Nothing Map.empty S.alice oid (CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed 2))))
       Spec.assertEqWith s "one energy left" (S.playerCounterOf PlayerCounterKind.Energy S.alice after) 1
     -- CR 118.12's counter-placing cost (CR 701.63a's endure). The gate is the
     -- permanent still being on the battlefield to take the counters, and NOT
@@ -892,11 +892,11 @@ hatredSpec s registry =
       hatred <- S.printingOf s registry "Hatred"
       let (_, _, gs0) = hatredBoard swamp piker hatred 20
           gs = S.addPlayerCounter PlayerCounterKind.Energy 2 S.alice gs0
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayEnergy (CostAmount.Announced Binding.variableX)) gs)) "unpayable until announced"
-      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayEnergy (CostAmount.Fixed 2)) gs) "an announced 2 is payable off two counters"
-      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayEnergy (CostAmount.Fixed 3)) gs)) "and an announced 3 is not"
-      Spec.assertBool s (Cost.hasVariable (Cost.Type.MkCost Nothing [CostComponent.PayEnergy (CostAmount.Announced Binding.variableX)])) "it is a CR 107.3 variable"
-      Spec.assertBool s (Cost.demandGrowsWithX (Cost.Type.MkCost Nothing [CostComponent.PayEnergy (CostAmount.Announced Binding.variableX)])) "whose demand grows, so the board itself refuses a big enough value"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Announced Binding.variableX)) gs)) "unpayable until announced"
+      Spec.assertBool s (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed 2)) gs) "an announced 2 is payable off two counters"
+      Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed 3)) gs)) "and an announced 3 is not"
+      Spec.assertBool s (Cost.hasVariable (Cost.Type.MkCost Nothing [CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Announced Binding.variableX)])) "it is a CR 107.3 variable"
+      Spec.assertBool s (Cost.demandGrowsWithX (Cost.Type.MkCost Nothing [CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Announced Binding.variableX)])) "whose demand grows, so the board itself refuses a big enough value"
     -- The walk Parun.Engine.Resolve.Slots.payGateSlots and
     -- Parun.Engine.Interchangeable.Mentions read: an exile-totalling cost's
     -- announced threshold is a slot it names, as every sibling component's

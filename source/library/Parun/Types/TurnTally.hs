@@ -22,6 +22,10 @@ data TurnTally
     DilemmasFaced
   | -- | CR 700.13: crimes committed.
     CrimesCommitted
+  | -- | CR 901.9: rolls of the planar die, a reroll counting.
+    --
+    -- docs/decisions/which-face-of-a-rerolled-planar-die-a-trigger-reads.md.
+    PlanarDieRolls
   | -- | CR 305.2a: lands played, but not from these of the player's own zones (CR 400.3).
     LandsPlayed (Set.Set Zone.Zone)
   | -- | CR 107.14 / 122.1: counters of this kind paid or otherwise lost.

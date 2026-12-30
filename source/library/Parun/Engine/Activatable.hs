@@ -165,7 +165,14 @@ abilitiesForGiven pcs offBoard oid gs =
         --
         -- The minted half is CR 702.49d's commander ninjutsu;
         -- Parun.CommanderSpec's commander ninjutsu pair proves it.
-        Just Zone.Command -> Keyword.commandZoneAbilitiesOf cardKeywords <> zoneAbilitiesOf offProjected Zone.Command oid gs
+        --
+        -- CR 901.7: a face-up plane card's keywords mint here what a
+        -- permanent's do on the battlefield; the Mysterious Planet station
+        -- scenario in data/scenarios/planechase proves it.
+        Just Zone.Command ->
+          (Monad.guard (Vanguard.functionsFromCommandZone oid gs) *> Keyword.battlefieldAbilitiesOf (PC.keywords offProjected))
+            <> Keyword.commandZoneAbilitiesOf cardKeywords
+            <> zoneAbilitiesOf offProjected Zone.Command oid gs
         -- CR 113.6b: only a row stating exile functions here, rule 702 minting no
         -- exile ability. Q, Stacking the Deck's grant ("Activate only ... if this card
         -- is exiled") is the producer; its scenario proves it.

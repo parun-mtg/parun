@@ -4359,7 +4359,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- amount not yet known counts as one card, and one known to be zero is no
         -- draw to forbid:
         -- docs/decisions/whether-a-player-who-cant-draw-may-choose-to-draw-zero-cards.md.
-        Effect.Draw (Draw.MkDraw ref quantity _ _ _ _) ->
+        Effect.Draw (Draw.MkDraw ref quantity _ _ _ _ _) ->
           let drawers = Slots.playerRefPlayers legal resolving source controller gs ref
               offered = maybe 1 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source quantity)
            in offered > 0 && not (Foldable.null drawers) && Foldable.all (\drawer -> PlayerEffect.prohibitsMore LimitedAct.Draw offered drawer gs) drawers
@@ -5953,17 +5953,18 @@ fatesealOne source n pid = do
       State.modify' (Event.reorderLibrary owner looked (onTop <> beneath <> toBottom))
 
 -- CR 701.30b: "Clash with an opponent" -- the controller chooses an opponent,
--- and the two of them clash (CR 701.30c). `named` is the player a card names
--- instead (Marvo, Deep Operative), and nobody is chosen; a named player who has
--- left leaves the controller clashing alone
+-- and the two of them clash (CR 701.30c). `named` is the players a card names
+-- instead (Marvo, Deep Operative), and nobody is chosen; several clash at once
+-- (docs/decisions/whether-clash-with-each-opponent-is-one-clash.md), and a named
+-- player who has left leaves the controller clashing alone
 -- (docs/decisions/whether-you-clash-with-a-player-who-has-left.md). Answers 1
--- where the CONTROLLER won the clash and 0 otherwise, beside the player clashed
--- with.
+-- where the CONTROLLER won the clash and 0 otherwise, beside the players clashed
+-- with and the winner with the card they revealed, where it now lies.
 --
 -- Every card is revealed before any player is asked, and the prompt carries all
 -- of them (CR 701.30c); the moves come after every decision. An EMPTY library
 -- reveals nothing and cannot win (CR 701.30d).
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe [PlayerId.PlayerId] -> Game.Type.Game (Natural.Type.Natural, [PlayerId.PlayerId])
+clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe [PlayerId.PlayerId] -> Game.Type.Game (Natural.Type.Natural, [PlayerId.PlayerId], Maybe (PlayerId.PlayerId, ObjectId.ObjectId))
 clash resolving source controller named = do
   gs <- State.get
   with <- case named of
@@ -5972,7 +5973,7 @@ clash resolving source controller named = do
   case with of
     -- Every other seat has left (CR 104.2a): nobody to clash with, so rule
     -- 701.30b's instruction does nothing and nobody won.
-    Nothing -> pure (0, [])
+    Nothing -> pure (0, [], Nothing)
     Just opponents -> do
       -- Re-read, a prompt having yielded.
       before <- State.get
@@ -6028,7 +6029,13 @@ clash resolving source controller named = do
         let wonIt = wonBy pid
         State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0) Nothing)))
         Monad.when wonIt (State.modify' (Event.recordAct PlayerAction.WinClash pid))
-      pure (if wonBy controller then 1 else 0, opponents)
+      -- CR 701.20d: a winning card put on the bottom is a new object there.
+      after <- State.get
+      let landed (pid, top, position) = case position of
+            LibraryPosition.Bottom -> Maybe.fromMaybe top (Maybe.listToMaybe (reverse (Game.zoneMembers Zone.Library pid after)))
+            LibraryPosition.Top -> top
+          winning = Foldable.find (\(pid, _, _) -> wonBy pid) decisions
+      pure (if wonBy controller then 1 else 0, opponents, fmap (\seat@(pid, _, _) -> (pid, landed seat)) winning)
 
 -- CR 701.44a: one permanent's explore.
 --

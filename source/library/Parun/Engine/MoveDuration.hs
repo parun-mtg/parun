@@ -101,11 +101,11 @@ hasHappened duration resolving source legal controller gs = case duration of
         (Turn.eventsThisTurn gs)
   -- CR 901.11's planeswalk is a GameEvent.TurnedUpOffDeck off a planar deck,
   -- looked for the way a crowning is.
-  MoveDuration.Type.UntilAPlayerPlaneswalks -> case Map.lookup resolving (TurnRegisters.stackedIn (GameState.turn gs)) of
+  MoveDuration.Type.UntilAPlayerPlaneswalks away -> case Map.lookup resolving (TurnRegisters.stackedIn (GameState.turn gs)) of
     Nothing -> False
     Just since ->
       Foldable.any
-        (\logged -> LoggedEvent.group logged >= since && isPlaneswalk (LoggedEvent.event logged))
+        (\logged -> LoggedEvent.group logged >= since && isPlaneswalk (if away then Just source else Nothing) (LoggedEvent.event logged))
         (Turn.eventsThisTurn gs)
 
 -- | The watch a move with this duration arms, for the move's source, `legal`
@@ -118,24 +118,25 @@ endingOf duration source legal controller = case duration of
   MoveDuration.Type.UntilLeavesTheBattlefield watched -> fmap ReturnEnding.Leaves (watchedObject watched source legal)
   MoveDuration.Type.UntilAnOpponentBecomesTheMonarch ->
     Just (ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = controller, MonarchWatch.due = Nothing})
-  MoveDuration.Type.UntilAPlayerPlaneswalks -> Just (ReturnEnding.Planeswalked Nothing)
+  MoveDuration.Type.UntilAPlayerPlaneswalks away -> Just (ReturnEnding.Planeswalked (if away then Just source else Nothing) Nothing)
 
--- | CR 901.11: a planeswalk is a card moved off a planar deck and turned face up.
-isPlaneswalk :: GameEvent.GameEvent -> Bool
-isPlaneswalk event = case event of
-  GameEvent.TurnedUpOffDeck turned -> TurnedUpOffDeck.deck turned == SideDeck.Planar
+-- | CR 901.11: a planeswalk is a card moved off a planar deck and turned face
+-- up; with an object, one away from it (CR 901.11b).
+isPlaneswalk :: Maybe ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
+isPlaneswalk left event = case event of
+  GameEvent.TurnedUpOffDeck turned -> TurnedUpOffDeck.deck turned == SideDeck.Planar && Foldable.all (\plane -> Set.member plane (TurnedUpOffDeck.awayFrom turned)) left
   _ -> False
 
--- | CR 901.11: a player is about to planeswalk, so every "until a player
--- planeswalks" watch not yet due is marked with the event group the planeswalk
--- is recorded in -- CR 610.3's moves and CR 610.4's phase-outs alike. Called
--- ahead of the GameEvent.TurnedUpOffDeck, as Parun.Engine.Monarch.crown marks a
+-- | CR 901.11: a player is about to planeswalk away from these cards, so every
+-- "until a player planeswalks" watch not yet due, and every "away from" one
+-- naming a card among them, is marked with the event group the planeswalk is
+-- recorded in -- CR 610.3's moves and CR 610.4's phase-outs alike. Called ahead of the GameEvent.TurnedUpOffDeck, as Parun.Engine.Monarch.crown marks a
 -- crowning watch, so a planeswalk between two settles is not missed.
-markPlaneswalked :: GameState.GameState -> GameState.GameState
-markPlaneswalked gs =
+markPlaneswalked :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+markPlaneswalked away gs =
   let group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
       mark ending = case ending of
-        ReturnEnding.Planeswalked Nothing -> ReturnEnding.Planeswalked (Just group)
+        ReturnEnding.Planeswalked left Nothing | Foldable.all (\plane -> Set.member plane away) left -> ReturnEnding.Planeswalked left (Just group)
         _ -> ending
       markRow row = case row of
         PhasedOut.Until under ending phasesIn -> PhasedOut.Until under (fmap mark ending) phasesIn
@@ -154,7 +155,7 @@ dueIn ending gs = case ending of
     | hasLeftTheBattlefield watched gs -> Just (Game.departedIn watched gs)
     | otherwise -> Nothing
   ReturnEnding.OpponentCrowned crowned -> fmap Just (MonarchWatch.due crowned)
-  ReturnEnding.Planeswalked due -> fmap Just due
+  ReturnEnding.Planeswalked _ due -> fmap Just due
 
 -- | CR 610.3: perform the second one-shot effect for every "until" whose
 -- specified event has happened, returning each object to the zone it came from.

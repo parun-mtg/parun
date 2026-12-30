@@ -40,6 +40,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.BlockCompany as BlockCompany
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastOrigin as CastOrigin
@@ -665,6 +666,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
                   )
             )
             mView
+        Quantity.LettersInName letters -> fmap (toInteger . Foldable.sum . fmap (NameWords.letterCount letters . CardName.unwrap) . Set.toList . Filter.names) mView
         Quantity.NameStickers test ->
           fmap
             ( \v ->
@@ -1771,6 +1773,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.ObjectCountersOfAnyKind -> False
   Quantity.CountersMovedThisTurn {} -> False
   Quantity.LettersOnNameStickers _ -> False
+  Quantity.LettersInName _ -> False
   Quantity.NameStickers _ -> False
   Quantity.PowerOfStickers -> False
   Quantity.ToughnessOfStickers -> False
@@ -1967,6 +1970,7 @@ tallied viewOf context tally pid gs =
         TurnTally.ActionsDone acts -> toInteger (Game.actionsDoneThisTurn acts gs pid)
         TurnTally.DilemmasFaced -> toInteger (Game.doneThisTurn Game.dilemmaFacer gs pid)
         TurnTally.CrimesCommitted -> toInteger (Game.doneThisTurn Game.criminal gs pid)
+        TurnTally.PlanarDieRolls -> toInteger (Game.doneThisTurn Game.planarRoller gs pid)
         TurnTally.CountersLost kind -> toInteger (Foldable.sum (Maybe.mapMaybe (countersLostBy kind pid . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
         TurnTally.LandsPlayed excluding
           | not (Turn.hasTurnRunning gs pid) -> 0

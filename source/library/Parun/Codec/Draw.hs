@@ -21,3 +21,4 @@ codec =
       <*> Fields.defaulted "drawers" Nothing (Common.maybe SlotName.codec) Draw.drawers
       <*> Fields.defaulted "counted" Nothing (Common.maybe SlotName.codec) Draw.counted
       <*> Fields.defaulted "among" Nothing (Common.maybe SlotName.codec) Draw.among
+      <*> Fields.defaulted "fromBottom" False Common.boolean Draw.fromBottom

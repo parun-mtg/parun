@@ -18,6 +18,8 @@ data VoteObjects = MkVoteObjects
     slot :: SlotName.SlotName,
     -- | Whether every object voted for is bound, and not only those tied for most.
     anyVotes :: Bool,
+    -- | Where the objects voted for that aren't tied for most are bound.
+    others :: Maybe SlotName.SlotName,
     -- | CR 109.2a: the graveyards whose cards are listed; Nothing is the battlefield (CR 109.2).
     graveyards :: Maybe PlayerScope.PlayerScope
   }

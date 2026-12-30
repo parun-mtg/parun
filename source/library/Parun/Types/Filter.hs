@@ -2,6 +2,7 @@
 
 module Parun.Types.Filter where
 
+import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityTrait as AbilityTrait
@@ -94,6 +95,8 @@ data Filter keyword
     HasNameOriginallyPrintedIn Expansion.Expansion
   | -- | CR 123.6a: its names together have at least this many words, a blank not being one.
     NameWordsAtLeast Natural.Natural
+  | -- | CR 201.1: one of these letters, either case, is in one of its names.
+    NameHasLetter Text.Text
   | -- | CR 702.1: it has this keyword as written, so `HasKeyword (Toxic 2)` is not toxic 1.
     --
     -- Read through the CR 613 projection, in every zone (Parun.FilterSpec).
@@ -300,7 +303,9 @@ data Filter keyword
   | -- | CR 702.51c: it convoked the source this turn, or the spell the source was (CR 400.7d).
     ConvokedSourceThisTurn
   | -- | CR 602.2b / 601.2h: it was tapped this turn to pay for the source's ability, or keyword's.
-    TappedToPaySourceThisTurn (Maybe KeywordFamily.KeywordFamily)
+    --
+    -- With a slot, for the object it holds, a spell among them.
+    TappedToPaySourceThisTurn (Maybe KeywordFamily.KeywordFamily) (Maybe SlotName.SlotName)
   | -- | CR 120.1 / 608.2i: it was dealt damage this turn, read off the log.
     --
     -- Object.damage would miss a wither or infect source (CR 120.3d). Just a

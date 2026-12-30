@@ -957,7 +957,7 @@ effectPlayerRefs effect = case effect of
       LibraryPlacement.ArrangedBy arrival -> [ArrangedArrival.chooser arrival]
       LibraryPlacement.EndChosenBy chooser -> Maybe.maybeToList chooser
       _ -> []
-  Effect.Draw (Draw.MkDraw ref _ _ _ _ _) -> [ref]
+  Effect.Draw (Draw.MkDraw ref _ _ _ _ _ _) -> [ref]
   Effect.Mill (Mill.MkMill ref _ _ _) -> [ref]
   Effect.Reveal (Reveal.MkReveal _ _ revealer) -> Maybe.maybeToList revealer
   Effect.FromOutsideTheGame {} -> []
@@ -1422,7 +1422,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ExchangeBlocks (ExchangeBlocks.MkExchangeBlocks firstSlot secondSlot) -> insertOne firstSlot (oneSlot secondSlot)
   Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement duration _) -> joinTwo (joinTwo (joinSlots (fmap quantitySlots (riderQuantities riders <> placementQuantities placement))) (riderSlots riders)) (foldMap moveDurationSlots duration)
   -- CR 121.1's bound slot is a DEFINITION, not a read: see boundSlots below.
-  Effect.Draw (Draw.MkDraw _ quantity _ _ _ _) -> quantitySlots quantity
+  Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> quantitySlots quantity
   -- The tally's slot and CR 701.17c's are DEFINITIONS, not reads: see boundSlots
   -- below.
   Effect.Mill (Mill.MkMill _ quantity _ _) -> quantitySlots quantity
@@ -1757,7 +1757,7 @@ moveDurationSlots :: MoveDuration.MoveDuration -> Map.Map SlotName.SlotName Slot
 moveDurationSlots duration = case duration of
   MoveDuration.UntilLeavesTheBattlefield watched -> foldMap oneSlot watched
   MoveDuration.UntilAnOpponentBecomesTheMonarch -> Map.empty
-  MoveDuration.UntilAPlayerPlaneswalks -> Map.empty
+  MoveDuration.UntilAPlayerPlaneswalks _ -> Map.empty
 
 -- CR 611.2b: only ForAsLongAs carries a Quantity, through its Condition.
 durationSlots :: Duration.Duration -> Map.Map SlotName.SlotName SlotArity.SlotArity
@@ -2439,7 +2439,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- The entry rider nests a Quantity of its own, CR 122.6's count per kind; the
   -- ref's is effectObjectRefs' above.
   Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _ _) -> Foldable.all Quantity.slotsAreExhaustive (riderQuantities riders <> placementQuantities placement)
-  Effect.Draw (Draw.MkDraw _ quantity _ _ _ _) -> Quantity.slotsAreExhaustive quantity
+  Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Mill (Mill.MkMill _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Reveal {} -> True
   Effect.LookAt {} -> True
@@ -2775,7 +2775,7 @@ hasRead wanted =
         -- The entry rider is a nested position of its own, CR 122.6's count per
         -- kind, and no ObjectRef holds it.
         Effect.MoveToZone (MoveToZone.MkMoveToZone _ _ riders _ _ placement _ _) -> Foldable.any (Quantity.hasRead wanted) (riderQuantities riders <> placementQuantities placement)
-        Effect.Draw (Draw.MkDraw _ quantity _ _ _ _) -> Quantity.hasRead wanted quantity
+        Effect.Draw (Draw.MkDraw _ quantity _ _ _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Mill (Mill.MkMill _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.Reveal {} -> False
         Effect.LookAt {} -> False
@@ -3034,7 +3034,7 @@ boundSlots effect = case effect of
   Effect.Fateseal {} -> Set.empty
   -- CR 701.30b / 701.30d: whether the controller won, and, where the card
   -- reads it, the opponent they clashed with.
-  Effect.Clash clash -> Set.singleton (Clash.slot clash) <> foldMap Set.singleton (Clash.opponent clash)
+  Effect.Clash clash -> Set.singleton (Clash.slot clash) <> foldMap (foldMap Set.singleton) [Clash.opponent clash, Clash.winner clash, Clash.winningCard clash]
   Effect.AsYouCascade {} -> Set.empty
   Effect.Explore {} -> Set.empty
   Effect.Assemble {} -> Set.empty
@@ -3120,7 +3120,7 @@ boundSlots effect = case effect of
   -- (CR 701.38b, Plea for Power). For a player vote it is the one slot holding
   -- every player's tally (Mob Verdict).
   Effect.Vote (Vote.MkVote _ choices _ _) -> case choices of
-    VoteChoices.Objects objects -> Set.singleton (VoteObjects.slot objects)
+    VoteChoices.Objects objects -> Set.singleton (VoteObjects.slot objects) <> foldMap Set.singleton (VoteObjects.others objects)
     VoteChoices.Words voteWords -> Set.fromList (NonEmpty.toList voteWords)
     VoteChoices.Players players -> Set.singleton (VotePlayers.slot players)
   -- The high bid and the high bidder, for the instructions that act on them.
@@ -3140,7 +3140,7 @@ boundSlots effect = case effect of
   -- CR 121.1's cards "drawn this way", as CR 400.7's incarnations in the hand
   -- they arrived in, the players who drew them, those a replacement drew, and
   -- those of a resized instruction.
-  Effect.Draw (Draw.MkDraw _ _ mSlot mDrawers mCounted mAmong) -> foldMap (foldMap Set.singleton) [mSlot, mDrawers, mCounted, mAmong]
+  Effect.Draw (Draw.MkDraw _ _ mSlot mDrawers mCounted mAmong _) -> foldMap (foldMap Set.singleton) [mSlot, mDrawers, mCounted, mAmong]
   -- CR 701.9a's cards "discarded this way", as CR 400.7's incarnations.
   --
   -- PROVEN rather than fenced: Psychic Miasma's second clause counts over CR

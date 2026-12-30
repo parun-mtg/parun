@@ -16,6 +16,10 @@ data Measure
     BasePower
   | -- | CR 208.4b: toughness through layer 7b, before what modifies it.
     BaseToughness
+  | -- | CR 208.2: the printed power, whatever set or modified it since.
+    PrintedPower
+  | -- | CR 208.2: the printed toughness, whatever set or modified it since.
+    PrintedToughness
   | -- | CR 202.3: mana value.
     ManaValue
   | -- | CR 105.2: how many of the five colours the object is.
@@ -50,6 +54,8 @@ every =
     TotalPowerAndToughness,
     BasePower,
     BaseToughness,
+    PrintedPower,
+    PrintedToughness,
     ManaValue,
     ColorCount,
     CreatureTypeCount,

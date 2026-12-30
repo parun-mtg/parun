@@ -69,7 +69,7 @@ loyaltyAmountOf component = case component of
   CostComponent.DiscardThis _ -> Nothing
   CostComponent.RevealThis -> Nothing
   CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
-  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.PayPlayerCounters _ _ -> Nothing
   -- Nothing, and this is the LOAD-BEARING arm of the component: CR 606.4's
   -- loyalty symbol is what CR 606.2 reads to call an ability a loyalty ability,
   -- and a Just here would ration Barkhide Troll's ability to once a turn (CR

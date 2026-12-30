@@ -15,11 +15,13 @@ codec =
     tagOf
     [ Arm.optionalPayload "UntilLeavesTheBattlefield" SlotName.codec MoveDuration.UntilLeavesTheBattlefield (\x -> case x of MoveDuration.UntilLeavesTheBattlefield y -> Just y; _ -> Nothing),
       Arm.nullary "UntilAnOpponentBecomesTheMonarch" MoveDuration.UntilAnOpponentBecomesTheMonarch,
-      Arm.nullary "UntilAPlayerPlaneswalks" MoveDuration.UntilAPlayerPlaneswalks
+      Arm.nullary "UntilAPlayerPlaneswalks" (MoveDuration.UntilAPlayerPlaneswalks False),
+      Arm.nullary "UntilPlaneswalkedAwayFrom" (MoveDuration.UntilAPlayerPlaneswalks True)
     ]
 
 tagOf :: MoveDuration.MoveDuration -> String
 tagOf x = case x of
   MoveDuration.UntilLeavesTheBattlefield {} -> "UntilLeavesTheBattlefield"
   MoveDuration.UntilAnOpponentBecomesTheMonarch {} -> "UntilAnOpponentBecomesTheMonarch"
-  MoveDuration.UntilAPlayerPlaneswalks {} -> "UntilAPlayerPlaneswalks"
+  MoveDuration.UntilAPlayerPlaneswalks False -> "UntilAPlayerPlaneswalks"
+  MoveDuration.UntilAPlayerPlaneswalks True -> "UntilPlaneswalkedAwayFrom"

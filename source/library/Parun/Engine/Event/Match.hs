@@ -1131,9 +1131,9 @@ additionalLeavingTriggers gs you bearer group looksBack departed dies
   | otherwise = 0
 
 -- CR 603.2d: how many additional times `bearer`'s triggered ability triggers on
--- the event of `group`, for a bearer that was a permanent (CR 110.1) or a spell
--- (CR 112.1) then. Read off the board the ability itself reads: the one after
--- the event, or for `looksBack` the one before it (CR 603.10a), so a doubler
+-- the event of `group`, for a bearer `bearerBoard` finds: a permanent, a spell or
+-- a card in the command zone. Read off the board the ability itself reads: the
+-- one after the event, or for `looksBack` the one before it (CR 603.10a), so a doubler
 -- that left in the event counts (Teysa Karlov's and Drivnod's rulings). A
 -- look-back ability's event with no such board (CR 701.6a, 701.31) moved no
 -- permanent, so the after board answers.
@@ -1210,13 +1210,15 @@ additionalPlayerTriggers gs you bearer group looksBack event =
         _ -> 0
 
 -- The board `bearer`'s ability on the event of `group` reads, while the bearer
--- is a permanent or a spell on it (`additionalTriggers`); which of the two an
--- effect admits is its own filter's to say.
+-- is a permanent, a spell or an object in the command zone on it
+-- (`additionalTriggers`); which of them an effect admits is its own filter's to
+-- say. The Fractured Realities scenario in data/scenarios/planechase proves the
+-- command zone (CR 901.7).
 bearerBoard :: GameState.GameState -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> Maybe GameState.GameState
 bearerBoard gs bearer group looksBack =
   let after = gameAfter group gs
       before = if looksBack then Maybe.maybeToList (Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))) else []
-      stands board = Set.member bearer (GameState.battlefield board) || Foldable.elem bearer (Game.allStacks board)
+      stands board = Set.member bearer (GameState.battlefield board) || Set.member bearer (GameState.command board) || Foldable.elem bearer (Game.allStacks board)
    in Foldable.find stands (before <> [after])
 
 -- The game filed immediately after `entrant` entered the battlefield, or the

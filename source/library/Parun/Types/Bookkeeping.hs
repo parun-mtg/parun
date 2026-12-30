@@ -62,6 +62,8 @@ data Bookkeeping = MkBookkeeping
     undone :: !(Map.Map PlayerId.PlayerId Undoing.Undoing),
     -- | CR 603.12: how many draws or mills fell short; only rises, so one's is a difference.
     fellShort :: !Natural.Natural,
+    -- | CR 121.1: whether the draw under way takes the library's bottom card (Draw.fromBottom).
+    drawingFromBottom :: !Bool,
     -- | CR 608.2c: the names each resolving object's loops left their members under as a group.
     --
     -- Written whether or not the body did anything, so

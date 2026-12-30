@@ -27,6 +27,7 @@ import qualified Parun.Types.MoveCardsFromGraveyard as MoveCardsFromGraveyard
 import qualified Parun.Types.MoveCardsFromHand as MoveCardsFromHand
 import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
+import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
@@ -73,8 +74,8 @@ data CostComponent keyword
     RevealThis
   | -- | CR 118.12: put one matching card from the payer's hand onto the battlefield.
     PutCardFromHandOntoBattlefield (Filter.Filter keyword)
-  | -- | CR 107.14: pay this many energy counters.
-    PayEnergy CostAmount.CostAmount
+  | -- | CR 107.14: pay this many of the player's counters of this kind.
+    PayPlayerCounters PlayerCounterKind.PlayerCounterKind CostAmount.CostAmount
   | -- | CR 606.4: put this many loyalty counters on the permanent the cost is on.
     AddLoyaltyToThis Natural.Natural
   | -- | CR 606.4: remove this many loyalty counters from the permanent, if it has them (CR 606.6).

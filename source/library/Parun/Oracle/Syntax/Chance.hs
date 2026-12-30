@@ -45,7 +45,7 @@ otherSlot = SlotName.MkSlotName (Text.pack "other")
 -- of it may be asked.
 taken :: (Eq card, Eq ability) => Grammar (Effect.Effect card ability)
 taken =
-  let clash = Effect.Clash Clash.MkClash {Clash.slot = wonSlot, Clash.opponent = Nothing, Clash.with = Nothing}
+  let clash = Effect.Clash Clash.MkClash {Clash.slot = wonSlot, Clash.opponent = Nothing, Clash.winner = Nothing, Clash.winningCard = Nothing, Clash.with = Nothing}
       coin = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = FlipCoin.defaultReading, FlipCoin.slot = flipSlot, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
       tossed count = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = count, FlipCoin.reading = FlipCoin.defaultReading, FlipCoin.slot = winsSlot, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
       rolled n = RollDie.MkRollDie {RollDie.sides = Integer.toNaturalSaturating n, RollDie.count = RollDie.defaultCount, RollDie.keep = Nothing, RollDie.modifier = Nothing, RollDie.reading = RollDie.defaultReading, RollDie.slot = resultSlot, RollDie.other = Nothing, RollDie.roller = RollDie.defaultRoller, RollDie.extreme = Nothing, RollDie.store = Nothing}

@@ -1211,6 +1211,12 @@ prohibitsCounters pid kind gs =
 prohibitsBecomingMonarch :: PlayerId.PlayerId -> GameState.GameState -> Bool
 prohibitsBecomingMonarch = forbids (== ForbiddenAct.BecomeMonarch)
 
+-- CR 700.13 / 101.2: is `pid` forbidden from committing a crime? Asked by
+-- Parun.Engine.Target of each recipient it would offer (Jace's Thuuuuunder
+-- Junction).
+prohibitsCrimes :: PlayerId.PlayerId -> GameState.GameState -> Bool
+prohibitsCrimes = forbids (== ForbiddenAct.CommitCrime)
+
 -- CR 704.5i / 704.5j: does the state-based action not apply to `oid`, a
 -- permanent `pid` controls (Sanctum Lurker, Hall of Echoes, Spider-Verse)? A
 -- DISJUNCTION: one applicable row whose filter `oid` matches exempts it. The
@@ -5000,6 +5006,7 @@ prohibitsMore act count pid gs =
         ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.CommitCrime -> False
         ForbiddenAct.CausedTo {} -> False
         ForbiddenAct.BlockWithMoreThan _ -> False
    in forbids reaches pid gs
@@ -5019,6 +5026,7 @@ prohibitsPayingLife subject pid gs =
         ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.MoreThanEachTurn {} -> False
         ForbiddenAct.BecomeMonarch -> False
+        ForbiddenAct.CommitCrime -> False
         ForbiddenAct.CausedTo {} -> False
         ForbiddenAct.BlockWithMoreThan _ -> False
    in forbids reaches pid gs

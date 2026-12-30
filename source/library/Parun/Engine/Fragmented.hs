@@ -608,7 +608,7 @@ records reading event = case reading of
   HistoryRead.Mills -> milled event
   HistoryRead.Moves -> moved event
   HistoryRead.PlanarRolls -> planarDieRolled event
-  HistoryRead.Planeswalks -> MoveDuration.isPlaneswalk event
+  HistoryRead.Planeswalks -> MoveDuration.isPlaneswalk Nothing event
   HistoryRead.Regenerations -> Maybe.isJust (Game.regeneratedOf event)
   HistoryRead.Resolutions -> Maybe.isJust (Game.abilityResolved event)
   HistoryRead.Sacrifices -> sacrificed event

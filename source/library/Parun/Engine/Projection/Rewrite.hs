@@ -342,7 +342,7 @@ rewriteNewWord families pairs newWord = case newWord of
 -- An amass's subtype word (CR 612.2a); empower Jace prints none.
 rewriteAmassKind :: [(TextWord.TextWord, TextWord.TextWord)] -> AmassKind.AmassKind -> AmassKind.AmassKind
 rewriteAmassKind pairs kind = case kind of
-  AmassKind.Army subtype -> AmassKind.Army (swapWordIn WordFamily.CreatureType pairs subtype)
+  AmassKind.Army subtype color -> AmassKind.Army (swapWordIn WordFamily.CreatureType pairs subtype) color
   AmassKind.EmpowerJace -> AmassKind.EmpowerJace
 
 -- swapTextWordIn over a subtype word of one family.

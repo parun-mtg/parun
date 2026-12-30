@@ -48,7 +48,7 @@ isPast f = case f of
   Filter.DealtDamageThisTurn {} -> True
   Filter.DealtDamageTo _ -> True
   Filter.ActedOnThisTurn _ -> True
-  Filter.TappedToPaySourceThisTurn _ -> True
+  Filter.TappedToPaySourceThisTurn _ _ -> True
   Filter.ActivatedThisTurn -> True
   Filter.ControlledSinceTurnBegan -> True
   Filter.CountersMovedThisTurn _ _ -> True
@@ -106,7 +106,7 @@ did number =
           -- CR 700.10.
           Grammar.exactly (was <> "activated this turn") Filter.ActivatedThisTurn,
           paying "crewed " (Filter.ActedOnThisTurn (ActedOn.MkActedOn PairedAction.Crew Actor.Candidate)),
-          paying "saddled " (Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Saddle))
+          paying "saddled " (Filter.TappedToPaySourceThisTurn (Just KeywordFamily.Saddle) Nothing)
         ]
 
 declared :: DeclaredRole.DeclaredRole PlayerRelation.PlayerRelation Conjunct -> Conjunct

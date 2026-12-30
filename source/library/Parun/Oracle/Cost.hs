@@ -312,8 +312,8 @@ component self named c =
           (Zone.Hand, CostDestination.Exile) -> [Text.pack "Exile " <> self <> Text.pack " from your hand"]
           (Zone.Graveyard, CostDestination.LibraryBottom) -> [Text.pack "Put " <> self <> Text.pack " from your graveyard on the bottom of your library"]
           _ -> []
-        CostComponent.PayEnergy (CostAmount.Fixed n) | n > 0 -> [Text.pack "Pay " <> Prose.symbols energy (toInteger n)]
-        CostComponent.PayEnergy (CostAmount.Announced _) -> [Text.pack "Pay X " <> energy]
+        CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Fixed n) | n > 0 -> [Text.pack "Pay " <> Prose.symbols energy (toInteger n)]
+        CostComponent.PayPlayerCounters PlayerCounterKind.Energy (CostAmount.Announced _) -> [Text.pack "Pay X " <> energy]
         CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed n) f sharing becoming) | Maybe.isNothing sharing || n > 1 -> do
           -- Free: "two artifacts and/or creatures" (Adaptive Gemguard).
           p <- ListUtils.nubOrd (Filter.phrase f named <> Filter.phraseJoining Filter.Inclusive f named)
@@ -437,6 +437,7 @@ playerCounterWord kind = Text.pack $ case kind of
   PlayerCounterKind.Experience -> "experience"
   PlayerCounterKind.Point -> "point"
   PlayerCounterKind.Contract -> "contract"
+  PlayerCounterKind.Merch -> "merch"
 
 -- | One object of a filter, named as a card: "land card", "Shrine card".
 singular :: (k -> [Text.Text]) -> Filter.Noun -> Filter.Type.Filter k -> [Text.Text]

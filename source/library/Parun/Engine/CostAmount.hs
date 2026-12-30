@@ -77,7 +77,7 @@ criterionReadsOfX = criterionReads Binding.variableX
 traverseAmount :: (Applicative f) => (CostAmount.CostAmount -> f CostAmount.CostAmount) -> CostComponent.CostComponent keyword -> f (CostComponent.CostComponent keyword)
 traverseAmount f component = case component of
   CostComponent.PayLife amount -> CostComponent.PayLife <$> f amount
-  CostComponent.PayEnergy amount -> CostComponent.PayEnergy <$> f amount
+  CostComponent.PayPlayerCounters kind amount -> CostComponent.PayPlayerCounters kind <$> f amount
   CostComponent.RemoveLoyaltyFromThis amount -> CostComponent.RemoveLoyaltyFromThis <$> f amount
   CostComponent.Blight blight -> (\amount -> CostComponent.Blight blight {BlightCost.amount = amount}) <$> f (BlightCost.amount blight)
   -- The announcement fixes CR 701.67b's ceiling exactly as it fixes the {X}

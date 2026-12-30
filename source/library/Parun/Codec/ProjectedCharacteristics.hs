@@ -77,6 +77,8 @@ codec =
       <*> Fields.defaulted "toughness" Nothing (Common.maybe Common.integer) PC.toughness
       <*> Fields.defaulted "basePower" Nothing (Common.maybe Common.integer) PC.basePower
       <*> Fields.defaulted "baseToughness" Nothing (Common.maybe Common.integer) PC.baseToughness
+      <*> Fields.defaulted "printedPower" Nothing (Common.maybe Common.integer) PC.printedPower
+      <*> Fields.defaulted "printedToughness" Nothing (Common.maybe Common.integer) PC.printedToughness
       <*> Fields.defaulted "loyalty" Nothing (Common.maybe Loyalty.codec) PC.loyalty
       <*> Fields.defaulted "defense" Nothing (Common.maybe Defense.codec) PC.defense
       <*> Fields.defaulted "intensity" Nothing (Common.maybe Common.integer) PC.intensity

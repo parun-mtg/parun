@@ -14,6 +14,18 @@ import qualified Parun.Types.Measure as Measure
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Measure" $ do
+  Spec.it s "PrintedToughness" $
+    CommonSpec.assertCodec
+      s
+      Measure.codec
+      Measure.PrintedToughness
+      " \"PrintedToughness\" "
+  Spec.it s "PrintedPower" $
+    CommonSpec.assertCodec
+      s
+      Measure.codec
+      Measure.PrintedPower
+      " \"PrintedPower\" "
   Spec.it s "ManaValue" $
     CommonSpec.assertCodec
       s

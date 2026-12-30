@@ -717,6 +717,7 @@ filterChildren children predicate = case predicate of
   Filter.HasName _ -> pure predicate
   Filter.HasNameOriginallyPrintedIn _ -> pure predicate
   Filter.NameWordsAtLeast _ -> pure predicate
+  Filter.NameHasLetter _ -> pure predicate
   Filter.HasKeyword k -> fmap Filter.HasKeyword (keyword children k)
   Filter.HasKeywordFamily _ -> pure predicate
   Filter.HasEnchant _ -> pure predicate
@@ -768,6 +769,8 @@ filterChildren children predicate = case predicate of
   Filter.OfSpecificPlayer _ -> pure predicate
   -- ONE: the one player the slot names, HeldByBound's reading.
   Filter.OfBoundPlayer name -> fmap Filter.OfBoundPlayer (slot children SlotArity.One name)
+  -- ONE: HeldBy's neighbor above.
+  Filter.IsPlayer (ControllerRelation.Neighbor neighbor (Just name)) -> fmap (Filter.IsPlayer . ControllerRelation.Neighbor neighbor . Just) (slot children SlotArity.One name)
   Filter.IsPlayer _ -> pure predicate
   Filter.IsPlayerInRole _ -> pure predicate
   -- ONE: the controller of the one object the slot names (CR 608.2h), read
@@ -806,7 +809,7 @@ filterChildren children predicate = case predicate of
   Filter.CantPayKeywordCost _ -> pure predicate
   Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> fmap (Filter.ActedOnThisTurn . ActedOn.MkActedOn action) (actorChildren children actor)
   Filter.ConvokedSourceThisTurn -> pure predicate
-  Filter.TappedToPaySourceThisTurn _ -> pure predicate
+  Filter.TappedToPaySourceThisTurn paying named -> Filter.TappedToPaySourceThisTurn paying <$> traverse (slot children SlotArity.Many) named
   Filter.DealtDamageThisTurn kind by excess n window -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n window) (traverse (nest children) by)
   Filter.LostLifeThisTurn -> pure predicate
   Filter.ActivatedThisTurn -> pure predicate
@@ -1027,6 +1030,7 @@ quantityChildren children quantity =
         TurnTally.ActionsDone _ -> pure tally
         TurnTally.DilemmasFaced -> pure tally
         TurnTally.CrimesCommitted -> pure tally
+        TurnTally.PlanarDieRolls -> pure tally
         TurnTally.LandsPlayed _ -> pure tally
         TurnTally.CountersLost _ -> pure tally
    in case quantity of
@@ -1044,6 +1048,7 @@ quantityChildren children quantity =
         Quantity.UniqueVowelsOnSticker name -> fmap Quantity.UniqueVowelsOnSticker (slot children SlotArity.Amount name)
         Quantity.VotesReceived (VotesReceived.MkVotesReceived name ref) -> fmap Quantity.VotesReceived (VotesReceived.MkVotesReceived <$> slot children SlotArity.Amount name <*> player children ref)
         Quantity.LettersOnNameStickers _ -> pure quantity
+        Quantity.LettersInName _ -> pure quantity
         Quantity.NameStickers _ -> pure quantity
         Quantity.PowerOfStickers -> pure quantity
         Quantity.ToughnessOfStickers -> pure quantity
@@ -1382,7 +1387,7 @@ effectChildren c effect = case effect of
   Effect.Unattach ref -> fmap Effect.Unattach (onObjectRef c ref)
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone riders named origin placement duration piling) ->
     fmap Effect.MoveToZone (MoveToZone.MkMoveToZone <$> onObjectRef c ref <*> pure zone <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> pure origin <*> onPlacement c placement <*> traverse (onMoveDuration c) duration <*> pure piling)
-  Effect.Draw (Draw.MkDraw who quantity named drawers counted among) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted <*> traverse (onSlot c) among)
+  Effect.Draw (Draw.MkDraw who quantity named drawers counted among fromBottom) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted <*> traverse (onSlot c) among <*> pure fromBottom)
   Effect.Mill (Mill.MkMill who quantity tally named) -> fmap Effect.Mill (Mill.MkMill <$> onPlayer c who <*> onQuantity c quantity <*> traverse (millTallyChildren c) tally <*> traverse (onSlot c) named)
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
   Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick) ->
@@ -1393,7 +1398,7 @@ effectChildren c effect = case effect of
   Effect.Scry x -> fmap Effect.Scry (playerQuantityChildren c x)
   Effect.Surveil (Surveil.MkSurveil who quantity named) -> fmap Effect.Surveil (Surveil.MkSurveil <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Fateseal x -> fmap Effect.Fateseal (playerQuantityChildren c x)
-  Effect.Clash (Clash.MkClash named opponent with) -> fmap Effect.Clash (Clash.MkClash <$> onSlot c named <*> traverse (onSlot c) opponent <*> traverse (onPlayer c) with)
+  Effect.Clash (Clash.MkClash named opponent winner card with) -> fmap Effect.Clash (Clash.MkClash <$> onSlot c named <*> traverse (onSlot c) opponent <*> traverse (onSlot c) winner <*> traverse (onSlot c) card <*> traverse (onPlayer c) with)
   Effect.AsYouCascade named -> fmap Effect.AsYouCascade (onSlot c named)
   Effect.Explore ref -> fmap Effect.Explore (onObjectRef c ref)
   Effect.Connive (Connive.MkConnive quantity ref) -> fmap Effect.Connive (Connive.MkConnive <$> onQuantity c quantity <*> onObjectRef c ref)
@@ -1899,7 +1904,7 @@ groupingChildren c grouping = case grouping of
 -- slots, or the players' slot.
 voteChoicesChildren :: (Applicative f) => EffectChildren card ability f -> VoteChoices.VoteChoices -> f VoteChoices.VoteChoices
 voteChoicesChildren c choices = case choices of
-  VoteChoices.Objects (VoteObjects.MkVoteObjects filter_ named anyVotes graveyards) -> fmap VoteChoices.Objects (VoteObjects.MkVoteObjects <$> onFilter c filter_ <*> onSlot c named <*> pure anyVotes <*> pure graveyards)
+  VoteChoices.Objects (VoteObjects.MkVoteObjects filter_ named anyVotes others graveyards) -> fmap VoteChoices.Objects (VoteObjects.MkVoteObjects <$> onFilter c filter_ <*> onSlot c named <*> pure anyVotes <*> traverse (onSlot c) others <*> pure graveyards)
   VoteChoices.Words slots -> fmap VoteChoices.Words (traverse (onSlot c) slots)
   VoteChoices.Players (VotePlayers.MkVotePlayers another named) -> fmap (VoteChoices.Players . VotePlayers.MkVotePlayers another) (onSlot c named)
 
@@ -2584,7 +2589,7 @@ costComponentChildren c component = case component of
   CostComponent.DiscardThis _ -> pure component
   CostComponent.RevealThis -> pure component
   CostComponent.PutCardFromHandOntoBattlefield criterion -> CostComponent.PutCardFromHandOntoBattlefield <$> costFilter c criterion
-  CostComponent.PayEnergy amount -> CostComponent.PayEnergy <$> costAmountChildren c amount
+  CostComponent.PayPlayerCounters kind amount -> CostComponent.PayPlayerCounters kind <$> costAmountChildren c amount
   -- CR 606.3: once per turn, so paying reads the turn's loyalty activations.
   CostComponent.AddLoyaltyToThis _ -> component <$ costLooksBack c HistoryRead.LoyaltyActivations
   CostComponent.RemoveLoyaltyFromThis amount -> CostComponent.RemoveLoyaltyFromThis <$ costLooksBack c HistoryRead.LoyaltyActivations <*> costAmountChildren c amount
@@ -2842,6 +2847,7 @@ playerEffectChildren c effect = case effect of
     ForbiddenAct.LoseLife _ -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
+    ForbiddenAct.CommitCrime -> pure effect
     ForbiddenAct.BlockWithMoreThan _ -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
       PlayerEffect.Cant . ForbiddenAct.CausedTo . ForbiddenCausing.MkForbiddenCausing act cause kind <$> playerFilter c matching
@@ -4366,6 +4372,7 @@ modificationChildren c modification = case modification of
       CostKeyword.Encore _ -> pure costKeyword
       CostKeyword.Disguise -> pure costKeyword
       CostKeyword.Blitz -> pure costKeyword
+      CostKeyword.Evoke _ -> pure costKeyword
       CostKeyword.Harmonize -> pure costKeyword
       CostKeyword.Mayhem -> pure costKeyword
       CostKeyword.Replicate -> pure costKeyword

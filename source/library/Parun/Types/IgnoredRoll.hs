@@ -9,4 +9,6 @@ data IgnoredRoll
     Lowest
   | -- | CR 706.6 / 901.3a: one of one or more planar dice, the roller's choice.
     OnePlanar
+  | -- | CR 706.6 / 901.9d: one result of dice of any kind, the roller's choice.
+    One
   deriving (Bounded, Enum, Eq, Ord, Show)
