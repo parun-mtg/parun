@@ -54,6 +54,7 @@ import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
@@ -164,6 +165,7 @@ import qualified Parun.Types.PlayAllowance as PlayAllowance
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayBudget as PlayBudget
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
@@ -3078,8 +3080,24 @@ castSpell perform = castSpellWith perform CastDoor.InWindow
 --
 -- castProposed joins `spending` with the held permission's rider for a cast
 -- made under that permission.
+--
+-- A cast reversed after its modes were drawn at random is made again, the draw
+-- standing (Bookkeeping.drawnModes), until the same answers fail twice, as an
+-- offered cast's do
+-- (docs/decisions/whether-a-cast-taken-back-after-its-mode-is-drawn-draws-again.md).
 castSpellWith :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
-castSpellWith perform door pid oid name facing = Event.announcing $ do
+castSpellWith perform door pid oid name facing =
+  let attempt failed = do
+        ((), answered) <- Replay.recording (castSpellOnce perform door pid oid name facing)
+        gs <- State.get
+        let drawn = Map.member oid (Bookkeeping.drawnModes (GameState.bookkeeping gs))
+            reversed = Foldable.any ((/= Zone.Stack) . Object.zone) (Game.lookupObject oid gs)
+        Monad.when (drawn && reversed && Set.notMember answered failed) (attempt (Set.insert answered failed))
+   in attempt Set.empty
+
+-- One making of castSpellWith's cast.
+castSpellOnce :: ManaAbilityPerformer.ManaAbilityPerformer -> CastDoor.CastDoor -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Game.Type.Game ()
+castSpellOnce perform door pid oid name facing = Event.announcing $ do
   let (timed, offer) = case door of
         CastDoor.InWindow -> (True, Nothing)
         CastDoor.WhileSearching -> (False, Nothing)
@@ -4470,7 +4488,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- casting was proposed, which is the state before CR 601.2a's move. CR
       -- 601.6 says the same for a permission lost after the proposal completes.
       reject :: Game.Type.Game ()
-      reject = State.put before >> Game.noteUndoing pid Undoing.IllegalProposal
+      reject = State.modify' (\gs2 -> Game.keepingDrawnModes gs2 before) >> Game.noteUndoing pid Undoing.IllegalProposal
   -- CR 702.42a: entwine, asked BEFORE the mode choice CR 601.2b lists first,
   -- because that rule states the widened selection and the extra payment as ONE
   -- decision.
@@ -4568,6 +4586,13 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
   chosenModes <- case Modal.forcedSelection legal selection of
     _ | entwineWithdrawn -> pure Seq.empty
     Just forced -> pure forced
+    -- CR 700.2a: "choose one at random", the modes an earlier cast of this card
+    -- drew standing (Bookkeeping.drawnModes) while they can be chosen.
+    Nothing
+      | Modal.drawsModes selection -> do
+          let drawable = Modal.selections legal selection
+          drawn <- State.gets (Map.lookup oid . Bookkeeping.drawnModes . GameState.bookkeeping)
+          Maybe.fromMaybe Seq.empty <$> maybe (Game.drawSelection drawable) (pure . Just) (Monad.mfilter (\modes -> Foldable.elem modes drawable) drawn)
     -- CR 700.2e: asked of the chooser, who need not be the caster.
     Nothing -> fmap Seq.sort (Game.choose (Prompt.ChooseModes (Decide.deciderFor modeChooser gs) modeChooser sid legal selection))
   -- Reject-not-repair: an answer that does not satisfy the printed instruction --
@@ -4580,6 +4605,11 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- with the rest of the proposal.
       Monad.when (Modal.facesDilemma chosenModes modal) $
         State.modify' (Event.recordEvent (GameEvent.Instructed (Instructed.MkInstructed InstructedAct.FaceDilemma (Just modeChooser) sid)))
+      -- CR 700.2a: drawn at random, whether or not one selection alone was
+      -- legal. The event is rewound as the dilemma's is; the draw is not.
+      Monad.when (Modal.drawsModes selection) $ do
+        State.modify' (Event.recordAct PlayerAction.ChooseModeAtRandom modeChooser)
+        State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.drawnModes = Map.insert oid chosenModes (Bookkeeping.drawnModes (GameState.bookkeeping g))}})
       -- CR 601.2b: the cost to be paid is announced after the modes and before
       -- X and targets. Only PAYABLE candidates are offered (CR 118.9b makes an
       -- alternative optional); one payable candidate is forced and unprompted.

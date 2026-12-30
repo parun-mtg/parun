@@ -3,6 +3,7 @@
 module Parun.Types.Bookkeeping where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
@@ -11,6 +12,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KnownPrintings as KnownPrintings
 import qualified Parun.Types.LoopTally as LoopTally
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
@@ -60,6 +62,8 @@ data Bookkeeping = MkBookkeeping
     repeatPicks :: !(Maybe RepeatPicks.RepeatPicks),
     -- | CR 734.1: why each player's action was last reversed, until they next act or declare.
     undone :: !(Map.Map PlayerId.PlayerId Undoing.Undoing),
+    -- | CR 700.2a: the modes drawn at random for each card's cast, kept once CR 734.1 reverses it.
+    drawnModes :: !(Map.Map ObjectId.ObjectId (Seq.Seq ModeIndex.ModeIndex)),
     -- | CR 603.12: how many draws or mills fell short; only rises, so one's is a difference.
     fellShort :: !Natural.Natural,
     -- | CR 121.1: whether the draw under way takes the library's bottom card (Draw.fromBottom).

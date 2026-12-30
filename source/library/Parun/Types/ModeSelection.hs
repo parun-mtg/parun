@@ -23,9 +23,11 @@ import qualified Parun.Types.Quantity as Quantity
 -- being put on the stack (CR 603.3c) settle it.
 --
 -- 'ChooseExactlyAtRandom' is "choose one at random", drawn from the legal modes
--- when they would be chosen (CR 700.2b). Not implemented: on a spell, whose
--- caster would be asked (#14011). Parun.AbilitySlotLintSpec's "no spell or
--- activated ability picks its modes at random" keeps it off both.
+-- when they would be chosen (CR 700.2a, 700.2b).
+--
+-- Unprinted: on an activated ability, whose player would be asked.
+-- Parun.AbilitySlotLintSpec's "no activated ability picks its modes at random"
+-- keeps it out of card data.
 --
 -- CR 702.42a's entwine is not here: Parun.Engine.Cast substitutes
 -- Modal.modeCount for the one cast that entwines.
