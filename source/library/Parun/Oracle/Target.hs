@@ -616,16 +616,7 @@ object context determiner ref = case ref of
     All -> do
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p
-      -- "all other permanents except for lands and tokens" (Elspeth Tirel) for the
-      -- two negations "nonland, nontoken" conjoins.
-      let exceptions = [Filter.Type.Not (Filter.Type.HasCardType CardType.Land), Filter.Type.Not Filter.Type.IsToken]
-          excepting = case f of
-            Filter.Type.And fs | Foldable.all (\e -> Foldable.elem e fs) exceptions -> do
-              q <- Filter.phrase (Filter.Type.And (filter (\e -> Foldable.notElem e exceptions) fs)) (keyword context)
-              rest <- Filter.describe Filter.Plural permanent q
-              [MkReference (Text.pack "all " <> rest <> Text.pack " except for lands and tokens") [] Filter.Plural []]
-            _ -> []
-          -- "all permanents other than this artifact" (Worldslayer) for "all
+      let -- "all permanents other than this artifact" (Worldslayer) for "all
           -- other permanents"; "all creatures except for Mageta" (Mageta the
           -- Lion) is the same filter.
           otherThan = case f of
@@ -642,7 +633,7 @@ object context determiner ref = case ref of
               kinds <- traverse (Filter.describe Filter.Plural permanent) qs
               [MkReference (Prose.listing "and" (fmap (Text.pack "all " <>) kinds)) [] Filter.Plural []]
             _ -> []
-      excepting <> [MkReference (Text.pack "all " <> text) [] Filter.Plural []] <> otherThan <> apiece
+      [MkReference (Text.pack "all " <> text) [] Filter.Plural []] <> otherThan <> apiece
     Affected -> do
       p <- Filter.phrase f (keyword context)
       text <- Filter.describe Filter.Plural permanent p

@@ -2708,6 +2708,67 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "awaken on a permanent" (read_ permanent "When ~ enters, draw a card. Awaken 4\8212{5}{U}") []
     Spec.assertEqWith s "bands with other, not quoted" (read_ permanent "Bands with other legendary creatures.") []
 
+  Spec.it s "reads the ways of describing an object that hold after any verb" $ do
+    let creature = Filter.HasCardType CardType.Creature
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
+        spell = Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType CardType.Sorcery)}
+    Foldable.traverse_
+      (inWording spell)
+      [ -- What the last of a list alone has.
+        "Destroy target artifact, enchantment, or creature with flying.",
+        "Exile up to one target artifact or creature with power 4 or greater.",
+        "Tap all artifacts and creatures without flying.",
+        -- An adjective or a noun, of the noun they share.
+        "Return target artifact or non-Aura enchantment card from your graveyard to your hand.",
+        "Return target artifact, enchantment, or legendary card from your graveyard to your hand.",
+        "Search your library for a basic, Sphere, or Locus land card, reveal it, put it into your hand, then shuffle.",
+        "Destroy target tapped or blocking creature.",
+        "Destroy target black or artifact creature.",
+        -- Who controls several.
+        "Exile any number of target creatures controlled by different players.",
+        "Exile up to two target artifacts and/or enchantments controlled by different players.",
+        "Exchange control of two target creatures controlled by different players.",
+        -- What is left out.
+        "Destroy all permanents except for artifacts and lands.",
+        "Destroy all creatures and planeswalkers except for commanders.",
+        "Destroy all creatures except for creatures you control with flying.",
+        "Return all creatures to their owners' hands except for Merfolk, Krakens, and Serpents.",
+        -- Each kind, with what is said of them all.
+        "Destroy each artifact, creature, and enchantment with mana value 3 or less.",
+        -- What is attached.
+        "Destroy all Auras and Equipment attached to target creature.",
+        "Destroy target creature with flying and all Equipment attached to that creature.",
+        "Exile any number of target creatures and all Auras attached to them.",
+        "Destroy target monocolored creature.",
+        "You gain 3 life for each creature attacking you.",
+        "Draw a card for each card you own in exile.",
+        "Copy target instant spell you control with mana value 2 or less.",
+        "Return target spell or permanent to its owner's hand. Draw a card.",
+        "Return target spell or permanent with mana value 1 or greater to its owner's hand.",
+        "Return target card with a kicker ability from your graveyard to your hand.",
+        "Return target card that has an Adventure from your graveyard to your hand.",
+        "Draw cards equal to the greatest power among creatures you control and creature cards in your graveyard.",
+        "Each player gains control of all nontoken permanents they own.",
+        "Search your library for a Plains card, an Island card, and a Swamp card, reveal those cards, put them into your hand, then shuffle."
+      ]
+    Foldable.traverse_
+      (inWording permanent)
+      [ "~ can't be blocked except by Walls and/or creatures with flying.",
+        "Whenever a renowned creature you control attacks, draw a card.",
+        "Whenever a creature you control with a legendary Equipment attached to it attacks, draw a card.",
+        "Whenever you attack a player, target creature that's attacking that player gains first strike until end of turn.",
+        "~ gets +1/+1 for each creature you control with base power or toughness 1.",
+        "Whenever another creature you control with base power and toughness 1/1 enters, draw a card.",
+        "Whenever you cast a spell with an odd mana value, draw a card.",
+        "Auras attached to permanents you control have umbra armor.",
+        "~ gets +X/+X, where X is the greatest power among other Dragons you control and Dragon cards in your graveyard."
+      ]
+    let count_ scope text = Foldable.length (Ability.parse scope (Text.toLower (Text.pack text)))
+    -- What is said of all that a list names, or of none that is no creature.
+    Spec.assertEqWith s "no creature is last" (count_ spell "Destroy target creature or artifact with flying.") 0
+    -- "You control with flying" is of those left out, not of those destroyed.
+    Spec.assertEqWith s "left out" (count_ spell "Destroy all creatures except for creatures you control with flying.") 1
+
   -- CR 601.2, CR 603.7b, CR 608.2h, CR 611.2, CR 701.6a.
   Spec.it s "reads what is so of the spells cast this turn" $ do
     let creature = Filter.HasCardType CardType.Creature

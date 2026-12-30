@@ -3942,14 +3942,16 @@ carryCopyIntoSpell before old new gs = case Game.lookupObject old before of
 -- CR 603.7g: the delayed triggered ability a static ability creates as its
 -- player takes the action it allows -- Spider Climb's "the controller of the
 -- permanent it becomes sacrifices it at the beginning of the next cleanup
--- step", created as the cast completes, so a countered spell's still triggers.
--- The source is the spell and the controller its caster. Keyword.becameSlot
--- names the spell until Parun.Engine.Stack.armBecame renames it to the
--- permanent it becomes, and names nothing if it becomes none.
-armCastUnder :: PlayerId.PlayerId -> ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> GameState.GameState
-armCastUnder caster sid name gs = case Projection.declaredDelayedAbility sid name gs of
+-- step", created as the cast completes, so a countered spell's still triggers;
+-- Jace's Bloomburrow's "when that creature enters", for its {3}. The source is
+-- the object with the static ability, `source`: the spell itself for its own
+-- permission, controlled by its caster. Keyword.becameSlot names the spell
+-- `sid` until Parun.Engine.Stack.armBecame renames it to the permanent it
+-- becomes, and names nothing if it becomes none.
+armCastUnder :: ObjectId.ObjectId -> (ObjectId.ObjectId, PlayerId.PlayerId, AbilityName.AbilityName) -> GameState.GameState -> GameState.GameState
+armCastUnder sid (source, controller, name) gs = case Projection.declaredDelayedAbility source name gs of
   Nothing -> gs
-  Just ability -> Event.armDelayed DelayedKind.Ordinary ability (Projection.delayedSnapshotOf sid gs) sid (Game.acquisitionOf sid gs) Nothing caster (Map.singleton Keyword.becameSlot (Binding.toObject sid)) (Just TurnWindow.AnyTurn) Nothing gs
+  Just ability -> Event.armDelayed DelayedKind.Ordinary ability (Projection.delayedSnapshotOf source gs) source (Game.acquisitionOf source gs) Nothing controller (Map.singleton Keyword.becameSlot (Binding.toObject sid)) (Just TurnWindow.AnyTurn) Nothing gs
 
 -- CR 611.2a / 611.2c: Savage Summoning installs three rows: the flash grant,
 -- whose Duration.UntilUsed names the slot, and two riders that read the slot
@@ -5519,8 +5521,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- event's own reason -- nothing past this line rejects.
                               State.modify' (PlayerEffect.consume (spent castAs <> foldMap (pure . snd) manaCostUsed))
                               -- CR 603.7g: the delayed ability the permission this
-                              -- cast used creates, there for the same reason.
-                              Foldable.traverse_ (State.modify' . armCastUnder pid sid) (CandidateCost.arms chosenCandidate)
+                              -- cast used creates, and each paid optional
+                              -- addition's, there for the same reason.
+                              Foldable.traverse_ (State.modify' . armCastUnder sid) (fmap ((,,) sid pid) (Maybe.maybeToList (CandidateCost.arms chosenCandidate)) <> CandidateCost.additionArms chosenCandidate)
                               -- CR 611.2c: and the spell that used them is "that
                               -- spell" to the rows their sources installed beside
                               -- them (Savage Summoning), for the same reason.
