@@ -336,8 +336,8 @@ parting g =
               Just m
         _ -> Nothing
       spreads s r = case r of
-        ObjectRef.EachMatching _ -> not (draws (snd s))
-        _ -> Foldable.any (\target -> Foldable.elem target (Scope.targeted (fst s))) (subject r)
+        ObjectRef.EachMatching _ -> True
+        _ -> Foldable.any (\target -> Foldable.elem target (Scope.targeted s)) (subject r)
       bound :: ObjectRef.ObjectRef -> Effect
       bound r = Effect.BindObjects BindObjects.MkBindObjects {BindObjects.objects = r, BindObjects.slot = slot, BindObjects.act = Nothing}
       named r s = s {Scope.deeds = (doing ["exiled"] BoundReading.AsBound Noun.Permanent (described s r)) {Scope.done = slot} : Scope.deeds s, Scope.filled = Set.insert slot (Scope.filled s)}
@@ -348,7 +348,7 @@ parting g =
             let loosed = do
                   [e] <- [es]
                   m <- foldMap pure (exiles e)
-                  Monad.guard (cards Zone.Exile after (MoveToZone.ref m) == Just False && spreads (after, rest) (MoveToZone.ref m) && Set.notMember slot (Scope.filled after))
+                  Monad.guard (cards Zone.Exile after (MoveToZone.ref m) == Just False && spreads after (MoveToZone.ref m) && Set.notMember slot (Scope.filled after))
                   [([bound (MoveToZone.ref m), Effect.MoveToZone m {MoveToZone.ref = ObjectRef.InSlot slot}], let final = named (MoveToZone.ref m) after in final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)]
             Attempt.each (if Text.isInfixOf partings rest && not (Foldable.null loosed && draws rest) then loosed else [(es, after, rest)]),
           Grammar.render = \s es -> case es of
