@@ -65,6 +65,7 @@ import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.CandidateCost as CandidateCost
@@ -87,6 +88,7 @@ import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Features as Features
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -150,6 +152,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Weights as Weights
@@ -500,7 +503,7 @@ search registry budget weights prior watched recalled aim breathe clock = Answer
             Just actions <- NonEmpty.nonEmpty (options pid (Asked.game asked) menu) -> do
               deal <- dealing pid (Asked.game asked)
               probe <- deal
-              (action, line) <- best (if Foldable.any (exposes pid (Asked.game asked)) actions then farther budget else budget) Engine.resumePriority pid (Asked.game asked) deal (actions >>= aimed pid probe) (\(a, l) -> maybe (Acted a) (Aimed a) l)
+              (action, line) <- best (if Foldable.any (exposes pid (Asked.game asked)) actions then farther budget else budget) Engine.resumePriority pid (Asked.game asked) deal (Maybe.fromMaybe (fmap (\action -> (action, Nothing)) actions) (NonEmpty.nonEmpty (Foldable.concatMap (aimed pid probe) actions))) (\(a, l) -> maybe (Acted a) (Aimed a) l)
               action <$ aimAt (Just (MkAiming (Asked.game asked) action [] (foldMap NonEmpty.toList line)))
           | otherwise -> aimAt Nothing >> unsearched asked {Asked.prompt = Prompt.ChooseAction decider pid (options pid (Asked.game asked) menu)}
         prompt | Just (decider, pid, how) <- lined prompt, Decider.unwrap decider == pid -> kept decider pid how
@@ -632,17 +635,22 @@ keptBy :: (Monad m) => m (Map.Map PlayerId.PlayerId Kept) -> ((Map.Map PlayerId.
 keptBy kept keep pid = MkAim {held = Game.underneath (fmap (Map.findWithDefault nothingKept pid) kept), hold = Game.underneath . keep . Map.insert pid}
 
 -- | `pid`'s priority action searched: beside each 'Line' it leads to in
--- `world` ('deepest'), where there are two or more, else alone.
-aimed :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> NonEmpty.NonEmpty (Action.Action, Maybe Line)
-aimed pid world action = case deepest False (\through -> linesAfter through [] pid action world) of
-  first : second : rest -> fmap ((,) action . Just) (first :| second : rest)
-  _ -> pure (action, Nothing)
+-- `world` ('deepest'), where there are two or more, else alone; no line, and
+-- so not the action where every one is, that 'squanders' a card.
+aimed :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> [(Action.Action, Maybe Line)]
+aimed pid world action =
+  let sound = filter (not . squanders pid world action . NonEmpty.toList)
+   in case deepest False (\through -> linesAfter through [] pid action world) of
+        [] -> [(action, Nothing)]
+        [only] -> (action, Nothing) <$ sound [only]
+        several -> fmap ((,) action . Just) (sound several)
 
 -- | The lines `pid` searches past the steps an aiming answered, from a world
--- at its priority decision ('deepest'): a prompt its line kept no answer for
--- searched beside each of these whose first step answers it.
+-- at its priority decision ('deepest'), less each that 'squanders' a card: a
+-- prompt its line kept no answer for searched beside each of these whose first
+-- step answers it.
 onward :: PlayerId.PlayerId -> Aiming -> GameState.GameState -> [Line]
-onward pid at world = deepest True (\through -> linesAfter through (stepsAnswered at) pid (decisionAction at) world)
+onward pid at world = filter (\line -> not (squanders pid world (decisionAction at) (stepsAnswered at <> NonEmpty.toList line))) $ deepest True (\through -> linesAfter through (stepsAnswered at) pid (decisionAction at) world)
 
 -- | The nonempty lines `enumerate` gives through the most steps (Nothing
 -- for every step) that keep them to 'widest', or through one step past
@@ -1361,8 +1369,9 @@ exposes pid gs action = case action of
 -- | The actions of a priority menu worth searching: all but CR 605.3a's mana
 -- abilities activated at priority, which a payment activates as it needs
 -- (CR 601.2g), life paid for mana at priority (Action.PayLifeForMana), a
--- 'premature' action and an ability activated for nothing 'again' this turn,
--- which nothing would stop being activated forever.
+-- 'premature' action, a spell that 'squanders' its card whatever it targets
+-- and an ability activated for nothing 'again' this turn, which nothing would
+-- stop being activated forever.
 options :: PlayerId.PlayerId -> GameState.GameState -> [Action.Action] -> [Action.Action]
 options pid gs =
   let early = premature pid gs
@@ -1372,7 +1381,7 @@ options pid gs =
         -- CR 733.2a: a shortcut only does what the bot can choose itself.
         Action.RepeatPass -> False
         Action.PassAhead -> False
-        _ | early action -> False
+        _ | early action || squanders pid gs action [] -> False
         Action.Activate oid ability | again gs action -> costly pid oid ability gs
         _ -> True
 
@@ -1419,8 +1428,7 @@ idles :: GameState.GameState -> Action.Action -> Bool
 idles gs action = case action of
   Action.Activate oid ability ->
     let cost = ActivatedAbility.cost ability
-        combat = TurnRegisters.combat (GameState.turn gs)
-        fighting = Map.keysSet (Combat.attackers combat) <> Foldable.fold (Combat.blockers combat)
+        fighting = combatants gs
         effects = Engine.Modal.allEffects (ActivatedAbility.modal ability)
         waits effect = case Polarity.pumped effect of
           Just (ObjectRef.InSlot slot) | slot == Binding.triggerSource -> Set.notMember oid fighting
@@ -1435,6 +1443,113 @@ idles gs action = case action of
           && not (Foldable.null effects)
           && Foldable.all waits effects
   _ -> False
+
+-- | The creatures attacking or blocking (CR 508.1k, 509.1g).
+combatants :: GameState.GameState -> Set.Set ObjectId.ObjectId
+combatants gs =
+  let combat = TurnRegisters.combat (GameState.turn gs)
+   in Map.keysSet (Combat.attackers combat) <> Foldable.fold (Combat.blockers combat)
+
+-- | Whether an action, `steps` its line so far, spends a card from `pid`'s
+-- hand on a pump until end of turn (CR 514.2) of nothing it would help: no
+-- creature of theirs 'relieved', or none among its targets once those are
+-- known. A spell that may repay its card, or may not wait, is not judged: one
+-- doing more than pump and gain life, with buyback (CR 702.27a), triggering
+-- when cast, castable only at times, or with another face. One gaining life
+-- stands while `pid` is in 'peril'. Left to the playouts the life outscores the card.
+-- Parun.SearchSpec's Moment of Triumph is the proof.
+squanders :: PlayerId.PlayerId -> GameState.GameState -> Action.Action -> [Step] -> Bool
+squanders pid gs action steps =
+  let repaid keyword = case keyword of
+        Keyword.Buyback _ -> True
+        Keyword.Cascade -> True
+        _ -> False
+      gaining effect = case effect of
+        Effect.GainLife _ -> True
+        _ -> False
+      helpful effect = Monad.guard (Polarity.polarity (const True) (const False) effect == Just Polarity.Type.Helps) *> Polarity.pumped effect
+      -- The recipients of each slot known, none where none was announced.
+      recipientsOf step = case step of
+        Targeted targets -> targets
+        Announced counts -> Set.empty <$ Map.filter (== 0) counts
+        _ -> Map.empty
+      aimedAt = Map.unions (fmap recipientsOf steps)
+   in case action of
+        Action.Cast oid _ Facing.FaceUp
+          | fmap Object.zone (Engine.Game.lookupObject oid gs) == Just Zone.Hand,
+            Just card <- Engine.Game.cardOf oid gs,
+            face :| [] <- Card.faces card,
+            Foldable.null (Face.castingRestrictions face),
+            Foldable.null (Face.triggeredAbilities face),
+            not (Foldable.any repaid (Map.keys (Face.keywords face))),
+            (gains, pumps) <- List.partition gaining (Engine.Modal.allEffects (Face.spell face)),
+            Just refs@(_ : _) <- traverse helpful pumps ->
+              let instant = Set.member CardType.Instant (TypeLine.types (Face.typeLine face))
+                  helped = relieved instant pid gs
+                  misses = Set.disjoint helped . foldMap Set.singleton . Recipient.objectOf
+                  missed ref = case ref of
+                    ObjectRef.InSlot slot -> maybe False (Foldable.all misses) (Map.lookup slot aimedAt)
+                    _ -> False
+               in (Set.null helped || Foldable.all missed refs) && (Foldable.null gains || not (peril instant pid gs))
+        _ -> False
+
+-- | The creatures `pid` controls that a pump may help now: each fighting with
+-- combat damage still to come (CR 510.4), and each an object on the stack may
+-- affect, targeting it or nothing. By a sorcery (`instant` False), which can't
+-- wait for either, every one until combat is over.
+relieved :: Bool -> PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+relieved instant pid gs =
+  let turn = GameState.turn gs
+      mine oid = Projection.View.controllerOf oid gs == Just pid && Set.member CardType.Creature (ProjectedCharacteristics.cardTypes (Projection.project oid gs))
+      affected oid =
+        Foldable.any
+          ( \object ->
+              let targets = Foldable.fold (Projection.View.targetSlotsOfStackObject gs object)
+               in disturbs (chosenEffects object gs) && (Set.null targets || Foldable.any ((== Just oid) . Recipient.objectOf) targets)
+          )
+          (TurnRegisters.stack turn)
+      ready oid
+        | instant = (damageAhead gs && Set.member oid (combatants gs)) || affected oid
+        | otherwise = TurnRegisters.phase turn /= Phase.PostcombatMain
+   in Set.filter (\oid -> ready oid && mine oid) (GameState.battlefield gs)
+
+-- | Whether this combat has a combat damage step yet to deal its damage (CR
+-- 510.4): priority in one comes once it is dealt (CR 510.3).
+damageAhead :: GameState.GameState -> Bool
+damageAhead gs =
+  let turn = GameState.turn gs
+   in case TurnRegisters.phase turn of
+        Phase.Combat CombatStep.CombatDamage -> Seq.lookup 0 (TurnRegisters.remaining turn) == Just (Phase.Combat CombatStep.CombatDamage)
+        Phase.Combat step -> step < CombatStep.CombatDamage
+        _ -> False
+
+-- | Whether life now may matter to `pid`: the unblocked attackers and the
+-- objects on the stack about to harm them may leave them less than
+-- Tactics.frail, one doing so by no printed number always. An instant may wait
+-- where nothing is about to; a sorcery may not.
+peril :: Bool -> PlayerId.PlayerId -> GameState.GameState -> Bool
+peril instant pid gs =
+  let combat = TurnRegisters.combat (GameState.turn gs)
+      swings = do
+        Monad.guard (damageAhead gs)
+        (attacker, attacked) <- Map.toList (Combat.attackers combat)
+        Monad.guard (attacked == AttackTarget.OfPlayer pid && Foldable.null (Map.findWithDefault Set.empty attacker (Combat.blockers combat)))
+        pure (Just (Tactics.dealt (Tactics.fighter Map.empty gs attacker)))
+      cast = do
+        object <- TurnRegisters.stack (GameState.turn gs)
+        let effects = chosenEffects object gs
+            slots = Projection.View.targetSlotsOfStackObject gs object
+            sized damage = if damage > 0 then Just damage else Nothing
+        if Foldable.all Set.null slots
+          then Nothing <$ Monad.guard (Projection.View.controllerOf object gs /= Just pid && Foldable.any ((== Just Polarity.Type.Harms) . Polarity.polarity (const True) (const True)) effects)
+          else do
+            (slot, recipients) <- Map.toList slots
+            Monad.guard (Foldable.any ((== Just pid) . Recipient.playerOf) recipients)
+            Monad.guard (Polarity.slotPolarity slot effects == Just Polarity.Type.Harms)
+            pure (sized (Polarity.damageTo slot effects))
+      blows = swings <> cast
+   in not (instant && Foldable.null blows)
+        && maybe True (\taken -> Tactics.lifeOf pid gs - Foldable.sum taken < Tactics.frail) (sequenceA blows)
 
 -- | Whether an action activates an ability already activated this turn (CR
 -- 602.2) whose whole cost is {0}, or {X}, which X = 0 pays with nothing (CR
@@ -1569,13 +1684,17 @@ undisturbed pid declared world =
 -- or lose life (Polarity.polarity), as cycling's.
 responds :: GameState.GameState -> Action.Action -> Bool
 responds gs action =
-  let aside effect = Maybe.isJust (Polarity.polarity (const False) (const True) effect)
-      telling effects = Foldable.null effects || not (Foldable.all aside effects)
+  let telling effects = Foldable.null effects || disturbs effects
    in case action of
         Action.Pass -> False
         Action.Cast oid _ _ -> telling (foldMap (Engine.Modal.allEffects . Face.spell) (Engine.Game.faceOf oid gs))
         Action.Activate _ ability -> telling (Engine.Modal.allEffects (ActivatedAbility.modal ability))
         _ -> True
+
+-- | Whether some effect does more than have a player draw, discard, mill, or
+-- gain or lose life (Polarity.polarity).
+disturbs :: [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Bool
+disturbs = Foldable.any (Maybe.isNothing . Polarity.polarity (const False) (const True))
 
 -- | The declarations of blockers searched, from the creatures offered, each
 -- with the attackers it may block (CR 509.1a-b): every one blocking at most
