@@ -79,6 +79,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Effect as Effect
@@ -166,6 +167,7 @@ stated =
     Grammar.only Restricting.dormant,
     Grammar.only Restricting.asleep,
     Grammar.only Restricting.barred,
+    Lending.upcoming,
     Grammar.only Restricting.unblockable,
     Grammar.only Restricting.undefending,
     Grammar.only Restricting.harmless,
@@ -275,7 +277,6 @@ commands mood =
     Counters.capped,
     Counters.kindred,
     Lending.lending,
-    Grammar.only Lending.next,
     Grammar.only Control.exchanged,
     Control.restored,
     Grammar.only Changing.switched,
@@ -417,6 +418,7 @@ sentence =
           Grammar.only Doing.drawn,
           Grammar.only (Doing.apiece together),
           Grammar.only (Sentence.awaiting (Grammar.choice [Time.then_, Trigger.next_]) waiting),
+          Grammar.only (Lending.copied (Sentence.awaiting Trigger.next_ waiting)),
           -- "It" in a sentence after is of the event, and so a part of the ability.
           Grammar.only (Reference.forgetting (Sentence.contingent Trigger.watching contingency (Grammar.choice [Sentence.alone (Sentence.enduring sentence waiting), Grammar.mentioning ". if you do, " (Sentence.two optional (Conditional.following 0 branching))])))
         ]
@@ -708,6 +710,36 @@ ofMana =
             pure (t, after {Scope.offered = []})
         }
 
+-- | How many modes to choose instead of one.
+data More
+  = Both
+  | EitherOrBoth
+  | UpToTwo
+  | OneOrMore
+  | AnyNumber
+  deriving (Eq, Ord, Show)
+
+mores :: [(Text.Text, More)]
+mores =
+  [ (Text.pack "you may choose both", EitherOrBoth),
+    (Text.pack "choose both", Both),
+    (Text.pack "you may choose two", UpToTwo),
+    (Text.pack "choose one or more", OneOrMore),
+    (Text.pack "choose any number", AnyNumber)
+  ]
+
+-- | That choice of so many modes, "both" being of two.
+widened :: More -> Natural.Natural -> Maybe ModeSelection.ModeSelection
+widened more n =
+  let between least most = Just (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween least most))
+   in case more of
+        Both -> Monad.guard (n == 2) *> Just (ModeSelection.ChooseExactly 2)
+        EitherOrBoth -> Monad.guard (n == 2) *> between 1 2
+        UpToTwo -> Monad.guard (n > 2) *> between 1 2
+        OneOrMore -> Monad.guard (n > 2) *> between 1 n
+        -- CR 107.1c.
+        AnyNumber -> Monad.guard (n > 2) *> between 0 n
+
 -- | "Choose one --" and the modes, each after its bullet (CR 700.2).
 chosen :: Grammar (Modal.Modal Card.Card Ability)
 chosen =
@@ -729,18 +761,19 @@ chosen =
         ]
       -- "Choose one. If ~ was kicked, choose both instead." (CR 700.2), which
       -- number is asked as the spell is cast.
-      changing :: Grammar ModeSelection.ModeSelection
+      changing :: Grammar (Condition.Type.Condition, More)
       changing =
-        let commanding = Grammar.exactly ("you control a commander as you cast " <> Reference.self) (Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))))
-            others =
-              Grammar.spelled
-                [ (Text.pack "you may choose both", ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 2)),
-                  (Text.pack "choose both", ModeSelection.ChooseExactly 2)
-                ]
-         in Grammar.embed
-              (\(c, more) -> ModeSelection.ChooseInstead ChooseInstead.MkChooseInstead {ChooseInstead.condition = c, ChooseInstead.ordinary = ModeSelection.ChooseExactly 1, ChooseInstead.instead = more})
-              (\m -> case m of ModeSelection.ChooseInstead x -> Just (ChooseInstead.condition x, ChooseInstead.instead x); _ -> Nothing)
-              (Grammar.before "choose one. if " (Grammar.both (Grammar.after (Grammar.choice [commanding, Condition.resolving]) ", ") (Grammar.after others " instead. ")))
+        let commanding = Grammar.exactly "you control a commander" (Comparing.least 1 (Quantity.Count (Count.members Zone.Battlefield Count.anyone (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]))))
+            -- A spell's modes are chosen as it is cast, said or not (CR 601.2b).
+            asked = Grammar.choice [commanding, Condition.resolving]
+            asked_ = Grammar.choice [asked, Grammar.admitting (\s _ -> not (Scope.permanent s)) (Scope.rarely (Grammar.closed asked (" as you cast " <> Reference.self)))]
+         in Grammar.before "choose one. if " (Grammar.both (Grammar.after asked_ ", ") (Grammar.after (Grammar.spelled mores) " instead. "))
+      instead_ c more = ModeSelection.ChooseInstead ChooseInstead.MkChooseInstead {ChooseInstead.condition = c, ChooseInstead.ordinary = ModeSelection.ChooseExactly 1, ChooseInstead.instead = more}
+      -- What the header says of so many modes.
+      changed (c, more) = fmap (instead_ c) . widened more
+      changings m n = case Modal.selection m of
+        ModeSelection.ChooseInstead x -> fmap ((,) (ChooseInstead.condition x)) (filter (\more -> widened more n == Just (ChooseInstead.instead x)) (fmap snd mores))
+        _ -> []
       -- Each mode is said of what the event named.
       among s =
         let restored after = s {Scope.supply = Scope.supply after}
@@ -759,13 +792,13 @@ chosen =
                   rest <- Attempt.strip header t
                   pure (memory, select, rest)
               )
-                <> fmap (\(selection, _, rest) -> (ModeMemory.NoMemory, \n -> Monad.guard (n == 2) *> Just selection, rest)) (Grammar.parse changing s t)
+                <> fmap (\(more, _, rest) -> (ModeMemory.NoMemory, changed more, rest)) (Grammar.parse changing s t)
             (modes, after, end) <- among s rest
             selection <- foldMap pure (select (List.genericLength modes))
             pure (Sentence.payload selection memory modes, after, end),
           Grammar.render = \s m -> do
             let modes = Foldable.toList (Modal.modes m)
-            (header, memory, select) <- headers <> fmap (\(header, _) -> (header, ModeMemory.NoMemory, \n -> Monad.guard (n == (2 :: Natural.Natural)) *> Just (Modal.selection m))) (Grammar.render changing s (Modal.selection m))
+            (header, memory, select) <- headers <> Foldable.concatMap (\more -> fmap (\(header, _) -> (header, ModeMemory.NoMemory, changed more)) (Grammar.render changing s more)) (changings m (List.genericLength modes))
             selection <- foldMap pure (select (List.genericLength modes))
             Monad.guard (Foldable.length modes > 1 && m == Sentence.payload selection memory modes)
             -- Some wordings of each, the shortest, fewer the more modes there are

@@ -86,13 +86,15 @@ repeated act =
       changed = Grammar.both amount (Grammar.after direction act)
       -- What counts things, not what measures one.
       tallied = Count.counting Oracle.Filter.Singular
+      -- Another X in a sentence after is that one (CR 107.3i).
+      telling = Reference.noting (\(_, q) s -> s {Scope.variable = Just q})
    in Grammar.choice
         [ Grammar.partial (\c -> Just (c, Nothing)) (\(c, q) -> Monad.guard (Maybe.isNothing q) *> Just c) changed,
           Grammar.partial (Just . fmap Just) sequenceA (Grammar.both changed (Grammar.before " for each " tallied)),
           Grammar.partial
             (\(d, q) -> Just ((one, d), Just q))
             (\((k, d), q) -> Monad.guard (k == one) *> fmap ((,) d) q)
-            (Grammar.both (Grammar.before "{X}" (Grammar.after direction act)) (Grammar.before ", where X is " Count.amount))
+            (telling (Grammar.both (Grammar.before "{X}" (Grammar.after direction act)) (Grammar.before ", where X is " Count.amount)))
         ]
 
 -- | When a change applies: a turn, or anything a static ability may ask.
@@ -280,35 +282,16 @@ data Priced = MkPriced
 -- | Spells or abilities that cost more, or less.
 governing :: Grammar PlayerStaticAbility.PlayerStaticAbility
 governing =
-  let make (c, (p, (x, q))) =
+  let make (c, (p, x)) =
         PlayerStaticAbility.MkPlayerStaticAbility
           { PlayerStaticAbility.scope = PlayerScope.Related (payer p),
             PlayerStaticAbility.condition = c,
             PlayerStaticAbility.functionsFrom = Set.empty,
             PlayerStaticAbility.name = Nothing,
-            PlayerStaticAbility.effect =
-              PlayerEffect.ModifyCost
-                CostModifier.MkCostModifier
-                  { CostModifier.subject = subject p,
-                    CostModifier.matching = matching p,
-                    CostModifier.whichTargets = targets p,
-                    CostModifier.leastTargets = 1,
-                    CostModifier.perTarget = Nothing,
-                    CostModifier.perEach = q,
-                    CostModifier.countedAgainst = CountedAgainst.ChangeSource,
-                    CostModifier.onlyNth = nth p,
-                    CostModifier.change = x
-                  }
+            PlayerStaticAbility.effect = modifying (p, x)
           }
-      match a = case (PlayerStaticAbility.scope a, PlayerStaticAbility.effect a) of
-        (PlayerScope.Related relation, PlayerEffect.ModifyCost m)
-          | CostModifier.leastTargets m == 1 ->
-              Just
-                ( PlayerStaticAbility.condition a,
-                  ( MkPriced {subject = CostModifier.subject m, matching = CostModifier.matching m, payer = relation, targets = CostModifier.whichTargets m, nth = CostModifier.onlyNth m},
-                    (CostModifier.change m, CostModifier.perEach m)
-                  )
-                )
+      match a = case PlayerStaticAbility.scope a of
+        PlayerScope.Related relation -> fmap ((,) (PlayerStaticAbility.condition a)) (modified relation (PlayerStaticAbility.effect a))
         _ -> Nothing
       body =
         Grammar.choice
@@ -327,6 +310,28 @@ governing =
             Grammar.partial (\(x, c) -> Just (c, x)) (\(c, x) -> Just (x, c)) (Grammar.both body (gate (Grammar.before " as long as " Condition.condition))),
             within
           ]
+
+-- | That the spells or abilities described cost so much more or less (CR 601.2f).
+modifying :: (Priced, (CostChange.CostChange, Maybe Quantity.Quantity)) -> PlayerEffect.PlayerEffect
+modifying (p, (x, q)) =
+  PlayerEffect.ModifyCost
+    CostModifier.MkCostModifier
+      { CostModifier.subject = subject p,
+        CostModifier.matching = matching p,
+        CostModifier.whichTargets = targets p,
+        CostModifier.leastTargets = 1,
+        CostModifier.perTarget = Nothing,
+        CostModifier.perEach = q,
+        CostModifier.countedAgainst = CountedAgainst.ChangeSource,
+        CostModifier.onlyNth = nth p,
+        CostModifier.change = x
+      }
+
+-- | What 'modifying' made the rule of, given who pays.
+modified :: PlayerRelation.PlayerRelation -> PlayerEffect.PlayerEffect -> Maybe (Priced, (CostChange.CostChange, Maybe Quantity.Quantity))
+modified relation e = case e of
+  PlayerEffect.ModifyCost m -> Just (MkPriced {subject = CostModifier.subject m, matching = CostModifier.matching m, payer = relation, targets = CostModifier.whichTargets m, nth = CostModifier.onlyNth m}, (CostModifier.change m, CostModifier.perEach m))
+  _ -> Nothing
 
 -- | A change, and the sentence that may limit a reduction.
 change :: String -> Grammar (CostChange.CostChange, Maybe Quantity.Quantity)
@@ -383,10 +388,13 @@ narrowed number who =
           (Just . uncurry (<>))
           (\qs -> let (from, others) = List.partition (\f -> Foldable.elem f (Foldable.concat origins)) qs in Monad.guard (not (Foldable.null from)) *> Just (from, others))
           (Grammar.both origin qualified)
-   in Grammar.partial
-        (\((fs, by), qs) -> Monad.guard (not (Foldable.null qs)) *> Just (Noun.conjunction (fs <> qs), by))
-        (\(f, by) -> let (qs, fs) = List.partition late (Noun.conjuncts f) in Monad.guard (not (Foldable.null qs)) *> Just ((fs, by), qs))
-        (Grammar.both (Grammar.both (Noun.phrase Noun.Spell number) who) (Grammar.choice [qualified, placed]))
+      apart after readable =
+        Grammar.partial
+          (\((fs, by), qs) -> Monad.guard (readable && not (Foldable.null qs)) *> Just (Noun.conjunction (fs <> qs), by))
+          (\(f, by) -> let (qs, fs) = List.partition after (Noun.conjuncts f) in Monad.guard (not (Foldable.null qs)) *> Just ((fs, by), qs))
+          (Grammar.both (Grammar.both (Noun.phrase Noun.Spell number) who) (Grammar.choice [qualified, placed]))
+   in -- "Spells you cast that are black and/or red", which are read as the others are.
+      Grammar.choice [apart late True, Scope.rarely (apart (\f -> late f || Noun.hues f) False)]
 
 -- | "Kithkin spells and Soldier spells", "red creature spells and green creature
 -- spells": either description will do.

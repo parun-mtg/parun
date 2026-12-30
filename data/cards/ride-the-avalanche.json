@@ -106,10 +106,12 @@
                         "type": "UntilUsed"
                       },
                       "effect": {
-                        "type": "MayPlayAsThoughItHadFlash",
+                        "type": "CastAsThoughItHadFlash",
                         "value": {
-                          "type": "And",
-                          "value": []
+                          "matching": {
+                            "type": "And",
+                            "value": []
+                          }
                         }
                       },
                       "players": {
