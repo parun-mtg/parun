@@ -55,33 +55,29 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
 -- CR 604.2 ends a static ability's continuous effect as its permanent leaves
--- the battlefield. One whose text overrides that (Titania's Song's "this effect
--- continues until end of turn") must become a STORED effect (CR 611.2), so the
--- abilities printed with a StaticAbility.lingers duration are handed over here.
+-- the battlefield. One whose text overrides that must become a STORED effect
+-- (CR 611.2): the abilities printed with a StaticAbility.lingers duration are
+-- handed over here.
 --
 -- Everything is read from `gs`, the board the permanent is still on, and the
 -- set is then fixed for good
 -- (docs/decisions/whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md).
--- The scenario
--- expiry/cr-611-2a-whole-card-the-animation-outlives-titania-s-song-and-ends-at-cleanup
--- proves it, and its Humility sibling
--- expiry/cr-604-2-an-ordinary-static-ability-does-not-linger-past-its-permanent
--- is the control.
+-- (expiry/cr-611-2a-whole-card-the-animation-outlives-titania-s-song-and-ends-at-cleanup;
+-- control
+-- expiry/cr-604-2-an-ordinary-static-ability-does-not-linger-past-its-permanent)
 --
 -- The timestamp is the departing permanent's own (CR 613.7a), the same effect
--- continuing. ONE stored effect per PART, since a stored effect carries a
--- single modification; frozenStaticParts freezes every part to the same objects
--- (CR 613.6). `lastController` is CR 109.5's "you" for the arming.
+-- continuing. ONE stored effect per PART, all frozen to the same objects (CR
+-- 613.6). `lastController` is CR 109.5's "you" for the arming.
 --
 -- Each caller has already decided the permanent is leaving. A phased-out
 -- permanent generated no effect to continue (CR 702.26b).
 --
--- Short-circuited on the cheap COPIABLE read (Projection.staticAbilitiesOf), so
--- an ordinary zone change never pays for the projection frozenStaticParts
--- spends. That read and not the printed face, because `n` is an index into the
--- list Projection.permanentParts tagged, which is the copiable list (CR
--- 707.2a): indexing a different one would join the wrong ability's duration
--- onto the frozen part, with no type error to say so.
+-- Short-circuited on Projection.staticAbilitiesOf, so an ordinary zone change
+-- never pays for the projection. That COPIABLE read and not the printed face:
+-- `n` indexes the list Projection.permanentParts tagged (CR 707.2a), and
+-- another list would join the wrong ability's duration onto the part, with no
+-- type error.
 lingeringHandover :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 lingeringHandover oid lastController gs =
   let lingering :: [(Natural.Type.Natural, Duration.Duration)]
@@ -94,8 +90,8 @@ lingeringHandover oid lastController gs =
         else do
           (n, ts, modification, frozen) <- Projection.frozenStaticParts oid gs
           duration <- fmap snd (filter ((== n) . fst) lingering)
-          -- No bindings to bake a CR 611.2b condition against: this duration is
-          -- a PRINTED static ability's, and no resolution chose anything for it.
+          -- No bindings to bake a CR 611.2b condition against: no resolution
+          -- chose anything for a PRINTED static ability.
           expiry <- Maybe.maybeToList (Expiry.arm Nothing Map.empty lastController oid duration gs)
           pure
             ContinuousEffect.MkContinuousEffect
@@ -109,16 +105,14 @@ lingeringHandover oid lastController gs =
 
 -- CR 611.3d, with CR 400.7h / 400.7i to find the object: the effects `src`'s
 -- Affected.PlayedThisWay abilities store against `played`, the card its play
--- permission was just used for (Serra Paragon). Asked of `gs`, the board the
--- permission was offered on, so a source that a cost of the same cast took off
--- the battlefield still hands its rider over.
+-- permission was just used for. Asked of `gs`, the board the permission was
+-- offered on, so a source that a cost of the same cast took off the battlefield
+-- still hands its rider over.
 --
--- STORED rather than derived, CR 611.3d's exception to CR 611.3a: neither the
--- source leaving nor the spell becoming a permanent ends it (carryOver re-keys
--- it, CR 400.7b).
+-- STORED, CR 611.3d's exception to CR 611.3a: neither the source leaving nor
+-- the spell becoming a permanent ends it (CR 400.7b).
 --
--- The source's timestamp, the copiable short-circuit and the index are all
--- lingeringHandover's, for its reasons.
+-- The index is lingeringHandover's, for its reason.
 permissionRiders :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 permissionRiders src gs played =
   let riders :: [(Natural.Type.Natural, Duration.Duration)]
@@ -151,9 +145,9 @@ permissionRiders src gs played =
 --
 -- Of the trigger, the Filter alone: a zone, a turn or a "while" that will not
 -- hold is not asked, so the player may be offered a choice that changes
--- nothing, never denied one that does. The scenario
--- cr-607-2h-an-equipment-cast-under-galea-attaches-itself-beside-an-older-future-sight
--- proves the cast; the land arm is a regression fence.
+-- nothing, never denied one that does.
+-- (cr-607-2h-an-equipment-cast-under-galea-attaches-itself-beside-an-older-future-sight
+-- for the cast; the land arm is a regression fence)
 permissionLinked :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Bool
 permissionLinked pid src gs oid =
   let admits = Filter.matches (Projection.sourceContext gs (Projection.controllerOf src gs) src) (Projection.viewOfSpell pid oid gs)
@@ -168,13 +162,12 @@ permissionLinked pid src gs oid =
         || Foldable.any (watches . TriggeredAbility.condition) (Projection.triggeredAbilitiesOf src gs)
 
 -- CR 400.7b: what other objects' static abilities are granting `spell` right
--- now, one stored row per part (Projection.staticPartsOn), each at the granting
--- ability's timestamp (CR 613.7a). Expiry.Never is CR 611.3d's.
+-- now, one stored row per part, each at the granting ability's timestamp (CR
+-- 613.7a). Expiry.Never is CR 611.3d's.
 --
 -- A keyword granted at the spell's own mana cost is priced at the cost it has
--- HERE: CR 702.152b's "that blitz ability" is the instance paid for, so a
--- permanent that becomes a copy of something else keeps it as paid.
--- Parun.CastSpec's "Henzie" group proves it with a Clone.
+-- HERE (CR 702.152b), so a permanent that becomes a copy of something else
+-- keeps it as paid. (Parun.CastSpec's "Henzie" group)
 staticGrantsTo :: ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 staticGrantsTo spell gs =
   let priced modification = case modification of
@@ -195,12 +188,12 @@ staticGrantsTo spell gs =
 -- where a static ability grants it and part of it functions on the battlefield:
 -- that part lasts past the granter (Ashling, the Limitless's ruling,
 -- 2025-11-17). One row, one alternative cost being paid (CR 601.2b): of two
--- equal grants, the one `instanced` names (Object.castInstance). An additional
--- cost allows no cast, so its keyword is not stored
+-- equal grants, the one `instanced` names. An additional cost allows no cast,
+-- so its keyword is not stored
 -- (docs/decisions/whether-a-granted-offspring-outlives-its-granter.md).
 --
 -- While the granter stays, the spell has the keyword from this row and from the
--- live ability both; Parun.Engine.Stack.carryGrants stores no second row for
+-- live ability both: Parun.Engine.Stack.carryGrants stores no second row for
 -- the permanent, and Parun.Engine.Stack.armBecame reads past this one
 -- (withoutCastForGrant).
 castForGrant :: Maybe Keyword.Type.Keyword -> Maybe KeywordInstance.KeywordInstance -> ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
@@ -217,7 +210,7 @@ castForGrant castFor instanced spell gs =
 
 -- CR 611.3a-b: the board without the row castForGrant stored for `spell`, cast
 -- for `castFor`: what grants the spell that keyword while it is on the stack,
--- CR 611.3d keeping only a part that "functions only on the battlefield".
+-- CR 611.3d keeping only the battlefield part.
 --
 -- The row is known by its shape. A resolved effect's grant lasting as long
 -- would read alike, but nothing gives a spell the keyword it was already cast
@@ -234,11 +227,9 @@ withoutCastForGrant castFor spell gs = case castFor of
      in gs {GameState.stored = stored {StoredEffects.continuousEffects = filter (not . isCastForGrant) (StoredEffects.continuousEffects stored)}}
 
 -- Stop being an object at all, the CR 701.42a half of melding: the id leaves
--- its zone AND the object table. Unknown ids are left alone.
---
--- CR 608.2h's record is filed in the same write, from the pre-removal board:
--- this is the last moment the object's information is known, and an ability on
--- the stack still carries the id as its source (CR 113.7).
+-- its zone AND the object table. Unknown ids are left alone. CR 608.2h's record
+-- is filed from the pre-removal board, an ability on the stack still carrying
+-- the id as its source (CR 113.7).
 forgetObject :: GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 forgetObject gs oid = case lastKnownRecord gs oid of
   Nothing -> gs
@@ -247,8 +238,7 @@ forgetObject gs oid = case lastKnownRecord gs oid of
      in cleared {GameState.snapshots = (GameState.snapshots cleared) {Snapshots.lastKnown = Map.insert oid known (Snapshots.lastKnown (GameState.snapshots cleared))}}
 
 -- | CR 400.9: turn a face-up command-zone card face down and put it on the
--- bottom of this holder's supplementary deck of this kind, a new object. The
--- old id's CR 608.2h record is filed for an ability of it still on the stack.
+-- bottom of this holder's supplementary deck of this kind, a new object.
 -- Unknown ids are left alone.
 turnFaceDownToBottom :: SideDeck.SideDeck -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 turnFaceDownToBottom kind holder oid gs = case Game.lookupObject oid gs of
@@ -261,10 +251,9 @@ turnFaceDownToBottom kind holder oid gs = case Game.lookupObject oid gs of
             GameState.snapshots = (GameState.snapshots minted) {Snapshots.lastKnown = maybe id (Map.insert oid) (lastKnownRecord gs oid) (Snapshots.lastKnown (GameState.snapshots minted))}
           }
 
--- | CR 608.2h: what an object was, read off one board -- the record filed as it
--- ceases, under the id it had while it existed. The ONE builder of a LastKnown,
--- so no road out of a zone, off the stack or out of the game can remember an
--- object differently.
+-- | CR 608.2h: what an object was, read off one board, under the id it had
+-- while it existed. The ONE builder of a LastKnown, so every road out remembers
+-- an object alike.
 lastKnownRecord :: GameState.GameState -> ObjectId.ObjectId -> Maybe LastKnown.LastKnown
 lastKnownRecord gs oid = fmap (lastKnownFrom gs oid) (Game.lookupObject oid gs)
 
@@ -284,32 +273,28 @@ lastKnownFrom gs oid obj =
           . seq (ObjectSnapshot.lapsedGrants snapshot)
    in LastKnown.MkLastKnown
         characteristics
-        -- CR 613.1b, and the reason this record is what a departure's trigger is
-        -- read from: control is not a characteristic (CR 109.3), so it cannot ride
-        -- the projection, and CR 603.3a asks who controlled a source that is
-        -- already gone. The Object.owner fallback is unreachable rather than a
-        -- guess: Projection.controllerOf answers `Just` for any id that resolves.
+        -- CR 613.1b: control is not a characteristic (CR 109.3), so it cannot
+        -- ride the projection, and CR 603.3a asks who controlled a source that
+        -- is already gone. The Object.owner fallback is unreachable:
+        -- Projection.controllerOf answers `Just` for any id that resolves.
         (Maybe.fromMaybe (Object.owner obj) (Projection.controllerOf oid gs))
-        -- CR 108.3, which no projection moves: read straight off the object.
+        -- CR 108.3, which no projection moves.
         (Object.owner obj)
         (Object.source obj)
-        -- CR 122.2: counters cease to exist on the zone change, so this is the last
-        -- moment they can be recorded.
+        -- CR 122.2: this is the last moment they can be recorded.
         (Object.counters obj)
         -- CR 123.1: the stickers, per-incarnation like the counters.
         (Object.stickers obj)
-        -- CR 613.1a's layer, read off the copy binding and face `obj` carries,
-        -- with CR 707.8a's other face and shown face beside it. The other face is
-        -- forced as deep as the strict fields force the rest: a thunk under its
-        -- Just would retain this board.
+        -- CR 613.1a's layer, with CR 707.8a's other face and shown face beside
+        -- it. The other face is forced: a thunk under its Just would retain
+        -- this board.
         (TokenCopy.values copied)
         ((\pc -> seq pc (Just pc)) =<< TokenCopy.turned copied)
         (TokenCopy.face copied)
-        -- CR 303.4b / 301.5a with the arrow turned round, taken while the answer
-        -- still exists (CR 603.10a). Each forced as deep as the strict fields
-        -- force the rest, TokenCopy.turned's reason above.
+        -- CR 303.4b / 301.5a from the host's side (CR 603.10a). Each forced,
+        -- for TokenCopy.turned's reason above.
         (Map.fromDistinctAscList (Maybe.mapMaybe (\x -> fmap (\snapshot -> forced snapshot (x, snapshot)) (Projection.objectSnapshot x gs)) (Set.toAscList (Game.attachments oid gs))))
-        -- CR 303.4b in its own direction: what it was attached to (CR 608.2h).
+        -- CR 303.4b: what it was attached to.
         (Object.attachedTo obj)
         (Object.chosen obj)
         -- CR 607.5: which of its abilities' links a leave trigger reads.
@@ -320,39 +305,37 @@ lastKnownFrom gs oid obj =
         (Game.attackTargetOf oid gs)
         (Game.blockingOf oid gs)
         (Game.isBlockingAlone oid gs)
-        -- CR 702.22c, for the same reason (CR 608.2h).
+        -- CR 702.22c.
         (Game.bandmatesOf oid (TurnRegisters.combat (GameState.turn gs)))
         -- CR 310.9a: Nothing for everything that is not a battle.
         (Object.protector obj)
         -- CR 400.7d's cost record.
         (Object.paidCosts obj)
         (Object.castUsing obj)
-        -- CR 601.2a's origin, for the same reason.
+        -- CR 601.2a's origin.
         (Object.castFrom obj)
-        -- CR 702.47a's record, for the same reason.
+        -- CR 702.47a's record.
         (Object.spliced obj)
         -- CR 115.1's targets, read while the spell is still on the stack.
         (Projection.targetSlotsOfStackObject gs oid)
         (Object.enteredUsing obj)
-        -- CR 719.3d's record, for the same reason.
+        -- CR 719.3d's record.
         (Object.prototyped obj)
-        -- CR 107.3m's, for the same reason.
+        -- CR 107.3m's.
         (Object.announcedX obj)
-        -- CR 601.2h's, for the same reason.
+        -- CR 601.2h's.
         (Object.manaSpent obj)
         (Object.manaSpentOnX obj)
-        -- CR 700.2b's memory, per-incarnation (CR 400.7).
+        -- CR 700.2b's memory.
         (Object.chosenModes obj)
-        -- CR 702.30a's echo window: per-incarnation, so this is the last moment it
-        -- exists.
+        -- CR 702.30a's echo window.
         (Object.controlClock obj)
         (Object.zone obj)
-        -- CR 113.6p's home, read while the object is still on the board it asks.
+        -- CR 113.6p's home.
         (Vanguard.homeZoneOf oid gs)
         -- CR 400.1: the pile it left.
         (Game.pileHolderOf oid gs)
-        -- The "as long as" clauses (CR 611.3a), asked while there is still a board
-        -- to ask them of.
+        -- The "as long as" clauses (CR 611.3a).
         (Projection.lapsedGrantsOf (Projection.fullView gs) characteristics oid gs)
         (Game.isTapped oid gs)
         -- Unprinted: a face-down spell or exiled card leaving its zone is filed
@@ -360,16 +343,16 @@ lastKnownFrom gs oid obj =
         -- is Parun.FilterPositionLintSpec's "CR 608.2h no card asks IsFaceDown of
         -- an object that left a zone other than the battlefield".
         (Game.isFaceDownPermanent oid gs)
-        -- CR 701.60b's marks and their kin, per-incarnation (CR 400.7).
+        -- CR 701.60b's marks and their kin.
         (Object.designations obj)
         (Object.designationValues obj)
-        -- CR 701.15b's goaded, per-incarnation (CR 400.7) like the designations.
+        -- CR 701.15b's goaded.
         (Object.goadedBy obj)
         -- CR 903.3's designation, read while the object still names its card.
         (Commander.isCommander oid gs)
-        -- CR 400.7d's and CR 702.82b's records, per-incarnation (CR 400.7).
+        -- CR 400.7d's and CR 702.82b's records.
         (Binding.permanentRecord (Object.bindings obj))
-        -- CR 106.7, asked while there is still a board to run its abilities on.
+        -- CR 106.7.
         (if Object.zone obj == Zone.Battlefield then Production.couldProduce gs oid else Set.empty)
         -- Before Carry.perpetuate hands them to the new object, each forced so
         -- the record keeps no board.
@@ -377,25 +360,23 @@ lastKnownFrom gs oid obj =
         -- Event.Reveal.remint's to write.
         Nothing
 
--- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
--- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,
--- applied to the running state `g`. CR 608.2h's record and CR 604.2's handover
--- are read off `asOf`, then the object is deleted from `g` with everything
--- keyed on it (Game.ceaseCombat keeps CR 508.5's defending player), but
--- Links.exiledWith where the link's source counts it
--- (LinkReaders.countsOwnExiles).
+-- | An object leaves the GAME rather than a zone (CR 800.4a, 730.4a), at the
+-- instant `asOf` describes, applied to the running state `g`. CR 608.2h's
+-- record and CR 604.2's handover are read off `asOf`, then the object is
+-- deleted from `g` with everything keyed on it (Game.ceaseCombat keeps CR
+-- 508.5's defending player), but Links.exiledWith where the link's source
+-- counts it (LinkReaders.countsOwnExiles).
 --
 -- Only an entry whose KEY is the departing object goes. One whose VALUE names
 -- it stays: a source-leaves watch returns its object once the event is over (CR
 -- 610.3), CR 702.55b keeps naming a haunted object after it is gone, and CR
--- 607.2a's link keeps naming the object whose ability exiled a card (Hoarding
--- Dragon).
+-- 607.2a's link keeps naming the object whose ability exiled a card.
 --
--- The handover is gated on GameState.battlefield membership rather than
--- Object.zone: a phased-out permanent was generating no effect (CR 702.26b).
+-- The handover is gated on GameState.battlefield membership, not Object.zone: a
+-- phased-out permanent was generating no effect (CR 702.26b).
 --
--- Records no event: that is the caller's (leavingReveals is the CR 708.9 one,
--- leavingUnattachment CR 701.3d's).
+-- Records no event: that is the caller's (leavingReveals for CR 708.9,
+-- leavingUnattachment for CR 701.3d).
 leaveTheGame :: GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 leaveTheGame asOf g oid = case lastKnownRecord asOf oid of
   Nothing -> g

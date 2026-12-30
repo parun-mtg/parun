@@ -36,12 +36,10 @@ type ComponentSplit = Map.Map PrintingId.PrintingId (Zone.Zone, LibraryPosition.
 commandSplit :: [PrintingId.PrintingId] -> ComponentSplit
 commandSplit = Map.fromList . fmap (\component -> (component, (Zone.Command, LibraryPosition.defaultValue)))
 
--- CR 718.6: a card with an Astrotorium back bound anywhere but the battlefield,
--- exile or the command zone goes to the command zone instead, face up in its
--- owner's junkyard (CR 718.6a). The Unstable FAQ's scrapyard is the same step
--- for a card with a Contraption back, but only for one leaving the battlefield
--- for anywhere but exile. A rules step on the settled destination, as
--- offerCommandZone is below; mandatory, so nothing is asked.
+-- CR 718.6: a card with an Astrotorium back goes to its owner's junkyard in the
+-- command zone instead (CR 718.6a). The Unstable FAQ's scrapyard is the same
+-- step for a card with a Contraption back, but only for one leaving the
+-- battlefield. A mandatory rules step on the settled destination.
 toJunkyard :: GameState.GameState -> ZoneChange.ZoneChange -> ZoneChange.ZoneChange
 toJunkyard gs zc = case Game.sideDeckBack (ZoneChange.departed zc) gs of
   Just SideDeck.Attraction
@@ -51,20 +49,14 @@ toJunkyard gs zc = case Game.sideDeckBack (ZoneChange.departed zc) gs of
   _ -> zc
 
 -- CR 903.9b: the owner's question; Parun.Engine.Commander.commandZoneOffer is
--- the condition, and says why the owner is who is asked.
---
--- A RULES step in the funnel rather than a row of
--- Parun.Engine.Replacement.collect, which holds only what a CARD carries:
--- ZoneChangeR.optional is asked of the row's controller, where this is the
--- commander's owner's and is asked again after the loop.
+-- the condition, and says why the owner is who is asked. A RULES step rather
+-- than a row of Parun.Engine.Replacement.collect, whose optional rows are asked
+-- of the row's controller.
 --
 -- Asked twice over: by `offerCommandZoneFirst` wherever a card's row competes
 -- for the same event (CR 616.1e), and here AFTER the loop, of the SETTLED
--- destination (CR 616.2), since a printed redirect that moved a graveyard-bound
--- commander into a library makes the offer applicable to the modified event.
---
--- No case on effect identity: the question is a proposed event's destination
--- ZONE and whether its subject is a commander.
+-- destination (CR 616.2), since a printed redirect can make the offer
+-- applicable to the modified event.
 offerCommandZone :: ZoneChange.ZoneChange -> Game.Type.Game (ZoneChange.ZoneChange, [PrintingId.PrintingId])
 offerCommandZone zc = do
   gs <- State.get
@@ -75,41 +67,31 @@ offerCommandZone zc = do
       pure $ case decision of
         CommandZoneDecision.Leaves -> (zc, [])
         CommandZoneDecision.Returns -> case Commander.commandZoneComponents (ZoneChange.departed zc) gs of
-          -- CR 614.6: the modified event is what happens, so the destination is
-          -- rewritten rather than the card being moved twice. changeZoneWithCause
-          -- places it under Object.owner, which is rule 903.9b's "its owner" for a
-          -- stolen commander too.
+          -- CR 614.6: the destination is rewritten, not the card moved twice.
+          -- changeZoneWithCause places it under Object.owner, a stolen
+          -- commander too.
           [] -> (zc {ZoneChange.to = Zone.Command}, [])
-          -- CR 903.9c: a melded or merged commander with a component that is no
-          -- commander does NOT go to the command zone whole, so the event's
-          -- destination is left as it was and only the named components split
-          -- off, in changeZoneWithCause, where CR 713.8's own split places one
-          -- object per component.
-          --
-          -- Reported by PRINTING because no component exists yet at this point
-          -- in the funnel; its id is minted several steps later.
+          -- CR 903.9c: the event's destination is left as it was and only the
+          -- named components split off, in changeZoneWithCause, by PRINTING
+          -- because no component has an id yet at this point in the funnel.
           components -> (zc, components)
 
 -- CR 616.1e / 903.9b: the command-zone offer as one of the applicable effects
 -- the affected object's controller picks among, asked ahead of the card-borne
 -- rows of CR 616.1e's bucket. A card's row watching a hand (Synthetic Hand
 -- Interdiction, data/scenarios/commander/) stops applying once the offer has
--- moved the destination, and the offer once the row has, so which goes first
--- decides where the commander ends up.
+-- moved the destination, and the offer once the row has, so the order decides
+-- where the commander ends up.
 --
--- Two questions when the controller is not the owner: CR 616.1 lets the
--- controller pick the offer, and rule 903.9b's "may" is still the owner's. When
--- they coincide one answers both. Declined, the offer stays applicable -- rule
--- 903.9b's exception to CR 614.5 -- and is asked again after the next row, or
--- after the loop.
+-- Two questions when the controller is not the owner: the controller picks the
+-- offer, and rule 903.9b's "may" is still the owner's. When they coincide one
+-- answers both. Declined, the offer stays applicable -- rule 903.9b's exception
+-- to CR 614.5 -- and is asked again after the next row, or after the loop.
 --
 -- Not before a CR 616.1a-d bucket, which must be chosen first. Nothing when the
 -- bucket is empty either: the post-loop question in `resolveZoneChange` is then
 -- the same question. Nor for a draw, whose replacement is chosen before
 -- anything applying to the card's move (CR 616.1g).
---
--- No case on effect identity: the question is the proposed event's destination
--- ZONE and whether its subject is a commander, as `offerCommandZone`'s.
 offerCommandZoneFirst :: GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> ComponentSplit -> Game.Type.Game (Maybe (ProposedEvent.ProposedEvent, ComponentSplit))
 offerCommandZoneFirst gs event bucket split = case (event, fmap Replacement.bucketOf (Maybe.listToMaybe bucket)) of
   (ProposedEvent.WouldChangeZone zc discarded position resolving, Just ReplacementBucket.Other)

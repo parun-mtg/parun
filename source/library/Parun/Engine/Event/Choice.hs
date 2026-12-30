@@ -63,14 +63,12 @@ import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.SecretChoice as SecretChoice
 import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
--- CR 614.1c / 701.27i / 701.32b: an "as [this permanent] enters" (Stuffy Doll),
--- "as [this permanent] transforms" or "as you set this scheme in motion" choice
--- of a player in the relation, made by the object's controller, other than the
--- earlier ordinals' (Sower of Discord's ruling, 2018-07-13). Written to
--- ObjectChoices.players at the ordinal, replacing it and every later one, NOT
--- to the copiable snapshot -- see EntryRewrite.ChoosePlayer. Only a `secret`
--- choice (Guardian Archon) is logged, through recordSecretChoice; an open one
--- is there to see on the object.
+-- CR 614.1c / 701.27i / 701.32b: an "as [this] enters", "transforms" or "as you
+-- set this scheme in motion" choice of a player in the relation, made by the
+-- object's controller, other than the earlier ordinals' (Sower of Discord's
+-- ruling, 2018-07-13). Replaces the choice at the ordinal and every later one,
+-- NOT in the copiable snapshot -- see EntryRewrite.ChoosePlayer. Only a
+-- `secret` choice is logged; an open one is there to see on the object.
 choosePlayerAs :: ReplacementCandidate.ReplacementCandidate -> ChoiceOrdinal.Type.ChoiceOrdinal -> PlayerRelation.PlayerRelation -> Bool -> ObjectId.ObjectId -> Game.Type.Game ()
 choosePlayerAs candidate ordinal relation secret oid = do
   gs <- State.get
@@ -80,16 +78,11 @@ choosePlayerAs candidate ordinal relation secret oid = do
       taken = foldMap (Game.chosenPlayersAmong . Map.filterWithKey (\choice _ -> earlier choice)) (Game.choiceWithLastKnown Chosen.Players (Game.acquisitionOf oid gs) oid gs)
       chooser = Projection.controllerOf oid gs
   picked <- case chooser of
-    -- Unreachable, and defensive for ChoiceOf's reason: the object is on the
-    -- battlefield (an entering one is materialized before the entry loop
-    -- runs) or a face-up scheme, so controllerOf falls back to its owner.
-    -- Chooses NOBODY, as chooseQualityAs does -- and CR 101.3 already ignores
-    -- the share of a later instruction that names nobody.
+    -- Unreachable: the object is on the battlefield (an entering one is
+    -- materialized before the entry loop runs) or a face-up scheme, so
+    -- controllerOf falls back to its owner. Chooses NOBODY (CR 101.3).
     Nothing -> pure Nothing
-    -- CR 801.5a's offer, asked through Players.chooseOne. Nobody left to
-    -- choose from is a board CR 104.2a has already ended the game on, and
-    -- chooses nobody, the posture designateProtector takes for a battle
-    -- with no legal protector.
+    -- CR 801.5a's offer. Nobody left to choose from chooses nobody (CR 104.2a).
     Just controller -> Players.chooseOne controller oid Nothing (filter (\x -> Set.notMember x taken) (Players.offer controller gs relation))
   Replacement.consume (ReplacementCandidate.identity candidate)
   let replaced choice = case choice of
@@ -103,35 +96,32 @@ choosePlayerAs candidate ordinal relation secret oid = do
     acquisition <- State.gets (Game.acquisitionOf oid)
     recordSecretChoice acquisition (SecretChoice.MkSecretChoice who oid (AnnouncedChoice.MkPlayer pid))
 
--- CR 614.1c / 607.2d: an "as this enters" (Painter's Servant) or "as this
--- becomes attached" (Sanctuary Blade) choice, made by a player in `relation`
--- to the object's controller (Callous Oppressor's opponent), the controller
--- picking which one as choosePlayerAs does, and written under its acquisition
--- now (Game.acquisitionOf).
+-- CR 614.1c / 607.2d: an "as this enters" or "as this becomes attached" choice,
+-- made by a player in `relation` to the object's controller, the controller
+-- picking which one, and written under its acquisition now
+-- (Game.acquisitionOf).
 chooseQualityAs :: ReplacementCandidate.ReplacementCandidate -> PlayerRelation.PlayerRelation -> ChosenQuality.ChosenQuality Keyword.Type.Keyword -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseQualityAs candidate relation quality oid = do
   gs <- State.get
-  -- Unreachable, and defensive: the object is on the battlefield (an entering
-  -- one is materialized before the loop runs), so controllerOf falls back to
-  -- its owner. Nothing is chosen rather than the engine choosing for nobody,
-  -- as where no player in the relation is left (CR 104.2a).
+  -- Unreachable: the object is on the battlefield (an entering one is
+  -- materialized before the loop runs), so controllerOf falls back to its
+  -- owner. Nothing is chosen, as where no player in the relation is left (CR
+  -- 104.2a).
   Foldable.for_ (Projection.controllerOf oid gs) $ \controller -> do
     asked <- Players.chooseOne controller oid Nothing (Players.chooserOffer controller gs relation)
     Foldable.for_ asked $ \chooser ->
       announce chooser oid =<< chooseQuality quality chooser Nothing (Game.acquisitionOf oid gs) oid
   Replacement.consume (ReplacementCandidate.identity candidate)
 
--- CR 208.2b / 614.1c / 614.1e: an "as this enters" (Primal Plasma) or "as this
--- is turned face up" (Aquamorph Entity) choice of shape, made by the object's
--- controller and stamped into its COPIABLE snapshot
--- (Replacement.applyEntryOption, CR 707.2).
+-- CR 208.2b / 614.1c / 614.1e: an "as this enters" or "as this is turned face
+-- up" choice of shape, made by the object's controller and stamped into its
+-- COPIABLE snapshot (CR 707.2).
 chooseEntryOptionAs :: ReplacementCandidate.ReplacementCandidate -> [EntryOption.EntryOption] -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseEntryOptionAs candidate options oid = do
   gs <- State.get
   case options of
-    -- Malformed card data: a choice with nothing to choose from. No-op rather
-    -- than a partial function, but still consumed -- a floating one-shot must
-    -- not survive to apply again.
+    -- Malformed card data: nothing to choose from. Still consumed, or a
+    -- floating one-shot would survive to apply again.
     [] -> Replacement.consume (ReplacementCandidate.identity candidate)
     first : rest -> do
       picked <-
@@ -140,9 +130,9 @@ chooseEntryOptionAs candidate options oid = do
           -- ask, don't prompt.
             pure first
           else case Projection.controllerOf oid gs of
-            -- Unreachable: the object is on the battlefield (an entering one
-            -- is materialized before the loop runs), so controllerOf falls
-            -- back to its owner. Defensive: make no unprompted choice.
+            -- Unreachable: the object is on the battlefield (an entering one is
+            -- materialized before the loop runs), so controllerOf falls back to
+            -- its owner.
             Nothing -> pure first
             Just controller -> do
               let decider = Decide.deciderFor controller gs
@@ -153,15 +143,14 @@ chooseEntryOptionAs candidate options oid = do
 
 -- CR 614.1c / 607.2d / 608.2d: `chooser` chooses `quality` for `oid`, written
 -- to it under `acquisition` and NOT to the copiable snapshot, replacing any
--- earlier choice, which is what "the last chosen color" reads. Answers what was
--- chosen, for the caller to `announce` or keep secret.
+-- earlier choice. Answers what was chosen, for the caller to `announce` or keep
+-- secret.
 --
--- Colours go one prompt per colour, each offering the CR 105.1 colours not yet
--- chosen and, where the card lists them (Mangara's Equity), only those; a range
--- ("the color or colors of your choice") first asks how many. Where colorless
--- is offered too (CR 105.2c, Angelic Intervention), a prompt not yet answered
--- with it offers the six as Prompt.ChooseManaType's types (CR 106.1b),
--- colorless written to ObjectChoices.colorless.
+-- Colours go one prompt per colour, each offering those not yet chosen (CR
+-- 105.1), of the card's list if it has one; a range first asks how many. Where
+-- colorless is offered too (CR 105.2c), a prompt not yet answered with it
+-- offers the six types of CR 106.1b, colorless written to
+-- ObjectChoices.colorless.
 --
 -- Unprinted: a colorless pick read other than through a granted protection or
 -- hexproof quality, which Keyword.withChoices bakes -- every other reader of
@@ -170,22 +159,20 @@ chooseEntryOptionAs candidate options oid = do
 -- or hexproof quality" keeps it out of card data.
 --
 -- A subtype family's members (CR 305.6, 205.3m, 205.3j), or those the card
--- lists (Eclipsed Realms), are offered, and an answer outside them is filtered
--- rather than trusted. Every family writes ObjectChoices.subtype: no printing
--- makes two such choices. A card type is any of CR 205.2a's, of the card's
--- list, or of those enough cards of an exiled pile have, none where no type is
--- shared (CR 609.3), less the excepted ones and, where Distinct, the earlier
--- choices (Rite of Ruin's order).
+-- lists, are offered, and an answer outside them is filtered rather than
+-- trusted. Every family writes ObjectChoices.subtype: no printing makes two
+-- such choices. A card type is any of CR 205.2a's, of the card's list, or of
+-- those enough cards of an exiled pile have, none where no type is shared (CR
+-- 609.3), less the excepted ones and, where Distinct, the earlier choices.
 --
 -- ObjectChoices.number holds a parity as 0 (even) or 1 (odd); a word as its
--- 1-based position among the card's, read by a Quantity.ChosenNumber condition
--- (CR 614.12c); and a letter as its position in the alphabet (CR 123.6d), read
--- by NameStickerTest.BeginningWithChosenLetter.
+-- 1-based position among the card's (CR 614.12c); and a letter as its position
+-- in the alphabet (CR 123.6d).
 --
 -- An exiled card is one of the pile as the ability named `reader` reads it (CR
--- 607.5, Game.linkedPile) that the Filter matches, and is marked on its link,
--- the pile's other cards unmarked (Game.markChosenExile). Proved by
--- data/scenarios/koh-the-face-stealer-has-the-triggered-ability-of-the-last-chosen-card.json.
+-- 607.5) that the Filter matches, and is marked on its link, the pile's other
+-- cards unmarked.
+-- (data/scenarios/koh-the-face-stealer-has-the-triggered-ability-of-the-last-chosen-card.json)
 --
 -- A card name (CR 201.4) is always asked, its offer being the Oracle card
 -- reference, and judged by Parun.Interpreter.policingCardNames.
@@ -306,8 +293,8 @@ chooseQuality quality chooser reader acquisition oid = case quality of
 
 -- CR 608.2d: `chooser` picks a number from `least` through `most` (unbounded
 -- above where Nothing) for `oid`, less those in `except`: Nothing where none is
--- left, and the last one left leaves nothing to ask. An answer outside the
--- range is clamped to it, and one not on offer is the first that is.
+-- left. An answer outside the range is clamped to it, and one not on offer is
+-- the first that is.
 askNumber :: Natural.Type.Natural -> Maybe Natural.Type.Natural -> Set.Set Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe Natural.Type.Natural)
 askNumber least most except chooser oid =
   case filter (\n -> Set.notMember n except) (maybe (enumFrom least) (enumFromTo least) most) of
@@ -321,8 +308,8 @@ askNumber least most except chooser oid =
 
 -- A Killer Among Us's ruling (2024-02-02): a choice just made in secret, and
 -- already written to its object under `acquisition`, remembers its chooser, the
--- one player who may reveal it (CostComponent.RevealSecretChoice), and is shown
--- to them and whoever controls them (CR 724.4) alone.
+-- one player who may reveal it, and is shown to them and whoever controls them
+-- (CR 724.4) alone.
 recordSecretChoice :: Acquisition.Acquisition -> SecretChoice.SecretChoice -> Game.Type.Game ()
 recordSecretChoice acquisition secret = do
   let chooser = SecretChoice.player secret
@@ -330,9 +317,8 @@ recordSecretChoice acquisition secret = do
   recorded <- State.get
   State.modify' (Record.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly secret (Decide.privyTo chooser recorded))))
 
--- A Killer Among Us's ruling (2024-02-02): the choice made in secret for `oid`
--- under `acquisition` and not yet revealed, through its last known information
--- (CR 608.2h); Nothing where there is none.
+-- The choice made in secret for `oid` under `acquisition` and not yet revealed,
+-- through its last known information (CR 608.2h).
 secretChoiceOf :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe SecretChoice.SecretChoice
 secretChoiceOf acquisition oid gs = do
   players <- Game.choiceWithLastKnown Chosen.Players acquisition oid gs
@@ -352,14 +338,13 @@ revealSecretChoice acquisition secret = do
 -- CR 101.4 / 607.2f: each player in `seated` chooses one of `offered` for
 -- `oid`, its position written under its chooser and `acquisition` to
 -- ObjectChoices.numberBy, replacing that player's last. `seated` is the
--- caller's Resolve.Common.apnapDecidersOf, in APNAP order, which leaves out a
--- departed seat (CR 102.1) and one a Grand Melee plane doesn't reach (CR
--- 801.10, 901.13). Distinct asks only the players who chose before, each
--- offered every word but their last (Two Streams Facility). Each player's
--- exclusion is read before anyone answers, the choices being simultaneous (CR
--- 101.4). Each word is announced (CR 608.2d): in the open as it is chosen (CR
--- 101.4b), and secretly (Prisoner's Dilemma) once every player has chosen.
--- Proved by data/scenarios/prisoners-dilemma-*.json.
+-- caller's Resolve.Common.apnapDecidersOf, in APNAP order, less departed (CR
+-- 102.1) and out-of-range seats (CR 801.10, 901.13). Distinct asks only the
+-- players who chose before, each offered every word but their last. Each
+-- player's exclusion is read before anyone answers, the choices being
+-- simultaneous. Each word is announced (CR 608.2d): in the open as it is chosen
+-- (CR 101.4b), and secretly once every player has chosen.
+-- (data/scenarios/prisoners-dilemma-*.json)
 chooseWordEach :: [PlayerId.PlayerId] -> Bool -> ChoiceDistinct.ChoiceDistinct -> NonEmpty.NonEmpty Text.Text -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseWordEach seated secret distinct offered acquisition oid = do
   gs <- State.get
@@ -384,11 +369,10 @@ chooseWordEach seated secret distinct offered acquisition oid = do
 
 -- CR 101.4 / 608.2d: each player in `seated` (chooseWordEach's) chooses a
 -- number from `least` through `most` (unbounded above where Nothing) for `oid`,
--- written under its chooser and `acquisition` to ObjectChoices.numberBy,
--- replacing that player's last. Secretly (Menacing Ogre), card text overriding
--- CR 101.4b (CR 101.1): nothing is recorded or announced until every player has
--- chosen. Proved by data/scenarios/menacing-ogre-*.json and, for two players of
--- three, expert-level-safe-*.json.
+-- written to ObjectChoices.numberBy as there. Secretly, card text overriding CR
+-- 101.4b (CR 101.1): nothing is recorded or announced until every player has
+-- chosen. (data/scenarios/menacing-ogre-*.json and, for two players of three,
+-- expert-level-safe-*.json)
 chooseNumberEach :: [PlayerId.PlayerId] -> Natural.Type.Natural -> Maybe Natural.Type.Natural -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseNumberEach seated least most acquisition oid = do
   chosen <- Traversable.for seated $ \chooser -> do
@@ -399,13 +383,11 @@ chooseNumberEach seated least most acquisition oid = do
     State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
     announce chooser oid [AnnouncedChoice.MkNumber n]
 
--- CR 101.4: each player in `seated`, the caller's APNAP order, chooses `quality`, a
--- subtype, for `oid` (chooseQuality, announced), each knowing the choices
--- before theirs (CR 101.4b). Each is written at the first ordinal and so replaces the last; the
--- whole of them is then written in that order, each with its chooser, for
--- Filter.HasChosenSubtype's ChoiceReading.AnyChoice ("a type chosen this way",
--- Harsh Mercy) and CandidateOwner ("that type from their graveyard", Grave Sifter).
--- `seated` is chooseWordEach's.
+-- CR 101.4: each player in `seated` (chooseWordEach's) chooses `quality`, a
+-- subtype, for `oid`, each knowing the choices before theirs (CR 101.4b). Each
+-- is written at the first ordinal and so replaces the last; the whole of them
+-- is then written in that order, each with its chooser, for
+-- Filter.HasChosenSubtype's ChoiceReading.AnyChoice and CandidateOwner.
 chooseSubtypeEach :: [PlayerId.PlayerId] -> ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseSubtypeEach seated quality reader acquisition oid = do
   picked <- fmap Foldable.concat . Traversable.for seated $ \chooser -> do

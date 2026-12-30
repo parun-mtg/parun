@@ -14,6 +14,9 @@ import qualified Parun.Types.Uses as Uses
 -- `uses` and `duration` are CR 614.3's lifetime: a "next" occurrence is Once
 -- and Indefinite (CR 614.10a's wait), and "all combat phases of their next
 -- turn" is Unlimited over Duration.DuringNextOf.
+--
+-- Construct with BRACE syntax: positional construction absorbs a new field in
+-- argument order with nothing red.
 data SkipPhase = MkSkipPhase
   { player :: PlayerRef.PlayerRef,
     selector :: SkipWindow.SkipWindow,

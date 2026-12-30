@@ -47,103 +47,76 @@ import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- CR 701.42a: meld these cards. Answers the id the melded permanent arrived
--- under, or Nothing where CR 701.42b refuses, which leaves every card in the
--- zone it is in (CR 701.42c), and where a redirect takes the entry (CR 614.6).
+-- under, or Nothing where CR 701.42b refuses, which leaves every card where it
+-- is (CR 701.42c), and where a redirect takes the entry (CR 614.6).
 --
--- A battlefield ENTRY, on createTokens' model: ONE permanent enters (CR 713.6),
--- so runEntry runs for it. Unlike a token, the result is interned from the
--- COMBINED BACK FACE the ability carried (CR 713.5c), face up on its only face,
--- and the cards that were melded stop being objects.
+-- ONE permanent enters (CR 713.6), so runEntry runs for it. It is interned from
+-- the COMBINED BACK FACE the ability carried (CR 713.5c), face up on its only
+-- face.
 --
--- The EXILE is an ordinary earlier instruction of the card's and not here,
--- which is why a CR 701.42b refusal needs no rollback.
+-- The EXILE is the card's own earlier instruction, so a CR 701.42b refusal
+-- needs no rollback.
 meld :: Settle.Settle -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Card.Type.Card -> TapState.TapState -> Game.Type.Game (Maybe ObjectId.ObjectId)
 meld settle controller victims resultCard tapState = do
   gs <- State.get
   case Merge.meldable victims gs of
-    -- CR 701.42b/701.42c. Nothing is written, so nothing moves.
+    -- CR 701.42b/701.42c.
     Nothing -> pure Nothing
     Just (owner, origin, melding) -> do
-      -- CR 713.5c: the melded permanent "has only the characteristics of the
-      -- combined back face", which Game.cardOfSource answers by resolving
-      -- MeldSource.result -- so the face is interned exactly as createTokens
-      -- interns a token's card, and every characteristic read past here is the
-      -- ordinary one.
+      -- CR 713.5c: interned, so Game.cardOfSource answers every
+      -- characteristic read past here from MeldSource.result.
       resultId <- State.state (Game.intern (Printing.ofCard resultCard))
       -- CR 701.42a's "single object": the melded cards stop being objects
-      -- BEFORE the entry loop, so nothing inside it can find two cards where
-      -- one permanent is entering. Each one's CR 608.2h record is filed as it
-      -- ceases, exile being a public zone too: the melding ability's own source
-      -- is one of these cards.
+      -- BEFORE the entry loop, so nothing inside it finds two cards where one
+      -- permanent is entering. Each one's CR 608.2h record is filed as it
+      -- ceases: the melding ability's own source is one of these cards.
       --
-      -- The fold is SEQUENTIAL, so each card's snapshot is taken against a
-      -- board the cards before it have already left. Unobservable: neither half
-      -- of CR 713.2's pairs prints an ability that functions from another zone
-      -- (CR 113.6). One that did would want a single pre-removal board for all
-      -- of them.
+      -- The fold is SEQUENTIAL, so each snapshot is taken against a board the
+      -- cards before it have left. Unobservable: neither half of CR 713.2's
+      -- pairs prints an ability that functions from another zone (CR 113.6).
+      -- One that did would want a single pre-removal board for all of them.
       State.modify' (\g -> Foldable.foldl' Leave.forgetObject g (fmap fst melding))
-      -- CR 108.3: each card as it was, read off the board before forgetObject
-      -- above.
+      -- CR 108.3: each card as it was, read off `gs`, before forgetObject.
       let cards = fmap (\(oid, pid) -> maybe (ComponentCard.MkComponentCard pid Nothing Nothing) (\x -> Game.componentCardOf x pid) (Game.lookupObject oid gs)) melding
           mkObj ts =
-            -- CR 110.2, sentence 1: a permanent's owner is the owner of the
-            -- card that represents it, which for a melded permanent is the
-            -- one owner all of them share -- `meldable` checked that, every
-            -- printed melding ability saying "you both own and control".
+            -- CR 110.2: the one owner all the cards share, which `meldable`
+            -- checked.
             (Object.new owner (Source.OfMeld (MeldSource.MkMeldSource {MeldSource.result = resultId, MeldSource.components = cards})) Zone.Battlefield ts)
               { -- CR 108.3: the first card's identity, read off the board before
                 -- Leave.forgetObject; each card's own rides in `cards`.
                 Object.identity = ComponentCard.identity (NonEmpty.head cards),
-                -- CR 110.2a: "if an effect instructs a player to put an object
-                -- onto the battlefield, that object enters the battlefield under
-                -- that player's control", so the resolving controller is stamped
-                -- rather than the owner defaulted to. The two coincide for the
-                -- pool's meld pairs, whose abilities require their controller
-                -- to own and control both halves.
+                -- CR 110.2a: the resolving controller, not the owner.
                 Object.enteredUnder = Just controller,
-                -- CR 110.5b's default unless the melding ability says
-                -- otherwise (Mishra, Claimed by Gix's "It enters tapped").
+                -- CR 110.5b's default unless the melding ability says otherwise.
                 Object.tapped = tapState,
-                -- CR 713.6's "back faces up", which for the interned combined
-                -- face is its only face; Object.face = Nothing is that face.
+                -- CR 713.6; Object.face = Nothing is the interned face.
                 Object.facing = Facing.FaceUp,
-                -- CR 302.6 through CR 400.7: a permanent that has just entered is
-                -- a new object nobody has controlled for any time.
+                -- CR 302.6, 400.7.
                 Object.sickness = Sickness.Sick,
-                -- CR 123.5a: every melded card's stickers, in their timestamp
-                -- order; CR 613.7k restamps them below.
+                -- CR 123.5a: every melded card's stickers, in timestamp order.
                 Object.stickers = Seq.sortOn StickerPlacement.timestamp (foldMap (foldMap Object.stickers . flip Game.lookupObject gs . fst) melding)
               }
       newId <- Mint.placeObject owner mkObj Zone.Battlefield LibraryPosition.defaultValue
       -- CR 613.7k.
       State.modify' (Game.restampStickers newId)
-      -- Alchemy's "perpetually", the ARRIVAL direction of what perpetuate does
-      -- at every other zone change. This is the one road that mints an
-      -- incarnation outside changeZoneWithCause, so the call is made by hand
-      -- here. No rule of the CR names the word; the melded permanent is the CR
-      -- 400.7 new object each card became, which such an effect follows across
-      -- (Parun.Types.Duration's Perpetual).
-      --
-      -- EVERY component rather than the first, since both cards moved (CR
-      -- 713.8e). data/scenarios/meld/'s perpetual-grant-naming-a-meld-component
-      -- cases prove it on each half.
+      -- Alchemy's "perpetually", called by hand because this road mints an
+      -- incarnation outside changeZoneWithCause. The melded permanent is the CR
+      -- 400.7 new object EVERY component became, not the first alone (CR
+      -- 713.8e). (data/scenarios/meld/'s perpetual-grant-naming-a-meld-component
+      -- cases)
       --
       -- Before runEntry: CR 614.12 reads an entry replacement against the
       -- continuous effects that already apply to the permanent.
       Foldable.traverse_ (\component -> Carry.perpetuate (fst component) (Seq.singleton newId)) melding
-      -- CR 713.6 / CR 616.1: ONE permanent enters, so ONE entry loop, with no
-      -- simultaneously-entering sibling to exclude. createTokens' order exactly:
-      -- the object is materialized first, because CR 614.12 asks for the
-      -- characteristics it would have on the battlefield. `origin` is the zone
-      -- its cards enter from, which the entry prohibitions and the zone-change
-      -- redirects read.
+      -- CR 713.6 / CR 616.1: ONE entry loop, with no simultaneously-entering
+      -- sibling to exclude. The object is materialized first, because CR 614.12
+      -- asks for the characteristics it would have on the battlefield.
       refusal <- Core.runEntry settle Nothing (Just origin) Nothing Set.empty newId
       case refusal of
-        -- CR 614.6: a redirect (Containment Priest, Don't Blink) takes the
-        -- entry, so the permanent never existed and each card goes where the
-        -- redirect says, as one event. A one-use row the entry loop spent first
-        -- stays spent, Carry.unenter's reading. The cr-614-6 scenarios under
-        -- data/scenarios/meld prove it, the Mystic Reflection one the use.
+        -- CR 614.6: a redirect takes the entry, so the permanent never existed
+        -- and each card goes where the redirect says, as one event. A one-use
+        -- row the entry loop spent first stays spent. (the cr-614-6 scenarios
+        -- under data/scenarios/meld, the Mystic Reflection one for the use)
         Just (EntryRefusal.Diverted zone end shuffles) -> do
           State.modify' $ \g ->
             gs
@@ -155,29 +128,24 @@ meld settle controller victims resultCard tapState = do
             Core.changeZoneWithCause settle Nothing (Relocation.plain oid zone) {Relocation.position = end, Relocation.asOf = Just asOf}
           Foldable.for_ shuffles (\cause -> Caused.causedBy cause (Library.shuffleForEntry owner))
           pure Nothing
-        -- CR 101.2 / 614.17d: a "can't enter" effect (Bad Wolf Bay's chaos)
-        -- names the permanent as it would exist, so nothing has happened and
-        -- both cards stay where they are (CR 701.42c).
-        -- data/scenarios/planechase's Bad Wolf Bay meld scenario proves it. The
-        -- other refusals are rows an entrant prints on itself, and no meld
-        -- result prints one.
+        -- CR 101.2 / 614.17d: a "can't enter" effect names the permanent as it
+        -- would exist, so nothing has happened and both cards stay where they
+        -- are (CR 701.42c). (data/scenarios/planechase's Bad Wolf Bay meld
+        -- scenario) The other refusals are rows an entrant prints on itself, and
+        -- no meld result prints one.
         Just _ -> Nothing <$ State.put gs
         Nothing -> do
-          -- CR 603.6a's enters-the-battlefield triggers scan this, and it is
-          -- recorded after the entry loop so the snapshot describes a settled
-          -- permanent. `from` is where the cards were, for an "enters from
-          -- exile" read.
+          -- For CR 603.6a, recorded after the entry loop so the snapshot
+          -- describes a settled permanent.
           --
-          -- EVERY card that left is named, the first in the ZoneChange and the
-          -- rest in Moved.otherDepartures, since CR 400.7 gives each its own
-          -- departure while CR 713.6 makes the entry one. Parun.MeldSpec's "CR
-          -- 701.42a a one-or-more-cards-leave-exile trigger counts both melded
-          -- cards" proves the count.
+          -- EVERY card that left is named, the rest in Moved.otherDepartures: CR
+          -- 400.7 gives each its own departure while CR 713.6 makes the entry
+          -- one. (Parun.MeldSpec's "CR 701.42a a one-or-more-cards-leave-exile
+          -- trigger counts both melded cards")
           placed <- State.get
           let snapshot = Projection.project newId placed
               -- Moved.sightLeaving is read by no look-back here: none reaches a
-              -- battlefield destination (Event.Trigger.looksBack), so the origin's
-              -- zone answers.
+              -- battlefield destination, so the origin's zone answers.
               entry = (Moved.moved (ZoneChange.MkZoneChange (fst (NonEmpty.head melding)) newId origin Zone.Battlefield) snapshot) {Moved.otherDepartures = Seq.fromList (fmap fst (NonEmpty.tail melding)), Moved.sightLeaving = if Game.isHiddenZone origin then Sight.Unseen else Sight.Seen, Moved.seenArriving = Visibility.seenByEveryone newId placed, Moved.causedBy = Scratch.causing (GameState.scratch placed), Moved.arrived = Projection.objectSnapshot newId placed, Moved.whileActivating = Scratch.activating (GameState.scratch placed), Moved.putBy = fmap Cause.controller (Scratch.causing (GameState.scratch placed))}
           State.modify' (Record.recordEvent (GameEvent.Moved entry))
           pure (Just newId)

@@ -34,18 +34,18 @@ import qualified Parun.Types.Zone as Zone
 
 -- Ask the interpreter to shuffle this player's library (CR 103.3 / 701.24).
 --
--- CR 701.20d / 701.20e: every card shuffled is reordered, so each one revealed or
--- looked at becomes a new object (forgetShown). Parun.VisibilitySpec's "CR
--- 701.20d a revealed card shuffled into its library" case is the proof.
+-- CR 701.20d / 701.20e: each card revealed or looked at becomes a new object
+-- (Parun.VisibilitySpec's "CR 701.20d a revealed card shuffled into its library"
+-- case).
 shuffleLibrary :: PlayerId.PlayerId -> Game.Type.Game ()
 shuffleLibrary = shuffleLibraryExcept Set.empty
 
 -- CR 701.24g: a redirect's shuffle of `pid`'s library, leaving out the cards
--- the open arrivingTogether scope already put at an end of it (noteArrival),
--- which then go back to that end in the order they held. A card put there LATER
--- in the scope lands on the shuffled library and needs nothing. Still one
--- Prompt.Shuffle and one Shuffle event (CR 701.24f). data/scenarios/zone-change's
--- CR 701.24g Wrath of God scenarios are the proof, in both orders of the moves.
+-- the open arrivingTogether scope already put at an end of it, which then go
+-- back to that end in the order they held. A card put there LATER in the scope
+-- lands on the shuffled library and needs nothing. Still one Prompt.Shuffle and
+-- one Shuffle event (CR 701.24f). (data/scenarios/zone-change's CR 701.24g Wrath
+-- of God scenarios)
 shuffleAroundArrivals :: PlayerId.PlayerId -> Game.Type.Game ()
 shuffleAroundArrivals pid = do
   pending <- State.gets (foldMap Foldable.toList . Scratch.arrivals . GameState.scratch)
@@ -66,12 +66,11 @@ shuffleAroundArrivals pid = do
   shuffleLibraryExcept (tops <> bottoms) pid
   State.modify' (\g -> g {GameState.library = Map.adjust regroup pid (GameState.library g)})
 
--- CR 701.24a / 608.2f: the shuffle of a redirect that took an entry (Don't
--- Blink), its cards now in `pid`'s library. "If one or more creatures would
--- enter" is one shuffle for all that enter together, so inside an open event it
--- waits for the event to close (Scratch.pendingShuffles, which
--- Resolve.Common.runPendingShuffles spends once per library). Proved by the
--- scenario dont-blink-shuffles-two-creatures-entering-together-in-one-shuffle.
+-- CR 701.24a / 608.2f: the shuffle of a redirect that took an entry, its cards
+-- now in `pid`'s library. All that enter together share one shuffle, so inside
+-- an open event it waits for the event to close
+-- (Resolve.Common.runPendingShuffles).
+-- (dont-blink-shuffles-two-creatures-entering-together-in-one-shuffle)
 shuffleForEntry :: PlayerId.PlayerId -> Game.Type.Game ()
 shuffleForEntry pid = do
   open <- State.gets Record.eventOpen
@@ -79,9 +78,8 @@ shuffleForEntry pid = do
     then State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Scratch.pendingShuffles (GameState.scratch gs) Seq.|> (Scratch.causing (GameState.scratch gs), pid)}})
     else shuffleLibrary pid
 
--- shuffleLibrary leaving `leftOut` out: CR 701.24b's found cards, which "aren't
--- included in the shuffle, even though they remain in the library". They keep
--- their places, and are not reordered, so none of them becomes a new object.
+-- shuffleLibrary leaving `leftOut` out: CR 701.24b's found cards, which keep
+-- their places and are not reordered, so none of them becomes a new object.
 shuffleLibraryExcept :: Set.Set ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 shuffleLibraryExcept leftOut pid = do
   gs <- State.get
@@ -95,14 +93,11 @@ shuffleLibraryExcept leftOut pid = do
             next : rest -> (rest, next)
             [] -> ([], oid)
       shuffled = snd (Traversable.mapAccumL refill mixed whole)
-  -- modify' rather than putting `gs` back: it was read before the prompt, and a
-  -- prompt may write state -- Game.choose writes Bookkeeping.sinceQuestion. This one
-  -- does not (Prompt.Shuffle is bare, being randomness rather than a choice),
-  -- so this is defending the invariant rather than fixing a live bug.
+  -- modify', never putting `gs` back: it was read before the prompt, and a
+  -- prompt may write state.
   State.modify' (\g -> g {GameState.library = Map.insert pid (Seq.fromList shuffled) (GameState.library g)})
   State.modify' (Reveal.forgetAllShown mixed)
-  -- CR 701.23h: the search of this library ends with its shuffle, and the next
-  -- is a new one.
+  -- CR 701.23h: the search of this library ends with its shuffle.
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.openSearches = Seq.filter ((/= pid) . OpenSearch.owner) (Scratch.openSearches (GameState.scratch g))}})
   State.modify' (Record.recordAct PlayerAction.Shuffle pid)
 
@@ -110,43 +105,34 @@ shuffleLibraryExcept leftOut pid = do
 -- 701.25a's surveil, CR 701.29a's fateseal, CR 401.4's arrangement and CR
 -- 701.30a's clash.
 --
--- `placed` is the cards the instruction put back, wherever they land, each of
--- which becomes a new object if it was revealed or looked at (CR 701.20d /
--- 701.20e, forgetShown), as a card put into the library it is already in does
--- (stayPut). Parun.ClashSpec's "CR 701.20d a card the clash bottoms" case
--- proves it.
+-- `placed` is the cards the instruction put back, wherever they land: each
+-- becomes a new object if it was revealed or looked at (CR 701.20d / 701.20e).
+-- (Parun.ClashSpec's "CR 701.20d a card the clash bottoms" case)
 reorderLibrary :: PlayerId.PlayerId -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
 reorderLibrary pid placed order gs =
   Reveal.forgetAllShown placed gs {GameState.library = Map.insert pid (Seq.fromList order) (GameState.library gs)}
 
 -- The top `n` CARDS of `pid`'s library (CR 108.2), and every other object in it
--- in library order. A token put there waits for CR 704.5d and is no card, so the
--- look passes it; it stays among the rest, since a rewrite of the library
--- (reorderLibrary) must keep it, and where among them is unobservable.
+-- in library order. A token waiting there for CR 704.5d is no card, but stays
+-- among the rest: a rewrite of the library must keep it.
 topCards :: Integer -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
 topCards n pid gs =
   let looked = List.genericTake n (Game.cardsIn Zone.Library pid gs)
    in (looked, filter (\x -> Foldable.notElem x looked) (Game.zoneMembers Zone.Library pid gs))
 
--- CR 701.22a: one player's scry DECISION, answered with the cards looked at,
--- the library order it makes and how many went to the bottom; Nothing where
--- there was nothing to look at. A short library is looked at as far as it goes.
--- The move and the CR 701.22d event come after every scryer has decided (CR
--- 701.22c).
+-- CR 701.22a: one player's scry DECISION, Nothing where there was nothing to
+-- look at. The move and the CR 701.22d event come after every scryer has decided
+-- (CR 701.22c).
 --
--- The library is REWRITTEN rather than funnelled through changeZone: nothing
--- crosses a zone boundary, so the ids the prompt named still move; CR 701.20e's
--- new objects come after (reorderLibrary).
---
--- Every card looked at is logged (look) before the question, and where none is
--- asked: the look is the rule's, the question the engine's.
+-- Every card looked at is logged before the question, and where none is asked:
+-- the look is the rule's, the question the engine's.
 decideScry :: Integer -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId, Maybe Scried)
 decideScry n pid = do
   gs <- State.get
   let (looked, beneath) = topCards n pid gs
   Foldable.traverse_ (Reveal.look pid) looked
-  -- A single looked-at card that is the whole library IS a decision: The
-  -- Temporal Anchor sees it put on the bottom (PlayerAction.ScryToBottom).
+  -- A single looked-at card that is the whole library IS a decision: putting
+  -- it on the bottom is seen (PlayerAction.ScryToBottom).
   if Foldable.null looked
     then pure (pid, Nothing)
     else do
@@ -158,10 +144,9 @@ decideScry n pid = do
 -- and how many of them went to the bottom.
 data Scried = MkScried [ObjectId.ObjectId] [ObjectId.ObjectId] Natural.Type.Natural
 
--- | CR 701.22a / 701.22d: move one player's decided scry into place, then
--- record the scry, counting the cards looked at (Celeborn the Wise's ruling:
--- the cards actually looked at, not the N), and, where one or more cards went
--- to the bottom, the PlayerAction.ScryToBottom that counts them.
+-- | CR 701.22a / 701.22d: move one player's decided scry into place, then record
+-- the scry, counting the cards actually looked at, not the N (Celeborn the
+-- Wise's ruling), and the PlayerAction.ScryToBottom for those bottomed, if any.
 completeScry :: PlayerId.PlayerId -> Maybe Scried -> GameState.GameState -> GameState.GameState
 completeScry pid decided =
   let bottomed = case decided of
@@ -170,13 +155,9 @@ completeScry pid decided =
       lookedAt = maybe 0 (\(MkScried looked _ _) -> List.genericLength looked) decided :: Natural.Type.Natural
    in bottomed . Record.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry pid lookedAt Nothing)) . maybe id (\(MkScried looked whole _) -> reorderLibrary pid looked whole) decided
 
--- Repair a look-and-split answer into the two groups the effect then moves: the
--- cards going AWAY from the top, and the cards staying on top in reading order.
---
--- Filtered, deduped and COMPLETED, Effect.Discard's arm's posture: a card named
--- in neither list stays on top behind the ones that were named, and a card named
--- in BOTH goes away, the first list winning. One function for all three keyword
--- actions, the repair being a question about the ANSWER.
+-- Repair a look-and-split answer into the cards going AWAY from the top, and
+-- the cards staying on top in reading order: a card named in neither list stays
+-- on top behind the ones that were named, and one named in BOTH goes away.
 splitLooked :: [ObjectId.ObjectId] -> ([ObjectId.ObjectId], [ObjectId.ObjectId]) -> ([ObjectId.ObjectId], [ObjectId.ObjectId])
 splitLooked looked (away, kept) =
   let named xs = ListUtils.nubOrd (filter (\c -> Foldable.elem c looked) xs)

@@ -25,17 +25,14 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 
--- The GameEvent for a gain or loss recorded next, stamped with whether the
--- log holds an earlier one of the player's in that direction this turn.
--- Stamped here because the trigger scan runs after a whole resolution or
--- cast, when the log no longer says which of two came first. Of those dealt
--- together only the first recorded is stamped, so they fire once
--- (Intermediate Chirography's and Vanguard Seraph's rulings).
+-- The GameEvent for a gain or loss recorded next, stamped with whether it is the
+-- player's first in that direction this turn. Stamped here because the trigger
+-- scan runs after a whole resolution or cast, when the log no longer says which
+-- of two came first. Of those dealt together only the first recorded is stamped,
+-- so they fire once (Intermediate Chirography's and Vanguard Seraph's rulings).
 --
--- A loss carries its cause (Parun.Types.LifeLossCause); a gain carries none.
--- Either carries the spell or ability causing it (CR 609.1,
--- Game.gainOrDrawCause), the instruction's gain (CR 119.3) and a lifelink
--- source's (CR 120.3f) alike.
+-- Either direction carries the spell or ability causing it (CR 609.1), the
+-- instruction's gain (CR 119.3) and a lifelink source's (CR 120.3f) alike.
 lifeLost :: LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> GameEvent.GameEvent
 lifeLost cause = lifeChanged LifeDirection.Lost (Just cause)
 
@@ -71,41 +68,31 @@ restampLifeChanges logged =
               _ -> entry
    in Seq.mapWithIndex restamp logged
 
--- CR 119.4: a player may pay an amount of life greater than 0 only if their
--- life total is at least that amount. CR 119.4b is answered BEFORE the
--- lookup, so a player the map does not hold does not make a zero payment
--- unpayable.
+-- CR 119.4. CR 119.4b is answered BEFORE the lookup, so a player the map does
+-- not hold can still pay zero.
 --
--- CR 119.8's last sentence rides here, the one door every payment comes
--- through: a player who can't lose life can't pay it. The scenario
--- cr-119-8-alice-s-platinum-emperion-makes-greed-s-cost-unpayable is the proof.
--- CR 119.7's matching clause for GAINING life has no site:
--- Parun.Types.CostComponent has no life-gain component.
+-- CR 119.8's bar on paying rides here, the one door every payment comes through
+-- (cr-119-8-alice-s-platinum-emperion-makes-greed-s-cost-unpayable). CR 119.7
+-- has no site: Parun.Types.CostComponent has no life-gain component.
 canPayLife :: PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> Bool
 canPayLife pid n gs = lifePayable pid gs n
 
--- The same question with the amount last, so a caller asking it of many amounts
--- walks the player effects once: a partial application shares `most`.
+-- The same question with the amount last: a partial application shares `most`,
+-- so asking it of many amounts walks the player effects once.
 lifePayable :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Bool
 lifePayable pid gs =
   let most = mostLifePayable pid gs
    in (<= most)
 
--- CR 119.4 / 119.8: the most life `pid` may pay -- their life total, or only
--- CR 119.4b's 0 where that is not positive or they can't lose life.
+-- CR 119.4 / 119.8: the most life `pid` may pay, CR 119.4b's 0 at least.
 mostLifePayable :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 mostLifePayable pid gs
   | PlayerEffect.prohibitsLosingLife LifeLossCause.ByPayment pid gs = 0
   | otherwise = maybe 0 (Integer.toNaturalSaturating . Player.life) (Map.lookup pid (GameState.players gs))
 
 -- CR 119.3: lower one player's life total by this much, and record the CR
--- 608.2i loss carrying its cause. The total itself moves in Game.adjustLife,
--- for CR 810.9's shared team total.
---
--- In this module because a REPLACEMENT loses and gains life too, and
--- Parun.Engine.Resolve is above this one.
---
--- Zero writes nothing at all, as CR 119.9 says for the gain side.
+-- 608.2i loss carrying its cause. Game.adjustLife moves the total, for CR
+-- 810.9's shared team total. Zero writes nothing, as CR 119.9 says for a gain.
 loseLifeTotal :: LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
 loseLifeTotal cause pid n =
   Monad.when (n /= 0) . State.modify' $ \gs ->

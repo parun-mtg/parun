@@ -1,9 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- What a trigger condition binds off the event it matched (CR 603.2, CR
--- 603.10): the slot map a matched trigger carries onto the stack, read from the
--- event alone with no game state. Split out of Parun.Engine.Event.Core for size; it
--- sits below Parun.Engine.Event.Match and Parun.Engine.Event.Trigger.
+-- What a trigger condition binds off the event it matched (CR 603.2,
+-- CR 603.10): the slot map a matched trigger carries onto the stack. Sits below
+-- Parun.Engine.Event.Match and Parun.Engine.Event.Trigger.
 module Parun.Engine.Event.Binding where
 
 import qualified Control.Monad as Monad
@@ -168,30 +167,22 @@ import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- CR 603.2: the bindings the EVENT contributes to a trigger it has just fired
--- -- the environment in which the ability's "that player" / "that creature" is
--- read. Called only for a pair `matchesTrigger` already accepted, so an arm may
--- assume its condition's shape matched. eventBindingSlots below promises a slot
--- per CONDITION, so an arm binding one unconditionally given a match may not
--- depend on which event or relation matched.
+-- CR 603.2: the bindings the EVENT contributes to a trigger it fired. Called
+-- only for a pair `matchesTrigger` accepted, so an arm may assume its
+-- condition's shape matched. eventBindingSlots promises a slot per CONDITION,
+-- so an arm binding one unconditionally may not depend on which event or
+-- relation matched.
 --
 -- Separate from `matchesTrigger` because a DELAYED ability matches several
--- events at once and carries the environment captured when it was armed (CR
--- 603.7c). A sourceless inherent ability (Event.Trigger.inherentTriggers) gets
--- the same call, with an id naming no object as its bearer.
+-- events at once and carries the environment captured when it was armed
+-- (CR 603.7c). A sourceless inherent ability passes an id naming no object as
+-- its bearer.
 --
--- THE SECOND AND THIRD ARGUMENTS come off the CR 117.5 batch, which
--- `eventTriggers` scans once; `delayedPending` has no batch scan of its own and
--- hands in Nothing and the empty map. The SECOND is CR 400.7f's new object the
--- Aura became in its owner's graveyard. The THIRD is the batch's whole
--- battlefield-to-public-zone arrival table, keyed by the id that departed: a
--- sacrifice is recorded BEFORE the move, so CR 400.7e's new object is nowhere
--- on the PermanentSacrificed event.
---
--- THE FOURTH AND FIFTH ARGUMENTS are the bearer and CR 109.5 / 603.3a's "you",
--- the ability's controller, as in matchesTriggerGiven. DamageToPlayerPrevented
--- reads "you" to re-ask the condition's relation of a record a wider shield
--- stamped for more than one player (#3079).
+-- After the game: the Aura's new graveyard object (CR 400.7f); the CR 117.5
+-- batch's battlefield-to-public-zone arrivals, keyed by the departed id, since
+-- a sacrifice is recorded BEFORE the move (CR 400.7e); the bearer; and CR 109.5
+-- / 603.3a's "you". `delayedPending` scans no batch, so it passes Nothing and
+-- the empty map.
 eventBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Seq.Seq ObjectId.ObjectId) -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 eventBindings gs = eventBindingsOver Map.empty gs gs
 
@@ -201,9 +192,8 @@ castX :: GameState.GameState -> ObjectId.ObjectId -> Numeric.Natural.Natural
 castX gs spell = Maybe.fromMaybe 0 (Game.lookupObject spell gs >>= Binding.amountOf Binding.variableX . Object.bindings)
 
 -- CR 122: the object or player a counter event names and how many counters
--- moved, on or off. Each record exists only where its count changed
--- (GameEvent.CountersPut, GameEvent.PlayerCountersPut,
--- GameEvent.PlayerCountersRemoved, GameEvent.CountersRemoved), so the saturating difference is never 0.
+-- moved. Each record exists only where its count changed, so the saturating
+-- difference is never 0.
 countersMovedOn :: GameEvent.GameEvent -> Maybe (Either PlayerId.PlayerId ObjectId.ObjectId, Numeric.Natural.Natural)
 countersMovedOn event = case event of
   GameEvent.CountersPut placed -> Just (Right (CountersPlaced.object placed), Natural.minusSaturating (CountersPlaced.after placed) (CountersPlaced.before placed))
@@ -212,9 +202,8 @@ countersMovedOn event = case event of
   GameEvent.CountersRemoved change -> Just (Right (CounterChange.object change), Natural.minusSaturating (CounterChange.before change) (CounterChange.after change))
   _ -> Nothing
 
--- CR 122.1: the kind of counter an event moved on or off an OBJECT, which
--- eventBindings' CountersChange arm binds under Binding.thoseKinds. A
--- player's counters are another type (CR 122.1's energy, poison) and bind none.
+-- CR 122.1: the kind of counter an event moved on or off an OBJECT. A player's
+-- counters are another type and bind none.
 objectCounterKind :: GameEvent.GameEvent -> Maybe (CounterKind.CounterKind Keyword.Type.Keyword)
 objectCounterKind event = case event of
   GameEvent.CountersPut placed -> Just (CountersPlaced.kind placed)
@@ -242,11 +231,9 @@ counterPutter event = case event of
   _ -> Nothing
 
 -- CR 122.6a / 603.2c: whether a counter trigger names one permanent that its
--- Filter requires the putter to control, Bold Plagiarist's "on a creature they
--- control". One permanent's counters may be put by several players at once
--- (Parun.Engine.Event.Trigger's `batchScoped`), but it has one controller, so
--- only then is the occurrence's putter one player. Only a conjunct proves it,
--- `entersAttacking`'s reason.
+-- Filter requires the putter to control. Several players may put one
+-- permanent's counters at once, but it has one controller, so only then is the
+-- putter one player. Only a conjunct proves it.
 heldByPutter :: CounterTrigger.CounterTrigger -> Bool
 heldByPutter counterTrigger =
   let requiresPutter f = case f of
@@ -263,35 +250,20 @@ heldByPutter counterTrigger =
 -- board (`postEventView`).
 eventBindingsOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> Maybe ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Seq.Seq ObjectId.ObjectId) -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you cond event = case (cond, event) of
-  -- CR 603.2b's "that player": the active player, on whose turn the step began
-  -- (Shizuko, Caller of Autumn).
-  --
-  -- Bound for EVERY TurnScope, not only @Relative AnyPlayer@. It names the seat
-  -- the turn began with; under the shared team turns option an ability that
-  -- reads the slot is re-bound once per player whose step it is (CR 805.4d,
-  -- Parun.Engine.Event.Trigger.stepTriggerPlayers), and a delayed ability keeps
-  -- the seat its arming environment named
-  -- (Parun.Engine.Event.Trigger.delayedPending).
+  -- CR 603.2b's "that player": the active player as the step began, for EVERY
+  -- TurnScope. Under shared team turns an ability reading the slot is re-bound
+  -- once per player whose step it is (CR 805.4d,
+  -- Parun.Engine.Event.Trigger.stepTriggerPlayers).
   (TriggerCondition.StepBegins {}, GameEvent.StepBegan ev) ->
     Binding.setTriggerPlayer (StepBegan.player ev) Map.empty
-  -- CR 603.2 / 120.1's damage, three slots unconditional given a match:
+  -- CR 603.2 / 120.1. The amount is the event's, never the damager's power,
+  -- which a trampler splits (CR 702.19b)
+  -- (data/scenarios/counter-keyword-trigger). batchBindings sums it, and
+  -- `batchPartition` splits by the damager.
   --
-  -- HOW MUCH, under Binding.eventAmount, summed by batchBindings across a
-  -- batch. The AMOUNT the event recorded and never the damager's power: CR
-  -- 702.19b lets a trampler assign part of its power to a blocker, as
-  -- data/scenarios/counter-keyword-trigger's "CR 510.2 whole card: that many is
-  -- the damage dealt, not the damager's power" proves.
-  --
-  -- The DAMAGER, CR 120.1's source, which `batchPartition` splits a batch by.
-  --
-  -- The RECIPIENT, where the trigger names one: a player under `triggerPlayer`
-  -- (CR 702.70a's "that player"), a permanent under `became` (Hooded
-  -- Blightfang's "that planeswalker"). Each only where the trigger admits that
-  -- kind, so a batch naming no recipient binds neither.
-  --
-  -- And for a bystander the damager's CONTROLLER as it dealt the damage:
-  -- Michiko Konda, Truth Seeker's "that player", whoever controls the source by
-  -- resolution.
+  -- A recipient's slot only where the trigger admits that kind, so a batch
+  -- naming no recipient binds neither. A bystander also binds the damager's
+  -- CONTROLLER as it dealt the damage.
   (TriggerCondition.DealsDamage watched, GameEvent.DamageDealt ev) ->
     let target = DamageEvent.target ev
         (players, permanents) = namesRecipients watched
@@ -305,23 +277,15 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
           . maybe id Binding.setDamagersController controller
           . Binding.setCombatDamager (DamageEvent.source ev)
           $ Binding.setEventAmount (DamageEvent.amount ev) Map.empty
-  -- CR 603.2's "that many" and "that creature": how many counters moved, read
-  -- off the event's own before/after pair, and on what. Chandra, Fire Artisan's
-  -- "that much" counts the loyalty that came off, not the damage that caused it
-  -- (CR 306.8's removal saturates).
+  -- CR 603.2's "that many": the event's own before/after change, so the loyalty
+  -- that came off and not the damage that caused it (CR 306.8), and after any
+  -- replacement (CR 614.6). batchBindings sums the amount and the number per
+  -- kind.
   --
-  -- The KIND and its number under `thoseKinds`, for an object's counters:
-  -- Aragorn, Company Leader's "those kinds of counters". The number is the
-  -- event's own, after any replacement (CR 614.6). A batch's amount, and its
-  -- number per kind, is its members' sum (batchBindings).
-  --
-  -- The object needs one permanent the bearer does not name already, so a batch
-  -- stamps none (CR 603.2c) and neither does a Self holder. A player holder is
-  -- stamped under `triggerPlayer` instead, the key batchPartition splits
-  -- players by.
-  --
-  -- Who put them (CR 122.6a), where the holder's Filter makes it one player
-  -- (heldByPutter): Bold Plagiarist's "they".
+  -- The object only where it is one permanent the bearer does not name already:
+  -- none for a batch (CR 603.2c) or a Self holder. A player holder goes under
+  -- `triggerPlayer` instead, the key batchPartition splits players by. The
+  -- putter (CR 122.6a) only where heldByPutter makes it one player.
   --
   -- A DEAD ID IS POSSIBLE and is the payload's problem: matchesTrigger admits
   -- the CR 704.5f victim a -1/-1 counter made through postEventView.
@@ -343,23 +307,19 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
             withKinds = maybe id (\kind -> Binding.setThoseKinds (Map.singleton kind number)) (objectCounterKind event)
             withPutter = if heldByPutter counterTrigger then maybe id Binding.setPutter (counterPutter event) else id
          in withPutter (withKinds (withObject (withAmount Map.empty)))
-  -- CR 603.2c's batch reading: the damagers' CONTROLLER, Norn's Decree's "that
-  -- opponent", off the same `postEventView` the matcher read the Filter
-  -- through, and the DAMAGED PLAYER under `triggerPlayer`, Feline Sovereign's
-  -- "that player controls". `batchPartition` below splits the batch by both.
-  -- For "to one or more players" (Forth Eorlingas!) the player joins
+  -- CR 603.2c's batch reading: the damagers' CONTROLLER, off the same
+  -- `postEventView` the matcher read the Filter through, and the DAMAGED PLAYER
+  -- under `triggerPlayer`; `batchPartition` splits by both. No controller where
+  -- the filter names none. For "to one or more players" the player joins
   -- Binding.damagedPlayers instead, which batchBindings unites and
-  -- `batchPartition` never splits by. No controller where the filter names none
-  -- (Witch-king of Angmar).
+  -- `batchPartition` never splits by.
   --
-  -- A damaged battle (Zurgo and Ojutai's "or battle") goes under `became`, the
-  -- key `batchPartition` splits it off by, per the card's 2023-04-14 ruling.
-  -- The damager joins Binding.combatDamagers, which batchBindings appends into
-  -- the occurrence's "those Dragons", and the event's amount goes under
-  -- Binding.eventAmount, which it sums (CR 120.1).
+  -- A damaged battle goes under `became`, which `batchPartition` splits by
+  -- (Zurgo and Ojutai's ruling, 2023-04-14). batchBindings appends the damagers
+  -- into one group and sums the amount (CR 120.1).
   --
-  -- The sample is a regression fence here: no board in the suite changes a
-  -- damager's controller between the damage and the scan.
+  -- Regression fence: no scenario changes a damager's controller between the
+  -- damage and the scan.
   (TriggerCondition.PermanentsDealDamageToPlayer p, GameEvent.DamageDealt ev) ->
     let damager = DamageEvent.source ev
         whole = PermanentsDealDamageToPlayer.oneOrMorePlayers p
@@ -372,119 +332,86 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
           . maybe id Binding.setDamagersController controller
           . Binding.setEventAmount (DamageEvent.amount ev)
           $ Binding.setCombatDamagers (Seq.singleton damager) Map.empty
-  -- CR 726.2's "its controller becomes the monarch": the damaging creature,
-  -- under the reserved trigger-source slot Effect.BecomeMonarch's
-  -- ControllerOfSource reads. The abilities have no source (CR 726.2), and no
-  -- card bears this condition, so Engine.placeBorne's restamp of that slot never
-  -- meets it.
+  -- CR 726.2: the damaging creature, under the trigger-source slot
+  -- Effect.BecomeMonarch's ControllerOfSource reads. The ability has no source
+  -- and no card bears this condition, so Engine.placeBorne's restamp of that
+  -- slot never meets it.
   (TriggerCondition.CreatureDealtCombatDamageToMonarch _, GameEvent.DamageDealt ev) -> Binding.setTriggerSource (DamageEvent.source ev) Map.empty
-  -- CR 727.2's "the controller of those creatures": the damager under the slot
-  -- Effect.TakeTheInitiative's ControllerOfSource reads, the monarch arm's
-  -- reason, and its controller off the event's sample, which `batchPartition`
-  -- splits the batch by. batchBindings keeps the FIRST member's trigger source,
-  -- so the first damaging creature stands for the occurrence.
+  -- CR 727.2: the damager under the slot Effect.TakeTheInitiative's
+  -- ControllerOfSource reads, and its controller, which `batchPartition` splits
+  -- by. batchBindings keeps the FIRST member's trigger source, so the first
+  -- damaging creature stands for the occurrence.
   (TriggerCondition.CreaturesDealtCombatDamageToInitiative, GameEvent.DamageDealt ev) ->
     let damager = DamageEvent.source ev
      in maybe id Binding.setDamagersController (Filter.controller =<< postEventView board atEvent gs damager) (Binding.setTriggerSource damager Map.empty)
-  -- CR 400.7e off the CARD rather than off the move: Planar Void's "exile that
-  -- card" acts on the one arrival its trigger matched, so this binds
-  -- ZoneChange.object alone where the two arms above bind every arrival as a
-  -- group. That is what makes a melded permanent's two triggers exile a card
-  -- each instead of both exiling both. putIntoZoneSlots says which triggers.
+  -- CR 400.7e off the CARD, not the move: ZoneChange.object alone, so a melded
+  -- permanent's two triggers exile a card each instead of both exiling both.
   (TriggerCondition.PutIntoZone t, GameEvent.Moved m)
     | bindsArrival t -> arrivalBindings t (ZoneChange.object (Moved.change m))
   (TriggerCondition.PutIntoZone t, GameEvent.CardArrived zc)
     | bindsArrival t -> arrivalBindings t (ZoneChange.object zc)
   -- CR 603.6a: entersSlots' slots, off the entry matched.
   (TriggerCondition.Enters t, GameEvent.Moved moved) -> entersBindings board atEvent gs t moved
-  -- CR 708.7 through CR 603.2. A Matching subject binds Pine Walker's "that
-  -- creature", the permanent turned face up, since CR 113.7a's source slot
-  -- names the WATCHER.
+  -- CR 708.7 / 603.2. A Matching subject binds the permanent turned up, under
+  -- the zone-change arms' slot though this is no zone change (CR 708.8): a
+  -- fresh name would empty CR 603.1b's AnyOf intersection with Matching Enters.
+  -- "That player" is who turned it.
   --
-  -- THE SAME SLOT the zone-change arms above stamp, though turning face up is
-  -- not a zone change (CR 708.8). A fresh name would empty CR 603.1b's AnyOf
-  -- intersection with Matching Enters, which Case of the Pilfered Proof reads.
-  --
-  -- A Self subject gets no such slot, the subject being the bearer. It binds CR
-  -- 702.37f / 702.168e's chosen X instead, where the X a spell announced is
-  -- bound, so the trigger's target count (Parun.Engine.Engine.placeBorne) and
-  -- its effects read it alike. Off the event and never off the permanent, which
-  -- state-based actions may already have taken away (Parun.Types.TurnedFaceUp).
-  -- A watcher gets no X, since those rules give it to "other abilities of THAT
-  -- PERMANENT".
-  --
-  -- CR 603.2's "that player" is who turned it (Preston's Stage's "they").
+  -- A Self subject is the bearer. It binds the chosen X (CR 702.37f / 702.168e)
+  -- where a spell's announced X is bound, so Parun.Engine.Engine.placeBorne's
+  -- target count and the effects read it alike; off the event, since
+  -- state-based actions may already have taken the permanent. A watcher gets no
+  -- X: those rules give it to the permanent's own abilities.
   (TriggerCondition.TurnedFaceUp trigger, GameEvent.TurnedFaceUp t) -> case TurnedFaceUpTrigger.permanent trigger of
     ActingPermanent.Self -> maybe Map.empty (\x -> Binding.fromChoices Map.empty (Just x) Seq.empty) (TurnedFaceUp.announcedX t)
     ActingPermanent.Matching _ -> Binding.setTriggerPlayer (TurnedFaceUp.player t) (Binding.setBecame (TurnedFaceUp.object t) Map.empty)
-  -- CR 701.27f's "put a +1/+1 counter on it" (Norn's Inquisitor): the
-  -- permanent that transformed, a Matching TurnedFaceUp's slot for its reason.
-  -- A Self subject IS the bearer, which CR 113.7a's source slot names.
+  -- CR 701.27f: the permanent that transformed. A Self subject IS the bearer.
   (TriggerCondition.Transforms (TransformTrigger.MkTransformTrigger (ActingPermanent.Matching _) _), GameEvent.Transformed t) ->
     Binding.setBecame (Transformed.object t) Map.empty
-  -- Foe-Razer Regent's "put two +1/+1 counters on it": the actor, CR 400.7e's
-  -- slot as the printed word, the Matching TurnedFaceUp reading above. Per
-  -- occurrence only: a OneOrMore batch's one slot would name one of several
-  -- actors (leavesSlots' reason). A Self actor is the bearer, CR 113.7a's
-  -- source slot. Under either, the mana the act spent (Binding.paidMana):
-  -- Balduvian Fallen's "spent this way".
+  -- The actor, for a Matching subject and per occurrence only: a OneOrMore
+  -- batch's one slot would name one of several. A Self actor is the bearer.
+  -- Under either, the mana the act spent.
   (TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger watched Batching.EachOccurrence), GameEvent.PermanentActed acted) ->
     let actor = case PermanentActed.permanent watched of
           ActingPermanent.Matching _ -> Binding.setBecame (PermanentActed.permanent acted)
           ActingPermanent.Self -> id
      in actor (maybe Map.empty (\spent -> Binding.setPaidMana spent Map.empty) (PermanentActed.spent acted))
-  -- CR 701.32b's "that scheme" (My Laughter Echoes): the scheme set in motion.
-  -- No zone change need have happened, so CR 400.7e's slot is the printed word,
-  -- CountersChange's reason.
+  -- CR 701.32b: the scheme set in motion.
   (TriggerCondition.TurnedUpOffDeck (ActingPermanent.Matching _), GameEvent.TurnedUpOffDeck e) ->
     Binding.setBecame (TurnedUpOffDeck.card e) Map.empty
-  -- CR 123.3's "that creature": the object the sticker went on, which the event
-  -- carries (Tusk and Whiskers). No zone change, so CR 400.7e's slot is the
-  -- printed word, CountersChange's reason.
+  -- CR 123.3: the object the sticker went on.
   (TriggerCondition.PlacesSticker _, GameEvent.StickerPut put) ->
     Binding.setBecame (StickerPut.object put) Map.empty
-  -- "That player": the discarder (CR 701.9a). "That card" is CR 400.7e's
-  -- `became`, the card's new incarnation the event carries (Bag of Holding).
+  -- CR 701.9a's discarder, and CR 400.7e's new incarnation of the card. A batch
+  -- (CR 603.2c) stamps 1 per event, which batchBindings sums, and its card as a
+  -- one-member `became` GROUP, which batchBindings joins.
   --
-  -- CR 603.2c's batch reading instead counts "that much": one card per
-  -- Discarded event, summed across the group by batchBindings, beside the
-  -- discarder batchPartition splits the group by. Its cards are a one-member
-  -- `became` GROUP per event, which batchBindings joins (Toluz, Clever
-  -- Conductor's "exile them"), arrivalBindings' reason.
-  --
-  -- A Self discard stamps no object or player: its card is the bearer, and its
-  -- discarder is the owner CR 113.8 and CR 108.4a make the controller. It
-  -- stamps CR 107.3e's X where the discard paid an X ability's cost
-  -- (Discarded.announcedX), as data/scenarios/webstrike-elite-* prove.
+  -- A Self discard stamps neither: its card is the bearer, and its discarder
+  -- the controller (CR 113.8, CR 108.4a). It stamps CR 107.3e's X where the
+  -- discard paid an X ability's cost (data/scenarios/webstrike-elite-*).
   (TriggerCondition.Discards trigger, GameEvent.Discarded (Discarded.MkDiscarded discarder card _ _ _ announcedX)) -> case (DiscardTrigger.subject trigger, DiscardTrigger.batching trigger) of
     (DiscardSubject.Discarder _, Batching.OneOrMore) -> Binding.setBecameGroup (Seq.singleton card) (Binding.setEventAmount 1 (Binding.setTriggerPlayer discarder Map.empty))
     (DiscardSubject.Self, Batching.OneOrMore) -> Binding.setEventAmount 1 Map.empty
     (DiscardSubject.Discarder _, Batching.EachOccurrence) -> Binding.setBecame card (Binding.setTriggerPlayer discarder Map.empty)
     (DiscardSubject.Self, Batching.EachOccurrence) -> maybe Map.empty (\x -> Binding.fromChoices Map.empty (Just x) Seq.empty) announcedX
   -- millSlots' slots: the miller where the trigger names one, and for a batch
-  -- how many of the milled cards it admits (The Wise Mothman's "the number of
-  -- nonland cards milled this way"), summed across millers by batchBindings.
+  -- how many milled cards it admits, summed across millers by batchBindings.
   (TriggerCondition.Mills t, GameEvent.Milled milled) ->
     let miller = if Maybe.isJust (MillTrigger.player t) then Binding.setTriggerPlayer (Milled.player milled) else id
      in miller $ case MillTrigger.batching t of
           Batching.EachOccurrence -> Map.empty
           Batching.OneOrMore -> Binding.setEventAmount (Natural.length (admittedMilled gs bearer you t milled)) Map.empty
-  -- The drawing player, a discarder's player slot for CR 121.1's draw (Underworld
-  -- Dreams' "that player").
+  -- CR 121.1's drawing player.
   (TriggerCondition.PlayerDrawsNthCard _, GameEvent.Drew (Drew.MkDrew drawer _ _)) ->
     Binding.setTriggerPlayer drawer Map.empty
-  -- CR 607.2h's "that card": the card the linked static revealed (God-Eternal
-  -- Kefnet's "copy that card"), beside the drawing player who revealed it (Sea
-  -- of Sand's "that player").
+  -- CR 607.2h: the card the linked static revealed, and the drawing player.
   (TriggerCondition.RevealedThisWay _, GameEvent.Revealed revealed) ->
     Binding.setTriggerPlayer (Revealed.player revealed) (Map.singleton Binding.revealedThisWay (Binding.toObject (Revealed.card revealed)))
   -- The drawer alone when no reveal showed the card (CR 121.8).
   (TriggerCondition.RevealedThisWay _, GameEvent.KeptDrawUnrevealed unrevealed) ->
     Binding.setTriggerPlayer (KeptDrawUnrevealed.player unrevealed) Map.empty
-  -- CR 701.62a's "a card you put into your graveyard this way" (Paranormal
-  -- Analyst): the graveyard incarnations the event carries, under CR 400.7e's
-  -- `became` -- one as the single binding, several (a CR 701.40f refusal sends
-  -- both looked-at cards) as a group, and none binding nothing.
+  -- CR 701.62a: the graveyard incarnations the event carries. A CR 701.40f
+  -- refusal sends both looked-at cards, bound as a group.
   (TriggerCondition.PlayerManifestsDread _, GameEvent.ManifestedDread ev) -> case ManifestedDread.cards ev of
     Seq.Empty -> Map.empty
     only :<| Seq.Empty -> Binding.setBecame only Map.empty
@@ -493,17 +420,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   (TriggerCondition.Attacks t, _) -> attackBindings board atEvent gs bearer you t event
   -- CR 603.6c: leavesSlots' slots, off the departure matched.
   (TriggerCondition.Leaves t, _) -> leavesBindings gs bearerBecame t event
-  -- CR 615.13's "that many": how much this prevention effect prevented.
-  --
-  -- The PLAYER share of the record, not the whole of it: one application can
-  -- cover a player and their permanents at once (Divine Deflection), and this
-  -- condition says "damage that would be dealt to you".
-  --
-  -- RE-ASKED against the relation, exactly as matchesTrigger's own arm asks it
-  -- (CR 109.5): a shield admitting more than one player (Synthetic Impartial
-  -- Ward's "any player") stamps every one of their entries into one
-  -- DamagePrevented record, and only the share addressed to a player THIS
-  -- relation admits is "that much".
+  -- CR 615.13's "that many": the PLAYER share of the record, since one
+  -- application can cover a player and their permanents at once. Re-asked
+  -- against the relation as matchesTrigger asks it (CR 109.5), since one record
+  -- may hold entries for players this relation does not admit.
   (TriggerCondition.DamageToPlayerPrevented relation, GameEvent.DamagePrevented prevented) ->
     Binding.setEventAmount
       ( Foldable.sum
@@ -513,68 +433,46 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
           )
       )
       Map.empty
-  -- CR 615.13's "that much" again, off the same event. The WHOLE record here
-  -- where the arm above takes the player share, this condition being scoped to
-  -- the applying instance rather than to a recipient.
-  --
-  -- CR 120.1's SOURCES are bound too (New Way Forward's "that source's
-  -- controller"). EVERY source the condition's Filter admits, together, and the
-  -- amount is theirs: CR 615.13 fires once for one application however many
-  -- sources it covered, and a source the Filter refuses is no part of either.
-  -- Re-asked against the Filter exactly as the match arm asks it
-  -- (admittedPreventedSources).
+  -- CR 615.13's "that much": every recipient's share, this condition being
+  -- scoped to the applying instance. Only from the SOURCES its Filter admits
+  -- (CR 120.1), which are bound too; re-asked exactly as the match arm asks it.
   (TriggerCondition.SelfPreventsDamage f, GameEvent.DamagePrevented prevented) ->
     let admitted = admittedPreventedSources (Projection.sourceContext gs (Just you) bearer) gs f prevented
      in Binding.setPreventedDamageSources (Map.keysSet admitted) (Binding.setEventAmount (Foldable.sum (fmap Foldable.sum admitted)) Map.empty)
-  -- CR 603.2's "that much" and "that player": the amount the change recorded,
-  -- never a life total (Sanguine Bond, Exquisite Blood), and the player whose
-  -- life changed (False Cure, Mindcrank). Bound whichever relation matched, since
-  -- eventBindingSlots promises per condition; under You the player slot is a
-  -- second name for CR 109.5's "you". A batch binds neither (eventBindingSlots).
+  -- CR 603.2: the amount the change recorded, never a life total, and the
+  -- player whose life changed. Bound whichever relation matched, since
+  -- eventBindingSlots promises per condition. A batch binds neither.
   (TriggerCondition.LifeChanges lifeTrigger, _)
     | LifeTrigger.batching lifeTrigger == Batching.EachOccurrence,
       Just (pid, amount) <- Game.lifeChangeOf (LifeTrigger.direction lifeTrigger) event ->
         Binding.setTriggerPlayer pid (Binding.setEventAmount amount Map.empty)
-  -- CR 601.2i's "it": the spell that became cast (Presence of the Master). The
-  -- STACK object (see GameEvent.SpellCast). By RESOLUTION it can be gone (CR
-  -- 608.2h); CR 701.6a's funnel no-ops on a dead id.
+  -- CR 601.2i's spell, as the STACK object, and its caster (CR 112.2). The
+  -- caster, targets and X are stamped now because the spell can be gone by
+  -- resolution (CR 608.2h). Also the other player who helped pay, where one
+  -- did.
   --
-  -- The CASTER alongside it (Kambal, Consul of Allocation), CR 112.2's
-  -- controller. A SLOT rather than derived from the bound spell, which can be
-  -- GONE by the time this ability resolves.
-  --
-  -- A Self subject binds nothing (eventBindingSlots' arm says why), so it falls
-  -- to the fallthrough.
-  --
-  -- The spell's targets too (Binding.castSpellTargets), read off the stack
-  -- object now for the same reason (Storm, Windrider's "those creatures"). And
-  -- the other player who helped pay, where one did
-  -- (eventBindingSlotsSometimes).
+  -- A Self subject binds nothing: it takes the fallthrough.
   (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _)) ->
     Binding.setAssistingPlayer (Game.assistantOf spell caster gs) (Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty))))
-  -- Magecraft's "or copy" binds the same three off its own event (CR 707.10):
-  -- the copy, the player who copied it, and the copy's targets.
+  -- CR 707.10: magecraft's "or copy" binds the copy, who copied it, and the
+  -- copy's X and targets.
   (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy)) ->
     Binding.setTriggerPlayer copier (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs copy) (Binding.setCastSpellX (castX gs copy) (Binding.setCastSpell copy Map.empty)))
-  -- CR 305.1's player and the land as it arrived (CR 400.7), the land under
-  -- the cast spell's slot: under CR 603.1b's AnyOf "play a land or cast a
-  -- spell", "it" and "that player" must be one slot for both branches
-  -- (eventBindingSlots intersects) -- Cemetery Gatekeeper.
+  -- CR 305.1's player and the land as it arrived (CR 400.7), under the cast
+  -- spell's slot: CR 603.1b's AnyOf "play a land or cast a spell" needs one
+  -- slot for both branches, since eventBindingSlots intersects.
   (TriggerCondition.PlayerPlaysLand _, GameEvent.LandPlayed (LandPlayed.MkLandPlayed player land _ _ _)) ->
     Binding.setTriggerPlayer player (Binding.setCastSpell land Map.empty)
-  -- CR 602.2b's "that ability" and "that player": the ability on the stack and
-  -- its activator (CR 602.2a). An activation that put nothing on the stack
-  -- leaves "that ability" unbound, so a copy of it copies nothing
+  -- CR 602.2a / 602.2b: the ability on the stack and its activator. An
+  -- activation that put nothing on the stack leaves "that ability" unbound, so
+  -- a copy of it copies nothing
   -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
-  -- CR 113.7's source too, under CR 400.7e's slot (Haunting Wind's "that
-  -- artifact"), and what was paid to activate it, where life was or a permanent
-  -- was sacrificed (eventBindingSlotsSometimes).
+  -- CR 113.7's source too, and the life and sacrifices paid, where any.
   (TriggerCondition.AbilityActivated _, GameEvent.AbilityActivated activated) ->
     Binding.setTriggerPlayer (AbilityWasActivated.player activated) (Binding.setBecame (AbilityWasActivated.source activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) (Binding.setLifePaid (AbilityWasActivated.lifePaid activated) (Binding.setSacrificed (AbilityWasActivated.sacrificed activated) Map.empty))))
-  -- CR 601.2i / 602.2b / 603.3 / 707.10's arrival and its controller, the object under
-  -- the cast spell's slot whichever kind it is: Grip of Chaos's "it" is one
-  -- slot for every road (eventBindingSlots). A match leaves the arrival on the
-  -- stack, so each road binds both.
+  -- CR 601.2i / 602.2b / 603.3 / 707.10: the arrival, under the cast spell's
+  -- slot whichever kind it is, and its controller. A match leaves the arrival
+  -- on the stack, so each road binds both.
   (TriggerCondition.PutOntoStack _, GameEvent.SpellCast cast) ->
     Binding.setTriggerPlayer (SpellWasCast.player cast) (Binding.setCastSpell (SpellWasCast.spell cast) Map.empty)
   (TriggerCondition.PutOntoStack _, GameEvent.SpellCopied copied) ->
@@ -583,22 +481,20 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
     Binding.setTriggerPlayer (AbilityWasActivated.player activated) (maybe id Binding.setCastSpell (AbilityWasActivated.ability activated) Map.empty)
   (TriggerCondition.PutOntoStack _, GameEvent.AbilityPutOntoStack put) ->
     Binding.setTriggerPlayer (AbilityPutOntoStack.controller put) (Binding.setCastSpell (AbilityPutOntoStack.ability put) Map.empty)
-  -- CR 603.2's "that player": the player who acted, Ob Nixilis, Unshackled's
-  -- searcher. Unconditional given a match.
+  -- CR 603.2: the player who acted.
   (TriggerCondition.PlayerActs _, GameEvent.PlayerActed acted) ->
     Binding.setTriggerPlayer (PlayerActed.player acted) Map.empty
-  -- CR 603.2 / 700.13: the player who committed the crime. Unconditional given
-  -- a match.
+  -- CR 603.2 / 700.13: the player who committed the crime.
   (TriggerCondition.PlayerCommitsCrime _, GameEvent.CommittedCrime crime) ->
     Binding.setTriggerPlayer (CommittedCrime.player crime) Map.empty
   -- CR 603.9: the player who lost. Unconditional given a match.
   (TriggerCondition.PlayerLosesGame _, GameEvent.LostTheGame loser) ->
     Binding.setTriggerPlayer loser Map.empty
-  -- CR 603.2 / 701.38a: "each opponent who voted for a choice you voted for" and
-  -- "... you didn't vote for", off this vote's ballots alone (Grudge Keeper's
-  -- ruling of 2014-05-29); an opponent with several votes can be in both
-  -- (Erestor of the Council's of 2023-06-16). A departed voter stays in: CR
-  -- 800.4i has a count find what they did, and an instruction skips them.
+  -- CR 603.2 / 701.38a: the opponents who voted as you did, and those who did
+  -- not, off this vote's ballots alone (Grudge Keeper's ruling, 2014-05-29). An
+  -- opponent with several votes can be in both (Erestor of the Council's,
+  -- 2023-06-16). A departed voter stays in: CR 800.4i has a count find what
+  -- they did, and an instruction skips them.
   (TriggerCondition.PlayersFinishVoting, GameEvent.VoteFinished vote) ->
     let -- An object by its id, since each ballot snapshots it anew.
         choiceOf ballot = fmap ObjectSnapshot.object (Ballot.choice ballot)
@@ -608,40 +504,31 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
         (alike, apart) = Seq.partition (\ballot -> Set.member (choiceOf ballot) mine) theirs
         votersOf ballots = Set.fromList (Foldable.toList (fmap Ballot.voter ballots))
      in Binding.setVotedWithYou (votersOf alike) (Binding.setVotedOtherwise (votersOf apart) Map.empty)
-  -- And a counted act, with its count under the event amount: Curator of Sun's
-  -- Creation's "for the same value", The Temporal Anchor's "that many", Farideh,
-  -- Devil's Chosen's highest result of a numbered roll, whose total goes under
-  -- Binding.rollTotal.
+  -- A counted act, its count under the event amount. A numbered roll's is its
+  -- highest result, and its total goes under Binding.rollTotal.
   (TriggerCondition.PlayerActs _, GameEvent.CountedAct counted) ->
     Binding.setTriggerPlayer (CountedAct.player counted) (Binding.setRollTotal (CountedAct.total counted) (Binding.setEventAmount (CountedAct.value counted) Map.empty))
   -- CR 601.2c / 603.2c: becomesTargetedSlots' slots, off the announcement
   -- matched.
   (TriggerCondition.BecomesTargeted c, GameEvent.BecameTarget t) -> becomesTargetedBindings c t
-  -- CR 509.3a / 509.3e on the blocking side: Super-Soldier Serum's "it" is the
-  -- blocker. Under CR 509.3a the attackers go unbound: no printing names them.
-  --
-  -- The pairwise count reads the other event, so it stamps nothing here, which
-  -- keeps a pairwise branch of CR 603.1b's AnyOf from naming its own blocker.
-  -- CR 603.2c: a OneOrMore batch binds nothing: Neyith of the Dire Hunt's
-  -- payload names none of the creatures.
+  -- CR 509.3a / 509.3e on the blocking side: the blocker. Under CR 509.3a the
+  -- attackers go unbound. EachCreature reads the other event, so it stamps
+  -- nothing here, which keeps a pairwise branch of CR 603.1b's AnyOf from
+  -- naming its own blocker. A OneOrMore batch binds nothing (CR 603.2c).
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger _ _ _ _ Batching.OneOrMore _), _) -> Map.empty
-  -- CR 509.3e's count names the creatures it counted too, Godsend's "those
-  -- creatures" (Binding.blockCreatures): the ones on the other side that its
-  -- Filter admits, as the event left them.
+  -- CR 509.3e's count names the creatures it counted too: those on the other
+  -- side that its Filter admits.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker _ count _ _ _), GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker blocked)) -> case count of
     BlockCount.Once -> Binding.setBlockingCreature blocker Map.empty
     BlockCount.AtLeast _ others -> Binding.setBlockingCreature blocker (blockCounted (Projection.sourceContext gs (Just you) bearer) board atEvent gs others blocked)
     BlockCount.EachCreature _ -> Map.empty
-  -- CR 509.3b's "that creature" is the ATTACKER (Loyal Sentry), CR 509.3d's the
-  -- blocker (rule 702.25a). The named creature is bound too, under
-  -- Binding.blockingOrBlocked: Infinite Authority's "the first creature" is its
-  -- host as the trigger saw it, not whatever the Aura is on later
-  -- (data/scenarios/infinite-authority-counters-the-first-creature-after-the-aura-moves.json).
+  -- CR 509.3b's "that creature" is the ATTACKER, CR 509.3d's the blocker. The
+  -- named creature is bound too, as the trigger saw it
+  -- (data/scenarios/infinite-authority-counters-the-first-creature-after-the-aura-moves.json)
   --
   -- Guarded on the named end, so where the Filter admits the OTHER end this
-  -- stamps nothing: under CR 603.1b's AnyOf the two roles are unioned off one
-  -- event, and Thicket Basilisk's "that creature" would otherwise name the
-  -- Basilisk itself
+  -- stamps nothing: under CR 603.1b's AnyOf both roles read one event, and
+  -- "that creature" could otherwise name the bearer itself
   -- (data/scenarios/thicket-basilisk-destroys-a-non-wall-at-end-of-combat.json).
   -- Read outside CR 603.7c's frame, so a delayed trigger's slot atom in the
   -- Filter would stamp nothing; none in data/cards, 2026-11-03.
@@ -651,19 +538,16 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
     BlockRole.Attacker
       | admittedAt (Projection.sourceContext gs (Just you) bearer) board atEvent gs attacker creature -> Binding.setBlockingCreature blocker (Binding.setBlockingOrBlocked attacker Map.empty)
     _ -> Map.empty
-  -- CR 509.3c: the blocked attacker is Somberwald Alpha's "it", and CR 702.130a's
-  -- "defending player" (afflict) is CR 508.5's, which every writer of the event
-  -- stamps -- Combat.declareBlockers, Combat.becomeBlocked (CR 509.1h's effect)
-  -- and Combat.putOntoBattlefieldBlocking (CR 509.4).
+  -- CR 509.3c: the blocked attacker and CR 508.5's defending player, which
+  -- every writer of the event stamps: Combat.declareBlockers,
+  -- Combat.becomeBlocked and Combat.putOntoBattlefieldBlocking.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ BlockCount.Once _ _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker defending _)) ->
     Binding.setTriggerPlayer defending (Binding.setAttackingCreature attacker Map.empty)
-  -- CR 509.3e's "that attacking creature" (Seifer, Balamb Rival), off both of
-  -- that form's events: the becoming and an arrival at an attacker blocked
-  -- already. Without the second the trigger fires with an empty binding map,
-  -- which is why Parun.ZoneTriggerSpec's representativeEvents lists BOTH. The
-  -- defending player goes unbound, since the arrival does not carry one.
-  -- The arrival's blockers are the ones before it and itself, or on the effect
-  -- road the producer's whole set after the change.
+  -- CR 509.3e's attacking side, off both of its events: the becoming, and an
+  -- arrival at an attacker already blocked. Without the second arm the trigger
+  -- fires with nothing bound (Parun.ZoneTriggerSpec). The defending player goes
+  -- unbound, since the arrival does not carry one. The arrival's blockers are
+  -- those before it and itself, or on the effect road the producer's whole set.
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _ _), GameEvent.AttackerBlocked (AttackerBlocked.MkAttackerBlocked attacker _ blockers)) ->
     Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board atEvent gs others blockers)
   (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker _ (BlockCount.AtLeast _ others) _ _ _), GameEvent.BecameBlocking (BecameBlocking.MkBecameBlocking {BecameBlocking.attacker = attacker, BecameBlocking.blocker = blocker, BecameBlocking.producer = producer, BecameBlocking.blockersBefore = before})) ->
@@ -671,33 +555,21 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
           BlockProducer.ByEffect whole -> whole
           _ -> Set.insert blocker before
      in Binding.setAttackingCreature attacker (blockCounted (Projection.sourceContext gs (Just you) bearer) board atEvent gs others after)
-  -- CR 701.3a's "that creature" read from the ATTACHMENT: the host the bearer
-  -- went onto (Enormous Energy Blade). A Host end has no arm, its other object
-  -- having no printed reader.
-  --
-  -- Guaranteed given a match: matchesTrigger has already declined every event
-  -- whose host is a player, so the Map.empty branch is dead.
+  -- CR 701.3a: the host the bearer went onto. A Host end has no arm. The
+  -- Map.empty branch is dead: matchesTrigger declined every event whose host is
+  -- a player.
   (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Attachment AttachDirection.Attaches _), GameEvent.BecameAttached (BecameAttached.MkBecameAttached {BecameAttached.host = host})) ->
     maybe Map.empty (\y -> Binding.setAttachedHost y Map.empty) (Recipient.objectOf host)
-  -- CR 701.3d's "that permanent": the host the bearer came OFF, which Grafted
-  -- Wargear sacrifices. The arm above's mirror off the other event, guaranteed
-  -- for the same reason.
+  -- CR 701.3d: the host the bearer came OFF, guaranteed likewise.
   (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger AttachmentEnd.Attachment AttachDirection.Unattaches _), GameEvent.BecameUnattached (BecameUnattached.MkBecameUnattached {BecameUnattached.host = host})) ->
     maybe Map.empty (\y -> Binding.setUnattachedHost y Map.empty) (Recipient.objectOf host)
-  -- CR 603.2 read by a bystander: both ends earn a name, Eriette, the
-  -- Beguiler's "that permanent" and "that Aura". Guaranteed given a match for
-  -- the arms above' reason: matchesTrigger declines a player host here too.
+  -- CR 603.2 read by a bystander: both ends earn a name.
   (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger (AttachmentEnd.Neither _) AttachDirection.Attaches _), GameEvent.BecameAttached (BecameAttached.MkBecameAttached {BecameAttached.attachment = attachment, BecameAttached.host = host})) ->
     Binding.setAttachingObject attachment (maybe Map.empty (\y -> Binding.setAttachedHost y Map.empty) (Recipient.objectOf host))
   (TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger (AttachmentEnd.Neither _) AttachDirection.Unattaches _), GameEvent.BecameUnattached (BecameUnattached.MkBecameUnattached {BecameUnattached.attachment = attachment, BecameUnattached.host = host})) ->
     Binding.setAttachingObject attachment (maybe Map.empty (\y -> Binding.setUnattachedHost y Map.empty) (Recipient.objectOf host))
-  -- CR 702.134c's "that creature": the creature that was mentored, the event's
-  -- second id -- Aegis of the Legion's shield counter goes on it. The MENTOR gets no
-  -- slot: matchesTrigger has just proved it is the bearer's host, and no printed
-  -- payload points at it.
-  --
-  -- Unconditional given a match, which is what eventBindingSlots' per-condition
-  -- promise needs: every GameEvent.Mentored carries both ids.
+  -- CR 702.134c: the creature that was mentored. The MENTOR gets no slot, being
+  -- the bearer's host.
   (TriggerCondition.AttachedCreatureMentors, GameEvent.Mentored (Mentored.MkMentored _ mentored)) ->
     Binding.setMentoredCreature mentored Map.empty
   -- CR 702.110b's "a creature": the creature that was exploited, the event's
@@ -705,40 +577,25 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- Self it is the bearer, and under Matching no printed payload names it.
   (TriggerCondition.Exploits {}, GameEvent.Exploited (Exploited.MkExploited _ exploited)) ->
     Binding.setExploitedCreature exploited Map.empty
-  -- CR 702.122b's "that Vehicle": the Vehicle the bearer just crewed (Gearshift
-  -- Ace); CR 702.171c's Mount likewise (Canyon Vaulter). The bearer is one of
-  -- the CREWERS, and no printed payload points at the others.
-  --
-  -- Gated on the watched keyword, so under CR 603.1b's AnyOf the other
-  -- keyword's event stamps nothing.
+  -- CR 702.122b's Vehicle, or CR 702.171c's Mount. Gated on the watched
+  -- keyword, so under CR 603.1b's AnyOf the other keyword's event stamps
+  -- nothing.
   (TriggerCondition.Crews (CrewRole.Crewer KeywordFamily.Crew), GameEvent.Crewed ev) ->
     Binding.setCrewedOrSaddled (Crewing.vehicle ev) Map.empty
   (TriggerCondition.Crews (CrewRole.Crewer KeywordFamily.Saddle), GameEvent.Saddled ev) ->
     Binding.setCrewedOrSaddled (Saddling.mount ev) Map.empty
-  -- CR 702.154c's enlisted creature, under enlist's own slot for "the
-  -- tapped creature". Unconditional given a match: every GameEvent.Enlisted
-  -- carries it.
+  -- CR 702.154c's enlisted creature, under enlist's own slot.
   (TriggerCondition.Crews CrewRole.Enlister, GameEvent.Enlisted ev) ->
     Map.singleton Binding.tappedPermanent (Binding.toObject (Enlisted.enlisted ev))
-  -- CR 702.122e's rider: the creatures that paid THAT activation's crew cost
-  -- (Mighty Servant of Leuk-o). Taken off the event being matched, which keeps
-  -- the activations of a Vehicle crewed twice in a turn apart. The VEHICLE is
-  -- the bearer.
-  --
-  -- The set is empty where the cost had no TapForTotalPower component. An empty
-  -- set still binds, and the count reads 0.
+  -- CR 702.122e: the creatures that paid THAT activation's crew cost, off the
+  -- event, which keeps two activations in one turn apart. An empty set still
+  -- binds, and the count reads 0.
   (TriggerCondition.Crews (CrewRole.Vehicle _), GameEvent.BecameCrewed ev) ->
     Binding.setCrewers (Crewing.crewedBy ev) Map.empty
-  -- CR 701.26a's permanent, bound because the attachment link is NOT enough:
-  -- Blight's "destroy it" names the land that became tapped even if the Aura
-  -- leaves the battlefield before its trigger resolves.
-  --
-  -- Gated on the watched direction, so under CR 603.1b's AnyOf the other
-  -- direction's event stamps nothing.
-  --
-  -- A OneOrMore batch names no one permanent, so it stamps CR 603.2c's "that
-  -- many" alone: one per permanent, summed by batchBindings (The Millennium
-  -- Calendar).
+  -- CR 701.26a's permanent, bound because the Aura may leave the battlefield
+  -- before its trigger resolves. Gated on the watched direction, so under
+  -- CR 603.1b's AnyOf the other direction's event stamps nothing. A OneOrMore
+  -- batch stamps 1 per permanent instead, summed by batchBindings (CR 603.2c).
   (TriggerCondition.BecomesTapState watched, GameEvent.BecameTapped tapped)
     | BecomesTapState.batching watched == Batching.EachOccurrence && BecomesTapState.status watched == TapState.Tapped ->
         Binding.setTapStatePermanent TapState.Tapped (BecameTapped.permanent tapped) Map.empty
@@ -754,115 +611,76 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
     | BecomesTapState.status watched == TapState.Tapped -> Binding.setEventAmount 1 Map.empty
   (TriggerCondition.BecomesTapState watched, GameEvent.BecameUntapped _)
     | BecomesTapState.status watched == TapState.Untapped -> Binding.setEventAmount 1 Map.empty
-  -- CR 106.12a's permanent, bound for the BecomesTapState arm's reason: Wild
-  -- Growth's "its controller" is the enchanted land's controller, read through
-  -- PlayerRef.HolderOfBound, where CR 109.5's "you" would answer the Aura's.
+  -- CR 106.12a's permanent, bound so a payload can read its controller, where
+  -- CR 109.5's "you" would answer the Aura's.
   (TriggerCondition.TappedForMana (TappedForManaTrigger.MkTappedForManaTrigger TappedPermanent.Attached _ _), GameEvent.TappedForMana tapped) ->
     Binding.setProducedMana (TappedForMana.mana tapped) (Binding.setManaSource (TappedForMana.permanent tapped) Map.empty)
-  -- The same slot for the bystander reading (Vernal Bloom). "That player" is
-  -- the tapping player instead (Manabarbs, Mana Flare), who differs where an
-  -- effect lets another player tap it (Piracy).
+  -- The bystander reading. "That player" is the tapping player, who can differ
+  -- from the permanent's controller (Piracy).
   (TriggerCondition.TappedForMana (TappedForManaTrigger.MkTappedForManaTrigger (TappedPermanent.Matching _) _ _), GameEvent.TappedForMana tapped) ->
     Binding.setTriggerPlayer (TappedForMana.player tapped) (Binding.setProducedMana (TappedForMana.mana tapped) (Binding.setManaSource (TappedForMana.permanent tapped) Map.empty))
-  -- CR 605.1b's resolution read off the bearer's own mana ability: the
-  -- permanent is the bearer, and what the payload reads is how much mana the
-  -- activation made (Tyvar the Bellicose).
+  -- CR 605.1b: how much mana the activation of the bearer's own ability made.
   (TriggerCondition.SelfManaAbilityResolves, GameEvent.ManaAbilityResolved resolved) ->
     Binding.setEventAmount (ManaAbilityResolved.amount resolved) Map.empty
-  -- CR 726.1's newly crowned player (Garland, Royal Kidnapper's "that player").
-  -- Bound whichever relation matched, for the reason the LifeChanges arm gives;
-  -- under You it is redundant with CR 109.5's "you".
+  -- CR 726.1's newly crowned player, bound whichever relation matched, since
+  -- eventBindingSlots answers per CONDITION.
   (TriggerCondition.PlayerBecomesMonarch _, GameEvent.BecameMonarch crowned) ->
     Binding.setTriggerPlayer (Crowned.player crowned) Map.empty
-  -- CR 701.21a's sacrificing player (Vengeful Tracker's "them"), bound
-  -- whichever relation matched, since eventBindingSlots answers per CONDITION.
+  -- CR 701.21a's sacrificing player, bound whichever relation matched.
   --
-  -- CR 400.7e's new object BESIDE it (Prowling Geistcatcher's "exile it"): the
-  -- event is recorded BEFORE the move (Event.sacrificeIn) and names only the
-  -- departed id, by which `becameInPublicZone` is keyed. In whichever public
-  -- zone it reached; data/scenarios/trigger's "CR 400.7e a sacrifice redirected
-  -- to exile is found there" proves it. CONDITIONAL, so
-  -- eventBindingSlotsSometimes claims the slot: a replacement can send the
-  -- permanent to a HIDDEN zone, and delayedPending scans no batch at all.
+  -- CR 400.7e's new object is looked up by the departed id, since the event is
+  -- recorded BEFORE the move, in whichever public zone it reached
+  -- (data/scenarios/trigger). CONDITIONAL, so only eventBindingSlotsSometimes
+  -- claims it: a replacement can send the permanent to a HIDDEN zone, and
+  -- delayedPending scans no batch. CR 603.10a's departed permanent beside it,
+  -- as it last existed on the battlefield.
   --
-  -- CR 603.10a's departed permanent BESIDE both, for leavesSlots' reason:
-  -- Prowling Geistcatcher's "if that creature was a token" is about the
-  -- permanent as it last existed on the battlefield, its "exile it" about the
-  -- graveyard card.
-  --
-  -- A OneOrMore batch counts its sacrifices beside the sacrificer, as a
-  -- OneOrMore Discards counts its cards: no one permanent is "it".
+  -- A OneOrMore batch counts its sacrifices instead: no one permanent is "it".
   (TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger _ Batching.OneOrMore _ _), GameEvent.PermanentSacrificed ev) ->
     Binding.setEventAmount 1 (Binding.setTriggerPlayer (PermanentWasSacrificed.player ev) Map.empty)
   (TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger _ Batching.EachOccurrence _ _), GameEvent.PermanentSacrificed ev) ->
     let arrival = maybe Map.empty (\arrived -> setArrivals Binding.became arrived Map.empty) (Map.lookup (PermanentWasSacrificed.permanent ev) becameInPublicZone)
      in Binding.setDepartedPermanent (PermanentWasSacrificed.permanent ev) $
           Binding.setTriggerPlayer (PermanentWasSacrificed.player ev) arrival
-  -- CR 603.3b's second class: the Saga the chapter ability hangs on (CR 113.7)
-  -- and the player who controls the ability (CR 603.3a), neither of them the
-  -- watcher (data/cards/synthetic-chronicle-warden.json).
-  -- ChapterMoment.Resolves's event is read the same way.
+  -- CR 603.3b's second class: the watched ability's source (CR 113.7) and its
+  -- controller (CR 603.3a), neither of them the watcher
+  -- (data/cards/synthetic-chronicle-warden.json). Both unconditional given a
+  -- match: matchesTrigger rejects TriggerSource.Sourceless for a Saga's chapter
+  -- and an attack, and no sourceless ability the rules state triggers on an
+  -- entry.
   --
-  -- The Saga goes under CR 400.7e's slot, as a Matching TurnedFaceUp's
-  -- permanent does above: Parun.Engine.Resolve never learns which condition
-  -- placed the ability whose slot it is reading.
-  --
-  -- Both unconditional given a match: matchesTrigger's arm rejects
-  -- TriggerSource.Sourceless for a Saga's chapter and an attack.
-  -- WatchedAbility.CausedByEntry accepts a sourceless record and binds nothing
-  -- off it, but no sourceless ability the rules state triggers on an entry.
-  --
-  -- And CR 707.10's "that ability" for a watcher of the ability TRIGGERING
-  -- (Firebender Ascension): the id Engine.reactions reserved for it, which
-  -- every record that function mints carries.
+  -- CR 707.10's "that ability" is the id Engine.reactions reserved for it,
+  -- which every record that function mints carries.
   (TriggerCondition.AbilityWatch _, GameEvent.AbilityTriggered record) -> watchedAbilityBindings record
   (TriggerCondition.AbilityWatch _, GameEvent.TriggeredAbilityFinished record) -> watchedAbilityBindings record
-  -- CR 120.3's "that much", read by the damage's RECIPIENT (Coalhauler Swine).
-  -- The AMOUNT the event recorded, never the damager's power: CR 702.19b lets a
-  -- trampler split its power, and CR 120.2b admits noncombat damage.
+  -- CR 120.3's "that much", read by the damage's RECIPIENT: the event's amount,
+  -- never the damager's power (CR 702.19b, CR 120.2b). batchBindings sums it
+  -- under Batching.OneOrMore
+  -- (data/scenarios/life-trigger/cr-603-2c-coalhauler-swine-reads-a-double-blocks-total-once.json)
   --
-  -- ONE event's amount, which batchBindings sums under Batching.OneOrMore: two
-  -- blockers' simultaneous damage (CR 510.2) is one trigger reading the total.
-  -- data/scenarios/life-trigger/cr-603-2c-coalhauler-swine-reads-a-double-blocks-total-once.json
-  -- proves the sum.
-  --
-  -- Under Batching.EachOccurrence the DAMAGER takes Binding.combatDamager
-  -- beside it (Belltower Sphinx's "that source's controller"). Not under
-  -- OneOrMore, whose batch may name several sources. The slot is not
-  -- combat-scoped here even though its name is: a Prodigal Sorcerer's ping
-  -- fills it too. Pinned by data/scenarios/life-trigger's Belltower Sphinx
-  -- cases.
-  --
-  -- The RECIPIENT under `became` (Death Pits of Rath's "destroy it"); a match
-  -- admits only an object recipient. Not for a whole batch (Magmatic Galleon),
-  -- which names no one recipient and which batchPartition therefore leaves
-  -- whole.
+  -- Only EachOccurrence binds the damager, since a batch may name several, and
+  -- under Binding.combatDamager even for noncombat damage
+  -- (data/scenarios/life-trigger). The RECIPIENT goes under `became`, except
+  -- for a whole batch, which names no one recipient and which batchPartition
+  -- therefore leaves whole.
   (TriggerCondition.IsDealtDamage watched, GameEvent.DamageDealt ev) ->
     let damager = case PermanentIsDealtDamage.batching watched of
           Batching.EachOccurrence -> Binding.setCombatDamager (DamageEvent.source ev)
           Batching.OneOrMore -> id
         recipient = if PermanentIsDealtDamage.wholeBatch watched then Nothing else Recipient.objectOf (DamageEvent.target ev)
-        -- CR 120.10's "that excess damage" (Fall of Cair Andros) for an
-        -- excess reading, which batchBindings sums to the permanent's excess.
+        -- CR 120.10: batchBindings sums these to the permanent's excess.
         dealtAmount = if PermanentIsDealtDamage.excess watched then DamageEvent.excess ev else DamageEvent.amount ev
      in maybe id Binding.setBecame recipient (damager (Binding.setEventAmount dealtAmount Map.empty))
-  -- CR 120.3's "that many" for a damaged player (Lich), summed across the
-  -- batch by batchBindings, and the damaged player under `triggerPlayer`, which
-  -- batchPartition splits the batch by. A damaged planeswalker (Vengeful
-  -- Pharaoh's) goes under `became` instead, the key batchPartition splits it
-  -- off by: it names no player for "that player" to read.
-  -- A OneOrMore batch names no one recipient, so it stamps the amount alone.
+  -- CR 120.3: the amount, which batchBindings sums, and the damaged player
+  -- under `triggerPlayer` or planeswalker under `became`, the keys
+  -- batchPartition splits by. A OneOrMore batch stamps the amount alone.
   (TriggerCondition.PlayerIsDealtDamage watched, GameEvent.DamageDealt ev)
     | PlayerIsDealtDamage.batching watched == Batching.OneOrMore -> Binding.setEventAmount (DamageEvent.amount ev) Map.empty
   (TriggerCondition.PlayerIsDealtDamage _, GameEvent.DamageDealt ev) ->
     maybe id Binding.setTriggerPlayer (Recipient.playerOf (DamageEvent.target ev)) (maybe id Binding.setBecame (Recipient.objectOf (DamageEvent.target ev)) (Binding.setEventAmount (DamageEvent.amount ev) Map.empty))
-  -- CR 603.2c's "that many" (Rakshasa Vizier): THIS event's contribution to the
-  -- batch, the number of cards it moved that the condition admits, which
-  -- batchBindings sums. A meld's entry is one event moving two (CR 701.42a).
-  --
-  -- Beside it, "those cards" (Spirit of Resilience): the admitted departures
-  -- themselves under `departedPermanent`, a group batchBindings joins, each
-  -- read by CR 608.2h's last known information.
+  -- CR 603.2c: how many cards THIS event moved that the condition admits, which
+  -- batchBindings sums; a meld's entry moves two (CR 701.42a). The cards
+  -- themselves are a group batchBindings joins.
   (TriggerCondition.LeavesZone t, GameEvent.Moved m)
     | LeavesZoneTrigger.batching t == Batching.OneOrMore ->
         let admitted = admittedDepartures gs bearer you t m
@@ -871,122 +689,80 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   (TriggerCondition.LeavesZone t, GameEvent.LeftTheGame l)
     | LeavesZoneTrigger.batching t == Batching.OneOrMore ->
         departedGroup t (Seq.singleton (LeftTheGame.object l)) (Binding.setEventAmount 1 Map.empty)
-  -- The card a hand received, under Binding.handArrival rather than CR 400.7e's
-  -- `became`, which a hidden destination withholds (CR 400.2). Kithkin
-  -- Brinefarer, Volatile Rift and Veteran Ghoulcaller read it.
+  -- The card a hand received, under Binding.handArrival because CR 400.7e
+  -- withholds `became` from a hidden destination (CR 400.2).
   (TriggerCondition.LeavesZone _, GameEvent.Moved m)
     | ZoneChange.to (Moved.change m) == Zone.Hand ->
         Binding.setHandArrival (ZoneChange.object (Moved.change m)) Map.empty
-  -- CR 603.1b's multi-condition ability, bound as the UNION of what its
-  -- branches stamp off this one event: Case of the Pilfered Proof's "enters or
-  -- is turned face up, put a +1/+1 counter on IT" finds the subject whichever
-  -- branch matched.
-  --
-  -- A BRANCH THE EVENT DID NOT MATCH contributes nothing: watching another
-  -- event class, it falls to the wildcard below. Two branches of one class both
-  -- stamp off the SAME event, so they agree and Map.unions' left bias settles
-  -- nothing.
-  --
-  -- eventBindingSlots INTERSECTS the branches, so every slot it promises is
-  -- stamped by whichever matched. The slots only some branch binds are
-  -- eventBindingSlotsSometimes' AnyOf arm.
+  -- CR 603.1b's multi-condition ability: the UNION of what its branches stamp
+  -- off this one event. A branch watching another event class contributes
+  -- nothing. Two branches of one class stamp off the SAME event, so they agree
+  -- and Map.unions' left bias settles nothing.
   (TriggerCondition.AnyOf conditions, _) ->
     Map.unions (fmap (\c -> eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you c event) conditions)
-  -- CR 609.1's causer's controller, Karmic Justice's "that opponent", beside
-  -- what the narrowed condition binds. A matched event records a cause
-  -- (Event.Match's CausedBy arm), so the slot is claimed unconditionally.
+  -- CR 609.1's causer's controller, beside what the narrowed condition binds. A
+  -- matched event always records a cause, so eventBindingSlots claims the slot.
   (TriggerCondition.CausedBy narrowed, _) ->
     maybe id (Binding.setCausingController . Cause.controller) (causeOf event) $
       eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you (CausedBy.condition narrowed) event
-  -- CR 706.2: the number the condition compared, Mr. House, President and CEO's
-  -- "if you rolled 6 or higher".
+  -- CR 706.2: the number the condition compared.
   (TriggerCondition.PlayerRollsResult _, GameEvent.DieResultSettled settled) -> Binding.setEventAmount (DieResult.result settled) Map.empty
   (TriggerCondition.PlayerRollsResult _, GameEvent.RolledToVisit rolled) -> Binding.setEventAmount (DieResult.result rolled) Map.empty
-  -- The CR 701/702 keyword-action conditions reach this fallthrough
-  -- deliberately: no card in the pool reads the scrying player, the plotted
-  -- card, the explorer or the forager, and a self-scoped PermanentActs batch's
-  -- "it" is the bearer. CR 705.2's FlipsCoin likewise, its winner or loser
-  -- being CR 109.5's "you".
-  --
-  -- CR 603.12's Reflexive admits no event at all, so delayedPending never calls
-  -- this for one.
+  -- The CR 701/702 keyword-action conditions and CR 705.2's FlipsCoin reach
+  -- this fallthrough deliberately: no card reads what their events name beyond
+  -- the bearer or CR 109.5's "you". CR 603.12's Reflexive admits no event at
+  -- all.
   _ -> Map.empty
 
--- CR 603.2c's second sentence inside one batch: the seats and objects that
--- split a batch-scoped condition's group into several occurrences, read off the
--- bindings eventBindings stamped for one member. Empty for every other
--- batch-scoped condition, whose group is one occurrence whole.
+-- CR 603.2c inside one batch: the seats and objects that split a batch-scoped
+-- condition's group into several occurrences, read off the bindings
+-- eventBindings stamped for one member. Empty where the group is one occurrence
+-- whole.
 --
--- For PermanentsDealDamageToPlayer, the damagers' controller where the printing
--- names it (Norn's Decree's "one or more creatures AN OPPONENT controls" is one
--- occurrence per opponent) and the damaged player, since one CR 510.2 step can
--- damage several (CR 506.2a, 508.1b). "Or battle" adds one per battle hit,
--- keyed by the battle under `became`. Not for "to one or more players", nor for
--- a filter naming no controller, whose arms stamp neither.
--- data/scenarios/card-trigger/cr-603-2c-feline-sovereign-triggers-once-per-player-its-cats-hit.json
--- proves the split, and
--- data/scenarios/card-trigger/cr-603-2c-witch-king-triggers-once-whoever-controls-the-damagers.json
--- the whole.
+-- PermanentsDealDamageToPlayer splits by the damagers' controller where the
+-- printing names it, and by the damaged player (CR 506.2a, 508.1b) or battle; a
+-- key its arm does not stamp splits nothing
+-- (data/scenarios/card-trigger/cr-603-2c-feline-sovereign-triggers-once-per-player-its-cats-hit.json)
+-- (data/scenarios/card-trigger/cr-603-2c-witch-king-triggers-once-whoever-controls-the-damagers.json)
 batchPartition :: TriggerCondition.TriggerCondition -> Map.Map SlotName.SlotName Binding.Type.Binding -> Seq.Seq (Either PlayerId.PlayerId ObjectId.ObjectId)
 batchPartition cond bindings =
   let seat slot = maybe Seq.empty (Seq.singleton . Left) (Map.lookup slot (Binding.playerSlots bindings))
       object slot = maybe Seq.empty (Seq.singleton . Right) (Map.lookup slot (Binding.objectSlots bindings))
    in case cond of
-        -- One occurrence per damager: Noble Purpose's "a creature you control deals
-        -- combat damage" fires for each creature that connected in the CR 510.2 step,
-        -- and Spirit Link's "deals damage" for its host's one damage event. A Self
-        -- reading has one damager, the bearer, so the split leaves it whole, and a
-        -- trigger naming a recipient is batch-scoped only for the first time each
-        -- turn (Stensia) or for "one or more" (Briarbridge Patrol), split per
-        -- damager the same way.
+        -- One occurrence per damager. A Self reading has one damager, the
+        -- bearer, so the split leaves it whole.
         TriggerCondition.DealsDamage _ -> object Binding.combatDamager
         TriggerCondition.PermanentsDealDamageToPlayer _ -> seat Binding.damagersController <> seat Binding.triggerPlayer <> object Binding.became
-        -- CR 727.2's "one or more creatures A PLAYER controls": one occurrence per
-        -- damagers' controller. The damaged player is the holder, one seat already.
+        -- CR 727.2: one occurrence per damagers' controller.
         TriggerCondition.CreaturesDealtCombatDamageToInitiative -> seat Binding.damagersController
-        -- CR 603.2c: one occurrence per damaged player, and per damaged planeswalker
-        -- beside it -- Vengeful Pharaoh's ruling (2011-09-22) that damage to you and
-        -- a planeswalker you control at once triggers it twice.
-        -- data/scenarios/card-trigger/cr-603-2c-vengeful-pharaoh-triggers-once-for-you-and-once-per-planeswalker.json
-        -- proves the split.
-        -- OneOrMore is the whole batch (Fblthp, Impossibly Lost): its eventBindings
-        -- arm stamps neither key.
+        -- CR 603.2c: one occurrence per damaged player, and per damaged
+        -- planeswalker. OneOrMore stamps neither key, so it stays whole
+        -- (data/scenarios/card-trigger/cr-603-2c-vengeful-pharaoh-triggers-once-for-you-and-once-per-planeswalker.json)
         TriggerCondition.PlayerIsDealtDamage _ -> seat Binding.triggerPlayer <> object Binding.became
-        -- One occurrence per damaged permanent: Death Pits of Rath's "a creature is
-        -- dealt damage" destroys each creature a batch damaged, and Ripjaw Raptor's
-        -- Self reading has one. A whole batch (Magmatic Galleon's "one or more
-        -- creatures") stamps no `became`, so the split leaves it whole.
+        -- One occurrence per damaged permanent. A whole batch stamps no
+        -- `became`, so the split leaves it whole.
         TriggerCondition.IsDealtDamage _ -> object Binding.became
-        -- CR 601.2c: one occurrence per targeting object, each its own announcement,
-        -- even where several land in one group -- Hive Mind's copies, made inside its
-        -- ForEach's bracket. data/scenarios/leyline-of-combustion-burns-once-per-hive-mind-copy.json
-        -- proves the split.
+        -- CR 601.2c: one occurrence per targeting object, even where several
+        -- land in one group
+        -- (data/scenarios/leyline-of-combustion-burns-once-per-hive-mind-copy.json)
         TriggerCondition.BecomesTargeted c | BecomesTargetedTrigger.batching c == Batching.OneOrMore -> object Binding.targetingObject
-        -- The branch that matched is the one that stamped, eventBindings' AnyOf arm's
-        -- reading.
+        -- The branch that matched is the one that stamped.
         TriggerCondition.AnyOf conditions -> Maybe.fromMaybe Seq.empty (Foldable.find (not . Seq.null) (fmap (\x -> batchPartition x bindings) conditions))
         TriggerCondition.CausedBy narrowed -> batchPartition (CausedBy.condition narrowed) bindings
         -- CR 508.3b / 603.2c: one occurrence per attacked player, however many
-        -- attacking players' BecameAttacked name them -- Garruk, Curse Breaker's
-        -- creatures attacking bob and carol in one declaration are two. A Source
-        -- subject stamps no player: its one target is the bearer.
-        -- data/scenarios/garruk-curse-breaker-triggers-once-per-opponent-attacked.json
-        -- proves the split.
+        -- attacking players name them. A Source subject stamps no player: its
+        -- one target is the bearer
+        -- (data/scenarios/garruk-curse-breaker-triggers-once-per-opponent-attacked.json)
         TriggerCondition.Attacks (AttackTrigger.Attacked _) -> seat Binding.triggerPlayer
-        -- CR 603.2c: "one or more creatures an opponent controls" is one occurrence
-        -- per attacking player (CR 805.10a allows several).
-        -- data/scenarios/coveted-jewel-triggers-once-for-each-attacking-opponent.json
-        -- proves the split.
+        -- CR 603.2c: one occurrence per attacking player, of whom CR 805.10a
+        -- allows several
+        -- (data/scenarios/coveted-jewel-triggers-once-for-each-attacking-opponent.json)
         TriggerCondition.Attacks (AttackTrigger.Unblocked _) -> seat Binding.attackingPlayer
-        -- CR 603.2c: "a player discards one or more cards" is one occurrence per
-        -- discarder -- Tinybones, Pocket Nuisance's enters trigger making bob and
-        -- carol discard at once is two.
-        -- data/scenarios/tinybones-pocket-nuisance-makes-each-opponent-discard-and-pings-them-once-per-discarding-player.json
-        -- proves the split.
+        -- CR 603.2c: one occurrence per discarder
+        -- (data/scenarios/tinybones-pocket-nuisance-makes-each-opponent-discard-and-pings-them-once-per-discarding-player.json)
         TriggerCondition.Discards _ -> seat Binding.triggerPlayer
-        -- CR 603.2c: "a player mills one or more creature cards" (Zellix, Sanity
-        -- Flayer) is one occurrence per miller. A trigger naming no player stamps
-        -- none, so The Wise Mothman's batch stays whole (its ruling).
+        -- CR 603.2c: one occurrence per miller. A trigger naming no player
+        -- stamps none, so its batch stays whole (The Wise Mothman's ruling).
         TriggerCondition.Mills _ -> seat Binding.triggerPlayer
         -- CR 603.2c: an EachPermanent is one occurrence per permanent, and per
         -- player (All Will Be One's ruling), its kinds' and putters' records joined
@@ -997,17 +773,13 @@ batchPartition cond bindings =
         -- where an arm above says by what.
         _ -> Seq.empty
 
--- CR 603.2c's FIRST sentence, read back: a batch-scoped condition's trigger
--- event is the whole Parun.Types.EventGroup (one `batchPartition` key's share
--- of it), so its bindings are the JOIN of what each member it matched
--- contributes, in log order. Binding.amount ADDS across members,
--- Binding.objects appends, and Binding.kinds adds per kind. Binding.targets
--- unites under Binding.damagedPlayers alone, the one slot whose members name
--- different players of one occurrence; every other slot and field keeps
--- Binding.mergeBinding's left bias.
---
--- data/scenarios/cost/cr-601-2h-delving-three-cards-fires-rakshasa-vizier-once-for-three-counters.json
--- proves the sum.
+-- CR 603.2c: a batch-scoped trigger's event is one `batchPartition` key's share
+-- of the whole Parun.Types.EventGroup, so its bindings are the JOIN of its
+-- members', in log order. Amounts add, objects append, and kinds add per kind.
+-- Targets unite under Binding.damagedPlayers alone, the one slot whose members
+-- name different players of one occurrence; everything else keeps
+-- Binding.mergeBinding's left bias
+-- (data/scenarios/cost/cr-601-2h-delving-three-cards-fires-rakshasa-vizier-once-for-three-counters.json)
 batchBindings :: NonEmpty.NonEmpty (Map.Map SlotName.SlotName Binding.Type.Binding) -> Map.Map SlotName.SlotName Binding.Type.Binding
 batchBindings (first :| rest) =
   let join slot a b =
@@ -1032,10 +804,9 @@ blockCounted :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidat
 blockCounted context board atEvent gs others oids = Binding.setBlockCreatures (Seq.fromList (filter (\oid -> admittedAt context board atEvent gs oid others) (Set.toAscList oids))) Map.empty
 
 -- CR 509.3b / 509.3d / 109.5: the context a pairwise block trigger's count
--- Filter is read in (Parun.Types.BlockTrigger's frame). Counterpart frames it by `named`, the
--- creature the trigger's own Filter admitted, as the event's board sample shows
--- it (postEventView, CR 603.10 and 509.3f): its controller is "you", its
--- measures the source's. No Quarter's scenarios in data/scenarios are the proof.
+-- Filter is read in. Counterpart frames it by `named`, the creature the
+-- trigger's own Filter admitted, off the event's sample (CR 603.10, CR 509.3f):
+-- its controller is "you" (No Quarter's scenarios in data/scenarios).
 counterpartContext :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> PairwiseFrame.PairwiseFrame -> ObjectId.ObjectId -> Filter.Context
 counterpartContext context board atEvent gs frame named = case frame of
   PairwiseFrame.Source -> context
@@ -1043,12 +814,8 @@ counterpartContext context board atEvent gs frame named = case frame of
     let view = postEventView board atEvent gs named
      in Projection.withCharacteristicsFrom view named gs (Filter.contextIn gs (view >>= Filter.controller) (Just named))
 
--- CR 509.3: the slots eventBindings stamps for a block trigger: the blocker for
--- CR 509.3a / 509.3e's blocking side, the other creature for CR 509.3b / 509.3d
--- with the named creature beside it, the attacker and CR 508.5's defending
--- player for CR 509.3c, and the attacker alone for CR 509.3e's attacking side,
--- whose arrivals carry no defending player. Both CR 509.3e sides add the
--- creatures counted.
+-- CR 509.3: the slots eventBindings stamps for a block trigger. CR 509.3e's
+-- attacking side omits the defending player, whom its arrivals do not carry.
 blockSlots :: BlockRole.BlockRole -> BlockCount.BlockCount -> Set.Set SlotName.SlotName
 blockSlots role count = case (role, count) of
   (BlockRole.Blocker, BlockCount.Once) -> Set.singleton Binding.blockingCreature
@@ -1058,25 +825,19 @@ blockSlots role count = case (role, count) of
   (BlockRole.Attacker, BlockCount.AtLeast {}) -> Set.fromList [Binding.attackingCreature, Binding.blockCreatures]
   (BlockRole.Attacker, BlockCount.EachCreature _) -> Set.fromList [Binding.blockingCreature, Binding.blockingOrBlocked]
 
--- CR 603.10's first sentence: `oid` as the event's own board sample shows it
--- (Projection.sampledView), and CR 608.2h's last known information for an id
--- the sample does not hold -- one gone before the sample was taken, or any id
--- when the caller has no sample (an empty board).
+-- CR 603.10: `oid` as the event's own board sample shows it, and by CR 608.2h's
+-- last known information for an id the sample does not hold: one gone before it
+-- was taken, or any id when the board is empty.
 postEventView :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View
 postEventView board atEvent gs oid = case Map.lookup oid board of
   Just candidate -> Just (Projection.sampledView board atEvent oid candidate gs)
   Nothing -> Projection.viewWithLastKnown oid gs oid
 
 -- CR 726.2 / CR 727.2: the creature that dealt this event's COMBAT damage to
--- `victim`, paired with who controlled it. Nothing for any other event, and
--- Nothing for a source that was not a creature then.
---
--- Read off `board`, the event's CR 603.10 sample (Event.Trigger.battlefieldAt),
--- and never last known information: the damager is judged as it stood
--- immediately after the damage, and the CR 704.5g destruction of a trampler
--- that traded with its blocker is a LATER event. Proved by
--- data/scenarios/initiative's "CR 727.2 a trampler that trades with its blocker
--- still hands the initiative over".
+-- `victim`, paired with who controlled it. Read off `board`, the event's
+-- CR 603.10 sample, never last known information: the CR 704.5g destruction of
+-- a trampler that traded with its blocker is a LATER event
+-- (data/scenarios/initiative).
 combatDamagerOn :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> PlayerId.PlayerId -> GameEvent.GameEvent -> Maybe (ObjectId.ObjectId, PlayerId.PlayerId)
 combatDamagerOn board victim event = case event of
   GameEvent.DamageDealt ev
@@ -1107,11 +868,9 @@ millSlots t =
     )
 
 -- The cards a Moved event took out of the condition's zone that its filter
--- admits, read off CR 608.2h's last known information: by the time CR 603.10
--- checks, each is gone from the zone it left. Every departure is asked, not
--- only ZoneChange.departed, since a meld's entry is one event for several cards
--- (CR 701.42a). The zones and the turn are Match.leavesZone's questions, not
--- this one's.
+-- admits, off CR 608.2h's last known information. Every departure is asked, not
+-- only ZoneChange.departed: a meld's entry is one event for several cards
+-- (CR 701.42a). Match.leavesZone asks about the zones and the turn.
 admittedDepartures :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> LeavesZoneTrigger.LeavesZoneTrigger -> Moved.Moved -> Seq.Seq ObjectId.ObjectId
 admittedDepartures gs bearer you t = Seq.filter (admitsDeparture gs bearer you t) . Moved.departures
 
@@ -1127,9 +886,8 @@ departedGroup t departed = case LeavesZoneTrigger.card t of
 -- information.
 admitsDeparture :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> LeavesZoneTrigger.LeavesZoneTrigger -> ObjectId.ObjectId -> Bool
 admitsDeparture gs bearer you t departed =
-  -- CR 400.1: "your graveyard" is the pile the card LEFT, off CR 608.2h's
-  -- record -- its owner's except between an ownership change and the move that
-  -- follows it (Tempest Efreet), where the owner names the wrong seat.
+  -- CR 400.1: the pile the card LEFT (CR 608.2h), not its owner's: an ownership
+  -- change can precede the move (Tempest Efreet).
   let fromWhose = case LeavesZoneTrigger.whose t of
         Nothing -> True
         Just relation -> case Game.lastKnownOf departed gs >>= LastKnown.pile of
@@ -1143,23 +901,19 @@ admitsDeparture gs bearer you t departed =
    in fromWhose && watched
 
 -- CR 615.13 / 120.1: the sources of one prevention that a SelfPreventsDamage
--- Filter admits, each with its per-recipient share, read off CR 608.2h's last
--- known information, zone included, since a source may have left by now. A
--- source whose share is 0 is not admitted: rule 615.13 fires where some damage
--- "is prevented", and CR 615.12's inert application prevented none of that
--- source's. `context` is the caller's, so the match arm can pass the delayed
--- ability's slot objects (CR 603.7c).
+-- Filter admits, each with its per-recipient share, read by CR 608.2h since a
+-- source may have left. A source whose share is 0 is not admitted: CR 615.12's
+-- inert application prevented none of its damage. `context` is the caller's, so
+-- the match arm can pass the delayed ability's slot objects (CR 603.7c).
 admittedPreventedSources :: Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> DamagePrevented.DamagePrevented -> Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Numeric.Natural.Natural)
 admittedPreventedSources context gs f =
   let admits damager share =
         Foldable.sum share > 0 && maybe False (\view -> Filter.matches context (Count.lastZoned gs damager view) f) (Projection.viewWithLastKnown damager gs damager)
    in Map.filterWithKey admits . DamagePrevented.amounts
 
--- The attackers the declaring players declared that the Filter admits, CR
--- 508.3c's "a creature that player controls" read off the declaration's
--- attacking players (`declaringPlayers`) and each viewed as admitsAttacker
--- views it, framed by the bearer: each of Count.declaredThisCombat, so one that
--- left after the attack is counted.
+-- The attackers the admitted `declaring` players declared (CR 508.3c) that the
+-- Filter admits. Off Count.declaredThisCombat, so one that left after the
+-- attack is counted.
 admittedAttackers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> (PlayerId.PlayerId -> Bool) -> Seq.Seq ObjectId.ObjectId
 admittedAttackers board atEvent gs bearer you f declaring =
   let admits oid d = declaring (AttackerDeclared.attackingPlayer d) && admitsAttacker board atEvent gs bearer you f oid
@@ -1178,10 +932,9 @@ declaringPlayers gs bearer context t you attacker declarer
   | otherwise = declarer == attacker
 
 -- CR 102.4 / 805.10b: is a Declaration trigger on a team's combined attack, one
--- occurrence however many of its members declared? Where its batching says so
--- ("whenever one or more creatures attack", Lightmine Field), or its player
--- reads as the team: "your team attacks" (Valor's Reach) or a planar "you" under
--- CR 901.12c (City of the Daleks).
+-- occurrence however many of its members declared? Where its batching says so,
+-- or its player reads as the team: "your team attacks", or a planar "you" under
+-- CR 901.12c.
 combinedDeclaration :: Filter.Context -> DeclarationTrigger.DeclarationTrigger -> Bool
 combinedDeclaration context t =
   DeclarationTrigger.batching t == Batching.OneOrMore
@@ -1192,21 +945,14 @@ declaringFor :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId ->
 declaringFor gs bearer you t = declaringPlayers gs bearer (Projection.sourceContext gs (Just you) bearer) t you
 
 -- Whether the Filter admits this declared attacker, viewed off `board`, the
--- event's CR 603.10 sample (`postEventView`), and framed by the bearer:
--- admittedAttackers' reading. A state-based action after the attack (CR
--- 704.5m burying an Aura) changes nothing it admits: data/scenarios's
--- rigo-streetwise-mentor-draws-nothing-when-the-small-attacker-shrinks-only-after-the-attack
--- proves it; Count.declaredThisCombat keeps one that leaves.
+-- event's CR 603.10 sample, so a state-based action after the attack changes
+-- nothing
+-- (rigo-streetwise-mentor-draws-nothing-when-the-small-attacker-shrinks-only-after-the-attack)
 admitsAttacker :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
 admitsAttacker board atEvent gs bearer you f oid = maybe False (\view -> Filter.matches (Projection.sourceContext gs (Just you) bearer) view f) (postEventView board atEvent gs oid)
 
--- CR 508.3: the slots eventBindings stamps for an attack trigger, each off the
--- event its arity matches. A declared or unblocked attacker and CR 508.5's
--- defending player; the attacked player under the reserved "that player" slot,
--- where the attacked is a player, with CR 508.3e's attacking player and the
--- creatures attacking it; and the declaring player, with the creatures a count
--- admitted and the players those attack. A batch of unblocked attackers names
--- their controller alone.
+-- CR 508.3: the slots eventBindings stamps for an attack trigger. A batch of
+-- unblocked attackers names their controller alone.
 attackSlots :: AttackTrigger.AttackTrigger -> Set.Set SlotName.SlotName
 attackSlots trigger = case trigger of
   AttackTrigger.Attacker _ -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
@@ -1229,10 +975,9 @@ attackSlots trigger = case trigger of
     Batching.EachOccurrence -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
     Batching.OneOrMore -> Set.singleton Binding.attackingPlayer
 
--- Whether every target the subject admits is a player, so that "that player"
--- is bound for each match. A subject a planeswalker answers too (Rigo,
--- Streetwise Mentor's "a player or planeswalker") binds it only when a player
--- was attacked, which eventBindingSlotsSometimes claims.
+-- Whether every target the subject admits is a player, so that "that player" is
+-- bound for each match. A subject a planeswalker answers too binds it only when
+-- a player was attacked, which eventBindingSlotsSometimes claims.
 attacksPlayersAlone :: AttackedSubject.AttackedSubject -> Bool
 attacksPlayersAlone subject = case subject of
   AttackedSubject.Related _ kinds -> kinds == Set.singleton AttackTargetKind.OfPlayer
@@ -1242,14 +987,9 @@ attacksPlayersAlone subject = case subject of
 
 -- CR 400.7: what eventBindings stamps for a LeavesZone, as (guaranteed given a
 -- match, bound for some matches only). CR 400.7e's `became` is never bound: the
--- trigger admits hidden destinations (CR 400.2), and no payload in the pool
--- names the card. A batch binds CR 603.2c's "that many", each event's share
--- summed by batchBindings, and, for a Matching subject, "those cards" under
--- `departedPermanent`, whatever the destination (CR 603.10a). A single card
--- that reached a hand is bound under Binding.handArrival, guaranteed when the
--- trigger pins the destination to a hand and only sometimes when it names none.
--- A Self subject binds the same less the group, being itself the card that
--- left.
+-- trigger admits hidden destinations (CR 400.2). Binding.handArrival is
+-- guaranteed only when the trigger pins the destination to a hand. A Self
+-- subject binds no group, being itself the card that left.
 leavesZoneSlots :: LeavesZoneTrigger.LeavesZoneTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 leavesZoneSlots t = case LeavesZoneTrigger.batching t of
   Batching.OneOrMore -> case LeavesZoneTrigger.card t of
@@ -1260,58 +1000,46 @@ leavesZoneSlots t = case LeavesZoneTrigger.batching t of
     Just _ -> (Set.empty, Set.empty)
     Nothing -> (Set.empty, Set.singleton Binding.handArrival)
 
--- CR 603.6: what eventBindings stamps for a PutIntoZone, each guaranteed given a
--- match. CR 400.7e's arrival under `became` (Planar Void's "exile THAT CARD")
--- where `bindsArrival` says so, and nothing otherwise.
+-- CR 603.6: what eventBindings stamps for a PutIntoZone, each guaranteed given
+-- a match.
 putIntoZoneSlots :: PutIntoZoneTrigger.PutIntoZoneTrigger -> Set.Set SlotName.SlotName
 putIntoZoneSlots t
   | bindsArrival t = Set.singleton Binding.became
   | otherwise = Set.empty
 
--- Does a PutIntoZone bind CR 400.7e's arrival? Only a Matching card's, and
--- only into a public zone, which that rule's proviso asks (CR 400.2): Dutiful
--- Knowledge Seeker's library names no card. A Self subject's bearer already IS
--- the arriving incarnation, which the source slot names (Narcomoeba, Serra
--- Avatar's "shuffle IT").
+-- Does a PutIntoZone bind CR 400.7e's arrival? Only a Matching card's, and only
+-- into a public zone (CR 400.2). A Self subject's bearer already IS the
+-- arriving incarnation.
 bindsArrival :: PutIntoZoneTrigger.PutIntoZoneTrigger -> Bool
 bindsArrival t = case PutIntoZoneTrigger.card t of
   ActingPermanent.Self -> False
   ActingPermanent.Matching _ -> not (Game.isHiddenZone (PutIntoZoneTrigger.to t))
 
--- CR 400.7e's arrival, as bindsArrival admits it. Per occurrence the one card;
--- a OneOrMore batch stamps it as a one-member GROUP, which batchBindings joins
--- across the batch (CR 603.2c), entersBindings' reason: Hedge Shredder's "put
--- them onto the battlefield tapped" names every land card milled at once.
+-- CR 400.7e's arrival, as bindsArrival admits it. A OneOrMore batch stamps it
+-- as a one-member GROUP, which batchBindings joins (CR 603.2c).
 arrivalBindings :: PutIntoZoneTrigger.PutIntoZoneTrigger -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding
 arrivalBindings t arrival = case PutIntoZoneTrigger.batching t of
   Batching.EachOccurrence -> Binding.setBecame arrival Map.empty
   Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton arrival) Map.empty
 
--- CR 603.6a: the slots an entry trigger stamps, by subject: the floor, then
--- those bound only sometimes.
+-- CR 603.6a: the slots an entry trigger stamps: the floor, then those bound
+-- only sometimes.
 --
 -- A Self subject's entrant IS the bearer. It binds the host it entered attached
--- to, as the trigger is placed, so Infinite Reflection copies it even once the
--- Aura has moved on (its ruling, 2012-05-01), through CR 608.2h's record where
--- CR 704.5m buried the Aura first; data/scenarios/copy's Infinite Reflection
--- scenario proves it. Only sometimes, since only an entrant attached to an
--- object has one.
+-- to as the trigger is placed, so a copy finds it even once the Aura has moved
+-- on (Infinite Reflection's ruling, 2012-05-01), and by CR 608.2h's record
+-- where CR 704.5m buried the Aura first (data/scenarios/copy).
 --
--- A Matching subject binds the entrant under CR 400.7e's `became`, creature or
--- not: whether it can RECEIVE what the payload does is the payload's question
--- (CR 120.1a). A OneOrMore batch stamps it as a one-member GROUP, so
--- batchBindings' append joins the whole entry event's entrants under one slot
--- (CR 603.2c) where a recipient would keep only the first.
+-- A Matching subject binds the entrant, creature or not: whether it can RECEIVE
+-- what the payload does is the payload's question (CR 120.1a). A OneOrMore
+-- batch stamps a one-member GROUP, which batchBindings joins where a recipient
+-- would keep only the first (CR 603.2c). It binds no player, since its entrants
+-- may have several.
 --
--- A single entrant the Filter requires to be attacking (CR 508.4) is also bound
--- under Binding.attackingCreature, so CR 603.1b's "attacks or enters attacking"
--- shares one "that creature" across both branches
--- (data/cards/arni-metalbrow.json).
---
--- A single entrant's controller is CR 603.2's "that player", under
--- Binding.triggerPlayer, off the sample the match read. Who PUT it there is its
--- own slot, Binding.putter, since CR 110.2a lets the two differ. A OneOrMore
--- batch binds neither: its entrants may have several.
+-- A single entrant the Filter requires to be attacking (CR 508.4) is also
+-- Binding.attackingCreature, so CR 603.1b's "attacks or enters attacking"
+-- shares one slot across both branches. Its controller is `triggerPlayer` and
+-- who PUT it there Binding.putter, since CR 110.2a lets the two differ.
 entersSlots :: EntersTrigger.EntersTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 entersSlots t = case EntersTrigger.permanent t of
   ActingPermanent.Self -> (Set.empty, Set.singleton Binding.attachedHost)
@@ -1348,22 +1076,14 @@ entersBindings board atEvent gs t moved =
               $ Binding.setBecame entrant Map.empty
           Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty
 
--- CR 601.2c / 603.2c: which slots a becomes-targeted trigger binds on every
--- match (eventBindingSlots' floor) and which only sometimes. Every one binds
--- the targeting object, which batchPartition splits a group by, and, under
--- `triggerPlayer`, its controller as it targeted.
+-- CR 601.2c / 603.2c: the slots a becomes-targeted trigger binds, as (on every
+-- match, only sometimes). `triggerPlayer` is the targeting object's controller
+-- as it targeted, off the event and not the object, so a spell countered or
+-- stolen since changes nothing (CR 702.21a) (Leyline of Combustion's scenario).
 --
--- The event's player rather than the object's holder, so a spell countered or
--- stolen before the trigger resolves changes nothing: ward's "unless that
--- player pays" (CR 702.21a). A card saying "its controller" reads the targeting
--- object instead. Leyline of Combustion's scenario proves the event's player is
--- read.
---
--- A Matching subject per permanent adds the permanent that became the target
--- (Cowardice), only sometimes when a subject including a player may admit the
--- player instead (Unsettled Mariner). The others add nothing: a Self subject is
--- the bearer, and a OneOrMore batch's trigger event is the whole announcement
--- (CR 603.2c).
+-- A Matching subject per permanent adds the permanent, only sometimes when the
+-- subject also admits a player. A Self subject is the bearer, and a OneOrMore
+-- batch's trigger event is the whole announcement.
 becomesTargetedSlots :: BecomesTargetedTrigger.BecomesTargetedTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 becomesTargetedSlots c =
   let subject = BecomesTargetedTrigger.subject c
@@ -1388,56 +1108,43 @@ becomesTargetedBindings c t =
       (Batching.EachOccurrence, Just ActingPermanent.Self) -> Map.empty
       (Batching.EachOccurrence, Just (ActingPermanent.Matching _)) -> maybe Map.empty (\x -> Binding.setBecame x Map.empty) (Recipient.objectOf (BecameTarget.targeted t))
 
--- CR 708.7 through CR 603.2: which slots a turned-face-up trigger binds on
--- every match (eventBindingSlots' floor) and which only sometimes.
---
--- A Self subject's floor is a DELIBERATE empty, the permanent being the bearer;
--- Parun.TriggerSpec pins it against eventBindings. Its CR 702.37f / 702.168e X
--- is bound only when the cost that turned the permanent up had an X in it, and
--- never down an effect's road up, which chose none.
---
--- A Matching subject's permanent is not the WATCHER, so it needs a slot, bound
--- on every match since GameEvent.TurnedFaceUp always carries its id; see
--- eventBindings' arm for why it is the zone-change one, and who turned it.
+-- CR 708.7 / 603.2: the slots a turned-face-up trigger binds, as (on every
+-- match, only sometimes). A Self subject's empty floor is DELIBERATE, the
+-- permanent being the bearer (Parun.TriggerSpec). Its X (CR 702.37f / 702.168e)
+-- is bound only when the cost that turned it up had one, never when an effect
+-- turned it up.
 turnedFaceUpSlots :: ActingPermanent.ActingPermanent -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 turnedFaceUpSlots subject = case subject of
   ActingPermanent.Self -> (Set.empty, Set.singleton Binding.variableX)
   ActingPermanent.Matching _ -> (Set.fromList [Binding.became, Binding.triggerPlayer], Set.empty)
 
--- CR 603.6c: which slots a leaves-the-battlefield trigger is GUARANTEED to bind
--- given a match (eventBindingSlots' floor), and which only for some of its
--- departures (eventBindingSlotsSometimes), by subject and destination.
+-- CR 603.6c: the slots a leaves-the-battlefield trigger binds, as (on every
+-- match, for some departures only), by subject and destination.
 --
--- CR 603.10a's departed permanent (`departedPermanent`) for a bystander or
--- bound subject: one printed "it" is two objects, and Resourceful Defense's "if
--- it had counters" is the permanent as it last existed, which only CR 608.2h
--- still answers for. Beside it, CR 400.3's OWNER under `triggerPlayer` (Warped
--- Devotion): the zone-change funnel files CR 608.2h's record in the same write
--- that deletes the id, so it survives CR 704.5d taking a token away. A self
+-- CR 603.10a's departed permanent for a bystander or bound subject: the
+-- permanent as it last existed, which only CR 608.2h still answers for. Beside
+-- it, CR 400.3's OWNER under `triggerPlayer`, always found: the zone-change
+-- funnel files CR 608.2h's record in the same write that deletes the id. A Self
 -- subject needs neither.
 --
--- CR 400.7e's new object (`became`) where the destination is public (CR 400.2):
--- on the floor where every named destination is public, and only sometimes
--- where the trigger admits a hidden one or any departure at all (CR 603.6c's
--- leaving the game reaches no zone).
+-- CR 400.7e's new object (`became`) is on the floor where every named
+-- destination is public (CR 400.2), and only sometimes where the trigger admits
+-- a hidden one or any departure at all (CR 603.6c's leaving the game reaches no
+-- zone).
 --
 -- For an Attached subject `became` is instead CR 400.7f's: the AURA's own
--- incarnation in its owner's graveyard (Screams from Within's "return this
--- card"), on the floor where a destination is named and sometimes where none
--- is, since CR 800.4a can take the Aura from the game with its host. The host's
--- CR 400.7e arrival is `departedCard` there, on `became`'s terms for a Self
--- subject. An EQUIPMENT bearer of an Attached subject is over-claimed `became`:
--- CR 704.5n leaves it standing, and this classification is per CONDITION and
--- cannot see the bearer's subtypes. No printed Equipment reads the slot there;
--- see #3153.
+-- incarnation in its owner's graveyard, on the floor where a destination is
+-- named and sometimes where none is, since CR 800.4a can take the Aura from the
+-- game with its host. The host's CR 400.7e arrival is `departedCard` there. An
+-- EQUIPMENT bearer is over-claimed `became`: CR 704.5n leaves it standing, and
+-- this per-CONDITION classification cannot see the bearer's subtypes. No
+-- printed Equipment reads the slot there.
 --
--- Nothing for a Haunted subject (rule 702.55b's ability speaks about the
--- creature it HAUNTS, never the deceased).
+-- Nothing for a Haunted subject: CR 702.55b's ability speaks about the creature
+-- it HAUNTS.
 --
--- A OneOrMore batch binds `departedPermanent`, and `became` on the terms above,
--- each as a GROUP per departure that batchBindings joins across the batch (CR
--- 603.2c), and only for a bystander subject. No singular slot: naming one of
--- several departed permanents would be wrong.
+-- A OneOrMore batch binds each as a GROUP that batchBindings joins (CR 603.2c),
+-- and only for a bystander subject; a singular slot would name one of several.
 leavesSlots :: LeavesTrigger.LeavesTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 leavesSlots t =
   let destinations = LeavesTrigger.destinations t
@@ -1471,8 +1178,7 @@ leavesSlots t =
 
 -- CR 603.6c: leavesSlots, stamped. `bearerBecame` is the bearer's own CR 400.7f
 -- arrival, which an Attached subject binds as `became` in place of the event's
--- arrivals. eventBindings is reached only past a match, so the event is one
--- the trigger admitted.
+-- arrivals.
 leavesBindings :: GameState.GameState -> Maybe ObjectId.ObjectId -> LeavesTrigger.LeavesTrigger -> GameEvent.GameEvent -> Map.Map SlotName.SlotName Binding.Type.Binding
 leavesBindings gs bearerBecame t event =
   let aura = maybe Map.empty (\x -> Binding.setBecame x Map.empty) bearerBecame
@@ -1503,10 +1209,8 @@ leavesBindings gs bearerBecame t event =
           _ -> Map.empty
 
 -- CR 508.3b / 508.3e: the creatures declared attacking the event's target, for
--- 508.3e only the attacking player's (Garruk, Curse Breaker's "those
--- creatures"), and only those the trigger's count admits (Attuma, Atlantean
--- Warlord's "Merfolk you control"), each off Count.declaredThisCombat as
--- admittedAttackers reads them.
+-- CR 508.3e only the attacking player's, and only those the trigger's count
+-- admits.
 attackedBy :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> AttackedTrigger.AttackedTrigger -> BecameAttacked.BecameAttacked -> Seq.Seq ObjectId.ObjectId
 attackedBy board atEvent gs bearer you t (BecameAttacked.MkBecameAttacked attacker target) =
   let admits oid d =
@@ -1574,11 +1278,9 @@ reseatDefendingPlayer moved seat gs =
    in gs {GameState.objects = Foldable.foldl' (flip (Map.adjust reseat)) (GameState.objects gs) (TurnRegisters.stack (GameState.turn gs))}
 
 -- Whether attackBindings' "that player" is CR 508.5's defending player, who
--- moves with the attack, for this condition. A trigger on attacking a PLAYER
--- (CR 508.3a's second sentence) names the one announced instead, whom the
--- creature is still considered to have attacked (CR 508.7a; Kaalia of the
--- Vast's ruling of 2020-08-07). The AnyOf and Permanent arms are regression
--- fences: no card reading "that player" writes either.
+-- moves with the attack. A trigger on attacking a PLAYER (CR 508.3a) names the
+-- one announced instead (CR 508.7a). The AnyOf and Permanent arms are
+-- regression fences: no card reading "that player" writes either.
 namesDefendingPlayer :: TriggerCondition.TriggerCondition -> Bool
 namesDefendingPlayer condition = case condition of
   TriggerCondition.AnyOf conditions -> Foldable.any namesDefendingPlayer conditions
@@ -1589,11 +1291,9 @@ namesDefendingPlayer condition = case condition of
     AttackerTarget.PlayerWho _ -> False
   _ -> False
 
--- CR 508.3: the creatures whose attacking was `event`, as `condition` reads
--- it: the declared attacker (CR 508.3a), the creatures attacking the event's
--- target (CR 508.3b / 508.3e), and the creatures the declaration named (CR
--- 508.3c / 508.3d), a count's being those it admits. None for CR 508.3f's
--- "attacks and isn't blocked", whose event is the declaration of blockers
+-- CR 508.3: the creatures whose attacking was `event`, as `condition` reads it.
+-- None for CR 508.3f's "attacks and isn't blocked", whose event is the
+-- declaration of blockers
 -- (docs/decisions/which-abilities-a-creature-attacking-causes-to-trigger.md).
 attackCausers :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Set.Set ObjectId.ObjectId
 attackCausers board atEvent gs bearer you condition event = case condition of
@@ -1606,22 +1306,19 @@ attackCausers board atEvent gs bearer you condition event = case condition of
     _ -> Set.empty
   _ -> Set.empty
 
--- CR 400.7e's arrival under `slot` (`became`, or an Attached Leaves'
--- Binding.departedCard), in the plural CR 713.8c asks for when a melded
--- permanent leaves: the effect finds both cards and acts upon each.
+-- CR 400.7e's arrival under `slot`; for a melded permanent the effect finds
+-- both cards (CR 713.8c).
 --
--- ONE arrival is bound as a recipient (Binding.toObject), TWO OR MORE as a
--- GROUP (Binding.toObjects), which Parun.Engine.Resolve.Slots.objectRefObjects
--- reads ahead of the recipient path. An ObjectRef reads either, while a bare
--- SlotName read through Parun.Engine.Resolve.Slots.legalOne (Unstable
--- Shapeshifter) reads only the recipient; that reader hangs on a Matching
--- Enters, which cannot split. Only a battlefield DEPARTURE can (CR 713.8), and
--- its readers reach the whole group.
+-- ONE arrival is bound as a recipient, TWO OR MORE as a GROUP. An ObjectRef
+-- reads either (Parun.Engine.Resolve.Slots.objectRefObjects), while a bare
+-- SlotName read through Parun.Engine.Resolve.Slots.legalOne reads only the
+-- recipient. That reader hangs on a Matching Enters, which cannot split: only a
+-- battlefield DEPARTURE can (CR 713.8), and its readers reach the whole group.
 --
 -- No arrival here is a CR 903.9c command-zone component: that split happens
--- only for a move to a hand or a library (CR 903.9b), and the arms above bind
--- nothing for a hidden destination (CR 400.7e). A CR 731.3e split's cards ARE
--- here, in whatever zone the row sent them (CR 731.3c).
+-- only for a move to a hand or a library (CR 903.9b), where the callers bind
+-- nothing. A CR 731.3e split's cards ARE here, in whatever zone each was sent
+-- (CR 731.3c).
 setArrivals :: SlotName.SlotName -> Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
 setArrivals slot arrived = Map.insert slot $ case arrived of
   only :<| Seq.Empty -> Binding.toObject only
@@ -1635,76 +1332,44 @@ watchedAbilityBindings record = case AbilityTriggered.source record of
   TriggerSource.Sourceless -> Map.empty
   TriggerSource.OfObject source -> maybe id Binding.setThatAbility (AbilityTriggered.stackObject record) (Binding.setBecame source (Binding.setTriggerPlayer (AbilityTriggered.controller record) Map.empty))
 
--- Which slots eventBindings above can stamp for a condition, as a set. A
--- CLASSIFICATION of a rule 603 trigger condition, never of an ability's
+-- The slots eventBindings stamps for EVERY event a condition admits: the floor.
+-- The card lint reads it (Parun.AbilitySlotLintSpec): an effect naming a slot
+-- its condition does not bind would place its trigger, miss the lookup and
+-- silently do nothing.
+--
+-- Exhaustive with no wildcard: defaulting a new CONDITION to "binds nothing"
+-- would silently un-lint whatever slot it binds.
+--
+-- A parallel statement of eventBindings, kept in agreement by a test
+-- (Parun.LeavesTriggerSpec): deriving it would mean fabricating a GameEvent per
+-- condition. It classifies a CR 603 trigger condition, never an ability's
 -- payload.
---
--- Its customer is the card lint (Parun.AbilitySlotLintSpec's "every slot a
--- triggered ability reads is bound for its condition"): an effect naming CR
--- 400.7e's `became` or CR 702.70a's `thatPlayer` under a condition that binds
--- neither would place its trigger, miss the lookup and silently do nothing.
---
--- Exhaustive with no wildcard, deliberately unlike eventBindings' own
--- `_ -> Map.empty`: that case is over (condition, event) PAIRS, where a wildcard
--- is the only way to say "this pair does not match", while a new CONDITION here
--- must force a decision rather than defaulting to "binds nothing" -- the default
--- that would silently un-lint whatever slot the new condition binds.
---
--- A PARALLEL STATEMENT, PINNED BY A TEST. This says in one dimension what
--- eventBindings says in two, and deriving it would mean fabricating a GameEvent
--- per condition. The agreement is pinned by Parun.LeavesTriggerSpec's "CR 603.2
--- eventBindingSlots names exactly the keys eventBindings stamps for EVERY event
--- a condition admits".
---
--- Every slot named here is GUARANTEED given a match, the only reading that makes a
--- per-CONDITION set sound: the answer must hold for every event the condition
--- admits, the card lint having no event in hand. For most conditions the readings
--- coincide, matchesTrigger having already pinned the destination or recipient.
--- A Leaves admitting a hidden destination is where they come apart, and gets
--- the floor.
---
--- Exhaustive, not over Parun.Engine.Children: a classification of the slots an
--- event binds, not a walk of the slots a condition reads.
 eventBindingSlots :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 eventBindingSlots cond = case cond of
-  -- CR 309.4c names nothing but the room, and the room is in the condition rather
-  -- than in the event's bindings. The dungeon card itself arrives under CR 113.7a's
-  -- reserved source slot, which every borne trigger gets at placement.
+  -- CR 309.4c names only the room, which is in the condition.
   TriggerCondition.RoomEntered _ -> Set.empty
-  -- The acting player, Ob Nixilis, Unshackled's "that player". CR 701.68c's
-  -- "blighted creature" is not this condition's to bind: the INSTRUCTING
-  -- effect binds it (Parun.Types.Blight). CR 706.2's result is bound only
-  -- sometimes (eventBindingSlotsSometimes). A counted act binds its count too:
-  -- CR 701.57b's discover its N, CR 701.22a's scry the cards it looked at, and
-  -- a scry's bottoming how many it put there, and CR 701.30d's clash 1 for a
-  -- win.
+  -- The acting player. CR 701.68c's "blighted creature" is not this condition's
+  -- to bind: the INSTRUCTING effect binds it (Parun.Types.Blight). A counted
+  -- act binds its count too.
   TriggerCondition.PlayerActs t | Set.member (PlayerActed.action (PlayerActsTrigger.acted t)) Game.countedActions -> Set.fromList [Binding.triggerPlayer, Binding.eventAmount]
   TriggerCondition.PlayerActs _ -> Set.singleton Binding.triggerPlayer
   -- CR 603.9's loser, Sengir, the Dark Baron's "that player's life total".
   TriggerCondition.PlayerLosesGame _ -> Set.singleton Binding.triggerPlayer
-  -- CR 305.1's player and the land, every event the condition admits carrying
-  -- both (eventBindings' arm).
+  -- CR 305.1's player and the land.
   TriggerCondition.PlayerPlaysLand _ -> Set.fromList [Binding.castSpell, Binding.triggerPlayer]
-  -- Nothing: CR 702.170a names an object, but Aloe Alchemist targets a creature
-  -- of its controller's choosing rather than pointing at it.
+  -- CR 702.170a names an object, but Aloe Alchemist does not point at it.
   TriggerCondition.SelfBecomesPlotted -> Set.empty
-  -- Under Self the actor IS the bearer, which CR 113.7a's source slot already
-  -- names -- Renegade Krasis' and Savior of Ollenbock's "this creature", and
-  -- Glory-Bound Initiate's linked "it" (CR 701.43d), read as Filter.IsSource.
-  -- Under a Filter, one occurrence's actor is CR 400.7e's slot, as a Matching
-  -- TurnedFaceUp's is (Foe-Razer Regent's "it"); a OneOrMore batch binds
-  -- nothing, eventBindings' arm's reason.
+  -- Under Self the actor IS the bearer (CR 113.7a), CR 701.43d's linked "it"
+  -- included. A OneOrMore batch names no one actor.
   TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed _ (ActingPermanent.Matching _) _ _ _ _) Batching.EachOccurrence) -> Set.singleton Binding.became
   TriggerCondition.PermanentActs _ -> Set.empty
-  -- Empty as a floor: CR 701.62b fires on a manifest dread that put nothing into
-  -- the graveyard, which binds nothing. The `became` it binds otherwise is
-  -- eventBindingSlotsSometimes'.
+  -- Empty as a floor: CR 701.62b fires even where nothing was put into the
+  -- graveyard.
   TriggerCondition.PlayerManifestsDread _ -> Set.empty
   TriggerCondition.PlayerFacesDilemma _ -> Set.empty
   -- CR 700.13's player, Tarnation's "they".
   TriggerCondition.PlayerCommitsCrime _ -> Set.singleton Binding.triggerPlayer
   TriggerCondition.PlayerExpends _ -> Set.empty
-  -- The object the sticker went on, for Tusk and Whiskers' "that creature".
   TriggerCondition.PlacesSticker _ -> Set.singleton Binding.became
   -- CR 706.2's number, on every event the condition admits (eventBindings' arm).
   TriggerCondition.PlayerRollsResult _ -> Set.singleton Binding.eventAmount
@@ -1715,47 +1380,30 @@ eventBindingSlots cond = case cond of
   TriggerCondition.PlayersFinishVoting -> Set.fromList [Binding.votedWithYou, Binding.votedOtherwise]
   TriggerCondition.GameBegins -> Set.empty
   TriggerCondition.PlayerRollsPlanarDie _ -> Set.empty
-  -- CR 701.32b's "that scheme" under a Matching subject, guaranteed given a
-  -- match; a Self one names the bearer, CR 113.7a's source slot.
+  -- CR 701.32b's scheme; a Self one is the bearer (CR 113.7a).
   TriggerCondition.TurnedUpOffDeck subject -> case subject of
     ActingPermanent.Self -> Set.empty
     ActingPermanent.Matching _ -> Set.singleton Binding.became
   TriggerCondition.SelfPlaneswalkedAwayFrom -> Set.empty
   TriggerCondition.FlipsCoin _ -> Set.empty
-  -- CR 701.3a's event names two objects. A Host end's bearer is the host, and
-  -- the attachment has no printed reader, so it is empty DELIBERATELY. An
-  -- Attachment end's bearer is the attachment, so the host earns a slot,
-  -- guaranteed given a match because matchesTrigger declines a player host
-  -- outright. CR 701.3d's mirror is on its own slot for
-  -- Parun.Engine.Binding.unattachedHost's reason.
-  --
-  -- A Neither end's bearer is neither object, so both earn a slot.
+  -- CR 701.3a / 701.3d. A Host end's bearer is the host, and the attachment has
+  -- no printed reader, so it is empty DELIBERATELY. The host is guaranteed
+  -- because matchesTrigger declines a player host outright. A Neither end's
+  -- bearer is neither object, so both earn a slot.
   TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger end direction _) -> case (end, direction) of
     (AttachmentEnd.Host, _) -> Set.empty
     (AttachmentEnd.Attachment, AttachDirection.Attaches) -> Set.singleton Binding.attachedHost
     (AttachmentEnd.Attachment, AttachDirection.Unattaches) -> Set.singleton Binding.unattachedHost
     (AttachmentEnd.Neither _, AttachDirection.Attaches) -> Set.fromList [Binding.attachingObject, Binding.attachedHost]
     (AttachmentEnd.Neither _, AttachDirection.Unattaches) -> Set.fromList [Binding.attachingObject, Binding.unattachedHost]
-  -- CR 603.6a: entersSlots has the whole of it.
   TriggerCondition.Enters t -> fst (entersSlots t)
-  -- CR 603.2b's step beginning names no OBJECT -- but it names the active player,
-  -- and the active player is not what CR 109.5's `you` means, so "that player"
-  -- needs a slot of its own. Shizuko, Caller of Autumn is the reader.
-  --
-  -- Unconditional, as this classification has to be: every GameEvent.StepBegan
-  -- carries a PlayerId, whatever the TurnScope.
+  -- CR 603.2b names the active player, who need not be CR 109.5's "you".
   TriggerCondition.StepBegins {} -> Set.singleton Binding.triggerPlayer
-  -- CR 603.8: a state trigger matches a game STATE rather than an event
-  -- (matchesTrigger's StateIs arm answers False for every event), so no event
-  -- contributes anything to one.
+  -- CR 603.8: a state trigger matches a game STATE, so no event contributes
+  -- anything to one.
   TriggerCondition.StateIs _ -> Set.empty
-  -- The eventBindings arm's slots: the amount and the damager always, a
-  -- bystander's damager's controller, and a recipient's slot where every
-  -- recipient the trigger names is of its kind.
   TriggerCondition.DealsDamage watched -> fst (damageSlots watched)
-  -- CR 120.3's amount for enrage (Coalhauler Swine) and, per source, CR 120.1's
-  -- source (Belltower Sphinx) and the recipient under `became` (Death Pits of
-  -- Rath). See the eventBindings arm above.
+  -- CR 120.3's amount and recipient, and per occurrence CR 120.1's source.
   TriggerCondition.IsDealtDamage watched -> case PermanentIsDealtDamage.batching watched of
     Batching.EachOccurrence -> Set.fromList [Binding.became, Binding.combatDamager, Binding.eventAmount]
     Batching.OneOrMore
@@ -1765,13 +1413,9 @@ eventBindingSlots cond = case cond of
   TriggerCondition.PlayerIsDealtDamage watched
     | PlayerIsDealtDamage.orTheirPlaneswalkers watched || PlayerIsDealtDamage.batching watched == Batching.OneOrMore -> Set.singleton Binding.eventAmount
     | otherwise -> Set.fromList [Binding.eventAmount, Binding.triggerPlayer]
-  -- The damagers' CONTROLLER and the damaged player: the trigger event is a
-  -- whole CR 510.2 step split by both (CR 603.2c), so they are the seats every
-  -- member of an occurrence shares. "To one or more players" binds every
-  -- damaged player as a group instead, and a filter naming no controller binds
-  -- none. The damagers always, as a group, and their damage's amount. Under "or
-  -- battle" the damaged player is only sometimes bound
-  -- (eventBindingSlotsSometimes).
+  -- CR 603.2c splits a CR 510.2 step by the damagers' controller and the
+  -- damaged player, so every member of an occurrence shares both. Under "or
+  -- battle" the damaged player is bound only sometimes.
   TriggerCondition.PermanentsDealDamageToPlayer p ->
     Set.fromList
       ( [Binding.combatDamagers, Binding.eventAmount]
@@ -1781,41 +1425,29 @@ eventBindingSlots cond = case cond of
              )
           <> (Monad.guard (not (PermanentsDealDamageToPlayer.orBattle p)) *> [if PermanentsDealDamageToPlayer.oneOrMorePlayers p then Binding.damagedPlayers else Binding.triggerPlayer])
       )
-  -- CR 726.2's damaging creature, and CR 727.2's with its controller beside it:
-  -- both unconditional given a match, which admits only a creature in the
-  -- event's sample, whose view always carries its controller.
+  -- CR 726.2 / 727.2: unconditional given a match, which admits only a creature
+  -- in the event's sample, whose view always carries its controller.
   TriggerCondition.CreatureDealtCombatDamageToMonarch _ -> Set.singleton Binding.triggerSource
   TriggerCondition.CreaturesDealtCombatDamageToInitiative -> Set.fromList [Binding.triggerSource, Binding.damagersController]
-  -- CR 727.2's taker is the ability's controller, whom Binding.setYou already
-  -- names.
+  -- CR 727.2's taker is the ability's controller.
   TriggerCondition.PlayerTookInitiative -> Set.empty
-  -- CR 702.94a's revealed card is the bearer itself, already bound as CR 113.7's
-  -- source, and the revealing player is its owner -- the same seat CR 113.8 makes
-  -- the ability's controller, whom Binding.setYou already names.
+  -- CR 702.94a's revealed card is the bearer, and its revealer the ability's
+  -- controller (CR 113.8).
   TriggerCondition.SelfRevealedForMiracle -> Set.empty
-  -- CR 607.2h's "that card": the card the linked static revealed, which is not
-  -- the bearer (God-Eternal Kefnet), and the drawing player who revealed it.
+  -- CR 607.2h's revealed card is not the bearer.
   TriggerCondition.RevealedThisWay _ -> Set.fromList [Binding.revealedThisWay, Binding.triggerPlayer]
-  -- eventBindings' Discards arm, slot for slot: a Self discard's card is the
-  -- bearer, already bound as CR 113.7's source; a Discarder's is CR 400.7e's
-  -- `became` (Bag of Holding's "that card") beside the discarding player, whom
-  -- the bearer does not name (Megrim's "that player"); a batch counts cards
-  -- beside its discarder, and a Discarder's batch groups them under `became`.
+  -- A Self discard's card is the bearer, and its discarder the controller.
   TriggerCondition.Discards trigger -> case (DiscardTrigger.subject trigger, DiscardTrigger.batching trigger) of
     (DiscardSubject.Discarder _, Batching.OneOrMore) -> Set.fromList [Binding.triggerPlayer, Binding.eventAmount, Binding.became]
     (DiscardSubject.Self, Batching.OneOrMore) -> Set.singleton Binding.eventAmount
     (DiscardSubject.Discarder _, Batching.EachOccurrence) -> Set.fromList [Binding.triggerPlayer, Binding.became]
     (DiscardSubject.Self, Batching.EachOccurrence) -> Set.empty
   TriggerCondition.Mills t -> millSlots t
-  -- CR 121.1's drawing player, a discarder's player slot: Underworld Dreams' "that
-  -- player" is the opponent who drew.
+  -- CR 121.1's drawing player.
   TriggerCondition.PlayerDrawsNthCard {} -> Set.singleton Binding.triggerPlayer
-  -- CR 508.3: what eventBindings stamps, as a function of the arity and
-  -- fields, each guaranteed given a match.
   TriggerCondition.Attacks t -> attackSlots t
   TriggerCondition.Leaves t -> fst (leavesSlots t)
-  -- CR 509.3: what eventBindings stamps, as a function of the role and count,
-  -- each guaranteed given a match -- every such event carries both ids, and
+  -- CR 509.3: guaranteed, since every such event carries both ids and
   -- matchesTrigger has already read the named creature's Filter. A OneOrMore
   -- batch stamps nothing.
   TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role _ count _ batching _) -> case batching of
@@ -1823,37 +1455,26 @@ eventBindingSlots cond = case cond of
     Batching.OneOrMore -> Set.empty
   TriggerCondition.LeavesZone t -> fst (leavesZoneSlots t)
   TriggerCondition.PutIntoZone t -> putIntoZoneSlots t
-  -- CR 701.6a's countering names two objects and a player and this binds none
-  -- of them: eventBindings has no arm for it. A card that says "exile it
-  -- instead" is the one that must bind `became` here, for CR 400.7e's countered
-  -- card in its owner's graveyard. A countered ability has no card (CR 405.1),
-  -- and nothing reads its CR 113.7 source off a trigger.
+  -- CR 701.6a: eventBindings has no arm for this. A card that says "exile it
+  -- instead" must bind `became` here, for CR 400.7e's countered card in its
+  -- owner's graveyard. A countered ability has no card (CR 405.1).
   TriggerCondition.Countered _ -> Set.empty
-  -- CR 615.13's amount, guaranteed given a match: the event carries a Natural
-  -- unconditionally, so unlike a departure's `became` there is no
-  -- shape of the event that withholds it.
+  -- CR 615.13's amount, which the event always carries.
   TriggerCondition.DamageToPlayerPrevented _ -> Set.singleton Binding.eventAmount
-  -- The same slot the arm above declares, off the same event: this condition's
-  -- payload reads "that much" too. And CR 120.1's source beside it, guaranteed
-  -- for the amount's reason -- Parun.Types.DamagePrevented carries an ObjectId
-  -- unconditionally, so no shape of the event withholds it.
+  -- CR 615.13's amount and CR 120.1's sources, which the event always carries.
   TriggerCondition.SelfPreventsDamage _ -> Set.fromList [Binding.eventAmount, Binding.preventedDamageSource]
   -- Nothing: "it" is the bearer, which every printing's payload names as itself.
   TriggerCondition.SelfRegenerates -> Set.empty
-  -- CR 119.3's amount and the changing player, guaranteed given a match: both
-  -- life events carry a Natural and a PlayerId unconditionally, under every
-  -- relation. A batch binds nothing, CountersChange's answer: one CR 608.2f
-  -- batch may hold a change for every seat, each its own number (Synthetic
-  -- Communal Vigil draws a card; CR 702.179d's "your speed" is Binding.setYou's).
+  -- CR 119.3's amount and the changing player, which both life events carry. A
+  -- batch binds nothing: one CR 608.2f batch may hold a change for every seat,
+  -- each its own number.
   TriggerCondition.LifeChanges lifeTrigger -> case LifeTrigger.batching lifeTrigger of
     Batching.EachOccurrence -> Set.fromList [Binding.eventAmount, Binding.triggerPlayer]
     Batching.OneOrMore -> Set.empty
-  -- eventBindings' CountersChange arm, field by field: the amount per permanent
-  -- or per batch, the object where it is not the bearer and is one permanent,
-  -- and never where the holder admits players, whose events bind a player
-  -- instead. A batch binds no object: a printing whose payload said "it" would
-  -- refute this. The kinds always, where no player's counters can match, and
-  -- the putter where heldByPutter makes it one.
+  -- The object only where it is one permanent and not the bearer; where the
+  -- holder admits players too, eventBindingSlotsSometimes claims it. A batch
+  -- binds none: a printing whose payload said "it" would refute this. The kinds
+  -- only where no player's counters can match.
   TriggerCondition.CountersChange counterTrigger ->
     let object = case (CounterTrigger.holder counterTrigger, CounterTrigger.grouping counterTrigger) of
           (CounterHolder.Permanent {}, CounterGrouping.EachCounter) | not (watchesPlayers counterTrigger) -> Set.singleton Binding.became
@@ -1868,138 +1489,89 @@ eventBindingSlots cond = case cond of
         putter = if heldByPutter counterTrigger then Set.singleton Binding.putter else Set.empty
      in object <> amount <> kinds <> putter
   TriggerCondition.SelfBecomesClassLevel _ -> Set.empty
-  -- CR 709.5h names the permanent and the half, and CR 113.7a's source slot
-  -- already names the permanent. The HALF is not bound: no printing says "that
-  -- door", so there is nothing for a payload to read it as.
+  -- CR 709.5h's permanent is the bearer (CR 113.7a). The HALF is not bound: no
+  -- printing says "that door".
   TriggerCondition.SelfHalfUnlocked _ -> Set.empty
-  -- CR 709.5i names a permanent the bearer does not have to be, so a slot for it
-  -- would be honest -- but no printing reads one ("each opponent loses 1 life"
-  -- names nothing about the Room), and eventBindings stamps nothing for this
-  -- condition, so claiming one would promise a slot that is never filled.
+  -- CR 709.5i's permanent need not be the bearer, but no printing reads it and
+  -- eventBindings stamps nothing, so claiming a slot would promise one never
+  -- filled.
   TriggerCondition.RoomFullyUnlocked _ -> Set.empty
-  -- The INTERSECTION, because this function answers the guaranteed FLOOR: an
-  -- AnyOf admits every event any of its branches does, and a slot only one
-  -- branch binds would be looked up on an event the other matched, silently
-  -- doing nothing.
-  --
-  -- Set.empty for the empty list, which matches no event. No card writes one;
-  -- Parun.CardSpec's modal lint is what would notice the ability that can never
-  -- fire.
+  -- The INTERSECTION: a slot only one branch binds would be looked up on an
+  -- event the other matched, silently doing nothing. The empty list matches no
+  -- event, and no card writes one (Parun.CardSpec).
   TriggerCondition.AnyOf conditions -> case fmap eventBindingSlots conditions of
     [] -> Set.empty
     slots : rest -> Foldable.foldl' Set.intersection slots rest
   TriggerCondition.CausedBy narrowed -> Set.insert Binding.causingController (eventBindingSlots (CausedBy.condition narrowed))
   TriggerCondition.TurnedFaceUp trigger -> fst (turnedFaceUpSlots (TurnedFaceUpTrigger.permanent trigger))
-  -- A Self subject binds nothing: CR 701.27f's event names the permanent that
-  -- transformed, which CR 113.7a's source slot already names, and the face it
-  -- turned into is a NAME rather than an object for a slot to hold. A Matching
-  -- one binds the permanent (eventBindings' arm), Norn's Inquisitor's "it".
+  -- CR 701.27f: a Self subject is the bearer (CR 113.7a), and the face it
+  -- turned into is a NAME, not an object for a slot to hold.
   TriggerCondition.Transforms t -> case TransformTrigger.permanent t of
     ActingPermanent.Self -> Set.empty
     ActingPermanent.Matching _ -> Set.singleton Binding.became
   TriggerCondition.FaceDownPermanentLeavesRevealed -> Set.empty
-  -- A deliberate empty: Valeron Wardens draws a card and names no "it", so there
-  -- is no subject to claim a slot for. A Matching TurnedFaceUp
-  -- (turnedFaceUpSlots) is the worked example of what a card reading the
-  -- designated permanent would take -- CR 400.7e's slot, since the event names
-  -- one object and CR 113.7a's source names the watcher.
+  -- A deliberate empty: Valeron Wardens names no "it". A card that did would
+  -- take CR 400.7e's slot, since CR 113.7a's source names the watcher.
   TriggerCondition.PermanentBecomesDesignated {} -> Set.empty
-  -- NOT empty, unlike PermanentActs above, and the pair CR 702.134c names is why:
-  -- neither the mentor nor the mentored creature is the bearer, so Aegis of the
-  -- Legion's "that creature" has no other name to be read under. Guaranteed given a
-  -- match, as this classification has to be: every Mentored event carries both ids.
+  -- CR 702.134c: neither the mentor nor the mentored creature is the bearer,
+  -- and every Mentored event carries both.
   TriggerCondition.AttachedCreatureMentors -> Set.singleton Binding.mentoredCreature
-  -- The permanent that became tapped or untapped, which the arm above stamps
-  -- for every match: Blight destroys it and Mesmeric Orb reads its controller.
-  -- A OneOrMore batch binds "that many" instead, eventBindings' arm.
   TriggerCondition.BecomesTapState watched -> case BecomesTapState.batching watched of
     Batching.EachOccurrence -> Set.singleton (Binding.tapStatePermanent (BecomesTapState.status watched))
     Batching.OneOrMore -> Set.singleton Binding.eventAmount
-  -- The permanent tapped for mana and the mana it produced, which the arm above
-  -- stamps for every match: Wild Growth reads the first through
-  -- PlayerRef.HolderOfBound, C.A.M.P. the second. The same slots for the
-  -- bystander reading and the tapping player beside them.
   TriggerCondition.TappedForMana t -> case TappedForManaTrigger.permanent t of
     TappedPermanent.Attached -> Set.fromList [Binding.manaSource, Binding.producedMana]
     TappedPermanent.Matching _ -> Set.fromList [Binding.manaSource, Binding.producedMana, Binding.triggerPlayer]
   -- A deliberate empty: Caged Sun's "that color" is the bearer's chosen color,
   -- and it names no source. A card that did would take manaSource.
   TriggerCondition.AbilityAddsMana {} -> Set.empty
-  -- The amount the resolving mana ability produced, which the arm above stamps
-  -- for every match. No manaSource beside it: the permanent is the bearer.
+  -- No manaSource: the permanent is the bearer.
   TriggerCondition.SelfManaAbilityResolves -> Set.singleton Binding.eventAmount
-  -- NOT empty, for AttachedCreatureMentors' reason and not PermanentActs': rule
-  -- 702.110b's event names the exploiter, which Binding.triggerSource already
-  -- answers, and a SECOND creature besides -- Profaner of the Dead's "the
-  -- exploited creature's toughness". Guaranteed given a match, every
-  -- GameEvent.Exploited carrying both ids. Either exploiter.
+  -- CR 702.110b: the exploited creature need not be the bearer, and every
+  -- GameEvent.Exploited carries it.
   TriggerCondition.Exploits {} -> Set.singleton Binding.exploitedCreature
-  -- A Vehicle's CREWERS (CR 702.122e's rider, Mighty Servant of Leuk-o); on the
-  -- crewer's side the Vehicle it crewed (CR 702.122b) or the Mount it saddled
-  -- (CR 702.171c). See the eventBindings arms above.
+  -- CR 702.122e's crewers; on the crewer's side the Vehicle (CR 702.122b) or
+  -- the Mount (CR 702.171c).
   TriggerCondition.Crews role -> case role of
     CrewRole.Vehicle _ -> Set.singleton Binding.crewers
     CrewRole.Crewer _ -> Set.singleton Binding.crewedOrSaddled
     CrewRole.Enlister -> Set.singleton Binding.tappedPermanent
-  -- CR 701.21a's sacrificing PLAYER and CR 603.10a's departed permanent, whose
-  -- pre-move id the event carries outright. CR 400.7e's new object is NOT
-  -- guaranteed, so eventBindingSlotsSometimes claims it. A OneOrMore batch
-  -- names no one permanent: its count beside its sacrificer.
+  -- CR 701.21a's sacrificing player and CR 603.10a's departed permanent.
+  -- CR 400.7e's new object is NOT guaranteed, so eventBindingSlotsSometimes
+  -- claims it.
   TriggerCondition.PermanentSacrificed t -> case SacrificeTrigger.batching t of
     Batching.EachOccurrence -> Set.fromList [Binding.departedPermanent, Binding.triggerPlayer]
     Batching.OneOrMore -> Set.fromList [Binding.eventAmount, Binding.triggerPlayer]
-  -- CR 601.2i's spell (Presence of the Master) and its CASTER, CR 112.2's
-  -- controller (Kambal, Consul of Allocation).
-  --
-  -- A Self subject's is a deliberate empty rather than a default: the spell is
-  -- the BEARER and the caster CR 109.5's "you", whom Binding.setYou already
-  -- names.
+  -- A Self subject's is a deliberate empty: the spell is the BEARER and the
+  -- caster CR 109.5's "you".
   TriggerCondition.SpellCast c -> case SpellCast.spell c of
     ActingPermanent.Self -> Set.empty
     ActingPermanent.Matching _ -> Set.fromList [Binding.castSpell, Binding.castSpellTargets, Binding.castSpellX, Binding.triggerPlayer]
-  -- The activated ability, its source and its activator, each on every event
-  -- the condition admits.
+  -- `thatAbility` is claimed though an activation that put nothing on the stack
+  -- leaves it unbound (eventBindings' arm).
   TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.became, Binding.thatAbility, Binding.triggerPlayer]
-  -- The arrival and its controller, on every event the condition admits.
   TriggerCondition.PutOntoStack _ -> Set.fromList [Binding.castSpell, Binding.triggerPlayer]
   TriggerCondition.BecomesTargeted c -> fst (becomesTargetedSlots c)
-  -- CR 715.2d's watcher: CR 113.7's Saga, under CR 400.7e's slot for the reason
-  -- eventBindings' arm gives, and CR 603.3a's controller of the chapter ability
-  -- under the reserved player slot. Both guaranteed given a match, as that arm
-  -- argues.
-  --
-  -- And the ability itself for a watcher of its TRIGGERING; CR 608.2n's record
-  -- names none, the ability having left the stack.
+  -- Guaranteed given a match, as eventBindings' arm argues. A Resolves record
+  -- names no ability, which has left the stack (CR 608.2n).
   TriggerCondition.AbilityWatch watch -> case AbilityWatch.ability watch of
     WatchedAbility.SagaFinalChapter ChapterMoment.Triggers -> Set.fromList [Binding.became, Binding.thatAbility, Binding.triggerPlayer]
     WatchedAbility.SagaFinalChapter ChapterMoment.Resolves -> Set.fromList [Binding.became, Binding.triggerPlayer]
     WatchedAbility.CausedByOwnAttack -> Set.fromList [Binding.became, Binding.thatAbility, Binding.triggerPlayer]
     WatchedAbility.CausedByEntry _ -> Set.fromList [Binding.became, Binding.thatAbility, Binding.triggerPlayer]
-  -- CR 726.1's newly crowned player -- Garland, Royal Kidnapper watches an
-  -- OPPONENT take the crown, so the seat is one nothing else on the ability
-  -- names. Under the You relation it is also CR 109.5's "you", a second name for
-  -- one player and no wrong answer; a per-CONDITION set cannot depend on the
-  -- relation.
-  --
-  -- Unconditional: GameEvent.BecameMonarch carries a PlayerId outright.
+  -- CR 726.1's newly crowned player. A per-CONDITION set cannot depend on the
+  -- relation, so under You it is a second name for CR 109.5's "you".
   TriggerCondition.PlayerBecomesMonarch _ -> Set.singleton Binding.triggerPlayer
-  -- Empty by decision under every direction and subject: the permanent the event
-  -- names is the bearer, which the ability already names, or the one the
-  -- condition's own SLOT already names, and Ray of Command's "tap it" reads that
-  -- slot rather than anything the event bound. A Matching subject's permanent is one Zidane,
-  -- Tantalus Thief's effect never names. A slot for the OTHER player is what a card
-  -- printing "that player" would earn; nothing prints one, and Risky Move chooses
-  -- its opponent anew.
+  -- Empty by decision: the permanent is the bearer, or the one the condition's
+  -- own SLOT already names, or one no printed effect names. A card printing
+  -- "that player" would earn a slot for the OTHER player; nothing prints one.
   TriggerCondition.ControlChanges _ -> Set.empty
-  -- Empty NECESSARILY rather than by choice: this condition admits no event, so
-  -- there is none to read a slot out of. What a reflexive knows about the
-  -- resolution that made it comes from CR 603.7c's captured environment instead,
-  -- which Parun.Engine.Resolve stamps into the entry as it is armed.
+  -- Admits no event. What a reflexive knows about the resolution that made it
+  -- comes from CR 603.7c's captured environment.
   TriggerCondition.Reflexive -> Set.empty
 
 -- CR 603.8: the slots a state trigger binds as it triggers, which has no event
--- for eventBindingSlots to read: a bystander subject's object under `became`,
--- Bomb Squad's "it" and "that creature" (Event.Trigger.stateTriggersOn).
+-- for eventBindingSlots to read: a bystander subject's object under `became`.
 --
 -- Unprinted: a CausedBy around a state trigger, which would need its `became`
 -- read through the wrapper; Parun.FilterPositionLintSpec's anyOfOffends rejects
@@ -2009,73 +1581,51 @@ stateBindingSlots cond = case cond of
   TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching _) _) -> Set.singleton Binding.became
   _ -> Set.empty
 
--- The slots eventBindings stamps for SOME of a condition's events and not for
--- all of them, which the floor above leaves out.
+-- The slots eventBindings stamps for SOME of a condition's events and not all.
+-- Only the card lint may read this, unioned with the floor: a card may name a
+-- slot bound for some events, and finding nothing is what CR 400.7e prescribes.
+-- Every other reader wants the floor.
 --
--- Only the card lint may read this, unioned with the floor. A card may
--- legitimately name a slot bound for some events: CR 400.7e itself withholds it
--- where the zone is hidden, so the payload finding nothing is what the rule
--- PRESCRIBES. Every other reader wants the floor.
+-- The slots that turn on GAME STATE instead (an Attached Leaves' CR 400.7f
+-- arrival, a bystander Leaves' owner by CR 608.2h) the floor claims outright,
+-- for the reasons leavesSlots gives.
 --
--- The conditional slots that turn on GAME STATE instead -- an Attached Leaves
--- with a destination on CR 400.7f's arrival, a bystander Leaves' owner on CR
--- 608.2h's record -- the floor claims outright, for the reasons leavesSlots
--- gives.
---
--- A WILDCARD here where eventBindingSlots forbids one: defaulting to "nothing
--- extra" only makes the lint STRICTER. Pinned by Parun.LeavesTriggerSpec's "CR
--- 603.2 eventBindingSlots and eventBindingSlotsSometimes together name every
--- key eventBindings stamps".
+-- A WILDCARD is safe here: defaulting to "nothing extra" only makes the lint
+-- STRICTER (Parun.LeavesTriggerSpec).
 eventBindingSlotsSometimes :: TriggerCondition.TriggerCondition -> Set.Set SlotName.SlotName
 eventBindingSlotsSometimes cond = case cond of
   -- The host a Self entrant entered attached to: entersSlots has it.
   TriggerCondition.Enters t -> snd (entersSlots t)
-  -- CR 400.7e's and CR 400.7f's proviso where the trigger admits a hidden
-  -- destination or none: leavesSlots has the whole of it.
+  -- CR 400.7e's and CR 400.7f's proviso: leavesSlots has the whole of it.
   TriggerCondition.Leaves t -> snd (leavesSlots t)
-  -- CR 400.7e's new object again, withheld for a different reason: this event is
-  -- CR 603.10a's look-back, recorded before the move, so the arrival is not on it
-  -- and eventBindings has to be handed the batch's table instead. A CR 614.1
-  -- replacement that redirects the sacrifice leaves the table without the row,
-  -- and delayedPending scans no batch at all. data/cards/prowling-geistcatcher.json
-  -- is the reader.
+  -- CR 400.7e's new object: a CR 614.1 replacement can leave the batch's table
+  -- without the row, and delayedPending scans no batch.
   TriggerCondition.PermanentSacrificed t -> case SacrificeTrigger.batching t of
     Batching.EachOccurrence -> Set.singleton Binding.became
     Batching.OneOrMore -> Set.empty
-  -- The mana an act spent, which only a paid PayGate.marks act carries
-  -- (Balduvian Fallen).
+  -- The mana spent, which only a paid PayGate.marks act carries.
   TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger _ Batching.EachOccurrence) -> Set.singleton Binding.paidMana
-  -- The damaged player for damage to them, the damaged planeswalker for damage
-  -- to one: eventBindings' arm binds whichever the event's recipient is. Nothing
-  -- in data/cards/ names either under it.
+  -- Whichever the event's recipient is.
   TriggerCondition.PlayerIsDealtDamage watched
     | PlayerIsDealtDamage.orTheirPlaneswalkers watched && PlayerIsDealtDamage.batching watched == Batching.EachOccurrence -> Set.fromList [Binding.became, Binding.triggerPlayer]
-  -- A recipient's slot where the trigger also names a recipient of the other
-  -- kind, bound for that kind's damage alone. Garruk's Harbinger admits both
-  -- and reads neither.
+  -- A recipient's slot where the trigger names the other kind too.
   TriggerCondition.DealsDamage watched -> snd (damageSlots watched)
-  -- The damaged player for damage to one, the damaged battle for damage to
-  -- one, under "to a player or battle": the arm binds whichever was hit.
+  -- Whichever was hit.
   TriggerCondition.PermanentsDealDamageToPlayer p
     | PermanentsDealDamageToPlayer.orBattle p -> if PermanentsDealDamageToPlayer.oneOrMorePlayers p then Set.singleton Binding.damagedPlayers else Set.fromList [Binding.triggerPlayer, Binding.became]
-  -- The attacked player under a subject a planeswalker also answers
-  -- (attacksPlayersAlone). Neither Rigo, Streetwise Mentor nor Tenuous Truce
-  -- reads it.
+  -- Where a planeswalker also answers the subject.
   TriggerCondition.Attacks (AttackTrigger.Attacked t)
     | AttackedTrigger.attacked t /= AttackedSubject.Source,
       not (attacksPlayersAlone (AttackedTrigger.attacked t)) ->
         Set.singleton Binding.triggerPlayer
-  -- Binding.handArrival, bound when the move a destination-free condition
-  -- matched reached a hand. Nothing in data/cards/ names it under one.
+  -- Bound when the move a destination-free condition matched reached a hand.
   TriggerCondition.LeavesZone t -> snd (leavesZoneSlots t)
-  -- CR 603.1b's branches disagreeing with each other: Balemurk Leech's Matching
-  -- Enters binds CR 400.7e's `became` and its RoomFullyUnlocked binds nothing.
-  -- The ceiling minus the floor, each branch contributing its own ceiling.
+  -- CR 603.1b's branches disagreeing: the ceiling minus the floor, each branch
+  -- contributing its own ceiling.
   --
-  -- WHAT THIS COSTS THE CARD LINT: a payload reading a slot under an AnyOf only
-  -- one branch binds it for passes. A printing either reads nothing or reads
-  -- each branch's slot together through PlayerRef.HoldersOfBound, an unbound
-  -- slot adding nobody (Haunting Wind's "that artifact's controller"); a lone
+  -- WHAT THIS COSTS THE CARD LINT: a payload reading a slot only one branch
+  -- binds passes. A printing reads nothing, or each branch's slot together
+  -- through PlayerRef.HoldersOfBound, an unbound slot adding nobody; a lone
   -- read is slack, not a hole.
   TriggerCondition.AnyOf conditions ->
     Set.difference
@@ -2083,42 +1633,31 @@ eventBindingSlotsSometimes cond = case cond of
       (eventBindingSlots cond)
   TriggerCondition.CausedBy narrowed -> eventBindingSlotsSometimes (CausedBy.condition narrowed)
   TriggerCondition.TurnedFaceUp trigger -> snd (turnedFaceUpSlots (TurnedFaceUpTrigger.permanent trigger))
-  -- CR 107.3e's X, which only a discard paying an X ability's cost binds
-  -- (eventBindings' Discards arm).
+  -- CR 107.3e's X, only where the discard paid an X ability's cost.
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self _ Batching.EachOccurrence _) -> Set.singleton Binding.variableX
-  -- CR 701.62a's cards put into the graveyard, which an empty or one-card
-  -- library, or a replacement sending the card elsewhere, leaves without any.
-  -- data/cards/paranormal-analyst.json is the reader, and finding nothing there
-  -- is the rule's own answer.
+  -- CR 701.62a's cards put into the graveyard: a short library or a replacement
+  -- can leave none.
   TriggerCondition.PlayerManifestsDread _ -> Set.singleton Binding.became
   -- CR 702.132a's other payer, only where one spent mana on the spell (Yume,
   -- Chronicler of Valor); a copy was never paid for (CR 707.10).
   TriggerCondition.SpellCast c
     | ActingPermanent.Matching _ <- SpellCast.spell c, SpellCast.copies c /= Copies.OnlyCopies -> Set.singleton Binding.assistingPlayer
-  -- CR 601.2h's life paid (Verrak, Warped Sengir) and permanents sacrificed
-  -- (Ashnod the Uncaring) to activate the ability, each only where some was.
+  -- CR 601.2h's life paid and permanents sacrificed, each only where some was.
   TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.lifePaid, Binding.sacrificedPermanent]
-  -- CR 706.2's highest result of a numbered roll and its results' total
-  -- (Common.rolledDice), which the planar die has none of (CR 901.9d).
-  -- data/cards/farideh-devils-chosen.json reads the one and
-  -- data/cards/vexing-puzzlebox.json the other.
+  -- CR 706.2's highest result of a numbered roll and its results' total; the
+  -- planar die has neither (CR 901.9d).
   TriggerCondition.PlayerActs t | PlayerActed.action (PlayerActsTrigger.acted t) == PlayerAction.RollDice -> Set.fromList [Binding.eventAmount, Binding.rollTotal]
   TriggerCondition.BecomesTargeted c -> snd (becomesTargetedSlots c)
-  -- The holder a counter trigger watching players too names: the permanent
-  -- under `became`, the player under `triggerPlayer`, whichever got the
-  -- counters (eventBindings' CountersChange arm). All Will Be One reads neither.
-  -- And the kinds, which only a permanent's counters bind (objectCounterKind).
+  -- The holder, whichever got the counters, and the kinds, which only a
+  -- permanent's counters bind (objectCounterKind).
   TriggerCondition.CountersChange counterTrigger
     | watchesPlayers counterTrigger && not (watchesOnlyPlayers counterTrigger) && CounterTrigger.grouping counterTrigger /= CounterGrouping.EachBatch -> Set.fromList [Binding.became, Binding.triggerPlayer, Binding.thoseKinds]
     | watchesPlayers counterTrigger && not (watchesOnlyPlayers counterTrigger) -> Set.singleton Binding.thoseKinds
   _ -> Set.empty
 
--- CR 603.2 / 120.1: the slots a DealsDamage trigger's eventBindings arm binds,
--- as (always, sometimes). The amount and the damager always, and the damager's
--- controller for a bystander, whose match read a view of it; `triggerPlayer`
--- and `became` always where every recipient the trigger names is a player or
--- every one a permanent, sometimes where it names both kinds, and never where
--- it names none.
+-- CR 603.2 / 120.1: the slots a DealsDamage trigger binds, as (always,
+-- sometimes). A recipient's slot is always bound where every recipient the
+-- trigger names is of its kind, and only sometimes where it names both kinds.
 damageSlots :: DamageTrigger.DamageTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
 damageSlots watched =
   let (players, permanents) = namesRecipients watched
@@ -2145,10 +1684,9 @@ namesRecipients watched =
         DamageRecipient.Permanent {} -> False
    in (Foldable.any isPlayer recipients, not (Foldable.all isPlayer recipients))
 
--- CR 609.1: the spell or ability whose effect made this
--- event, on the five events that record one. Every other event records no
--- cause, so a CausedBy condition never matches it: a card whose condition
--- reads a cause off another event would add its field here.
+-- CR 609.1: the spell or ability whose effect made this event, on the events
+-- that record one. Every other event records no cause, so a CausedBy condition
+-- never matches it.
 causeOf :: GameEvent.GameEvent -> Maybe Cause.Cause
 causeOf event = case event of
   GameEvent.Moved moved -> Moved.causedBy moved
