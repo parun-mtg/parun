@@ -23,7 +23,7 @@ budgetAt difficulty base = case difficulty of
   Difficulty.MkMedium -> base {SearchBudget.mistakes = 15}
   Difficulty.MkHard -> base {SearchBudget.mistakes = 0}
 
--- | A persona's weights (Parun.Play.Search.evaluate).
+-- | A persona's weights (Parun.Play.Search.Evaluation.evaluate).
 weightsOf :: Persona.Persona -> Weights.Weights
 weightsOf persona =
   let alike = Weights.ours Weights.neutral

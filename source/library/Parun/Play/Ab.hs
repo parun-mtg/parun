@@ -38,7 +38,7 @@ import qualified Parun.Play.Generator as Generator
 import qualified Parun.Play.Key as Key.Hex
 import qualified Parun.Play.Match as Match
 import qualified Parun.Play.Match.Config as Match.Config
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Registry as Registry
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.AbDeal as AbDeal
@@ -136,7 +136,7 @@ pairingsOf dataRoot registry pool =
 -- | A pairing's deals in a batch, from a key of their own, under the format its
 -- lists name, as `parun match` plays them ('Match.game'): each said on standard
 -- error, by the seed and game number that replay it there.
-dealsOf :: Natural.Type.Natural -> DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Key.Key -> Natural.Type.Natural -> AbPairing.AbPairing -> IO [AbDeal.AbDeal]
+dealsOf :: Natural.Type.Natural -> DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Sample.Prior -> Key.Key -> Natural.Type.Natural -> AbPairing.AbPairing -> IO [AbDeal.AbDeal]
 dealsOf limit dataRoot registry searchers prior key deals pairing = do
   one <- Command.orExit (Command.load registry (AbPairing.one pairing))
   two <- Command.orExit (Command.load registry (AbPairing.two pairing))

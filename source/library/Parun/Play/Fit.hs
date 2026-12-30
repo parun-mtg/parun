@@ -2,7 +2,7 @@
 
 -- | `parun fit`: the search bot's evaluation weights (Parun.Types.Weights)
 -- fitted to how games end, by a logistic regression of each position's
--- winner on both players' features (Search.featureFields), the positions
+-- winner on both players' features (Evaluation.featureFields), the positions
 -- those `parun match --positions` writes.
 module Parun.Play.Fit where
 
@@ -30,7 +30,7 @@ import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Command as Command
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Evaluation as Evaluation
 import qualified Parun.Types.Features as Features
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Position as Position
@@ -106,7 +106,7 @@ header =
     (Text.pack "\t")
     ( [Text.pack "game", Text.pack "turn", Text.pack "winner"] <> do
         n <- seats
-        (name, _) <- Search.featureFields
+        (name, _) <- Evaluation.featureFields
         pure (name <> Text.pack (show n))
     )
 
@@ -119,7 +119,7 @@ row key winner position =
         [key, Text.pack (show (Position.turn position)), Text.pack (show (seatOf winner))]
           <> do
             n <- seats
-            (_, field) <- Search.featureFields
+            (_, field) <- Evaluation.featureFields
             pure (Text.pack (show (field (Map.findWithDefault absent (Command.idOf n) (Position.features position)))))
 
 -- | The positions of a file 'header' heads, each with its game and winner;
@@ -135,13 +135,13 @@ rowsOf contents =
           features <- Monad.zipWithM (\n chunk -> (,) (Command.idOf n) <$> featuresFrom chunk) seats (chunked numbers)
           pure (key, Command.idOf seat, Position.MkPosition {Position.turn = turnNumber, Position.features = Map.fromList features})
         _ -> Nothing
-      width = Foldable.length Search.featureFields
+      width = Foldable.length Evaluation.featureFields
       chunked numbers = fmap (\k -> take width (drop (width * k) numbers)) [0 .. Foldable.length seats - 1]
    in case Text.lines contents of
         first : rest | first == header -> traverse (\line -> maybe (Left (Text.pack "not a position: " <> line)) Right (parsed line)) (filter (not . Text.null) rest)
         _ -> Left (Text.pack "not a positions file: its first line is not the header parun match --positions writes")
 
--- | The features of a 'row's counts, in Search.featureFields's order.
+-- | The features of a 'row's counts, in Evaluation.featureFields's order.
 featuresFrom :: [Integer] -> Maybe Features.Features
 featuresFrom counts = case counts of
   [life, hand, power, toughness, lands, permanents, manaSources] -> Just (Features.MkFeatures life hand power toughness lands permanents manaSources)
@@ -251,15 +251,15 @@ samplesOf with rows =
 
 -- | A position's examples, one from each seat's side: whether the seat won,
 -- and its features ('plain' or 'clocked') less its opponent's, the shape
--- Search.evaluate weighs.
+-- Evaluation.evaluate weighs.
 examples :: (Features.Features -> Features.Features -> [Double]) -> PlayerId.PlayerId -> Position.Position -> [(Bool, [Double])]
 examples with winner position = case Map.toList (Position.features position) of
   [(one, mine), (two, theirs)] -> [(one == winner, with mine theirs <> fmap negate (with theirs mine)), (two == winner, with theirs mine <> fmap negate (with mine theirs))]
   _ -> []
 
--- | A player's features, in Search.featureFields's order.
+-- | A player's features, in Evaluation.featureFields's order.
 plain :: Features.Features -> Features.Features -> [Double]
-plain mine _ = fmap (\(_, field) -> Integer.toDouble (field mine)) Search.featureFields
+plain mine _ = fmap (\(_, field) -> Integer.toDouble (field mine)) Evaluation.featureFields
 
 -- | A player's features and their damage clock ('clock'), negated so a
 -- faster clock counts up as every other feature does.
@@ -278,13 +278,13 @@ longest :: Double
 longest = 20
 
 -- | The fitted coefficients as integer weights: a cut-off playout's score
--- stands for its expected result, Search.won times 2p − 1 at a win
+-- stands for its expected result, Evaluation.won times 2p − 1 at a win
 -- probability p of the logistic of the coefficients' sum, which rises by
--- Search.won / 2 per unit of that sum where p is a half.
+-- Evaluation.won / 2 per unit of that sum where p is a half.
 weighted :: [Double] -> Weights.Weights
 weighted betas =
-  let integral = fmap (\beta -> round (beta * Integer.toDouble Search.won / 2) :: Integer) betas
-      width = Foldable.length Search.featureFields
+  let integral = fmap (\beta -> round (beta * Integer.toDouble Evaluation.won / 2) :: Integer) betas
+      width = Foldable.length Evaluation.featureFields
       side = Maybe.fromMaybe (Features.MkFeatures 0 0 0 0 0 0 0) . featuresFrom
    in Weights.MkWeights {Weights.ours = side (take width integral), Weights.theirs = side (take width (drop width integral))}
 
@@ -292,14 +292,14 @@ weighted betas =
 unweighted :: Weights.Weights -> [Double]
 unweighted given = do
   side <- [Weights.ours, Weights.theirs]
-  (_, field) <- Search.featureFields
-  pure (Integer.toDouble (field (side given)) * 2 / Integer.toDouble Search.won)
+  (_, field) <- Evaluation.featureFields
+  pure (Integer.toDouble (field (side given)) * 2 / Integer.toDouble Evaluation.won)
 
 -- | The report of a fit, a line each.
 report :: Fitted -> [Text.Text]
 report fitted =
   let decimal x = Numeric.showFFloat (Just 4) x ""
-      listed features = List.intercalate ", " (fmap (\(name, field) -> Text.unpack name <> " " <> show (field features)) Search.featureFields)
+      listed features = List.intercalate ", " (fmap (\(name, field) -> Text.unpack name <> " " <> show (field features)) Evaluation.featureFields)
    in [ Text.pack (show (positions fitted) <> " positions from " <> show (games fitted) <> " games, each game held out once of the fit scoring it (five folds)."),
         Text.pack ("Log loss, Weights.neutral as it stands: " <> decimal (standingLoss fitted) <> "."),
         Text.pack ("Held-out log loss, Weights.neutral at its best scale: " <> decimal (neutralLoss fitted) <> "."),
@@ -346,7 +346,7 @@ newton penalty samples =
 landed :: Double -> [Sample] -> [Double]
 landed penalty samples =
   let free = newton penalty samples
-      names = fmap fst Search.featureFields
+      names = fmap fst Evaluation.featureFields
       half = div (Foldable.length free) 2
       side f = let one = take half (fmap f names <> repeat 0) in [one <> replicate half 0, replicate half 0 <> one]
       leads :: [[Double]]
