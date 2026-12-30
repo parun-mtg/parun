@@ -74,7 +74,7 @@
                         "type": "Draw",
                         "value": {
                           "player": {
-                            "type": "EachInSlot",
+                            "type": "InSlot",
                             "value": "thoseFacing"
                           },
                           "quantity": {
@@ -83,20 +83,8 @@
                               "type": "Plus",
                               "value": {
                                 "left": {
-                                  "type": "Count",
-                                  "value": {
-                                    "aggregation": {
-                                      "type": "Members"
-                                    },
-                                    "filter": {
-                                      "type": "HeldByRecipient",
-                                      "value": "Owner"
-                                    },
-                                    "scope": {
-                                      "type": "OverBound",
-                                      "value": "discarded"
-                                    }
-                                  }
+                                  "type": "BoundCount",
+                                  "value": "discarded"
                                 },
                                 "right": {
                                   "type": "Literal",

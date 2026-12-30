@@ -216,6 +216,14 @@ thisWay =
         _ -> False
    in noted (Reference.forgetting (Grammar.choice ((\n mine -> taking n mine Nothing (one n)) Functor.<$> numbers <*> [False, True])))
 
+-- | The cards in your graveyard with the most votes (CR 701.38b).
+voted :: Grammar Taken
+voted =
+  let carded s = case Scope.poll s of
+        Just (Scope.Objects _ nouns) -> Foldable.elem (Text.pack "card") nouns
+        _ -> False
+   in Reference.forgetting (Grammar.admitting (\s _ -> carded s) (taking Oracle.Filter.Plural True Nothing Reference.polled))
+
 -- | The one such card there may be, which only then is taken, in the last words
 -- given.
 recovered :: String -> Grammar Taken
@@ -395,6 +403,7 @@ move manner =
             Grammar.before "put " (from fromExile restored),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
             Grammar.before "return " (from thisWay returned),
+            Grammar.before "return " (from voted returned),
             Grammar.before "put " (from thisWay laid),
             Grammar.before "exile " (from thisWay exiled),
             from (recovered "return it") returned,
