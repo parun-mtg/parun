@@ -102,6 +102,7 @@ import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TimesHappened as TimesHappened
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTally as TurnTally
@@ -772,6 +773,15 @@ ofNamed =
         _ -> False
       measuredOf = Reference.lastKnown (Grammar.choice [Reference.possessed Count.theSpell, Reference.possessed those, Reference.pronoun "its", Reference.possessed Reference.that])
       described verb subject = Grammar.both (another (Grammar.after subject verb)) quality
+      -- Of neither of two kinds of namesake (CR 201.2a).
+      novel slot =
+        let creature = Filter.HasCardType CardType.Creature
+            named = Filter.Shares Trait.Name (Anchor.Bound Nothing slot)
+            none n = Comparing.compares (Quantity.Count n) Comparison.Exactly 0
+         in Condition.All
+              [ none (Count.members Zone.Battlefield Count.anyone (Filter.And [creature, yours, Filter.Not (Filter.IsBound slot), named])),
+                none (Count.members Zone.Graveyard Reference.you (Filter.And [creature, named]))
+              ]
       -- A card wherever it is: "if it's a Zombie card".
       carded = Grammar.both (another (Grammar.choice [Grammar.after (Reference.pronoun "it's") " ", Grammar.after Reference.that " is "])) (ofKind Noun.Card)
       -- "It has three or more +1/+1 counters on it".
@@ -780,6 +790,7 @@ ofNamed =
         _ -> False
    in Grammar.choice
         [ Grammar.admitting (const counted) (bearing True),
+          Grammar.embed novel (\c -> case c of Condition.All (Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) : _) -> Noun.boundIn (Count.Type.filter n); _ -> Nothing) (Grammar.after (another (Reference.pronoun "it")) " doesn't have the same name as another creature you control or a creature card in your graveyard"),
           -- "If its power is less than or equal to ~'s power".
           matched (Grammar.admitting (const elsewhere) Count.characteristic) Count.amount,
           -- "The amount of mana spent to cast that spell was less than its mana value".

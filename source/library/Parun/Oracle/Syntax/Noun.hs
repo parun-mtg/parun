@@ -226,6 +226,9 @@ coherent kind as ns qs =
         -- "Aura and Equipment attached to it", of kinds that both are.
         _ | isAttached f -> kindred
         _ | Past.isPast f -> True
+        -- "An instant or sorcery card with the same name as ...": the noun
+        -- they share follows them.
+        _ | Maybe.isJust (nameless f) -> kind /= Permanent
         _ -> f == Filter.Or [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing]
       measures f = case f of
         -- How many colors is no measure of the other's.
@@ -588,7 +591,7 @@ qualifiers kind number =
       native = case number of
         Oracle.Filter.Singular -> [Grammar.exactly " that has an Adventure" (Filter.HasInsetFrame Layout.Adventure), Grammar.exactly " that wasn't cast from your hand" uncast]
         Oracle.Filter.Plural -> [Grammar.exactly " that have an Adventure" (Filter.HasInsetFrame Layout.Adventure), Grammar.exactly " that weren't cast from your hand" uncast]
-      more = Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number] <> native)))
+      more = Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number] <> native)))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =
@@ -650,8 +653,35 @@ namesake =
    in Grammar.expecting (Grammar.verbatim "named ") Grammar.MkGrammar {Grammar.opens = Grammar.starting [" "], Grammar.parse = \s t -> Grammar.parse (own s) s t, Grammar.render = \s f -> Grammar.render (own s) s f}
 
 -- | " with the same name as that creature" (CR 201.2).
-sharing :: Grammar.Grammar Scope.Scope Conjunct
-sharing = likened " with the same name as " (Filter.Shares Trait.Name) namesakeOf (\s -> Scope.rarely (Grammar.admitting (const (const (Foldable.all (== Target.selfSlot) (Scope.antecedent s)))) (Grammar.exactly "it" Anchor.Source)))
+sharing :: Kind -> Grammar.Grammar Scope.Scope Conjunct
+sharing = namedAs " with the same name as "
+
+-- | "That has the same name as", "that doesn't have the same name as".
+titularly :: Kind -> Oracle.Filter.Number -> Grammar.Grammar Scope.Scope Conjunct
+titularly kind number = case number of
+  Oracle.Filter.Singular -> Grammar.choice [Scope.rarely (namedAs " that has the same name as " kind), unlikeAs " that doesn't have the same name as " kind]
+  Oracle.Filter.Plural -> Grammar.choice [Scope.rarely (namedAs " that have the same name as " kind), unlikeAs " that don't have the same name as " kind]
+
+-- | Such words for not sharing a name.
+unlikeAs :: String -> Kind -> Grammar.Grammar Scope.Scope Conjunct
+unlikeAs words_ kind = likened words_ (Filter.Not . Filter.Shares Trait.Name) (\f -> case f of Filter.Not g -> namesakeOf g; _ -> Nothing) (const (another kind))
+
+-- | "Another creature you control": other than what is described, or where that is
+-- no permanent, than the source.
+another :: Kind -> Grammar.Grammar Scope.Scope (Anchor.Anchor Conjunct)
+another kind =
+  let -- "You control" is of the one named last.
+      nearest g = g {Grammar.parse = \before -> Attempt.among (filter (\(_, _, rest) -> not (Text.isPrefixOf (Text.pack " you control") rest))) . Grammar.parse g before}
+      described = nearest (Grammar.before "another " (Grammar.admitting (const (\fs -> not (Foldable.null fs) && Foldable.all (Maybe.isNothing . likenessOf) fs)) (phrase Permanent Oracle.Filter.Singular)))
+      group inclusion = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents inclusion . conjunction
+      itself = Filter.Not Filter.IsSource
+   in if kind == Permanent
+        then Grammar.embed (group SelfInclusion.ExcludesCandidate) (\a -> case a of Anchor.AnyObject _ _ _ f -> Just (conjuncts f); _ -> Nothing) described
+        else Grammar.admitting (\s _ -> Scope.permanent s) (Grammar.embed (group SelfInclusion.IncludesCandidate . (<> [itself])) (\a -> case a of Anchor.AnyObject _ _ _ f -> Just (List.delete itself (conjuncts f)); _ -> Nothing) described)
+
+-- | 'sharing', in the words given.
+namedAs :: String -> Kind -> Grammar.Grammar Scope.Scope Conjunct
+namedAs words_ kind = likened words_ (Filter.Shares Trait.Name) namesakeOf (\s -> Grammar.choice . (: [another kind]) $ Scope.rarely (Grammar.admitting (const (const (Foldable.all (== Target.selfSlot) (Scope.antecedent s)))) (Grammar.exactly "it" Anchor.Source)))
 
 -- | " that shares a color with it", " that share a creature type with that
 -- creature" (CR 105.2, CR 205.2a, CR 205.3m).
@@ -710,10 +740,23 @@ likened words_ make match more =
       called s slot
         | slot == Trigger.castSpell = ["spell"]
         | otherwise = let first = filter (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) subjects in first <> filter (\noun -> Foldable.notElem noun first) subjects
-      objects s = foldMap (\slot -> fmap (\noun -> Grammar.exactly ("that " <> noun) (Anchor.Bound Nothing slot)) (called s slot)) (slots s)
+      objects s = foldMap (\slot -> fmap (\noun -> Grammar.exactly ("that " <> noun) (Anchor.Bound Nothing slot)) (called s slot) <> (Monad.guard (slot == Trigger.castSpell) *> [Scope.rarely (Grammar.exactly "the spell" (Anchor.Bound Nothing slot))])) (slots s)
       exiled = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate (Filter.IsExiledWithSource ExiledPile.OwnAbilities)
       permanent :: SelfInclusion.SelfInclusion -> Conjunct -> Anchor.Anchor Conjunct
       permanent = Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents
+      -- A slot's object has been spoken of.
+      heard g =
+        let spoken s = s {Scope.unread = maybe id (Set.delete . fst) (Scope.exiled s) (Scope.unread s)}
+         in g {Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, spoken after, rest)) (Grammar.parse g s t), Grammar.render = \s a -> fmap (fmap spoken) (Grammar.render g s a)}
+      -- "A card in your graveyard".
+      yours = Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)
+      buried =
+        Grammar.embed
+          (Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.GraveyardCards SelfInclusion.IncludesCandidate . conjunction . (<> [yours]))
+          (\a -> case a of Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.GraveyardCards SelfInclusion.IncludesCandidate f | Just (fs, final) <- List.unsnoc (conjuncts f), final == yours -> Just fs; _ -> Nothing)
+          (Grammar.after (Grammar.choice (fmap (\article -> Grammar.before article (Grammar.admitting (const (Foldable.all (Maybe.isNothing . likenessOf))) (phrase Card Oracle.Filter.Singular))) ["a ", "an "])) " in your graveyard")
+      -- "Another card in their hand", of a hand just revealed.
+      shown h = Anchor.AnyObject GroupQuantifier.AnyMember (AnchorPool.BoundAt (Scope.shownIn h)) SelfInclusion.ExcludesCandidate (Filter.And [])
       one =
         Grammar.embed
           (permanent SelfInclusion.IncludesCandidate . conjunction)
@@ -728,11 +771,13 @@ likened words_ make match more =
           [ Grammar.exactly "~" Anchor.Source,
             -- What was just exiled, or what the source's own abilities have; a spell's
             -- own that is out of reach is neither, and nor is what was exiled as a cost.
-            Grammar.admitting (const (const ((Scope.permanent s && not (Scope.banishing s)) || Maybe.isJust (Scope.exiled s)))) (Grammar.exactly "the exiled card" (maybe exiled (Anchor.Bound Nothing . fst) (Scope.exiled s))),
+            Grammar.admitting (const (const ((Scope.permanent s && not (Scope.banishing s)) || Maybe.isJust (Scope.exiled s)))) (heard (Grammar.exactly "the exiled card" (maybe exiled (Anchor.Bound Nothing . fst) (Scope.exiled s)))),
             Grammar.exactly "a card exiled with ~" exiled,
-            Grammar.exactly "another permanent" (permanent SelfInclusion.ExcludesCandidate (Filter.And [])),
+            nearest (Grammar.exactly "another permanent" (permanent SelfInclusion.ExcludesCandidate (Filter.And []))),
+            buried,
             one
           ]
+            <> foldMap (\h -> [Grammar.exactly "another card in their hand" (shown h)]) (Scope.hand s)
             <> objects s
             <> [more s]
       whole s = Grammar.before words_ (Grammar.embed make match (anchored s))
@@ -743,6 +788,16 @@ namesakeOf :: Conjunct -> Maybe (Anchor.Anchor Conjunct)
 namesakeOf f = case f of
   Filter.Shares Trait.Name a -> Just a
   _ -> Nothing
+
+-- | 'namesakeOf', or whose name they lack.
+nameless :: Conjunct -> Maybe (Anchor.Anchor Conjunct)
+nameless f = case f of
+  Filter.Not g -> namesakeOf g
+  _ -> namesakeOf f
+
+-- | The object a slot holds that a description leaves out.
+boundIn :: Conjunct -> Maybe SlotName.SlotName
+boundIn f = Maybe.listToMaybe (Maybe.mapMaybe (\g -> case g of Filter.Not (Filter.IsBound slot) -> Just slot; _ -> Nothing) (conjuncts f))
 
 -- | What a description's objects share anything with, or share nothing with.
 likenessOf :: Conjunct -> Maybe (Anchor.Anchor Conjunct)

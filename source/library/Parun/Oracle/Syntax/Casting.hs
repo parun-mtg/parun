@@ -15,6 +15,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
@@ -369,6 +370,10 @@ data Ending
     Away PlayerRelation.PlayerRelation
   | -- | It is cast for that rather than its mana cost (CR 118.9).
     Priced PermissionCost.PermissionCost
+  | -- | It costs so much less (CR 601.2f).
+    Cheaper Integer
+  | -- | No more than one is cast so each turn.
+    Rationed
   deriving (Eq, Show)
 
 -- | A rule with what is said of it in a sentence after.
@@ -380,7 +385,11 @@ ended endings g =
         Tapped -> c {CastFromZone.spellEnters = TapState.Tapped}
         Away whose -> c {CastFromZone.exiledInstead = Just whose}
         Priced price -> c {CastFromZone.alternativeCost = Just price}
+        Cheaper n -> c {CastFromZone.reduction = Integer.toNaturalSaturating n}
+        Rationed -> c {CastFromZone.limit = PermissionLimit.OnceEachTurn}
       match c
+        | CastFromZone.reduction c > 0 = (c {CastFromZone.reduction = 0}, Cheaper (toInteger (CastFromZone.reduction c)))
+        | CastFromZone.limit c == PermissionLimit.OnceEachTurn, CastFromZone.verb c == PermissionVerb.Cast, CastFromZone.pool c == PermissionPool.InExiledPile ExiledPile.OwnAbilities = (c {CastFromZone.limit = PermissionLimit.Unlimited}, Rationed)
         | Just counters <- CastFromZone.entersWith c = (c {CastFromZone.entersWith = Nothing}, Laden counters)
         | Just whose <- CastFromZone.exiledInstead c = (c {CastFromZone.exiledInstead = Nothing}, Away whose)
         | CastFromZone.spellEnters c == TapState.Tapped = (c {CastFromZone.spellEnters = TapState.Untapped}, Tapped)
@@ -418,6 +427,8 @@ termed number g =
           [ lived,
             entering,
             Grammar.exactly ". if you cast a spell this way, that artifact enters tapped" Tapped,
+            Grammar.embed Cheaper (\e -> case e of Cheaper n -> Just n; _ -> Nothing) (Grammar.before ". spells you cast this way cost {" (Grammar.after Grammar.digits "} less to cast")),
+            Grammar.exactly ". you can't cast more than one spell this way each turn" Rationed,
             Grammar.exactly ". if a spell cast this way would be put into your graveyard, exile it instead" (Away PlayerRelation.You),
             Grammar.exactly ". if a spell cast this way would be put into a graveyard, exile it instead" (Away PlayerRelation.AnyPlayer)
           ]
@@ -537,7 +548,7 @@ lone =
       own c = (banished c) {CastFromZone.from = Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))}
       pile = Grammar.partial (Just . own) (\c -> Monad.guard (own (CastFromZone.matching c) == c) *> Just (CastFromZone.matching c)) (Grammar.before "cast " (Grammar.after (Cost.articled Noun.Spell) (" from among cards exiled with " <> Reference.self)))
       played_ = Grammar.partial (\() -> Just (own (Filter.And [])) {CastFromZone.verb = PermissionVerb.Play}) (\c -> Monad.guard (c == (own (Filter.And [])) {CastFromZone.verb = PermissionVerb.Play}) *> Just ()) (Grammar.word ("play a card exiled with " <> Reference.self))
-   in casts (Grammar.partial (Just . make) match (Grammar.choice [Grammar.both pile free, Grammar.both (Grammar.choice [played_, single]) (Grammar.exactly "" Nothing)]))
+   in casts (Grammar.partial (Just . make) match (Grammar.choice [Grammar.both (Grammar.choice [pile, played_]) free, Grammar.both single (Grammar.exactly "" Nothing)]))
 
 -- | "Cast a creature spell from your graveyard".
 single :: Grammar CastFromZone.CastFromZone
@@ -601,6 +612,7 @@ once =
         [ termed Oracle.Filter.Singular (Grammar.embed make match (Grammar.both limits (Grammar.both taken places))),
           bounded,
           limiting milled,
+          limiting (Grammar.exactly ("play a land or cast a spell from among the cards exiled with " <> Reference.self <> " without paying its mana cost") (banished (Filter.And [])) {CastFromZone.verb = PermissionVerb.Play, CastFromZone.alternativeCost = Just costless}),
           limiting (funded kept)
         ]
 
