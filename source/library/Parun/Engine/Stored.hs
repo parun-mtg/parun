@@ -45,10 +45,8 @@ traverseRows edit stored = case stored of
       <*> queue (edit StoredKind.PendingSkipEffect) skip
       <*> queue (edit StoredKind.PendingEntryEffect) entry
 
--- | Both stores' rows, kind by kind, the second's after the first's: where
--- Parun.Engine.Expiry.sweepConditional hands a CR 611.2b row back to the board.
---
--- Matched POSITIONALLY, traverseRows' reason.
+-- | Both stores' rows, kind by kind, the second's after the first's. Matched
+-- POSITIONALLY, traverseRows' reason.
 append :: StoredEffects.StoredEffects -> StoredEffects.StoredEffects -> StoredEffects.StoredEffects
 append first second = case (first, second) of
   ( StoredEffects.MkStoredEffects continuous copy replacement player block attack objectProhibition attackProhibition evasion ruleWaiver ignored later copyCast delayed prevention replacing skip entry,
@@ -78,13 +76,11 @@ append first second = case (first, second) of
 foldRows :: (Monoid m) => (forall r. StoredKind.StoredKind r -> r -> m) -> StoredEffects.StoredEffects -> m
 foldRows answer = Const.getConst . traverseRows (\kind -> Const.Const . answer kind)
 
--- One kind's list under traverseRows' edit, survivors in order.
 list :: (Applicative f) => (r -> f (Maybe r)) -> [r] -> f [r]
 list edit rows = case rows of
   [] -> pure []
   _ -> fmap Maybe.catMaybes (traverse edit rows)
 
--- One kind's queue under traverseRows' edit, survivors in order.
 queue :: (Applicative f) => (r -> f (Maybe r)) -> Seq.Seq r -> f (Seq.Seq r)
 queue edit rows
   | Seq.null rows = pure Seq.empty

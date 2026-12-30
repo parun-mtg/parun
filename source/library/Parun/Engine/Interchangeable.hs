@@ -158,7 +158,6 @@ objects pcs gs = objectsAmong pcs gs []
 
 -- | objects, building each listed candidate's Lone once and sharing it across
 -- every pair it is in, so N candidates cost N views rather than one per pair.
--- An id not listed has its Lone built per comparison, as objects does.
 objectsAmong :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
 objectsAmong pcs gs candidates =
   let grants = Projection.View.controlGrants gs
@@ -195,10 +194,9 @@ data Lone = MkLone
   }
 
 -- What the turn's log says befell one object that no Filter view carries,
--- compared rather than searched, so twins with one history stay alike: the
--- scenario cr-603-4-two-elves-that-each-became-tapped-once-this-turn-are-one-candidate
--- (data/scenarios/mana-source/) proves it. Hand-kept: a new per-object read of
--- the log owes a field here.
+-- compared rather than searched, so twins with one history stay alike
+-- (data/scenarios/mana-source/cr-603-4-two-elves-that-each-became-tapped-once-this-turn-are-one-candidate.json).
+-- Hand-kept: a new per-object read of the log owes a field here.
 data Happened = MkHappened
   { -- | CR 608.2i: Quantity.TimesHappened's counts of its taps, attacks and
     -- regenerations. The attacks and regenerations are regression fences.
@@ -220,8 +218,7 @@ happened oid gs =
             pure t {BecameTarget.targeted = Recipient.ToObject (BecameTarget.source t)}
         }
 
--- One object's Lone, over a projection, grant list, Game.departures map and
--- Game.playersTargeted map taken of that same `gs`.
+-- The map arguments are taken of that same `gs`.
 lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.View.ControlGrant] -> Map.Map ObjectId.ObjectId ObjectId.ObjectId -> Map.Map ObjectId.ObjectId (Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId))) -> GameState.GameState -> ObjectId.ObjectId -> Lone
 lone pcs grants parents targeted gs oid =
   let -- An identity's serial is bookkeeping, on the object and on each card a
@@ -253,8 +250,8 @@ lone pcs grants parents targeted gs oid =
       -- this turn's move, and any slot naming an earlier id, which no search
       -- for the two ids would find. Every earlier id the whole game's log
       -- knows, since a FromAnywhere ref follows a slot bound on an earlier turn
-      -- (CR 400.7j, 603.7c). The rescue-from-the-underworld- scenarios prove
-      -- the ids named by the trigger on the stack and by the stored row.
+      -- (CR 400.7j, 603.7c;
+      -- rescue-from-the-underworld-returns-the-sacrificed-card-after-its-twin-pays-for-shock).
       before = Count.departedAs gs oid
       -- A logged move can name one id at both ends, so the walk stops at an
       -- id it has already seen.
@@ -266,8 +263,7 @@ lone pcs grants parents targeted gs oid =
           loneCommander = fmap snd (Commander.commanderCardsOf oid gs),
           loneView = Projection.viewOfObjectGiven pcs grants oid gs,
           loneBlockPartners = Count.blockPartnersThisTurn oid gs,
-          -- What Quantity.DamageDealtThisTurn reads, which no View field carries: two
-          -- objects that dealt damage to the same recipients but in different amounts.
+          -- What Quantity.DamageDealtThisTurn reads, which no View field carries.
           -- Per recipient, since GreatestPair and a named recipient read less than
           -- the total, and each one's CR 120.10 excess beside its amount.
           loneDealtAmounts = Game.damageDealtThisTurn <$> [minBound .. maxBound :: DamageDirection.DamageDirection] <*> [DamageEvent.amount, DamageEvent.excess] <*> [const True] <*> [gs] <*> [oid],
@@ -281,8 +277,7 @@ lone pcs grants parents targeted gs oid =
           loneHappened = happened oid gs
         }
 
--- objects' answer for two distinct objects on a quiet board, from their Lones
--- and the applications of that same `gs`.
+-- objects' answer for two distinct objects on a quiet board.
 alike :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Application] -> GameState.GameState -> Lone -> Lone -> Bool
 alike pcs stamps gs x y =
   let a = loneId x
@@ -307,8 +302,7 @@ alike pcs stamps gs x y =
       -- or the finished turns' (CR 608.2i), Game.damageBeforeThisTurn (CR 120.1) or
       -- TurnRegisters.couldAttackThisTurn (CR 508.1), but attackedInOwnLastTurns:
       -- namedByRelation's Game.attacksInOwnLastTurn arm already parts any object
-      -- it holds (halls-of-mist's ...-a-distinct-mana-source scenario proves it).
-      -- Hand-kept: a new look-back field owes a line here.
+      -- it holds. Hand-kept: a new look-back field owes a line here.
       lookBack l =
         let view = loneView l
          in ( -- Paired, and each block by its partner's snapshot (CR 608.2i): the
@@ -326,10 +320,9 @@ alike pcs stamps gs x y =
               -- Paired: the tuple is at its Eq instance's width.
               (Filter.Engine.arrivalThisTurn view, Filter.Engine.enteredUnderThisTurn view, Filter.Engine.discardedThisTurn view),
               -- The first less a hand's: a card reads only what reached a hand this
-              -- turn (Quicksilver Servitor), which arrivalThisTurn above compares,
-              -- and Parun.Codec.EnteredZone refuses any other window. The scenario
-              -- cr-400-7-guides-drawn-on-different-earlier-turns-are-one-source-offered
-              -- (data/scenarios/mana-source/) proves it.
+              -- turn, which arrivalThisTurn above compares, and
+              -- Parun.Codec.EnteredZone refuses any other window
+              -- (cr-400-7-guides-drawn-on-different-earlier-turns-are-one-source-offered).
               (Map.filter ((/= Zone.Hand) . MovedBetween.to) (Filter.Engine.arrivalSinceOwnLastTurn view), Filter.Engine.arrivalThisCombat view),
               Filter.Engine.actedOnThisTurn view,
               Filter.Engine.convokedThisTurn view,
@@ -366,12 +359,12 @@ alike pcs stamps gs x y =
         && not (layeredBetween pcs stamps a b gs)
 
 -- CR 608.2i from the other end: which objects the turn's log, or an earlier
--- turn's (Game.damageBeforeThisTurn), says dealt this one damage (CR 120.1),
--- crewed it (CR 702.122c), convoked it or the spell it was (CR 702.51c,
--- 400.7d), and was tapped to pay for its abilities (CR 602.2b, 702.171c). A
--- relation atom reads each off ANOTHER object's view, so two candidates whose
--- own views agree are still different options when these differ. Compared
--- rather than searched, so two objects the same creature damaged stay alike.
+-- turn's, says dealt this one damage (CR 120.1), crewed it (CR 702.122c),
+-- convoked it or the spell it was (CR 702.51c, 400.7d), and was tapped to pay
+-- for its abilities (CR 602.2b, 702.171c). A relation atom reads each off
+-- ANOTHER object's view, so two candidates whose own views agree are still
+-- different options when these differ. Compared rather than searched, so two
+-- objects the same creature damaged stay alike.
 --
 -- Parun.ManaSourceSpec's "CR 120.1 Elves damaged by different Bears" case
 -- proves the damage arm; the other three are regression fences.
@@ -543,25 +536,23 @@ quiet gs =
 -- A row's SOURCE is read alongside its subject, since the source frames the
 -- row's Filters (IsSource, the source comparisons).
 --
--- The trees a row holds are read through Parun.Engine.Interchangeable.Mentions.
 -- A replacement, a delayed trigger, a later payment and the three pending
 -- queues store the environment their slots read, so they are asked as
 -- `searched`; every other row stores none, so a slot it reads might name
 -- anything (`unread`).
 --
--- Parun.ManaSourceSpec proves the replacement arm (Mending Hands) and the
--- delayed-trigger arm (Salt Road Skirmish);
--- guardian-angel-a-creature-it-names-is-not-interchangeable proves the later
--- payment's. The pending queues are regression fences.
+-- Proved by Parun.ManaSourceSpec's "CR 615.7 an Elf Mending Hands shields is a
+-- candidate of its own" (replacements) and "CR 603.7c an Elf a delayed trigger
+-- will sacrifice is a candidate of its own", and by
+-- guardian-angel-a-creature-it-names-is-not-interchangeable-with-its-twin
+-- (later payments). The pending queues are regression fences.
 namedByStored :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByStored oid gs =
   combatNames oid (TurnRegisters.combat (GameState.turn gs))
     || Foldable.any (combatNames oid . TurnRegisters.combat) (GameState.parkedTurns gs)
     || Monoid.getAny (Stored.foldRows (rowNames oid gs) (GameState.stored gs))
 
--- Whether one stored row might name this object: namedByStored's question,
--- asked of every Parun.Types.StoredKind in one exhaustive case, so a new kind
--- of row is a build error here until it says how it is searched.
+-- namedByStored's question of one row.
 rowNames :: ObjectId.ObjectId -> GameState.GameState -> StoredKind.StoredKind r -> r -> Monoid.Any
 rowNames oid gs kind row = case kind of
   StoredKind.Continuous -> Monoid.Any (continuousNames oid gs row)
@@ -584,14 +575,13 @@ rowNames oid gs kind row = case kind of
   StoredKind.PendingReplacementEffect -> Mentions.pendingDamageEffectNames (searched oid) row
   StoredKind.PendingSkipEffect -> Mentions.pendingDamageEffectNames (searched oid) (PendingSkipEffect.pending row)
   -- One that runs nothing names only its own entering object, so it is compared
-  -- in `objects` (lonePendingAttacks) rather than searched: twin tokens
-  -- entering attacking under Kira Nerys, Firebrand each hold one.
+  -- in `objects` (lonePendingAttacks) rather than searched.
   StoredKind.PendingEntryEffect
     | Seq.null (PendingEntryEffect.effects row) -> Monoid.Any False
     | otherwise -> Mentions.pendingEntryEffectNames (searched oid) row
 
--- The question asked of a row that stores the environment its slots read --
--- searched alongside the row's trees, so a slot read is answered there.
+-- The question asked of a row that stores the environment its slots read, which
+-- is searched beside the row's trees.
 searched :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any
 searched oid = (unread oid) {Mentions.context = mempty}
 
@@ -653,10 +643,10 @@ data Application = MkApplication
   }
 
 -- Every object's applications but a stored continuous or copy effect's, which
--- layeredBetween reads itself: its abilities' (CR 613.7a), its counters' (CR
--- 613.7c), its stickers', what the rules give it, and a stored player effect's.
--- The scenarios data/scenarios/mana-source/cr-613-* prove the abilities; the
--- rest are regression fences.
+-- layeredBetween reads itself: its abilities' (CR 613.7a;
+-- data/scenarios/mana-source/cr-613-7a-a-gravity-sphere-between-two-winged-slivers-parts-them.json),
+-- and, as regression fences, its counters' (CR 613.7c), its stickers', what the
+-- rules give it, and a stored player effect's.
 applications :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> [Application]
 applications pcs gs =
   let ofAbilities (oid, obj) = fmap (MkApplication oid (Object.timestamp obj)) (Set.toList (layersOf pcs gs oid obj))
@@ -682,9 +672,8 @@ layersOf pcs gs oid obj =
       rulesModifying = Foldable.any (PlayerEffect.functionsIn oid gs) (PlayerEffect.playerAbilitiesOf oid gs) || Foldable.any (not . Foldable.null . PC.grantedPlayerAbilities) (Map.lookup oid pcs)
    in Set.fromList (foldMap (fmap Projection.layer . NonEmpty.toList . Projection.staticParts []) statics <> (Layer.Rules <$ Monad.guard rulesModifying))
 
--- Whether the combat in progress names this object, as an attacker, a blocker
--- or an attacked planeswalker or battle (CR 506.4, 508, 509). Positional, so
--- a new Combat field is an arity error here.
+-- Whether the combat in progress names this object (CR 506.4, 508, 509).
+-- Positional, so a new Combat field is an arity error here.
 combatNames :: ObjectId.ObjectId -> Combat.Combat -> Bool
 combatNames oid combat = case combat of
   Combat.MkCombat attackers blockers struckFirst joinedUnder attackedUnder attackedControlledBy attackedProtectedBy attacked declaredAttacked declaredAttackedBy declaredAttackedThisStep declaredAttackers declaredBlockers hadToAttack _blockersDeclared attackingNothing blockingNothing removedDefending _defenders _barred bands pileBlocks blockedBy ->
@@ -755,8 +744,6 @@ objectProhibitionNames oid row = case row of
   ActiveObjectProhibition.MkActiveObjectProhibition source _controller _timestamp expiry _what affected ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || restrictedNames oid affected
 
--- AimedAt names players and target kinds, and objects only through its
--- permanents filter.
 attackProhibitionNames :: ObjectId.ObjectId -> ActiveAttackProhibition.ActiveAttackProhibition -> Bool
 attackProhibitionNames oid row = case row of
   ActiveAttackProhibition.MkActiveAttackProhibition source _controller _timestamp expiry affected aimedAt ->
@@ -792,9 +779,8 @@ restrictedNames oid restricted = case restricted of
   RestrictedCreatures.Named named -> named == oid
   RestrictedCreatures.Matching criterion -> Monoid.getAny (Mentions.filterNames (unread oid) criterion)
 
--- CR 611.2c: who a stored continuous effect applies to. A fixed set is
--- searched; a predicate is filterNames' question; CR 303.4m's "enchanted"
--- reads the source's host, which namedByAnother also reads from the other end.
+-- CR 611.2c. CR 303.4m's "enchanted" reads the source's host, which
+-- namedByAnother also reads from the other end.
 affectedNames :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Affected.Affected -> Bool
 affectedNames oid source gs affected = case affected of
   Affected.TheseObjects held -> Set.member oid held
@@ -831,8 +817,9 @@ affectedNames oid source gs affected = case affected of
 -- Searched rather than required empty, because requiring emptiness makes an
 -- unrelated phased-out permanent decide a pair it says nothing about.
 --
--- The last turn's attacks are proved by halls-of-mist's
--- ...-a-distinct-mana-source, and Links.notes by
+-- The last turn's attacks are proved by
+-- cr-508-1c-halls-of-mist-makes-an-attacker-of-the-last-turn-a-distinct-mana-source,
+-- and Links.notes by
 -- cr-607-2e-a-sigardas-splendor-is-a-mana-source-of-its-own-by-the-life-total-it-noted.
 -- The rest are regression fences: do not read a green suite as coverage.
 namedByRelation :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -870,7 +857,7 @@ namedByRelation oid gs =
         || Foldable.any (activationNames oid) (TurnRegisters.activationsThisTurn (GameState.turn gs))
         || Foldable.any (castNames oid . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))
         || Foldable.any (rollNames oid) (TurnRegisters.rollsThisTurn (GameState.turn gs))
-        -- CR 807.4b: each parked Grand Melee turn's own, as the fields above.
+        -- CR 807.4b.
         || Foldable.any (keyed . TurnRegisters.activatedThisTurn) parked
         || Foldable.any (keyed . TurnRegisters.stackedIn) parked
         || Foldable.any (keyed . TurnRegisters.castPermissionsUsedThisTurn) parked
@@ -892,8 +879,8 @@ namedByRelation oid gs =
         || Foldable.any (Foldable.any (attackedLastTurnNames oid) . Game.attacksInOwnLastTurn gs) (GameState.seating gs)
         || Foldable.any (Foldable.any (declaredEarlierNames oid . LoggedEvent.event) . declaredBeforeThisTurn gs) (GameState.seating gs)
         -- CR 500.11: with combats skipped, a player's last combat may lie before
-        -- both windows above. Proved by the scenario
-        -- cr-500-11-a-combat-before-a-skipped-one-makes-a-distinct-mana-source.
+        -- both windows above
+        -- (cr-500-11-a-combat-before-a-skipped-one-makes-a-distinct-mana-source).
         || Foldable.any (Foldable.any (attackedLastTurnNames oid) . Game.attacksInLog . Game.declarationWindow gs AttackedDuring.TheirLastCombat) (GameState.seating gs)
         -- CR 106.3: a unit naming its producer (ManaUnit.producer), in a pool
         -- or among what paid for an object (CR 601.2h).
@@ -919,22 +906,18 @@ namedByLink oid links = case links of
       || Map.member oid notedCards
       || Map.member oid namedCopyChoices
 
--- Whether a relation's row names the object: by its key, or by an id `names`
--- finds in its value.
+-- Whether a relation's row names the object, by its key or in its value.
 relates :: ObjectId.ObjectId -> (v -> Set.Set ObjectId.ObjectId) -> Map.Map ObjectId.ObjectId v -> Bool
 relates oid names = Foldable.any (\(key, value) -> key == oid || Set.member oid (names value)) . Map.toList
 
--- Does some unit of this mana name the object as its producer?
 producedBy :: ObjectId.ObjectId -> Mana.Mana -> Bool
 producedBy oid = Foldable.any ((== Just oid) . ManaUnit.producer) . Mana.unwrap
 
--- The objects a GameState.phasedOut row names BEYOND its key: none, since CR
--- 702.26a's stored value is the player the permanent phased out under, bar a CR
--- 610.4 ending's source (endingNames).
+-- The objects a GameState.phasedOut row names BEYOND its key: none (CR 702.26a),
+-- bar a CR 610.4 ending's source.
 --
--- Total over PhasedOut's constructors and POSITIONAL, so a field added to any of
--- them is an arity error here rather than an ObjectId this silently stops
--- reading -- the failure mode a `_` arm or a `{}` pattern would hide.
+-- POSITIONAL, so a field added to any constructor is an arity error here rather
+-- than an ObjectId this silently stops reading.
 phasedOutNames :: PhasedOut.PhasedOut -> Set.Set ObjectId.ObjectId
 phasedOutNames row = case row of
   PhasedOut.Directly _under -> Set.empty
@@ -950,17 +933,14 @@ returnWatchNames :: ReturnWatch.ReturnWatch -> Set.Set ObjectId.ObjectId
 returnWatchNames watch = case watch of
   ReturnWatch.MkReturnWatch ending _zone link _putter -> Set.insert (EntryLink.source link) (endingNames ending)
 
--- The objects an "until" ending names: CR 610.3's and CR 610.4's watched object, and
--- nothing for a crowning or a planeswalk, whose values are a player and an
--- event group. Positional for phasedOutNames' reason.
+-- Positional for phasedOutNames' reason.
 endingNames :: ReturnEnding.ReturnEnding -> Set.Set ObjectId.ObjectId
 endingNames ending = case ending of
   ReturnEnding.Leaves watched -> Set.singleton watched
   ReturnEnding.OpponentCrowned (MonarchWatch.MkMonarchWatch _controller _due) -> Set.empty
   ReturnEnding.Planeswalked left _due -> foldMap Set.singleton left
 
--- The objects a Links.exilePiles row names beyond its key: none. Its value is
--- CR 406.4's pile stamp, which names a pile rather than an object. Positional for
+-- None: CR 406.4's pile stamp names a pile rather than an object. Positional for
 -- phasedOutNames' reason.
 pileNames :: Timestamp.Timestamp -> Set.Set ObjectId.ObjectId
 pileNames stamp = case stamp of
@@ -982,8 +962,8 @@ triggeredNames oid entry = case entry of
 -- by id by WatchedAbility.CausedByOwnAttack (CR 508.3), while CR 603.6a's
 -- entrant does not: WatchedAbility.CausedByEntry reads it only in the gather
 -- Engine.reactions runs as it writes the record, or for the record's own
--- source, which triggeredNames names already; proved by
--- data/scenarios/mana/cr-601-2g-two-plains-whose-entry-triggered-landfall-are-one-mana-source.json.
+-- source, which triggeredNames names already
+-- (data/scenarios/mana/cr-601-2g-two-plains-whose-entry-triggered-landfall-are-one-mana-source.json).
 causerNames :: TriggeringMove.TriggeringMove -> Bool
 causerNames move = case move of
   TriggeringMove.Attacking -> True
@@ -1010,9 +990,8 @@ activationNames oid entry = case entry of
     Foldable.any (\snapshot -> ObjectSnapshot.object snapshot == oid) (source : targets)
 
 -- Whether a CR 601.2i cast this turn names this object, among its recorded
--- targets (SpellWasCast.targets) or as the producer of mana spent on it (CR
--- 601.2h, SpellWasCast.manaSpent), activationNames' twin. The producer read is
--- a regression fence: no card in data/cards/ asks it of a past cast.
+-- targets or as the producer of mana spent on it (CR 601.2h). The producer read
+-- is a regression fence: no card in data/cards/ asks it of a past cast.
 castNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
 castNames oid event = case event of
   GameEvent.SpellCast cast -> Foldable.any (\snapshot -> ObjectSnapshot.object snapshot == oid) (SpellWasCast.targets cast) || producedBy oid (SpellWasCast.manaSpent cast)
@@ -1037,12 +1016,10 @@ declaredBeforeThisTurn gs pid =
    in Seq.take (Seq.length window - Seq.length (Turn.eventsThisTurn gs)) window
 
 -- Whether a declaration of an earlier turn (CR 508.1a, 509.1a, 509.1h) names
--- this object, as the attacker, the planeswalker or battle attacked, the
--- blocker, or the creature blocked. The last is read apart from the
--- attacker's declaration: a creature attacking without being declared (CR
--- 508.4) and then blocked has no other row here, and Links.enteredWith
--- cannot tell two such put by one source apart. A fence: no board in the
--- suite reaches it.
+-- this object. The creature blocked is read apart from the attacker's
+-- declaration: a creature attacking without being declared (CR 508.4) and then
+-- blocked has no other row here, and Links.enteredWith cannot tell two such put
+-- by one source apart. A fence: no board in the suite reaches it.
 declaredEarlierNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
 declaredEarlierNames oid event = case event of
   GameEvent.AttackerDeclared entry -> attackedLastTurnNames oid entry
@@ -1050,8 +1027,8 @@ declaredEarlierNames oid event = case event of
   _ -> Game.blockedAttacker event == Just oid
 
 -- Whether an attack declared in its player's last turn (CR 508.1a) names this
--- object, as the attacker or the planeswalker or battle attacked. Positional
--- for phasedOutNames' reason; the snapshot names the attacker again.
+-- object. Positional for phasedOutNames' reason; the snapshot names the attacker
+-- again.
 attackedLastTurnNames :: ObjectId.ObjectId -> AttackerDeclared.AttackerDeclared -> Bool
 attackedLastTurnNames oid entry = case entry of
   AttackerDeclared.MkAttackerDeclared attacker _defender target _count _attackingPlayer _snapshot ->
@@ -1064,20 +1041,17 @@ attackedLastTurnNames oid entry = case entry of
 -- token's creator (CR 201.5a, textNames), a spell or ability on the stack that
 -- took it as a target (CR 601.2c) or that named it as something an instruction
 -- produced, and a spell whose gift promise is for the instance it grants (CR
--- 702.174a) or that was cast for the blitz it grants (CR 702.152b). Binding's
--- other three fields carry no object, but for a copied or merged token's
--- creator, which textNames reads off the stamp.
+-- 702.174a) or that was cast for the blitz it grants (CR 702.152b).
 --
 -- The promise, creator, damage and blitz arms are regression fences.
 -- Parun.ManaSourceSpec's "an Elf a spell on the stack targets is a candidate of
--- its own" proves the target arm, and data/scenarios/mana-source/'s "an Elf
--- enchanted by an Aura that changes nothing about it is still a candidate of
--- its own" the attachment one.
+-- its own" proves the target arm, and
+-- data/scenarios/mana-source/cr-601-2g-an-elf-enchanted-by-an-aura-that-changes-nothing-is-still-a-candidate-of-its-own.json
+-- the attachment one.
 --
 -- The attachment of an object that has LEFT counts too: CR 608.2h hands an
 -- ability whose Aura is gone the host the Aura had
--- (Parun.Types.LastKnown.host), so Bewitching Leechcraft's enters trigger still
--- taps the creature it enchanted. Every record is searched, which can only keep
+-- (Parun.Types.LastKnown.host). Every record is searched, which can only keep
 -- a choice the engine would otherwise have elided.
 namedByAnother :: ObjectId.ObjectId -> GameState.GameState -> Bool
 namedByAnother oid gs =
@@ -1103,9 +1077,8 @@ namedByAnother oid gs =
 -- text's slot and history reads are the object's own, compared through its
 -- projection. Parun.ManaSourceSpec's "CR 201.5a / 601.2g an Elf a token's text
 -- names as its creator is a candidate of its own" proves the token half, and
--- data/scenarios' "a merged permanent whose topmost component is Gutter Grime's
--- Ooze still names that Gutter Grime" the stamp half; copyNames' snapshot is a
--- regression fence.
+-- gutter-grime-a-mutated-ooze-on-top-still-names-its-creator-among-mana-sources
+-- the stamp half; copyNames' snapshot is a regression fence.
 textNames :: ObjectId.ObjectId -> GameState.GameState -> Object.Object -> Bool
 textNames oid = textAnswers (idOnly oid)
 
@@ -1118,7 +1091,6 @@ textCreator gs obj = do
   Monad.guard (textAnswers (idOnly (ObjectId.MkObjectId 0)) {Mentions.names = const (Monoid.Any True)} gs obj)
   Foldable.find (\x -> textNames x gs obj) (Map.keys (GameState.objects gs))
 
--- textNames' question, asked of a token's own text and of a stamp.
 textAnswers :: Mentions.Asking Monoid.Any -> GameState.GameState -> Object.Object -> Bool
 textAnswers asking gs obj =
   let printed = case Object.source obj of
@@ -1135,7 +1107,10 @@ componentNames oid = Monoid.getAny . Mentions.costComponentNames (idOnly oid)
 idOnly :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any
 idOnly oid = (unread oid) {Mentions.context = mempty, Mentions.keyed = mempty}
 
--- Whether one slot's binding names this object.
+-- Two fields name objects and are not asked. A division's parts are read only for
+-- the slot's own `targets` or `objects` (Parun.CardSpec's "no card's division
+-- goes unread or is read elsewhere"), and no read of a slot's `mana` asks a
+-- unit's producer. `copy` is textNames' question.
 bindingNames :: ObjectId.ObjectId -> Binding.Binding -> Bool
 bindingNames oid binding =
   Foldable.any (\recipient -> Recipient.objectOf recipient == Just oid) (Maybe.fromMaybe Set.empty (Binding.targets binding))

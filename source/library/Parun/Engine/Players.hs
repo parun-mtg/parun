@@ -50,11 +50,7 @@ import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- | What a position asking "which players?" can read, so that 'named' answers
--- every PlayerRef the same way wherever it is asked. The two askers differ only
--- here: a count (Parun.Engine.Count.playersFor) reads its slots off a
--- Filter.Context and its controllers off the caller's view, and a resolution
--- (Parun.Engine.Resolve.Slots.playerRefPlayers) off CR 608.2b's legal slots and
--- CR 608.2h's last known information.
+-- every PlayerRef the same way wherever it is asked.
 data Reads = MkReads
   { -- | CR 109.5's "you". Nothing is an unframed evaluation, which only a
     -- perspective-free reference can answer.
@@ -65,21 +61,18 @@ data Reads = MkReads
     bound :: Bool,
     -- | CR 601.2c: the players a slot names, Nothing where it is not bound.
     slotPlayers :: SlotName.SlotName -> Maybe [PlayerId.PlayerId],
-    -- | The ONE object a slot names, Nothing where it names none or several.
+    -- | Nothing where it names none or several.
     slotObject :: SlotName.SlotName -> Maybe ObjectId.ObjectId,
-    -- | EVERY object a slot names, a group's members included; Nothing where
-    -- it is not bound.
+    -- | A group's members included; Nothing where it is not bound.
     slotObjects :: SlotName.SlotName -> Maybe [ObjectId.ObjectId],
-    -- | CR 613.1b's controller of an object, as this position sees it.
+    -- | CR 613.1b, as this position sees it.
     controllerOf :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId,
-    -- | CR 108.3's owner of an object, as this position sees it.
+    -- | CR 108.3, as this position sees it.
     ownerOf :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId,
-    -- | An object's characteristics, as this position sees them: what a
-    -- PlayerMeasure.TopCardOfLibrary measures.
+    -- | An object's characteristics, as this position sees them.
     viewOf :: ObjectId.ObjectId -> Maybe Filter.View,
     -- | CR 607.5: which acquisition's choices this position reads off an
-    -- object -- Game.readingAcquisition for a resolution,
-    -- Count.readerAcquisition for a count, Game.acquisitionOf elsewhere.
+    -- object.
     acquisitionOf :: ObjectId.ObjectId -> Acquisition.Acquisition,
     -- | The players a relation is judged over: CR 801.10 / 801.11's 'table'
     -- for a spell or ability, every player still in the game where no range
@@ -99,11 +92,10 @@ data Reads = MkReads
 -- | What a RESOLUTION reads (CR 608.2): its controller as "you", the slots it
 -- filled (CR 608.2b's legal ones), and the reads the caller supplies from a
 -- module that sees the projection (CR 608.2h, 607.5). CR 801.10: every answer
--- is cut to the controller's 'table', so a player named through an object or a
--- choice is not affected from out of range. The scenario
--- range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage
--- proves it. The range is the caller's @reach@ (Plane.rangePerspective), so CR
--- 801.18's planar source cuts nobody.
+-- is cut to the controller's 'table'
+-- (range-of-influence/cr-801-10-a-chosen-player-outside-the-controller-s-range-is-dealt-no-damage).
+-- The range is the caller's @reach@ (Plane.rangePerspective), so CR 801.18's
+-- planar source cuts nobody.
 resolution :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe Filter.View) -> (ObjectId.ObjectId -> Acquisition.Acquisition) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Reads
 resolution controllerRead ownerRead viewRead acquisitionRead slots reach controller gs =
   let reached = table reach gs
@@ -123,11 +115,8 @@ resolution controllerRead ownerRead viewRead acquisitionRead slots reach control
         }
 
 -- | CR 102.1 / 801.5a / 801.10 / 801.11: the players still in the game that the
--- perspective reaches, in Game.stillPlaying's order -- the table a spell or
--- ability reaches, and the one a choice offers. A departed player keeps their
--- row in GameState.players, so this is Game.stillPlaying rather than the map's
--- keys; an unframed evaluation has no controller to measure range from, and
--- cuts nothing else.
+-- perspective reaches, in Game.stillPlaying's order. An unframed evaluation has
+-- no controller to measure range from, and cuts nothing else.
 table :: Maybe PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 table viewer gs = filter (\pid -> Foldable.all (\you -> Game.inRangeOf you pid gs) viewer) (Game.stillPlaying gs)
 
@@ -151,22 +140,18 @@ relatedAmong players viewer gs relation = case viewer of
     | otherwise -> Nothing
 
 -- | CR 801.5a: the players @you@ may be offered for "choose a player" in this
--- relation -- still in the game (CR 102.1), within range, and standing in the
--- relation. THE candidate list every "choose a player" or "choose an
--- opponent" builds; 'chooseOne' asks it.
+-- relation. THE candidate list every "choose a player" or "choose an opponent"
+-- builds.
 offer :: PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]
 offer you gs = Maybe.fromMaybe [] . related (Just you) gs
 
 -- | CR 801.5a / 801.5c: the players @you@ may name to MAKE a choice in this
--- relation -- "an opponent chooses". 'offer' where it holds anyone; otherwise
--- the player in the relation closest to @you@'s left (Game.seatsFrom, which a
--- reversed turn order does not turn round), still in the game. Not for a player
--- who is the choice's ANSWER ("choose an opponent"), whom @you@ choose and
+-- relation. 'offer' where it holds anyone; otherwise the player in the relation
+-- closest to @you@'s left (Game.seatsFrom, which a reversed turn order does not
+-- turn round;
+-- range-of-influence/cr-801-5c-a-choice-no-opponent-in-range-can-make-goes-to-the-nearest-opponent).
+-- Not for a player who is the choice's ANSWER ("choose an opponent"), whom
 -- 'offer' cuts.
---
--- The scenario
--- range-of-influence/cr-801-5c-a-choice-no-opponent-in-range-can-make-goes-to-the-nearest-opponent
--- proves it.
 chooserOffer :: PlayerId.PlayerId -> GameState.GameState -> PlayerRelation.PlayerRelation -> [PlayerId.PlayerId]
 chooserOffer you gs relation = case offer you gs relation of
   [] ->
@@ -185,11 +170,10 @@ defendersToChoose chooser gs =
    in filter (\pid -> Foldable.elem pid legal) (Defender.designatedPlayers gs)
 
 -- | CR 608.2d / 614.12a / 601.2c: @chooser@ picks one of the candidates, for
--- @source@, through Game.chooseAmong. Prompt.ChoosePlayer where the offer holds
--- the chooser and Prompt.ChooseOpponent where it cannot, so the prompt follows
--- the candidate set rather than any scope's name; the latter carries @purpose@,
--- the slot announced or the CR 702.174a gift a payment names. Hexproof and shroud do not enter into
--- it: a choice is not a target (CR 115.10a).
+-- @source@. The prompt follows the candidate set rather than any scope's name;
+-- Prompt.ChooseOpponent carries @purpose@, the slot announced or the CR 702.174a
+-- gift a payment names. Hexproof and shroud do not enter into it: a choice is not
+-- a target (CR 115.10a).
 chooseOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe OpponentPurpose.OpponentPurpose -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe PlayerId.PlayerId)
 chooseOne chooser source purpose =
   let question decider asked offered =
@@ -199,18 +183,15 @@ chooseOne chooser source purpose =
    in Game.chooseAmong question chooser
 
 -- | CR 800.4g: who answers a choice other than a cost's that an object of
--- @you@'s requires of @named@: the seat itself while it plays, else a player
--- @you@ choose ('standIns').
+-- @you@'s requires of @named@.
 answering :: PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Maybe PlayerId.PlayerId)
 answering you source seat = State.gets (standIns you source seat) >>= chooseOne you source Nothing
 
 -- | CR 800.4g: the players @you@ may choose to answer for @seat@: that seat
 -- alone while it plays; else another opponent where it was one of @you@'s (CR
 -- 801.5c's nearest where none is in range), or anyone where no opponent is
--- left. 'Game.stillPlaying' has already dropped the seat that left. A planar
--- @source@ offers the whole table (CR 801.18); the scenario
--- planechase/cr-801-18-immersturm-s-may-passes-to-an-opponent-outside-the-planar-range
--- proves it.
+-- left. A planar @source@ offers the whole table (CR 801.18;
+-- planechase/cr-801-18-immersturm-s-may-passes-to-an-opponent-outside-the-planar-range).
 standIns :: PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 standIns you source seat gs =
   let among ranged relation =
@@ -221,10 +202,9 @@ standIns you source seat gs =
       replacements = if Game.areOpponents gs you seat && not (Foldable.null opponents) then opponents else among offer PlayerRelation.AnyPlayer
    in if Foldable.elem seat (Game.stillPlaying gs) then [seat] else replacements
 
--- | The players a PlayerRef names, in PlayerId order (Together's part by part), or Nothing where the
--- position cannot answer it. THE one reading of every PlayerRef arm; a caller
--- with an ordering rule imposes it, and a caller with no use for
--- "unanswerable" reads Nothing as nobody.
+-- | The players a PlayerRef names, in PlayerId order (Together's part by part),
+-- or Nothing where the position cannot answer it. A caller with an ordering
+-- rule imposes it.
 named :: Reads -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 named given gs ref = case ref of
   -- The baked seat, uncut: see 'namedUncut'.
@@ -262,87 +242,65 @@ namedUncut given gs ref =
         -- team is several). A source that existed and then ceased, which CR
         -- 730.5 leaves a resumed resolution holding, is not looked up: the
         -- resolution's context carries the slot, read through
-        -- Parun.Engine.Resolve.liveBindings. Parun.OutsideTheGameSpec's Synthetic
-        -- Subgame Tithe case proves it.
+        -- Parun.Engine.Resolve.liveBindings (Parun.OutsideTheGameSpec's Synthetic
+        -- Subgame Tithe case).
         PlayerRef.EachPlayerExcept name -> do
           excluded <- excluding name
           fmap (filter (\x -> Foldable.notElem x excluded)) (related' PlayerRelation.AnyPlayer)
-        -- CR 702.116a's "each opponent other than defending player": the arm
-        -- above narrowed by CR 102.2 / 102.3.
+        -- CR 702.116a.
         PlayerRef.EachOpponentExcept name -> do
           excluded <- excluding name
           fmap (filter (\x -> Foldable.notElem x excluded)) (related' PlayerRelation.Opponent)
-        -- Relative's read, judged from the slot's one player (InSlot's read) over
-        -- the same roster: a relation to several players is nobody's.
+        -- Judged from the slot's one player: a relation to several players is
+        -- nobody's.
         PlayerRef.RelativeToBound relation name -> case slotPlayers given name of
           Just [pid] -> relatedAmong (roster given) (Just pid) gs relation
           _ -> Nothing
-        -- ONE player or none: declining a slot that names several (CR 601.2c
-        -- lets one hold them) is the answer Binding.onlyOne gives every other
-        -- such reader. A slot's target is in range already (CR 801.4).
+        -- ONE player or none, as Binding.onlyOne answers a slot that names
+        -- several (CR 601.2c). A slot's target is in range already (CR 801.4).
         PlayerRef.InSlot name -> case slotPlayers given name of
           Just [pid] -> Just [pid]
           _ -> Nothing
-        -- InSlot's plural, off the same read: every player the slot names.
-        -- Jungle Wayfinder's CR 603.5 "may" seats and Bellowing Mauler's
-        -- Binding.gatePlayers are read this way.
         PlayerRef.EachInSlot name -> slotPlayers given name
-        -- The baked seat. Not filtered against the roster: it names one specific
-        -- player, and what a departed seat can still be TRUE of is the reader's
-        -- question -- CR 726.4 takes the crown off a player as they leave, so
-        -- Quantity.IsMonarch reads 0 for one and Garland's duration ends.
+        -- The baked seat. Not filtered against the roster: what a departed seat
+        -- can still be TRUE of is the reader's question (CR 726.4).
         PlayerRef.Specific pid -> Just [pid]
-        -- The fold's own candidate, which is a fact about the member being read
-        -- rather than about the board. Parun.Engine.Quantity answers it where the
-        -- view is, Quantity.forCandidate substitutes it in a SCOPE, and the
-        -- Effect.Search arm's ownersFor substitutes the searcher; what reaches
-        -- here has no candidate of either kind.
+        -- A fact about the member being read rather than about the board:
+        -- Parun.Engine.Quantity answers it where the view is, and
+        -- Quantity.forCandidate and the Effect.Search arm's ownersFor substitute
+        -- it.
         PlayerRef.Candidate -> Nothing
         -- CR 613.1b / CR 608.2h: the controller or owner of the object a slot
-        -- names, or of its host (CR 303.4b), as the position sees it -- layer 2
-        -- decides who controls a permanent, and the clause naming the player
-        -- generally moved it first, so a departed object's host is the one it
-        -- had. data/scenarios/resolve's "CR 608.2h Vapor Snag at an opponent's
-        -- creature: that opponent loses the life" proves the resolution's
-        -- last-known road, Flunk's "that creature's controller's hand"
-        -- (Parun.CountSpec) a count's, and The Deck of Many Things' 20 band
-        -- (Parun.DiceSpec) the owner, which reanimating an opponent's creature
-        -- parts from the controller.
+        -- names, or of its host (CR 303.4b), as the position sees it. The clause
+        -- naming the player generally moved it first, so a departed object's
+        -- host is the one it had (data/scenarios/resolve's "CR 608.2h Vapor Snag
+        -- at an opponent's creature: that opponent loses the life").
         PlayerRef.HolderOfBound holder hop slot -> fmap pure (slotObject given slot >>= hopped hop >>= holderOf holder)
-        -- The arm above over every object the slots name, each read the same
-        -- way and the seats deduplicated, so a player holding objects in two
-        -- slots is named once; an object no view answers for adds nobody, and
-        -- an unbound slot adds nothing to a bound one. Krenko's Buzzcrusher's
-        -- scenarios prove it, and Nature Demands an Offering's the union over
-        -- an unbound slot.
+        -- The arm above over every object the slots name, the seats
+        -- deduplicated; an object no view answers for adds nobody, and an
+        -- unbound slot adds nothing to a bound one (Krenko's Buzzcrusher's and
+        -- Nature Demands an Offering's scenarios).
         PlayerRef.HoldersOfBound holder hop slots -> case Maybe.mapMaybe (slotObjects given) (NonEmpty.toList slots) of
           [] -> Nothing
           found -> Just (Set.toList (Set.fromList (Foldable.concatMap (Maybe.mapMaybe (hopped hop >=> holderOf holder)) found)))
         -- CR 607.2a / 108.3: the owners of the cards in exile linked to the
-        -- object a slot names, through Game.linkedPile, the one sweep every
-        -- "exiled with" reader shares. The reader is named as printed (Nothing):
-        -- no card lends this reference, so an acquired reader never asks.
-        -- Unanswered where the slot names no one object. GO TO JAIL's
-        -- scenarios prove it.
+        -- object a slot names. The reader is named as printed (Nothing): no card
+        -- lends this reference, so an acquired reader never asks (GO TO JAIL's
+        -- scenarios).
         PlayerRef.OwnersOfExiledBy pile slot -> do
           src <- slotObject given slot
           let pile' = Game.linkedPile you Nothing (acquisitionOf given src) pile src gs
           Just (Set.toList (Set.fromList (Maybe.mapMaybe (ownerOf given) pile')))
-        -- CR 303.4b / 303.4m: the player the object a slot names is attached
-        -- to, or was as it left (CR 608.2h). Unanswered where the slot names no
-        -- one object or its host is not a player. Paradox Haze's scenarios and
-        -- Curse of Misfortunes' destroyed-in-response one prove it.
+        -- CR 303.4b / 303.4m, or CR 608.2h as it left (Paradox Haze's scenarios
+        -- and Curse of Misfortunes' destroyed-in-response one).
         PlayerRef.PlayerHostOfBound slot -> fmap pure (slotObject given slot >>= \oid -> Game.enchantedPlayerWithLastKnown oid gs)
         -- CR 508.1b / 508.7: the player the attacker a slot names is attacking,
-        -- or was attacking as it left (CR 608.2h). Unanswered while it attacks a
-        -- planeswalker or battle, or nothing (Capricopian's ruling; CR 506.4).
-        -- Scourge of the Throne's scenarios, killed and removed from combat in
-        -- response, prove both.
+        -- or was attacking as it left (CR 608.2h; Scourge of the Throne's
+        -- scenarios). Unanswered while it attacks a planeswalker or battle, or
+        -- nothing (Capricopian's ruling; CR 506.4).
         PlayerRef.AttackedByBound Nothing slot ->
           fmap pure (slotObject given slot >>= (\oid -> Game.attackTargetWithLastKnown oid gs) >>= attackedPlayer)
-        -- Angel of Destiny's "each player this creature attacked this turn".
         PlayerRef.AttackedByBound (Just AttackedDuring.ThisTurn) slot -> fmap (\oid -> Set.toList (attackedThisTurnBy oid gs)) (slotObject given slot)
-        -- Territorial Hellkite's "didn't attack during your last combat".
         PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastCombat) slot -> do
           pid <- you
           oid <- slotObject given slot
@@ -352,33 +310,30 @@ namedUncut given gs ref =
         -- each names nobody.
         PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastTurn) _ -> Nothing
         PlayerRef.AttackedByBound (Just AttackedDuring.SinceTheirLastUpkeep) _ -> Nothing
-        -- CR 508.5: unlike the attacked player above, answered for an attacked
-        -- planeswalker or battle too, as Mercadia's Downfall's scenarios prove.
+        -- CR 508.5: answered for an attacked planeswalker or battle too
+        -- (Mercadia's Downfall's scenarios).
         PlayerRef.DefendingPlayerOfBound slot -> fmap pure (slotObject given slot >>= \oid -> Defender.defendingPlayerOf (const (viewOf given)) oid gs)
-        -- CR 611.2b: the arm above, BAKED -- the object named outright, so a
-        -- stored duration asks who controls or owns it NOW. Unanswered while the
-        -- object is phased out, which CR 702.26b treats as not existing. Proved
-        -- by
-        -- data/scenarios/cr-611-2b-a-stored-duration-reads-its-target-s-controller-and-owner-after-resolution.json
-        -- and, for phasing,
-        -- data/scenarios/phasing/cr-702-26f-a-duration-reading-its-permanent-s-controller-ends-when-it-phases-out.json.
+        -- CR 611.2b: the object named outright, so a stored duration asks who
+        -- controls or owns it NOW
+        -- (data/scenarios/cr-611-2b-a-stored-duration-reads-its-target-s-controller-and-owner-after-resolution.json).
+        -- Unanswered while the object is phased out (CR 702.26b;
+        -- data/scenarios/phasing/cr-702-26f-a-duration-reading-its-permanent-s-controller-ends-when-it-phases-out.json).
         PlayerRef.HolderOfObject holder oid -> fmap pure (unlessPhasedOut oid >>= holderOf holder)
-        -- Unbaked, Candidate's posture: the slots it reads are a resolution's
-        -- that is over, so it names nobody rather than whoever the granted
-        -- ability's own slots hold.
+        -- Unbaked, the slots it reads are a resolution's that is over, so it
+        -- names nobody rather than whoever the granted ability's own slots hold.
         PlayerRef.AtGrant _ -> Nothing
         -- CR 614.1c / CR 702.174b: the player the object a slot names chose,
         -- read off ObjectChoices.players rather than any view -- a choice is a
         -- record, not a characteristic (CR 707.2) -- through CR 608.2h's
-        -- look-back.
-        -- data/scenarios/cast/cr-608-2h-a-scrapshooter-killed-in-response-still-has-the-promised-opponent-draw.json
-        -- proves it. CR 607.1: Targeted is read off the stack, not the record.
+        -- look-back
+        -- (data/scenarios/cast/cr-608-2h-a-scrapshooter-killed-in-response-still-has-the-promised-opponent-draw.json).
+        -- CR 607.1: Targeted is read off the stack, not the record.
         PlayerRef.ChosenPlayerOfBound slot (PlayerChoice.Targeted ability target) -> do
           oid <- slotObject given slot
           Monad.mfilter (not . Foldable.null) (Just (Game.targetedBy ability target (acquisitionOf given oid) oid gs))
-        -- CR 607.2d: every chosen player but the one the inner slot names,
-        -- through the same look-back. Unanswered where that slot names no one
-        -- player. Sower of Discord's scenarios prove it.
+        -- CR 607.2d: every chosen player but the one the inner slot names.
+        -- Unanswered where that slot names no one player (Sower of Discord's
+        -- scenarios).
         PlayerRef.ChosenPlayerOfBound slot (PlayerChoice.OtherChosenPlayers named') -> do
           oid <- slotObject given slot
           chosen <- Game.choiceWithLastKnown Chosen.Players (acquisitionOf given oid) oid gs
@@ -387,52 +342,46 @@ namedUncut given gs ref =
             _ -> Nothing
         PlayerRef.ChosenPlayerOfBound slot choice -> fmap pure (slotObject given slot >>= \oid -> Game.choiceWithLastKnown Chosen.Players (acquisitionOf given oid) oid gs >>= Map.lookup choice)
         -- CR 508.6: the players controlling a creature attacking the player a
-        -- slot names, narrowed by the printed relation -- Curse of Vitality's
-        -- "each opponent attacking that player". The LIVE combat record (CR
-        -- 608.2c): the sentence is present tense, so a creature CR 506.4 removed
-        -- from combat has taken its controller out.
-        -- Unanswered where the slot names no one player.
+        -- slot names, narrowed by the printed relation. The LIVE combat record
+        -- (CR 608.2c): a creature CR 506.4 removed from combat has taken its
+        -- controller out.
         PlayerRef.Attacking (AttackingPlayers.MkAttackingPlayers relation slot) -> do
           attacked <- case slotPlayers given slot of
             Just [pid] -> Just pid
             _ -> Nothing
           let attackers = Maybe.mapMaybe (controllerOf given) (attackersOf gs attacked)
           fmap (filter (\x -> Foldable.elem x attackers)) (related' relation)
-        -- The leaders on a measure, compared among the 'roster' players in the
-        -- superlative's relation alone: CR 801.11 gives a spell or ability no
-        -- information from outside its controller's range.
+        -- Compared among the 'roster' players in the superlative's relation
+        -- alone (CR 801.11).
         PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) (viewOf given) (numbersChosen given gs) compared gs leading) (related' (Superlative.among leading))
-        -- CR 102.1 / 802.2: read off the game, PlayerScope.InRole's answer.
+        -- CR 102.1 / 802.2.
         PlayerRef.InRole role -> Just (filter (\x -> Foldable.elem x (Turn.roleHolders role gs)) (roster given))
-        -- CR 103.1 / 800.5: the seat walk Filter's relation takes, read as the
-        -- effect applies; one found outside the 'roster' is nobody (CR 801.10,
+        -- CR 103.1 / 800.5: one found outside the 'roster' is nobody (CR 801.10,
         -- docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md).
         PlayerRef.Neighbor neighbor -> fmap pure (Monad.mfilter (\x -> Foldable.elem x (roster given)) (you >>= Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor))
         -- CR 104.3 / 104.5: off the 'roster', so nobody but where a count reads
         -- the seats that began the game (Count.historyPlayersFor).
         PlayerRef.LostTheGame -> Just (filter (\x -> Game.hasLost x gs) (roster given))
-        -- Every part's players in turn, a player two parts name named twice, so
+        -- A player two parts name is named twice, so
         -- Resolve.Arms.Zones.gainLife can sum the gains (Angel of Destiny's
-        -- ruling). Unanswered only where no part answers.
+        -- ruling).
         PlayerRef.Together refs -> case Maybe.mapMaybe (namedUncut given gs) (NonEmpty.toList refs) of
           [] -> Nothing
           found -> Just (Foldable.concat found)
 
--- CR 508.6: the creatures attacking this player now, one attacking a
--- planeswalker or battle apart (CR 508.1b lists the three separately).
+-- CR 508.6 / 508.1b: one attacking a planeswalker or battle does not count.
 attackersOf :: GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
 attackersOf gs pid = Map.keys (Map.filter (== AttackTarget.OfPlayer pid) (Combat.attackers (TurnRegisters.combat (GameState.turn gs))))
 
--- CR 508.1a / 500.8: attackedAmong over the turn, in any of its combat phases.
+-- CR 508.1a / 500.8.
 attackedThisTurnBy :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 attackedThisTurnBy oid gs = attackedAmong (Turn.eventsThisTurn gs) oid
 
 -- CR 508.1b / 508.6: every player this log's declarations sent the object at; an
--- attack on a planeswalker or battle names nobody. Declarations only,
--- Game.attacked's footing: CR 508.4's creature put onto the battlefield
--- attacking never attacked. The id is the object's own, so one that changed
--- zones since (CR 400.7) attacked nobody. Angel of Destiny's scenarios prove
--- each.
+-- attack on a planeswalker or battle names nobody. Declarations only: CR 508.4's
+-- creature put onto the battlefield attacking never attacked. The id is the
+-- object's own, so one that changed zones since (CR 400.7) attacked nobody
+-- (Angel of Destiny's scenarios).
 attackedAmong :: Seq.Seq LoggedEvent.LoggedEvent -> ObjectId.ObjectId -> Set.Set PlayerId.PlayerId
 attackedAmong events oid =
   Set.fromList
@@ -442,7 +391,7 @@ attackedAmong events oid =
         Maybe.maybeToList (attackedPlayer (AttackerDeclared.target row))
     )
 
--- CR 508.1b: the player an attack target is, if it is one.
+-- CR 508.1b.
 attackedPlayer :: AttackTarget.AttackTarget -> Maybe PlayerId.PlayerId
 attackedPlayer target = case target of
   AttackTarget.OfPlayer pid -> Just pid
@@ -453,8 +402,7 @@ attackedPlayer target = case target of
 -- player's: with GreaterThan a tie names nobody, with AtLeast it names every
 -- tied player.
 --
--- @controllerOf@ is CR 613.1b's projected controller as the asker sees it. A
--- chosen number is @chosen@'s, the source's choices by chooser. A player with
+-- A chosen number is @chosen@'s, the source's choices by chooser. A player with
 -- no chosen number, or with an empty library for a top card, is neither
 -- compared nor named (Psychic Battle's ruling of 2004-10-04).
 superlative :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe Filter.View) -> Map.Map PlayerId.PlayerId Natural.Natural -> [PlayerId.PlayerId] -> GameState.GameState -> Superlative.Superlative -> [PlayerId.PlayerId]
@@ -472,20 +420,18 @@ superlative controllerOf' viewOf' chosen roster' gs leading =
       stands (pid, n) = Foldable.all (\(other, m) -> other == pid || Filter.compares (Superlative.comparison leading) n m) tallies
    in fmap fst (filter stands tallies)
 
--- | CR 608.2d: the number each player last chose for the position's source
--- (ObjectChoices.numberBy) under the acquisition it reads (CR 607.5), through
--- CR 608.2h's last known information.
+-- | CR 608.2d: the number each player last chose for the position's source,
+-- under the acquisition it reads (CR 607.5).
 numbersChosen :: Reads -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Natural
 numbersChosen given gs = Maybe.fromMaybe Map.empty (sourceObject given >>= \oid -> Game.choiceWithLastKnown Chosen.NumberBy (acquisitionOf given oid) oid gs)
 
 -- | CR 602.1b: does this activator admit `pid`? `usual` is CR 602.2's default
 -- activator, the player an ability's relation or reference is judged against
--- (CR 109.5); `controllerOf` is the caller's projected controller read.
+-- (CR 109.5).
 --
 -- A reference is read over no bindings but CR 113.7's source slot
--- (Binding.triggerSource), which holds the ability's own source: Merseine's
--- "the controller of the enchanted creature". Any other slot-reading arm admits
--- nobody. A grant bakes its reference as it resolves
+-- (Binding.triggerSource), which holds the ability's own source. Any other
+-- slot-reading arm admits nobody. A grant bakes its reference as it resolves
 -- (Parun.Engine.Resolve.Arms.Damage.modifyTarget).
 activatorPermits :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Activator.Activator -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 activatorPermits controllerOf' activator usual oid pid gs =

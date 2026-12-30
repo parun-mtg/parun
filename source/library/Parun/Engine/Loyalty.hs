@@ -3,8 +3,7 @@
 -- CR 606.2's classification of an activated ability's cost: is it a loyalty
 -- ability, and how much loyalty does each component move. Out of
 -- Parun.Engine.Cost, the casing home for Parun.Types.CostComponent, because
--- Parun.Engine.Count and Parun.Engine.Quantity ask it of the turn's past
--- activations (Parun.Types.Quantity's ActivationsThisTurn) and sit below Cost.
+-- Parun.Engine.Game and Parun.Engine.ManaAbility ask it and sit below Cost.
 module Parun.Engine.Loyalty where
 
 import qualified Data.Foldable as Foldable
@@ -16,21 +15,14 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LoyaltyKind as LoyaltyKind
 
--- CR 606.2: an activated ability with a loyalty symbol in its cost is a loyalty
--- ability. The CLASSIFICATION Parun.Engine.Activate reads for CR 606.3's window
--- and once-per-turn limit. Derived from the cost rather than stored on the
--- ability -- CR 606.2 is a rule about what a cost CONTAINS and not a rider a
--- card prints, which is why Jace Beleren's abilities carry no
--- ActivationRestriction.SorcerySpeed.
+-- CR 606.2. Derived from the cost rather than stored on the ability: the rule is
+-- about what a cost CONTAINS and not a rider a card prints.
 isLoyaltyCost :: Cost.Cost Keyword.Type.Keyword -> Bool
 isLoyaltyCost cost = Foldable.any isLoyaltyComponent (Cost.components cost)
 
--- The same question in the shape a cost adjustment asks it
--- (Parun.Types.ActivationCriteria.whichLoyalty).
---
--- Asked of the PRINTED cost, never of the total: Carth the Lion's own addition
--- is a loyalty component, so a reading taken after CR 601.2f folded the
--- adjustments in would make every ability it touched a loyalty ability.
+-- Asked of the PRINTED cost, never of the total: an adjustment may itself add a
+-- loyalty component (Carth the Lion), so a reading taken after CR 601.2f folded
+-- it in would make every ability it touched a loyalty ability.
 loyaltyKindOf :: Cost.Cost Keyword.Type.Keyword -> LoyaltyKind.LoyaltyKind
 loyaltyKindOf cost = if isLoyaltyCost cost then LoyaltyKind.LoyaltyAbility else LoyaltyKind.NonLoyaltyAbility
 
@@ -38,11 +30,8 @@ loyaltyKindOf cost = if isLoyaltyCost cost then LoyaltyKind.LoyaltyAbility else 
 isLoyaltyComponent :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 isLoyaltyComponent component = component == CostComponent.RemoveLoyaltyFromThis (CostAmount.Announced Binding.variableX) || Maybe.isJust (loyaltyAmountOf component)
 
--- The SIGNED amount of loyalty a component moves, positive for CR 606.4's adding
--- half and negative for the removing one. `isLoyaltyComponent` above is this
--- without the number, plus the unannounced [-X], so the two cannot drift
--- apart. An Integer and not a Natural: CR 606.5's combining sums the two halves
--- against each other.
+-- The SIGNED amount of loyalty a component moves (CR 606.4). An Integer and not a
+-- Natural: CR 606.5's combining sums the two halves against each other.
 --
 -- EXHAUSTIVE with no wildcard, `orderSensitive`'s posture and for its reason.
 loyaltyAmountOf :: CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Integer
@@ -70,18 +59,13 @@ loyaltyAmountOf component = case component of
   CostComponent.RevealThis -> Nothing
   CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
   CostComponent.PayPlayerCounters _ _ -> Nothing
-  -- Nothing, and this is the LOAD-BEARING arm of the component: CR 606.4's
-  -- loyalty symbol is what CR 606.2 reads to call an ability a loyalty ability,
-  -- and a Just here would ration Barkhide Troll's ability to once a turn (CR
-  -- 606.3), gate it on the sorcery window and feed it to `combineLoyalty` (CR
-  -- 606.5). Removing a +1\/+1 counter is none of that. Proven, not a fence: the
-  -- scenario
-  -- cr-118-1-613-4c-the-cost-removes-the-1-1-counter-so-the-3-3-becomes-a-2-2-that-cannot-pay-again
-  -- reddens on a Just here.
+  -- LOAD-BEARING: CR 606.4's loyalty symbol makes a loyalty ability, and removing
+  -- a +1\/+1 counter is none. A Just here would ration the ability to once a turn
+  -- (CR 606.3), gate it on the sorcery window and feed it to `combineLoyalty` (CR
+  -- 606.5; data/scenarios/cost's
+  -- cr-118-1-613-4c-the-cost-removes-the-1-1-counter-so-the-3-3-becomes-a-2-2-that-cannot-pay-again).
   CostComponent.RemoveCountersFromThis _ -> Nothing
-  -- Nothing, the arm above's reason unchanged by the counters coming off
-  -- another permanent: CR 606.4's loyalty symbol is what makes a loyalty
-  -- ability, and this is a +1\/+1 counter.
+  -- As above.
   CostComponent.RemoveCounters {} -> Nothing
   CostComponent.PutCountersOnThis _ -> Nothing
   CostComponent.PutCountersOnPayer _ -> Nothing

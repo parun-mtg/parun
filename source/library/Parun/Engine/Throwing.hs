@@ -20,9 +20,9 @@ import qualified Parun.Types.ThrownBeside as ThrownBeside
 -- then all are offered to be thrown again, then all choose what is kept, then
 -- all are finished (CR 608.2f, 706.2b). Krark's Thumb's rulings: "you will know
 -- the results of all simultaneous flips before choosing which to ignore", an
--- opponent's included. The scenarios
--- coin/cr-608-2f-two-headed-giant-s-coins-all-land-before-krark-s-thumb-s-owner-keeps-one
--- and dice/cr-608-2f-every-player-s-die-lands-before-a-reroll-is-offered prove it.
+-- opponent's included
+-- (coin/cr-608-2f-two-headed-giant-s-coins-all-land-before-krark-s-thumb-s-owner-keeps-one,
+-- dice/cr-608-2f-every-player-s-die-lands-before-a-reroll-is-offered).
 together :: [Game.Game (LandedThrow.LandedThrow a)] -> Game.Game [a]
 together throws = do
   landed <- sequenceA throws
@@ -50,7 +50,6 @@ offering =
           go (if taken then Set.singleton index else Set.insert index quiet) (Map.insert index throw' throws)
    in go Set.empty
 
--- | One step of each throw in turn, each beside the others as they then stand.
 stepping :: [(ThrownBeside.ThrownBeside, Game.Game (ThrownBeside.ThrownBeside, b))] -> Game.Game [(ThrownBeside.ThrownBeside, b)]
 stepping =
   let go done waiting = case waiting of

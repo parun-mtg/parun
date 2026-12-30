@@ -1,8 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- CR 122.4 / 704.5r: the counter limits a permanent's own abilities state. The
--- only reader of Parun.Types.CounterLimit; its one caller, Parun.Engine.Sba,
--- learns how many counters of which kind go and never which card said so.
+-- CR 122.4 / 704.5r: the counter limits a permanent's own abilities state.
 module Parun.Engine.CounterLimit where
 
 import qualified Data.Map.Strict as Map
@@ -18,8 +16,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 704.5r: each kind of counter `oid` holds more of than an ability of its
--- own allows, with how many of them go. Two limits on one kind keep the smaller
--- N.
+-- own allows, with how many of them go.
 --
 -- Read through the projection (the 2009-10-01 ruling on Rasputin Dreamweaver),
 -- so a copy has the limit and a permanent whose abilities CR 613.1f or CR 305.7

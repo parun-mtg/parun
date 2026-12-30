@@ -36,10 +36,8 @@ import qualified Parun.Types.Threshold as Threshold
 -- A claim with a selection breaks that premise: only the groups it admits serve
 -- it, so another claim can take exactly the objects it needed and leave a count
 -- that still fits. Hall's condition over its fewest (`objectsOf`) stays
--- necessary, and is asked first; `assignable` then settles it exactly. The
--- scenario
--- mana/cr-118-3-the-dynamo-cannot-reach-3-with-the-creature-the-druid-leaves
--- proves it.
+-- necessary, and is asked first; `assignable` then settles it exactly
+-- (mana/cr-118-3-the-dynamo-cannot-reach-3-with-the-creature-the-druid-leaves).
 --
 -- What a claim needs only staying is spent by none, so any number share it.
 satisfiable :: [Claim.Claim] -> Bool
@@ -58,9 +56,9 @@ countable = fillable (const 1)
 -- Whether every entry can take its count out of the resources it reaches, no
 -- resource giving more than its capacity: a bipartite b-matching, grown one unit
 -- at a time along an augmenting path (Ford-Fulkerson), so polynomial where
--- asking Hall's condition of every subset is exponential; see #6413. By Hall's
--- theorem (an entry of count c is c slots sharing one neighbourhood) the two
--- questions have one answer.
+-- asking Hall's condition of every subset is exponential. By Hall's theorem (an
+-- entry of count c is c slots sharing one neighbourhood) the two questions have
+-- one answer.
 fillable :: (Ord r) => (r -> Natural.Type.Natural) -> [(Set.Set r, Natural.Type.Natural)] -> Bool
 fillable capacity entries =
   let indexed = zip [0 :: Int ..] entries
@@ -128,8 +126,8 @@ heaviest entries =
    in go [] (List.sortOn (\(worth, _, _) -> negate (toInteger worth)) (filter (\(worth, _, _) -> worth > 0) entries))
 
 -- `satisfiable` for counters (CR 118.3, 122.1): can every one of these claims
--- take its count, no counter going to two? Proved by data/scenarios/cost's
--- cr-118-3-doubling-cube-does-not-offer-ooze-flux-the-one-counter-workhorse-would-spend.
+-- take its count, no counter going to two (data/scenarios/cost's
+-- cr-118-3-doubling-cube-does-not-offer-ooze-flux-the-one-counter-workhorse-would-spend)?
 --
 -- Unprinted: a cost taking two or more counters off ONE object the payer
 -- chooses, which this would divide among several.
@@ -264,7 +262,6 @@ data Feature
   | Types (Set.Set CardType.CardType)
   deriving (Eq, Ord)
 
--- One pool object's feature to this selection.
 featureOf :: ObjectId.ObjectId -> Selection.Selection -> Feature
 featureOf oid selection = case selection of
   Selection.Reaching threshold -> Amount (Map.findWithDefault 0 oid (Threshold.amounts threshold))
@@ -368,9 +365,8 @@ reaching need candidates
                   pure (if taken > 0 then (index, Integer.toNaturalSaturating taken) : completion else completion)
              in finishing <> partial
 
--- What appears in two or more of these pools -- what makes a pool
--- meet another one. Counted rather than compared pairwise, so this is linear in
--- the pools' total size where the pairwise question is quadratic.
+-- What appears in two or more of these pools. Counted rather than compared
+-- pairwise, so linear in the pools' total size.
 wantedTwice :: (Ord a) => [Set.Set a] -> Set.Set a
 wantedTwice pools =
   Map.keysSet
@@ -384,13 +380,8 @@ wantedTwice pools =
       )
 
 -- The objects two or more different groups could each take, keyed by the axis
--- they take them on: the groups are one per mana source plus the claims of the
--- cost being paid. A group's own two claims naming one object is not
+-- they take them on. A group's own two claims naming one object is not
 -- contention.
---
--- For Parun.Engine.Mana.payableResolutionsGiven: a source whose claims meet no
--- other group's is worth taking as many times as it can be, so it offers one
--- option instead of one per repeat.
 contested :: [[Claim.Claim]] -> Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId)
 contested groups =
   Map.keysSet
@@ -414,10 +405,8 @@ contested groups =
 -- The objects `contested` marked, closed under pools: every object on an axis
 -- that some one of these claims' pools on that axis shares with an object
 -- already in. A claim drawing on the result draws only on it, so the claims
--- that do are one subset for Hall's condition, its union no larger than this.
---
--- Parun.Engine.Mana.payableResolutionsGiven's relaxation is the reader: on a
--- board CR 118.3 admits, those claims take at most this many objects per axis.
+-- that do are one subset for Hall's condition, its union no larger than this: on
+-- a board CR 118.3 admits, they take at most this many objects per axis.
 contendedReach :: Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId) -> [Claim.Claim] -> Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId)
 contendedReach marked claims =
   let keysOf claim = Set.map ((,) (Claim.axis claim)) (Claim.pool claim)
@@ -450,11 +439,10 @@ repeats claims =
         | otherwise = let middle = div (low + high + 1) 2 in if timesOver middle then search middle high else search low (middle - 1)
    in if Foldable.null axes then 1 else search 0 bound
 
--- The same claims made `n` times over, which is what one source activated `n`
--- times contends for. Exact rather than an approximation: `merged` adds the
--- counts of claims sharing a pool, so n copies of a claim and one claim of n
--- times the count are the same question, and `assignable` takes a selective
--- claim's count as that many selections.
+-- The same claims made `n` times over. Exact rather than an approximation:
+-- `merged` adds the counts of claims sharing a pool, so n copies of a claim and
+-- one claim of n times the count are the same question, and `assignable` takes a
+-- selective claim's count as that many selections.
 scale :: Natural.Type.Natural -> [Claim.Claim] -> [Claim.Claim]
 scale n = fmap (\claim -> claim {Claim.count = n * Claim.count claim})
 
@@ -493,14 +481,11 @@ fewestCovering need held =
               else go (picked + 1) grown
    in go 0 (Set.singleton Set.empty)
 
--- A claim's threshold, where its selection is one.
 thresholdOf :: Claim.Claim -> Maybe Threshold.Threshold
 thresholdOf claim = case Claim.selection claim of
   Just (Selection.Reaching threshold) -> Just threshold
   _ -> Nothing
 
--- Whether a claim's selection reads its objects' values (CR 201.2b, 205.2a, 205.3m)
--- rather than an amount.
 readsValues :: Claim.Claim -> Bool
 readsValues claim = case Claim.selection claim of
   Just (Selection.KeptApart _ _) -> True
@@ -509,7 +494,6 @@ readsValues claim = case Claim.selection claim of
   Just (Selection.Reaching _) -> False
   Nothing -> False
 
--- The claim with one object written out of its pool and its selection.
 without :: ObjectId.ObjectId -> Claim.Claim -> Claim.Claim
 without oid claim =
   let dropping selection = case selection of
@@ -522,16 +506,12 @@ without oid claim =
           Claim.selection = fmap dropping (Claim.selection claim)
         }
 
--- The claims grouped by the axis they draw on.
 byAxis :: [Claim.Claim] -> [[Claim.Claim]]
 byAxis claims = Map.elems (Map.fromListWith (flip (<>)) (fmap (\claim -> (Claim.axis claim, [claim])) claims))
 
 -- One axis's claims merged into the pools they draw on: one entry per distinct
--- pool with everything claimed from it added up, at `objectsOf`.
---
--- Merging equal pools before the enumeration is exact: a subset violating
--- Hall's condition stays violating when the claims sharing a pool with one of
--- its members join it. The enumeration is exponential in the number of distinct
--- pools, so a source repeatable ten times still asks about one pool.
+-- pool with everything claimed from it added up, at `objectsOf`. Exact: a subset
+-- violating Hall's condition stays violating when the claims sharing a pool with
+-- one of its members join it.
 merged :: [Claim.Claim] -> [(Set.Set ObjectId.ObjectId, Natural.Type.Natural)]
 merged claims = Map.toList (Map.fromListWith (+) (fmap (\claim -> (Claim.pool claim, objectsOf claim)) claims))

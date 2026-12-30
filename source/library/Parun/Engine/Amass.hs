@@ -69,17 +69,14 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TypeLine as TypeLine
 
--- | CR 701.47a's token: a 0\/0 black [subtype] Army creature, minted here
--- because its characteristics are printed in the comprehensive rules, not on a
--- card.
+-- | CR 701.47a's token.
 --
--- CR 111.4 supplies the name, the subtypes plus the word "Token". The subtype's
--- word comes from Parun.Types.Subtype.creatureTypeWord, and
+-- CR 111.4 supplies the name, the subtypes plus the word "Token".
 -- Parun.Engine.Projection.Rewrite.rewriteEffect has already swapped the subtype
 -- by the time this is called, so a text-changed amass (CR 612.2a) names the
--- token for the NEW word. Nothing there means card data wrote a subtype of
--- another family, which no printing does; the name is then "Army Token" rather
--- than this being partial.
+-- token for the NEW word. A Nothing from creatureTypeWord means card data wrote
+-- a subtype of another family, which no printing does; the name is then "Army
+-- Token" rather than this being partial.
 --
 -- Black is a colorIndicator (CR 202.2e). The 0\/0 survives an amass of one or
 -- more because the counters land before any state-based action is checked (CR
@@ -170,9 +167,8 @@ armyToken subtype color =
             }
     }
 
--- | CR 701.71a's token: a blue Jace planeswalker with 0 loyalty, "[−1]: Surveil
--- 1" and "[−3]: Draw a card". Minted here on armyToken's terms; CR 111.4 names it
--- "Jace Token", and blue is a colorIndicator (CR 202.2e).
+-- | CR 701.71a's token. CR 111.4 names it "Jace Token", and blue is a
+-- colorIndicator (CR 202.2e).
 --
 -- The 0 loyalty is CR 306.5b's printed number, so the token enters with no
 -- loyalty counters; empower Jace's own counters land in the same instruction,
@@ -214,21 +210,19 @@ loyaltyAbility n effect =
       ActivatedAbility.chosenPlayer = Nothing
     }
 
--- | The token CR 701.47a or 701.71a creates.
 tokenOf :: AmassKind.AmassKind -> Card.Card
 tokenOf kind = case kind of
   AmassKind.Army subtype color -> armyToken subtype color
   AmassKind.EmpowerJace -> jaceToken
 
--- | The counters the keyword action puts on the chosen object.
 counterKindOf :: AmassKind.AmassKind -> CounterKind.CounterKind keyword
 counterKindOf kind = case kind of
   AmassKind.Army _ _ -> CounterKind.PlusOnePlusOne
   AmassKind.EmpowerJace -> CounterKind.Loyalty
 
--- | The pool the choice is made out of: armiesOf, or CR 701.71a's "a Jace
--- planeswalker token you control" -- projected type and subtype (CR 613.1d),
--- and a token (CR 111.1), so a Jace CARD is not a candidate.
+-- | The pool the choice is made out of: armiesOf, or CR 701.71a's, the PROJECTED
+-- type and subtype (CR 613.1d) and a token (CR 111.1), so a Jace CARD is not a
+-- candidate.
 candidatesOf :: AmassKind.AmassKind -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 candidatesOf kind pid gs = case kind of
   AmassKind.Army _ _ -> armiesOf pid gs
@@ -239,13 +233,9 @@ candidatesOf kind pid gs = case kind of
           (Projection.controls pid gs)
       )
 
--- | CR 701.47a's "an Army creature you control": the pool the choice is made out
--- of, ascending so that both the single-candidate shortcut and a transcript are
--- deterministic (Parun.Engine.Ring.tempt's posture).
---
--- BOTH conjuncts are the rule's. Creature-ness and the Army type are the PROJECTED
--- questions (CR 613.1d's layer 4), so an Army that has stopped being a creature is
--- not a candidate and a creature that has been made an Army by something else is.
+-- | CR 701.47a's "an Army creature you control", ascending so that both the
+-- single-candidate shortcut and a transcript are deterministic. BOTH conjuncts
+-- are the rule's, and both the PROJECTED questions (CR 613.1d's layer 4).
 armiesOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 armiesOf pid gs =
   List.sort
@@ -254,29 +244,19 @@ armiesOf pid gs =
         (Projection.controls pid gs)
     )
 
--- | CR 701.47a or 701.71a: a player amasses [subtype] N or empowers Jace N, in
--- the order both rules fix -- the token BEFORE the choice, so a player who
--- controlled none is choosing among the one they now do.
+-- | CR 701.47a or 701.71a, in the order both rules fix: the token BEFORE the
+-- choice, so a player who controlled none is choosing among the one they now do.
 --
--- Never stops early (CR 701.47b): an empty pool is a no-op, not a failure.
+-- Amass only: CR 205.1b's type addition, a timestamped layer-4 continuous effect
+-- with Expiry.Never, rule 701.47a stating no duration. Skipped when the Army's
+-- projected types already have the subtype, which is the rule's own "if it isn't
+-- a [subtype]" and not an optimisation.
 --
--- 1. The condition is on controlling a CANDIDATE (candidatesOf), so a player
---   whose Army died gets a second token.
--- 2. The choice, via Prompt.ChooseAmass through Game.chooseAmong.
--- 3. The counters, through Event.putCounters (CR 122.6), so CR 614.1's counter
---   replacements get their opportunity.
--- 4. Amass only: CR 205.1b's type addition, a timestamped layer-4 continuous
---   effect with Expiry.Never, rule 701.47a stating no duration. Skipped when
---   the Army's projected types already have the subtype, which is the rule's
---   own "if it isn't a [subtype]" and not an optimisation.
---
--- ANSWERS the object chosen, CR 701.47c's "the amassed Army", which the caller
--- binds under the effect's slot for a later clause to read (Surrounded by
--- Orcs). Nothing is the empty pool.
+-- ANSWERS the object chosen, CR 701.47c's "the amassed Army". Nothing is the
+-- empty pool.
 amass :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> AmassKind.AmassKind -> Natural.Natural -> Game.Type.Game (Maybe ObjectId.ObjectId)
 amass settle pid source resolving kind n = do
   gs0 <- State.get
-  -- First: the token, and only if they control no candidate.
   Monad.when (Foldable.null (candidatesOf kind pid gs0)) $ do
     Monad.void
       -- Entered before the choice below, which may pick it.

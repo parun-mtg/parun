@@ -1,12 +1,10 @@
 {-# LANGUAGE Safe #-}
 
--- CR 205.3's disjoint subtype families over Parun.Types.Subtype: which family a
--- subtype belongs to. The printed words are Parun.Types.Subtype's, where the
--- oracle library reaches them too.
--- The rulebook owns these lists outright (CR 205.3i and CR 205.3m name the land
--- types and the creature types by name), so casing on a Subtype here is the
--- same kind of act as casing on a Phase -- it is a subtype's IDENTITY, never an
--- effect's.
+-- CR 205.3's disjoint subtype families over Parun.Types.Subtype. The printed
+-- words are Parun.Types.Subtype's, where the oracle library reaches them too.
+-- The rulebook owns these lists outright (CR 205.3i, 205.3m), so casing on a
+-- Subtype here is the same kind of act as casing on a Phase -- it is a
+-- subtype's IDENTITY, never an effect's.
 module Parun.Engine.Subtype where
 
 import qualified Data.Foldable as Foldable
@@ -22,11 +20,9 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 
--- | CR 305.6: the mana an object with the land card type and this basic land type
--- has an intrinsic "{T}: Add [mana symbol]" ability for, or Nothing for every
--- other subtype. Here rather than in Parun.Engine.Mana because
+-- | CR 305.6: the mana this basic land type's intrinsic ability adds, or Nothing
+-- for every other subtype. Here rather than in Parun.Engine.Mana because
 -- Parun.Engine.Projection.View needs it too, and Mana imports Projection.
--- `isLandType` above is the wider CR 205.3i family.
 subtypeMana :: Subtype.Subtype -> Maybe ManaType.ManaType
 subtypeMana subtype = case subtype of
   Subtype.Mountain -> Just (ManaType.Colored Color.Red)
@@ -38,14 +34,12 @@ subtypeMana subtype = case subtype of
 
 -- | CR 305.6 / 602.1: the mana each intrinsic "{T}: Add [mana symbol]" ability of
 -- an object with these card types and these subtypes adds, one entry per
--- ability in ascending order. Both halves are needed: a Dryad Arbor that
--- stopped being a land would lose it.
+-- ability in ascending order.
 --
 -- The PRINTED question, asked by Parun.Engine.Projection.View's viewOfCard,
 -- which has no layer 6 to consult. Every projected reader goes through
--- intrinsicManaOf below; Parun.ProjectionSpec's "CR 305.6 / 602.1 a Mountain
--- has an activated ability in every view builder" holds the builders to one
--- answer.
+-- intrinsicManaOf below (Parun.ProjectionSpec's "CR 305.6 / 602.1 a Mountain
+-- has an activated ability in every view builder").
 intrinsicMana :: Set.Set CardType.CardType -> Set.Set Subtype.Subtype -> [ManaType.ManaType]
 intrinsicMana cardTypes subtypes =
   if Set.member CardType.Land cardTypes
@@ -53,10 +47,10 @@ intrinsicMana cardTypes subtypes =
     else []
 
 -- | The same CR 305.6 question asked of a PROJECTED object: CR 613.1f's layer-6
--- "loses all abilities" takes this ability with the printed ones, so a Dryad
--- Arbor under Humility taps for nothing. Every projected view reads it here, so
--- that Filter.HasActivatedAbility and the mana route cannot disagree about one
--- object. CR 305.7's layer-4 strip needs no clause: it rewrites `subtypes`.
+-- "loses all abilities" takes this ability with the printed ones. Every
+-- projected view reads it here, so that Filter.HasActivatedAbility and the mana
+-- route cannot disagree about one object. CR 305.7's layer-4 strip needs no
+-- clause: it rewrites `subtypes`.
 intrinsicManaOf :: PC.ProjectedCharacteristics -> [ManaType.ManaType]
 intrinsicManaOf pc =
   if Set.member AbilityKind.ManaAbility (PC.lostAbilities pc)
@@ -68,8 +62,7 @@ intrinsicManaOf pc =
 inPrintedOrder :: PC.ProjectedCharacteristics -> [Subtype.Subtype]
 inPrintedOrder pc = filter (\x -> Set.member x (PC.subtypes pc)) (PC.printedSubtypes pc) <> Set.toAscList (Set.difference (PC.subtypes pc) (Set.fromList (PC.printedSubtypes pc)))
 
--- | CR 205.3i / 305.6: Forest, Island, Mountain, Plains or Swamp -- the five
--- `subtypeMana` names, so the list exists once.
+-- | CR 205.3i / 305.6, off `subtypeMana`, so the list exists once.
 isBasicLandType :: Subtype.Subtype -> Bool
 isBasicLandType = Maybe.isJust . subtypeMana
 
@@ -77,7 +70,6 @@ isBasicLandType = Maybe.isJust . subtypeMana
 isPlaneswalkerType :: Subtype.Subtype -> Bool
 isPlaneswalkerType = Set.member CardType.Planeswalker . correlatedCardTypes
 
--- | CR 205.3: is this subtype on the family's list.
 inFamily :: SubtypeFamily.SubtypeFamily -> Subtype.Subtype -> Bool
 inFamily family = case family of
   SubtypeFamily.BasicLandType -> isBasicLandType
@@ -124,12 +116,9 @@ printedOnly =
       Subtype.ThunderJunction
     ]
 
--- | CR 205.3: does some CR 205.3 list name this subtype.
 inRules :: Subtype.Subtype -> Bool
 inRules x = Set.notMember x printedOnly
 
--- | CR 205.3: every subtype some CR 205.3 list names, what enumerating a
--- family ranges over.
 everyInRules :: [Subtype.Subtype]
 everyInRules = filter inRules [minBound ..]
 
@@ -168,13 +157,8 @@ everyInFamily family = Map.findWithDefault Set.empty family everyByFamily
 everyByFamily :: Map.Map SubtypeFamily.SubtypeFamily (Set.Set Subtype.Subtype)
 everyByFamily = Map.fromList (fmap (\family -> (family, Set.fromList (filter (inFamily family) everyInRules))) [minBound ..])
 
--- | CR 205.3m's list, everyInFamily's.
---
--- Sieved out of everyInRules through isCreatureType rather than written out,
--- so it cannot disagree with Parun.Types.Subtype.creatureTypeWord; a subtype
--- added there joins this set in the same edit. That is the opposite call from
--- Parun.Engine.Mana's five colours, and the reason is size: CR 105.1 names five,
--- where CR 205.3m names hundreds and parun already holds the list once.
+-- | CR 205.3m's list, sieved through isCreatureType rather than written out, so
+-- it cannot disagree with Parun.Types.Subtype.creatureTypeWord.
 everyCreatureType :: Set.Set Subtype.Subtype
 everyCreatureType = everyInFamily SubtypeFamily.CreatureType
 
@@ -184,8 +168,7 @@ everyCreatureType = everyInFamily SubtypeFamily.CreatureType
 --
 -- A SET, because two families are shared: creatures and kindreds (CR 205.3m),
 -- instants and sorceries (CR 205.3k). A single answer would strip a Kindred
--- permanent's creature types. Spacecraft is the one word two unshared families
--- both list (CR 205.3g, 205.3n).
+-- permanent's creature types.
 --
 -- The fallthrough answers the EMPTY set, which the caller reads as "no family
 -- known, so no card type can strip it". Unreachable: Parun.SubtypeSpec holds
@@ -428,8 +411,7 @@ correlatedCardTypes subtype
       Subtype.Undercity -> Set.singleton CardType.Dungeon
       -- CR 205.3q's one battle type.
       Subtype.Siege -> Set.singleton CardType.Battle
-      -- CR 205.3k: instants and sorceries SHARE the spell types, so a spell
-      -- type answers with both.
+      -- CR 205.3k: instants and sorceries SHARE the spell types.
       Subtype.Adventure -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Arcane -> Set.fromList [CardType.Instant, CardType.Sorcery]
       Subtype.Lesson -> Set.fromList [CardType.Instant, CardType.Sorcery]

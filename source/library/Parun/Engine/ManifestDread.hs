@@ -1,7 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- | CR 701.62, manifest dread. A keyword action's procedure is rulebook, so it
--- lives here.
+-- | CR 701.62, manifest dread.
 --
 -- One opcode rather than three instructions because CR 701.62b's trigger
 -- watches the PROCESS: it fires once, after the whole of it, even when some or
@@ -36,8 +35,7 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.40a's face-down 2\/2, the listing being the rule's and never a
--- card's. A settled count rather than a Quantity, Parun.Engine.Cloak.riders'
--- reason: the rule states no counters.
+-- card's.
 riders :: EntryRiders.EntryRiders Natural.Natural ability
 riders =
   EntryRiders.defaultValue
@@ -59,17 +57,15 @@ riders =
 --
 -- "Not manifested this way" is read off the board after the manifest: a
 -- looked-at card still in the library is one the manifest did not take, which
--- covers CR 701.40f's refusal (Grafdigger's Cage) as well as the card never
--- chosen. A card a CR 614 replacement sent elsewhere has left the library and
--- is put nowhere.
+-- covers CR 701.40f's refusal as well as the card never chosen. A card a CR 614
+-- replacement sent elsewhere has left the library and is put nowhere.
 --
 -- The event is recorded unconditionally (CR 701.62b), carrying the cards the
--- graveyard move left IN a graveyard; one a replacement sent elsewhere (Leyline
--- of the Void) was not put there.
+-- graveyard move left IN a graveyard; one a replacement sent elsewhere was not
+-- put there.
 --
--- The answer is the permanent the manifest put onto the battlefield, read off
--- the move and never off the choice, so CR 701.40f's refused manifest answers
--- nothing.
+-- The answer is read off the move and never off the choice, so CR 701.40f's
+-- refused manifest answers nothing.
 manifestDread :: Settle.Settle -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
 manifestDread settle source pid = do
   gs <- State.get
