@@ -330,7 +330,7 @@ sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 -- CR 601.2h: what a cost sacrificed that isn't its text's "the sacrificed
 -- creature", sacrificedPermanent: what "sacrifice this" took, the Food a forage
 -- did (CR 701.61a), and what a part another effect's cost lent did
--- (Parun.Engine.Cost.payKeeping). Read only by Game.activationPaidFor. Not a CR
+-- (Parun.Engine.Cost.payKeeping). Read only by Game.sacrificedToPay. Not a CR
 -- 609.7a referent: Parun.Engine.Resolve.Common.referentsOfBindings drops it.
 sacrificedBeside :: SlotName.SlotName
 sacrificedBeside = SlotName.MkSlotName (Text.pack "thatPermanentSacrificedBeside")
