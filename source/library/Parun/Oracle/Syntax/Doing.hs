@@ -92,7 +92,7 @@ holds s e = case e of
       Just verb <- lookup (MoveToZone.zone m) ([(Zone.Exile, "exiled"), (Zone.Hand, "returned")] <> (Monad.guard (several (MoveToZone.ref m)) *> [(Zone.Battlefield, "returned")])) ->
         -- What was a permanent is asked as it last was there (CR 608.2h).
         let (reading, kind) = if carded then (BoundReading.AsBound, Noun.Card) else (BoundReading.BeforeMove, Noun.Permanent)
-         in [MkHold (MoveToZone.slot m) (\slot -> Effect.MoveToZone m {MoveToZone.slot = slot}) (doing [verb] reading kind (described s (MoveToZone.ref m)))]
+         in [MkHold (MoveToZone.slot m) (\slot -> Effect.MoveToZone m {MoveToZone.slot = slot}) (doing (verb : (Monad.guard (MoveToZone.zone m == Zone.Exile) *> ["put into exile"])) reading kind (described s (MoveToZone.ref m)))]
   Effect.Mill m
     | Maybe.isNothing (Mill.tally m) ->
         let hold = MkHold (Mill.slot m) (\slot -> Effect.Mill m {Mill.slot = slot})

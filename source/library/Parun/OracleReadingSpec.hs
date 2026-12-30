@@ -85,6 +85,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -122,6 +123,7 @@ import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
+import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntriesTrigger as EntriesTrigger
@@ -2905,6 +2907,114 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "unseen" (fmap taken [Scope.Bare, Scope.Unseen]) [[False], [True]]
     -- A spell's exiled card out of reach is no pile of a source's.
     Spec.assertEqWith s "no source" (Foldable.length (Ability.parse Scope.empty (Text.pack "search your library for a card with the same name as the exiled card, reveal it, put it into your hand, then shuffle."))) 0
+
+  -- CR 201.2, 406.3, 601.3, 607.2a, 608.2d, 614.1a, 702.1c.
+  Spec.it s "reads one card of an exiled pile, the others, and what shares a name or a keyword" $ do
+    let wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        standing = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature)}
+        heard = Ability.parse standing . Text.pack
+        effects a = do
+          m <- case a of
+            Ability.Spell m -> [m]
+            Ability.Triggered x -> [TriggeredAbility.modal x]
+            Ability.Activated x -> [ActivatedAbility.modal x]
+            _ -> []
+          mode <- Foldable.toList (Modal.modes m)
+          clause <- Foldable.toList (Mode.clauses mode)
+          Foldable.toList (Clause.effects clause)
+    Foldable.for_
+      [ "{1}: Choose a card exiled with ~. You may play that card this turn.",
+        "Pay 1 life: Choose a creature card exiled with ~.",
+        "~ has all activated and triggered abilities of the last chosen card.",
+        "{T}: Choose target card exiled with ~. You may cast that card this turn without paying its mana cost. If that spell would be put into a graveyard, put it on the bottom of its owner's library instead.",
+        "Whenever ~ attacks, choose a card at random exiled with ~ and put that card into its owner's hand.",
+        "At the beginning of your end step, choose a card at random exiled with ~ and put it onto the battlefield tapped.",
+        "{T}: Choose a card at random that was exiled with ~. Put that card into its owner's hand.",
+        "When ~ dies, return a card exiled with it at random to its owner's hand.",
+        "Whenever a nontoken creature dies, you may exile that card. If you do, return each other card exiled with ~ to its owner's graveyard.",
+        "Whenever ~ attacks, exile up to one other target creature until ~ leaves the battlefield. If a creature is put into exile this way, return each other card exiled with ~ to the battlefield under its owner's control.",
+        "{T}: Return a creature card exiled with ~ to the battlefield under your control. Return each other card exiled with ~ to its owner's hand.",
+        "At the beginning of your upkeep, you may exile all cards from your hand face down. If you do, put all other cards you own exiled with ~ into your hand.",
+        "{X}, {T}: You may cast any number of spells from among cards exiled with ~ with total mana value X or less without paying their mana costs.",
+        "{T}: Cast any number of cards exiled with ~ without paying their mana costs.",
+        "Whenever ~ attacks, you may cast an instant or sorcery spell from among cards exiled with it. If that spell would be put into a graveyard, put it on the bottom of its owner's library instead.",
+        "Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.",
+        "You may cast spells from among cards exiled with ~. You can't cast more than one spell this way each turn.",
+        "Once during each of your turns, you may play a land or cast a spell from among the cards exiled with ~ without paying its mana cost.",
+        "{T}: Until end of turn, you may play cards exiled with ~. Spells you cast this way cost {2} less to cast.",
+        "{T}: Until end of turn, you may play a card exiled with ~ without paying its mana cost.",
+        "When ~ enters, each opponent exiles a card from their hand until ~ leaves the battlefield.",
+        "When ~ enters, look at target opponent's hand. You may exile a nonland card from it. For as long as that card remains exiled, its owner may play it. A spell cast this way costs {2} more to cast.",
+        "{T}: Look at the top card of your library. You may exile it face down.",
+        "Whenever ~ deals combat damage to a player, look at the top card of their library, then exile it face down. For as long as it remains exiled, you may play it.",
+        "As long as a card exiled with ~ has flying, ~ has flying. The same is true for first strike, landwalk, protection, and trample.",
+        "~ has flying as long as a card exiled with it has flying. The same is true for first strike, hexproof, and vigilance.",
+        "If a creature card with flying was exiled with ~'s delve ability, ~ has flying. The same is true for first strike and haste.",
+        "As long as a creature card with flying is in a graveyard, ~ has flying. The same is true for fear and shroud.",
+        "As long as a card exiled with ~ is a creature card, ~ has the power, toughness, and creature types of the last creature card exiled with it. It's still a Shapeshifter.",
+        "Whenever you cast an instant or sorcery spell that has the same name as a card in your graveyard, draw a card.",
+        "Whenever a nontoken creature you control enters, if it doesn't have the same name as another creature you control or a creature card in your graveyard, draw a card.",
+        "When ~ enters, if you control two or more nonland, nontoken permanents with the same name as one another, draw a card.",
+        "{T}: Reveal the top card of your library. If it has the same name as a card in your graveyard, put it into your graveyard. Otherwise, draw a card.",
+        "When ~ enters, you may search your library for a card with the same name as another creature you control, reveal it, put it into your hand, then shuffle."
+      ]
+      (wanting standing)
+    Foldable.for_
+      [ "Search your library for a card, exile it face down, then shuffle. For as long as that card remains exiled, you may play it.",
+        "Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled.",
+        "Search your library for a card, exile it face down, then shuffle. You may cast the exiled card without paying its mana cost if that spell's mana value is 4 or less. Put the exiled card into your hand if it wasn't cast this way.",
+        "Look at the top two cards of target opponent's library and exile those cards face down. You may play those cards for as long as they remain exiled, and mana of any type can be spent to cast them.",
+        "Look at the top card of each player's library, then exile those cards face down. You may play them without paying their mana costs for as long as they remain exiled.",
+        "Each player mills four cards. Then you may exile a creature or planeswalker card from each graveyard.",
+        "Return target creature card and all other cards with the same name as that card from your graveyard to your hand.",
+        "Return target creature card and all other cards with the same name as that card from your graveyard to the battlefield tapped.",
+        "Exile target nonland card from a graveyard, all other cards from graveyards with the same name as that card, and all permanents with that name.",
+        "Target player reveals their hand. That player discards all nonland cards with the same name as another card in their hand.",
+        "Search your library for a card with the same name as target nontoken creature, put that card onto the battlefield, then shuffle.",
+        "Search your library for an instant or sorcery card with the same name as a card in your graveyard, reveal it, put it into your hand, then shuffle.",
+        "Search your library for up to five land cards that have different names, exile them, then shuffle.",
+        "Choose target nontoken creature you control that doesn't have the same name as a token you control. Create a token that's a copy of it.",
+        "Sacrifice all Reflections you control."
+      ]
+      (wanting Scope.empty)
+    -- "Other" is than the card the ability itself has just moved, and is of no pile
+    -- where it moved none.
+    let others text = do
+          Effect.MoveToZone m <- heard text >>= effects
+          ObjectRef.EachCardInExiledPile e <- [MoveToZone.ref m]
+          [EachCardInExiledPile.filter e]
+        bound = Just . Filter.Not . Filter.IsBound . SlotName.MkSlotName . Text.pack
+    Spec.assertEqWith s "other than the one exiled" (others "whenever a nontoken creature dies, exile it, then return each other card exiled with ~ to its owner's graveyard.") [bound "exiled"]
+    Spec.assertEqWith s "other than the one returned" (others "{t}: return a creature card exiled with ~ to the battlefield under your control. return each other card exiled with ~ to its owner's hand.") [bound "returned"]
+    Spec.assertEqWith s "other than nothing" (Foldable.length (heard "{t}: return each other card exiled with ~ to its owner's hand.")) 0
+    -- Of a card looked for, "another creature" is any but the source; of a
+    -- permanent, any but that permanent.
+    let sharers f = case f of
+          Filter.And fs -> foldMap sharers fs
+          Filter.Not g -> sharers g
+          Filter.Shares Trait.Name (Anchor.AnyObject _ _ inclusion g) -> [(inclusion, Foldable.elem (Filter.Not Filter.IsSource) (case g of Filter.And gs -> gs; _ -> [g]))]
+          _ -> []
+        sought = do
+          Effect.Search x <- heard "when ~ enters, search your library for a card with the same name as another creature you control, reveal it, put it into your hand, then shuffle." >>= effects
+          sharers (Search.filter x)
+        aimed = do
+          Ability.Activated a <- heard "{t}: destroy target creature that doesn't have the same name as another creature you control."
+          mode <- Foldable.toList (Modal.modes (ActivatedAbility.modal a))
+          slot <- Foldable.toList (Mode.targetSlots mode)
+          foldMap sharers (TargetSlot.filter slot)
+    Spec.assertEqWith s "another than the source" sought [(SelfInclusion.IncludesCandidate, True)]
+    Spec.assertEqWith s "another than itself" aimed [(SelfInclusion.ExcludesCandidate, False)]
+    -- CR 702.1c: a keyword named without its quality is any of the family.
+    let shared = do
+          Ability.Static x <- heard "as long as a card exiled with ~ has flying, ~ has flying. the same is true for first strike, protection, and hexproof."
+          Modification.GainKeywordsAmong k _ _ <- foldMap (Foldable.toList . StaticAbility.modifications) (Static.changes x)
+          [k]
+    Spec.assertEqWith s "the same is true" shared [KeywordDesignator.OfKeyword Keyword.Flying, KeywordDesignator.OfKeyword Keyword.FirstStrike, KeywordDesignator.OfFamily KeywordFamily.Protection, KeywordDesignator.OfFamily KeywordFamily.Hexproof]
+    Spec.assertEqWith s "another keyword" (Foldable.length (heard "as long as a card exiled with ~ has flying, ~ has reach. the same is true for first strike and haste.")) 0
+    -- A choice that nothing after it speaks of is the one "last chosen".
+    let chosen text = fmap (\e -> case e of Effect.ChoosePermanents _ -> "now"; Effect.ChooseQuality q | ChooseQuality.linked q -> "last"; _ -> "") (heard text >>= effects)
+    Spec.assertEqWith s "chosen for later" (chosen "{1}: choose a creature card exiled with ~.") ["last"]
+    Spec.assertEqWith s "chosen for now" (chosen "{1}: choose a creature card exiled with ~. you may play that card this turn.") ["now", ""]
 
   -- CR 107.1, 202.3, 208.1, 700.5.
   Spec.it s "reads amounts of mana spent, and amounts something is described by" $ do

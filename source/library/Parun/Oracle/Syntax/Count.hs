@@ -160,7 +160,7 @@ objects number =
             Grammar.partial
               (\((fs, (zone, whose)), f) -> Just (members zone whose (Noun.conjunction (filter (/= Filter.And []) fs <> [f]))))
               (\c -> case Count.scope c of Scope.Type.InZone z | (f : _, fs) <- List.partition (Maybe.isJust . Noun.namesakeOf) (Noun.conjuncts (Count.filter c)) -> Just ((fs, (InZone.zone z, InZone.player z)), f); _ -> Nothing)
-              (Grammar.both (Grammar.both (Noun.phrase Noun.Card number) pile) Noun.sharing)
+              (Grammar.both (Grammar.both (Noun.phrase Noun.Card number) pile) (Noun.sharing Noun.Card))
         ]
 
 -- | Whether that is who controls something, said by 'place' and not by the noun.

@@ -38,7 +38,7 @@
                               }
                             }
                           },
-                          "slot": "revealed"
+                          "slot": "shown"
                         }
                       }
                     ]
@@ -59,7 +59,7 @@
                                 "value": [
                                   {
                                     "type": "IsBound",
-                                    "value": "revealed"
+                                    "value": "shown"
                                   },
                                   {
                                     "type": "Shares",
@@ -93,7 +93,7 @@
                               }
                             }
                           },
-                          "slot": "matches"
+                          "slot": "asked"
                         }
                       }
                     ]
@@ -102,10 +102,10 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "Exactly",
+                        "comparison": "AtLeast",
                         "measured": {
                           "type": "InSlot",
-                          "value": "matches"
+                          "value": "asked"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -119,8 +119,9 @@
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "revealed"
+                            "value": "shown"
                           },
+                          "slot": "put",
                           "zone": "Graveyard"
                         }
                       }
@@ -133,7 +134,7 @@
                         "comparison": "Exactly",
                         "measured": {
                           "type": "InSlot",
-                          "value": "matches"
+                          "value": "asked"
                         },
                         "threshold": {
                           "type": "Literal",

@@ -161,7 +161,7 @@ actions verb who = do
       whole = cards scope Nothing
       hand = their <> " hand"
       revealing slot ref = Effect.Reveal Reveal.MkReveal {Reveal.ref = ref, Reveal.slot = slot, Reveal.revealer = Nothing}
-      reveals, randomly, described, exiles, emptied, partly, disposes, banishes :: Grammar Effect
+      reveals, randomly, described, exiles, detained, emptied, partly, disposes, banishes :: Grammar Effect
       -- Card data leaves the slot out where nothing reads it.
       reveals =
         exposing True $
@@ -208,6 +208,12 @@ actions verb who = do
           (\((n, f), down) -> hidden_ down (moving Zone.Exile Nothing (picked f n)))
           (\e -> case e of Effect.MoveToZone m | ObjectRef.ChosenCardInHand c <- MoveToZone.ref m -> Just ((ChosenCardInHand.count c, ChosenCardInHand.filter c), EntryRiders.exiledFaceDown (MoveToZone.riders m)); _ -> Nothing)
           (Grammar.both (Grammar.before (verb "exile" "exiles") (Grammar.after (Grammar.choice [single, Grammar.both (Grammar.after (exactly numbered) " ") (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural))]) (" from " <> hand))) (Grammar.choice [Pile.facing, Grammar.exactly "" False]))
+      -- CR 610.3.
+      detained =
+        Grammar.embed
+          (\(n, f) -> moving Zone.Exile (Just (MoveDuration.UntilLeavesTheBattlefield Nothing)) (picked f n))
+          (\e -> case e of Effect.MoveToZone m | ObjectRef.ChosenCardInHand c <- MoveToZone.ref m -> Just (ChosenCardInHand.count c, ChosenCardInHand.filter c); _ -> Nothing)
+          (Grammar.admitting (\s _ -> Scope.permanent s) (Grammar.before (verb "exile" "exiles") (Grammar.after single (" from " <> hand <> " until " <> Reference.self <> " leaves the battlefield"))))
       -- "Exile all cards from your hand face down".
       emptied =
         Grammar.partial
@@ -223,6 +229,7 @@ actions verb who = do
     Grammar.exactly (verb "discard" "discards" <> hand) (discarding Nothing whole),
     described,
     Move.exiling (Reference.forgetting (Grammar.choice [exiles, emptied])),
+    Reference.forgetting detained,
     partly,
     Grammar.exactly (verb "shuffle" "shuffles" <> hand <> " and graveyard into " <> their <> " library") shuffled,
     Reference.forgetting disposes
@@ -330,6 +337,13 @@ choose offered =
                   done (moving Zone.Exile (Just (MoveDuration.UntilLeavesTheBattlefield Nothing)) . among slot) (moved Monad.>=> found slot) one (Grammar.choice (fmap (\w -> Grammar.word (w <> " until " <> Reference.self <> " leaves the battlefield")) (take 2 exiling)))
                 ]
    in Reference.noting (\_ s -> s {Scope.hand = Nothing}) (Reference.forgetting (Grammar.admitting (\s _ -> fmap Scope.holder (Scope.hand s) /= Just Reference.you) (Move.exiling (over ["choose ", "you choose "] taking))))
+
+-- | "Exile a nonland card from it", of a hand looked at, after "you may".
+plucked :: Grammar Effect
+plucked =
+  let lone h = Scope.entire h && Scope.lookedAt h && Scope.holder h /= Reference.you
+      taking h = Grammar.embed (moving Zone.Exile Nothing . among (Scope.shownIn h)) (moved Monad.>=> found (Scope.shownIn h)) (Grammar.admitting (\_ _ -> lone h) (Grammar.before "exile " (oneOf h)))
+   in Reference.noting (\_ s -> s {Scope.hand = Nothing}) (Reference.forgetting (Move.exiling (over ["exile "] taking)))
 
 -- | "Choose a nonland card from it", after "you may" and before "if you do": the
 -- choice is what is taken or not, and what is done comes after it.

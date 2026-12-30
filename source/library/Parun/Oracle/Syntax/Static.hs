@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Static where
 
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
@@ -20,6 +21,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
@@ -48,6 +50,7 @@ import qualified Parun.Types.AffectPlayers as AffectPlayers
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AffectedUnless as AffectedUnless
+import qualified Parun.Types.AgainstLastCardExiledWith as AgainstLastCardExiledWith
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AloneUnless as AloneUnless
 import qualified Parun.Types.Anchor as Anchor
@@ -93,6 +96,7 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
@@ -101,6 +105,7 @@ import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -110,6 +115,7 @@ import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LimitUnless as LimitUnless
@@ -144,6 +150,7 @@ import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.RulePermission as RulePermission
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
@@ -542,7 +549,70 @@ statics quotation =
             Grammar.parse = Grammar.parse (Grammar.partial make (const Nothing) stated),
             Grammar.render = \scope s -> Foldable.concatMap (Grammar.render stated scope) (filter ((== Just s) . make) (matches s))
           }
-   in Grammar.choice [sentence, continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing]
+   in Grammar.choice [sentence, continued quotation, stripping quotation, chained quotation, animated quotation, retaining quotation, controlling, elective, wakeful, ambushing, everywhere quotation, inert, capped, taxed, burdened, haunting quotation, Grammar.mentioning ". otherwise, " (contrasted quotation), Grammar.mentioning " instead" (replacing quotation), piercing, Grammar.mentioning ". the same is true for " assembled, inheriting, imitating]
+
+-- | "As long as a card exiled with ~ has flying, ~ has flying. The same is true
+-- for first strike, ..." (CR 702.1c): each such keyword the cards given have.
+assembled :: Grammar Statics
+assembled =
+  let make (who, ((holders, among), ks)) = fmap (\each -> mempty {changes = [while who Nothing (fmap (\k -> Modification.GainKeywordsAmong k holders among) each)]}) (NonEmpty.nonEmpty ks)
+      match s = case changes s of
+        [a] -> do
+          (holders, among) <- Maybe.listToMaybe (Maybe.mapMaybe (\m -> case m of Modification.GainKeywordsAmong _ holders among -> Just (holders, among); _ -> Nothing) (Foldable.toList (StaticAbility.modifications a)))
+          ks <- traverse (\m -> case m of Modification.GainKeywordsAmong k _ _ -> Just k; _ -> Nothing) (Foldable.toList (StaticAbility.modifications a))
+          Just (StaticAbility.affected a, ((holders, among), ks))
+        _ -> Nothing
+      creature = Filter.HasCardType CardType.Creature
+      exile = KeywordHolders.InZone Zone.Exile
+      blood = Filter.HasCounters Comparison.AtLeast (Operand.Literal 1) (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "blood")))
+      -- Where the first of the keywords is said of the cards.
+      sources =
+        [ (" exiled with ", "As long as a card exiled with " <> Reference.self <> " has ", "", (exile, Exiled.linked)),
+          (" is in a graveyard", "As long as a creature card with ", " is in a graveyard", (KeywordHolders.InZone Zone.Graveyard, creature)),
+          ("delve", "If a creature card with ", " was exiled with " <> Reference.self <> "'s delve ability", (KeywordHolders.EverExiledWithSource, creature)),
+          ("blood", "As long as an exiled creature card with a blood counter on it has ", "", (exile, Filter.And [creature, blood]))
+        ]
+      again = ". The same is true for "
+      -- The first is said twice.
+      twice :: Grammar (KeywordDesignator.KeywordDesignator Keyword.Keyword, (Affected.Affected, (KeywordDesignator.KeywordDesignator Keyword.Keyword, [KeywordDesignator.KeywordDesignator Keyword.Keyword]))) -> Grammar (Affected.Affected, [KeywordDesignator.KeywordDesignator Keyword.Keyword])
+      twice = Grammar.partial (\(k, (who, (l, ks))) -> Monad.guard (k == l) *> Just (who, k : ks)) (\(who, ks) -> fmap (\(k, more) -> (k, (who, (k, more)))) (List.uncons ks))
+      others = Grammar.before again (Grammar.listed "and" designated)
+      gaining = Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " has ") (Grammar.both designated others)
+      of_ held = Grammar.partial (\(who, ks) -> Just (who, (held, ks))) (\(who, (other, ks)) -> Monad.guard (other == held) *> Just (who, ks))
+      before_ (_, front, back, held) = of_ held (twice (Grammar.both (Grammar.before front (Grammar.after designated (back <> ", "))) gaining))
+      -- "~ has flying as long as a card exiled with it has flying".
+      after_ =
+        let pile = Grammar.choice [Grammar.word "it", Scope.rarely (Grammar.word Reference.self)]
+            said = Grammar.partial (\((who, k), ((), (l, ks))) -> Just (k, (who, (l, ks)))) (\(k, (who, (l, ks))) -> Just ((who, k), ((), (l, ks))))
+         in of_ (exile, Exiled.linked) (twice (said (Grammar.both (Grammar.both (Grammar.after (subject Oracle.Filter.Singular) " has ") designated) (Grammar.both (Grammar.before " as long as a card exiled with " (Grammar.after pile " has ")) (Grammar.both designated others)))))
+   in Grammar.partial make (\s -> Monad.mfilter ((== Just s) . make) (match s)) (Grammar.choice (after_ : fmap before_ sources))
+
+-- | A keyword by its name: any of a family where that says no whole one, as
+-- "hexproof" and "protection" do (CR 702.1c).
+designated :: Grammar (KeywordDesignator.KeywordDesignator Keyword.Keyword)
+designated =
+  let families = (Text.pack "landwalk", KeywordDesignator.OfFamily KeywordFamily.Landwalk) : Foldable.concatMap (\k -> fmap (\w -> (w, KeywordDesignator.OfFamily k)) (filter (Text.all Char.isAlpha) (Oracle.Keyword.family k))) [minBound .. maxBound]
+      whole = Foldable.concatMap (\k -> fmap (\w -> (Text.toLower w, KeywordDesignator.OfKeyword k)) (take 1 (Oracle.Keyword.printed Text.empty k))) Oracle.Keyword.standalone
+   in Grammar.spelled (families <> filter (\(w, _) -> Foldable.notElem w (fmap fst families)) whole)
+
+-- | "~ has all activated and triggered abilities of the last chosen card" (CR
+-- 607.2d).
+inheriting :: Grammar Statics
+inheriting =
+  let given = Modification.GainCardAbilities CardAbilities.MkCardAbilities {CardAbilities.from = LentCards.InExile, CardAbilities.cards = Filter.IsExiledWithSource ExiledPile.LastChosen, CardAbilities.triggered = True, CardAbilities.only = Nothing, CardAbilities.loyalty = Nothing, CardAbilities.restrictions = []}
+   in Grammar.exactly (Reference.self <> " has all activated and triggered abilities of the last chosen card") mempty {changes = [while (Affected.Matching Filter.IsSource) Nothing (NonEmpty.singleton given)]}
+
+-- | "~ has the power, toughness, and creature types of the last creature card
+-- exiled with it" (CR 613.4b, CR 205.1a).
+imitating :: Grammar Statics
+imitating =
+  let creature = Filter.HasCardType CardType.Creature
+      last_ = Quantity.AgainstLastCardExiledWith . AgainstLastCardExiledWith.MkAgainstLastCardExiledWith creature
+      any_ = Condition.Type.Compares (Compares.MkCompares (last_ (Quantity.Literal 1)) Comparison.AtLeast (Quantity.Literal 1))
+      given =
+        Modification.SetBasePowerToughness SetBasePowerToughness.MkSetBasePowerToughness {SetBasePowerToughness.power = Just (last_ (Quantity.Measure Measure.Power)), SetBasePowerToughness.toughness = Just (last_ (Quantity.Measure Measure.Toughness))}
+          NonEmpty.:| [Modification.SetCreatureSubtypesOfLastCardExiledWith creature, Modification.CreatureSubtype ChangeMode.InAddition Subtype.Shapeshifter]
+   in Grammar.exactly ("As long as a card exiled with " <> Reference.self <> " is a creature card, " <> Reference.self <> " has the power, toughness, and creature types of the last creature card exiled with it. It's still a Shapeshifter") mempty {changes = [while (Affected.Matching Filter.IsSource) (Just any_) given]}
 
 -- | "You may have ~ assign its combat damage as though it weren't blocked" (CR
 -- 510.1c).

@@ -131,7 +131,12 @@ look =
 
 -- | Whose library an instruction to you names.
 whoseLibrary :: Grammar PlayerRef.PlayerRef
-whoseLibrary = Grammar.choice [Grammar.exactly "your library" Reference.you, Grammar.after Reference.player "'s library"]
+whoseLibrary =
+  Grammar.choice
+    [ Grammar.exactly "your library" Reference.you,
+      Grammar.after Reference.player "'s library",
+      Scope.rarely (Grammar.embed PlayerRef.InSlot (\p -> case p of PlayerRef.InSlot slot -> Just slot; _ -> Nothing) (Reference.they "their library"))
+    ]
 
 -- | "The top card of your library", "the top four cards of their library", the
 -- last words given.
@@ -543,8 +548,8 @@ instruction manner =
       only = Grammar.embed pure (\as -> case as of [a] -> Just a; _ -> Nothing)
       moves = [reveal manner, exile manner]
    in case manner of
-        Told -> Grammar.choice (only (arrange manner) : put manner : separated : only singled : facedown : fmap only moves)
-        Offered -> Grammar.choice (only (arrange manner) : put manner : fmap only moves)
+        Told -> Grammar.choice (only (arrange manner) : put manner : separated : only singled : facedown manner : fmap only moves)
+        Offered -> Grammar.choice (only (arrange manner) : put manner : facedown manner : fmap only moves)
         Allowed ->
           let -- "You may put one of them" as a choice of none or one.
               loosened = Reference.laxly (Grammar.partial (traverse loosen) (const Nothing) (instruction Offered))
@@ -552,16 +557,30 @@ instruction manner =
 
 -- | "Exile one of them face down", "exile it face down", which having looked at it
 -- you may go on doing (CR 406.3).
-facedown :: Grammar [Effect]
-facedown =
-  let hide ref = case putting ref (Zone.Exile, (TapState.Untapped, LibraryPlacement.defaultValue)) of
-        Effect.MoveToZone m -> [Effect.MoveToZone m {MoveToZone.slot = Just exiledSlot, MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.exiledFaceDown = True}}, Effect.GrantLookAtExiled GrantLookAtExiled.MkGrantLookAtExiled {GrantLookAtExiled.cards = ObjectRef.InSlot exiledSlot, GrantLookAtExiled.player = Reference.you, GrantLookAtExiled.followsExiler = False}]
-        e -> [e]
-      match es = case es of
-        Effect.MoveToZone m : _ | hide (MoveToZone.ref m) == es -> Just (MoveToZone.ref m)
-        _ -> Nothing
-      hiding number = Reference.noting (\_ s -> s {Scope.hidden = Just (exiledSlot, number == Oracle.Filter.Plural)}) (Grammar.partial (Just . hide) match (Grammar.before "exile " (Grammar.after (ofNumber number (Grammar.choice [picked Told, held])) " face down")))
+facedown :: Manner -> Grammar [Effect]
+facedown manner =
+  let hiding number = Reference.noting (const (concealing number)) (Grammar.partial (Just . hide) hid (Grammar.before "exile " (Grammar.after (ofNumber number (Grammar.choice [picked manner, held, everyOne])) " face down")))
+      -- All the cards looked at, which are several.
+      everyOne =
+        let whole pile = Monad.guard (not (Scope.parted pile) && Scope.left pile /= Just 1) *> Just (Oracle.Filter.Plural, ObjectRef.InSlot (Scope.cards pile))
+         in from (\pile () -> whole pile) (\pile r -> Monad.guard (Just r == whole pile)) (\_ pile -> pile {Scope.parted = True, Scope.left = Just 0}) (Grammar.choice [Grammar.word "those cards", Scope.rarely (Grammar.word "them")])
    in Grammar.admitting (\s _ -> fmap Scope.act (Scope.pile s) == Just Scope.Looked) (Grammar.choice (fmap hiding [Oracle.Filter.Singular, Oracle.Filter.Plural]))
+
+-- | Cards exiled face down, which you may look at.
+hide :: ObjectRef.ObjectRef -> [Effect]
+hide ref = case putting ref (Zone.Exile, (TapState.Untapped, LibraryPlacement.defaultValue)) of
+  Effect.MoveToZone m -> [Effect.MoveToZone m {MoveToZone.slot = Just exiledSlot, MoveToZone.riders = (MoveToZone.riders m) {EntryRiders.exiledFaceDown = True}}, Effect.GrantLookAtExiled GrantLookAtExiled.MkGrantLookAtExiled {GrantLookAtExiled.cards = ObjectRef.InSlot exiledSlot, GrantLookAtExiled.player = Reference.you, GrantLookAtExiled.followsExiler = False}]
+  e -> [e]
+
+-- | 'hide', undone.
+hid :: [Effect] -> Maybe ObjectRef.ObjectRef
+hid es = case es of
+  Effect.MoveToZone m : _ | hide (MoveToZone.ref m) == es -> Just (MoveToZone.ref m)
+  _ -> Nothing
+
+-- | The scope once 'hide' has exiled so many.
+concealing :: Oracle.Filter.Number -> Scope.Scope -> Scope.Scope
+concealing number s = s {Scope.hidden = Just (exiledSlot, number == Oracle.Filter.Plural)}
 
 -- | "An opponent separates those cards into two piles. Put one pile into your
 -- hand and the other into your graveyard", or you do and an opponent chooses.
@@ -861,6 +880,7 @@ condition =
           Scope.rarely (done Scope.Revealed (Grammar.after described " is revealed this way")),
           Scope.rarely (done Scope.Revealed (Grammar.before "you reveal " (Grammar.after described " this way"))),
           Grammar.exactly ("it shares a creature type with " <> Reference.self) kin,
+          Grammar.before "it" (Grammar.embed pure (\fs -> case fs of [f] -> Just f; _ -> Nothing) (Grammar.admitting apart (Noun.namedAs " has the same name as " Noun.Card))),
           Grammar.before "it" (Grammar.embed pure (\fs -> case fs of [f] -> Just f; _ -> Nothing) (Grammar.admitting apart (Noun.akinAs " shares " " doesn't share ")))
         ]
           <> unmoved
@@ -976,7 +996,8 @@ permitted =
       -- What was exiled face down, whatever has been done with the rest since.
       unseen many =
         let named = if many then ["those cards", "the exiled cards"] else ["that card", "it", "the exiled card"]
-            worded s = foldMap (\(slot, number) -> Monad.guard (number == many) *> fmap (\literal -> Grammar.exactly literal (ObjectRef.InSlot slot)) named) (Scope.hidden s)
+            scarce = if many then ["them"] else []
+            worded s = foldMap (\(slot, number) -> Monad.guard (number == many) *> (fmap (\literal -> Grammar.exactly literal (ObjectRef.InSlot slot)) named <> fmap (\literal -> Scope.rarely (Grammar.exactly literal (ObjectRef.InSlot slot))) scarce)) (Scope.hidden s)
          in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (Grammar.choice (worded s)) s t, Grammar.render = \s r -> Grammar.render (Grammar.choice (worded s)) s r}
       deed =
         Grammar.choice
@@ -1056,11 +1077,17 @@ permitted =
         Effect.GrantPlayFromExile g | Just c <- GrantPlayFromExile.condition g -> Just (Effect.GrantPlayFromExile g {GrantPlayFromExile.condition = Nothing}, c)
         _ -> Nothing
       living = Grammar.partial (\(e, cost) -> Just (granting (\g -> g {GrantPlayFromExile.alternativeCost = Just cost}) e)) (\e -> case e of Effect.GrantPlayFromExile g | Just cost <- GrantPlayFromExile.alternativeCost g -> Just (granting (\h -> h {GrantPlayFromExile.alternativeCost = Nothing}) e, cost); _ -> Nothing) (Grammar.both (whole shaped) inLife)
+      -- "A spell cast this way costs {2} more to cast".
+      dearer =
+        Grammar.partial
+          (\(e, n) -> Just (granting (\g -> g {GrantPlayFromExile.increase = Integer.toNaturalSaturating n}) e))
+          (\e -> case e of Effect.GrantPlayFromExile g | GrantPlayFromExile.increase g > 0 -> Just (granting (\h -> h {GrantPlayFromExile.increase = 0}) e, toInteger (GrantPlayFromExile.increase g)); _ -> Nothing)
+          (Grammar.both (whole shaped) (Grammar.before ". a spell cast this way costs {" (Grammar.after Grammar.digits "} more to cast")))
       -- The source, exiled to pay the cost (CR 400.7j).
       itself = Grammar.exactly ("you may cast " <> Reference.self <> " for as long as it remains exiled") (permission Duration.Indefinite PermissionVerb.Cast (ObjectRef.InSlot Target.exiledSlot) ManaSpending.AsProduced)
       -- The source, which has died, where you own the card (CR 716.3).
       adventuring = Grammar.exactly "you may cast it from your graveyard as an Adventure until the end of your next turn" (granting (\g -> g {GrantPlayFromExile.zone = GrantZone.Graveyard}) (permission Duration.UntilEndOfYourNextTurn PermissionVerb.CastAsAdventure (ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong Target.becameSlot (Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)))) ManaSpending.AsProduced))
-   in Grammar.choice [whole shaped, whole suited, gated, during, living, itself, Grammar.admitting (\s _ -> Scope.departed s == Just Target.becameSlot || Foldable.elem Target.becameSlot (Scope.antecedent s)) adventuring]
+   in Grammar.choice [whole shaped, whole suited, gated, during, living, dearer, itself, Grammar.admitting (\s _ -> Scope.departed s == Just Target.becameSlot || Foldable.elem Target.becameSlot (Scope.antecedent s)) adventuring]
 
 -- | What is paid for a spell cast so, said in a sentence of its own (CR 118.9).
 inLife :: Grammar PermissionCost.PermissionCost
