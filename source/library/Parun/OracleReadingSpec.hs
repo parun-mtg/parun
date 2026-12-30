@@ -204,6 +204,7 @@ import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
+import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
@@ -2328,7 +2329,31 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Discard your hand. You gain 1 life for each card discarded this way.",
         "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way.",
         "Draw X cards. You lose life equal to the number of cards drawn this way.",
-        "Each opponent sacrifices a creature of their choice. You gain 1 life for each creature sacrificed this way."
+        "Each opponent sacrifices a creature of their choice. You gain 1 life for each creature sacrificed this way.",
+        "Exile all white creatures. For each creature exiled this way, its controller draws a card.",
+        "Exile all white creatures. For each creature exiled this way, its controller creates a 1/1 white Soldier creature token.",
+        "Destroy all creatures, then return a creature card put into a graveyard this way to the battlefield under your control.",
+        "Destroy all creatures. Return a creature card put into your graveyard this way to the battlefield under your control.",
+        "Destroy target creature. If a creature card is put into a graveyard this way, return it to the battlefield under your control.",
+        "Each player mills three cards. Exile up to two creature cards put into graveyards this way.",
+        "Mill four cards. Put each creature card milled this way onto the battlefield. They gain haste.",
+        "Target player discards two cards. Put up to one land card discarded this way onto the battlefield tapped under your control.",
+        "Discard a card. If you discard a land card this way, put it from your graveyard onto the battlefield tapped.",
+        "Each player discards a card. If you discarded a card this way, draw a card.",
+        "Sacrifice a land. If you sacrifice an Island this way, you lose 3 life.",
+        "Discard a card. If you discard a creature card this way, you gain life equal to that card's power.",
+        "Each player discards two cards, then draws a card for each land card they discarded this way.",
+        "Each player sacrifices a creature of their choice. You gain life equal to the total power of creatures you sacrificed this way.",
+        "Return target creature card from your graveyard to your hand. You gain life equal to the power of the card returned this way.",
+        "Look at the top four cards of your library. Put one of them into your hand and the rest into your graveyard. You gain life equal to the greatest power among creature cards put into your graveyard this way.",
+        "Look at the top four cards of your library. Put one of them into your hand and the rest into your graveyard. If you put a land card into your hand this way, you gain 3 life.",
+        "Target player mills two cards. If two cards that share a color were milled this way, repeat this process.",
+        "Draw a card, then discard two cards at random. If two cards that share a card type are discarded this way, you gain 3 life.",
+        "Mill two cards. If two cards that share all their card types were milled this way, you gain 3 life.",
+        "Destroy target creature if it's white. A creature destroyed this way can't be regenerated.",
+        "Exile each opponent's graveyard. When you do, choose up to one target creature card exiled this way. Create a token that's a copy of that card.",
+        "Exile up to two target cards from graveyards. You gain 1 life for each creature card exiled this way.",
+        "Exile all creature cards from target player's graveyard. You gain 1 life for each card exiled this way."
       ]
       (inWording Scope.empty)
     let effects text = do
@@ -2357,7 +2382,44 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- What the source's own abilities exiled is another card.
     let quoting = "arget creature gains \"whenever ~ deals combat damage to a player, copy the exiled card. You may cast the copy without paying its mana cost\" until end of turn."
     Spec.assertEqWith s "exiled by the source" (Foldable.length (effects ('T' : quoting))) 1
-    Spec.assertEqWith s "exiled outside the quotation" (Foldable.length (effects ("Exile target card from a graveyard. If a creature card is exiled this way, t" <> quoting))) 0
+    let copied text = do
+          Effect.ModifyTarget m <- Foldable.concat (effects text)
+          Modification.GainAbility (GrantedAbility.Triggered t) <- [ModifyTarget.modification m]
+          Effect.OfferCast o <- Foldable.concatMap (Foldable.concatMap (Foldable.toList . Clause.effects) . Mode.clauses) (Modal.modes (TriggeredAbility.modal t))
+          pure (OfferCast.ref o)
+    Spec.assertEqWith s "exiled outside the quotation" (copied ("Exile target card from a graveyard. If a creature card is exiled this way, t" <> quoting)) [Just (ObjectRef.AtGrant (ObjectRef.InSlot (named "exiled")))]
+    -- CR 400.7: the cards in the graveyard, not the permanents destroyed.
+    let taken text = do
+          Effect.Destroy d <- Foldable.concat (effects text)
+          pure (Destroy.buried d, Destroy.permanents d)
+    Spec.assertEqWith s "the cards they became" (taken "Destroy all creatures, then return a creature card put into a graveyard this way to the battlefield under your control.") [(Just (named "put"), Nothing)]
+    -- Whose the card was is asked only where others discarded too.
+    let asked text = do
+          Ability.Spell m <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
+          c <- Foldable.concatMap (Foldable.toList . Mode.clauses) (Modal.modes m)
+          Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- Foldable.toList (Clause.condition c)
+          pure (Count.Type.filter n)
+    Spec.assertEqWith s "discarded by you alone" (asked "Discard a card. If you discarded a card this way, draw a card.") [Filter.And []]
+    Spec.assertEqWith s "discarded by each player" (asked "Each player discards a card. If you discarded a card this way, draw a card.") [Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You)]
+    -- The offer is made only where a card was discarded.
+    Spec.assertEqWith s "offered whether or not it was" (effects "Discard a card at random. If you discard a creature card this way, return it from your graveyard to the battlefield unless any player pays 5 life.") []
+    -- CR 608.2h: a card exiled from a graveyard had its power there.
+    let measuring text = do
+          Effect.GainLife g <- Foldable.concat (effects text)
+          Quantity.Count n <- [PlayerQuantity.quantity g]
+          pure (Count.Type.scope n)
+    Spec.assertEqWith s "the power it had there" (measuring "Exile up to two target cards from graveyards. You gain life equal to the total power of cards exiled this way.") [Scope.Type.OverBound BoundReading.BeforeMove (named "exiled")]
+    Spec.assertEqWith s "the mana value it has" (measuring "Exile up to two target cards from graveyards. You gain life equal to the total mana value of cards exiled this way.") [Scope.Type.OverBound BoundReading.AsBound (named "exiled")]
+    -- Players draw as many at once as they controlled (CR 121.2a).
+    let drawing text = do
+          Effect.Draw d <- Foldable.concat (effects text)
+          pure (Draw.player d)
+    Spec.assertEqWith s "drawn at once" (drawing "Exile all white creatures. For each creature exiled this way, its controller draws a card.") [PlayerRef.Relative PlayerRelation.AnyPlayer]
+    let regenerable text = do
+          Effect.Destroy d <- Foldable.concat (effects text)
+          pure (Destroy.regenerability d)
+    Spec.assertEqWith s "not regenerated" (regenerable "Destroy target creature if it's white. A creature destroyed this way can't be regenerated.") [Regenerability.CantBeRegenerated]
+    Spec.assertEqWith s "not what was destroyed" (regenerable "Destroy target land. A creature destroyed this way can't be regenerated.") []
 
   Spec.it s "reads what an object did earlier in the turn" $ do
     Foldable.for_

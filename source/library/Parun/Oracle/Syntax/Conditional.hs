@@ -10,6 +10,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -39,6 +40,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -46,7 +48,9 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IfTaken as IfTaken
@@ -57,9 +61,13 @@ import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Regenerability as Regenerability
+import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TargetSlot as TargetSlot
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -358,3 +366,55 @@ done told after =
 -- nothing to ask of it: a card revealed, a quality chosen.
 merged :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
 merged first second = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Clause.effects = Clause.effects a <> Clause.effects b}) (const Nothing) (Grammar.both first second))
+
+-- | "Target player mills two cards. If two cards that share a color were milled
+-- this way, repeat this process": what is done, again for as long as that is so of
+-- it (CR 608.2c).
+repeating :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+repeating sentence =
+  let make (es, c) = [Effect.RepeatIf RepeatIf.MkRepeatIf {RepeatIf.process = Seq.fromList es, RepeatIf.condition = c, RepeatIf.ifHolds = Seq.empty, RepeatIf.across = Set.empty}]
+      match cs = case cs of
+        [Effect.RepeatIf r] -> let x = (Foldable.toList (RepeatIf.process r), RepeatIf.condition r) in Monad.guard (make x == cs) *> Just x
+        _ -> Nothing
+   in Grammar.mentioning ", repeat this process" . Grammar.embed (Sentence.clause Optionality.Mandatory Nothing . make) (match . Sentence.effects) $
+        Grammar.both sentence (Grammar.before ". if " (Grammar.after asked ", repeat this process"))
+
+-- | "Destroy target creature if it's white. A creature destroyed this way can't be
+-- regenerated" (CR 701.19c), said of what a sentence before destroys.
+unregenerated :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+unregenerated g =
+  let final = " destroyed this way can't be regenerated"
+      destroying f c = c {Clause.effects = fmap (\e -> case e of Effect.Destroy d -> Effect.Destroy d {Destroy.regenerability = f}; _ -> e) (Clause.effects c)}
+      destroyed cs = do
+        Effect.Destroy d <- Foldable.concatMap Sentence.effects cs
+        [d]
+      all_ how cs = not (Foldable.null (destroyed cs)) && Foldable.all ((== how) . Destroy.regenerability) (destroyed cs)
+      -- What each was said to be.
+      said s cs = do
+        let kinds r = case r of
+              ObjectRef.InSlot slot -> foldMap (\t -> (Monad.guard (TargetSlot.pool t == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter t)) (Map.lookup slot (Scope.slots s))
+              ObjectRef.EachMatching f -> Noun.conjuncts f
+              _ -> []
+        d : ds <- [destroyed cs]
+        kind@(Filter.HasCardType t) <- kinds (Destroy.ref d)
+        Monad.guard (Foldable.all (Foldable.elem kind . kinds . Destroy.ref) ds)
+        fmap Text.pack [article t <> Text.unpack (Oracle.Filter.cardType Oracle.Filter.Singular t) <> final, Text.unpack (Oracle.Filter.cardType Oracle.Filter.Plural t) <> final]
+      article t = if Foldable.elem t [CardType.Artifact, CardType.Enchantment, CardType.Instant] then "an " else "a "
+   in Grammar.mentioning
+        final
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.opens g,
+            Grammar.parse = \s t -> do
+              (cs, after, rest) <- Grammar.parse g s t
+              Monad.guard (all_ Regenerability.Regenerable cs)
+              end <- Attempt.strip (Text.pack ". ") rest
+              w <- Attempt.each (said after cs)
+              left <- Attempt.strip w end
+              pure (fmap (destroying Regenerability.CantBeRegenerated) cs, after, left),
+            Grammar.render = \s cs -> do
+              Monad.guard (all_ Regenerability.CantBeRegenerated cs)
+              let plain = fmap (destroying Regenerability.Regenerable) cs
+              (t, after) <- Grammar.render g s plain
+              w <- said s plain
+              pure (t <> Text.pack ". " <> Text.toUpper (Text.take 1 w) <> Text.drop 1 w, after)
+          }

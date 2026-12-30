@@ -33,25 +33,14 @@
                                 "type": "Count",
                                 "value": {
                                   "aggregation": {
-                                    "type": "Members"
+                                    "type": "MostSharing",
+                                    "value": {
+                                      "type": "Color"
+                                    }
                                   },
                                   "filter": {
-                                    "type": "Shares",
-                                    "value": {
-                                      "anchor": {
-                                        "type": "AnyOtherBound",
-                                        "value": {
-                                          "filter": {
-                                            "type": "And",
-                                            "value": []
-                                          },
-                                          "slot": "milled"
-                                        }
-                                      },
-                                      "trait": {
-                                        "type": "Color"
-                                      }
-                                    }
+                                    "type": "And",
+                                    "value": []
                                   },
                                   "scope": {
                                     "type": "OverBound",
@@ -61,7 +50,7 @@
                               },
                               "threshold": {
                                 "type": "Literal",
-                                "value": 1
+                                "value": 2
                               }
                             }
                           },
