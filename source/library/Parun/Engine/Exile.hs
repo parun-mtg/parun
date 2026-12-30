@@ -2,11 +2,8 @@
 
 -- | Who may LOOK at a card in exile (CR 406.3), and which exiled cards a player
 -- may therefore be offered (CR 406.4). Both questions are per-player, so no
--- flag on the object alone answers either.
---
--- This is the closed half: Object.foretold is rulebook, and Object.exileLookers
--- is read without asking which effect wrote it. Nothing here asks which CARD is
--- in exile.
+-- flag on the object alone answers either. Object.exileLookers is read without
+-- asking which effect wrote it.
 module Parun.Engine.Exile where
 
 import qualified Control.Monad as Monad
@@ -29,46 +26,33 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Pile as Pile
 import qualified Parun.Types.PlayerId as PlayerId
 
--- | CR 406.3: may this player look at this exiled card?
+-- | CR 406.3: may this player look at this exiled card? The default is YES for
+-- every player; Object.exiledFaceDown overrides it.
 --
--- The rule's default is YES for every player, so the whole question is
--- Object.exiledFaceDown, the rider that overrides it.
---
--- CR 702.143a and CR 702.143d let a foretold card's OWNER look at it, so the
--- Object.foretold stamp Parun.Engine.Foretell writes IS the permission.
---
--- The foretold arm stays DERIVED rather than stored: the permission runs until
--- the card leaves exile, and CR 400.7's fresh incarnation clears the stamp at
+-- CR 702.143a and CR 702.143d let a foretold card's OWNER look at it. The
+-- foretold arm stays DERIVED rather than stored: the permission runs until the
+-- card leaves exile, and CR 400.7's fresh incarnation clears Object.foretold at
 -- that same moment. CR 406.3's OTHER ending, the card joining a shuffled pile,
 -- has nothing to end: a card that shuffles such a pile (Parallel Thoughts,
 -- Ghastly Conscription) does so in the resolution that exiles it, and none
 -- grants a look at it first.
 --
--- Object.exileLookers is rule 406.3's OTHER grant, the one an instruction
--- makes. ExileLooker.ThePlayer is stored because the rule keeps it alive past
--- that instruction, leaving nothing to derive it from. It names a player who
--- need not be the OWNER (Extract Power). The exile scenario "CR 406.3 the
--- player the exiling instruction let look names both cards, and the owner who
--- was shown nothing gets their pile" proves the two seats come apart.
+-- ExileLooker.ThePlayer is stored because CR 406.3 keeps the permission alive
+-- past the instruction that made it, leaving nothing to derive it from. It names
+-- a player who need not be the OWNER (the exile scenario "CR 406.3 the player the
+-- exiling instruction let look names both cards, and the owner who was shown
+-- nothing gets their pile").
 --
--- ExileLooker.TheExiler is CR 702.75a's, and it is the one grant that is NOT
--- stored as a seat: hideaway's granted ability names "the player who controls
--- the permanent that exiled this card", so control is read afresh here. Which
--- permanent that is comes off CR 607.2's link (Links.exiledWith), written by
--- the same instruction's exile. The exile scenario "CR 702.75a the look follows
--- control of the land that exiled the card, and CR 406.3's does not" is what
--- proves the read is live. Live and STICKY are not in tension: `accrueLookers`
--- below turns each seat that read into an ExileLooker.ThePlayer of its own, which
--- is CR 406.3's continuing permission rather than a second reading of rule
--- 702.75a.
+-- ExileLooker.TheExiler is CR 702.75a's, NOT stored as a seat: control of the
+-- permanent CR 607.2's link names (Links.exiledWith) is read afresh here (the
+-- exile scenario "CR 702.75a the look follows control of the land that exiled the
+-- card, and CR 406.3's does not"). `accrueLookers` below turns each seat that
+-- read into an ExileLooker.ThePlayer of its own, CR 406.3's continuing
+-- permission.
 --
--- A player effect that shows the card (ShownCards.ExiledWithSource, Grimoire
--- Thief's "you may look at cards exiled with this creature") is the last grant,
--- true only while its source has the ability (CR 604.2).
--- data/scenarios/grimoire-thief-killed-in-response-exiles-cards-nobody-may-look-at.json
--- and
--- data/scenarios/grimoire-thief-without-abilities-shows-its-new-controller-nothing.json
--- prove it.
+-- A player effect that shows the card (ShownCards.ExiledWithSource) is the last
+-- grant, true only while its source has the ability (CR 604.2;
+-- data/scenarios/grimoire-thief-killed-in-response-exiles-cards-nobody-may-look-at.json).
 mayLookAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayLookAt pid oid gs = mayLookAtGiven (PlayerEffect.printedRows gs) pid oid gs
 
@@ -83,24 +67,21 @@ mayLookAtGiven printed pid oid gs = Maybe.fromMaybe False $ do
         || Shown.shownTo printed (Just pid) oid gs
     )
 
--- One grant of CR 406.3's look permission, asked about one player.
 looksAt :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ExileLooker.ExileLooker -> Bool
 looksAt pid oid gs looker = case looker of
   ExileLooker.ThePlayer p -> p == pid
   ExileLooker.TheExiler -> exilerController oid gs == Just pid
 
--- CR 702.75a's "the player who controls the permanent that exiled this card",
--- read off CR 607.2's link. Both `looksAt` above and `accrueLookers` below ask
--- through this, so the live read and the sample it feeds cannot disagree.
--- `exiledWith` answers only a permanent on the battlefield (CR 110.1).
+-- CR 702.75a, read off CR 607.2's link. Both `looksAt` above and `accrueLookers`
+-- below ask through this, so the live read and the sample it feeds cannot
+-- disagree.
 exilerController :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 exilerController oid gs = exiledWith oid gs >>= (\x -> View.controllerOf x gs)
 
 -- | CR 607.2a: the permanent a card is exiled with, while that permanent is
--- still on the battlefield as the object that exiled it (CR 400.7); a spell's
--- link and a departed source's answer Nothing. Parun.PlayerViewSpec's "CR
--- 607.2a / 400.7 a card exiled with a permanent that has left links to
--- nothing" proves the battlefield test.
+-- still on the battlefield as the object that exiled it (CR 400.7;
+-- Parun.PlayerViewSpec's "CR 607.2a / 400.7 a card exiled with a permanent that
+-- has left links to nothing").
 exiledWith :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 exiledWith oid gs = do
   exiler <- fmap ExileLink.source (Map.lookup oid (Links.exiledWith (GameState.links gs)))
@@ -109,18 +90,16 @@ exiledWith oid gs = do
 
 -- | CR 406.3's second sentence, as a SAMPLE: a player once allowed to look at a
 -- card exiled face down may go on looking until it leaves exile. Two grants are
--- read live and so can stop applying: ExileLooker.TheExiler, whoever controls
--- the exiling permanent, and a player effect showing the card
--- (Parun.Engine.Shown). This stamps each player either names as an
--- ExileLooker.ThePlayer of their own, and never removes a looker.
+-- read live and so can stop applying: ExileLooker.TheExiler, and a player effect
+-- showing the card (Parun.Engine.Shown). This stamps each player either names as
+-- an ExileLooker.ThePlayer of their own, and never removes a looker (the exile
+-- scenario "CR 406.3 the look bob had while he controlled the land survives
+-- losing it, and a land that exiled nothing gives him none").
 --
 -- SAMPLED rather than hooked, because control is DERIVED (CR 613.1b) and no
 -- resolution announces its change; CR 117.5's settle is the coarsest moment a
 -- player could act on the permission. Not gated on the card being face down: a
 -- stamp on a face-up exiled card is inert (`mayLookAt`).
---
--- The exile scenario "CR 406.3 the look bob had while he controlled the land
--- survives losing it, and a land that exiled nothing gives him none" proves it.
 accrueLookers :: GameState.GameState -> GameState.GameState
 accrueLookers gs =
   let printed = PlayerEffect.printedRows gs
@@ -137,12 +116,8 @@ accrueLookers gs =
    in gs {GameState.objects = Foldable.foldr (\oid -> Map.adjust (stamp oid) oid) (GameState.objects gs) (Set.toList (GameState.exile gs))}
 
 -- | CR 406.4's first half: may this player choose this exiled card
--- SPECIFICALLY? A face-up card is choosable by anybody, and a face-down one
--- only by a player allowed to look at it. A perspective of Nothing is no
--- player, so no face-down card is choosable.
---
--- A card this answers False for is not thereby unreachable: CR 406.4's second
--- half offers the chooser the PILE it sits in instead
+-- SPECIFICALLY? A perspective of Nothing is no player, so no face-down card is
+-- choosable. A card this answers False for is reached through its PILE instead
 -- (Parun.Engine.Target.piledOffer and onePiled, Parun.Engine.Cost.exiledOffer).
 mayChoose :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayChoose perspective oid gs = case perspective of
@@ -153,8 +128,7 @@ mayChoose perspective oid gs = case perspective of
 -- every card in exile face up, and every object outside exile.
 --
 -- A FORETOLD card is its own pile (CR 702.143e), named by Object.timestamp,
--- which is unique, so the rule's random draw over it names the one card in it.
--- Every OTHER face-down exiled card is sorted by the stamp
+-- which is unique. Every OTHER face-down exiled card is sorted by the stamp
 -- Parun.Engine.Resolve.Common.recordExilePile gave the instruction that exiled
 -- it, which is the rule's when and how together.
 --

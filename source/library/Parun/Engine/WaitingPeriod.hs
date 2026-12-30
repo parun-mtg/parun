@@ -1,10 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 611.2b: the "for as long as" durations stated by the spells and abilities
--- still waiting to resolve. One that ends while its spell or ability waits never
--- applies, though its condition holds again by the resolution, so each is
--- followed from the stack on (Snapshots.waitingPeriods) and
--- Parun.Engine.Expiry.arm reads the answer.
+-- still waiting to resolve, each followed from the stack on
+-- (Snapshots.waitingPeriods); Parun.Engine.Expiry.arm reads the answer.
 module Parun.Engine.WaitingPeriod where
 
 import qualified Data.Foldable as Foldable
@@ -46,8 +44,7 @@ import qualified Parun.Types.WaitingPeriod as WaitingPeriod
 -- control an ended effect hands back is read. `resolving` is that function's:
 -- the resolution under way, inside which an ended duration may begin again.
 --
--- An object off the stack is forgotten. A copy is an object of its own (CR
--- 707.10), so its periods start with it.
+-- A copy is an object of its own (CR 707.10), so its periods start with it.
 sample :: Maybe ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 sample resolving gs =
   let before = Snapshots.waitingPeriods (GameState.snapshots gs)
@@ -58,9 +55,8 @@ sample resolving gs =
         then gs
         else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.waitingPeriods = after}}
 
--- One period, given whether its own resolution is under way and whether its
--- condition holds now. The `own` arm is CR 611.2b's "doesn't begin again during
--- that spell or ability's resolution"; no printed card reaches it.
+-- The `own` arm is CR 611.2b's "doesn't begin again during that spell or
+-- ability's resolution"; no printed card reaches it.
 advance :: Bool -> Bool -> Maybe WaitingPeriod.WaitingPeriod -> Maybe WaitingPeriod.WaitingPeriod
 advance own holds period = case (holds, period) of
   (True, Nothing) -> Just WaitingPeriod.Running
@@ -87,8 +83,6 @@ conditionsOf oid gs = Maybe.fromMaybe [] $ do
         _ -> Object.owner obj
   pure (fmap (\condition -> (condition, Expiry.conditionHolds controller source condition gs)) (foldMap stated modes))
 
--- The modes chosen for an object on the stack: a spell's as projected, an
--- ability's off its own modal, as each will resolve.
 modesOf :: Object.Object -> ObjectId.ObjectId -> GameState.GameState -> [(ModeInstance.ModeInstance, Mode.Mode Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 modesOf obj oid gs =
   let ofModal = Modal.chosenModes (Binding.modesOf (Object.bindings obj))
@@ -99,9 +93,8 @@ modesOf obj oid gs =
         _ -> Slots.modesOf oid gs
 
 -- The conditions of the "for as long as" durations a mode's instructions state,
--- less each that measures an object an instruction ahead of it names: "Tap
--- target permanent. ... for as long as it remains tapped" (Braided Net) starts
--- with that instruction, not before it
+-- less each that measures an object an instruction ahead of it names, which
+-- starts with that instruction, not before it
 -- (docs/decisions/when-a-for-as-long-as-duration-starts-while-its-ability-waits.md).
 followed :: [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> [Condition.Type.Condition]
 followed =
@@ -111,8 +104,6 @@ followed =
         )
    in Foldable.fold . snd . Traversable.mapAccumL step Set.empty
 
--- Every condition a duration of this effect holds, a nested instruction's
--- included.
 durationConditions :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card) -> [Condition.Type.Condition]
 durationConditions =
   Const.getConst

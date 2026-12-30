@@ -246,10 +246,8 @@ withinOffer prompt chosen = case prompt of
   Prompt.ReferenceCards {} -> True
   Prompt.ReferenceNames {} -> True
 
--- Whether an index answer points into the list offered.
 indexInto :: [a] -> Natural.Type.Natural -> Bool
 indexInto offered i = toInteger i < toInteger (Foldable.length offered)
 
--- Whether an ordering answer is a permutation of the offered list's indices.
 permutationOf :: [a] -> [Natural.Type.Natural] -> Bool
 permutationOf offered order = List.sort order == zipWith const [0 ..] offered

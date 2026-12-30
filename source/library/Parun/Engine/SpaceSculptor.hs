@@ -39,8 +39,7 @@ import qualified Parun.Types.Prompt as Prompt
 -- CR 702.158b's condition for keeping a sector: some player controls a
 -- permanent with space sculptor, or an ability on the stack whose source has it
 -- -- read off the source's last known information once it has left (CR
--- 113.7a), so Space Beleren's -5 still finds its sectors after the Beleren is
--- gone. A phased-out sculptor is no permanent at all (CR 702.26b), which
+-- 113.7a). A phased-out sculptor is no permanent (CR 702.26b), which
 -- GameState.battlefield already says.
 sustained :: GameState.GameState -> Bool
 sustained gs =
@@ -50,9 +49,8 @@ sustained gs =
         Just source -> maybe False (Map.member Keyword.SpaceSculptor . Filter.keywords) (Projection.viewWithLastKnownAnywhere gs source)
    in onBattlefield || Foldable.any sourceSculpts (Game.allStacks gs)
 
--- The permanents, phased out ones included: a sector lapses for those too,
--- since CR 702.158b ends it on a condition about the sculptor rather than on
--- anything that happens to the permanent.
+-- The permanents, phased out ones included, since CR 702.158b's condition is
+-- about the sculptor.
 permanents :: GameState.GameState -> [ObjectId.ObjectId]
 permanents gs = Set.toList (GameState.battlefield gs) <> Map.keys (GameState.phasedOut gs)
 
@@ -64,17 +62,14 @@ inASector = Foldable.any Sector.isSector . Object.designations
 --
 -- Called from the CR 704.3 settle (`settle`) and also from Parun.Engine.Event's
 -- zone-change funnel, because the condition can fail for a moment the settle
--- never sees, a sculptor flickered by one resolution:
--- data/scenarios/space-sculptor/cr-702-158b-a-flickered-beleren-ends-the-sectors-for-a-moment.json
--- is the proof.
+-- never sees, a sculptor flickered by one resolution
+-- (data/scenarios/space-sculptor/cr-702-158b-a-flickered-beleren-ends-the-sectors-for-a-moment.json).
 lapse :: GameState.GameState -> GameState.GameState
 lapse gs = if lapses gs then strip gs else gs
 
--- Whether `lapse` acts on this board.
 lapses :: GameState.GameState -> Bool
 lapses gs = Foldable.any (maybe False inASector . (\x -> Game.lookupObject x gs)) (permanents gs) && not (sustained gs)
 
--- Every sector off every permanent.
 strip :: GameState.GameState -> GameState.GameState
 strip gs =
   let unmark o = o {Object.designations = Set.filter (not . Sector.isSector) (Object.designations o)}

@@ -278,7 +278,6 @@ response f answer = case answer of
   Response.ChoseClash _ -> pure answer
   Response.ChoseTimeTravel x -> fmap Response.ChoseTimeTravel (entries f pure x)
 
--- | What an answer by index picked.
 pick :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> ShortcutPick.ShortcutPick -> f ShortcutPick.ShortcutPick
 pick f chosen =
   let triggerSource source = case source of
@@ -321,7 +320,6 @@ outsideCard f card = case card of
   OutsideCard.InPool _ -> pure card
   OutsideCard.InAnotherGame oid -> OutsideCard.InAnotherGame <$> f oid
 
--- | A cast offered: the card, the face and which way up.
 offer :: (Applicative f) => (ObjectId.ObjectId -> f ObjectId.ObjectId) -> (ObjectId.ObjectId, CardName.CardName, Facing.Facing) -> f (ObjectId.ObjectId, CardName.CardName, Facing.Facing)
 offer f (oid, face, facing) = (\x -> (x, face, facing)) <$> f oid
 

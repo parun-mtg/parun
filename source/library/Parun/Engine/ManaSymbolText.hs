@@ -20,7 +20,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Text.Read as Read
 
--- | A mana symbol's letter as the type of mana it stands for (CR 107.4).
+-- | CR 107.4.
 manaType :: Char -> Maybe ManaType.ManaType
 manaType c = case c of
   'W' -> Just (ManaType.Colored Color.White)
@@ -58,16 +58,12 @@ rulesTextSymbols =
         _ : rest -> go rest
    in go . Text.unpack
 
--- CR 107.4a / 107.4e / 107.4f: how many of these symbols are of this colour,
--- each counted once whatever else it is -- Drought's coloured symbols and Baron
--- Helmut Zemo's black mana symbols.
+-- CR 107.4a / 107.4e / 107.4f: each symbol counted once whatever else it is.
 symbolsOfColor :: Color.Color -> [ManaSymbol.ManaSymbol] -> Int
 symbolsOfColor color = Foldable.length . filter (Foldable.elem color . symbolColors)
 
--- CR 107.3 / 107.4c / 107.4g: {X}, {C}, or {H}, either Phyrexian shape (CR
--- 107.4f). A
--- coloured kind is symbolColors', so a hybrid or Phyrexian symbol of that
--- colour is one (CR 107.4e / 107.4f).
+-- CR 107.3 / 107.4c / 107.4f / 107.4g. A coloured kind is symbolColors', so a
+-- hybrid or Phyrexian symbol of that colour is one (CR 107.4e / 107.4f).
 isOfKind :: ManaSymbolKind.ManaSymbolKind -> ManaSymbol.ManaSymbol -> Bool
 isOfKind kind manaSymbol = case (kind, manaSymbol) of
   (ManaSymbolKind.VariableSymbol, ManaSymbol.Variable) -> True
@@ -87,33 +83,29 @@ symbolColors manaSymbol = case manaSymbol of
   ManaSymbol.OfType (ManaType.Colored c) -> [c]
   ManaSymbol.OfType ManaType.Colorless -> []
   ManaSymbol.Hybrid (Hybrid.MkHybrid a b) -> Maybe.mapMaybe colorOfManaType [a, b]
-  -- CR 107.4b/107.4e: a monocolored hybrid's other half is generic, so the named
-  -- half is the whole contribution.
+  -- CR 107.4b/107.4e: a monocolored hybrid's other half is generic.
   ManaSymbol.MonocoloredHybrid t -> Maybe.maybeToList (colorOfManaType t)
-  -- CR 107.4f / 202.2d: Phyrexian symbols are coloured mana symbols. Total `[c]`
-  -- since Phyrexian carries a Color -- there is no colourless Phyrexian symbol.
+  -- CR 107.4f / 202.2d.
   ManaSymbol.Phyrexian c -> [c]
-  -- CR 107.4f: "a hybrid Phyrexian mana symbol is BOTH of its component
-  -- colors", which CR 202.2d makes the object. Tamiyo, Compleated Sage is green
-  -- and blue whichever of her {G/U/P}'s three ways paid for her.
+  -- CR 107.4f / 202.2d: both colours, whichever way was paid.
   ManaSymbol.HybridPhyrexian (HybridPhyrexian.MkHybridPhyrexian l r) -> [l, r]
   -- CR 107.4h: snow is neither a colour nor a type of mana.
   ManaSymbol.Snow -> []
   ManaSymbol.Generic _ -> []
-  -- CR 107.3 / 202.2b: {X} is a placeholder, not a coloured mana symbol, so it
-  -- contributes nothing to CR 700.5's devotion whatever was announced for it.
+  -- CR 107.3 / 202.2b: {X} contributes nothing to CR 700.5's devotion whatever
+  -- was announced for it.
   ManaSymbol.Variable -> []
   -- Generic mana, however confined (CR 601.2h).
   ManaSymbol.ConfinedX _ -> []
   -- Never on a printed cost.
   ManaSymbol.Endless _ -> []
 
--- CR 105.2c: colourless is not a colour, so a colourless hybrid half adds none.
+-- CR 105.2c.
 colorOfManaType :: ManaType.ManaType -> Maybe Color.Color
 colorOfManaType t = case t of
   ManaType.Colored c -> Just c
   ManaType.Colorless -> Nothing
 
--- CR 106.1a: the colours among these units, colourless (CR 106.1b) none.
+-- CR 106.1a, 106.1b.
 colorsOf :: Mana.Mana -> Set.Set Color.Color
 colorsOf = Set.fromList . Maybe.mapMaybe (colorOfManaType . ManaUnit.manaType) . Mana.unwrap
