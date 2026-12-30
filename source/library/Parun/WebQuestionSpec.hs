@@ -102,7 +102,6 @@ import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
-import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.EndingStep as EndingStep
@@ -117,7 +116,6 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
-import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
@@ -682,13 +680,12 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"pt\" title=\"Power and toughness, base 7/11\">7/11</span>") inHand) "in a hand, its 7/11"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "pt printed") inHand)) "in a hand, nothing muted"
 
-  Spec.it s "the kinds no scenario answers yet have forms too, a companion by its name" $ do
+  Spec.it s "moving counters and choosing any number have forms too, and a companion its name" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     lutri <- S.printingOf s registry "Lutri, the Spellchaser"
     let (a, g1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
         (b, g2) = S.addPermanent bears S.alice g1
-        (card, g3) = S.addObjectIn Zone.Hand bears S.alice g2
-        (companion, gs) = Game.intern lutri g3
+        (companion, gs) = Game.intern lutri g2
         decider = Decider.MkDecider S.alice
         plusOne = CounterKind.PlusOnePlusOne
         typedFor :: Prompt.Prompt r -> Bool
@@ -700,16 +697,9 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       [ typedFor (Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween a b) (pure plusOne)),
         typedFor (Prompt.ChooseCounterOrNone decider S.alice (Just a) b (pure plusOne)),
         typedFor (Prompt.ChooseDistributedMovedCounters decider S.alice a MoveSpread.AnyNumber (Map.singleton plusOne 2) (pure b)),
-        typedFor (Prompt.ChooseForage decider S.alice a),
-        typedFor (Prompt.ChooseAnyNumber decider S.alice a AnyNumberOf.ToSacrifice [a, b] Nothing Seq.empty),
-        typedFor (Prompt.KeepHand decider S.alice (pure [card])),
-        typedFor (Prompt.MulliganAction decider S.alice [(card, HandActionIndex.MkHandActionIndex 0)]),
-        typedFor (Prompt.OpeningHandAction decider S.alice [(card, HandActionIndex.MkHandActionIndex 0)]),
-        typedFor (Prompt.ChooseDesignation decider S.alice a (pure Designation.Renowned)),
-        typedFor (Prompt.ChooseNamePosition decider S.alice a (pure 1)),
-        typedFor (Prompt.ChooseCompanion decider S.alice (pure (OutsideCard.InPool companion)))
+        typedFor (Prompt.ChooseAnyNumber decider S.alice a AnyNumberOf.ToSacrifice [a, b] Nothing Seq.empty)
       ]
-      (replicate 11 False)
+      (replicate 4 False)
     Spec.assertBool s (Text.isInfixOf (Text.pack "Lutri, the Spellchaser") companionPage) ("the companion by name: " <> Text.unpack companionPage)
 
   Spec.it s "CR 612.7 a creature Spy Kit names shows how many names it has and reads no card by them; Marvin shows his own" $ do
@@ -3577,9 +3567,9 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"k\">Kalakscion</span>14</span>") page) ("drawn: " <> Text.unpack page)
 
   Spec.it s "CR 903.8 every seat sees a commander's tax on it in the command zone" $ do
-    -- Entry 5 follows the first cast's return to the command zone, entry 12
+    -- Entry 5 follows the first cast's return to the command zone, entry 13
     -- the second's.
-    stops <- traverse (replayed dataRoot s registry "commander/cr-903-8-the-second-cast-from-the-command-zone-costs-2-more") [0, 4, 11]
+    stops <- traverse (replayed dataRoot s registry "commander/cr-903-8-the-second-cast-from-the-command-zone-costs-2-more") [0, 4, 12]
     let taxes seat stop = fmap ObjectView.commanderTax (PlayerView.Type.command (PlayerView.viewFor (Viewpoint.Seat seat) (Stop.state stop)))
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing Nothing []) (const Nothing) (const Nothing)
         drawn stop = Text.isInfixOf (Text.pack ">Tax +4<") (Html.toText (Board.view Wording.unnamed marks Map.empty (boardOf stop)))

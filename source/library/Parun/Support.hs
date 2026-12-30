@@ -589,14 +589,8 @@ shortRedRed fetch = do
   deck <- Cards.redDeck fetch
   pure (Setup.mirror deck {Deck.cards = fmap (\x -> div x 2) (Deck.cards deck)} bothPlayers)
 
-greenBlack :: (Monad m) => Cards.Fetch m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
-greenBlack fetch = do
-  green <- Cards.greenDeck fetch
-  black <- Cards.blackDeck fetch
-  pure ((alice, green) :| [(bob, black)])
-
--- The same card mix as greenBlack at half the counts. EngineSpec needs the
--- cast-and-combat interaction, not a tournament-length deck-out.
+-- The green deck against the black one, at half the counts: EngineSpec needs
+-- the cast-and-combat interaction, not a tournament-length deck-out.
 shortGreenBlack :: (Monad m) => Cards.Fetch m -> m (NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck))
 shortGreenBlack fetch = do
   green <- Cards.greenDeck fetch

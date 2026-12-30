@@ -78,9 +78,6 @@ spec s registry = Spec.describe s "Battle" $ do
 -- projection one.
 entrySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 entrySpec s registry = Spec.describe s "Entry" $ do
-  Spec.it s "CR 310.4b Invasion of Dominaria enters with five defense counters" $ do
-    (after, oid) <- castInvasion s registry
-    Spec.assertEqWith s "five defense counters" (S.counterOf CounterKind.Defense oid after) 5
   Spec.it s "CR 210.1 that five is the PRINTED number, and it is projected" $ do
     (after, oid) <- castInvasion s registry
     Spec.assertEqWith
@@ -88,12 +85,6 @@ entrySpec s registry = Spec.describe s "Entry" $ do
       "the projection carries the printed defense"
       (PC.defense (Projection.project oid after))
       (Just (Defense.MkDefense 5))
-  Spec.it s "CR 310.12a its protector is an opponent of its controller" $ do
-    (after, oid) <- castInvasion s registry
-    -- Two seats leave exactly one legal protector, so this asserts CR 310.12a's
-    -- restriction rather than a choice; data/scenarios/battle is where the
-    -- choice is made observable.
-    Spec.assertEqWith s "bob protects it" (protectorOf oid after) (Just S.bob)
   Spec.it s "CR 616.1e entering a battle orders no replacement effects" $ do
     (after, oid) <- castInvasionRefusingToOrder s registry
     -- Both halves still landed, so this is not passing by never entering.
@@ -109,13 +100,6 @@ entrySpec s registry = Spec.describe s "Entry" $ do
 -- reaches it on a real board (Parun.CombatEffectSpec's BattleGrantRemoval).
 candidateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 candidateSpec s registry = Spec.describe s "Candidates" $ do
-  Spec.it s "CR 310.12a a Siege offers its controller's opponents and not its controller" $ do
-    siege <- siegePC s registry
-    Spec.assertEqWith
-      s
-      "bob and carol"
-      (Battle.protectorCandidates Teams.none siege S.alice [S.alice, S.bob, S.carol])
-      [S.bob, S.carol]
   Spec.it s "CR 310.9a a battle with no battle types offers only its controller" $ do
     siege <- siegePC s registry
     Spec.assertEqWith

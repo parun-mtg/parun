@@ -62,7 +62,6 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
-import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
 
@@ -100,17 +99,10 @@ inCommandZone = Set.toAscList . GameState.command
 commanderCastsOf :: GameState.GameState -> [Integer]
 commanderCastsOf gs = foldMap (fmap toInteger . Map.elems . Player.commanderCasts) (Map.lookup S.alice (GameState.players gs))
 
--- How many lands are tapped -- what the mana actually spent on a cast is read off,
--- since every land here is a Mountain tapping for one.
-tappedCount :: GameState.GameState -> Int
-tappedCount gs =
-  Foldable.length (filter (\oid -> fmap Object.tapped (Game.lookupObject oid gs) == Just TapState.Tapped) (Set.toList (GameState.battlefield gs)))
-
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Commander" $ do
   designationSpec s registry
   castSpec s registry
-  taxSpec s registry
   taxPerCardSpec s registry
   commanderDamageSpec s registry
   subgameSpec s registry
@@ -183,21 +175,8 @@ designationSpec s registry = Spec.describe s "Designation" $ do
     Spec.assertEqWith s "and nothing was exiled" (Foldable.length (Game.zoneMembers Zone.Exile S.alice (binned unstated))) 0
     Spec.assertEqWith s "setup: a commander in each command zone on both boards, and an empty library for the redirect to fill" (fmap (Foldable.length . inCommandZone) [stating, unstated], Foldable.length (Game.zoneMembers Zone.Library S.alice stating)) ([2, 2], 0)
 
-castSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+castSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 castSpec s registry = Spec.describe s "Cast" $ do
-  -- CR 903.8's first sentence: "a player may cast a commander they own from the
-  -- command zone". The command zone is not a castable zone for anything else, so
-  -- this is the whole of the permission.
-  Spec.it s "CR 903.8 the owner may cast their commander from the command zone" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
-    let gs = commanderBoard mountain shimatsu 4
-    case inCommandZone gs of
-      [oid] -> do
-        Spec.assertEqWith s "alice may cast it" (S.castable S.alice oid gs) True
-        -- CR 903.8 says "a commander THEY OWN": bob may not cast alice's.
-        Spec.assertEqWith s "bob may not" (S.castable S.bob oid gs) False
-      _ -> Spec.assertBool s False "expected one commander"
   -- The falsifier for a command zone that became castable for everything: an
   -- object in the command zone that is not a commander is not castable from there.
   Spec.it s "CR 903.8 a non-commander in the command zone is not castable" $ do
@@ -208,22 +187,6 @@ castSpec s registry = Spec.describe s "Cast" $ do
         undesignated = gs {GameState.players = Map.adjust (\p -> p {Player.commander = Set.empty}) S.alice (GameState.players gs)}
     case inCommandZone gs of
       [oid] -> Spec.assertEqWith s "not castable once it is nobody's commander" (S.castable S.alice oid undesignated) False
-      _ -> Spec.assertBool s False "expected one commander"
-
-taxSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-taxSpec s registry = Spec.describe s "Tax" $ do
-  -- CR 903.8's second sentence, at zero: the FIRST cast from the command zone has
-  -- no previous cast to pay for, so it costs the printed {3}{R} and nothing more.
-  Spec.it s "CR 903.8 the first cast costs the printed cost" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
-    let gs = commanderBoard mountain shimatsu 10
-    case inCommandZone gs of
-      [oid] -> do
-        Spec.assertEqWith s "no tax yet" (Commander.taxedCasts S.alice oid gs) 0
-        let after = S.runPure S.identityAnswer gs (S.cast S.alice oid)
-        Spec.assertEqWith s "four Mountains paid" (tappedCount after) 4
-        Spec.assertEqWith s "and the cast is counted" (commanderCastsOf after) [1]
       _ -> Spec.assertBool s False "expected one commander"
 
 -- CR 903.8: "each previous time the player casting it has cast IT". alice and

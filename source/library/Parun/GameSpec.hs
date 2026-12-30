@@ -99,7 +99,6 @@ import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
-import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnKind as TurnKind
@@ -174,10 +173,6 @@ gameSpec s registry = Spec.describe s "Game" $ do
     mountain <- S.printingOf s registry "Mountain"
     Spec.assertEqWith s "count" (Game.objectCount (afterMountainMoved mountain)) 1
 
-  Spec.it s "changeZone drops the old id" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    Spec.assertEqWith s "old gone" (Game.lookupObject (ObjectId.MkObjectId 0) (afterMountainMoved mountain)) Nothing
-
   Spec.it s "the moved object is on the battlefield, owner preserved" $ do
     mountain <- S.printingOf s registry "Mountain"
     Spec.assertEqWith
@@ -223,22 +218,8 @@ gameSpec s registry = Spec.describe s "Game" $ do
     Spec.assertEqWith s "the incarnation carries the pre-move next timestamp" stamp (Just before)
     Spec.assertBool s (Bookkeeping.nextTimestamp (GameState.bookkeeping movedState) > before) "the counter advanced"
 
-  Spec.it s "emptyGame starts the timestamp counter at zero" $ do
-    Spec.assertEqWith s "zero" (Bookkeeping.nextTimestamp (GameState.bookkeeping (Setup.emptyGame S.bothPlayers))) (Timestamp.MkTimestamp 0)
-
-  Spec.it s "a fresh game has no continuous effects" $ do
-    Spec.assertEqWith s "empty" ((StoredEffects.continuousEffects . GameState.stored) (Setup.emptyGame S.bothPlayers)) []
-
-  Spec.it s "a vanilla printing declares no static abilities" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    Spec.assertEqWith s "empty" (Face.staticAbilities (S.combinedFace piker)) []
-
 actionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 actionSpec s registry = Spec.describe s "Action" $ do
-  Spec.it s "a land in hand is playable in a main phase" $ do
-    mountain <- S.printingOf s registry "Mountain"
-    Spec.assertBool s (Foldable.elem (A.Play (ObjectId.MkObjectId 0) Nothing) (Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain))) "play"
-
   Spec.it s "passing is always legal" $ do
     mountain <- S.printingOf s registry "Mountain"
     Spec.assertBool s (Foldable.elem A.Pass (Action.legalActions S.alice (S.oneMountainState mountain Phase.PrecombatMain))) "pass"
@@ -515,14 +496,6 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
           Response.DeterminedFirstPlayer _ -> True
           _ -> False
     Spec.assertEqWith s "no first-player roll was recorded" (Foldable.length (filter isRoll log_)) 0
-
-  Spec.it s "CR 103.1/730.2: the subgame's turn order is rotated to begin with the starting player" $ do
-    -- Not just activePlayer: Engine.skipsDraw (CR 103.8a) reads the HEAD of
-    -- the turn order, so a subgame that set one without the other would hand
-    -- the skip to the wrong player.
-    let sub = Setup.subgameStateFrom S.bob (Setup.emptyGame S.bothPlayers)
-    Spec.assertEqWith s "bob is the subgame's active player" (TurnRegisters.activePlayer (GameState.turn sub)) S.bob
-    Spec.assertEqWith s "the subgame turn order begins with bob" (GameState.seating sub) [S.bob, S.alice]
 
   Spec.it s "CR 730.4: the subgame sees the main game's cards as outside it, minus the ones it took" $ do
     mountain <- S.printingOf s registry "Mountain"
@@ -806,20 +779,8 @@ concedeOrderAnswer who p = case p of
     pure (if concedes then Concession.Concedes else Concession.Continues)
   _ -> State.modify' (\(seen, _) -> (seen, False)) >> pure (S.identityAnswer p)
 
-concedeSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+concedeSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 concedeSpec s _ = Spec.describe s "concede (CR 104.3a)" $ do
-  Spec.it s "the conceding player departs as Conceded, not Lost" $ do
-    let gs =
-          (Setup.emptyGame S.bothPlayers)
-            { GameState.turn =
-                (GameState.turn (Setup.emptyGame S.bothPlayers))
-                  { TurnRegisters.phase = Phase.PrecombatMain,
-                    TurnRegisters.activePlayer = S.alice
-                  }
-            }
-        after = S.runPure (concedeAnswer S.alice) gs Engine.runStep
-    Spec.assertEqWith s "reason recorded" (fmap Player.status (Map.lookup S.alice (GameState.players after))) (Just (Status.Departed Departure.Type.Conceded))
-
   -- #144: the elision is NOT cosmetic latency. CR 104.3a says a player may
   -- concede "at any time"; Engine.priorityDecision offers the ask only at a
   -- priority decision, and CR 117.5 / CR 704.3 put a state-based action check
@@ -1885,17 +1846,6 @@ restartReentrySpec s registry = Spec.describe s "restart re-entry (CR 728.4)" $ 
         (afterUntap, _) = runCountingActions afterRestart Engine.runStep
     Spec.assertEqWith s "the untap step ran and handed on to upkeep" (TurnRegisters.phase (GameState.turn afterUntap)) (Phase.Beginning BeginningStep.Upkeep)
     Spec.assertEqWith s "still turn 1" (TurnRegisters.turnNumber (GameState.turn afterUntap)) 1
-
-  Spec.it s "a live playGame survives the restart and plays the new game to a result" $ do
-    -- An end-to-end liveness guard, not a discriminating one: the two tests
-    -- above and the Karn restart scenarios under data/scenarios/game/ catch a
-    -- skipped untap step. This one pins that playGame keeps looping across the
-    -- rebuild and returns the REBUILT game's result (CR 728.1). Terminating:
-    -- the restart is a hand-built stack object, not a card in any library, so
-    -- it cannot fire again and the rebuilt game decks out.
-    mountain <- S.printingOf s registry "Mountain"
-    let (result, _) = Engine.runGamePure S.identityAnswer (restartOnStack mountain) Engine.playGame
-    Spec.assertBool s (case result of Result.Won _ -> True; Result.TeamWon _ -> True; Result.Drawn -> True) "the new game reached a result"
 
 -- alice is the active player in her cleanup step with `n` cards in hand and
 -- nothing else scheduled; `others` are put onto the battlefield under bob's

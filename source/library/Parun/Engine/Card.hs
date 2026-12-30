@@ -1369,9 +1369,9 @@ subtractHalf face =
 -- identity.
 --
 -- The FIRST match, so a hit is unique only where a card's face names are
--- pairwise distinct, which the corpus lint in Parun.CardSpec holds. Two halves
--- sharing a name would unlock (halfPositionOf) and fire (CR 709.5h) the wrong
--- door.
+-- pairwise distinct, which the corpus lint in Parun.EffectLintSpec holds. Two
+-- halves sharing a name would unlock (halfPositionOf) and fire (CR 709.5h) the
+-- wrong door.
 faceNamed :: CardName.CardName -> Card.Card -> Maybe (Face.Face Card.Card)
 faceNamed n card = Foldable.find (\f -> Face.name f == n) (NonEmpty.toList (Card.faces card))
 

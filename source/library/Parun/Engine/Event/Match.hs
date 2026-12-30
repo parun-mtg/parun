@@ -302,8 +302,8 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- occurrence, matched off its first admitted declarer's event, and its count
   -- is the team's. Proved by
   -- data/scenarios/planechase/cr-805-10b-valor-s-reach-counts-the-team-s-two-attackers-across-both-members.json
-  -- and Parun.PlanechaseSpec's "CR 805.10b City of the Daleks triggers once for
-  -- the planar team's combined attack".
+  -- and
+  -- data/scenarios/planechase/cr-805-10b-city-of-the-daleks-triggers-once-when-both-planar-team-members-attack.json.
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) ->
     let relation = DeclarationTrigger.player t
         declaring = Event.Binding.declaringPlayers gs bearer context t you attacker

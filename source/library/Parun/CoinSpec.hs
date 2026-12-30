@@ -13,15 +13,12 @@
 -- Winter Sky's CR 705.2 legs (data/scenarios/coin/).
 module Parun.CoinSpec where
 
-import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
-import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Cast as Cast
-import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Registry as Registry
@@ -30,14 +27,11 @@ import qualified Parun.Support as S
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.Facing as Facing
-import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
-import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -45,12 +39,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Coin" $ do
   faceReadingSpec s registry
-  missesSpec s registry
   chaosSpec s registry
-
-atLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
-atLife pid n gs =
-  gs {GameState.players = Map.adjust (\p -> p {Player.life = n}) pid (GameState.players gs)}
 
 -- Pins BOTH of CR 705.2's questions by CONSTANT rather than by anything derived
 -- from the prompt, so the engine cannot repair the answer after a mutation, and
@@ -61,12 +50,6 @@ flipAnswer face called p = case p of
   Prompt.FlipCoin -> face
   Prompt.CallCoin {} -> called
   _ -> S.identityAnswer p
-
--- The `i`th element, or a fallback past the end. The fallbacks are the answers
--- that LOSE a flip -- a tails coin against a call of heads -- so a run that
--- flipped more coins than the case pinned cannot inflate the tally.
-atIndex :: [CoinFace.CoinFace] -> CoinFace.CoinFace -> Int -> CoinFace.CoinFace
-atIndex xs fallback i = Maybe.fromMaybe fallback (Maybe.listToMaybe (drop i xs))
 
 -- CR 705.2's FIRST sentence as an effect: Odds' two branches read the FACE, and
 -- no player wins or loses.
@@ -142,78 +125,6 @@ faceReadingSpec s registry = Spec.describe s "FlipCoin read for its face (CR 705
       "CR 705.2: heads counters the Bolt, so bob takes nothing"
       (S.lifeOf S.bob (afterOdds CoinFace.Heads board))
       (Just 20)
-
--- CR 705.2's OTHER tally: Mutalith Vortex Beast, one instruction flipping a
--- coin per opponent (Parun.Types.FlipCoin's `each`), then the draws for the
--- opponents whose flip was won and the damage to those whose flip was lost (CR
--- 608.2e).
---
--- THREE SEATS: with bob's flip lost and carol's won, the losses reaching bob
--- and NOT carol is a reading neither the wins tally nor the coin count
--- produces. Distinct life totals (20 and 16) so no coincidence can make the
--- wrong seat read right. Two cards in alice's library, since the won flip
--- draws.
-mutalithBoard :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
-mutalithBoard s registry = do
-  beast <- S.printingOf s registry "Mutalith Vortex Beast"
-  maiden <- S.printingOf s registry "Bird Maiden"
-  let stocked = snd (S.addLibraryCard maiden S.alice (snd (S.addLibraryCard maiden S.alice S.threePlayerGame)))
-  pure (snd (S.entersWithTrigger beast S.alice (atLife S.carol 16 stocked)))
-
--- Every call is heads; the faces are pinned by index, in the order the flip
--- visits the opponents (APNAP from alice: bob, then carol). A pure answerer
--- cannot tell the two flips apart, so this one counts them.
-mutalithAnswer :: [CoinFace.CoinFace] -> Prompt.Prompt r -> State.State Int r
-mutalithAnswer faces p = case p of
-  Prompt.CallCoin {} -> pure CoinFace.Heads
-  Prompt.FlipCoin -> do
-    i <- State.get
-    State.put (i + 1)
-    pure (atIndex faces CoinFace.Tails i)
-  _ -> pure (S.identityAnswer p)
-
--- Place the enters trigger and resolve it under the pinned faces.
-afterMutalith :: [CoinFace.CoinFace] -> GameState.GameState -> GameState.GameState
-afterMutalith faces board =
-  let run :: GameState.GameState -> Game.Type.Game a -> GameState.GameState
-      run g game = snd (State.evalState (Engine.runGame (mutalithAnswer faces) g game) 0)
-   in S.settleSba (run (run board Engine.placePendingTriggers) Stack.resolveTop)
-
-missesSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-missesSpec s registry = Spec.describe s "FlipCoin tallies the flips lost (CR 705.2)" $ do
-  Spec.it s "CR 705.2 a lost flip reaches its loser and a won one does not" $ do
-    board <- mutalithBoard s registry
-    -- THE GAMEPLAY ASSERTION, first so nothing ahead of it can absorb a
-    -- mutation. Bob's coin is tails against a call of heads (lost), carol's is
-    -- heads (won): three damage to bob and none to carol. The losses bound to
-    -- the WON tally would deal it to carol instead; bound to the coin COUNT it
-    -- would deal it to both; left unbound it would reach nobody.
-    Spec.assertEqWith
-      s
-      "CR 705.2: the lost flip deals 3 to bob and the won one deals nothing to carol"
-      (let settled = afterMutalith [CoinFace.Tails, CoinFace.Heads] board in (S.lifeOf S.bob settled, S.lifeOf S.carol settled))
-      (Just 17, Just 16)
-    -- Supporting: the won flip drew its card and the lost one did not.
-    Spec.assertEqWith
-      s
-      "CR 705.2: one flip won, so one card drawn"
-      (S.handSize S.alice (afterMutalith [CoinFace.Tails, CoinFace.Heads] board))
-      1
-  Spec.it s "CR 705.2 each lost flip is paid once and none when none is lost" $ do
-    board <- mutalithBoard s registry
-    -- Both lost: both opponents take 3, and nothing is drawn.
-    Spec.assertEqWith
-      s
-      "CR 705.2: two flips lost, so 3 damage to each opponent"
-      (let settled = afterMutalith [CoinFace.Tails, CoinFace.Tails] board in (S.lifeOf S.bob settled, S.lifeOf S.carol settled, S.handSize S.alice settled))
-      (Just 17, Just 13, 0)
-    -- The pair, one thing different: both won, so nobody is damaged and two
-    -- cards are drawn.
-    Spec.assertEqWith
-      s
-      "CR 705.2: no flip lost, so no damage and two cards drawn"
-      (let settled = afterMutalith [CoinFace.Heads, CoinFace.Heads] board in (S.lifeOf S.bob settled, S.lifeOf S.carol settled, S.handSize S.alice settled))
-      (Just 20, Just 16, 2)
 
 -- CR 608.2c: each branch of Game of Chaos is two instructions in written order,
 -- so two events, and CR 603.4's board for the first does not hold the second.
