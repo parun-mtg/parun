@@ -2416,6 +2416,9 @@ library
     Parun.Engine.Event.Library
     Parun.Engine.Event.Life
     Parun.Engine.Event.Limit
+    Parun.Engine.Event.LoopOutcome
+    Parun.Engine.Event.LoopProgress
+    Parun.Engine.Event.LoopScope
     Parun.Engine.Event.Match
     Parun.Engine.Event.Meld
     Parun.Engine.Event.Merge

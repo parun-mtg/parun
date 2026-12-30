@@ -49,6 +49,8 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Counters as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Life as Event
+import qualified Parun.Engine.Event.LoopOutcome as LoopOutcome
+import qualified Parun.Engine.Event.LoopProgress as LoopProgress
 import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Outside as Event
@@ -6036,9 +6038,9 @@ exploreSpent settle resolving spent oid = do
   settled <- Traversable.for (Projection.controllerWithLastKnown oid known) $ \controller ->
     Event.applyReplacementsFully settle Nothing Set.empty Map.empty spent (ProposedEvent.WouldPerform PlayerInstruction.Explore (Just oid) controller 1)
   let performed = do
-        (outcome, _, _, _, _, _, _, applied) <- settled
-        (pid, times) <- outcome >>= Replacement.asPerformed PlayerInstruction.Explore
-        pure (pid, times, applied)
+        outcome <- settled
+        (pid, times) <- LoopOutcome.event outcome >>= Replacement.asPerformed PlayerInstruction.Explore
+        pure (pid, times, LoopProgress.applied (LoopOutcome.progress outcome))
   case performed of
     -- An id nothing was ever filed under: nobody explores and nothing happens.
     Nothing -> pure ()
