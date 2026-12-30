@@ -1158,18 +1158,18 @@ viewOf reading =
 -- text in that says something, and other than those before it.
 views :: Side.View -> [Side.Side] -> [Side.View]
 views shown xs =
-  let texts v = List.sort (Maybe.mapMaybe (\x -> fmap (wordsOf (Side.name x)) (Side.textIn v x)) xs)
+  let texts v = List.sort (Maybe.mapMaybe (\x -> fmap (wordsOf (maybe TypeLine.empty Face.typeLine (Side.face x)) (Side.name x)) (Side.textIn v x)) xs)
       told = fmap (\v -> (v, texts v)) [minBound .. maxBound]
       differs (v, t) = v == shown || (Foldable.any (/= ([], [])) t && Foldable.notElem t (fmap snd (takeWhile ((/= v) . fst) told)))
    in fmap fst (filter differs told)
 
 -- | A text as the switcher compares it: what the Oracle check compares
 -- (Normalise.normalise), and its reminder text, which the renderer leaves out.
-wordsOf :: Text.Text -> [Text.Text] -> ([Text.Text], [Text.Text])
-wordsOf name texts =
+wordsOf :: TypeLine.TypeLine -> Text.Text -> [Text.Text] -> ([Text.Text], [Text.Text])
+wordsOf line name texts =
   let text = Text.unlines texts
       aside = filter (not . Text.null) . fmap (Text.toLower . Text.strip . snd) . filter fst $ Normalise.reminders text
-   in (Normalise.normalise (CardName.MkCardName name) text, List.sort aside)
+   in (Normalise.normalise line (CardName.MkCardName name) text, List.sort aside)
 
 -- | The control under a sheet's text, a button for each view worth switching
 -- to (views), the one shown pressed; none where there is but one.
@@ -1438,7 +1438,9 @@ asShown :: Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Obj
 asShown texts view source rendered = Maybe.fromMaybe rendered $ do
   o <- Map.lookup source (Wording.objects view)
   lines' <- Map.lookup source texts
-  let alike name line = Normalise.normalise name line == Normalise.normalise name rendered
+  let -- The characteristics the names came from (Wording.cardNames).
+      typed = maybe TypeLine.empty (\c -> TypeLine.MkTypeLine (ProjectedCharacteristics.supertypes c) (ProjectedCharacteristics.cardTypes c) (Set.toList (ProjectedCharacteristics.subtypes c))) (Monad.mplus (ObjectView.face o) (ObjectView.characteristics o))
+      alike name line = Normalise.normalise typed name line == Normalise.normalise typed name rendered
   Foldable.find (\line -> Foldable.any (\x -> alike x line) (Wording.cardNames o)) lines'
 
 -- | An ability's text, quoted, as its source's text words it (asShown).
