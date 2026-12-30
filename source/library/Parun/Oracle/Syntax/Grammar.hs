@@ -363,7 +363,7 @@ chunkedAt lengths separator g =
             ways = render g s chunk
         if Foldable.null rest
           then ways
-          else continuing (\s1 -> continuing (`rendering` rest) (render separator s1 ())) ways
+          else continuing (\s1 -> continuing (\s2 -> rendering s2 rest) (render separator s1 ())) ways
    in MkGrammar
         { opens = opens chunks,
           parse = \s t -> fmap (\(as, s1, t1) -> (Foldable.concat as, s1, t1)) (parse chunks s t),

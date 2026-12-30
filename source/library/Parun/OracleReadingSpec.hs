@@ -4254,7 +4254,7 @@ misreadAs scope face passages =
   let abilities = held face
       known = Set.fromList (fmap Meaning.said abilities)
       holds :: [Ability.Ability] -> Bool
-      holds readings = Foldable.any (`Foldable.elem` abilities) readings || Foldable.any (\reading -> Set.member (Meaning.said reading) known) readings
+      holds readings = Foldable.any (\reading -> Foldable.elem reading abilities) readings || Foldable.any (\reading -> Set.member (Meaning.said reading) known) readings
       keyworded a = case a of
         Ability.Keywords ks -> Foldable.all (\k -> Set.member (Meaning.keyword k) printedKeywords) ks
         -- A sentence may state part of what the data puts in one ability, or

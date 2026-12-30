@@ -118,7 +118,7 @@ runner =
   Spec.MkSpec
     { Spec.assertFailure = \m -> Exception.Extra.throw $ AssertionFailed.MkAssertionFailed (Text.pack m) Stack.callStack,
       Spec.describe = \s -> let t = Text.pack s in Writer.censor (fmap (\c -> c {path = t : path c})),
-      Spec.it = \s a -> let t = Text.pack s in t `seq` Writer.tell (Seq.singleton MkCase {path = [t], action = a})
+      Spec.it = \s a -> let t = Text.pack s in seq t (Writer.tell (Seq.singleton MkCase {path = [t], action = a}))
     }
 
 -- | Parses the command line, collects the cases from the data directory it

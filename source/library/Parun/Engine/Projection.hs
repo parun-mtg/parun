@@ -6494,7 +6494,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
               | Set.notMember lyr movableLayers && unreached lyr oid && (lyr /= Layer.CharacteristicPT || Maybe.isNothing (PC.characteristicPT partial)) =
                   let seeded = noValueAt lyr (applyDefining lyr gs oid partial)
                    in seq seeded (seeded, settled)
-            applyLayer (partial, (decided, walked)) lyr =
+              | otherwise = applyReached (partial, settled) lyr
+            applyReached (partial, (decided, walked)) lyr =
               let -- This layer's candidates, shared by the three readers below that
                   -- ask for them.
                   here = filter (\c -> gLayer c == lyr) cands
