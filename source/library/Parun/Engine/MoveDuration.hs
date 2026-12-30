@@ -35,7 +35,6 @@ import qualified Parun.Types.MoveDuration as MoveDuration.Type
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PhasedOut as PhasedOut
-import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.ReturnEnding as ReturnEnding
