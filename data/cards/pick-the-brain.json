@@ -30,18 +30,14 @@
                         "value": {
                           "scope": {
                             "type": "InSlot",
-                            "value": "opponent"
+                            "value": "target"
                           },
                           "zone": "Hand"
                         }
                       },
                       "slot": "revealed"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
                     "type": "MoveToZone",
                     "value": {
@@ -119,84 +115,9 @@
                       },
                       "owner": {
                         "type": "InSlot",
-                        "value": "opponent"
+                        "value": "target"
                       },
-                      "quantity": {
-                        "type": "Plus",
-                        "value": {
-                          "left": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "InSlot",
-                                    "value": "opponent"
-                                  },
-                                  "zone": "Graveyard"
-                                }
-                              }
-                            }
-                          },
-                          "right": {
-                            "type": "Plus",
-                            "value": {
-                              "left": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": []
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "InSlot",
-                                        "value": "opponent"
-                                      },
-                                      "zone": "Hand"
-                                    }
-                                  }
-                                }
-                              },
-                              "right": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": []
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "InSlot",
-                                        "value": "opponent"
-                                      },
-                                      "zone": "Library"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        }
-                      },
+                      "quantity": null,
                       "searcher": {
                         "type": "Relative",
                         "value": "You"
@@ -213,7 +134,7 @@
               }
             ],
             "targetSlots": {
-              "opponent": {
+              "target": {
                 "filter": {
                   "type": "IsPlayer",
                   "value": "Opponent"

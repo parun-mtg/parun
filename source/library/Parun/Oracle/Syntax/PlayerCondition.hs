@@ -274,6 +274,7 @@ ofYou =
           Syntax.Scope.rarely (Comparing.reached drawn (Grammar.before "you drew " (Grammar.closed Number.several " or more cards this turn"))),
           seldom "you've drawn more than one card this turn" (Comparing.least 2 drawn),
           alike (Aggregation.MostSharing Trait.Name) " with the same name",
+          Syntax.Scope.rarely (alike (Aggregation.MostSharing Trait.Name) " with the same name as one another"),
           alike Aggregation.DistinctNames " with different names",
           Syntax.Scope.rarely (alikeAs "differently named " Aggregation.DistinctNames ""),
           alike (Aggregation.MostSharing Trait.CreatureType) " that share a creature type",

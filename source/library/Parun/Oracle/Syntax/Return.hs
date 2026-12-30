@@ -10,6 +10,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor as Functor
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -24,8 +25,8 @@ import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
-import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
@@ -55,6 +56,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -171,11 +173,7 @@ fromExile =
       match r = case r of
         ObjectRef.ChosenPermanents c | r == chosen (ChosenPermanents.count c, ChosenPermanents.filter c) -> Just (ChosenPermanents.count c, ChosenPermanents.filter c)
         _ -> Nothing
-      blindly =
-        Grammar.embed
-          (ObjectRef.OneAmong CardSelection.AtRandom)
-          (\r -> case r of ObjectRef.OneAmong CardSelection.AtRandom p -> Just p; _ -> Nothing)
-          (Grammar.before "a " (Exiled.piled Oracle.Filter.Singular))
+      blindly = Exiled.drawn (Grammar.before "a " (Exiled.piled Oracle.Filter.Singular))
       from n =
         [ taking n False Nothing (Reference.inSlot (Reference.targetCardExiled n)),
           -- Cards you may not look at are taken blindly.
@@ -183,7 +181,11 @@ fromExile =
           Grammar.admitting (\s _ -> Scope.veil s /= Scope.Unseen) . taking n False Nothing . Reference.forgetting $ Grammar.embed chosen match (pickedBy (Exiled.described n) (Grammar.choice [Grammar.before "a " (Exiled.described n), Grammar.before "an " (Exiled.described n)]) n),
           taking n False Nothing (Reference.forgetting (Exiled.every n))
         ]
-   in Grammar.choice (foldMap from numbers)
+   in Grammar.choice (foldMap from numbers <> [allotted Exiled.blindly])
+
+-- | One card chance picks among them.
+allotted :: Grammar ObjectRef.ObjectRef -> Grammar Taken
+allotted = taking Oracle.Filter.Singular False Nothing . Reference.forgetting
 
 -- | Cards you pick from your hand.
 fromHand :: Grammar Taken
@@ -337,6 +339,12 @@ move manner =
             Grammar.before "put " (from fromGraveyards put),
             Grammar.before "put " (from fromHand laid),
             Grammar.before "return " (from fromExile returned),
+            Grammar.before "return " (from namesakes returned),
+            alike,
+            Grammar.before "return " (from fromExile (\taken -> elsewhere taken (case number taken of Oracle.Filter.Singular -> " to its owner's graveyard"; Oracle.Filter.Plural -> " to their owners' graveyards") (Zone.Graveyard, LibraryPlacement.defaultValue))),
+            -- "Choose a card at random exiled with ~ and put that card into its
+            -- owner's hand".
+            Grammar.choice (fmap (\(joint, heard) -> heard (Grammar.before "choose " (from (allotted (Grammar.after Exiled.blindly joint)) restored))) [(" and put that card", id), (" and put it", Scope.rarely), (". put that card", Scope.rarely)]),
             Grammar.before "put " (from fromExile restored),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
             Scope.rarely foremost,
@@ -371,7 +379,38 @@ move manner =
    in case manner of
         Pile.Told -> moves
         Pile.Offered -> counted False
-        Pile.Allowed -> Grammar.before "you may " (Grammar.choice [counted True, Reference.laxly (Grammar.partial loosen (const Nothing) (counted False))])
+        Pile.Allowed -> Grammar.choice [Grammar.before "you may " (Grammar.choice [counted True, Reference.laxly (Grammar.partial loosen (const Nothing) (counted False))]), gleaned]
+
+-- | "Target creature card and all other cards with the same name as that card
+-- from your graveyard" (CR 201.2a).
+namesakes :: Grammar Taken
+namesakes =
+  let target = Reference.targetCardFrom PlayerRelation.You Nothing "" Oracle.Filter.Singular
+      others = Grammar.before " and all other " (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " from your graveyard")
+      make (slot, f) = buried (related PlayerRelation.You) (Filter.Or [Filter.IsBound slot, f])
+      named (slot, f) = Foldable.elem (Just (Anchor.Bound Nothing slot)) (fmap Noun.namesakeOf (Noun.conjuncts f))
+   in taking Oracle.Filter.Plural True Nothing . Reference.forgetting $
+        Grammar.embed make (\r -> case r of ObjectRef.EachCardInGraveyard e | Filter.Or [Filter.IsBound slot, f] <- EachCardInGraveyard.filter e -> Just (slot, f); _ -> Nothing) (Grammar.admitting (const named) (Grammar.both target others))
+
+-- | "Exile target nonland card from a graveyard, all other cards from graveyards
+-- with the same name as that card, and all permanents with that name", the target
+-- having its own name.
+alike :: Grammar Effect
+alike =
+  let named slot = Filter.Shares Trait.Name (Anchor.Bound Nothing slot)
+      everywhere slot = ObjectRef.AllOf (buried (related PlayerRelation.AnyPlayer) (named slot) NonEmpty.:| [ObjectRef.EachMatching (named slot)])
+      gone slot = moving (MkTaken Oracle.Filter.Plural False Nothing (everywhere slot)) Zone.Exile LibraryPlacement.defaultValue EntryRiders.defaultValue
+   in Reference.forgetting . Grammar.embed gone (\e -> case e of Effect.MoveToZone m | ObjectRef.AllOf (_ NonEmpty.:| [ObjectRef.EachMatching (Filter.Shares _ (Anchor.Bound Nothing slot))]) <- MoveToZone.ref m -> Just slot; _ -> Nothing) $
+        Grammar.before "exile " (Grammar.after (Reference.targetCard PlayerRelation.AnyPlayer Oracle.Filter.Singular) ", all other cards from graveyards with the same name as that card, and all permanents with that name")
+
+-- | "You may exile a creature or planeswalker card from each graveyard": one or
+-- none out of each.
+gleaned :: Grammar Effect
+gleaned =
+  let make f = moving (MkTaken Oracle.Filter.Plural False Nothing (each f)) Zone.Exile LibraryPlacement.defaultValue EntryRiders.defaultValue
+      each f = ObjectRef.ChosenCardInGraveyard ChosenCardInGraveyard.MkChosenCardInGraveyard {ChosenCardInGraveyard.chooser = Chooser.TheControllerInEach, ChosenCardInGraveyard.players = related PlayerRelation.AnyPlayer, ChosenCardInGraveyard.filter = f, ChosenCardInGraveyard.count = HowMany.UpTo (Just (Quantity.Literal 1)), ChosenCardInGraveyard.total = Nothing, ChosenCardInGraveyard.differentIn = Set.empty}
+   in Reference.forgetting . Grammar.embed make (\e -> case e of Effect.MoveToZone m | ObjectRef.ChosenCardInGraveyard c <- MoveToZone.ref m -> Just (ChosenCardInGraveyard.filter c); _ -> Nothing) $
+        Grammar.before "you may exile " (Grammar.after (Cost.articled Noun.Card) " from each graveyard")
 
 -- | "Your commander", in the command zone, and one of them where there are two
 -- (CR 903.3).

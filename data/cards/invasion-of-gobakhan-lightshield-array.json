@@ -42,7 +42,7 @@
                               "zone": "Hand"
                             }
                           },
-                          "slot": "lookedAt"
+                          "slot": "looked"
                         }
                       }
                     ]
@@ -62,7 +62,7 @@
                                   "value": "Land"
                                 }
                               },
-                              "slot": "lookedAt"
+                              "slot": "looked"
                             }
                           },
                           "slot": "exiled",
@@ -77,11 +77,13 @@
                           },
                           "increase": 2,
                           "player": {
-                            "type": "HolderOfBound",
+                            "type": "HoldersOfBound",
                             "value": {
                               "holder": "Owner",
                               "hop": "Itself",
-                              "slot": "exiled"
+                              "slots": [
+                                "exiled"
+                              ]
                             }
                           },
                           "ref": {

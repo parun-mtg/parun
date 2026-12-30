@@ -2906,7 +2906,9 @@ hasRead wanted =
         Effect.ChoosePlayerAtRandom _ -> False
         Effect.ChooseDamageSource _ -> False
         Effect.ChooseCastSpell _ -> False
-        Effect.ChoosePermanents choice -> Foldable.any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice))
+        -- The filter too: Valki, God of Lies's "a creature card exiled with Valki
+        -- with mana value X".
+        Effect.ChoosePermanents choice -> Foldable.any (Quantity.hasRead wanted) (chosenPermanentsQuantities (ChoosePermanents.permanents choice)) || filterHasRead (ChosenPermanents.filter (ChoosePermanents.permanents choice))
         -- CR 706.2's modifier and CR 706.1's count are ordinary Quantities, so
         -- either may be the X the caster announced (CR 601.2b; Neverwinter
         -- Hydra's "roll X dice").

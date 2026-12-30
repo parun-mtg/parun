@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -83,6 +84,27 @@ buries person who =
         _ -> Nothing
       into verb your shuffling number = Grammar.choice (Monad.guard (shuffling == Own) *> [Grammar.partial (const (Just SearchDestination.Stay)) (\d -> Monad.guard (d == SearchDestination.Stay)) (inTurn [anyOf [", "] [" and "], Grammar.word (verb "put"), foundCards number, Grammar.word (" into " <> your <> " graveyard"), shuffled verb your shuffling])])
    in Grammar.partial (\e -> case e of Effect.Search x | own x -> Just (interred e); _ -> Nothing) (\es -> Monad.mfilter ((== es) . interred) (sought es)) (seeking person who into)
+
+-- | "Search your library for a card, exile it face down, then shuffle", "search
+-- target opponent's library for a card and exile it face down. Then that player
+-- shuffles", which having found it you may look at (CR 406.3).
+conceals :: Mood.Person -> PlayerRef.PlayerRef -> Grammar [Effect]
+conceals person who =
+  let slot = SlotName.MkSlotName (Text.pack "found")
+      hides e = case e of
+        Effect.Search x -> [Effect.Search x {Search.slot = Just slot}] <> Pile.hide (ObjectRef.InSlot slot) <> [Effect.Shuffle (Search.owner x)]
+        _ -> [e]
+      own s = who == Reference.you && Search.zones s == Set.singleton Zone.Library
+      sought es = case es of
+        Effect.Search x : _ | own x -> Just (Effect.Search x {Search.slot = Nothing})
+        _ -> Nothing
+      number_ es = case es of
+        Effect.Search x : _ | Search.quantity x == Just (Quantity.Literal 1) -> Oracle.Filter.Singular
+        _ -> Oracle.Filter.Plural
+      away verb your shuffling number =
+        let joints = if shuffling == Others then anyOf [" and "] [", "] else anyOf [", "] [" and "]
+         in Grammar.partial (const (Just SearchDestination.Stay)) (\d -> Monad.guard (d == SearchDestination.Stay)) (inTurn [joints, Grammar.word (verb "exile"), foundCards number, Grammar.word " face down", shuffled verb your shuffling])
+   in Reference.noting (Pile.concealing . number_) (Reference.forgetting (Grammar.partial (\e -> case e of Effect.Search x | own x -> Just (hides e); _ -> Nothing) (\es -> Monad.mfilter ((== es) . hides) (sought es)) (seeking person who away)))
 
 -- | "Search your library for up to four land cards with different names and
 -- reveal them. An opponent chooses two of those cards. Put the chosen cards into
@@ -205,7 +227,19 @@ oneSought =
       named = Grammar.before "a card named " (Grammar.choice [titled, together titled titled])
       plain = Syntax.Cost.articled Noun.Card
       together a b = Grammar.partial (\(f, g) -> Just (Filter.Or [f, g])) (\f -> case f of Filter.Or [g, h] -> Just (g, h); _ -> Nothing) (Grammar.both (Grammar.after a " or ") b)
-   in Grammar.choice [plain, named, together (Grammar.before "a card named " titled) (Grammar.before "a card named " titled), together (Syntax.Cost.single Noun.Card) named]
+   in Grammar.choice [plain, named, namesake plain, together (Grammar.before "a card named " titled) (Grammar.before "a card named " titled), together (Syntax.Cost.single Noun.Card) named]
+
+-- | "A card with the same name as target nontoken creature": the search has the
+-- target its words announce (CR 115.1).
+namesake :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
+namesake g =
+  let target f = case f of
+        Filter.Shares Trait.Name (Anchor.Bound Nothing slot) -> Just slot
+        _ -> Nothing
+   in Grammar.partial
+        (\(f, slot) -> Just (Noun.conjunction (filter (/= Filter.And []) (Noun.conjuncts f) <> [Filter.Shares Trait.Name (Anchor.Bound Nothing slot)])))
+        (\f -> case List.unsnoc (Noun.conjuncts f) of Just (fs, final) -> fmap ((,) (Noun.conjunction fs)) (target final); _ -> Nothing)
+        (Grammar.both (Grammar.after g " with the same name as ") (Reference.targetPermanent Oracle.Filter.Singular))
 
 -- | A card of the name given (CR 201.2).
 titled :: Grammar Noun.Conjunct
@@ -217,7 +251,7 @@ titled = Grammar.embed Filter.HasName (\f -> case f of Filter.HasName n -> Just 
 manySought :: Grammar ((Maybe Quantity.Quantity, Bool), Noun.Conjunct)
 manySought =
   let phrase = Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)
-      described = Grammar.choice [phrase, Grammar.before "cards named " titled]
+      described = Grammar.choice [phrase, Grammar.before "cards named " titled, namesake phrase]
       quality f = f /= Filter.And []
       counted isUpTo g = Grammar.embed (\(n, f) -> ((Just n, isUpTo), f)) (\((many, _), f) -> fmap (\n -> (n, f)) many) (Grammar.both (Grammar.after g " ") described)
       ceiling_ isUpTo = counted isUpTo (Grammar.before "up to " Number.manifold)
@@ -240,6 +274,7 @@ differing =
     [ (Text.empty, (Set.empty, Nothing)),
       (Text.pack " with different names", (Set.singleton DifferentIn.Names, Nothing)),
       (Text.pack " that each have different names", (Set.singleton DifferentIn.Names, Nothing)),
+      (Text.pack " that have different names", (Set.singleton DifferentIn.Names, Nothing)),
       (Text.pack " that share a land type", (Set.empty, Just Trait.LandType))
     ]
 

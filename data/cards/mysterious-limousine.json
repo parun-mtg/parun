@@ -85,8 +85,20 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "BoundCount",
-                          "value": "exiled"
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": []
+                            },
+                            "scope": {
+                              "type": "OverBoundBeforeMove",
+                              "value": "exiled"
+                            }
+                          }
                         },
                         "threshold": {
                           "type": "Literal",
@@ -98,7 +110,6 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "origin": "Exile",
                           "ref": {
                             "type": "EachCardInExiledPile",
                             "value": {
