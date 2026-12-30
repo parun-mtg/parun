@@ -344,7 +344,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
 -- (beast-of-burden-counts-a-creature-whose-owner-is-out-of-range).
 residents :: ViewOf -> Zone.Zone -> [PlayerId.PlayerId] -> GameState.GameState -> [(ObjectId.ObjectId, Maybe Filter.View)]
 residents viewOf zone pids gs =
-  let viewed oids = fmap (\oid -> (oid, viewOf oid)) oids
+  let viewed :: [ObjectId.ObjectId] -> [(ObjectId.ObjectId, Maybe Filter.View)]
+      viewed = fmap (\oid -> (oid, viewOf oid))
       held (_, view) = Foldable.any (\pid -> Foldable.elem pid pids) (view >>= Filter.controller)
       cardZones = [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile]
    in if heldByController zone

@@ -2273,7 +2273,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         faceAbilities face = fmap ((,) face) (Face.activatedAbilities (CardSpec.ownFace face) <> fmap baked (CardSpec.grantedActivatedAbilities face))
         -- Over withMinted, each ability against what its own activation binds:
         -- the Clue a card creates is activated as the Clue's.
-        cardAbilities faces = Foldable.concatMap (Foldable.concatMap faceAbilities . CardSpec.withMinted) faces
+        cardAbilities faces = Foldable.toList faces >>= Foldable.concatMap faceAbilities . CardSpec.withMinted
         abilitiesOf p = fmap ((,) (Face.name (S.combinedFace p))) . cardAbilities
         abilities = Foldable.concatMap (uncurry abilitiesOf) pool
         readsAnySlot (_, ab) = not (Foldable.all (Map.null . Resolve.slotsOf) (Modal.allEffects (ActivatedAbility.modal ab)))
@@ -2389,7 +2389,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (granterUnreachedOffends (onGrant (arming (Map.singleton (SlotName.MkSlotName (Text.pack "target")) (TargetSlot.required Pool.Permanents (Just other)))))) "but not in that ability's target filter"
   -- Unprinted: see creatorUnreachedOffends.
   Spec.it s "no token names its creator outside a characteristic-defining ability" $ do
-    Spec.assertEqWith s "no creator named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (creatorUnreachedOffends) . snd) pool)) []
+    Spec.assertEqWith s "no creator named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any creatorUnreachedOffends . snd) pool)) []
   -- Gutter Grime, whose Ooze names its creator in its characteristic-defining
   -- ability, against a token quoting "Tap Gutter Grime".
   Spec.it s "the lint itself catches a token naming its creator outside a characteristic-defining ability" $ do

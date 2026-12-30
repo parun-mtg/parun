@@ -38,3 +38,21 @@ the incidents behind them are in git history.
 
 - A pool-wide lint reads `CardSpec.surveyedPool`'s shared walks, never
   `cardAuthoredEffects` or `mintedFaces` of its own over every card.
+
+- A cost-centre profile of the Oracle grammar does not finish: its stacks
+  multiply. Sample the unprofiled binary with `perf`, and `+RTS -hT` takes a
+  heap census of it by closure type. Compare allocation (`+RTS -s`) first,
+  which another process does not disturb.
+
+- A pool-wide case over what a card's Oracle text says reads
+  `OracleReadingSpec.surveyed`'s verdicts, never `Oracle.readings` of its own:
+  a part's readings are the suite's largest cost. A verdict holds no reading.
+
+- A lint takes a survey, or a face it doctored, by `CardSpec.Surveyable`, and
+  a walk of a face's encoding goes through `CardSpec.encodingWith` the tags it
+  looks for, every one of them: a face writing none is not walked.
+
+- `Grammar.both` skips its first part where the text lacks what the second
+  opens with, so an exact `opens` is what makes a grammar fast; where a
+  grammar is written by hand, `Grammar.expecting` says what every reading of
+  it holds. Neither applies where how far the text was followed is asked.

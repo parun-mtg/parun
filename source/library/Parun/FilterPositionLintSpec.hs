@@ -7437,7 +7437,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith
       s
       "no look-back asks it"
-      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any (((/= 0) . attackLookBackMisreads . CardSpec.encodingWith ["IsAttacking", "IsAttackingPlaneswalker", "IsAttackingBattle"])) faces) pool))
+      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . attackLookBackMisreads . CardSpec.encodingWith ["IsAttacking", "IsAttackingPlaneswalker", "IsAttackingBattle"]) faces) pool))
       []
     -- The rejected side: Ramses's own count, asked each unanswered atom.
     ramses <- S.printingOf s registry "Ramses, Assassin Lord"

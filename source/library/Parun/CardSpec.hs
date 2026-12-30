@@ -7425,7 +7425,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let pastFirst effect = case effect of
           PlayerEffect.StateCoinFlip statement -> not (StatedFlip.firstEachTurn statement)
           _ -> False
-        offends card = cardWritesPlayerEffect pastFirst card
+        offends :: (Surveyable a) => a -> Bool
+        offends = cardWritesPlayerEffect pastFirst
     Spec.assertEqWith s "no card states a coin flip outside the turn's first" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
     edgar <- S.printingOf s registry "Edgar, King of Figaro"
     let face = S.combinedFace edgar
@@ -7444,7 +7445,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let demanding effect = case effect of
           PlayerEffect.RestrictTargeting restriction -> TargetRestriction.stance restriction == TargetStance.OneMustBeChosen
           _ -> False
-        offends card = cardWritesPlayerEffect demanding card
+        offends :: (Surveyable a) => a -> Bool
+        offends = cardWritesPlayerEffect demanding
     Spec.assertEqWith s "no card writes a resolved targeting requirement" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
     veil <- S.printingOf s registry "Autumn's Veil"
     let face = S.combinedFace veil
@@ -7461,7 +7463,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let narrowing effect = case effect of
           PlayerEffect.RestrictTargeting restriction -> Maybe.isJust (TargetRestriction.canTargetOnly restriction)
           _ -> False
-        offends card = cardWritesPlayerEffect narrowing card
+        offends :: (Surveyable a) => a -> Bool
+        offends = cardWritesPlayerEffect narrowing
     Spec.assertEqWith s "no card writes a resolved can-target-only narrowing" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
     veil <- S.printingOf s registry "Autumn's Veil"
     let face = S.combinedFace veil
@@ -7479,7 +7482,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     let playersPastShroud effect = case effect of
           PlayerEffect.TargetPastHexproof e -> HexproofExemption.players e && HexproofExemption.waives e == Untargetable.Shroud
           _ -> False
-        offends card = cardWritesPlayerEffect playersPastShroud card
+        offends :: (Surveyable a) => a -> Bool
+        offends = cardWritesPlayerEffect playersPastShroud
     Spec.assertEqWith s "no card waives shroud for players" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted offends . snd) pool)) []
     willow <- S.printingOf s registry "Autumn Willow"
     let face = S.combinedFace willow
@@ -8646,7 +8650,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     caught "Azorius Keyrune" ChangeMode.InAddition
     caught "Opal Guardian" ChangeMode.InAddition
     caught "Stalking Stones" ChangeMode.Replace
-    Spec.assertEqWith s "only the ruled exceptions" (Set.fromList (fmap (CardName.unwrap . S.nameOf . Printing.card) (fmap fst (filter (Foldable.any typeChangeMisset . snd) pool)))) ruled
+    Spec.assertEqWith s "only the ruled exceptions" (Set.fromList (fmap (CardName.unwrap . S.nameOf . Printing.card . fst) (filter (Foldable.any typeChangeMisset . snd) pool))) ruled
   -- CR 407.3: only an ante card adds a card to the ante or changes a card's
   -- owner, and CR 407.4 makes Effect.Ante the only road into the ante: a
   -- MoveToZone into the ante has no player to check ownership against.

@@ -7,6 +7,7 @@
 module Parun.Oracle.Syntax.Grammar where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -160,7 +161,7 @@ continuing next =
         [] -> []
         (t, s) : rest ->
           let ends = Map.findWithDefault (next s) s seen
-           in fmap (\(t1, s1) -> (t <> t1, s1)) ends <> go (Map.insert s ends seen) rest
+           in fmap (Bifunctor.first (t <>)) ends <> go (Map.insert s ends seen) rest
    in go Map.empty
 
 -- | One, then what depends on it, whose values tell which one it was.
@@ -182,13 +183,9 @@ depending first told second =
 before :: String -> Grammar s a -> Grammar s a
 before literal = partial (Just . snd) (\a -> Just ((), a)) . joined (word literal)
 
--- | The grammar, then the words. Text without the words has no reading, which is
--- known before the grammar is tried: only how far it was followed asks for that.
+-- | The grammar, then the words.
 after :: Grammar s a -> String -> Grammar s a
-after g literal =
-  let whole = partial (Just . fst) (\a -> Just (a, ())) (both g (word literal))
-      lower = Text.toLower (Text.pack literal)
-   in whole {parse = \s t -> let tried = parse whole s t in if Text.isInfixOf lower t then tried else tried {Attempt.readings = []}}
+after g literal = partial (Just . fst) (\a -> Just (a, ())) (both g (word literal))
 
 -- | Any of the grammars, the preferred first.
 choice :: [Grammar s a] -> Grammar s a

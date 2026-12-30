@@ -1876,7 +1876,7 @@ staticAbilitiesOf carrier gs =
         -- The printed read reaches a copied Room too, and has to: copiableSnapshotOf
         -- above answers Nothing for one, and Game.faceOf answers with the copied card's
         -- halves subtracted by THIS object's designations (CR 709.5).
-        Left printed -> maybe [] (\face -> withMinted (Face.keywords face) (Face.staticAbilities face)) printed
+        Left printed -> foldMap (\face -> withMinted (Face.keywords face) (Face.staticAbilities face)) printed
 
 -- CR 702.152b: does this instance of `keyword` on `oid` mint the static
 -- abilities conditioned on its cost having been paid? Not where the payment was

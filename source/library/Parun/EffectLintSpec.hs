@@ -3048,8 +3048,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         sacrificed cause = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger (PlayerActsOn.MkPlayerActsOn PlayerRelation.You (Filter.Type.HasCardType CardType.Creature)) Batching.EachOccurrence cause Nothing)
         triggering condition = (CardSpec.vanillaFace "Watcher" creature) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (CardSpec.youDraw 1)]}
         entering cause = (CardSpec.vanillaFace "Eater" creature) {Face.replacementEffects = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents (Filter.Type.HasCardType CardType.Creature) (Just CounterKind.PlusOnePlusOne) (Quantity.Type.Literal 1) (EntryAct.Sacrifice cause) EntryExtent.AnyNumber Nothing)))) Set.empty Nothing]}
-        ordinaryOnly face = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary) face
-        devouring face = sacrificeAnyNumberCaused (== SacrificeCause.Devour) face
+        ordinaryOnly, devouring :: (CardSpec.Surveyable a) => a -> Bool
+        ordinaryOnly = sacrificeTriggerCaused (== Just SacrificeCause.Ordinary)
+        devouring = sacrificeAnyNumberCaused (== SacrificeCause.Devour)
     Spec.assertBool s (ordinaryOnly (triggering (sacrificed (Just SacrificeCause.Ordinary)))) "an ordinary-only sacrifice trigger is rejected"
     Spec.assertBool s (ordinaryOnly (triggering (TriggerCondition.AnyOf [sacrificed (Just SacrificeCause.Ordinary)]))) "and one inside AnyOf"
     Spec.assertEqWith s "and a devour or uncaused trigger is accepted" (fmap (ordinaryOnly . triggering . sacrificed) [Just SacrificeCause.Devour, Nothing]) [False, False]
@@ -5507,7 +5508,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (CardSpec.anyFace (oncePerEffectOffends . CardSpec.survey . planted) (Printing.card johann)) "a static permission budgeted per effect is rejected"
   -- CR 611.2c, swept over the pool. See grantsOverPile.
   Spec.it s "CR 611.2c no card grants a play over the cards its pile holds as it resolves" $ do
-    let offenders = fmap fst (filter (Foldable.any (grantsOverPile) . snd) pool)
+    let offenders = fmap fst (filter (Foldable.any grantsOverPile . snd) pool)
     Spec.assertEqWith s "a play of a card exiled with the source is a CastFrom over its pile" (fmap (S.nameOf . Printing.card) offenders) []
   -- The REJECTING direction: Chandra's grant over "those exiled cards", restated.
   Spec.it s "the lint itself catches a play granted over a pile" $ do
