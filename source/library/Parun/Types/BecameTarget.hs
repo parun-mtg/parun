@@ -15,8 +15,8 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 -- three apart.
 --
 -- An announcement is not the only way in: CR 707.10c puts a copy on the stack
--- with targets nobody announced, so Parun.Engine.Resolve's CopyStackObject arm
--- records them too.
+-- with targets nobody announced, so
+-- Parun.Engine.Resolve.Arms.Objects.copyStackObject records them too.
 data BecameTarget = MkBecameTarget
   { -- | What became a target -- the permanent CR 702.21a's ward is on, or CR
     -- 115.1's targeted PLAYER, which that rule makes a target in its own right.

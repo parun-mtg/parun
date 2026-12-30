@@ -20,8 +20,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 data CounterCause
   = -- | A resolving spell or ability's effect (CR 609.1), or another replacement
     -- or prevention effect -- CR 614.16's two admitted causes, which it treats
-    -- alike. Parun.Engine.Resolve's PutCounters and proliferate arms are the first
-    -- kind; CR 715.3a's Saga entry and CR 702.136a's riot are the second.
+    -- alike. Parun.Engine.Resolve.Arms.Counters' putCounters and proliferate
+    -- are the first kind; CR 715.3a's Saga entry and CR 702.136a's riot are the
+    -- second.
     ByEffect PlayerId.PlayerId
   | -- | A player paying a cost (CR 601.2h, CR 508.1j \/ 509.1f, CR 118.12):
     -- no effect, so CR 614.16's rows do not reach it, but a clause naming a

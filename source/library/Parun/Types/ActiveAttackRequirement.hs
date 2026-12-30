@@ -22,8 +22,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- which this field cannot say: it rides Object.goadedBy.
 --
 -- `expiry` decides when a Parun.Engine.Expiry sweep drops it (CR 514.2, 611.2a,
--- 611.2b). `timestamp` is CR 613.11's order; nothing observes it, since two
--- requirements cannot conflict.
+-- 611.2b). `timestamp` is CR 613.11's order. No rule observes it, since two
+-- requirements cannot conflict; Parun.Engine.PlayerView.ruleChanges reads it.
 --
 -- Runtime-only: card data writes the printed carrier, never one of these.
 data ActiveAttackRequirement = MkActiveAttackRequirement

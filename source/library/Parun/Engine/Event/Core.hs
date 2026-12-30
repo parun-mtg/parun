@@ -4946,9 +4946,9 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
               --
               -- THE EXILER: the controller of the replacement that sent the
               -- permanent here (CR 614.1, `exiledBy`), else `under`, the
-              -- resolving controller Parun.Engine.Resolve's MoveToZone passes,
-              -- else the departing permanent's controller, who pays every cost
-              -- that exiles a permanent. data/scenarios/meld's
+              -- resolving controller Parun.Engine.Resolve.Arms.Zones.moveToZone
+              -- passes, else the departing permanent's controller, who pays
+              -- every cost that exiles a permanent. data/scenarios/meld's
               -- cr-713-8b-*-duplicant-copies pair proves the second; the first
               -- and third are regression fences.
               --

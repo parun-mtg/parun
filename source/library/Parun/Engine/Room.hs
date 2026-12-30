@@ -2,8 +2,8 @@
 
 -- CR 116.2m's special action that pays a locked door's mana cost to open it,
 -- plus CR 709.5c's locked/unlocked derivation, which that action and the CR
--- 709.5f/g opcode (Parun.Engine.Resolve's SetHalfLocked arm) both filter their
--- offers through.
+-- 709.5f/g opcode (Parun.Engine.Resolve.Arms.Objects.setHalfLocked) both filter
+-- their offers through.
 --
 -- The rest of rule 709.5 lives elsewhere: its subtraction at
 -- Parun.Engine.Game.resolveFaceFor, CR 709.5d's entering designation at

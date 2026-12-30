@@ -20,8 +20,8 @@ import qualified Parun.Types.Keyword as Keyword
 -- the Parun.Types.ActiveObjectProhibition rows it leaves.
 --
 -- Gathered LIVE from the battlefield on every activation window and never
--- captured, by Parun.Engine.ActivationProhibition, the only module that may
--- read this type.
+-- captured, by Parun.Engine.ActivationProhibition, the only rules module that
+-- may interpret this type.
 data ActivationProhibition = MkActivationProhibition
   { -- | Whose activated abilities can't be activated. An Affected, not a bare
     -- ObjectId, so the set is re-derived at every window -- the field name every

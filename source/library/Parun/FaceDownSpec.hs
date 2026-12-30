@@ -1035,7 +1035,7 @@ unmaskingSpec s registry = Spec.describe s "Revealed as it leaves (CR 708.9)" $ 
 
   -- CR 708.9's first sentence over CR 730.4a's crossing: a subgame's wish takes
   -- bob's permanent, which moves from the main-game battlefield to a subgame
-  -- zone. Event.leavingReveal shared with the departure case above; the
+  -- zone. Event.leavingReveals shared with the departure case above; the
   -- negative leg is the same crossing with the Forest face up.
   Spec.it s "CR 708.9 the Witness draws when a subgame takes a face-down permanent" $ do
     faceDownBoard <- departureBoard s registry True

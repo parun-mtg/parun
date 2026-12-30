@@ -15,7 +15,8 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 -- characteristic, so CR 613.1's layers have nothing to apply.
 -- PlayerStaticAbility's PlayerScope names PLAYERS, and a blocking requirement
 -- names an ATTACKING CREATURE. It applies after the layer system has run (CR
--- 613.11), and Parun.Engine.BlockRequirement is the only module that reads it.
+-- 613.11), and Parun.Engine.BlockRequirement is the only rules module that
+-- interprets it.
 --
 -- WHICH creatures are required, and WHAT they must block, are each optional,
 -- Nothing being "unrestricted on that axis": Lure prints the object alone,

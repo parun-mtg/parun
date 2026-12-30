@@ -29,7 +29,8 @@ import qualified Parun.Types.Keyword as Keyword
 -- "as long as" is `while`.
 --
 -- Gathered LIVE from the battlefield on every read and never captured.
--- Parun.Engine.AttachRestriction is the only module that may read it.
+-- Parun.Engine.AttachRestriction is the only rules module that may
+-- interpret it.
 data AttachRestriction = MkAttachRestriction
   { -- | Which permanents may not be attached to. An Affected, not a bare
     -- ObjectId, so the set is re-derived on every read -- Consecrate Land's

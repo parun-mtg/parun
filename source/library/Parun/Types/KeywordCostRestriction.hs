@@ -17,8 +17,8 @@ import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 -- Parun.Engine.Keyword and Parun.Engine.Cost's keyword candidates are the only
 -- minters of Parun.Types.Filter's CantPayKeywordCost atom.
 --
--- Open-half card data: Parun.Engine.KeywordCostRestriction is the only module
--- that may read it, and it answers a set of ids.
+-- Open-half card data: Parun.Engine.KeywordCostRestriction is the only rules
+-- module that may interpret it, and it answers a set of ids.
 data KeywordCostRestriction = MkKeywordCostRestriction
   { -- | Which keyword's cost the creatures can't pay part of.
     part :: KeywordCostPart.KeywordCostPart,

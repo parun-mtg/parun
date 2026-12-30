@@ -3586,9 +3586,9 @@ delayedPending grouped gs =
       -- occurrences sharing one group are simultaneous (CR 608.2f), and "the
       -- controller of the delayed triggered ability chooses which event causes
       -- the ability to trigger". A batch of simultaneous occurrences is
-      -- producible: Parun.Engine.Resolve's life arms share one EventGroup
-      -- across the seats they name, which is what Synthetic Singular Cure reads
-      -- (data/scenarios/life-trigger's cr-603-7b-* cases).
+      -- producible: Parun.Engine.Resolve.Arms.Zones' life arms share one
+      -- EventGroup across the seats they name, which is what Synthetic Singular
+      -- Cure reads (data/scenarios/life-trigger's cr-603-7b-* cases).
       --
       -- That second sentence turns on "its trigger event occurs MORE THAN ONCE",
       -- so a batch-scoped condition reaches it only when one group holds two of

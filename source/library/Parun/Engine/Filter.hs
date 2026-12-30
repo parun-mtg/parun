@@ -595,7 +595,7 @@ data View = MkView
     -- Aura card that could enchant it", where the host is fixed and the Aura
     -- varies?
     --
-    -- Filled by Parun.Engine.Resolve's Effect.Search arm from
+    -- Filled by Parun.Engine.Resolve.Arms.Damage.search from
     -- Parun.Engine.Attach.attachableWithLastKnown, whose live half is the
     -- function that performs the move and whose other half is CR 608.2h's
     -- reading of a host that has left the battlefield; a player host asks
@@ -1166,14 +1166,14 @@ nobodyView =
       -- for IsAttachedTo Source to compare either.
       attachedTo = Nothing,
       -- CR 701.3a's question can be asked about a player (CR 702.5d), but not
-      -- here: the only site that fills this field is Parun.Engine.Resolve's
-      -- AttachTarget arm, whose candidates are battlefield permanents.
+      -- here: only Parun.Engine.Attach's hostsAmong and groupHostsFor fill this
+      -- field, and their candidates are objects.
       canHostSubject = False,
       -- CR 303.4b again: an Aura attached to a player enchants them, so the
       -- question CAN be asked of a player candidate (CR 702.5d) -- but not here,
-      -- since the only site that fills this field is Parun.Engine.Resolve's
-      -- Effect.Search arm, whose candidates are cards in a library, a graveyard
-      -- or a hand.
+      -- since the only site that fills this field is
+      -- Parun.Engine.Resolve.Arms.Damage.search, whose candidates are cards in
+      -- a library, a graveyard or a hand.
       canAttachToSubject = False,
       canEnterBattlefield = False,
       -- CR 111.1: a token represents a PERMANENT, and a player is not one.

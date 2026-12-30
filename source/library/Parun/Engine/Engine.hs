@@ -2119,8 +2119,8 @@ unrecordedDecision now handed trail = do
                         Action.Type.Cast oid name facing -> do
                           -- CR 611.2a's spend is Cast.castSpellWith's own, so the two
                           -- other doors into a cast -- a search's CR 601.3 offer and
-                          -- Parun.Engine.Resolve's -- spend the same grant this one
-                          -- does.
+                          -- Parun.Engine.Resolve.Effect.offerCast -- spend the
+                          -- same grant this one does.
                           --
                           -- CR 733.3: completed as the state it leaves, the spell's
                           -- announcement and payment on it (Fragmented.paid), and
