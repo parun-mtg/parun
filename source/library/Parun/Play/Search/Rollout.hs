@@ -144,9 +144,9 @@ stepping pid step = MkPick $ \prompt -> case Aim.lined prompt of
     Prompt.ChooseAction _ holder _ | holder == pid -> Lapses
     _ -> Waits
 
--- | The prompts a playout has left once it answers this one:
--- 'Prompt.Concede', which no playout answers but one way, costs none, and a
--- priority decision that does cost one follows it (CR 104.3a).
+-- | The prompts a playout has left once it answers this one: a concession
+-- (CR 104.3a), which every playout declines, costs none. A priority decision
+-- follows it and costs one, so a playout still ends.
 counting :: Prompt.Prompt r -> Natural.Type.Natural -> Natural.Type.Natural
 counting prompt left = case prompt of
   Prompt.Concede _ -> left
@@ -157,8 +157,8 @@ counting prompt left = case prompt of
 -- paying mana as the search bot does and answered by the budget's
 -- 'Playout.Playout' otherwise, scored 'Evaluation.won' a win, minus it a loss,
 -- 0 a draw; a playout cut off once it begins `SearchBudget.turns` turns after
--- the decision's, or after `SearchBudget.prompts` prompts
--- ('counting'), is scored by 'Evaluation.cut' at the prompt it stopped at.
+-- the decision's, or after `SearchBudget.prompts` prompts ('counting'), is
+-- scored by 'Evaluation.cut' at the prompt it stopped at.
 rollout :: forall m. (Monad m) => Registry.Registry m -> SearchBudget.SearchBudget -> Weights.Weights -> Game.Play m () -> Game.Type.Game Result.Result -> PlayerId.PlayerId -> [Pick] -> GameState.GameState -> Game.Play m Integer
 rollout registry budget weights breathe restart pid picked world =
   let seats = Game.consulting registry (Map.fromList (fmap (\seat -> (seat, Policy.policyOf registry budget)) (Map.keys (GameState.players world))))
