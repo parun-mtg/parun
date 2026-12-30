@@ -17,6 +17,7 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Attempt as Attempt
+import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Befalling as Befalling
 import qualified Parun.Oracle.Syntax.Casting as Casting
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
@@ -233,6 +234,7 @@ quotable costed payload =
           gaining GrantedAbility.Triggered (\a -> case a of GrantedAbility.Triggered t -> Just t; _ -> Nothing) (triggered payload),
           gaining GrantedAbility.Activated (\a -> case a of GrantedAbility.Activated x -> Just x; _ -> Nothing) (activated costed),
           Grammar.embed stating (fmap mconcat . traverse stated) (sentence (Grammar.choice [Static.statics (quotation costed payload), Lending.statics (quotation costed payload)])),
+          gaining (GrantedAbility.Static . Becoming.measuring) (\a -> case a of GrantedAbility.Static x -> Becoming.measured x; _ -> Nothing) (sentence Static.characteristic),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Static.entering (quotation costed payload), Static.arrivals])),
           gaining GrantedAbility.Replacement (\a -> case a of GrantedAbility.Replacement r -> Just r; _ -> Nothing) (sentence (Grammar.partial Damage.alone (Just . pure) (Replacement.replacing Replacement.silent))),
           gaining GrantedAbility.SelfCostReduction (\a -> case a of GrantedAbility.SelfCostReduction r -> Just r; _ -> Nothing) (sentence (Grammar.choice [Pricing.flat, Pricing.own])),

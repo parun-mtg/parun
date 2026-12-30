@@ -27,8 +27,8 @@ import qualified Parun.Types.TurnWindow as TurnWindow
 -- environment captured at that moment, less the objects the ability never
 -- mentions (CR 609.7a), so "that card" survives the resolution (CR 603.7c).
 --
--- `expiry` is CR 603.7b's stated duration. Nothing fires once and is removed as
--- it fires. Just keeps the entry armed through firing until a sweep ends it,
+-- `expiry` is CR 603.7b's stated duration. Nothing fires once, or a boon's uses,
+-- and is removed as the last one fires. Just keeps the entry armed through firing until a sweep ends it,
 -- except Expiry.WhenUsed and Expiry.WhenPaid (CR 116.2c), which keep the one
 -- shot.
 --
@@ -53,7 +53,7 @@ data DelayedTrigger = MkDelayedTrigger
     createdAt :: Timestamp.Timestamp,
     -- | CR 603.12 / 610.3b: the first event group after creation, when a reflexive one triggered.
     armedIn :: EventGroup.EventGroup,
-    -- | Whether this entry is a one-time boon.
+    -- | Whether this entry is a boon, and with how many uses left.
     kind :: DelayedKind.DelayedKind
   }
   deriving (Eq, Ord, Show)

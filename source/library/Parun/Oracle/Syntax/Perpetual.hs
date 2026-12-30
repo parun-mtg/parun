@@ -1,7 +1,7 @@
 {-# LANGUAGE Safe #-}
 
 -- Alchemy's changes that follow a card from zone to zone, "perpetually", its
--- intensity among them, and its one-time boons. Digital-only, so Arena's own text
+-- intensity among them, and its boons. Digital-only, so Arena's own text
 -- is the authority.
 module Parun.Oracle.Syntax.Perpetual where
 
@@ -12,7 +12,9 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Becoming as Becoming
 import qualified Parun.Oracle.Syntax.Changing as Changing
@@ -28,6 +30,7 @@ import qualified Parun.Oracle.Syntax.Return as Return
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BindObjects as BindObjects
+import qualified Parun.Types.Boon as Boon
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -276,15 +279,16 @@ intensifies =
         (Grammar.both (Grammar.choice [one, named]) by)
 
 -- | "A one-time boon with \"When you cast a creature spell, ...\"", an ability of
--- no object that triggers once, after what its getter gets.
+-- no object that triggers so many times, after what its getter gets.
 boon :: Grammar [Modification] -> PlayerRef.PlayerRef -> Grammar Effect
 boon quotation who =
-  let make t =
+  let make (uses, t) =
         Effect.ArmDelayedTrigger
           (Reflexive.holding (Reflexive.heldName t))
             { ArmDelayedTrigger.ability = Just (GrantedAbility.Triggered t),
-              ArmDelayedTrigger.boon = Just who
+              ArmDelayedTrigger.boon = Just (Boon.MkBoon who uses)
             }
+      often = Grammar.spelled (fmap (\n -> (Prose.cardinal (toInteger n) <> Text.pack "-time", n)) [1 .. 20 :: Natural.Natural]) :: Grammar Natural.Natural
       quoted = Grammar.partial (\ms -> case ms of [Modification.GainAbility (GrantedAbility.Triggered t)] -> Just t; _ -> Nothing) (\t -> Just [Modification.GainAbility (GrantedAbility.Triggered t)]) quotation
    in Reference.supposing (\s -> s {Scope.bearer = Set.empty}) $
-        Grammar.embed make (\e -> case e of Effect.ArmDelayedTrigger a | Just (GrantedAbility.Triggered t) <- ArmDelayedTrigger.ability a -> Just t; _ -> Nothing) (Grammar.before "a one-time boon with " quoted)
+        Grammar.embed make (\e -> case e of Effect.ArmDelayedTrigger a | Just (GrantedAbility.Triggered t) <- ArmDelayedTrigger.ability a, Just b <- ArmDelayedTrigger.boon a -> Just (Boon.uses b, t); _ -> Nothing) (Grammar.before "a " (Grammar.both often (Grammar.before " boon with " quoted)))

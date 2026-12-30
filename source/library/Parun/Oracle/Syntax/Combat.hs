@@ -88,7 +88,11 @@ required =
 elided :: Grammar [Effect]
 elided =
   let who = Restricting.named (Reference.inSlot Restricting.unsaid)
-   in Grammar.choice [requiring who "attacks" "blocks", Grammar.only (sought who "must be blocked")]
+      -- Those there are as it resolves (Chemister's Trick's ruling).
+      group = Restricting.named Restricting.unsaidAll
+      -- Those there are as blockers are declared (CR 611.2c).
+      whatever = Grammar.partial (\r -> case r of ObjectRef.EachMatching f -> Just (RestrictedCreatures.Matching f); _ -> Nothing) (\r -> case r of RestrictedCreatures.Matching f -> Just (ObjectRef.EachMatching f); _ -> Nothing) Restricting.unsaidAll
+   in Grammar.choice [requiring (Grammar.choice [who, group]) "attacks" "blocks", Grammar.only (sought (Grammar.choice [who, whatever]) "must be blocked")]
 
 -- | "Have target creature block it this turn if able".
 compelled :: Grammar [Effect]

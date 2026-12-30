@@ -58,6 +58,7 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlDuration as ControlDuration
 import qualified Parun.Types.CopyCoverage as CopyCoverage
+import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
@@ -270,7 +271,7 @@ arm resolution targets controller source duration gs =
         -- Parun.Engine.PlayerEffect.spentByCast/spentByLandPlay/adaptIgnoringCounters
         -- are what end this early, matching the stored effect's own Filter against
         -- whatever was just cast, played or adapted, and a delayed trigger's own firing
-        -- ends it (`firesOnce`). Those read only a player effect on
+        -- ends it (`usesLeft`). Those read only a player effect on
         -- PlayerEffect.castUse's or adaptUse's axes or a delayed trigger, so Parun.EffectLintSpec refuses the duration on every
         -- other carrier and axis.
         Duration.UntilUsed slot -> Just (Expiry.WhenUsed slot)
@@ -628,7 +629,7 @@ endsAt gs moment source expiry =
         -- offer goes with the departed player's objects.
         Expiry.WhenPaid paid -> moment == PaidFor (PaidExpiry.resolution paid)
         -- CR 611.2a: ended by its use (Parun.Engine.PlayerEffect.spentGrants, or a
-        -- delayed trigger's firing, `firesOnce`), and at cleanup, since every printed
+        -- delayed trigger's firing, `usesLeft`), and at cleanup, since every printed
         -- producer also says "this turn".
         Expiry.WhenUsed _ -> moment == Used || moment == Cleanup
         -- CR 611.2a / 701.27b: ended by its source turning face down. A source that
@@ -672,18 +673,22 @@ endsAt gs moment source expiry =
         Expiry.OnEvent (EventExpiry.MkEventExpiry _ DurationEvent.SourceLeftBattlefield) ->
           moment == Settle && Set.notMember source (GameState.battlefield gs) && Map.notMember source (GameState.phasedOut gs)
 
--- CR 603.7b: does a delayed trigger from `source` under this stated duration
--- trigger only once? With none it does, and firing is the use a Used expiry
--- waits for, so Chandra, the Firebrand's "when you next cast ... this turn"
--- fires once (its 2011-09-22 ruling: "the next instant or sorcery spell you
--- cast that turn") and lapses at cleanup unfired. A price states no duration, so
--- CR 116.2c's offer leaves the one shot alone and goes as it fires: "unless they
--- pay {1} before that draw step" (Nafs Asp).
-firesOnce :: GameState.GameState -> ObjectId.ObjectId -> Maybe Expiry.Expiry -> Bool
-firesOnce gs source expiry = case expiry of
-  Nothing -> True
-  Just (Expiry.WhenPaid _) -> True
-  Just stated -> endsAt gs Used source stated
+-- CR 603.7b: how many more times a delayed trigger triggers, Nothing for no
+-- limit. With no stated duration it is once, or the uses a boon has left, and
+-- firing is the use a Used expiry waits for, so Chandra, the Firebrand's "when
+-- you next cast ... this turn" fires once (its 2011-09-22 ruling: "the next
+-- instant or sorcery spell you cast that turn") and lapses at cleanup unfired. A
+-- price states no duration, so CR 116.2c's offer leaves the one shot alone and
+-- goes as it fires: "unless they pay {1} before that draw step" (Nafs Asp).
+usesLeft :: GameState.GameState -> DelayedTrigger.DelayedTrigger -> Maybe Natural.Natural
+usesLeft gs entry =
+  let counted = case DelayedTrigger.kind entry of
+        DelayedKind.Ordinary -> 1
+        DelayedKind.Boon uses -> uses
+   in case DelayedTrigger.expiry entry of
+        Nothing -> Just counted
+        Just (Expiry.WhenPaid _) -> Just counted
+        Just stated -> if endsAt gs Used (DelayedTrigger.source entry) stated then Just counted else Nothing
 
 -- CR 611.2a: end every stored row whose expiry ends at this moment.
 -- Delete-and-recompute (design.md 2.5): dropping the stored entry makes the next

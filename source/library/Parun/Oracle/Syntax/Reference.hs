@@ -684,20 +684,26 @@ targetSpell = targetSpellThat (Grammar.exactly " that targets you" (Filter.Targe
 targetSpellThat :: Grammar Noun.Conjunct -> Grammar SlotName.SlotName
 targetSpellThat aims =
   let -- A spell is controlled in these words where it is a target (CR 109.4).
+      phrase = Grammar.choice [spellHeld, aimed]
+      aimed = Grammar.partial (\(fs, f) -> Just (fs <> [f])) (\fs -> case List.partition isAim fs of ([f], rest) -> Just (rest, f); _ -> Nothing) (Grammar.both plain aims)
+      plain = Noun.phrase Noun.Spell Oracle.Filter.Singular
+      described = Grammar.partials [pooled Pool.Spells []]
+   in noting (\_ s -> s {Scope.called = [Text.pack "spell"]}) . naming Oracle.Filter.Singular . announced $ counted Oracle.Filter.Singular (described phrase) (described (other phrase))
+
+-- | "Creature spell", "spell you don't control" (CR 109.4).
+spellHeld :: Grammar [Noun.Conjunct]
+spellHeld =
+  let plain = Noun.phrase Noun.Spell Oracle.Filter.Singular
+      yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      held (words_, f) = Grammar.partial (Just . (<> [f])) (\fs -> Monad.guard (Foldable.elem f fs) *> Just (List.delete f fs)) (Grammar.after plain words_)
       holders = [(" you control", yours), (" you don't control", Filter.Not yours), (" an opponent controls", Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent))]
-      phrase = Grammar.choice (plain : fmap held holders <> fmap qualified holders <> [aimed])
       -- "Target instant spell you control with mana value 2 or less".
       qualified (words_, f) =
         Grammar.partial
           (\(fs, qs) -> Monad.guard (not (Foldable.null qs)) *> Just (fs <> [f] <> qs))
           (\fs -> Monad.guard (Foldable.elem f fs) *> (let (qs, ns) = List.partition Noun.isQualifier (List.delete f fs) in Monad.guard (not (Foldable.null qs)) *> Just (ns, qs)))
           (Grammar.both (Grammar.after plain words_) (Noun.qualifiers Noun.Spell Oracle.Filter.Singular))
-      aimed = Grammar.partial (\(fs, f) -> Just (fs <> [f])) (\fs -> case List.partition isAim fs of ([f], rest) -> Just (rest, f); _ -> Nothing) (Grammar.both plain aims)
-      plain = Noun.phrase Noun.Spell Oracle.Filter.Singular
-      yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
-      held (words_, f) = Grammar.partial (Just . (<> [f])) (\fs -> Monad.guard (Foldable.elem f fs) *> Just (List.delete f fs)) (Grammar.after plain words_)
-      described = Grammar.partials [pooled Pool.Spells []]
-   in noting (\_ s -> s {Scope.called = [Text.pack "spell"]}) . naming Oracle.Filter.Singular . announced $ counted Oracle.Filter.Singular (described phrase) (described (other phrase))
+   in Grammar.choice (plain : fmap held holders <> fmap qualified holders)
 
 -- | "Target spell or permanent", "target spell or permanent with mana value 1 or
 -- greater".
@@ -1116,14 +1122,21 @@ elected =
       named s = Grammar.choice (foldMap (\e -> [Grammar.exactly "the rest" (ObjectRef.EachMatching (Scope.passed e)), left e] <> picked e) (Scope.election s))
    in Grammar.MkGrammar {Grammar.opens = Grammar.starting ["the ", "those ", "all ", "each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s r -> Grammar.render (named s) s r}
 
+-- | "Each creature that had a +1/+1 counter put on it this way".
+laden :: Grammar SlotName.SlotName
+laden =
+  let named s = Grammar.choice (foldMap (\(slot, counter) -> [Grammar.exactly ("each creature that had " <> Text.unpack counter <> " put on it this way") slot]) (Scope.laden s))
+      heeded slot s = s {Scope.unread = Set.delete slot (Scope.unread s)}
+   in noting heeded Grammar.MkGrammar {Grammar.opens = Grammar.starting ["each "], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
+
 -- | The permanents an instruction to all of them names.
 objects :: Grammar ObjectRef.ObjectRef
-objects = Grammar.choice [object, elected, polled, targetsJoined, namesakes, laden, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
+objects = Grammar.choice [object, elected, inSlot laden, polled, targetsJoined, namesakes, burdened, gathered ["them", "those creatures"], every "all " Oracle.Filter.Plural, every "each " Oracle.Filter.Singular]
 
 -- | "Target creature and all Auras attached to it", which go together (CR
 -- 608.2f).
-laden :: Grammar ObjectRef.ObjectRef
-laden =
+burdened :: Grammar ObjectRef.ObjectRef
+burdened =
   let targets = Grammar.choice (fmap targetPermanent [Oracle.Filter.Singular, Oracle.Filter.Plural])
       on r = case r of
         ObjectRef.AttachedToBound a -> Just (AttachedToBound.slot a)
