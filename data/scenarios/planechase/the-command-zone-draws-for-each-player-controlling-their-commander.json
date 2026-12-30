@@ -84,7 +84,7 @@
           {
             "card": "Hill Giant",
             "commander": true,
-            "controller": "alice"
+            "controller": "dave"
           }
         ],
         "library": [
@@ -143,7 +143,7 @@
     "step": "PrecombatMain"
   },
   "description": "The Command Zone draws a card for each player who controls their commander, and each other player may put theirs onto the battlefield from the command zone",
-  "note": "alice controls her own commander and carol's, and draws one card. bob puts his Wall of Omens in and draws for it once, it being alice's turn. carol's commander is neither controlled by her nor in the command zone, so she gets nothing, and dave declines.",
+  "note": "alice controls her own commander and draws a card. bob puts his Wall of Omens in and draws for it once, it being alice's turn. carol's commander is neither controlled by her nor in the command zone, so she gets nothing. dave controls hers and not his own, so he draws nothing and is asked, and declines.",
   "timeline": [
     {
       "do": {
@@ -237,12 +237,6 @@
           "zone": "Command"
         }
       },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

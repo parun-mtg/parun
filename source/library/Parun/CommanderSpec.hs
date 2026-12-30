@@ -506,6 +506,19 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
             after = Setup.funnelBack promoted parent
         Spec.assertEqWith s "both are commanders in the main game" (fmap (\oid -> Commander.isCommander oid after) (inCommandZone after)) [True, True]
         Spec.assertEqWith s "and hers" (Foldable.length (Commander.commandersOf S.alice after)) 2
+  -- Year-End Review's "their new commander" (CR 108.3): the owner's, whoever
+  -- started the game with the card (CR 407.3).
+  Spec.it s "CR 903.3 / 108.3 a promoted card is a commander of the player who owns it now" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
+    let gs = subgameParent mountain shimatsu
+    case Foldable.toList (Game.zoneMembers Zone.Library S.alice gs) of
+      [] -> Spec.assertFailure s "alice should have a library"
+      card : _ -> do
+        let promoted = Commander.promote card (Game.setOwner card S.bob gs)
+        Spec.assertEqWith s "bob's" (Commander.commandersOf S.bob promoted) [card]
+        Spec.assertBool s (Commander.isCommander card promoted) "and a commander"
+        Spec.assertEqWith s "not alice's" (Foldable.elem card (Commander.commandersOf S.alice promoted)) False
 
 restartSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 restartSpec s registry = Spec.describe s "Restart" $ do

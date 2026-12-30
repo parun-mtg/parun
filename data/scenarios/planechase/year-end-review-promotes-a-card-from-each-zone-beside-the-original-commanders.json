@@ -368,7 +368,7 @@
         "Cast": {
           "object": "$bolt",
           "mana": [
-            "$m3",
+            "$m1",
             null
           ],
           "targets": [

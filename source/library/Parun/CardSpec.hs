@@ -2319,6 +2319,9 @@ cardBearersOverreach =
         Filter.Type.HasAttached _ -> True
         Filter.Type.IsAttachedTo _ -> True
         Filter.Type.IsBound _ -> True
+        -- No dungeon is a commander, and "your commander" is one as a spell too
+        -- (CR 903.3e).
+        Filter.Type.IsCommander -> True
         _ -> atom filter'
       -- A dungeon card is in the command zone, a Dungeon with no other card
       -- type and no subtype but Undercity (CR 205.3p).
@@ -8320,6 +8323,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardBearersOverreach (S.combinedFace hama))) "Hama Pashar, Ruin Seeker's dungeons are accepted"
     Spec.assertBool s (not (cardBearersOverreach face)) "Fractured Realm's permanents are accepted"
     Spec.assertBool s (not (cardBearersOverreach (S.combinedFace echoes))) "Echoes of Eternity's spells and permanents are accepted"
+    Spec.assertBool s (not (cardBearersOverreach (doctored Filter.Type.IsCommander))) "its bearers changed to commanders are accepted"
     Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.And []))) "its bearers widened to every object are rejected"
     Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.HasSubtype Subtype.Wizard))) "its bearers widened to every Wizard are rejected"
     Spec.assertBool s (cardBearersOverreach (doctored (Filter.Type.IsInZone Zone.Command))) "its bearers moved to the command zone are rejected"

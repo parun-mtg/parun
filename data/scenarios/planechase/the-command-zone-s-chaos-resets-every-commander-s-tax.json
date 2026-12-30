@@ -50,6 +50,16 @@
             "label": "a6"
           }
         ],
+        "sideDecks": [
+          {
+            "key": "Planar",
+            "value": [
+              {
+                "card": "Krosa"
+              }
+            ]
+          }
+        ],
         "command": [
           {
             "card": "The Command Zone"
@@ -81,6 +91,16 @@
           },
           {
             "card": "Island"
+          }
+        ],
+        "sideDecks": [
+          {
+            "key": "Planar",
+            "value": [
+              {
+                "card": "Krosa"
+              }
+            ]
           }
         ],
         "command": [

@@ -92,8 +92,7 @@
       "do": {
         "Cast": {
           "mana": [
-            "$f1",
-            null
+            "$f1"
           ],
           "object": "$elves"
         }
@@ -135,8 +134,7 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m1",
-            null
+            "$m1"
           ],
           "object": "$goblin"
         }

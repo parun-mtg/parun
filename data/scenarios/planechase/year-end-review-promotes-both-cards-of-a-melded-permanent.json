@@ -158,13 +158,9 @@
           "mana": [
             "$s1",
             "$s2",
-            "$s3",
-            null
+            "$s3"
           ],
-          "object": "$murder",
-          "targets": [
-            "Brisela, Voice of Nightmares"
-          ]
+          "object": "$murder"
         }
       },
       "player": "alice",
@@ -173,6 +169,20 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OrderComponentCards",
+          "with": [
+            0,
+            1
+          ]
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 3
