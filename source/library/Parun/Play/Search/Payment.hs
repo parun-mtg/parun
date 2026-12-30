@@ -21,6 +21,7 @@ import qualified Parun.Engine.PlayerEffect as Engine.PlayerEffect
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Card as Card
@@ -118,7 +119,7 @@ tappedToActivate pid oid gs = case fmap Object.source (Engine.Game.lookupObject 
 -- | What each part of the cost of `oid`'s ability that taps permanents may tap
 -- (CR 602.2b).
 tapPools :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Set.Set ObjectId.ObjectId]
-tapPools pid oid ability gs = fmap Claim.pool (filter ((== ClaimAxis.Tapping) . Claim.axis) (Engine.Cost.claimsOf Map.empty pid oid (Cost.components (ActivatedAbility.cost ability)) gs))
+tapPools pid oid ability gs = fmap Claim.pool (filter ((== ClaimAxis.Tapping) . Claim.axis) (Engine.Cost.claimsOf (Snapshot.each gs) Map.empty pid oid (Cost.components (ActivatedAbility.cost ability))))
 
 -- | Whether `oid` is a permanent still untapped.
 untapped :: ObjectId.ObjectId -> GameState.GameState -> Bool

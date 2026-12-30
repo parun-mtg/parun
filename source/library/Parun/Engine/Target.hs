@@ -229,7 +229,7 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       -- proves it. "Abilities from sources your opponents control" reads the same
       -- (docs/decisions/whose-ability-from-sources-your-opponents-control-names.md).
       aimerView = sourceView {Filter.controller = perspective}
-      rowsOf pid = Snapshot.playerRowsOf (board pools) pid gs
+      rowsOf = Snapshot.playerRowsOf (board pools)
       -- CR 801.4's range, split from CR 109.5's "you": nobody's for a planar
       -- source (CR 801.18), which hexproof's `perspective` below still reads.
       reach = perspective >>= \you -> Plane.rangePerspective source you gs
@@ -759,8 +759,8 @@ data Pools = MkPools
   }
 
 -- The pools of one board.
-poolsOf :: Snapshot.Snapshot -> GameState.GameState -> Pools
-poolsOf b gs =
+poolsOf :: Snapshot.Snapshot -> Pools
+poolsOf b@(Snapshot.MkSnapshot {Snapshot.state = gs}) =
   let pcs = Snapshot.projected b
    in MkPools
         { board = b,
@@ -796,7 +796,7 @@ resolvingPools gs = (wholePools gs) {crimeless = Set.empty}
 
 -- The pools of the whole board, projected at once.
 wholePools :: GameState.GameState -> Pools
-wholePools gs = poolsOf (Snapshot.whole gs) gs
+wholePools gs = poolsOf (Snapshot.whole gs)
 
 -- The pool's base recipient set, each candidate tagged with how it is
 -- referenced (CR 115).

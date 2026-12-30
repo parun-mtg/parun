@@ -28,10 +28,12 @@ import qualified Parun.Types.RowSource as RowSource
 
 -- LAZY FIELDS: each is a thunk until a question forces it, so a caller that
 -- asks no projection question pays for no projection. Built by `given`,
--- `whole` or `each` only, which keep the derived fields agreeing with the first
--- two.
+-- `whole` or `each` only, so the derived fields agree with `state`; `withState`
+-- is the one way to part them.
 data Snapshot = MkSnapshot
-  { -- Every permanent's characteristics, each perhaps a thunk (`each`) but none
+  { -- The state the rest was read off. Never stored in one itself.
+    state :: GameState.GameState,
+    -- Every permanent's characteristics, each perhaps a thunk (`each`) but none
     -- left out: Mana.sweepGiven walks this map and takes a missing key for no
     -- permanent.
     projected :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics,
@@ -57,7 +59,8 @@ data Snapshot = MkSnapshot
   }
 
 -- The snapshot of `gs` over a board, off-battlefield map and grant list the
--- caller already took of that same `gs`.
+-- caller already took of that same `gs`, or of the board CR 601.2a's move makes
+-- of it (Parun.Engine.Cast.castSnapshot).
 given :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> GameState.GameState -> Snapshot
 given pcs offBoard_ grants_ gs =
   let fresh = Projection.viewsOf gs
@@ -68,7 +71,8 @@ given pcs offBoard_ grants_ gs =
       viewed = Map.Lazy.fromSet (\oid -> Projection.viewOfObjectGiven pcs grants_ oid gs) (Map.keysSet pcs)
       printed = PlayerEffect.printedRows gs
    in MkSnapshot
-        { projected = pcs,
+        { state = gs,
+          projected = pcs,
           offBoard = offBoard_,
           grants = grants_,
           views = \oid -> Maybe.fromMaybe (fresh oid) (Map.lookup oid viewed),
@@ -88,7 +92,12 @@ whole gs = let (pcs, offBoard_) = Projection.projectBoard gs in given pcs offBoa
 each :: GameState.GameState -> Snapshot
 each gs = let (pcs, offBoard_) = Projection.projectEach gs in given pcs offBoard_ (Projection.controlGrants gs) gs
 
--- `pid`'s CR 613.10 / 613.11 player rows off the snapshot of `gs`, gathered on
--- the spot for a player it does not list.
-playerRowsOf :: Snapshot -> PlayerId.PlayerId -> GameState.GameState -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]
-playerRowsOf snapshot pid gs = Maybe.fromMaybe (PlayerEffect.applyingGiven (printedPlayerRows snapshot) pid gs) (Map.lookup pid (playerRows snapshot))
+-- This snapshot asked about `gs`, every derived field left as the state it was
+-- taken of answers. The caller says why the two may be mixed.
+withState :: GameState.GameState -> Snapshot -> Snapshot
+withState gs snapshot = snapshot {state = gs}
+
+-- `pid`'s CR 613.10 / 613.11 player rows, gathered on the spot for a player the
+-- snapshot does not list.
+playerRowsOf :: Snapshot -> PlayerId.PlayerId -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]
+playerRowsOf snapshot pid = Maybe.fromMaybe (PlayerEffect.applyingGiven (printedPlayerRows snapshot) pid (state snapshot)) (Map.lookup pid (playerRows snapshot))

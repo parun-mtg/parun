@@ -204,12 +204,12 @@ legalActions pid = fst . legalMenu pid
 -- castability walk, so a grant whose player holds an untapped mana source
 -- learns it has a choice without casting-checking its hand.
 legalMenu :: PlayerId.PlayerId -> GameState.GameState -> ([Action.Action], Bool)
-legalMenu pid gs = legalMenuGiven (Snapshot.whole gs) pid gs
+legalMenu pid gs = legalMenuGiven (Snapshot.whole gs) pid
 
--- | legalMenu over `snapshot`, a Snapshot.whole of `gs` or of a state that
--- differs from `gs` in no field a snapshot reads (Engine.priorityDecision).
-legalMenuGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([Action.Action], Bool)
-legalMenuGiven snapshot pid gs =
+-- | legalMenu off a snapshot, perhaps one taken of an earlier state
+-- (Engine.priorityDecision).
+legalMenuGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> ([Action.Action], Bool)
+legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
   let -- CR 305.3: "a player can't play a land, for any reason, if it isn't their
       -- turn." The one conjunct of CR 116.2a's window that CR 702.8a does NOT
       -- lift, which is why it is asked here, per PLAYER, while the phase and the
@@ -272,7 +272,7 @@ legalMenuGiven snapshot pid gs =
       lifeForMana = fmap (uncurry Action.PayLifeForMana) (Cost.lifeForManaOffers rows pid gs)
       -- CR 116.2k / 702.170a: sorcery timing, asked inside Plot.canPlot beside
       -- the cost.
-      plots = fmap (uncurry Action.Plot) (Plot.plottable snapshot pid gs)
+      plots = fmap (uncurry Action.Plot) (Plot.plottable snapshot pid)
       -- CR 116.2h / 702.143a: any time they have priority during their turn,
       -- asked inside Foretell.canForetell beside the {2}.
       foretells = fmap Action.Foretell (Foretell.foretellable offBoard pid gs)
@@ -341,10 +341,10 @@ legalMenuGiven snapshot pid gs =
       -- candidate set for a Pool is a function of `gs` alone. Lazy per pool, so
       -- an enumeration that targets only creatures pays for the creature walk
       -- alone.
-      pools = Target.poolsOf snapshot gs
+      pools = Target.poolsOf snapshot
       -- ONE gather of this player's CR 613.10 rows for every group of the menu
       -- that reads them on `gs`, off the snapshot's one printed-row walk.
-      rows = Snapshot.playerRowsOf snapshot pid gs
+      rows = Snapshot.playerRowsOf snapshot pid
       activations =
         let forObject oid =
               fmap (Action.Activate oid) (filter (\ab -> Activatable.activatableGiven pools supplySources pid oid ab gs) (Activatable.abilitiesForGiven pcs (Snapshot.offBoard snapshot) oid gs))

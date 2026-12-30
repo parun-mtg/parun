@@ -57,10 +57,10 @@ import qualified Parun.Types.Zone as Zone
 -- data/scenarios/special-action/cr-613-1f-a-djinn-of-fool-s-fall-*.json proves
 -- it.
 --
--- `snapshot` is one of `gs`, whose off-battlefield map projects the card
--- (#9709) and whose player rows give the PlotFrom piles.
-plotCostsOf :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
-plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
+-- The snapshot's off-battlefield map projects the card (#9709), and its player
+-- rows give the PlotFrom piles.
+plotCostsOf :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> [Cost.Type.Cost Keyword.Type.Keyword]
+plotCostsOf snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid = case Game.cardOfHandMember oid gs of
   Nothing -> []
   Just card ->
     let face = Card.combined card
@@ -68,7 +68,7 @@ plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
         granted = Cost.Type.MkCost (Face.manaCost face) []
         inHand = Foldable.elem oid (Game.zoneMembers Zone.Hand pid gs)
         fromPile =
-          Foldable.any (\(zone, _) -> PlayerEffect.mayPlotFrom pid zone oid gs) (filter (\(zone, owner) -> Foldable.elem oid (Cast.pileCandidates zone owner gs)) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs))
+          Foldable.any (\(zone, _) -> PlayerEffect.mayPlotFrom pid zone oid gs) (filter (\(zone, owner) -> Foldable.elem oid (Cast.pileCandidates zone owner gs)) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid) pid gs))
      in ListUtils.nubOrd ((if inHand then own else []) <> (if fromPile then own <> [granted] else []))
 
 -- CR 702.170a / 116.2k: may this player plot this card for this cost right now?
@@ -85,9 +85,9 @@ plotCostsOf snapshot pid oid gs = case Game.cardOfHandMember oid gs of
 --
 -- The PRIORITY clause has no conjunct: legalActions is asked only of the
 -- priority holder.
-canPlot :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPlot snapshot pid oid printed gs =
-  Foldable.elem printed (plotCostsOf snapshot pid oid gs)
+canPlot :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+canPlot snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid printed =
+  Foldable.elem printed (plotCostsOf snapshot pid oid)
     && Turn.sorcerySpeedWindow pid gs
     && let (adjustments, cost) = plotCost pid oid printed gs
            payableWith manaCost = Cost.actionPayableAt (PaymentSubject.SettingAside oid ManaNarrowing.none) 0 pid oid cost {Cost.Type.mana = manaCost} gs
@@ -112,17 +112,17 @@ plotCost pid oid printed gs =
 -- from, and the shape Room.unlockable and FaceDown.turnableFaceUp have. The
 -- candidates are the player's hand and the cards Cast.pileCandidates offers of
 -- each pile a PlotFrom grant opens.
-plottable :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]
-plottable snapshot pid gs =
+plottable :: Snapshot.Snapshot -> PlayerId.PlayerId -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]
+plottable snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
   let candidates =
         ListUtils.nubOrd
           ( Game.zoneMembers Zone.Hand pid gs
-              <> Foldable.concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid gs) pid gs)
+              <> Foldable.concatMap (\(zone, owner) -> Cast.pileCandidates zone owner gs) (PlayerEffect.plotPiles (Snapshot.playerRowsOf snapshot pid) pid gs)
           )
    in do
         oid <- candidates
-        cost <- plotCostsOf snapshot pid oid gs
-        Monad.guard (canPlot snapshot pid oid cost gs)
+        cost <- plotCostsOf snapshot pid oid
+        Monad.guard (canPlot snapshot pid oid cost)
         pure (oid, cost)
 
 -- CR 702.170a, in the rule's own order: exile the card, then pay. That order is
@@ -142,7 +142,7 @@ plottable snapshot pid gs =
 plot :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ()
 plot perform pid oid printed = do
   before <- State.get
-  Monad.when (canPlot (Snapshot.each before) pid oid printed before) $ do
+  Monad.when (canPlot (Snapshot.each before) pid oid printed) $ do
     let (adjustments, cost) = plotCost pid oid printed before
     exiled <- Event.changeZoneReturning (ManaAbilityPerformer.settle perform) oid Zone.Exile
     -- The payment names the card by `oid`, as `before` -- the board its X and

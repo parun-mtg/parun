@@ -1438,10 +1438,10 @@ learnReferenceNames = do
 settleForPriority :: Game.Type.Game ()
 settleForPriority = Monad.void performSettle
 
--- settleForPriority, answering the settle's last Snapshot with the state it was
--- taken of where nothing since has written a field a snapshot reads
--- (settlePasses), for the menu at the grant after it (priorityDecision).
-settleHanding :: Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
+-- settleForPriority, answering the settle's last Snapshot where nothing since
+-- has written a field a snapshot reads (settlePasses), for the menu at the
+-- grant after it (priorityDecision).
+settleHanding :: Game.Type.Game Shortcut.Handed
 settleHanding = snd <$> performSettleHanding
 
 -- CR 117.5: before a player receives priority, sweep expired "for as long as"
@@ -1468,7 +1468,7 @@ performSettle = fst <$> performSettleHanding
 
 -- performSettle, with settleHanding's snapshot. Closing a reveal window writes
 -- only Object.revealed, which no module in a Snapshot's import closure reads.
-performSettleHanding :: Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
+performSettleHanding :: Game.Type.Game (Bool, Shortcut.Handed)
 performSettleHanding = do
   settled <- Departure.countingPasses settlePasses
   State.modify' (Event.closeReveal RevealWindow.UntilPriority)
@@ -1476,10 +1476,10 @@ performSettleHanding = do
 
 -- performSettle's passes, each counted (Departure.checkAfterPass).
 --
--- Also answers the last pass's state-based action Snapshot, with the state it
--- was taken of, where `readsLike` holds from there to the settle's end; the CR
--- 603.8 scan reads it where `readsLike` holds up to the scan.
-settlePasses :: Game.Type.Game (Bool, Maybe (Snapshot.Snapshot, GameState.GameState))
+-- Also answers the last pass's state-based action Snapshot, where `readsLike`
+-- holds from there to the settle's end; the CR 603.8 scan reads it where
+-- `readsLike` holds up to the scan.
+settlePasses :: Game.Type.Game (Bool, Shortcut.Handed)
 settlePasses = do
   -- CR 612.7: FIRST, so every state-based action and state trigger below reads
   -- a name grant's whole reference.
@@ -1575,11 +1575,11 @@ settlePasses = do
   -- A check that acted wrote the board; one that did not wrote nothing a
   -- Snapshot reads but what `readsLike` compares, and an empty queue runs
   -- nothing.
-  let readable = not acted && unqueued && readsLike (snd judged) scanning
+  let readable = not acted && unqueued && readsLike (Snapshot.state judged) scanning
   -- CR 704.3: triggers wait for a check that performs no state-based action, so
   -- a pass that acted repeats the check first. Proved by the scenario "CR 704.3
   -- triggers from two state-based action passes go on the stack together".
-  placed <- if acted then pure False else placePendingTriggersGiven (if readable then Just (fst judged) else Nothing)
+  placed <- if acted then pure False else placePendingTriggersGiven (if readable then Just judged else Nothing)
   fighting <- State.gets (TurnRegisters.combat . GameState.turn)
   -- Last, because all three read state this settle can still change -- CONTROL
   -- for all three, and CARD TYPES for the CR 506.4 scan. Outside the recursion
@@ -1604,7 +1604,7 @@ settlePasses = do
   -- Object.ringBearerFor). Placing none writes TurnRegisters.scannedThrough and
   -- three Snapshots maps, which no module in its import closure reads, and the
   -- CR 603.7 store, which `readsLike` compares.
-  let handed = if readable && not placed && fighting == fought && not resickened && not unmarked && readsLike (snd judged) settled then Just judged else Nothing
+  let handed = if readable && not placed && fighting == fought && not resickened && not unmarked && readsLike (Snapshot.state judged) settled then Just judged else Nothing
   if not ended && (swept || returned || phasedIn || orphaned || dayNight || designated || sampledControl || unpaired || unsectored || acted || placed)
     then (\(more, handedOn) -> (acted || placed || more, handedOn)) <$> settlePasses
     else pure (acted || placed, handed)
@@ -1656,7 +1656,7 @@ readsLike taken now =
 -- CR 117.5: settle, then grant `holder` priority with `standing` as the pass
 -- count (CR 117.4); nobody holds it during the settle (CR 117.3a, 117.3c).
 -- Answers settleHanding's snapshot.
-grantAfterSettle :: Set.Set PlayerId.PlayerId -> PlayerId.PlayerId -> Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
+grantAfterSettle :: Set.Set PlayerId.PlayerId -> PlayerId.PlayerId -> Game.Type.Game Shortcut.Handed
 grantAfterSettle standing holder = do
   State.modify'
     ( \gs ->
@@ -1685,7 +1685,7 @@ grantAfterSettle standing holder = do
 -- the action whole -- noted in Bookkeeping.undone, no mana ability it
 -- activated kept -- which leaves the passes before it standing (CR 734.2).
 -- See docs/decisions/whether-a-reversed-action-restarts-the-pass-count.md.
-grantAfterAction :: GameState.GameState -> PlayerId.PlayerId -> Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
+grantAfterAction :: GameState.GameState -> PlayerId.PlayerId -> Game.Type.Game Shortcut.Handed
 grantAfterAction before p = do
   after <- State.get
   grantAfterSettle (if Shortcut.reversedWhole before after p then TurnRegisters.passed (GameState.turn before) else Set.empty) p
@@ -1748,7 +1748,7 @@ priorityRounds = priorityDecisions LoopTrail.empty Nothing
 -- Priority decisions from `trail` until the window closes, the first reading
 -- `handed` and each handing the next the snapshot it may share
 -- (priorityDecision).
-priorityDecisions :: LoopTrail.LoopTrail -> Maybe (Snapshot.Snapshot, GameState.GameState) -> Game.Type.Game ()
+priorityDecisions :: LoopTrail.LoopTrail -> Shortcut.Handed -> Game.Type.Game ()
 priorityDecisions trail0 handed0 =
   let loop handed trail = do
         (window, handed') <- priorityDecision handed trail
@@ -1770,7 +1770,7 @@ resumePriority = do
 
 -- CR 117.3a: a priority round opens with the active player's grant, unless they
 -- have left the game (CR 800.4j).
-openPriorityWindow :: Game.Type.Game (Maybe (Snapshot.Snapshot, GameState.GameState))
+openPriorityWindow :: Game.Type.Game Shortcut.Handed
 openPriorityWindow = crossing $ do
   holder <- State.gets priorityHolder
   grantAfterSettle Set.empty holder
@@ -1782,10 +1782,9 @@ openPriorityWindow = crossing $ do
 -- resolution or board-changing action, never after a bare priority pass, which
 -- leaves the game state untouched.
 --
--- A bare pass that leaves the window open hands on the menu's snapshot with the
--- state it was taken of, and any other answer the snapshot its settle handed on
--- (settleHanding); the next grant's menu reads it in place of a fresh one where
--- `sharesSnapshot` holds.
+-- A bare pass that leaves the window open hands on the menu's snapshot, and any
+-- other answer the snapshot its settle handed on (settleHanding); the next
+-- grant's menu reads it in place of a fresh one where `sharesSnapshot` holds.
 --
 -- Offers a shortcut repeating a pass just played (CR 733.2a), last, where the
 -- holder has one, then one passing to a later place, and notes what the
@@ -1939,11 +1938,11 @@ unrecordedDecision now handed trail = do
                       offering <- State.get
                       let decider = Decide.deciderFor p gs
                           snapshot = case handed of
-                            Just (shared, taken) | sharesSnapshot taken offering -> shared
+                            Just shared | sharesSnapshot (Snapshot.state shared) offering -> Snapshot.withState offering shared
                             _ -> Snapshot.whole offering
                           -- A host limit narrows the menu before anything
                           -- reads it (Limit.offered).
-                          (actions, offersAChoice) = Limit.offered offering (Action.legalMenuGiven snapshot p offering)
+                          (actions, offersAChoice) = Limit.offered offering (Action.legalMenuGiven snapshot p)
                           -- CR 104.4b: a menu that is only Pass offers no optional
                           -- action, so it does not break a loop of mandatory actions --
                           -- still ASKED, just not RECORDED as a choice. Asked of
@@ -2110,7 +2109,7 @@ unrecordedDecision now handed trail = do
                                 )
                               -- A bare pass that leaves the window open hands
                               -- the menu's snapshot on.
-                              pure (PriorityWindow.Open trail', Just (snapshot, offering))
+                              pure (PriorityWindow.Open trail', Just snapshot)
                         Action.Type.Play oid mName -> do
                           -- CR 116.2a: the special action, made under a
                           -- CR 601.3 permission (Cast.playLand).

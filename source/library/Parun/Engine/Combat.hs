@@ -462,10 +462,10 @@ attacksUntapped waived oid gs = Projection.hasKeyword Keyword.Vigilance oid gs |
 -- recovers from an absent snapshot, but an absent restriction set is a wrong
 -- answer, so canAttack computes one.
 canAttack :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-canAttack pid oid gs = canAttackGiven (Snapshot.each gs) (CombatRestriction.cantAttack [oid] gs) (RulePermission.waivers [oid] gs) pid oid gs
+canAttack pid oid gs = canAttackGiven (Snapshot.each gs) (CombatRestriction.cantAttack [oid] gs) (RulePermission.waivers [oid] gs) pid oid
 
-canAttackGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind))) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-canAttackGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) restricted waived pid oid gs = case Game.lookupObject oid gs of
+canAttackGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind))) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
+canAttackGiven (Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.grants = grants}) restricted waived pid oid = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj ->
     Projection.controllerOfGiven grants oid gs == Just pid
@@ -513,7 +513,7 @@ legalAttackers pid gs =
       controlled = Projection.controlsGiven (Snapshot.grants board) pid gs
       restricted = CombatRestriction.cantAttack controlled gs
       waived = RulePermission.waivers controlled gs
-   in filter (\oid -> canAttackGiven board restricted waived pid oid gs) controlled
+   in filter (canAttackGiven board restricted waived pid) controlled
 
 -- CR 506.5: a creature attacks alone if it is the only creature DECLARED as
 -- an attacker. `alone` maps each announcement a CR 508.1c restriction forbids
@@ -1517,10 +1517,10 @@ forcedAttackDeclaration (_, best) =
 -- canBlockGiven/legalBlockersGiven are canAttackGiven's pair, hoisted for the
 -- same reason.
 canBlock :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-canBlock pid oid gs = canBlockGiven (Snapshot.each gs) (CombatRestriction.cantBlock (Just pid) [oid] gs) (RulePermission.waivers [oid] gs) pid oid gs
+canBlock pid oid gs = canBlockGiven (Snapshot.each gs) (CombatRestriction.cantBlock (Just pid) [oid] gs) (RulePermission.waivers [oid] gs) pid oid
 
-canBlockGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) a -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-canBlockGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) restricted waived pid oid gs = case Game.lookupObject oid gs of
+canBlockGiven :: Snapshot.Snapshot -> Set.Set ObjectId.ObjectId -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) a -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
+canBlockGiven (Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.grants = grants}) restricted waived pid oid = case Game.lookupObject oid gs of
   Nothing -> False
   Just obj ->
     Projection.controllerOfGiven grants oid gs == Just pid
@@ -1540,20 +1540,20 @@ canBlockGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = 
       && not (Set.member oid restricted)
 
 legalBlockers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-legalBlockers pid gs = legalBlockersGiven (Snapshot.whole gs) pid gs
+legalBlockers pid gs = legalBlockersGiven (Snapshot.whole gs) pid
 
 -- The restriction and waiver walks are taken HERE rather than handed in:
 -- nothing but this filter reads them, where the grant list and the projection
 -- are shared with the whole blocking search.
-legalBlockersGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-legalBlockersGiven board pid gs =
+legalBlockersGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+legalBlockersGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
   let controlled = Projection.controlsGiven (Snapshot.grants board) pid gs
       -- CR 509.1a's defending player is `pid`, the one declaring blocks, so a
       -- CR 508.5 gate about them is read at that seat. Unobserved by any board;
       -- CombatRestriction.cantBlock says why.
       restricted = CombatRestriction.cantBlock (Just pid) controlled gs
       waived = RulePermission.waivers controlled gs
-   in filter (\oid -> canBlockGiven board restricted waived pid oid gs) controlled
+   in filter (canBlockGiven board restricted waived pid) controlled
 
 -- CR 702.9b: a creature with flying can't be blocked except by creatures with
 -- flying and/or reach (CR 702.17b).
@@ -1655,8 +1655,8 @@ skulkAllowsGiven pcs blocker attacker gs =
 -- Nothing every landwalk (Street Savvy), Just a criterion every kind of that
 -- one (Gosta Dirk's islandwalk; Keyword.landwalkIsKindOf), so an attacker's
 -- other landwalk still counts.
-landwalkAllowsGiven :: Snapshot.Snapshot -> Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)) -> ObjectId.ObjectId -> GameState.GameState -> Bool
-landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) waived attacker gs =
+landwalkAllowsGiven :: Snapshot.Snapshot -> Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)) -> ObjectId.ObjectId -> Bool
+landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs, Snapshot.grants = grants}) waived attacker =
   let -- A wildcard rather than an exhaustive case: this asks about ONE named
       -- constructor rather than classifying every keyword.
       landCriterionOf keyword = case keyword of
@@ -1730,7 +1730,7 @@ pairAllowed candidates attackers blocker attacker gs =
   let reaching = RulePermission.blockWaived RuleWaiver.FlyingEvasion candidates attackers gs
       unshadowed = RulePermission.blockWaivedBy shadowWaived candidates attackers gs
       unwalked = RulePermission.blockWaivedBy landwalkWaived candidates attackers gs
-   in pairAllowedGiven (Snapshot.each gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs
+   in pairAllowedGiven (Snapshot.each gs) (CombatRestriction.barredBlocks reaching candidates attackers gs, reaching, unshadowed, unwalked) candidates attackers blocker attacker
 
 -- pairAllowed against a pre-projected board: this is asked once per (blocker,
 -- attacker) PAIR, so each evasion read would otherwise be a fresh gather. An
@@ -1744,8 +1744,8 @@ pairAllowed candidates attackers blocker attacker gs =
 -- with reach (CR 609.4). `unshadowed` is, per pair, shadowAllowsGiven's sides,
 -- and `unwalked` landwalkAllowsGiven's waived landwalks (CR 702.14c). An empty
 -- set in any of these states no such restriction or waiver, not a cache miss.
-pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set BlockRole.BlockRole), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)))) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred, reaching, unshadowed, unwalked) candidates attackers blocker attacker gs =
+pairAllowedGiven :: Snapshot.Snapshot -> (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set BlockRole.BlockRole), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)))) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
+pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs, Snapshot.projected = pcs}) (barred, reaching, unshadowed, unwalked) candidates attackers blocker attacker =
   -- CR 509.1a: the blocker must be one this player could block with at all, and
   -- the attacker must actually be attacking.
   Foldable.elem blocker candidates
@@ -1756,7 +1756,7 @@ pairAllowedGiven board@(Snapshot.MkSnapshot {Snapshot.projected = pcs}) (barred,
     && shadowAllowsGiven pcs (Map.findWithDefault Set.empty (blocker, attacker) unshadowed) blocker attacker gs
     && horsemanshipAllowsGiven pcs blocker attacker gs
     && skulkAllowsGiven pcs blocker attacker gs
-    && landwalkAllowsGiven board (Map.findWithDefault Set.empty (blocker, attacker) unwalked) attacker gs
+    && landwalkAllowsGiven board (Map.findWithDefault Set.empty (blocker, attacker) unwalked) attacker
     && not (Set.member (blocker, attacker) barred)
 
 -- CR 509.1b: if any restriction is disobeyed the DECLARATION is illegal. The
@@ -1961,12 +1961,12 @@ choicesUpTo n attackers =
 -- may make any block costing no more. Map.empty is the maximum with nothing
 -- paid.
 blockCeiling :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
-blockCeiling paid pid gs = blockCeilingGiven (Snapshot.whole gs) pid gs paid
+blockCeiling paid pid gs = blockCeilingGiven (Snapshot.whole gs) pid paid
 
-blockCeilingGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
-blockCeilingGiven board pid gs =
-  let (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
-      able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
+blockCeilingGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
+blockCeilingGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
+  let (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid
+      able = pairAllowedGiven board pairwise candidates attackers
       arity = blockArityGiven candidates gs
       -- CR 509.1 / Camouflage: each pile's creature able to block the attacker
       -- the pile was assigned to does so, read as one requirement per pair
@@ -2040,10 +2040,10 @@ declarableBlockers :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.Obj
 declarableBlockers pid gs =
   let board = Snapshot.whole gs
       pcs = Snapshot.projected board
-      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
-      able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
+      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid
+      able = pairAllowedGiven board pairwise candidates attackers
       arity = blockArityGiven candidates gs
-      boundOf = blockCeilingGiven board pid gs
+      boundOf = blockCeilingGiven board pid
       (requirements, best) = boundOf Map.empty
       obeyed = requirementsMet requirements best
       obeys = obeysBlockRequirements boundOf
@@ -2105,10 +2105,10 @@ blockersLeftOut declarable (required, best) chosen
 blockersRequired :: PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 blockersRequired pid gs =
   let board = Snapshot.whole gs
-      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
-      able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
+      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid
+      able = pairAllowedGiven board pairwise candidates attackers
       arity = blockArityGiven candidates gs
-      boundOf = blockCeilingGiven board pid gs
+      boundOf = blockCeilingGiven board pid
       (requirements, best) = boundOf Map.empty
       attained = requirementsMet requirements best
       attains declaration = requirementsMet requirements declaration >= attained
@@ -2156,11 +2156,11 @@ legalBlockDeclaration pid declaration gs =
   let board = Snapshot.whole gs
       -- pairAllowedGiven refuses a pair whose attacker is not on `attackers`,
       -- which is CR 802.4a's restriction.
-      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
-      able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
+      (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid
+      able = pairAllowedGiven board pairwise candidates attackers
       arity = blockArityGiven candidates gs
    in blockDeclarationAllowed limit most alone arity (Snapshot.projected board) able declaration gs
-        && obeysBlockRequirements (blockCeilingGiven board pid gs) declaration
+        && obeysBlockRequirements (blockCeilingGiven board pid) declaration
 
 -- The pairs of this declaration CR 509.1b's pairwise restrictions forbid, or
 -- CR 509.1a's own conditions do: blockDeclarationAllowed's first conjunct, kept
@@ -2168,8 +2168,8 @@ legalBlockDeclaration pid declaration gs =
 forbiddenBlocks :: PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(ObjectId.ObjectId, ObjectId.ObjectId)]
 forbiddenBlocks pid declaration gs =
   let board = Snapshot.whole gs
-      (candidates, attackers, pairwise, _) = blockScopeGiven board pid gs
-   in filter (\(blocker, attacker) -> not (pairAllowedGiven board pairwise candidates attackers blocker attacker gs)) (Set.toList (declaredPairs declaration))
+      (candidates, attackers, pairwise, _) = blockScopeGiven board pid
+   in filter (\(blocker, attacker) -> not (pairAllowedGiven board pairwise candidates attackers blocker attacker)) (Set.toList (declaredPairs declaration))
 
 -- CR 509.1 / 805.10d: what a block declaration by `pid`'s side is judged
 -- over: its candidate blockers, the attackers they may block, CR 509.1b's
@@ -2182,11 +2182,11 @@ forbiddenBlocks pid declaration gs =
 -- creatures (playerBlockLimit). A pairwise gate is read at the attacker's
 -- defending player (`barredBlocks`), and a per-attacker bound at the seat that
 -- attacker is attacking. One walk for the whole search.
-blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set BlockRole.BlockRole), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)))), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
-blockScopeGiven board pid gs =
+blockScopeGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> ([ObjectId.ObjectId], [ObjectId.ObjectId], (Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Set.Set (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set BlockRole.BlockRole), Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)))), (CombatRestriction.Counted, Map.Map ObjectId.ObjectId CombatRestriction.Counted, Map.Map ObjectId.ObjectId [CombatRestriction.Company]))
+blockScopeGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
   let side = sideOf pid gs
       attackers = Foldable.concatMap (\x -> attackersOn x gs) side
-      seats = fmap (\p -> (p, legalBlockersGiven board p gs)) side
+      seats = fmap (\p -> (p, legalBlockersGiven board p)) side
       -- CR 509.1 / Camouflage: a creature blocks only an attacker one of its
       -- piles was assigned to (Combat.pileBlocks).
       unpiled = case Combat.pileBlocks (TurnRegisters.combat (GameState.turn gs)) of
@@ -2554,7 +2554,7 @@ blockAttacker chooser oid = do
   case Projection.controllerOf oid gs of
     Just controller
       | canBlock controller oid gs -> do
-          let (_, _, _, (_, most, _)) = blockScopeGiven board controller gs
+          let (_, _, _, (_, most, _)) = blockScopeGiven board controller
           mAttacker <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) chooser (filter (blockable controller most) attacking)
           Foldable.for_ mAttacker $ \attacker -> do
             let targets = targetsOf attacker
@@ -4208,8 +4208,8 @@ pileDeclaration pid gs = case Combat.pileBlocks (TurnRegisters.combat (GameState
   Nothing -> Nothing
   Just _ ->
     let board = Snapshot.whole gs
-        (candidates, attackers, pairwise, _) = blockScopeGiven board pid gs
-        able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
+        (candidates, attackers, pairwise, _) = blockScopeGiven board pid
+        able = pairAllowedGiven board pairwise candidates attackers
      in Just (Map.filter (not . Set.null) (Map.fromList (fmap (\blocker -> (blocker, Set.fromList (filter (able blocker) attackers))) candidates)))
 
 -- CR 509.1a's record of WHICH creatures were declared as blockers this combat
