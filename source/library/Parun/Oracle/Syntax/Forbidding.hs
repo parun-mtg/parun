@@ -61,13 +61,24 @@ act =
 whoever :: Grammar PlayerRelation.PlayerRelation
 whoever =
   Grammar.choice
-    [ Grammar.exactly "your opponents" PlayerRelation.Opponent,
-      Grammar.exactly "players" PlayerRelation.AnyPlayer,
-      Grammar.exactly "you" PlayerRelation.You,
+    [ together,
       Scope.rarely (Grammar.exactly "each opponent" PlayerRelation.Opponent),
       Scope.rarely (Grammar.exactly "opponents" PlayerRelation.Opponent),
       Scope.rarely (Grammar.exactly "each player" PlayerRelation.AnyPlayer)
     ]
+
+-- | 'whoever', of whom a verb is said as of several.
+together :: Grammar PlayerRelation.PlayerRelation
+together =
+  Grammar.choice
+    [ Grammar.exactly "your opponents" PlayerRelation.Opponent,
+      Grammar.exactly "players" PlayerRelation.AnyPlayer,
+      Grammar.exactly "you" PlayerRelation.You
+    ]
+
+-- | "Your life total can't change" (CR 119.7, CR 119.8).
+unchanging :: Grammar [PlayerEffect.PlayerEffect]
+unchanging = Grammar.exactly "your life total can't change" [PlayerEffect.Cant ForbiddenAct.GainLife, PlayerEffect.Cant (ForbiddenAct.LoseLife Nothing)]
 
 -- | What a rule keeps from you or a spell: "you don't lose the game for having 0
 -- or less life" (CR 704.5a), "you don't lose unspent red mana as steps and phases

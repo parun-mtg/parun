@@ -79,6 +79,7 @@ import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -182,6 +183,9 @@ stated =
     Grammar.only (Combat.dispatched quotation),
     Grammar.only Combat.homing,
     Grammar.exactly "the Ring tempts you" [Effect.TemptWithTheRing],
+    -- CR 732.1.
+    Grammar.exactly "it becomes day" [Effect.ItBecomes Daytime.Day],
+    Grammar.exactly "it becomes night" [Effect.ItBecomes Daytime.Night],
     Grammar.only Voting.vote,
     Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
     Selecting.evening,
@@ -223,6 +227,7 @@ statements mood =
   ]
     <> (Monad.guard (mood /= Mood.Had) *> [Grammar.only Library.owners])
     <> (Monad.guard (mood == Mood.Had) *> [Combat.compelled])
+    <> (Monad.guard (mood == Mood.Stated) *> [Changing.shielded quotation])
     <> [ Changing.change quotation mood,
          Perpetual.change quotation mood,
          Grammar.only Perpetual.intensifies,

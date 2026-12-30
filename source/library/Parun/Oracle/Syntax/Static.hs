@@ -101,6 +101,7 @@ import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterRestriction as CounterRestriction
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -109,6 +110,7 @@ import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryPrice as EntryPrice
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
+import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
@@ -1677,6 +1679,10 @@ entering quotation =
             -- CR 702.138c.
             Grammar.partial (\r -> Just (r, Just escaped)) (\(r, c) -> Monad.guard (c == Just escaped) *> Just r) (Grammar.before (Reference.self <> " escapes ") (Grammar.choice [with, Grammar.before "with your choice of " chosenCounters])),
             always (Grammar.before ("As " <> Reference.self <> " enters, choose ") chosen),
+            Grammar.partial
+              (\(c, d) -> Just (EntryRewrite.RunEffects EntryRun.AsEnters (Seq.singleton (Effect.ItBecomes d)), Just c))
+              (\(r, c) -> case r of EntryRewrite.RunEffects EntryRun.AsEnters (Effect.ItBecomes d Seq.:<| Seq.Empty) -> fmap (\x -> (x, d)) c; _ -> Nothing)
+              (Grammar.before "If " (Grammar.both (Grammar.after Condition.condition ", it becomes ") (Grammar.after (Grammar.choice [Grammar.exactly "day" Daytime.Day, Grammar.exactly "night" Daytime.Night]) (" as " <> Reference.self <> " enters")))),
             always (Grammar.before ("As " <> Reference.self <> " enters, you may ") (Grammar.choice [charged, excused])),
             always (Grammar.exactly ("As " <> Reference.self <> " enters, secretly choose an opponent") (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)),
             always (Scope.rarely (Grammar.before "As it enters, choose " chosen)),
@@ -2150,7 +2156,45 @@ governing =
             (\a -> Monad.guard (a {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You} == binding PlayerRelation.You (PlayerStaticAbility.effect a)) *> Just (PlayerStaticAbility.scope a, PlayerStaticAbility.effect a))
             (Grammar.both (Grammar.spelled handed) handSize),
           Pricing.governing,
-          forbidden
+          forbidden,
+          shielded
+        ]
+
+-- | "You have hexproof" (CR 702.11c), perhaps only for as long as a condition
+-- holds.
+shielded :: Grammar PlayerStaticAbility.PlayerStaticAbility
+shielded =
+  let make ((relation, e), c) = (binding relation e) {PlayerStaticAbility.condition = c}
+      match a = fmap (\relation -> ((relation, PlayerStaticAbility.effect a), PlayerStaticAbility.condition a)) (whomever a)
+   in Grammar.embed make match (conditioned (Grammar.both (Grammar.after Forbidding.together " have ") (Grammar.partial Maybe.listToMaybe (Just . pure) (Grammar.admitting (const ((== 1) . Foldable.length)) Syntax.Keyword.shielding))))
+
+-- | "You and permanents you control have hexproof": a rule for you and a change
+-- to them.
+jointly :: Grammar ([PlayerStaticAbility.PlayerStaticAbility], Statics)
+jointly =
+  let make ((who, es), c) = do
+        ks <- NonEmpty.nonEmpty (foldMap (fmap Modification.GainKeyword) (Syntax.Keyword.borne es))
+        Just (fmap (\e -> (binding PlayerRelation.You e) {PlayerStaticAbility.condition = c}) es, mempty {changes = [while who c ks]})
+      match (rs, x) = case changes x of
+        [a] -> Just ((StaticAbility.affected a, fmap PlayerStaticAbility.effect rs), StaticAbility.condition a)
+        _ -> Nothing
+      whom = Grammar.before "you and " (Grammar.choice [subject Oracle.Filter.Plural, subject Oracle.Filter.Singular])
+   in Grammar.partial make (\x -> Monad.mfilter ((== Just x) . make) (match x)) (conditioned (Grammar.both (Grammar.after whom " have ") Syntax.Keyword.shielding))
+
+-- | "Your life total can't change", two rules.
+unchanging :: Grammar [PlayerStaticAbility.PlayerStaticAbility]
+unchanging = Grammar.embed (fmap (binding PlayerRelation.You)) (Just . fmap PlayerStaticAbility.effect) Forbidding.unchanging
+
+-- | What holds always, or for as long as a condition does, said before or after.
+conditioned :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
+conditioned g =
+  let held gate = case gate of
+        While c -> Just c
+        _ -> Nothing
+   in Grammar.choice
+        [ Grammar.partial (\a -> Just (a, Nothing)) (\(a, c) -> maybe (Just a) (const Nothing) c) g,
+          Grammar.partial (\(gate, a) -> fmap ((,) a . Just) (held gate)) (\(a, c) -> fmap (\x -> (While x, a)) c) (Grammar.both opening g),
+          Grammar.partial (\(a, gate) -> fmap ((,) a . Just) (held gate)) (\(a, c) -> fmap ((,) a . While) c) (Grammar.both g closing)
         ]
 
 -- | Whose maximum hand size it is.

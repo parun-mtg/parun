@@ -1,10 +1,8 @@
 {-# LANGUAGE Safe #-}
 
 -- Carrying out one effect (CR 608.2): applyOneEffect, the sole casing on Effect
--- at resolution, with the prevention riders, hand actions and mana abilities
--- that share its recursion. Each arm's body is a function in
--- Parun.Engine.Resolve.Arms, handed the recursion below that it calls back
--- into; helpers that never recurse are in Parun.Engine.Resolve.Common.
+-- at resolution, and what shares its recursion. Helpers that never recurse are
+-- in Parun.Engine.Resolve.Common.
 module Parun.Engine.Resolve.Effect where
 
 import qualified Control.Monad as Monad
@@ -209,42 +207,33 @@ import qualified Parun.Types.UpToCasts as UpToCasts
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
--- CR 608.2g: make the offer Effect.OfferCast carries, once or over again as
--- Parun.Types.CastRepetition says. CR 608.2d's choice among the named cards is
--- `offerCastOnce` below.
+-- CR 608.2g: make the offer Effect.OfferCast carries, once or over again.
+-- Answers the spells its casts put on the stack.
 --
 -- The card a round took is dropped from the next round's candidates, which
--- bounds the recursion should a round somehow leave its card where it was. A
--- cast taken back twice the same way (offerCastOnce) drops that half of its
--- card (CR 709.3a) for the same bound, and spends no part of the offer (CR
--- 601.2). The scenarios sram-s-expertise-still-offers-* prove that, and
--- cr-608-2g-invoke-calamity-the-same-cast-abandoned-twice-drops-its-card-alone
--- the count.
+-- bounds the recursion should a round leave its card where it was. A cast taken
+-- back twice the same way drops that half of its card (CR 709.3a) for the same
+-- bound, and spends no part of the offer (CR 601.2;
+-- sram-s-expertise-still-offers-*,
+-- cr-608-2g-invoke-calamity-the-same-cast-abandoned-twice-drops-its-card-alone).
 --
--- A DECLINE ENDS IT: the caster names which card they are declining by picking
--- it at Prompt.ChooseOfferedCastSpell, so every card they wanted was reachable
--- before they said no.
+-- A DECLINE ENDS IT: the caster has already picked which card they are
+-- declining at Prompt.ChooseOfferedCastSpell, so every card they wanted was
+-- reachable.
 --
 -- CR 707.12's copy is minted BEFORE the first round, once for the whole offer
--- (CR 707.12a), so a repeated offer asks about the same copies. A copy nobody
--- casts is left for CR 704.5e.
+-- (CR 707.12a). A copy nobody casts is left for CR 704.5e.
 --
--- Rod of Absorption's total is the repeat with a budget (Parun.Types.TotalCap):
--- each round offers only a half whose weight fits what is left (CR 202.3d, read
--- per face; unobserved for a split card), and the cast spell's weight is spent
--- from it. `reading Nothing` reads the budget's Quantity once, before the first
--- round (CR 608.2h), and `reading (Just candidate)` a weight against that
--- candidate's view. UpTo's count is read once the same way. OnePer repeats over
--- the cards `admits` still lets join the ones already cast, read off the board
--- the offer began on, a cast card having left its zone.
---
--- Answers the spells the offer's casts put on the stack, for CR 400.7h's
--- OfferCast.slot.
+-- Under a total each round offers only a half whose weight fits what is left
+-- (CR 202.3d, read per face; unobserved for a split card). `reading Nothing`
+-- reads the budget's or the count's Quantity once, before the first round
+-- (CR 608.2h), and `reading (Just candidate)` a weight against that candidate's
+-- view. `admits` is read off the board the offer began on, a cast card having
+-- left its zone.
 offerCast :: Game.Type.Game Result.Result -> Filter.Context -> (Maybe (ObjectId.ObjectId, Filter.View) -> Quantity.Type.Quantity -> Maybe Integer) -> (OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastRepetition.CastRepetition -> Bool -> CastOffer.CastOffer -> Game.Type.Game [ObjectId.ObjectId]
 offerCast runSubgame context reading admits named caster optionality verb retake repetition copied offer =
   let budgetOf (TotalCap.MkTotalCap weight most) = (weighs weight, Maybe.fromMaybe 0 (reading Nothing most))
-      -- TotalCap.weight's read; a negative one is unobserved, mana value having
-      -- none (CR 202.3).
+      -- A negative weight is unobserved, mana value having none (CR 202.3).
       weighs weight oid view = Maybe.fromMaybe 0 (reading (Just (oid, view)) weight)
       again :: ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> Set.Set (ObjectId.ObjectId, CardName.CardName, Facing.Facing) -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
       again joins budget casts cast dropped remaining = case casts of
@@ -258,8 +247,8 @@ offerCast runSubgame context reading admits named caster optionality verb retake
                 (spells <>) <$> again joins (fmap (\(weigh, room) -> (weigh, room - spent weigh)) budget) (fmap (subtract 1) casts) (oid : cast) dropped (filter (\x -> x /= oid && joins (oid : cast) x) remaining)
           case taken of
             OfferOutcome.Declined -> pure []
-            -- CR 601.2: no cast was made, so neither the count, the total nor
-            -- OnePer's cards have changed.
+            -- CR 601.2: no cast was made, so the count, the total and OnePer's
+            -- cards stand.
             OfferOutcome.Reversed oid name facing _ -> again joins budget casts cast (Set.insert (oid, name, facing) dropped) remaining
             OfferOutcome.Played oid -> next oid []
             OfferOutcome.Cast oid sid -> next oid [sid]
@@ -273,14 +262,13 @@ offerCast runSubgame context reading admits named caster optionality verb retake
           CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> again (\_ _ -> True) (fmap budgetOf total) (Just (Maybe.fromMaybe 0 (reading Nothing casts))) [] Set.empty subjects
 
 -- CR 707.13 / 707.14: offer the cast of one copy of these printings, each
--- created outside the game (Event.mintOutside). Under CopyChoice.CastOne, which
--- copy is offerCast's choice. Under CopyChoice.ChooseThenTokenOrCast the caster
+-- created outside the game. Under CopyChoice.ChooseThenTokenOrCast the caster
 -- first chooses one among them all (CR 608.2d), unasked for one: a permanent
 -- card's copy offers a token copy of it (CR 111.1, 707.2), an instant or
 -- sorcery card's its cast, and any other nothing.
 --
--- An uncast copy is deleted as the offer returns, which nothing can observe (CR
--- 109.1, 400.11c); it bounds Object.zone's placeholder to one resolution.
+-- An uncast copy is deleted as the offer returns, which nothing can observe
+-- (CR 109.1, 400.11c); it bounds Object.zone's placeholder to one resolution.
 offerOutsideCopy :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Filter.Context -> PlayerId.PlayerId -> [PrintingId.PrintingId] -> CastOffer.CastOffer -> CopyChoice.CopyChoice -> Game.Type.Game ()
 offerOutsideCopy runSubgame resolving context caster printingIds offer choice = do
   copyIds <- traverse (State.state . Event.mintOutside caster) printingIds
@@ -304,64 +292,57 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
     let uncast = filter (\x -> Set.member x (GameState.outsideCopies g)) copyIds
      in g {GameState.objects = Foldable.foldr Map.delete (GameState.objects g) uncast, GameState.outsideCopies = Foldable.foldr Set.delete (GameState.outsideCopies g) uncast}
 
--- CR 118.12 on an instruction's own gate (Parun.Types.OfferNamedCopy's and
--- Parun.Types.Repeat's payGate): payGatePaid's offer and payment, and whether
--- its branch selects anybody.
+-- CR 118.12 on an instruction's own gate: payGatePaid's offer and payment, and
+-- whether its branch selects anybody.
 instructionGatePaid :: Game.Type.Game Result.Result -> Resolution.Resolution -> PayGate.PayGate -> Game.Type.Game Bool
 instructionGatePaid runSubgame resolution gate = do
   asked <- payGatePaid runSubgame resolution PayOffer.OfInstruction Nothing Set.empty Nothing gate
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)))
 
--- One round of the offer above: CR 608.2d's choice among the cards `named`
--- still holds, and the cast if it is taken. Answers what came of it
--- (Parun.Types.OfferOutcome), which tells the caller whether to go round again.
+-- One round of offerCast: CR 608.2d's choice among the cards `named` still
+-- holds, and the cast if it is taken.
 --
 -- The four questions, in the order the rules ask them:
 --
---   1. IS THERE ANYTHING TO OFFER: an id the reference named (CR 400.7) may no
---      longer resolve to an object (CR 603.7c).
+--   1. IS THERE ANYTHING TO OFFER: a named id may no longer resolve to an
+--      object (CR 603.7c).
 --   2. WHICH FACE: CR 712.8a for the `transformed` rider, otherwise
 --      Game.castableFacesOf plus CR 702.102a's fused face, less the converted
 --      face under an alternative cost (CR 118.9a); and in WHICH FACING, face
 --      down being an alternative cost too (CR 702.37c).
---   3. WHAT IT COSTS (CR 118.9), and how mana may be spent toward it (CR 118.14's
---      `spending`).
+--   3. WHAT IT COSTS (CR 118.9), and how mana may be spent toward it (CR
+--      118.14).
 --   4. MAY IT BE CAST AT ALL: Cast.castableWhenOffered and
 --      CastOffer.restriction, asked BEFORE the prompt so no cast is offered that
 --      the announcement would reverse.
 --
 -- Questions 3 and 4 are asked of EACH half and facing of EACH named card
--- separately (CR 709.3a, 712.8c, 708.4); where more than one survives, CR
--- 608.2d's choice comes before the "may" below, since CR 118.8c's excuse is a
--- property of the spell being cast. At CastObligation.Mandatory
+-- separately (CR 709.3a, 712.8c, 708.4); where more than one survives,
+-- CR 608.2d's choice comes before the "may" below, since CR 118.8c's excuse is
+-- a property of the spell being cast. At CastObligation.Mandatory
 -- Prompt.OfferedCast is elided, but `excused` turns the mandatory branch back
--- into a may (CR 118.8c, Cost.statesHiddenQuality).
+-- into a may (CR 118.8c).
 --
--- Under PermissionVerb.Play a named land is offered too, as CR 305.2a's land
--- play during a resolution, under the special action's per-player limits
--- (Cast.landDropOpen: CR 305.2b, 305.3) and CR 101.2's prohibitions, and not CR
--- 305.1's phase or empty stack. data/scenarios/game's "CR 305.2a gameplay: Word
--- of Command makes bob play a land on his turn" proves it.
+-- Under PermissionVerb.Play a named land is offered too (CR 305.2a), under the
+-- per-player limits (CR 305.2b, 305.3) and CR 101.2's prohibitions, and not
+-- CR 305.1's phase or empty stack (data/scenarios/game).
 --
 -- `retake` is CR 724.2's second span: the player who controls the caster while
--- the spell this cast makes resolves (Word of Command), keyed to the spell's
--- own id.
+-- the spell this cast makes resolves, keyed to the spell's own id.
 --
--- CR 601.2 / 734.1: a cast taken back returns to the moment before it, so it is
--- offered again; the same answers failing twice stand (Common.payAgain), which
--- leaves a mandatory cast unmade too. The scenarios
--- cr-734-1-a-cast-wild-evocation-forces-is-asked-again-once-taken-back and
--- cr-118-3c-a-cast-wild-evocation-forces-stays-unmade-when-its-player-taps-nothing
--- prove it.
+-- CR 601.2 / 734.1: a cast taken back is offered again; the same answers
+-- failing twice stand (Common.payAgain), which leaves a mandatory cast unmade
+-- too (cr-734-1-a-cast-wild-evocation-forces-is-asked-again-once-taken-back,
+-- cr-118-3c-a-cast-wild-evocation-forces-stays-unmade-when-its-player-taps-nothing).
 --
 -- A forced cast its player could have announced without mana must be made (Wild
 -- Evocation's ruling of 2010-08-15), so once it stands reversed it is offered a
--- last time with every announcement that adds mana withheld
--- (OfferedCast.bare): no sooner, since the player may yet mean to
--- pay. That asking also leaves out each answer the spell cannot be cast with,
--- so a free gift its only target needs is promised
--- (docs/decisions/whether-a-forced-cast-must-pay-an-optional-cost.md). The
--- scenarios wild-evocation-casts-*-twice prove it.
+-- last time with every announcement that adds mana withheld (OfferedCast.bare):
+-- no sooner, since the player may yet mean to pay. That asking also leaves out
+-- each answer the spell cannot be cast with, so a free gift its only target
+-- needs is promised
+-- (docs/decisions/whether-a-forced-cast-must-pay-an-optional-cost.md;
+-- wild-evocation-casts-*-twice).
 --
 -- `dropped` is the halves, each in a facing, offerCast no longer offers.
 offerCastOnce :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> Set.Set (ObjectId.ObjectId, CardName.CardName, Facing.Facing) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
@@ -385,84 +366,64 @@ offerCastAttempt :: Game.Type.Game Result.Result -> Bool -> Filter.Context -> (O
 offerCastAttempt runSubgame bare context fits dropped named caster optionality verb retake offer = do
   gs <- State.get
   let -- Whether this offer states CR 118.9's alternative cost, in any of the
-      -- wordings `applied` below reads. NOT `transformed`, which is CR
-      -- 712.8a's rider about which face goes on the stack and says nothing about
+      -- wordings `applied` reads. NOT `transformed`, which says nothing about
       -- payment.
       alternative = CastOffer.withoutPayingManaCost offer || Maybe.isJust (CastOffer.payingManaValue offer) || Maybe.isJust (CastOffer.payingInstead offer)
-      -- CR 712.8a for the transformed rider; CR 709.3, 712.8b, 716.3 and 721.3
-      -- otherwise, via Game.castableFacesOf. The rider makes no offer of a card
-      -- with no back face.
+      -- CR 712.8a for the transformed rider, which offers nothing of a card
+      -- with no back face; CR 709.3, 712.8b, 716.3 and 721.3 otherwise, via
+      -- Game.castableFacesOf.
       --
       -- Less Card.convertedFace under an alternative (CR 118.9a): that face is
       -- on the list only because CR 702.162a's or CR 702.146a's alternative
-      -- cost put it there, and a spell takes one alternative cost. The scenario
-      -- data/scenarios/investigate/cr-118-9a-a-free-offer-does-not-also-offer-the-converted-face.json
-      -- drives rule 702.162a's limb; rule 702.146a's is unobserved.
+      -- cost put it there. Rule 702.162a's limb is proved
+      -- (data/scenarios/investigate/cr-118-9a-a-free-offer-does-not-also-offer-the-converted-face.json);
+      -- rule 702.146a's is unobserved.
       --
       -- Game.castableFacesOf never carries Card.fusedFace, so rule 702.102a's
-      -- third offer is added here, beside the halves.
-      --
-      -- It applies in the caster's own hand alone, so an offer to cast out of
-      -- somebody ELSE'S hand offers the halves alone: the scenario
-      -- reversal-of-fortune-offers-either-half-of-a-copied-wear-tear-but-not-both.
+      -- third offer is added here, FACE UP alone and in the caster's own hand
+      -- alone
+      -- (reversal-of-fortune-offers-either-half-of-a-copied-wear-tear-but-not-both).
       -- Parun.Engine.Cast.castableSpells' fusedProposals is this same offer on
       -- the ordinary-action road.
-      --
-      -- FACE UP alone, that road's other narrowing.
       fusedFaces oid
         | Foldable.elem oid (Game.zoneMembers Zone.Hand caster gs) = Maybe.maybeToList (Cast.fusedFaceOf oid gs)
         | otherwise = []
-      -- Each face beside the facing it is cast in.
       faces oid card
-        -- CR 708.4: CastOffer.faceDown's cast is turned face down before it is put
-        -- onto the stack, as CR 708.2a's 2/2 under the offer's own reason and with
-        -- the events the offer turns it face up before. A face-down spell has no
-        -- halves to choose among (CR 708.2 leaves it the listed characteristics
-        -- alone), so the card is proposed once, under its front face's name -- the
-        -- face it shows when turned up.
+        -- CR 708.4: turned face down before it is put onto the stack. A
+        -- face-down spell has no halves to choose among (CR 708.2), so the card
+        -- is proposed once, under its front face's name.
         | Just events <- CastOffer.faceDown offer = Just [(Card.frontFace card, Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.CastFaceDown, FaceDownState.listed = FaceDownCharacteristics.defaultValue, FaceDownState.turnsUpBefore = events})]
         | CastOffer.transformed offer = fmap (pure . faceUp) (Card.backFace card)
         | alternative = Just (fmap faceUp (filter (\face -> fmap Face.name (Card.convertedFace card) /= Just (Face.name face)) (Game.castableFacesOfId oid gs) <> fusedFaces oid))
         -- CR 702.37c / 702.168b: face down is an alternative cost, so only an
-        -- offer stating none of its own reaches it (CR 118.9a), as the scenario
-        -- cr-118-9a-a-free-offer-of-skirk-marauder-is-face-up-alone proves.
+        -- offer stating none of its own reaches it (CR 118.9a;
+        -- cr-118-9a-a-free-offer-of-skirk-marauder-is-face-up-alone).
         | otherwise = Just (Foldable.concatMap (\face -> fmap ((,) face) (facingsOf oid face)) (Cast.castableFacesFor oid gs) <> fmap faceUp (fusedFaces oid))
       faceUp face = (face, Facing.FaceUp)
       facingsOf oid face = Cast.castFacings (Projection.project oid (Cast.asProposed oid (Face.name face) Facing.FaceUp (Cast.underHeld oid Nothing gs)))
-      -- One proposal per half and facing, gated on its own (CR 709.3a, 712.8c),
-      -- so the whole tuple is built per face. The excuse below is the HALF's
-      -- too: Parun.InvestigateSpec's "CR 118.8c the excuse is the half's, so
-      -- one half is offered and the other forced".
+      -- One proposal per half and facing, each gated and excused on its own
+      -- (CR 709.3a, 712.8c, 118.8c; Parun.InvestigateSpec).
       proposal oid (face, facing) =
         let name = Face.name face
             -- CR 118.9a: at most ONE alternative cost, so the applied one
-            -- replaces the candidates rather than joining them; the riders are
-            -- asked in order, free first. The face's additional costs ride
-            -- along (CR 118.9d).
-            --
-            -- CR 601.2b's tag rides along: an offer stating which keyword
-            -- ability is behind its cost hands that keyword to the candidate,
-            -- so the cast records it as Object.castUsing as a printed
-            -- alternative does.
+            -- replaces the candidates rather than joining them. The face's
+            -- additional costs ride along (CR 118.9d), as does the keyword
+            -- behind the cost, which the cast records as Object.castUsing
+            -- (CR 601.2b).
             --
             -- One offer can still be SEVERAL candidates, through a choice of
-            -- payments (Cost.choiceVariants, CR 118.8), an offering
-            -- (Cost.withOffering, CR 702.48a) or an optional addition
-            -- (Cost.withOptionalAdditions).
-            --
-            -- CR 719.3: and once more for a prototyped cast (Blitz Automaton's
-            -- ruling of 2022-10-14), priced on its own board (CR 719.3a). The
-            -- scenario
-            -- anrakyr-the-traveller-casts-a-prototyped-blitz-automaton-for-3-life
-            -- proves it.
+            -- payments (CR 118.8), an offering (CR 702.48a), an optional
+            -- addition or a prototyped cast (Blitz Automaton's ruling,
+            -- 2022-10-14) priced on its own board (CR 719.3a;
+            -- anrakyr-the-traveller-casts-a-prototyped-blitz-automaton-for-3-life).
             --
             -- CR 702.62a's "its suspend cost" is read off the spell as
             -- proposed, so each half prices its own. Its "X can't be 0" binds
             -- that cost's X however it is paid (CR 101.1;
             -- docs/decisions/suspend-x-floor-outside-the-special-action.md). A
             -- card with no suspend cost has none to pay, and the offer is no
-            -- cast (CR 118.6): the scenario
-            -- the-face-of-boe-casts-ancestral-vision-for-its-suspend-cost.
+            -- cast (CR 118.6;
+            -- the-face-of-boe-casts-ancestral-vision-for-its-suspend-cost).
             insteadOn board priced instead = case instead of
               InsteadCost.Stated c -> Just c
               InsteadCost.ManaCostReducedBy amount -> Keyword.keywordCostFor (Face.manaCost priced) (KeywordCost.ManaCostReducedBy amount)
@@ -474,8 +435,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             appliedOne board priced
               | CastOffer.withoutPayingManaCost offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.withoutPayingManaCost priced))
               | Just payment <- CastOffer.payingManaValue offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.permissionCost (PermissionCost.PayManaValue payment) priced))
-              -- What a keyword offers is lent only where the card does not print
-              -- it, which Cost.lentBy reads off the keyword.
+              -- What a keyword offers is lent only where the card does not
+              -- print it (Cost.lentBy).
               | otherwise = fmap (\c -> (CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> CastingCosts.additionalCosts (Face.castingCosts priced)})) {CandidateCost.stated = if Maybe.isNothing (CastOffer.offeredBy offer) then Cost.Type.components c else []}) (CastOffer.payingInstead offer >>= insteadOn board priced)
             appliedOn board priced = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid board) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid board)) caster oid board) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList (appliedOne board priced))
             applied =
@@ -486,21 +447,18 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             -- CR 708.4: a cast proposed face down is priced by the face-down
             -- state's face, which carries no additional costs (CR 708.2a).
             --
-            -- CR 601.3 / 608.2g: and off any permission the card holds, the
-            -- cast being made under this offer: the scenario
-            -- toshiro-umezawa-offers-an-instant-mavinda-targeted-at-its-printed-cost.
+            -- CR 601.3 / 608.2g: and off any permission the card holds
+            -- (toshiro-umezawa-offers-an-instant-mavinda-targeted-at-its-printed-cost).
             proposed = Cast.asProposed oid name facing (Cast.underHeld oid Nothing gs)
             here = Projection.project oid proposed
-            -- CR 113.6d / 612.1: its costs as the spell states them
-            -- (Projection.faceAsCast).
+            -- CR 113.6d / 612.1: its costs as the spell states them.
             pricedOn board = Projection.faceAsCast (Cost.asSpellProjected caster oid board) (if Facing.isFaceDown facing then Maybe.fromMaybe face (Cast.proposedFace oid name proposed) else face)
-            -- CR 601.2f: the offer's own reduction (CastOffer.reduction) rides
-            -- every candidate, the printed cost and an alternative alike, so it
+            -- CR 601.2f: the offer's own reduction rides every candidate, so it
             -- applies after any increase.
             lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
-            -- CR 118.8 / 601.2f: the offer's additional mana joins every
-            -- candidate the same way, appended so the printed mana cost stays
-            -- its prefix (Cost.overPrinted, Cast.manaCostPaid).
+            -- CR 118.8 / 601.2f: the offer's additional mana is appended, so
+            -- the printed mana cost stays its prefix (Cost.overPrinted,
+            -- Cast.manaCostPaid).
             laden candidate = case CastOffer.additionalMana offer of
               Nothing -> candidate
               Just extra -> candidate {CandidateCost.cost = Cost.plus (CandidateCost.cost candidate) (Cost.Type.MkCost (Just extra) [])}
@@ -508,41 +466,36 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               fmap
                 (if CastOffer.reduction offer == 0 then laden else lessened . laden)
                 (if alternative then applied else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
-            -- The cast is handed the candidates the offer's quality admits rather
-            -- than finding its own, so a prototyped cast that has it brings no
-            -- normal one that lacks it. The scenario
-            -- barals-expertise-casts-blitz-automaton-prototyped-and-not-at-mana-value-7
-            -- proves it.
+            -- The cast is handed the candidates the offer's quality admits
+            -- rather than finding its own, so a prototyped cast that has it
+            -- brings no normal one that lacks it
+            -- (barals-expertise-casts-blitz-automaton-prototyped-and-not-at-mana-value-7).
             candidates = filter atSomeValue priceable
-            -- CR 601.3e: the spell this half would be as `candidate` announces it
-            -- (CR 702.103d, 719.3a), under its caster and the continuous effects
-            -- that would reach it there. The scenario
-            -- anrakyr-the-traveller-casts-a-creature-spell-encroaching-mycosynth-makes-an-artifact
-            -- proves the effects; no scenario observes the move to the stack
-            -- (Game.asSpell), kept because the rule states it.
+            -- CR 601.3e: the spell this half would be as `candidate` announces
+            -- it (CR 702.103d, 719.3a), under its caster and the continuous
+            -- effects that would reach it there
+            -- (anrakyr-the-traveller-casts-a-creature-spell-encroaching-mycosynth-makes-an-artifact).
+            -- No scenario observes the move to the stack (Game.asSpell), kept
+            -- because the rule states it.
             boardFor candidate = Cast.proposedFor caster oid (CandidateCost.castAs candidate) proposed
             faceView candidate = Projection.viewOfSpell caster oid (Game.asSpell caster oid (boardFor candidate))
             -- CR 702.85a's second condition: a quality the offer states of the
-            -- resulting spell, asked of THIS HALF (CR 709.3a) against
-            -- `faceView` and the resolution's context, so a source-comparing
-            -- atom reads the same source the reference did. `fits` is the
-            -- repetition's total asking the same half.
+            -- resulting spell, asked of THIS HALF (CR 709.3a) against the
+            -- resolution's context, so a source-comparing atom reads the same
+            -- source the reference did.
             --
             -- Also CR 406.3b's quality half for a card exiled face down, whose
-            -- characteristics the reference's walk could not see (CR 406.3a):
-            -- the scenario
-            -- the-dragon-kami-reborn-hatches-a-face-down-creature-card-and-not-an-instant-when-its-egg-dies.
-            -- Its look half asks Exile.mayLookAt of the caster:
-            -- cr-406-3b-an-offer-stating-a-quality-refuses-a-face-down-card-its-caster-may-not-look-at.
+            -- characteristics the reference's walk could not see (CR 406.3a;
+            -- the-dragon-kami-reborn-hatches-a-face-down-creature-card-and-not-an-instant-when-its-egg-dies).
+            -- Its look half asks Exile.mayLookAt of the caster
+            -- (cr-406-3b-an-offer-stating-a-quality-refuses-a-face-down-card-its-caster-may-not-look-at).
             --
             -- At the spell's mana value, which CR 107.3c's defined X moves off
             -- the card's (CR 202.3e): any value the candidate's X can take is
-            -- enough to begin (PlayerEffect.proposedViews), and CR 601.2e
-            -- re-asks the value cast (`admitsAtValue`). The scenario
-            -- electrodominance-does-not-offer-spoils-of-war-past-x-at-its-defined-x
-            -- proves the first, and
-            -- electrodominance-takes-back-spoils-of-war-cast-at-an-opponent-s-x-past-it
-            -- the second.
+            -- enough to begin
+            -- (electrodominance-does-not-offer-spoils-of-war-past-x-at-its-defined-x),
+            -- and CR 601.2e re-asks the value cast (`admitsAtValue`;
+            -- electrodominance-takes-back-spoils-of-war-cast-at-an-opponent-s-x-past-it).
             admitsAt view = maybe True (Filter.matches context view) (CastOffer.restriction offer) && fits oid view
             admitsAtValue candidate manaValue = admitsAt (faceView candidate) {Filter.manaValue = Just manaValue}
             atSomeValue candidate =
@@ -553,19 +506,14 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               && Cast.castableWhenOffered (CastOffer.spending offer) caster oid name candidates proposed
               then
                 -- CR 118.8c, read off the same candidates the cast will be
-                -- announced with: CR 118.9d keeps the face's additional costs on
-                -- an alternative, so every candidate already carries them. A
-                -- cost APPLIED from another effect (CR 118.8) is appended by
-                -- Cost.plusComponents, the funnel Cast.payableCostAt measures
-                -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
-                -- another effect applies excuses the cast too" proves it.
+                -- announced with. A cost APPLIED from another effect (CR 118.8)
+                -- is appended by Cost.plusComponents, the funnel
+                -- Cast.payableCostAt measures through (Parun.InvestigateSpec).
                 let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) cost Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
                  in Just (oid, name, facing, candidates, excused, admitsAtValue, Cast.announcementNarrows caster oid candidates proposed)
               else Nothing
-      -- EVERY object the reference names, each contributing one entry per
-      -- castable half (CR 709.3a) -- Shell of the Last Kappa's whole exiled pile
-      -- as readily as Tinybones, the Pickpocket's one target. The caller's
-      -- objectRefObjects is what makes the two the same read.
+      -- One entry per castable half of EVERY object the reference names
+      -- (CR 709.3a).
       offers =
         Foldable.concatMap
           ( \oid -> Maybe.fromMaybe [] $ do
@@ -573,9 +521,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               fmap (Maybe.mapMaybe (proposal oid)) (faces oid card)
           )
           named
-      -- One entry per land face (CR 712.9), beside the spells above, which
-      -- hold no land face (CR 305.9, Cast.printedRestrictionsOk), so no pair is
-      -- offered both ways.
+      -- One entry per land face (CR 712.9). The spells hold no land face
+      -- (CR 305.9, Cast.printedRestrictionsOk), so no pair is offered both
+      -- ways.
       landOffers
         | verb == PermissionVerb.Play && Cast.landDropOpen (PlayerEffect.applying caster gs) caster gs =
             do
@@ -589,17 +537,16 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
       keyOf entry = case entry of
         Left (oid, _, name) -> (oid, name, Facing.FaceUp)
         Right (oid, name, facing, _, _, _, _) -> (oid, name, facing)
-  -- No survivor is no offer; one survivor is one outcome, so CR 608.2d's choice
-  -- is elided there rather than asked.
+  -- One survivor is one outcome, so CR 608.2d's choice is elided.
   chosen <- case everything of
     [] -> pure Nothing
     [sole] -> pure (Just sole)
     first : rest -> do
       let decider = Decide.deciderFor caster gs
       picked <- Game.choose (Prompt.ChooseOfferedCastSpell decider caster (fmap keyOf (first :| rest)))
-      -- Reject-not-repair: a triple the offer did not include is no cast at all.
-      -- The TRIPLE and not the name alone, for castWhileSearching's reason: one
-      -- card's half must not answer another card's.
+      -- Reject-not-repair: a triple the offer did not include is no cast at
+      -- all. The TRIPLE and not the name alone: one card's half must not answer
+      -- another's.
       pure (Foldable.find ((== picked) . keyOf) everything)
   let -- The SAME prompt on both paths: CR 118.8c creates no new decision. A land
       -- play's "may" is this prompt too.
@@ -631,15 +578,14 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                       OfferedCast.spending = CastOffer.spending offer
                     }
             Cast.castSpellWith (performManaAbility runSubgame) (CastDoor.Offered terms) caster oid name facing
-            -- CR 608.2g: the spell is the new topmost object. A cast that was
-            -- reversed put nothing new on top.
+            -- CR 608.2g: the spell is the new topmost object; a reversed cast
+            -- put nothing new on top.
             stackAfter <- State.gets (TurnRegisters.stack . GameState.turn)
             let spell = case stackAfter of
                   sid : _ | Foldable.notElem sid stackBefore -> Just sid
                   _ -> Nothing
             -- CR 724.2's second span, dormant until the spell resolves
-            -- (Parun.Engine.Stack.resolveTopWith). A reversed cast waits on
-            -- nothing.
+            -- (Parun.Engine.Stack.resolveTopWith).
             case (retake, spell) of
               (Just controller, Just sid) -> do
                 stamp <- State.state Game.freshTimestamp
@@ -649,8 +595,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                     PlayerControl.MkPlayerControl
                       { PlayerControl.decider = Decider.MkDecider controller,
                         PlayerControl.duration = ControlDuration.WhileResolving sid,
-                        -- CR 724.7: Word of Command's mana clause is
-                        -- "while doing so", the playing of the card.
+                        -- CR 724.7: the mana clause covers only the playing of
+                        -- the card.
                         PlayerControl.manaFromLandsOnly = False,
                         PlayerControl.timestamp = stamp
                       }
@@ -660,22 +606,19 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
         CastObligation.Mandatory -> cast
         CastObligation.Optional -> mayDo oid name facing cast
 
--- CR 609.1: `body` as the effect of the spell or ability resolving as
--- `resolving`. The cause is read BEFORE the body runs, while the resolving
--- ability is surely still an object to read.
+-- CR 609.1: `body` as the effect of what is resolving. The cause is read BEFORE
+-- the body runs, while the resolving ability is surely still an object to read.
 caused :: Resolution.Resolution -> Game.Type.Game a -> Game.Type.Game a
 caused resolution body = do
   cause <- State.gets (Common.causeOf resolution)
   -- Forced, as the log keeps it and a thunk of it would hold the state.
   seq cause (Event.causedBy (Just cause) body)
 
--- One effect, applied, wrapped in the window CR 607.2a's link is filed from:
--- what was in exile before, and what is in it after.
+-- One effect, applied, wrapped in the window CR 607.2a's link is filed from.
 --
--- CR 609.1: and performed as the effect of the spell or ability resolving
--- (Event.causedBy, Common.causeOf), the one door every instruction of a spell, an
--- ability, a mana ability and a replacement's own effects goes through, so the
--- moves it makes record their cause. Sacred Ground's scenarios prove it.
+-- CR 609.1: the one door every instruction of a spell, an ability, a mana
+-- ability and a replacement's own effects goes through, so the moves it makes
+-- record their cause (Sacred Ground's scenarios).
 applyEffectWith :: Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 applyEffectWith = applyEffectAsOf Nothing
 
@@ -685,8 +628,7 @@ applyEffectAsOf :: Maybe GameState.GameState -> Game.Type.Game Result.Result -> 
 applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ do
   before <- State.gets GameState.exile
   logged <- State.gets (Seq.length . (TurnRegisters.events . GameState.turn))
-  -- Read BEFORE the effect runs, while the resolving ability is surely still an
-  -- object to read.
+  -- Read BEFORE the effect runs, as `caused` reads the cause.
   ability <- State.gets (Slots.resolvingAbilityName (Resolution.resolving resolution))
   acquisition <- State.gets (\g -> Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) g (Resolution.source resolution))
   applyOneEffect began runSubgame resolution chosen effect
@@ -695,14 +637,13 @@ applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ 
   State.modify' (Common.recordExilePile before)
   -- CR 614.1c: the as-enters effects of what this instruction put onto the
   -- battlefield, before the next instruction reads the board. After the window
-  -- above, so what they exile is filed by their own windows, not this one's.
+  -- above, so what they exile is filed by their own windows.
   runEntryEffects runSubgame (const True)
   -- CR 608.2c: then the shuffles a ForEach pass's searches left for after it.
   Common.runPendingShuffles
-  -- CR 614.1a: what a replacement put in a lost game's place (Lich's Mirror),
-  -- before the next instruction reads the board. A fence rather than a proof:
-  -- no test loses a player the game mid-resolution and reads the board after,
-  -- so Engine.performSettle's drain answers every test the same without it.
+  -- CR 614.1a: what a replacement put in a lost game's place, before the next
+  -- instruction reads the board. A fence, not a proof: no test loses a player
+  -- the game mid-resolution and reads the board after.
   runReplacementEffects runSubgame
   -- CR 608.2c: what this instruction ended or returned.
   Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
@@ -710,20 +651,17 @@ applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ 
   -- battlefield, observed before the next one reads the turn order.
   State.modify' PlayerEffect.sampleTurnOrder
   -- CR 401.6: a revealed top card this instruction covered, re-minted before
-  -- the next one can uncover it (Event.settleShown).
+  -- the next one can uncover it.
   State.modify' Event.settleShown
   -- CR 603.4: the board this instruction's events left, before the next one
-  -- changes it. data/scenarios/trigger's Slaughterhouse Bouncer scenario proves
-  -- it.
+  -- changes it (data/scenarios/trigger).
   State.modify' Trigger.fileBoards
 
 -- One effect, applied. `runSubgame` is the injected nested-game runner.
 --
--- Every arm evaluating a Quantity views through `effectViewOf resolution gs` (CR
--- 608.2h).
---
--- Exhaustive, not over Parun.Engine.Children: an interpreter, every arm a call
--- into its own Parun.Engine.Resolve.Arms function.
+-- Every arm evaluating a Quantity views through `effectViewOf resolution gs`
+-- (CR 608.2h). Exhaustive: an interpreter, every arm a call into its own
+-- Parun.Engine.Resolve.Arms function.
 applyOneEffect :: Maybe GameState.GameState -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 applyOneEffect began runSubgame resolution chosen effect = case effect of
   Effect.DealDamage payload -> Damage.dealDamage runPreventionRiders settleWith runSubgame resolution payload
@@ -934,9 +872,8 @@ applyEffect :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Ma
 applyEffect resolving source controller legal = applyEffectWith Common.noSubgame Resolution.MkResolution {Resolution.resolving = resolving, Resolution.source = source, Resolution.controller = controller, Resolution.legal = legal}
 
 -- CR 615.5: run the additional effect of every prevention that has just been
--- applied, draining StoredEffects.pendingPreventionRiders. Every caller runs it
--- before the board can be observed and before the next state-based action
--- check: a 1/1 dealt 6 through Test of Faith ends as a 4/4 rather than dying to
+-- applied. Every caller runs it before the board can be observed and before the
+-- next state-based action check, so a creature a rider saves does not die to
 -- CR 704.5g first. Emptied BEFORE the riders run, so a rider whose own damage
 -- is prevented appends to a fresh queue instead of being re-run here.
 runPreventionRiders :: Game.Type.Game Result.Result -> Game.Type.Game ()
@@ -945,24 +882,20 @@ runPreventionRiders runSubgame = do
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingPreventionRiders = Seq.empty}})
   Foldable.traverse_ (runPreventionRider runSubgame) queued
 
--- One queued prevention's additional effect, run as often as preventionRuns
--- says, each run with the sources it covers bound under the reserved
--- Binding.preventedDamageSource. Its amounts, Binding.eventAmount (prevented)
--- and Binding.offeredDamage (what CR 615.12 may have let through), are
--- published through Scratch.ambientAmounts rather than bound onto an object,
--- because the shielded recipient may be a PLAYER. Restored rather than cleared,
--- so this cannot clobber an outer amount.
+-- One queued prevention's additional effect. Its amounts, Binding.eventAmount
+-- (prevented) and Binding.offeredDamage (what CR 615.12 may have let through),
+-- are published through Scratch.ambientAmounts rather than bound onto an
+-- object, because the shielded recipient may be a PLAYER. Restored rather than
+-- cleared, so this cannot clobber an outer amount.
 --
 -- `resolving` and `source` are both the rider's own source (CR 113.7). Every
 -- slot the rider names is treated as a LEGAL target, Common.preventionRider
 -- having stored only those CR 608.2b left.
 --
--- An optional rider (PreventionRider.obligation) asks its controller before
--- each run (CR 608.2d), unless its instructions cannot be carried out at all
--- (Common.clauseIsImpossible). The scenario
--- channel-harm-prevents-damage-from-sources-you-do-not-control-and-redirects-it
--- proves both answers and the elision for a gone target. The elided run's value
--- is unobservable.
+-- An optional rider asks its controller before each run (CR 608.2d), unless its
+-- instructions cannot be carried out at all
+-- (channel-harm-prevents-damage-from-sources-you-do-not-control-and-redirects-it).
+-- The elided run's value is unobservable.
 runPreventionRider :: Game.Type.Game Result.Result -> Prevention.Prevention -> Game.Type.Game ()
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
   Foldable.for_ (preventionRuns rider prevention) $ \(damagers, recipients, (amount, offered)) -> do
@@ -982,23 +915,21 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
     State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = was}})
 
 -- The runs runPreventionRider makes of one rider, each as the sources and the
--- recipients it covers, the latter bound under Binding.became ("that
--- creature"), and what was prevented and what was offered between them. One run
--- for the whole application (Phantom Wurm's ruling), but one per source where
--- the text says "if a source would deal damage" (PreventionRider.eachSource) or
--- the rider names the source, and one per recipient where the rider names the
--- recipient (CR 615.5)
--- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md).
+-- recipients it covers, and what was prevented and offered between them. One
+-- run for the whole application (Phantom Wurm's ruling, 2022-12-08), but one
+-- per source where the text says "if a source would deal damage"
+-- (PreventionRider.eachSource) or the rider names the source, and one per
+-- recipient where the rider names the recipient (CR 615.5;
+-- docs/decisions/how-many-times-a-preventions-additional-effect-runs.md).
 -- Ascending by source and then by recipient.
 --
--- The binding shadows a `became` a triggered installer snapshotted into a
--- floating rider's targets; no such rider in data/cards/ reads one
+-- The Binding.became binding shadows one a triggered installer snapshotted into
+-- a floating rider's targets; no such rider in data/cards/ reads one
 -- (2026-12-22).
 --
--- The scenarios phantom-wurm-loses-one-counter-to-two-blockers,
--- nine-lives-prevents-damage-to-you-and-counts-each-source and
--- vigor-prevents-damage-to-each-other-creature-you-control-and-counts-each-one-s-own-share
--- prove the three.
+-- (phantom-wurm-loses-one-counter-to-two-blockers,
+-- nine-lives-prevents-damage-to-you-and-counts-each-source,
+-- vigor-prevents-damage-to-each-other-creature-you-control-and-counts-each-one-s-own-share)
 preventionRuns :: PreventionRider.PreventionRider -> Prevention.Prevention -> [(Set.Set ObjectId.ObjectId, Set.Set Recipient.Recipient, (Natural.Type.Natural, Natural.Type.Natural))]
 preventionRuns rider prevention =
   let names slot = Foldable.any (Map.member slot . Slots.slotsOf) (PreventionRider.effects rider)
@@ -1013,18 +944,16 @@ preventionRuns rider prevention =
             (Set.singleton damager, Set.singleton recipient, both)
           )
 
--- CR 116.2c: what a paid Parun.Engine.LaterPayment row runs, in the environment
--- the resolution baked, runPreventionRider's way: `source` is both resolving and
--- source (CR 113.7), and every slot is treated as a legal target, CR 608.2b having
--- been applied when the row was stored.
+-- CR 116.2c: what a paid Parun.Engine.LaterPayment row runs. `source` is both
+-- resolving and source (CR 113.7), and every slot is treated as a legal target,
+-- CR 608.2b having been applied when the row was stored.
 runLaterPayment :: Game.Type.Game Result.Result -> PreventionRider.PreventionRider -> Game.Type.Game ()
 runLaterPayment runSubgame payoff = runRider runSubgame (PreventionRider.targets payoff) payoff
 
--- CR 615.5 / 609.1: a rider's effects, `targets` its slots, performed as the
--- installing spell's or ability's instruction (Common.causeOf keeps the
--- PreventionRider.kind this cause carries), though that object left the stack.
--- See
--- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
+-- CR 615.5 / 609.1: a rider's effects, performed as the installing spell's or
+-- ability's instruction (Common.causeOf keeps the PreventionRider.kind this
+-- cause carries), though that object left the stack
+-- (docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md).
 runRider :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventionRider.PreventionRider -> Game.Type.Game ()
 runRider runSubgame targets rider =
   let src = PreventionRider.source rider
@@ -1032,9 +961,9 @@ runRider runSubgame targets rider =
    in Event.causedBy (Just (Cause.MkCause controller src Nothing (PreventionRider.kind rider))) $
         Monad.void (runCarrying runSubgame src controller Map.empty targets (PreventionRider.effects rider))
 
--- CR 307.5: run the effects of the sorcery-timed special action `source` grants
--- (SpecialAction.PerformAsASorcery), `pid` being CR 109.5's "you", without the
--- stack (CR 116.1). The first such grant: no printing prints two.
+-- CR 307.5: run the effects of the sorcery-timed special action `source`
+-- grants, `pid` being CR 109.5's "you", without the stack (CR 116.1). The first
+-- such grant: no printing prints two.
 runSorcerySpeedAction :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 runSorcerySpeedAction runSubgame pid source = do
   gs <- State.get
@@ -1046,11 +975,10 @@ runSorcerySpeedAction runSubgame pid source = do
     [] -> pure ()
 
 -- CR 707.10: a StoredEffects.copyCasts row's "if you cast a spell this way,
--- copy this ability if ...", run as the spell it allowed becomes cast (CR
--- 601.2i), and no delayed triggered ability (CR 603.7). The ability is copied
--- off Snapshots.stackArchive, where Game.cease filed it as it left the stack;
--- the condition is asked of the row's source then. Discord, Lord of
--- Disharmony's scenarios prove it.
+-- copy this ability if ...", run as the spell it allowed becomes cast
+-- (CR 601.2i), and no delayed triggered ability (CR 603.7). The ability is
+-- copied off Snapshots.stackArchive; the condition is asked of the row's source
+-- then (Discord, Lord of Disharmony's scenarios).
 recopyAbility :: Game.Type.Game Result.Result -> ActiveCopyCast.ActiveCopyCast -> Game.Type.Game ()
 recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \condition -> do
   gs <- State.get
@@ -1071,31 +999,28 @@ recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \cond
     Monad.void (runCarrying runSubgame source holder Map.empty (Map.singleton Binding.thisAbility (Set.singleton (Recipient.ToObject (ActiveCopyCast.ability row)))) [Effect.CopyStackObject copyIt])
 
 -- CR 614.1c: run the effects of every as-enters rewrite that has applied and
--- not run yet, draining StoredEffects.pendingEntryEffects. Emptied before the
--- effects run. Only the effects `which` admits run; the rest wait, held out of
--- the queue while those run so that no drain nested in them runs them inside
--- the batch, and are queued again after, in order
+-- not run yet. Emptied before the effects run. Only the effects `which` admits
+-- run; the rest wait, held out of the queue while those run so that no drain
+-- nested in them runs them inside the batch, and are queued again after, in
+-- order
 -- (cr-614-12-rise-of-the-dark-realms-judges-both-arbors-around-an-as-enters-bodyguard).
 --
 -- EntryRun.AsEnters' effects run as each rewrite applies, inside the entry
 -- loop, so that CR 616.1f's next search reads the permanent as they left it
--- (the scenario
--- deadpool-trading-card-enters-with-the-counters-of-spike-feeder-s-text-box),
+-- (deadpool-trading-card-enters-with-the-counters-of-spike-feeder-s-text-box),
 -- and so do a batch's members in turn (CR 616.1g).
 --
 -- EntryRun.ThenByPutter's follow the whole event (CR 614.12, 616.1), so they
 -- run once the batch has entered
 -- (cr-614-12-splendid-reclamation-s-two-lands-are-both-replaced-before-either-sacrifice)
--- and only once no event is open (Event.eventOpen): a drain inside an outer
--- bracket leaves them for the drain after the outermost bracket closes, each
--- then its own event
+-- and only once no event is open: a drain inside an outer bracket leaves them
+-- for the drain after the outermost bracket closes, each then its own event
 -- (docs/decisions/what-follows-a-replaced-entry-is-its-own-event.md;
 -- cr-603-2c-natural-balance-s-sacrifices-are-two-gitrog-events).
 --
 -- applyEffectWith runs it as each instruction finishes, so a later instruction
--- of the same resolution reads the board the effects left (CR 608.2h):
--- data/scenarios/face-down's "CR 614.1c / 608.2h the reanimated Ixidron's power
--- is read after its own sweep". Parun.Engine.Engine.performSettle runs it for
+-- of the same resolution reads the board the effects left (CR 608.2h;
+-- data/scenarios/face-down). Parun.Engine.Engine.performSettle runs it for
 -- every other road onto the battlefield, before the SBA pass and the trigger
 -- scan.
 runEntryEffects :: Game.Type.Game Result.Result -> (EntryRun.EntryRun -> Bool) -> Game.Type.Game ()
@@ -1106,9 +1031,9 @@ runEntryEffects runSubgame which = do
   let setQueue q gs = gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingEntryEffects = q}}
   State.modify' (setQueue Seq.empty)
   -- CR 603.4 / 614.12: the effects are part of the entry, so a board their own
-  -- instructions file (Trigger.fileBoards) is dropped, the entry not yet over:
-  -- its siblings are still held off the battlefield. The filing after the drain
-  -- stands. data/scenarios/trigger's Battering Krasis scenario proves it.
+  -- instructions file (Trigger.fileBoards) is dropped: the siblings are still
+  -- held off the battlefield. The filing after the drain stands
+  -- (data/scenarios/trigger).
   filed <- State.gets (Snapshots.boardAfterEvent . GameState.snapshots)
   Foldable.traverse_ (runEntryEffect runSubgame) queued
   State.modify' (\gs -> setQueue (waiting <> StoredEffects.pendingEntryEffects (GameState.stored gs)) gs)
@@ -1117,12 +1042,12 @@ runEntryEffects runSubgame which = do
 -- One entered permanent's as-enters effects, in printed order.
 --
 -- `resolving` and `source` are both the permanent (CR 113.7). The slot maps
--- hold Binding.triggerSource alone, the permanent, a static ability targeting
--- nothing (CR 115.10a).
+-- hold Binding.triggerSource alone, a static ability targeting nothing
+-- (CR 115.10a).
 --
 -- CR 107.3m: an X these effects read is the one announced for the spell that
--- became the permanent (Neverwinter Hydra's "roll X d6"), bound on the
--- permanent only while they run, since its own X is 0.
+-- became the permanent, bound on the permanent only while they run, since its
+-- own X is 0.
 runEntryEffect :: Game.Type.Game Result.Result -> PendingEntryEffect.PendingEntryEffect -> Game.Type.Game ()
 runEntryEffect runSubgame pending = do
   let oid = PendingEntryEffect.object pending
@@ -1132,19 +1057,17 @@ runEntryEffect runSubgame pending = do
       before = entering >>= Map.lookup Binding.variableX . Object.bindings
   Foldable.for_ announced $ \n -> State.modify' (setX (Just (Binding.toAmount n)))
   -- CR 614.12: what entered in the same event is held off the battlefield while
-  -- as-enters effects run, as it was when the rewrite applied (enteredBeside). CR
-  -- 614.12a: the permanent itself is a subject with no origin to restore, so a
-  -- choice among permanents can't name it (Slots.chosenCandidates).
+  -- as-enters effects run. CR 614.12a: the permanent itself is a subject with
+  -- no origin to restore, so a choice among permanents can't name it.
   outer <- State.gets (Scratch.enteringBeside . GameState.scratch)
   outerSubjects <- State.gets (Scratch.enteringSubjects . GameState.scratch)
   beside <- State.gets (Common.enteredBeside oid)
   -- CR 614.1a: EntryRun.ThenByPutter's effects follow the entry, so the
-  -- permanent and its batch are on the battlefield for them -- Land
-  -- Equilibrium's ruling (2009-10-01) lets the player sacrifice the land just
-  -- put there, and
-  -- cr-614-12-rise-of-the-dark-realms-s-sacrifice-sees-ashaya-s-batch-mate
-  -- proves the batch. The permanent's own line is a fence:
-  -- Effect.PlayerSacrifices' candidates ignore Scratch.enteringSubjects.
+  -- permanent and its batch are on the battlefield for them (Land
+  -- Equilibrium's ruling, 2009-10-01;
+  -- cr-614-12-rise-of-the-dark-realms-s-sacrifice-sees-ashaya-s-batch-mate).
+  -- The permanent's own line is a fence: Effect.PlayerSacrifices' candidates
+  -- ignore Scratch.enteringSubjects.
   let (held, subjects) = case PendingEntryEffect.run pending of
         EntryRun.AsEnters -> (Set.union outer beside, Map.insert oid Nothing outerSubjects)
         EntryRun.ThenByPutter -> (outer, outerSubjects)
@@ -1152,39 +1075,33 @@ runEntryEffect runSubgame pending = do
   Monad.void (runCarrying runSubgame oid (PendingEntryEffect.controller pending) (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject oid))) Map.empty (PendingEntryEffect.effects pending))
   State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = outer, Scratch.enteringSubjects = outerSubjects}})
   Foldable.for_ announced $ \_ -> State.modify' (setX before)
-  -- CR 508.4: EntryRewrite.EntersAttacking, whose guards (CR 506.3) and
-  -- choice are Combat's, the road Create's attacking rider takes. An effect's
-  -- own rider (a mobilize token, a ninja) cleared the flag, met or failed (CR
-  -- 508.4e); skipped for a creature a second row already put in combat, since
-  -- it enters attacking once.
+  -- CR 508.4: EntryRewrite.EntersAttacking. An effect's own rider (a mobilize
+  -- token, a ninja) cleared the flag, met or failed (CR 508.4e); skipped for a
+  -- creature a second row already put in combat, since it enters attacking
+  -- once.
   attacking <- State.gets (Map.member oid . Combat.Type.attackers . TurnRegisters.combat . GameState.turn)
   Monad.when (PendingEntryEffect.attacking pending && not attacking) (Combat.putOntoBattlefieldAttacking AttackChoice.Any oid)
   State.modify' (Trigger.resampleEntry oid)
 
--- CR 614.1a: run the effects a replacement put in an event's place (Kill-Suit
--- Cultist's destruction, Lich's Mirror's reset), draining
--- StoredEffects.pendingReplacementEffects. Emptied before the effects run, so
--- an effect whose own damage is replaced appends to a fresh queue instead of
--- being re-run here.
+-- CR 614.1a: run the effects a replacement put in an event's place. Emptied
+-- before the effects run, so an effect whose own damage is replaced appends to
+-- a fresh queue instead of being re-run here.
 --
 -- For damage, every caller runs it BEFORE runPreventionRiders and before the
 -- next state-based action check: the replaced event and the rest of its batch
 -- were simultaneous (CR 608.2f, 614.6). A destruction's drains inside its own
 -- event instead (Event.destroyIn, Sba.checkOnce). For a loss of the game or a
--- draw, it runs after each draw of a sequence (Event.drawSeries, CR 614.11a),
--- after each resolved instruction and in every settle before priority; a loss a
--- state-based action check meets runs inside that check instead
--- (Sba.performStateBasedActions' `instead`). The queue is empty at every
--- priority window.
+-- draw, it runs after each draw of a sequence (CR 614.11a), after each resolved
+-- instruction and in every settle before priority; a loss a state-based action
+-- check meets runs inside that check instead (Sba.performStateBasedActions'
+-- `instead`). The queue is empty at every priority window.
 runReplacementEffects :: Game.Type.Game Result.Result -> Game.Type.Game ()
 runReplacementEffects runSubgame = do
   queued <- State.gets (StoredEffects.pendingReplacementEffects . GameState.stored)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = Seq.empty}})
   Foldable.traverse_ (runDamageRewriteEffect runSubgame) queued
 
--- The Parun.Types.Settle every road below Resolve takes from a resolution:
--- runReplacementEffects, runEntryEffects, throwRecorded, rollOne, reflipWindow and
--- Common.observeAction around CR 730.1a's subgame runner.
+-- The Parun.Types.Settle every road below Resolve takes from a resolution.
 settleWith :: Game.Type.Game Result.Result -> Settle.Settle
 settleWith runSubgame =
   Settle.MkSettle
@@ -1203,38 +1120,31 @@ settleWith runSubgame =
 --
 -- `resolving` and `source` are both the row's own source (CR 113.7). Every slot
 -- the row carries is treated as a LEGAL target, CR 608.2b having been applied
--- when the installing ability resolved and never again (Harm's Way's 2009-10-01
--- ruling); Words of War's scenario
--- "still-damages-a-creature-that-gained-hexproof" proves it. An effect (CR
--- 609.1) even when drained inside CR 118.12's cost, so the paying flag is
--- cleared (Event.resolvingDiscardCause).
+-- when the installing ability resolved and never again (Harm's Way's ruling,
+-- 2009-10-01;
+-- still-damages-a-creature-that-gained-hexproof). An effect (CR 609.1) even
+-- when drained inside CR 118.12's cost, so the paying flag is cleared.
 --
--- A ZoneChangeR rider's (PendingOrigin.ZoneChangeRider) also gets what the
--- departed permanent became in a public zone under Binding.became (CR 400.7),
--- found off the turn's log now that the move has happened, none where it went
--- to a hidden one (CR 400.7e's posture). The card it became in a hand is bound
--- under Binding.handArrival instead, since the replacement itself names it:
--- Firestorm Phoenix's "that card". An "as this transforms" row's
--- (PendingOrigin.AsTransforms) is part of the transform, whose event is sampled
--- again after it (Event.resampleTransformed).
+-- A PendingOrigin.ZoneChangeRider's also gets what the departed permanent
+-- became in a public zone under Binding.became (CR 400.7), found off the turn's
+-- log now that the move has happened, none where it went to a hidden one
+-- (CR 400.7e's posture). The card it became in a hand is bound under
+-- Binding.handArrival instead, since the replacement itself names it (Firestorm
+-- Phoenix). A PendingOrigin.AsTransforms row's is part of the transform, whose
+-- event is sampled again after it.
 --
 -- CR 609.1 / 614.1a: a life gain, loss or draw the effects make is the replaced
--- event's cause's (PendingReplacementEffect.replaced, Scratch.substituting):
--- the scenario
--- firesong-and-sunspeaker-triggers-on-the-darkness-crystal-s-gain-for-a-fateful-absence-kill.
+-- event's cause's
+-- (firesong-and-sunspeaker-triggers-on-the-darkness-crystal-s-gain-for-a-fateful-absence-kill).
 --
--- The row's amount is published as Binding.eventAmount through
--- Scratch.ambientAmounts, and restored after.
+-- The scratch rows published for the run are restored after, not cleared.
+-- CR 614.5: the rows spent on the replaced event are published as
+-- Scratch.spentReplacements, so Blood Scrivener's two draws are not offered to
+-- Blood Scrivener.
 --
--- CR 614.5: the rows spent on the replaced event
--- (PendingReplacementEffect.spent) are published as Scratch.spentReplacements
--- and restored after, so Blood Scrivener's two draws are not offered to Blood
--- Scrivener.
---
--- CR 118.3 / 118.12: a row's "If you can't" (PendingReplacementEffect.ifCant)
--- runs in place of the effects where they cannot be carried out in full, asked
--- once the amount is published. The scenarios under
--- data/scenarios/nefarious-lich prove it.
+-- CR 118.3 / 118.12: a row's "If you can't" runs in place of the effects where
+-- they cannot be carried out in full, asked once the amount is published
+-- (data/scenarios/nefarious-lich).
 runDamageRewriteEffect :: Game.Type.Game Result.Result -> PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()
 runDamageRewriteEffect runSubgame pending = do
   gs <- State.get
@@ -1264,10 +1174,8 @@ runDamageRewriteEffect runSubgame pending = do
         cant <- State.gets (\now -> not (Foldable.null fallback) && Common.clauseIsImpossible Feasibility.AsCost (Resolution.ofSource src controller targets) now (Mint.mandatory attempted))
         Monad.void (Event.payingOnResolution False (runCarrying runSubgame src controller Map.empty targets (if cant then fallback else attempted)))
   -- CR 607.5: the effects read the source's links as the abilities it had as
-  -- they began, so Olag, Ludevic's Hubris's counters, put after it becomes a
-  -- copy, still count the cards exiled with it. data/scenarios/
-  -- ludevic-necrogenius-transforms-into-olag-a-copy-of-a-chosen-exiled-creature-card.json
-  -- is the proof.
+  -- they began, even after it becomes a copy
+  -- (data/scenarios/ludevic-necrogenius-transforms-into-olag-a-copy-of-a-chosen-exiled-creature-card.json).
   State.modify' (frozen (Map.insert src (Game.acquisitionOf src gs) outer))
   State.modify' (substituting (Map.alter (const (PendingReplacementEffect.replaced pending)) src wasSubstituting))
   State.modify' (ambient (maybe id (Map.insert Binding.eventAmount . toInteger) (PendingReplacementEffect.amount pending) wasAmbient))
@@ -1275,8 +1183,7 @@ runDamageRewriteEffect runSubgame pending = do
   case PendingReplacementEffect.origin pending of
     -- CR 702.89a: "destroy this Aura" changes the replaced destruction, so its
     -- cause destroys the Aura, and nothing does for lethal damage's (Hyena
-    -- Umbra's ruling of 2024-06-07). data/scenarios/cobra-trap's hyena-umbra
-    -- scenarios prove it.
+    -- Umbra's ruling of 2024-06-07; data/scenarios/cobra-trap).
     PendingOrigin.UmbraArmor -> Event.causedBy (PendingReplacementEffect.replaced pending) (Event.destroy (settleWith runSubgame) Regenerability.Regenerable [src])
     PendingOrigin.Ordinary -> run
     PendingOrigin.ZoneChangeRider -> run
@@ -1288,31 +1195,23 @@ runDamageRewriteEffect runSubgame pending = do
   Monad.when (PendingReplacementEffect.origin pending == PendingOrigin.AsTransforms) (State.modify' (Event.resampleTransformed src))
 
 -- CR 103.5b / CR 103.6: perform the effects of an action a card grants from a
--- player's hand, or a vanguard's from the command zone. Parun.Engine.Mulligan's
--- window loops and Parun.Engine.Setup.takeGameStartActions reach this through the
--- HandActionPerformer parameter (see Parun.Types.HandActionPerformer).
---
--- The action does not use the stack, so there is nothing to put on it and no
--- modes to bind.
+-- player's hand, or a vanguard's from the command zone, without the stack.
 performHandAction :: Game.Type.Game Result.Result -> HandActionPerformer.HandActionPerformer
 performHandAction runSubgame source player =
-  -- CR 115.1: the reserved self slot is NOT a target, so there is no CR
-  -- 608.2b legality question -- the card is in the acting player's hand, or
-  -- is their vanguard, by construction. Binding it is how "this card" is
-  -- expressible with no self-variant opcode.
+  -- CR 115.1: the reserved self slot is NOT a target, so there is no CR 608.2b
+  -- legality question.
   let self = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject source))
    in Foldable.traverse_ (applyEffectWith runSubgame (Resolution.ofSource source player self) self)
 
--- | CR 701.52a: roll a six-sided die to visit this player's Attractions. A die
--- roll like any other (CR 706), then the result the Visit triggers read.
+-- | CR 701.52a: roll a six-sided die to visit this player's Attractions.
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
   rolled <- rollOne runSubgame pid 6
   Foldable.for_ rolled $ \result ->
     State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
 
--- | CR 706.1: one die with `sides` sides, thrown for `pid` by no effect -- a roll
--- to visit, or a cost's (Settle.rollDie) -- and recorded; answers its result.
+-- | CR 706.1: one die with `sides` sides, thrown for `pid` by no effect and
+-- recorded; answers its result.
 rollOne :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Maybe Natural.Type.Natural)
 rollOne runSubgame pid sides = do
   (results, throwers, rolled) <- throwDice runSubgame pid sides 1 0 (pure 0)
@@ -1321,27 +1220,24 @@ rollOne runSubgame pid sides = do
   pure (Maybe.listToMaybe results)
 
 -- | CR 706.1-706.6: throw `named` dice with `sides` sides for `controller`,
--- through every modification rule 706 names, and answer each kept die's final
--- result beside the player who threw its final natural result and the natural
--- result of the die's first roll, with its thrower, none where a coin gave it.
--- `ignore` is the instruction's own CR 706.6 ignore (what Parun.Types.RollDie's
--- `keep` leaves out), and `perDie` its own modifier (CR 706.2). Records nothing
--- but the rerolls (`throwSettled`): each caller records its own events.
+-- through every modification rule 706 names. `ignore` is the instruction's own
+-- CR 706.6 ignore and `perDie` its own modifier (CR 706.2). Records nothing but
+-- the rerolls: each caller records its own events.
 --
--- Answers what the INSTRUCTION reads, the throwers, and what was actually
--- ROLLED, which is what a caller records. They part where Pokey, the Scallywagg
--- replaced the roll (CR 614.6): a coin flipped instead reads as 1 or 20 and
--- rolls nothing, and a roll standing for that flip is recorded as rolled and
--- read back through the face it is, or nothing where it was neither.
+-- Answers what the INSTRUCTION reads; each kept die's thrower, beside the
+-- natural result of the die's first roll with its thrower, none where a coin
+-- gave it; and what was actually ROLLED, which is what a caller records. The
+-- first and last part where Pokey, the Scallywagg replaced the roll (CR 614.6):
+-- a coin flipped instead reads as 1 or 20 and rolls nothing, and a roll
+-- standing for that flip is recorded as rolled and read back through the face
+-- it is, or nothing where it was neither.
 throwDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])
 throwDice runSubgame controller sides named ignore perDie = do
   throw <- proposeDice runSubgame controller sides named ignore perDie
-  -- Exactly one answer, the one throw's.
   Foldable.fold . Maybe.listToMaybe <$> Throwing.together [throw]
 
--- | `throwDice` in steps, for the dice several players throw at once (CR
--- 608.2f, Parun.Engine.Throwing): the outer settles CR 614's loop, the inner
--- lands the dice.
+-- | `throwDice` in steps, for the dice several players throw at once
+-- (CR 608.2f): the outer settles CR 614's loop, the inner lands the dice.
 proposeDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])))
 proposeDice runSubgame controller sides named ignore perDie = do
   settled <- Event.proposeDiceRoll (reflipWindow runSubgame) controller sides named ignore
@@ -1353,30 +1249,25 @@ proposeDice runSubgame controller sides named ignore perDie = do
       pure (fmap fst flipped, fmap (const (controller, [])) flipped, [])
     Right roll ->
       -- A roll standing for Pokey's flip throws with no modifier of the
-      -- instruction's own, throwRecorded's reason: the flip named none, and
-      -- the instruction sees only the 1 or 20 the face is read as.
+      -- instruction's own: the flip named none.
       let readBack results = if Throw.instead roll then Maybe.mapMaybe (fmap Event.resultOfFace . Event.faceOfResult) results else results
        in fmap
             (LandedThrow.finishing (\(results, throwers) -> pure (readBack results, throwers, results)))
             (throwSettled runSubgame roll (if Throw.instead roll then pure 0 else perDie))
 
--- | CR 706.1: a roll settled below Resolve, thrown through `throwSettled` and
--- recorded -- the CR 706 road Parun.Engine.Event.Core.proposeFlips and
--- Parun.Engine.Planechase.roll cannot reach. Pokey, the Scallywagg's roll
--- instead of a coin flip, and the planar die (CR 901.9). No modifier of the
+-- | CR 706.1: a roll settled below Resolve, thrown and recorded: a roll
+-- standing for a coin flip, and the planar die (CR 901.9). No modifier of the
 -- instruction's own: neither names one.
 throwRecorded :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type.Natural])
 throwRecorded runSubgame roll = flip fmap (throwSettled runSubgame roll (pure 0)) . LandedThrow.finishing $ \(results, throwers) -> do
   Monad.unless (Foldable.null results) $ case Throw.kind roll of
-    -- CR 901.9d: a roll of dice, but no number came up for "whenever you roll
-    -- a 6" to read.
+    -- CR 901.9d: a roll of dice, but no number came up.
     ThrowKind.PlanarDie -> State.modify' (Event.recordAct PlayerAction.RollDice (Throw.thrower roll))
     _ -> Common.recordRoll (Throw.thrower roll) (sidesOf (Throw.kind roll)) throwers results
   pure results
 
 -- | How many sides what a roll throws has (CR 706.1a). Unreachable for coins:
--- both funnels settle a flip themselves (Event.flipSettled), so a thrower is
--- handed dice alone.
+-- both funnels settle a flip themselves (Event.flipSettled).
 sidesOf :: ThrowKind.ThrowKind -> Natural.Type.Natural
 sidesOf kind = case kind of
   ThrowKind.Dice n -> n
@@ -1440,10 +1331,9 @@ finishingSlot finish slot = case slot of
   SharedDice key inner -> SharedDice key (finishingSlot finish inner)
   TakenDie key -> TakenDie key
 
--- | Every place's answer once no offer is left, in roll order: a reroll's
--- dice are settled into what it keeps only then, inner rerolls first, and
--- what a reroll of several places keeps is handed out over those places in
--- order, `held` carrying what is still owed to a later one.
+-- | Every place's answer once no offer is left, in roll order: a reroll's dice
+-- are settled into what it keeps only then, inner rerolls first. `held` carries
+-- what a reroll of several places still owes a later one.
 settledSlots :: (open -> done) -> Map.Map Natural.Type.Natural [done] -> [RollSlot open done] -> Game.Type.Game (Map.Map Natural.Type.Natural [done], [done])
 settledSlots closed held slots =
   let settledSlot owed slot = case slot of
@@ -1464,63 +1354,58 @@ settledSlots closed held slots =
           (held'', after) <- settledSlots closed held' rest
           pure (held'', here <> after)
 
--- | `throwDice` once CR 614.1a's loop has settled the roll: how many dice to
--- throw, which to keep, and how many of the lowest CR 706.6 then ignores
--- (Parun.Types.Throw). Throwing them is the action; the offers, CR 706.6's
--- ignore and the adjustments are the steps it leaves (LandedThrow), so dice
--- another player throws at the same time have landed by then.
+-- | `throwDice` once CR 614.1a's loop has settled the roll. Throwing the dice
+-- is the action; the offers, CR 706.6's ignore and the adjustments are the
+-- steps it leaves (LandedThrow), so dice another player throws at the same time
+-- have landed by then.
 throwSettled :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game Integer -> Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])]))
 throwSettled runSubgame roll perDie = do
   let controller = Throw.thrower roll
       sides = sidesOf (Throw.kind roll)
       -- CR 901.9d: an effect reading a die's number ignores the planar die, so
-      -- only a reroll that names no number reaches it (Wall of Fortune, Monitor
-      -- Monitor), and an adjustment changes nothing (Night Shift of the Living
-      -- Dead's ruling: the life is paid, the result stands).
+      -- only a reroll that names no number reaches it, and an adjustment
+      -- changes nothing (Night Shift of the Living Dead's ruling: the life is
+      -- paid, the result stands).
       numbered = Throw.kind roll /= ThrowKind.PlanarDie
-      -- CR 706.1a's outcomes "numbered from 1 to N", BOTH ends included: the
-      -- answer filtered back to a face the die could show, the planar die's
-      -- blanks to one of them, since nothing tells them apart (CR 901.3a). Its
-      -- own binding because a reroll runs it a second time.
+      -- CR 706.1a's outcomes, the answer filtered back to a face the die could
+      -- show, the planar die's blanks to one of them, since nothing tells them
+      -- apart (CR 901.3a).
       faceOf rolled = if rolled >= 1 && rolled <= sides && (numbered || Planechase.faceOf rolled /= PlanarDieFace.Blank) then rolled else 1
       -- What a die of this roll shows a seat: the planar die its face, since
-      -- which number stands for which is Planechase.faceOf's own (CR 901.3a).
+      -- which number stands for which is Planechase.faceOf's own.
       showing natural = if numbered then ThrowResult.DieCameUp natural else ThrowResult.PlanarDieCameUp (Planechase.faceOf natural)
-      -- The face a reroll's event reads, which the planar die's reads none of
-      -- (`recordRerolls`), so that dice differing in it alone are not told apart.
+      -- The planar die's reroll event reads no face, so dice differing in it
+      -- alone are not told apart.
       readFace face = if numbered then face else 1
       -- CR 706.2b's FIRST step, taken before the instruction's own modifier is
       -- added below: a source other than this instruction offers to throw the
-      -- same die again and take the new number as the natural result
-      -- (Clam-I-Am).
+      -- same die again and take the new number as the natural result.
       --
       -- Over every die thrown at once: the roller picks which die's offer is
-      -- put next, from all of them (the scenario
-      -- cr-706-2b-the-roller-rerolls-a-later-die-first). A die a reroll throws
-      -- rejoins them, open to the offers again. Terminating because every round
-      -- costs some player a Prompt.Rethrow they may decline.
-      --
-      -- The offers are re-read each round: a reroll can move the board a later
-      -- offer is read off.
+      -- put next (cr-706-2b-the-roller-rerolls-a-later-die-first). A die a
+      -- reroll throws rejoins them, open to the offers again. Terminating
+      -- because every round costs some player a Prompt.Rethrow they may
+      -- decline. The offers are re-read each round: a reroll can move the board
+      -- a later offer is read off.
       --
       -- A reroll IS a roll, and records CR 706.1's event again under the player
-      -- who throws it (Pippa, Duchess of Dice's ruling). The discarded number
-      -- is not CR 706.6's ignored roll, so its event stands, unless the die it
-      -- belongs to is ignored later (`recordRerolls`), which is why it is
-      -- recorded late, over the board it came up on.
+      -- who throws it. The discarded number is not CR 706.6's ignored roll, so
+      -- its event stands, unless the die it belongs to is ignored later, which
+      -- is why it is recorded late, over the board it came up on
+      -- (`recordRerolls`).
       --
       -- Answers each die's natural result with the player who THREW it, the
       -- face of the die's first roll with its thrower, none where a coin gave
       -- it, and the die's rerolls not yet recorded, each with its own natural
-      -- result (`rethrow`). Each roll is read at the face it came up
+      -- result. Each roll is read at the face it came up
       -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md). The
-      -- static offers and the activations in the window below
-      -- (`windowCandidates`) compete in the one step.
+      -- static offers and the activations in the window below compete in the
+      -- one step.
       --
       -- A die still open (OpenDie) holds whether an offer gated on a number
-      -- reaches it (False for a natural result a coin gave: no die came up that
-      -- number), its thrower and natural result, the candidates declined over
-      -- it, and what builds its answer from what the offers leave.
+      -- reaches it (False for a natural result a coin gave), its thrower and
+      -- natural result, the candidates declined over it, and what builds its
+      -- answer from what the offers leave.
       opened byNumber thrower natural finish = OpenDie (byNumber, thrower, natural, [], finish . prefixed byNumber thrower natural)
       prefixed byNumber thrower natural (by, number, faces, pending) =
         ( by,
@@ -1530,10 +1415,9 @@ throwSettled runSubgame roll perDie = do
           pending
         )
       closed (_, thrower, natural, _, finish) = finish (thrower, natural, [], [])
-      -- The standing offers over one open die, each tagged with the die's
-      -- place and natural result. A declined candidate is not asked again
-      -- over the same die, nor is another stating the same question
-      -- (`distinct`'s reason).
+      -- The standing offers over one open die, each tagged with the die's place
+      -- and natural result. A declined candidate is not asked again over the
+      -- same die, nor is another stating the same question.
       candidatesOver (index, slot) = case slot of
         Left _ -> pure []
         Right (byNumber, _, natural, declined, _) -> do
@@ -1549,26 +1433,23 @@ throwSettled runSubgame roll perDie = do
               offers = fmap (\(payer, stated, offer) -> (payer, stated, Left offer)) static <> filter fresh activations
           standing <- duringRoll natural (State.gets (\now -> filter (live now) offers))
           pure (fmap (\(payer, stated, kind) -> (payer, stated, (index, natural, kind))) standing)
-      -- CR 109.5's "you" on the modifier, which is the player its "may" and
-      -- its CR 706.2a cost belong to -- Clam-I-Am's own controller, who is
-      -- also the roller, and Wall of Fortune's, who need not be. The ROLLER
-      -- where the carrier names no object, which CR 611.2a's stored form would
-      -- be and no printing of this family is.
+      -- CR 109.5's "you" on the modifier, whose "may" and CR 706.2a cost it is.
+      -- The ROLLER where the carrier names no object, as CR 611.2a's stored
+      -- form would, which no printing of this family is.
       offerOf gs (stated, offer) = (payerOf gs stated, stated, offer)
       payerOf gs stated = Maybe.fromMaybe controller (stated >>= \oid -> Projection.controllerOf oid gs)
-      -- Two offers stating the same question (Dice.sameOffer) are asked once,
-      -- the first kept: two Clam-I-Ams, or two Walls of Fortune. Where the cost
-      -- reads the object stating it, or a budget is spent against it, the
-      -- offers stand apart, so each is asked.
+      -- Two offers stating the same question are asked once, the first kept.
+      -- Where the cost reads the object stating it, or a budget is spent
+      -- against it, each is asked.
       distinct kept candidates = case candidates of
         [] -> []
         candidate : rest
           | Foldable.any (Dice.sameOffer candidate) kept -> distinct kept rest
           | otherwise -> candidate : distinct (candidate : kept) rest
       -- CR 706.2b's pick: the roller chooses which standing offer, over which
-      -- die, is put next (Dice.pickModifier), and its payer decides whether to
-      -- take it (CR 706.2a). A declined offer leaves the rest to be re-checked
-      -- against the board as it then stands.
+      -- die, is put next, and its payer decides whether to take it (CR 706.2a).
+      -- A declined offer leaves the rest to be re-checked against the board as
+      -- it then stands.
       --
       -- A die's place is its place among every die of the roll, a reroll's dice
       -- taking the place of the die it rerolled (`slotDice`).
@@ -1576,13 +1457,12 @@ throwSettled runSubgame roll perDie = do
       -- The roller picks among EFFECTS. Which die another player's effect
       -- reaches is that player's choice (CR 608.2d), so one reaching several
       -- dice is one candidate, and its payer then picks the die (`effectsOf`);
-      -- the roller's own are put over each die at once. The scenario
-      -- cr-608-2d-the-activating-player-picks-the-die-their-reroll-reaches
-      -- proves it.
+      -- the roller's own are put over each die at once
+      -- (cr-608-2d-the-activating-player-picks-the-die-their-reroll-reaches).
       --
       -- An offer reaching several dice (`severalOver`) is one more candidate in
-      -- the same pick: the scenario
-      -- cr-706-2b-the-roller-turns-to-another-die-after-monitor-monitor-s-reroll.
+      -- the same pick
+      -- (cr-706-2b-the-roller-turns-to-another-die-after-monitor-monitor-s-reroll).
       --
       -- `next` is the `key` the next reroll of several dice takes, and `taken`
       -- whether an offer has been; both are answered with the places the offers
@@ -1613,10 +1493,8 @@ throwSettled runSubgame roll perDie = do
       -- Twins are two of the roll's own places (not a reroll's, whose keep
       -- waits on its own dice) in a roll of single-die units (none a CR 706.4
       -- choice sets apart), showing the same natural result by the same
-      -- thrower, with the same history and the same offers declined over each.
-      -- The scenario
-      -- cr-706-2b-one-offer-over-two-dice-nothing-tells-apart-is-one-question
-      -- proves it.
+      -- thrower, with the same history and the same offers declined over each
+      -- (cr-706-2b-one-offer-over-two-dice-nothing-tells-apart-is-one-question).
       unrepeated held candidates =
         do
           (k, candidate@(payer, stated, (index, _, kind))) <- zip [0 :: Int ..] candidates
@@ -1637,8 +1515,8 @@ throwSettled runSubgame roll perDie = do
               let (same, others) = List.partition (\(payer', stated', (_, _, kind')) -> payer' == payer && stated' == stated && kind' == kind) rest
                in (payer, stated, die : fmap (\(_, _, reached) -> reached) same) : effectsOf others
       -- What every die of the roll shows now, in roll order, for the seat
-      -- deciding on one of them (Night Shift of the Living Dead's ruling).
-      -- Defensive: no slot at all shows the die the offer reaches.
+      -- deciding on one of them. Defensive: no slot at all shows the die the
+      -- offer reaches.
       shownDice natural slots = Maybe.fromMaybe (showing natural :| []) (NonEmpty.nonEmpty (fmap (showing . either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) slots))
       -- One offer put to its payer over one die, the `index`th of `dice`:
       -- Nothing where it is declined, or the die the reroll threw.
@@ -1655,9 +1533,7 @@ throwSettled runSubgame roll perDie = do
             taken <- askPaying Set.empty thrower payer stated mCost ask
             case taken of
               Nothing -> pure Nothing
-              -- The roller throws it: Clam-I-Am's "you may reroll
-              -- it", Wall of Fortune's "have any player reroll a die
-              -- that player rolled".
+              -- The roller throws it, whoever pays.
               Just () -> do
                 State.modify' (Dice.spendLimit stated offer)
                 fmap Just (rethrowOne controller)
@@ -1673,43 +1549,39 @@ throwSettled runSubgame roll perDie = do
                 if requested
                   then fmap Just (rethrowOne payer)
                   else pure Nothing
-      -- CR 706.2b's reroll goes through CR 614's loop, Event.proposeDiceRoll,
-      -- as ONE roll of `count` dice of the same size, so Barbarian Class adds
-      -- one die to the lot and ignores the single lowest (CR 614.1a, 706.6):
-      -- the scenario
-      -- cr-706-2b-barbarian-class-adds-one-die-to-a-reroll-of-several-dice.
+      -- CR 706.2b's reroll goes through CR 614's loop as ONE roll of `count`
+      -- dice of the same size, so a row adds its dice and its ignore to the lot
+      -- (CR 614.1a, 706.6;
+      -- cr-706-2b-barbarian-class-adds-one-die-to-a-reroll-of-several-dice).
       -- Each die it throws is offered its own rerolls before CR 706.6 drops
       -- any.
       --
-      -- The die a coin stood in for (Pokey, the Scallywagg) is offered again
-      -- (Wall of Fortune's ruling), but only by an offer that names no number,
-      -- since no die came up that 1 or 20.
-      --
-      -- Recorded as the rerolling player's roll (Pippa's ruling).
+      -- The die a coin stood in for is offered again (Wall of Fortune's
+      -- ruling), but only by an offer that names no number, since no die came
+      -- up that 1 or 20.
       --
       -- A die the CR 706.6 ignore would take may still be rerolled first:
       -- docs/decisions/whether-a-reroll-reaches-a-die-before-the-lowest-roll-is-ignored.md.
       --
       -- Answers the `count` dice, in the order thrown, each carrying its
       -- rerolls' events, this one's last: `key` names this one where several
-      -- dice share it (`rerollingDice`), and none where a coin stood in for it.
-      -- Recorded once the roll's own ignore is done (`recordRerolls`).
+      -- dice share it, and none where a coin stood in for it.
       --
-      -- A die is answered still open to its offers (`offeringAll`). A reroll
-      -- that keeps or ignores some of what it threw answers its dice so too, as
-      -- one place (RerolledDice) whose CR 706.4 choice and CR 706.6 ignore wait
-      -- until no offer is left over the roll: the scenario
-      -- cr-706-2b-the-roller-turns-to-another-die-before-a-reroll-s-ignore.
+      -- A die is answered still open to its offers. A reroll that keeps or
+      -- ignores some of what it threw answers its dice so too, as one place
+      -- (RerolledDice) whose CR 706.4 choice and CR 706.6 ignore wait until no
+      -- offer is left over the roll
+      -- (cr-706-2b-the-roller-turns-to-another-die-before-a-reroll-s-ignore).
       rethrow by key count =
         let -- Defensive: a short answer is filled with a die of 1.
             padded filler xs = take (Natural.toIntSaturating count) (xs <> repeat filler)
             rerolled stamp again face (thrower, natural, faces, pending) = (thrower, readBack again natural, [], pending <> foldMap (\(came, landed) -> (stamp, key, Right (by, came), landed) : fmap (\(who, shown) -> (stamp, Nothing, Left (Common.settledResult RollReading.NaturalResult sides who shown), landed)) faces) face)
          in do
-              -- What tells this reroll apart from the roll's others where a CR 706.6
-              -- tie asks between dice carrying them: when it was made (`asOption`).
+              -- Tells this reroll apart from the roll's others where a CR 706.6
+              -- tie asks between dice carrying them (`asOption`).
               stamp <- State.state Game.freshTimestamp
               -- The planar die through the same loop, whose rows leave it
-              -- planar: Ichor Elixir adds a die to its reroll too.
+              -- planar.
               settled <-
                 if numbered
                   then Event.proposeDiceRoll (reflipWindow runSubgame) by sides count 0
@@ -1717,8 +1589,7 @@ throwSettled runSubgame roll perDie = do
               case settled of
                 -- Each coin's event rides with the die it stood in for, ahead
                 -- of that die's later rerolls: a die CR 706.6 ignores never
-                -- happened, its rerolls included, so neither did the flip
-                -- standing in for one
+                -- happened, so neither did the flip standing in for its reroll
                 -- (docs/decisions/whether-a-coin-flipped-for-an-ignored-dies-reroll-was-flipped.md).
                 Left land -> do
                   flipped <- land >>= Throwing.alone
@@ -1755,22 +1626,20 @@ throwSettled runSubgame roll perDie = do
       -- (docs/decisions/whether-a-reroll-reaches-a-die-before-the-lowest-roll-is-ignored.md).
       --
       -- One event per `key`, so "whenever you roll one or more dice" triggers
-      -- once for a reroll of several (CR 603.2), under the rerolling player.
-      -- The planar die's has no number (CR 901.9d).
+      -- once for a reroll of several (CR 603.2). The planar die's has no number
+      -- (CR 901.9d).
       --
-      -- Checked against the board the reroll came up on (CR 603.10), which
-      -- every die it threw carries (`throwing`), not the board a later payment
-      -- left: the scenario
-      -- cr-603-10-a-reroll-triggers-a-brazen-dwarf-sacrificed-for-a-later-reroll.
+      -- Checked against the board the reroll came up on (CR 603.10), not the
+      -- board a later payment left
+      -- (cr-603-10-a-reroll-triggers-a-brazen-dwarf-sacrificed-for-a-later-reroll).
       --
       -- A coin flipped instead of a reroll (Left) is that coin's own event, and
       -- a reroll's natural result (Left) is its own per die, uncounted.
       --
       -- Beside it, per die, the result "whenever you roll a 6" reads: the face
       -- the reroll came up
-      -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). The scenario
-      -- night-shift-of-the-living-dead-triggers-for-a-6-rerolled-away proves
-      -- it.
+      -- (docs/decisions/which-result-a-rerolls-trigger-reads.md;
+      -- night-shift-of-the-living-dead-triggers-for-a-6-rerolled-away).
       recordRerolls pending = do
         board <- State.get
         let -- A reroll of the planar die is a roll of the planar die too, with no
@@ -1816,32 +1685,26 @@ throwSettled runSubgame roll perDie = do
       planarRolled by face = GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by face PlanarRollCause.Instruction)
       rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, 1, [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural.Type.Natural))
       readBack again natural = if Throw.instead again then maybe natural Event.resultOfFace (Event.faceOfResult natural) else natural
-      -- Whether an offer can still go through: a static offer's budget admits
-      -- it and its cost is payable, an activation passes the gate a priority
-      -- activation takes.
+      -- Whether an offer can still go through; an activation passes the gate a
+      -- priority activation takes.
       live gs (payer, stated, kind) = case kind of
         Left offer -> Dice.withinLimit gs payer stated offer && payable gs payer stated (ModifiedRoll.cost offer)
         Right (oid, ability) -> Activatable.activatable payer oid ability gs
-      -- CR 118.3, Prompt.ChooseToPay's posture for CR 118.12: a cost the
-      -- payer has not the resources to pay fully is not offered. A stated
-      -- cost with no object behind it cannot be paid at all -- every
-      -- component is paid against the permanent that printed it -- and is
-      -- skipped for that reason.
+      -- CR 118.3: a cost the payer has not the resources to pay fully is not
+      -- offered. A stated cost with no object behind it cannot be paid at all,
+      -- every component being paid against the permanent that printed it.
       payable gs payer stated mCost = case (stated, mCost) of
         (_, Nothing) -> True
         (Just oid, Just cost) -> Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer oid cost gs
         (Nothing, Just _) -> False
-      -- CR 706.2b's SECOND step, once every die is up and every reroll done: a
-      -- source other than this instruction offers to move one result up or down
-      -- (Night Shift of the Living Dead), so a result moved onto Clam-I-Am's 3
-      -- is never offered a reroll. Every result is shown before the choice, and
-      -- the answer names the die.
+      -- CR 706.2b's SECOND step, once every die is up and every reroll done, so
+      -- a result moved onto Clam-I-Am's 3 is never offered a reroll. Every
+      -- result is shown before the choice, and the answer names the die.
       --
-      -- The roller chooses which standing offer is put next. An offer TAKEN is
-      -- spent. One declined, or not standing, waits out the rest of this look
-      -- and is offered again once another modifier applies, over the number
-      -- that left (`waiting`). The budget and the cost are re-read before each
-      -- question.
+      -- An offer TAKEN is spent. One declined, or not standing, waits out the
+      -- rest of this look and is offered again once another modifier applies,
+      -- over the number that left (`waiting`). The budget and the cost are
+      -- re-read before each question.
       adjusting results = do
         modifiers <- Dice.modifiersFor controller
         gs <- State.get
@@ -1873,30 +1736,26 @@ throwSettled runSubgame roll perDie = do
                             RollAdjustment.Decrease -> n - toInteger amount
                   adjustingThrough (rest <> idle <> waiting) [] (zipWith (\i n -> if i == at then shift n else n) [0 :: Natural.Type.Natural ..] results)
       -- CR 706.2a's cost, charged between the offer and the modifier's
-      -- application: a declined payment leaves the number standing. `ask` puts
-      -- the offer, Nothing declining it, and the answer taken is paid for;
-      -- `failed` holds the answers already paid for in vain. CR 734.1 /
-      -- 118.12a: a failed payment is reversed and the offer asked again; the
-      -- same answer paid the same way failing twice stands as declined
-      -- (Common.payAgain): the scenario "CR 734.1 a Monitor Monitor payment
-      -- that fails is asked again".
+      -- application: a declined payment leaves the number standing. `failed`
+      -- holds the answers already paid for in vain. CR 734.1 / 118.12a: a
+      -- failed payment is reversed and the offer asked again; the same answer
+      -- paid the same way failing twice stands as declined (Common.payAgain;
+      -- "CR 734.1 a Monitor Monitor payment that fails is asked again").
       --
-      -- DuringResolution, the roll being a resolution followed, so the payment
-      -- is CR 734.1's own reversible action and the CR 605.3a window it opens
-      -- is the payer's to keep.
+      -- DuringResolution, so the payment is CR 734.1's own reversible action
+      -- and the CR 605.3a window it opens is the payer's to keep.
       --
       -- CR 706.2a's second sentence gives the ROLLER a chance to activate mana
       -- abilities before a modifier with a mana cost applies: `rollerWindow`,
       -- run ahead of the payment
       -- (docs/synthetic-readings/when-the-rollers-mana-window-opens-for-a-modifier-another-player-pays-for.md).
-      -- Where the roller pays, the payment's window is that chance. The
-      -- scenario "CR 706.2a the roller gets a mana window before another
-      -- player's mana-cost reroll" proves it.
+      -- Where the roller pays, the payment's window is that chance ("CR 706.2a
+      -- the roller gets a mana window before another player's mana-cost
+      -- reroll").
       --
-      -- payGateCost's payment, read against no slots and with the bound slots
-      -- dropped: the cost is printed on the MODIFIER's object, so no text of
-      -- the resolving one can name what it took. Proved by Parun.DiceSpec's "CR
-      -- 701.67a a modifier's waterbend cost is weighed" case.
+      -- The payment is read against no slots and with the bound slots dropped:
+      -- the cost is printed on the MODIFIER's object, so no text of the
+      -- resolving one can name what it took (Parun.DiceSpec).
       askPaying failed roller payer stated mCost ask = do
         answer <- ask
         case (answer, stated, mCost) of
@@ -1910,14 +1769,13 @@ throwSettled runSubgame roll perDie = do
       windowCandidates = fmap (\(pid, oid, ability) -> (pid, Just oid, Right (oid, ability))) . windowAbilities
       -- CR 706.2b's first step over several dice at once: a modifier reaching
       -- any number of the dice its payer rolled at the same time, for one
-      -- payment (Monitor Monitor, Parun.Types.RerollReach). "Dice you rolled":
-      -- the open dice whose natural result its payer threw, a reroll's
-      -- included. Night Shift's budget (Dice.withinLimit) keeps a spent one
-      -- out, so a second Monitor Monitor sees the dice the first left.
+      -- payment. "Dice you rolled": the open dice whose natural result its
+      -- payer threw, a reroll's included. A budget keeps a spent one out, so a
+      -- second Monitor Monitor sees the dice the first left.
       --
       -- One declined is declined over every die it reached, but a die a later
-      -- reroll throws is asked over (Monitor Monitor's ruling): the scenario
-      -- cr-706-2b-monitor-monitor-declined-is-offered-again-over-a-die-thrown-since.
+      -- reroll throws is asked over (Monitor Monitor's ruling;
+      -- cr-706-2b-monitor-monitor-declined-is-offered-again-over-a-die-thrown-since).
       severalOver dice = do
         modifiers <- Dice.modifiersFor controller
         gs <- State.get
@@ -1933,15 +1791,12 @@ throwSettled runSubgame roll perDie = do
               Monad.guard (standing candidate)
               pure (payer, stated, Left (offer, reachable candidate))
           )
-      -- Its payer picks the dice (Prompt.RerollDice), rerolled as one roll
-      -- (`rethrow`) under one event (`recordRerolls`), the new dice taking the
-      -- picked places in order, each open to the offers beside the roll's
-      -- others and keeping the rerolls the die it replaces carried. A reroll
-      -- whose keep waits on its dice (RerolledDice) sits at the first picked
-      -- place (SharedDice), the others answering from it (TakenDie). The
-      -- scenario
-      -- cr-706-2b-a-reroll-of-dice-apart-under-barbarian-class-takes-their-places
-      -- proves it.
+      -- Its payer picks the dice, rerolled as one roll under one event, the new
+      -- dice taking the picked places in order, each open to the offers beside
+      -- the roll's others and keeping the rerolls the die it replaces carried.
+      -- A reroll whose keep waits on its dice (RerolledDice) sits at the first
+      -- picked place (SharedDice), the others answering from it (TakenDie;
+      -- cr-706-2b-a-reroll-of-dice-apart-under-barbarian-class-takes-their-places).
       rerollingDice already next slots dice payer stated offer reached = case NonEmpty.nonEmpty reached of
         -- Unreachable: `severalOver` offers only a modifier with a die to reach.
         Nothing -> offeringAll already next slots
@@ -1976,41 +1831,33 @@ throwSettled runSubgame roll perDie = do
       regroup units flat = case units of
         [] -> []
         unit : rest -> let (here, after) = List.splitAt (Foldable.length unit) flat in here : regroup rest after
-      -- CR 706.6: every die is thrown and every face asked for before the
-      -- ignore runs on the results.
+      -- CR 706.6: every die is thrown and every face asked for before any die
+      -- is offered a reroll and before the ignore runs (Night Shift of the
+      -- Living Dead's ruling, 2022-10-07). `throwing` asks for the faces and
+      -- opens each die, and `settling` takes the dice once the offers are done.
       --
       -- A unit of several dice is Krark's Thumb's "flip two coins and ignore
-      -- one" carried across by Pokey (Parun.Types.Throw): one of them is kept,
-      -- chosen once every die is up, through Prompt.ChooseDieResult (CR 706.4).
-      -- Elided where they agree: the same number thrown by the same player with
-      -- the same face. Each option is shown with what tells it apart from
-      -- another reading the same number (`asOption`), Dice.ignoreLowest's
-      -- posture. FILTERED, NOT TRUSTED: an index past the end keeps the first
-      -- die.
+      -- one" carried across by Pokey: one of them is kept, chosen once every
+      -- die is up (CR 706.4). Elided where they agree: the same number thrown
+      -- by the same player with the same face. FILTERED, NOT TRUSTED: an index
+      -- past the end keeps the first die.
       --
       -- Each die keeps the player who threw its final natural result, which a
-      -- Goblin Bookie reroll can make another seat's, so dice tied for CR
-      -- 706.6's lowest but thrown by different players are asked about
-      -- (Dice.ignoreLowest). Planar dice have no lowest (CR 901.3a), so all of
-      -- them tie, told apart by face as well.
+      -- Goblin Bookie reroll can make another seat's, so dice tied for
+      -- CR 706.6's lowest but thrown by different players are asked about.
+      -- Planar dice have no lowest (CR 901.3a), so all of them tie, told apart
+      -- by face as well.
       --
       -- `atTop` is whether this is the roll itself or a die `rethrow` rerolls.
       --
       -- Answers, beside each die kept, the face it was thrown with before any
-      -- reroll of it and the board once every face was up, for a reroll's event
-      -- (`rethrow`); Nothing at the top, whose event is the roll's once every
+      -- reroll of it and the board once every face was up, for a reroll's
+      -- event; Nothing at the top, whose event is the roll's once every
       -- modifier has applied
       -- (docs/decisions/which-board-a-rolls-trigger-is-checked-against.md).
       -- Carried through the choice and the ignore with the die's rerolls not
       -- yet recorded, so none is read for a die not kept, and two dice
       -- differing in any are told apart there.
-      --
-      -- Every die's face is asked for before any die is offered a reroll: Night
-      -- Shift of the Living Dead's ruling has the roller "see all the results
-      -- before deciding".
-      --
-      -- `throwing` asks for the faces and opens each die, and `settling` takes
-      -- the dice once the offers are done.
       throwing settled = do
         thrownFaces <- traverse (\n -> traverse (const (fmap faceOf (Game.ask (Prompt.RollDie sides)))) [1 .. n]) (Foldable.toList (Throw.units settled))
         landed <- State.gets Trigger.battlefieldCandidates
@@ -2018,17 +1865,15 @@ throwSettled runSubgame roll perDie = do
       settling atTop settled modifierOf thrownFaces landed done = do
         let thrown = regroup thrownFaces done
             faces = fmap (fmap (\face -> if atTop then Nothing else Just (readFace face, landed))) thrownFaces
-        -- After the rerolls (`offeringAll`), which is CR 706.2b's order: rerolls are
-        -- considered first, and what they leave is the natural result the
-        -- instruction's own modifier adds to.
+        -- After the rerolls, CR 706.2b's order: what they leave is the natural
+        -- result the instruction's own modifier adds to.
         --
-        -- Left unclamped: CR 706.2's result is the number after EVERY
-        -- modifier, so a shift from another source applies to this sum as it
-        -- stands, negative or not, and only the final figure is clamped below.
+        -- Left unclamped: CR 706.2's result is the number after EVERY modifier,
+        -- so only the final figure is clamped below.
         units <- traverse (traverse (\((thrower, natural, rolls, pending), face) -> fmap (\modifier -> ((toInteger natural + modifier, thrower, rolls, pending), face)) modifierOf)) (zipWith zip thrown faces)
         picked <- Traversable.for units $ \dice -> case NonEmpty.nonEmpty dice of
           -- Unreachable: a unit starts at one die and only a scaling that
-          -- cannot reach zero resizes it. Defensive: a die of 1.
+          -- cannot reach zero resizes it.
           Nothing -> pure ((1, Throw.thrower settled, [], []), Nothing)
           Just offered
             | Foldable.all ((== unstamped (NonEmpty.head offered)) . unstamped) (NonEmpty.tail offered) -> pure (NonEmpty.head offered)
@@ -2040,9 +1885,9 @@ throwSettled runSubgame roll perDie = do
         kept <- ignoring (\((total, _, _, _), _) -> if numbered then total else 0) (Throw.ignored settled) picked
         -- CR 706.6: any of them, so all of one value and a tie the roller breaks.
         ignoring (const 0) (Throw.ignoredAtWill settled) kept
-      -- A die without when its rerolls were made, which only `asOption`
-      -- reads: the board each came up on and the group it records under are
-      -- what a card can tell, and two rerolls alike in both record alike.
+      -- A die without when its rerolls were made: the board each came up on and
+      -- the group it records under are what a card can tell, and two rerolls
+      -- alike in both record alike.
       unstamped ((total, thrower, rolls, pending), face) = ((total, thrower, rolls, fmap (\(_, key, entry, landed) -> (key, entry, landed)) pending), face)
       -- The rerolls the dice carry, in the order they were made.
       rerollsOf dice =
@@ -2054,13 +1899,12 @@ throwSettled runSubgame roll perDie = do
                   pure stamp
               )
           )
-      -- One die as Prompt.ChooseDieResult shows it: its number, its thrower, as
-      -- natural-result events the face it was thrown with by `by`, the results
-      -- it came up and the rerolls it carries, beside a coin's event, and each
-      -- reroll it carries as its place among `made`, the rerolls of the dice
-      -- offered beside it, which tells apart dice Dice.ignoreLowest's key does.
-      -- A planar die's number is no result (CR 901.9d): its events are the face
-      -- it shows and each reroll of it.
+      -- One die as Prompt.ChooseDieResult shows it: its number, its thrower,
+      -- its natural-result events beside a coin's, and each reroll it carries
+      -- as its place among `made`, the rerolls of the dice offered beside it,
+      -- which tells apart the dice Dice.ignoreLowest's key does. A planar die's
+      -- number is no result (CR 901.9d): its events are the face it shows and
+      -- each reroll of it.
       asOption by made ((total, thrower, rolls, pending), face) =
         ( Integer.toNaturalSaturating total,
           thrower,
@@ -2070,13 +1914,10 @@ throwSettled runSubgame roll perDie = do
           fmap fst (filter (\(_, stamp) -> Foldable.any (\(carried, _, _, _) -> carried == stamp) pending) (zip [1 ..] made))
         )
       -- The offers are begun again only where a throw made at the same time has
-      -- changed (Parun.Engine.Throwing.offering). A static offer declined stays
-      -- so (Monitor Monitor's ruling); an ability activated "any time it makes
-      -- sense" (Goblin Bookie) may be activated now
-      -- (docs/decisions/whether-an-offer-declined-stands-once-another-throw-changes.md).
-      -- The scenario
-      -- cr-101-4d-a-reroll-declined-is-offered-again-once-another-player-rerolls
-      -- proves it.
+      -- changed. A static offer declined stays so (Monitor Monitor's ruling);
+      -- an ability activated "any time it makes sense" may be activated now
+      -- (docs/decisions/whether-an-offer-declined-stands-once-another-throw-changes.md;
+      -- cr-101-4d-a-reroll-declined-is-offered-again-once-another-player-rerolls).
       reopened slot = case slot of
         OpenDie (byNumber, thrower, natural, declined, finish) -> OpenDie (byNumber, thrower, natural, filter (\(_, _, kind) -> either (const True) (const False) kind) declined, finish)
         DoneDie _ -> slot
@@ -2095,15 +1936,13 @@ throwSettled runSubgame roll perDie = do
               kept <- settling True roll perDie thrownFaces landed done
               recordRerolls (foldMap (\((_, _, _, pending), _) -> pending) kept)
               let totals = fmap (\((total, _, _, _), _) -> total) kept
-              -- CR 706.6 before the second step: an ignored roll is one "no
-              -- effects apply to", so it is not offered for an adjustment.
+              -- CR 706.6 before the second step: an ignored roll is not offered
+              -- for an adjustment.
               pure
                 ( shownAs (fmap Integer.toNaturalSaturating totals),
                   do
-                    -- CR 107.1b once, on the final figure, after every
-                    -- modifier: The Deck of Many Things' natural 3, four cards
-                    -- in hand and a shift up is a 0, not a 1 (data/scenarios/dice's
-                    -- "CR 706.2 a shift applies to the unclamped sum").
+                    -- CR 107.1b once, on the final figure, after every modifier
+                    -- (data/scenarios/dice).
                     results <- fmap (fmap Integer.toNaturalSaturating) (adjusting totals)
                     pure (shownAs results, (results, fmap (\((_, thrower, faces, _), _) -> (thrower, faces)) kept))
                 )
@@ -2115,11 +1954,9 @@ throwSettled runSubgame roll perDie = do
 -- parameter, being unable to import this module.
 --
 -- `runSubgame` is CR 730.1a's runner for a subgame. Only a triggered mana
--- ability can start one: CR 605.1a's library clause
--- (ManaAbility.movesLibraryCard) keeps an activated ability that plays one off
--- the mana-ability road, and CR 605.1b has no such clause.
--- data/scenarios/game's "CR 605.4a / 730.1b gameplay: a triggered mana
--- ability's subgame winner draws a card" proves it.
+-- ability can start one: CR 605.1a's library clause keeps an activated ability
+-- that plays one off the mana-ability road, and CR 605.1b has no such clause
+-- (data/scenarios/game).
 performManaAbility :: Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer
 performManaAbility runSubgame =
   ManaAbilityPerformer.MkManaAbilityPerformer
@@ -2130,10 +1967,9 @@ performManaAbility runSubgame =
     }
 
 -- CR 118.12 on a mana ability's clause, which CR 605.3b gives no stack object:
--- the SOURCE stands in for the resolving one. Offered and answered as
--- Parun.Engine.Resolve.payGateAdmits offers a resolving clause's gate. The
--- seats selected are not bound under Binding.gatePlayers: no mana ability
--- prints a "they" (MTGJSON, 2026-08-23).
+-- the SOURCE stands in for the resolving one. The seats selected are not bound
+-- under Binding.gatePlayers: no mana ability prints a "they" (MTGJSON,
+-- 2026-08-23).
 performManaPayGate :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
 performManaPayGate runSubgame source controller cIdx gate answers = do
   let offerAt = Maybe.fromMaybe cIdx (PayGate.offeredAt gate)
@@ -2142,13 +1978,12 @@ performManaPayGate runSubgame source controller cIdx gate answers = do
 
 -- CR 605.4a: apply one triggered mana ability where it stands. CR 605.1b's
 -- classification and CR 603.4's intervening "if" are already spent by
--- Parun.Engine.Cost.applyManaTriggers, which cannot reach applyEffect.
+-- Parun.Engine.Cost.applyManaTriggers.
 --
 -- No stack object, so the SOURCE stands in for the resolving one, and what the
--- event bound (Parun.Engine.Event.Binding.eventBindings) is the whole
--- environment: Binding.manaSource, which is how Wild Growth's "its controller"
--- names the land rather than the Aura, and Binding.triggerPlayer. What one
--- effect binds, a later one reads (runCarrying).
+-- event bound is the whole environment: Binding.manaSource, which is how Wild
+-- Growth's "its controller" names the land rather than the Aura, and
+-- Binding.triggerPlayer.
 --
 -- A SOURCELESS pending trigger cannot arrive: no inherent ability the rulebook
 -- states adds mana.
@@ -2159,21 +1994,18 @@ performManaPayGate runSubgame source controller cIdx gate answers = do
 -- an unread clause rider on a triggered mana ability" keeps it out of card
 -- data.
 --
--- Its resolution is recorded as an activated one's is
--- (GameEvent.ManaAbilityResolved), with the mana it added to every pool, the
--- source's own (CR 106.3): the scenario
--- cr-605-4a-tyvar-counts-the-mana-of-a-creature-s-triggered-mana-ability.
+-- Its resolution is recorded with the mana it added to every pool, the source's
+-- own (CR 106.3;
+-- cr-605-4a-tyvar-counts-the-mana-of-a-creature-s-triggered-mana-ability).
 performTriggeredManaAbility :: Game.Type.Game Result.Result -> PendingTrigger.PendingTrigger -> Game.Type.Game ()
 performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pending of
   TriggerSource.Sourceless -> pure ()
   TriggerSource.OfObject source -> do
     let controller = PendingTrigger.controller pending
         modal = TriggeredAbility.modal (PendingTrigger.ability pending)
-        -- Every PRINTED mode is fillable: CR 605.1b's no-target clause leaves
-        -- nothing for Target.fillableModes to reject, which is the gate
-        -- Engine.placeBorne applies instead. Zipped against the modes themselves
-        -- rather than counted through Modal.modeCount, whose Natural predecessor
-        -- would underflow on a modeless ability.
+        -- Every PRINTED mode is fillable, by CR 605.1b's no-target clause.
+        -- Zipped against the modes rather than counted through Modal.modeCount,
+        -- whose Natural predecessor would underflow on a modeless ability.
         every = Set.fromList (fmap fst (zip (fmap ModeIndex.MkModeIndex [0 ..]) (Modal.modeEffects modal)))
         bound =
           Map.union
@@ -2184,17 +2016,15 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
                 ]
             )
     gs <- State.get
-    -- CR 113.7a / 613.1f: the arms carry what their names mean to this
-    -- ability, as performManaAbilityEffects' do. A regression fence: `jq`
-    -- over data/cards/ for a triggered ability holding both AddMana and
-    -- ArmDelayedTrigger, 2026-11-13, finds only Kari Zev, Crew of Two's
-    -- attack trigger, no mana ability; a Mana Flare that drew at the next
-    -- upkeep would refute it.
+    -- CR 113.7a / 613.1f: the arms carry what their names mean to this ability.
+    -- A regression fence: `jq` over data/cards/ for a triggered ability holding
+    -- both AddMana and ArmDelayedTrigger, 2026-11-13, finds only Kari Zev, Crew
+    -- of Two's attack trigger, no mana ability; a Mana Flare that drew at the
+    -- next upkeep would refute it.
     let carrying = Projection.carryingDelayed (TriggeredAbility.name (PendingTrigger.ability pending)) (Projection.delayedSnapshotOf source gs)
         -- CR 608.2c / 603.5: each clause's printed "if" and "may", the way
-        -- Resolve.gateHolds and Resolve.exercises ask them of a stack object.
-        -- Snowfall's "may add an additional {U}" and "If that Island is snow"
-        -- are the card; its scenarios prove both.
+        -- Resolve.gateHolds and Resolve.exercises ask them of a stack object
+        -- (Snowfall's scenarios).
         runClause acc (mi, cIdx, clause) = do
           now <- State.get
           let env = Map.union acc bound
@@ -2227,21 +2057,13 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
     let pooled = Natural.length . Foldable.concatMap Production.unitsOf . GameState.manaPool
     State.modify' $ \after -> Event.recordEvent (GameEvent.ManaAbilityResolved (ManaAbilityResolved.MkManaAbilityResolved {ManaAbilityResolved.permanent = source, ManaAbilityResolved.amount = Natural.minusSaturating (pooled after) (pooled gs)})) after
 
--- CR 405.6c: run some non-mana effects of a mana ability, as
--- Parun.Engine.Cost.tapForManaWith reaches them in printed order. CR 605.3b
--- gives the ability no stack object, so the SOURCE stands in for the resolving
--- one.
+-- CR 405.6c: run some non-mana effects of a mana ability, in printed order.
+-- CR 605.3b gives the ability no stack object, so the SOURCE stands in for the
+-- resolving one. The amounts its cost's payment bound arrive on
+-- Scratch.ambientAmounts.
 --
--- CR 608.2c / 608.2d: what one effect binds, a later one reads (Spectral
--- Searchlight's "Choose a player. That player adds"), so the slots are
--- threaded: each effect reads the slots handed in and the ones its predecessors
--- bound, and the answer is all of them. What an effect binds lands on the
--- SOURCE, so each slot it defines (boundSlots) is cleared there first and read
--- back after: one an earlier activation left behind is never mistaken for this
--- one's.
---
--- The amounts its cost's payment bound arrive on Scratch.ambientAmounts
--- (Cost.tapForManaWith).
+-- CR 608.2c / 608.2d: each effect reads the slots handed in and the ones its
+-- predecessors bound, and the answer is all of them.
 --
 -- Unprinted: an object of the ability's own to carry the OBJECTS that payment
 -- bound; a read of one would fall through to the source PERMANENT's bindings.
@@ -2250,19 +2072,17 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
 --
 -- CR 113.7a / 613.1f: nor has it an object to freeze its source's delayed
 -- abilities on, so each arm carries the one its name means to the ability named
--- `reader` (Projection.carryingDelayed). The scenario
--- myr-welder-s-acquired-mana-ability-arms-the-delayed-trigger-of-its-card
--- proves it.
+-- `reader`
+-- (myr-welder-s-acquired-mana-ability-arms-the-delayed-trigger-of-its-card).
 performManaAbilityEffects :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))
 performManaAbilityEffects runSubgame source reader controller bound effects = do
   gs <- State.get
   -- CR 109.5's "you" and the reserved self slot (CR 113.7) are bound here,
-  -- there being no ability object for Parun.Engine.Activate.activateAbility to
-  -- stamp.
+  -- there being no ability object to stamp.
   --
-  -- CR 605.3b: performed as no outer effect (Event.causedBy Nothing), so one
-  -- activated while its own permanent's ability resolves causes what it does as
-  -- a mana ability, not as that ability (Common.causeOf's `riding`).
+  -- CR 605.3b: performed as no outer effect, so one activated while its own
+  -- permanent's ability resolves causes what it does as a mana ability, not as
+  -- that ability.
   Event.causedBy Nothing $
     runCarrying
       runSubgame
@@ -2305,9 +2125,9 @@ runCarrying runSubgame holder controller fixed =
 -- Duchess of Dice's rulings of 2020-02-29), and a coin just flipped the same
 -- way. No priority falls inside a roll or a flip (CR 117.1, 117.3b), so each
 -- ability ActivationRestriction.DuringThrow marks is offered through the gate a
--- priority activation takes (CR 602.5a; Activatable.activatable) and resolves
--- at once. Parun.CardSpec keeps such an ability to an untargeted
--- Effect.Rethrow, which is what lets Prompt.Rethrow ask for it.
+-- priority activation takes and resolves at once. Parun.CardSpec keeps such an
+-- ability to an untargeted Effect.Rethrow, which is what lets Prompt.Rethrow
+-- ask for it.
 --
 -- In APNAP order, and within a player in object order, behind the static
 -- offers: only where the roller's pick (CR 706.2b) starts.
@@ -2322,13 +2142,11 @@ windowAbilities opened =
 
 -- | CR 705.1's coins, every one flipped and none yet read: the window Goblin
 -- Bookie's "reflip any coin" is activated in, answering the place of the coin
--- to be flipped again (Parun.Engine.Event.Flip.flipSettled does it), Nothing
--- for none. The flipper picks which standing activation is offered next; its
--- payer then picks the coin it reaches (CR 608.2d), asked over each of `places`
--- in turn, each question showing every coin (Krark's Thumb's ruling). The
--- scenario
--- coin/cr-705-1-goblin-bookie-reflips-one-of-krark-s-thumb-s-coins-before-the-flipper-keeps-one
--- proves it.
+-- to be flipped again (Parun.Engine.Event.Flip.flipSettled does it). The
+-- flipper picks which standing activation is offered next; its payer then picks
+-- the coin it reaches (CR 608.2d), asked over each of `places` in turn, each
+-- question showing every coin
+-- (coin/cr-705-1-goblin-bookie-reflips-one-of-krark-s-thumb-s-coins-before-the-flipper-keeps-one).
 reflipWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)
 reflipWindow runSubgame flipper faces places = do
   let shown = fmap (fmap ThrowResult.CoinCameUp) faces
@@ -2357,10 +2175,9 @@ reflipWindow runSubgame flipper faces places = do
   offers <- State.gets (fmap (\(pid, oid, ability) -> (pid, Just oid, (oid, ability))) . windowAbilities)
   offering offers
 
--- | Action.RerollShownDie: `payer` takes the reroll the modifier `stated`
--- states on the die permanent `die` (Dice.shownDieRerolls), paying CR 706.2a's
--- cost through payGateCost, and the die's roller rerolls it
--- (Damage.rerollShownDie). A payment that fails leaves the die as it was.
+-- | `payer` takes the reroll the modifier `stated` states on the die permanent
+-- `die`, paying CR 706.2a's cost, and the die's roller rerolls it. A payment
+-- that fails leaves the die as it was.
 rerollShownDieWith :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
 rerollShownDieWith runSubgame payer stated die = do
   gs <- State.get
@@ -2375,26 +2192,22 @@ rerollShownDieWith runSubgame payer stated die = do
       Damage.rerollShownDie throwDice runSubgame roller die
 
 -- CR 706.2a's second sentence: a modifier with a mana cost gives the player who
--- ROLLED a chance to activate mana abilities before it applies. A
--- `Cost.payManaWindow` over an EMPTY cost, `Cost.offerAssist`'s posture: a
--- chance to activate and nothing to pay. None where the roller is the payer,
--- whose payment opens their CR 605.3a window anyway, nor where the cost needs no
--- mana (Wall of Fortune's).
+-- ROLLED a chance to activate mana abilities before it applies, as a mana
+-- window over an EMPTY cost. None where the roller is the payer, whose payment
+-- opens their CR 605.3a window anyway.
 rollerWindow :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> PlayerId.PlayerId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ()
 rollerWindow runSubgame roller payer cost =
   Monad.when (roller /= payer && maybe False (not . Cost.requiresNoMana) (Cost.Type.mana cost)) $
     Monad.void (Cost.payManaWindow (performManaAbility runSubgame) Set.empty Nothing (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced roller Nothing (\mc -> pure (mc, [])) (ManaCost.MkManaCost []))
 
--- Activate an ability inside throwDice's or reflipWindow's window and resolve
--- it at once, answering whether it was paid for. The payment is
--- Parun.Engine.Activate.activateAbilityWith's, without the stack object: CR
--- 602.2b's cost, with CR 601.2f's adjustments, charged against the activator's
--- own mana window. Parun.CardSpec keeps these abilities to one untargeted mode
--- and no X, so there is nothing else to announce.
+-- Activate an ability inside a throw's or a flip's window and resolve it at
+-- once, answering whether it was paid for: CR 602.2b's cost, with CR 601.2f's
+-- adjustments, and no stack object. Parun.CardSpec keeps these abilities to one
+-- untargeted mode and no X, so there is nothing else to announce.
 --
--- A window opened by an entry's flip (Molten Sentry) falls inside runEntry's
--- loop, so the whole activation runs with the entering permanents held off the
--- battlefield (Common.withEnteringHeldOff, CR 614.12a).
+-- A window opened by an entry's flip falls inside runEntry's loop, so the whole
+-- activation runs with the entering permanents held off the battlefield
+-- (CR 614.12a).
 activateWhileRolling :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game Bool
 activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing . Common.withEnteringHeldOff . Event.activating $ do
   before <- State.get
@@ -2408,7 +2221,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
   adjustments <- Cost.announceReductions pid oid before announced gathered
   (payment, manaPayment) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
   case payment of
-    -- CR 734.1: the payment reversed the activation back to `before` itself.
+    -- CR 734.1: the payment already reversed the activation back to `before`.
     Payment.Unpaid -> pure False
     -- CR 602.2b: the activation is recorded with no stack object to name, so a
     -- trigger copying "that ability" copies nothing
@@ -2439,13 +2252,9 @@ announceWith runSubgame resolving source controller effect legal =
         Effect.Discard payload -> Zones.announceDiscard resolution payload
         _ -> applyEffectWith runSubgame resolution legal effect
 
--- CR 608.2c: a loop body's instructions in written order, each read against what
--- the loop's earlier instructions bound -- a clause re-reads its bindings per
--- instruction (Parun.Engine.Resolve's applyOne), and a body is read the same way
--- over the slots the loop defines, Effect.ForEach's `defined`. The maps handed
--- down win, being CR 608.2b's re-validated targets. Parun.ZoneChangeSpec's Ad
--- Nauseam group proves it: the loss reads the card the body's own move put into
--- the hand.
+-- CR 608.2c: a loop body's instructions in written order, each read against
+-- what the loop's earlier instructions bound. The maps handed down win, being
+-- CR 608.2b's re-validated targets (Parun.ZoneChangeSpec).
 applyLoopBody :: Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 applyLoopBody runSubgame resolution chosen bodyDefined body =
   let applyOne began effect = do
@@ -2458,41 +2267,33 @@ applyLoopBody runSubgame resolution chosen bodyDefined body =
 -- afford leaves nothing to choose, and CR 118.3 is asked first so an unpayable
 -- one takes the "can't" branch with no prompt either.
 --
--- Narrowed by `announcedOnly` to the seats that announced this branch of a CR
--- 608.2d pair, so Worms of the Earth's sacrifice is offered to nobody who
--- announced its damage instead.
+-- Narrowed by `announcedOnly` to the seats that announced this branch of a
+-- CR 608.2d pair.
 --
 -- In CR 101.4's APNAP order, each payer told which option and objects the
--- payers before them paid with (CR 101.4b, Common.payerAnswerOf,
--- Common.takenBy). Nothing a payer chose has happened when the next is asked,
--- since each rehearsal is undone. Parun.ResolveSpec's "CR 101.4b a later
--- opponent is told" and "CR 101.4b a later payer's sacrifice prompt" cases
--- prove it. Only then does every payment happen, made again from its answers,
--- and two or more are ONE event (Perforating Artist's ruling), which CR
--- 603.10a's look-back reads. A payment the others have since made fail asks its
--- payer again (payAgain). A lone payment's staying outside the bracket is a
--- fence.
+-- payers before them paid with (CR 101.4b). Nothing a payer chose has happened
+-- when the next is asked, since each rehearsal is undone (Parun.ResolveSpec).
+-- Only then does every payment happen, made again from its answers, and two or
+-- more are ONE event (Perforating Artist's ruling), which CR 603.10a's
+-- look-back reads. A payment the others have since made fail asks its payer
+-- again (payAgain). A lone payment's staying outside the bracket is a fence.
 --
 -- The mana windows are not in the event: every payer's window closes, in APNAP
--- order, before any payment is made (CR 601.2g, 605.3a, Cost.payReadingThen):
--- the scenario
--- cr-605-3a-each-altar-sacrifice-paying-for-rhystic-tutor-is-its-own-event.
+-- order, before any payment is made (CR 601.2g, 605.3a;
+-- cr-605-3a-each-altar-sacrifice-paying-for-rhystic-tutor-is-its-own-event).
 --
 -- A player the reference names who has LEFT the game stays in this list and is
 -- answered unpaid by payGatePaidBy, CR 800.4f.
 --
 -- CR 118.12 / 118.12a: the payment is caused by the spell or ability resolving
--- (Event.causedBy; Tamiyo, Collector of Tales' ruling of 2019-05-03): the
--- scenario
--- ajanis-last-stand-makes-an-avatar-discarded-to-an-opponents-painful-quandary.
+-- (ajanis-last-stand-makes-an-avatar-discarded-to-an-opponents-painful-quandary).
 --
--- A Jointly gate (Parun.Types.PayerGrouping) is one offer to the players named
--- as a team: jointOffer settles it into each sharer's own mandatory share, paid
--- as above. Every player named still playing answers the team's answer.
+-- A Jointly gate is one offer to the players named as a team: jointOffer
+-- settles it into each sharer's own mandatory share, paid as above. Every
+-- player named still playing answers the team's answer.
 --
 -- `consequence` is what follows from the answers, where it is carried out here
--- rather than by the caller (Common.joinsPayments, Common.announces), which no
--- Jointly gate has.
+-- rather than by the caller, which no Jointly gate has.
 payGatePaid :: Game.Type.Game Result.Result -> Resolution.Resolution -> PayOffer.PayOffer -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Maybe (Consequence.Consequence (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))) -> PayGate.PayGate -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
 payGatePaid runSubgame resolution offer announced committed consequence gate =
   let mandatory g = g {PayGate.obligation = PayObligation.Mandatory}
@@ -2500,9 +2301,8 @@ payGatePaid runSubgame resolution offer announced committed consequence gate =
         gs <- State.get
         let named = Common.announcedOnly announced (Common.apnapDecidersOf (PayGate.payer gate) resolution gs)
         case PayGate.grouping gate of
-          -- A COMMITTED payer (Parun.Engine.Resolve.chosenBranch) already chose to
-          -- pay when they announced the branch, so their offer is CR 118.12's
-          -- mandatory limb: paid when CR 118.3 allows, and not asked.
+          -- A COMMITTED payer already chose to pay when they announced the
+          -- branch, so their offer is CR 118.12's mandatory limb.
           PayerGrouping.Severally ->
             payOffers runSubgame resolution offer consequence gate (fmap (\payer -> (payer, if Set.member payer committed then mandatory gate else gate)) named)
           PayerGrouping.Jointly -> do
@@ -2513,12 +2313,10 @@ payGatePaid runSubgame resolution offer announced committed consequence gate =
             pure (Map.fromList (fmap (\payer -> (payer, Nothing)) named <> fmap (\payer -> (payer, if together then Just (Maybe.fromMaybe 0 (Monad.join (Map.lookup payer paid))) else Nothing)) team))
 
 -- payGatePaid's offers made, each payer with the gate offered to them, in the
--- order given (CR 101.4's APNAP order); `gate` is the offer as printed, whose
--- PayGate.marks the source performs once anybody pays. `consequence` is
--- payGatePaid's, run after the offer where it is one player's: a lone payer
--- either pays or does not, so there is no payment for it to join and no later
--- player to choose ahead of, and what triggers on not paying still finds the
--- source its sacrifice takes (Thought Lash).
+-- order given; `gate` is the offer as printed. `consequence` is run after the
+-- offer where it is one player's: there is no other payment for it to join and
+-- no later player to choose ahead of, and what triggers on not paying still
+-- finds the source its sacrifice takes (Thought Lash).
 payOffers :: Game.Type.Game Result.Result -> Resolution.Resolution -> PayOffer.PayOffer -> Maybe (Consequence.Consequence (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
 payOffers runSubgame resolution offer consequence gate offers = do
   gs <- State.get
@@ -2533,8 +2331,8 @@ payOffers runSubgame resolution offer consequence gate offers = do
             | several && Maybe.isNothing (snd plan) -> Common.announcing gs (Common.takenBy (fmap (fmap answerOf) earlier)) choose [Map.insert Binding.gatePlayers (Set.singleton (Recipient.ToPlayer payer)) (Resolution.legal resolution)]
           _ -> pure []
         pure (plan, Maybe.fromMaybe Common.nothingAnnounced (Maybe.listToMaybe chose))
-      -- Each payer's answer carries the option the payment was made with
-      -- (Common.payGateOption), against the options the rehearsal offered.
+      -- The option each payment was made with, against the options the
+      -- rehearsal offered.
       --
       -- Unprinted: a branch or mark naming that option here, off a loop's
       -- per-member offer; Parun.CardSpec's "CR 118.12 no card names the option
@@ -2545,11 +2343,10 @@ payOffers runSubgame resolution offer consequence gate offers = do
       answeredBy made = fmap (\(payer, ((attempts, bound), _)) -> (payer, bound, optionOf payer attempts)) (Foldable.toList made)
       outcomesOf made = Map.fromList (fmap (\(payer, bound, option) -> (payer, option <$ bound)) (answeredBy made))
       -- PayGate.marks: the source performs each outcome's act. IfPaid once
-      -- anybody has paid (Shah of Naar Isle), carrying the mana every payer
-      -- spent (Binding.paidMana, CR 702.24a: Balduvian Fallen) and every player
-      -- who paid (Hibernation's End). IfNotPaid for the players who did not
-      -- pay, before the clause's sacrifice, so CR 603.10's board still holds
-      -- the source: Heart of Bogardan.
+      -- anybody has paid, carrying the mana every payer spent (CR 702.24a) and
+      -- every player who paid. IfNotPaid for the players who did not pay,
+      -- before the clause's sacrifice, so CR 603.10's board still holds the
+      -- source: Heart of Bogardan.
       --
       -- Unprinted: an act on IfNonePaid, recorded nowhere; Parun.Codec.PayGate
       -- rejects it.
@@ -2572,9 +2369,8 @@ payOffers runSubgame resolution offer consequence gate offers = do
   made <- payRehearsed runSubgame (Resolution.source resolution) (\payer -> Common.gateSubject (Resolution.resolving resolution) (offerTo payer) gs) False False rehearse (fmap (\act made -> settleUp made *> perform made act) inside) (fmap fst offers)
   Monad.when (Maybe.isNothing inside) (settleUp made)
   -- CR 118.12 / 608.2c: a payment is an action too, and what it ended is over
-  -- before the clause it is for. Braids, Arisen Nightmare's scenario
-  -- braids-arisen-nightmare-s-opponent-may-sacrifice-the-creature-her-sacrifice-returned
-  -- proves it.
+  -- before the clause it is for
+  -- (braids-arisen-nightmare-s-opponent-may-sacrifice-the-creature-her-sacrifice-returned).
   Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
   State.modify' Trigger.fileBoards
   Monad.when (Maybe.isNothing inside) (Foldable.for_ consequence (perform made))
@@ -2583,23 +2379,21 @@ payOffers runSubgame resolution offer consequence gate offers = do
 -- CR 805.2 / 118.12: a Jointly gate's one offer to `team`, the players it names
 -- still playing, in APNAP order, as each sharer's mandatory share of the cost;
 -- Nothing when the team does not pay. The team answers through its primary
--- player: whether to pay (Prompt.ChooseToPay, unless the cost is mandatory or
--- every player committed to it) and which permanents, from everything any of
--- the team controls matching the cost (the rulings of My Forces Are Innumerable
--- and Bow to My Command).
+-- player: whether to pay (unless the cost is mandatory or every player
+-- committed to it) and which permanents, from everything any of the team
+-- controls matching the cost (the rulings of My Forces Are Innumerable and Bow
+-- to My Command).
 --
--- A sacrifice's permanents are picked by Prompt.ChooseSacrifices, elided where
--- the count leaves no choice; a total-power tap's by
--- Prompt.ChooseForTotalPower, never elided, the total being the team's. A share
--- is the gate's component narrowed to the picked permanents its controller
--- controls, exactly that many, which Cost.pay takes without asking again, and
--- payOffers makes the shares one event. CR 118.3 first: a team that cannot pay
--- between them is not asked.
+-- A sacrifice's pick is elided where the count leaves no choice; a total-power
+-- tap's never, the total being the team's. A share is the gate's component
+-- narrowed to the picked permanents its controller controls, exactly that many,
+-- which Cost.pay takes without asking again. CR 118.3 first: a team that cannot
+-- pay between them is not asked.
 --
 -- CR 734.1: an answer outside the offer, or one short of the count or the
--- total, is reversed and the team asked again (Common.payAgain); the same
--- answer twice stands as declined: the scenario
--- bow-to-my-command-a-total-power-of-7-is-reversed-and-the-team-asked-again.
+-- total, is reversed and the team asked again; the same answer twice stands as
+-- declined
+-- (bow-to-my-command-a-total-power-of-7-is-reversed-and-the-team-asked-again).
 --
 -- A cost Common.jointComponent refuses, or a choice of costs, is offered to
 -- nobody; Parun.CardSpec's "no card writes a joint offer the team cannot split"
@@ -2634,8 +2428,7 @@ jointOffer resolution offer committed gate team = do
                       else attempt Set.empty
           case component of
             CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> do
-              -- None from a member this resolution can't cause to sacrifice
-              -- (Tamiyo, Collector of Tales).
+              -- None from a member this resolution can't cause to sacrifice.
               let pools = fmap (\payer -> (payer, Common.causable CausedAct.Sacrifice payer resolution gs (Replacement.sacrificeCandidates (Just payer) slots payer (Just (Resolution.source resolution)) criterion gs))) team
                   pool = Foldable.concatMap snd pools
                   part picked = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (Natural.length picked))) (Filter.Type.And [criterion, among picked]) Set.empty)
@@ -2672,32 +2465,29 @@ jointOffer resolution offer committed gate team = do
     _ -> pure Nothing
 
 -- CR 118.12a over CR 608.2f's loop: the members whose ForEach.payGate branch
--- selects anybody, in the loop's own order. Each member is its own offer, read
--- through the loop's slot. CR 101.4: every payer answers all of their offers
--- before the next payer in APNAP order answers theirs (Killing Wave's and
--- Whirlwind Denial's rulings), told what the payers before them answered for
--- THAT member, or for their own offer where the members are the payers (CR
--- 101.4b). Affordability is of everything the payer has agreed to so far (CR
--- 118.3), plus the life their teammates sharing a total have agreed to pay (CR
--- 810.9b, the scenario "CR 810.9b Killing Wave caps two teammates' payments at
--- the team's life total") and the cards the payers before them agreed to have
--- someone draw (Cost.drawPart, CR 121.2b, data/scenarios/decoy-gambit).
+-- selects anybody, in the loop's own order. CR 101.4: every payer answers all
+-- of their offers before the next payer in APNAP order answers theirs (Killing
+-- Wave's and Whirlwind Denial's rulings), told what the payers before them
+-- answered for THAT member, or for their own offer where the members are the
+-- payers (CR 101.4b). Affordability is of everything the payer has agreed to so
+-- far (CR 118.3), plus the life their teammates sharing a total have agreed to
+-- pay (CR 810.9b, "CR 810.9b Killing Wave caps two teammates' payments at the
+-- team's life total") and the cards the payers before them agreed to have
+-- someone draw (CR 121.2b, data/scenarios/decoy-gambit).
 --
 -- Unprinted: a loop's offers having different players draw, whose slot is read
 -- for the later member alone.
 --
--- Each payer pays everything they agreed to as ONE payment (Cost.together):
--- Killing Wave paid for three creatures is one loss of 3X life. Every payer's
--- is one event once all have chosen what they pay with (payRehearsed), but for
--- an offer of mana alone, paid in turn. A payer whose combined payment fails
--- has paid for none of them, and is asked again (CR 734.1, payAgain): the
--- scenario "CR 734.1 a Spirit owner whose payment for Cut the Tethers fails is
--- asked again". No body runs until every payment is made, and what the payments
--- bound is folded on first (foldPaid).
+-- Each payer pays everything they agreed to as ONE payment: Killing Wave paid
+-- for three creatures is one loss of 3X life. Every payer's is one event once
+-- all have chosen what they pay with, but for an offer of mana alone, paid in
+-- turn. A payer whose combined payment fails has paid for none of them, and is
+-- asked again (CR 734.1; "CR 734.1 a Spirit owner whose payment for Cut the
+-- Tethers fails is asked again"). No body runs until every payment is made, and
+-- what the payments bound is folded on first (foldPaid).
 --
--- A loop over numbers offers the same way, one offer per number (numberOffers),
--- the players each number's branch selects handed back for the body: the
--- scenario rottenmouth-viper-each-opponent-makes-every-choice-before-the-next.
+-- A loop over numbers offers the same way, one offer per number (numberOffers;
+-- rottenmouth-viper-each-opponent-makes-every-choice-before-the-next).
 --
 -- Unprinted: a loop over numbers whose gate reads the loop's number, which no
 -- offer binds; Parun.EffectLintSpec's "no pay-gated ForEachNumber's gate reads
@@ -2711,12 +2501,11 @@ numberOffers runSubgame resolution consequence numbers gate =
   let selecting = filter (not . Set.null . fst . snd) . fmap (fmap (Bifunctor.first (Common.branchSelects (PayGate.branch gate))))
    in Monad.void (loopOffers runSubgame resolution PayOffer.ForNumber (const (Resolution.legal resolution)) (Just consequence {Consequence.perform = Consequence.perform consequence . selecting}) numbers gate)
 
--- Each member with its offer's answers (Common.branchSelects' reading) and what
--- its payer chose for the body in answering (ChosenAhead.ChosenAhead), the
--- offer made under the map `legalFor` gives it. `consequence` is the body, run
--- here once every answer is in, in the payments' own event or after it. A lone
--- payer chooses for it as it runs: Read the Runes' discards follow its
--- sacrifices.
+-- Each member with its offer's answers and what its payer chose for the body in
+-- answering, the offer made under the map `legalFor` gives it. `consequence` is
+-- the body, run here once every answer is in, in the payments' own event or
+-- after it. A lone payer chooses for it as it runs: Read the Runes' discards
+-- follow its sacrifices.
 --
 -- Unprinted: several payers of one member's offer whose body asks one of them
 -- to choose, who chooses as the body runs. Parun.CardSpec's "CR 101.4 no
@@ -2759,8 +2548,7 @@ loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
             owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedIn entries) <> teammates <> drawn))
         agreed <- Common.payGateAgreed resolution (offerOf member) (Seq.fromList told) payer gate slots owed options
         pure (entries |> (member, (fmap ((,) slots) agreed, Common.nothingAnnounced)))
-      -- One payer's offers all answered, then paid as one payment. A failed one
-      -- asks them all again (CR 734.1, payAgain).
+      -- One payer's offers all answered, then paid as one payment.
       rehearse earlier payer =
         let moment = PaymentMoment.DuringResolution (Common.takenBy (fmap (fmap (Common.payerAnswerOf gs . fst)) earlier)) True
             attempt tried failed = do
@@ -2769,7 +2557,7 @@ loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
                 Nothing -> pure ((tried, Nothing), entries)
                 Just agreed -> do
                   -- One payment for every member agreed to, so its slots hold
-                  -- them all (Cost.pickedBy).
+                  -- them all.
                   let slots = Map.unionsWith Set.union (fmap fst (NonEmpty.toList agreed))
                       cost = Cost.together (fmap snd agreed)
                   -- One that only has someone draw is made once every payer has
@@ -2781,9 +2569,9 @@ loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
                   let attempts = tried |> (slots, cost, answers)
                   Common.payAgain failed (slots, NonEmpty.toList (fmap snd agreed), answers) bound (\paid -> ((attempts, paid), entries)) (attempt attempts)
          in attempt Seq.empty Set.empty >>= choosing earlier payer
-      -- Then the payer chooses for the body of each of their members left unpaid,
-      -- on the board the event begins on: this payer's where payments are made
-      -- in turn.
+      -- Then the payer chooses for the body of each of their members left
+      -- unpaid, on the board the event begins on: this payer's where payments
+      -- are made in turn.
       choosing earlier payer plan@(paid, entries) = case consequence >>= Consequence.announce of
         Just choose | Foldable.length payers > 1 -> do
           now <- State.get
@@ -2814,11 +2602,10 @@ loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
       settleUp made = State.modify' (Common.foldPaid (Resolution.resolving resolution) (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
   made <- payRehearsed runSubgame (Resolution.source resolution) (const (Common.gateSubject (Resolution.resolving resolution) gate gs)) manaAlone True rehearse (fmap (\act made -> settleUp made *> Consequence.perform act (answersOf made)) joined) payers
   Monad.when (Maybe.isNothing joined) (settleUp made)
-  -- CR 118.12 / 608.2c: payOffers' reading, the payments over before the body.
-  -- The scenario
-  -- cr-610-3-read-the-runes-discards-to-the-megrim-its-sacrificed-banishing-light-held
-  -- proves it. The board filed (CR 603.4) is a regression fence: no test reads
-  -- an intervening "if" off it.
+  -- CR 118.12 / 608.2c: the payments are over before the body
+  -- (cr-610-3-read-the-runes-discards-to-the-megrim-its-sacrificed-banishing-light-held).
+  -- The board filed (CR 603.4) is a regression fence: no test reads an
+  -- intervening "if" off it.
   Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
   State.modify' Trigger.fileBoards
   Monad.when (Maybe.isNothing joined) (Foldable.for_ consequence (\act -> Consequence.perform act (answersOf made)))
@@ -2828,35 +2615,33 @@ loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
 -- pay. `rehearse` asks one payer and makes their payment, told what the payers
 -- before them did; it is undone, so nobody chooses against another's payment
 -- (CR 101.4a), but it was asked (Game.rollBackTo). Then each payment is made
--- again from its answers, as ONE event judged on the one board it began on
--- (Event.asPartOf): a lone payer's too where the offers are a loop's
--- (`looped`). One the others have since made fail asks its payer again
--- (payAgain). Each caller keeps what it needs of a payer's answers in `x`.
+-- again from its answers, as ONE event judged on the one board it began on: a
+-- lone payer's too where the offers are a loop's (`looped`). One the others
+-- have since made fail asks its payer again. Each caller keeps what it needs of
+-- a payer's answers in `x`.
 --
 -- `joined` runs last inside that event, on the payments made: what follows from
--- not paying, where it is no later action (Common.joinsPayments). The scenario
--- killing-wave-s-payments-and-sacrifices-are-one-event proves it.
+-- not paying, where it is no later action
+-- (killing-wave-s-payments-and-sacrifices-are-one-event).
 --
 -- CR 605.3a's mana windows run ahead of the bracket (CR 601.2g): the attempt a
 -- payer paid with is replayed up to its window's close, and every failed one
 -- whole, in APNAP order, before any payment is made, so a later payer's window
--- opens on the board a reversal left: the scenario
--- cr-734-1-an-elf-a-failed-payer-takes-back-still-counts-for-a-later-payer-s-priest-of-titania.
+-- opens on the board a reversal left
+-- (cr-734-1-an-elf-a-failed-payer-takes-back-still-counts-for-a-later-payer-s-priest-of-titania).
 -- A payment that fails once others are made reverses only its own payer's
--- actions (CR 734.1):
--- cr-734-1-a-later-payer-s-failed-sacrifice-to-perforating-artist-leaves-an-earlier-discard-made.
+-- actions (CR 734.1;
+-- cr-734-1-a-later-payer-s-failed-sacrifice-to-perforating-artist-leaves-an-earlier-discard-made).
 --
--- Payments that only have someone draw (Cost.onlyDraws) are no such event (CR
--- 121.2): they are made in turn, once every payer has chosen, each on the board
--- the one before left (Decoy Gambit's ruling of 2020-04-17). The scenarios
--- cr-101-4-you-draw-only-once-every-opponent-has-chosen and
--- cr-121-2-each-draw-for-an-opponent-is-its-own-event prove it.
+-- Payments that only have someone draw are no such event (CR 121.2): they are
+-- made in turn, once every payer has chosen, each on the board the one before
+-- left (Decoy Gambit's ruling, 2020-04-17;
+-- cr-101-4-you-draw-only-once-every-opponent-has-chosen,
+-- cr-121-2-each-draw-for-an-opponent-is-its-own-event).
 --
--- `inTurn` keeps each payment as it is rehearsed: a loop's offer of mana alone,
--- Whirlwind Denial's ruling (2020-01-24), read for every such loop:
--- docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md. The
--- scenario whirlwind-denial-an-opponent-pays-before-the-next-one-chooses proves
--- it.
+-- `inTurn` keeps each payment as it is rehearsed: a loop's offer of mana alone
+-- (docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md;
+-- whirlwind-denial-an-opponent-pays-before-the-next-one-chooses).
 payRehearsed :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> (PlayerId.PlayerId -> PaymentSubject.PaymentSubject) -> Bool -> Bool -> (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> PlayerId.PlayerId -> Game.Type.Game ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> Maybe (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> Game.Type.Game ()) -> [PlayerId.PlayerId] -> Game.Type.Game (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)))
 payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = do
   gs <- State.get
@@ -2902,44 +2687,37 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
           pure made
   if inTurn then pure rehearsed else settling
 
--- One player's answer to one gate. The cost is the PRINTED one with CR 107.3's
--- X resolved (`announcedXOn`, or PayGate.x's chosen value) and then multiplied
--- by the gate's "for each" (PayGate.perEach); every reader below sees the pair
--- of rewrites, so none can disagree about what is owed. The multiplier is read
--- HERE, so a payer asked again (payAgain) is measured against the board they
--- face.
+-- One player's answer to one gate. Every reader below sees the PRINTED cost
+-- with CR 107.3's X resolved and then multiplied by the gate's "for each"
+-- (PayGate.perEach). The multiplier is read HERE, so a payer asked again is
+-- measured against the board they face.
 --
 -- Measured against the RESOLUTION, not against the payer: the context is the
 -- resolving controller's (`effectContext`, never Filter.contextFor), so
--- Rakshasa's Disdain's "for each card in your graveyard" counts the graveyard
--- of the player who cast it. The quantity is evaluated against the ability's
--- SOURCE through `effectViewOf`, so CR 113.7a's last known record answers for
--- one that has already left, with the announcement id CR 601.2b stamped on the
--- RESOLVING object. An unevaluable or negative count is zero copies (CR 107.2,
--- 107.1b); an intervening "if" is what stops the offer
--- (Parun.CounterKeywordTriggerSpec's "CR 603.4 a Unicorn murdered in response
--- is never offered the cost").
+-- Rakshasa's Disdain counts the graveyard of the player who cast it. The
+-- quantity is evaluated against the ability's SOURCE through `effectViewOf`, so
+-- CR 113.7a's last known record answers for one that has already left. An
+-- unevaluable or negative count is zero copies (CR 107.2, 107.1b); an
+-- intervening "if" is what stops the offer (Parun.CounterKeywordTriggerSpec).
 --
 -- CR 800.4f, asked BEFORE CR 118.3 and before the offer: a payer who has left
 -- the game does not pay, and is not asked whether to. That is an answer of
 -- False and not a removal from payGatePaid's map, because an unpaid cost is
 -- what selects CR 118.12a's "unless" limb. It cannot ride the CR 118.3 test
 -- beneath it: a departed player keeps their CR 102.1 row, so an affordability
--- question can still answer yes. Ward is the reachable case, proved by
--- data/scenarios/departure's "CR 800.4f a departed player is not offered a ward
--- cost, and does not pay it".
+-- question can still answer yes (data/scenarios/departure).
 --
 -- CR 800.4g's answer for a choice that is NOT a payment is the opposite one:
 -- Parun.Engine.Resolve.Common.askedChooser.
 --
 -- The answer is each attempt at the payment, the slots and cost it was made
--- against and how it was answered (payGateCost's record), for payGatePaid to
--- make again, and what the last one bound, if it was paid. A failed attempt
--- counts: a mana ability the payer kept stands (CR 734.1).
+-- against and how it was answered, for payGatePaid to make again, and what the
+-- last one bound, if it was paid. A failed attempt counts: a mana ability the
+-- payer kept stands (CR 734.1).
 payGatePaidBy :: Game.Type.Game Result.Result -> Resolution.Resolution -> PayOffer.PayOffer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> PlayerId.PlayerId -> PayGate.PayGate -> Game.Type.Game (Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding))
 payGatePaidBy runSubgame resolution offer earlier payer gate =
   let -- CR 734.1 / 118.12a: a payment that fails is reversed, which returns the
-      -- payer to the choice, so they are asked again (payAgain).
+      -- payer to the choice.
       attempt tried failed = do
         (slots, options) <- State.gets (Common.gateCostOf resolution gate)
         agreed <- Common.payGateAgreed resolution offer earlier payer gate slots Nothing options
@@ -2952,45 +2730,38 @@ payGatePaidBy runSubgame resolution offer earlier payer gate =
             Common.payAgain failed (cost, answered) paid ((,) attempts) (attempt attempts)
    in attempt Seq.empty Set.empty
 
--- CR 118.3 / 118.12: Effect.PayAny's "any amount of mana", "of {R}" or
--- "{1}{W} any number of times" (Common.manaUnitsCost) paid during resolution through payGateCost, whether it
--- went through and the answers it was given (payAgain).
+-- CR 118.3 / 118.12: Effect.PayAny's amount of mana paid during resolution,
+-- whether it went through and the answers it was given.
 payManaUnits :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ManaCost.ManaCost -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])
 payManaUnits runSubgame legal source payer unit n =
   fmap (Bifunctor.first Maybe.isJust) (payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) legal (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer source (Common.manaUnitsCost unit n))
 
 -- The payment of a cost the payer agreed to, against `source` (CR 113.7a): the
--- slots it bound when it was paid (foldPaid), Nothing when it was not, and the
--- answers the payment was given (payAgain). Its prompts tell the payer what the
--- earlier payers of the offer took (its `moment`, PaymentMoment.DuringResolution).
+-- slots it bound when it was paid, Nothing when it was not, and the answers the
+-- payment was given.
 payGateCost :: Game.Type.Game Result.Result -> PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding), [Response.Response])
 payGateCost runSubgame moment slots subject payer source cost = Replay.recording (($ []) =<< payGateCostThen runSubgame moment slots subject payer source cost)
 
--- `payGateCost` unrecorded and split at its mana window (Cost.payReadingThen),
--- payGatePaid's two halves.
+-- `payGateCost` unrecorded and split at its mana window (Cost.payReadingThen).
 payGateCostThen :: Game.Type.Game Result.Result -> PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ([ManaWindow.ManaWindow] -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)))
 payGateCostThen runSubgame moment slots subject payer source cost = do
   gs <- State.get
   -- CR 118.13b: a symbol payable in multiple ways is announced by the PAYER
-  -- "immediately before they pay that cost", so after CR 118.12's "may" above
-  -- and before the mana window Cost.pay opens.
+  -- after CR 118.12's "may" and before the mana window Cost.pay opens.
   --
   -- CR 601.2f's totalling is the identity: parun gathers cost adjustments for a
   -- SPELL and for an ACTIVATION and nowhere else, so the announced cost IS the
   -- cost paid. A card that reduced a CR 118.12 cost would refute that;
   -- data/cards/ prints none. It also keeps the offer exactly as permissive as
-  -- `Cost.canPay` above, so Mana.announce's no-payable-route fallback stays
+  -- `Cost.canPay`, so Mana.announce's no-payable-route fallback stays
   -- unreachable from here. CR 701.67a's taps are folded into the totalling for
-  -- the same reason: the gate weighs them too. Discarded: rule 702.150a asks
-  -- about a spell's own cost.
+  -- the same reason. Discarded: rule 702.150a asks about a spell's own cost.
   (announced, _, _) <- Cost.announce subject ManaSpending.AsProduced payer source (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components cost) slots payer source gs) pure) cost
-  -- DuringResolution: rule 118.12's cost is paid as the spell or ability
-  -- resolves, so its events keep the resolution's cause (Cost.payComponent).
-  -- CR 734.1's reversal base: rule 118.12's payment IS the whole of
-  -- the action that can fail, so the state it begins in is where a
-  -- failure returns to and the CR 605.3a window is the payer's to keep
-  -- (Cost.pay). Taken after the announcement above, which writes no
-  -- state of its own.
+  -- DuringResolution, so the payment's events keep the resolution's cause
+  -- (Cost.payComponent). CR 734.1's reversal base: rule 118.12's payment IS the
+  -- whole of the action that can fail, so the state it begins in is where a
+  -- failure returns to and the CR 605.3a window is the payer's to keep. Taken
+  -- after the announcement above, which writes no state of its own.
   began <- State.get
   settle <- Cost.payReadingThen slots (performManaAbility runSubgame) began moment subject ManaSpending.AsProduced payer source announced
   pure (fmap (fmap (\outcome -> case outcome of Payment.Paid bound -> Just bound; Payment.Unpaid -> Nothing)) settle)
