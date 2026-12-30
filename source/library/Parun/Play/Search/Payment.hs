@@ -26,6 +26,7 @@ import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Claim as Claim
 import qualified Parun.Types.ClaimAxis as ClaimAxis
+import qualified Parun.Types.Commitment as Commitment
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -204,5 +205,5 @@ payability pid gs =
       clauses = Engine.Mana.costClausesFor ManaSpending.AsProduced (Engine.Mana.sourceClauses swept) pid (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       sources = Engine.Mana.manaSourcesGiven Set.empty Engine.Cost.manaActivations grants pcs off (Engine.PlayerEffect.applying pid gs) pid gs
       tapped oid = Claim.MkClaim {Claim.axis = ClaimAxis.Tapping, Claim.pool = Set.singleton oid, Claim.count = 1, Claim.selection = Nothing}
-      pays cost aside pool = Engine.Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses swept pcs pid 0 0 [] (fmap tapped aside) cost (Engine.Mana.setPool pid (Mana.MkMana pool) gs)
+      pays cost aside pool = Engine.Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses swept pid mempty {Commitment.claims = fmap tapped aside} cost (Engine.Mana.setPool pid (Mana.MkMana pool) gs)
    in (sources, pays)
