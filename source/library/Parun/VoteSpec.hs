@@ -42,6 +42,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
+import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
@@ -176,12 +177,13 @@ boundTally holder gs = Game.lookupObject holder gs >>= Map.lookup votesSlot . Ob
 -- evaluation context as a later clause of the same resolution reads it.
 received :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> PlayerId.PlayerId -> Maybe Integer
 received resolving source gs pid =
-  Quantity.evaluate
-    (Slots.effectViewOf resolving source Map.empty gs)
-    (Slots.effectContext gs resolving S.alice source Map.empty (Slots.slotBindings resolving gs))
-    gs
-    source
-    (Quantity.Type.VotesReceived (VotesReceived.MkVotesReceived votesSlot (PlayerRef.Specific pid)))
+  let resolution = Resolution.MkResolution {Resolution.resolving = resolving, Resolution.source = source, Resolution.controller = S.alice, Resolution.legal = Map.empty}
+   in Quantity.evaluate
+        (Slots.effectViewOf resolution gs)
+        (Slots.effectContext gs resolution (Slots.slotBindings resolving gs))
+        gs
+        source
+        (Quantity.Type.VotesReceived (VotesReceived.MkVotesReceived votesSlot (PlayerRef.Specific pid)))
 
 -- CR 701.38b's third kind, a vote for a player (Mob Verdict). A Wall of Stone
 -- under alice stands in as the source.

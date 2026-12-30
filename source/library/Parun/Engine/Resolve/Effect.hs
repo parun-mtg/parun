@@ -178,6 +178,7 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RerollReach as RerollReach
+import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RiderObligation as RiderObligation
@@ -306,9 +307,9 @@ offerOutsideCopy runSubgame resolving context caster printingIds offer choice = 
 -- CR 118.12 on an instruction's own gate (Parun.Types.OfferNamedCopy's and
 -- Parun.Types.Repeat's payGate): payGatePaid's offer and payment, and whether
 -- its branch selects anybody.
-instructionGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> Game.Type.Game Bool
-instructionGatePaid runSubgame resolving source controller legal gate = do
-  asked <- payGatePaid runSubgame resolving source controller PayOffer.OfInstruction legal Nothing Set.empty Nothing gate
+instructionGatePaid :: Game.Type.Game Result.Result -> Resolution.Resolution -> PayGate.PayGate -> Game.Type.Game Bool
+instructionGatePaid runSubgame resolution gate = do
+  asked <- payGatePaid runSubgame resolution PayOffer.OfInstruction Nothing Set.empty Nothing gate
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)))
 
 -- One round of the offer above: CR 608.2d's choice among the cards `named`
@@ -662,9 +663,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
 -- CR 609.1: `body` as the effect of the spell or ability resolving as
 -- `resolving`. The cause is read BEFORE the body runs, while the resolving
 -- ability is surely still an object to read.
-caused :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game a -> Game.Type.Game a
-caused resolving source controller body = do
-  cause <- State.gets (Common.causeOf resolving source controller)
+caused :: Resolution.Resolution -> Game.Type.Game a -> Game.Type.Game a
+caused resolution body = do
+  cause <- State.gets (Common.causeOf resolution)
   -- Forced, as the log keeps it and a thunk of it would hold the state.
   seq cause (Event.causedBy (Just cause) body)
 
@@ -675,22 +676,22 @@ caused resolving source controller body = do
 -- (Event.causedBy, Common.causeOf), the one door every instruction of a spell, an
 -- ability, a mana ability and a replacement's own effects goes through, so the
 -- moves it makes record their cause. Sacred Ground's scenarios prove it.
-applyEffectWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+applyEffectWith :: Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 applyEffectWith = applyEffectAsOf Nothing
 
 -- applyEffectWith for a change joined to the one before it, told the board the
 -- first of them began on (Common.applyClauseStep).
-applyEffectAsOf :: Maybe GameState.GameState -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-applyEffectAsOf began runSubgame resolving source controller legal chosen effect = caused resolving source controller $ do
+applyEffectAsOf :: Maybe GameState.GameState -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ do
   before <- State.gets GameState.exile
   logged <- State.gets (Seq.length . (TurnRegisters.events . GameState.turn))
   -- Read BEFORE the effect runs, while the resolving ability is surely still an
   -- object to read.
-  ability <- State.gets (Slots.resolvingAbilityName resolving)
-  acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
-  applyOneEffect began runSubgame resolving source controller legal chosen effect
-  State.modify' (Common.recordExiledWith ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = False, ExileLink.controller = Just controller, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty} before)
-  State.modify' (Common.recordCounteredWith source acquisition logged)
+  ability <- State.gets (Slots.resolvingAbilityName (Resolution.resolving resolution))
+  acquisition <- State.gets (\g -> Game.readingAcquisition (Resolution.resolving resolution) (Resolution.source resolution) g (Resolution.source resolution))
+  applyOneEffect began runSubgame resolution chosen effect
+  State.modify' (Common.recordExiledWith ExileLink.MkExileLink {ExileLink.source = Resolution.source resolution, ExileLink.ability = ability, ExileLink.acquisition = acquisition, ExileLink.chosen = False, ExileLink.controller = Just (Resolution.controller resolution), ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty} before)
+  State.modify' (Common.recordCounteredWith (Resolution.source resolution) acquisition logged)
   State.modify' (Common.recordExilePile before)
   -- CR 614.1c: the as-enters effects of what this instruction put onto the
   -- battlefield, before the next instruction reads the board. After the window
@@ -704,7 +705,7 @@ applyEffectAsOf began runSubgame resolving source controller legal chosen effect
   -- so Engine.performSettle's drain answers every test the same without it.
   runReplacementEffects runSubgame
   -- CR 608.2c: what this instruction ended or returned.
-  Common.observeAction (settleWith runSubgame) (Just resolving)
+  Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
   -- CR 101.4 / 611.3a: a Topsy Turvy this instruction put onto or took off the
   -- battlefield, observed before the next one reads the turn order.
   State.modify' PlayerEffect.sampleTurnOrder
@@ -718,227 +719,219 @@ applyEffectAsOf began runSubgame resolving source controller legal chosen effect
 
 -- One effect, applied. `runSubgame` is the injected nested-game runner.
 --
--- `controller` is the controller of the resolving spell or ability, never the
--- effect `source`, which for an ability may already have been sacrificed as a
--- cost. Every arm evaluating a Quantity views through `effectViewOf source
--- legal gs` (CR 608.2h).
---
--- `resolving` is the object ON THE STACK, where every slot this fold defines is
--- bound, where CR 603.7c's captured environment is read back, and where CR
--- 601.2b's announced X lives. Not `source`: for an ability the two differ (CR
--- 113.7a), and that permanent can be gone before a later effect of the same
--- list runs.
+-- Every arm evaluating a Quantity views through `effectViewOf resolution gs` (CR
+-- 608.2h).
 --
 -- Exhaustive, not over Parun.Engine.Children: an interpreter, every arm a call
 -- into its own Parun.Engine.Resolve.Arms function.
-applyOneEffect :: Maybe GameState.GameState -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-applyOneEffect began runSubgame resolving source controller legal chosen effect = case effect of
-  Effect.DealDamage payload -> Damage.dealDamage runPreventionRiders settleWith runSubgame resolving source controller legal payload
-  Effect.Fight payload -> Damage.fight runPreventionRiders settleWith runSubgame resolving controller legal payload
-  Effect.ModifyTarget payload -> Damage.modifyTarget began resolving source controller legal chosen payload
-  Effect.ChangeText payload -> Damage.changeText resolving source controller legal payload
-  Effect.AddMana payload -> Damage.addMana resolving source controller legal payload
-  Effect.ActivateManaAbilities payload -> Damage.activateManaAbilities performManaAbility runSubgame resolving source controller legal payload
-  Effect.MoveMana payload -> Damage.moveMana (settleWith runSubgame) resolving source controller legal payload
-  Effect.Search payload -> Damage.search (settleWith runSubgame) performManaAbility runSubgame resolving source controller legal payload
-  Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) source controller
-  Effect.ExileHandThenDraw -> Damage.exileHandThenDraw (settleWith runSubgame) controller
-  Effect.Note kind -> Damage.noteFor resolving source controller legal kind
-  Effect.RestartGame payload -> Damage.restartGame performHandAction runSubgame resolving source controller legal payload
-  Effect.PlaySubgame payload -> Damage.playSubgame runSubgame resolving payload
-  Effect.ChoosePlayer payload -> Damage.choosePlayer resolving source controller legal payload
-  Effect.ChoosePlayerAtRandom payload -> Damage.choosePlayerAtRandom resolving source controller legal payload
-  Effect.ChooseDamageSource payload -> Damage.chooseDamageSource resolving source controller legal payload
-  Effect.ChooseCastSpell payload -> Damage.chooseCastSpell resolving source controller legal payload
-  Effect.ChoosePermanents payload -> Damage.choosePermanents resolving source controller legal payload
-  Effect.ChooseGroup payload -> Damage.chooseGroup resolving source controller legal payload
-  Effect.RollDie payload -> Damage.rollDieArm proposeDice runSubgame resolving source controller legal payload
-  Effect.Rethrow -> Damage.rethrow throwDice runSubgame resolving controller
-  Effect.RerollStoredResults payload -> Damage.rerollStoredResults throwDice runSubgame resolving source controller legal payload
-  Effect.FlipCoin payload -> Damage.flipCoinArm settleWith runSubgame resolving source controller legal chosen payload
-  Effect.Guess payload -> Zones.guess resolving source controller legal chosen payload
-  Effect.ControlPlayerNext payload -> Damage.controlPlayerNext resolving source controller legal payload
-  Effect.ControlPlayerThisResolution payload -> Damage.controlPlayerThisResolution controller legal payload
-  Effect.Destroy payload -> Damage.destroy (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.Sacrifice payload -> Damage.sacrifice (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.TurnFaceDown payload -> Damage.turnFaceDown resolving source controller legal payload
-  Effect.TurnFaceUp payload -> Damage.turnFaceUp resolving source controller legal payload
-  Effect.RemoveFromCombat payload -> Damage.removeFromCombat resolving source controller legal payload
-  Effect.BecomesBlocked payload -> Damage.becomesBlocked legal payload
-  Effect.BlockAttacker payload -> Damage.blockAttacker resolving source controller legal payload
-  Effect.JoinAttack payload -> Damage.joinAttack resolving source controller legal payload
-  Effect.ReselectAttack payload -> Damage.reselectAttack resolving source controller legal payload
-  Effect.SwitchBlockers payload -> Damage.switchBlockers legal payload
-  Effect.ExchangeBlocks payload -> Damage.exchangeBlocks legal payload
-  Effect.MoveToZone payload -> Zones.moveToZone (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.ExchangeZones payload -> Zones.exchangeZones (settleWith runSubgame) resolving source controller legal payload
-  Effect.ExchangeCardZones payload -> Zones.exchangeCardZones (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.ShuffleIntoLibrary payload -> Zones.shuffleIntoLibrary (settleWith runSubgame) resolving source controller legal payload
-  Effect.SetOwner payload -> Zones.setOwner resolving source controller legal payload
-  Effect.ExchangeOwnership payload -> Zones.exchangeOwnership resolving source controller legal payload
-  Effect.Ante payload -> Zones.ante (settleWith runSubgame) resolving source controller legal payload
-  Effect.PutSticker payload -> Zones.putSticker resolving source controller legal chosen payload
-  Effect.Shuffle payload -> Zones.shuffle Set.empty resolving source controller legal payload
-  Effect.OfferCast payload -> Zones.offerCastArm offerCast runSubgame resolving source controller legal chosen payload
-  Effect.OfferNamedCopy payload -> Zones.offerNamedCopy (offerOutsideCopy runSubgame resolving) (instructionGatePaid runSubgame resolving source controller legal) resolving source controller legal payload
-  Effect.OfferNotedCopy payload -> Zones.offerNotedCopy (offerOutsideCopy runSubgame resolving) resolving source controller legal payload
-  Effect.GrantPlayFromExile payload -> Zones.grantPlayFromExile resolving source controller legal payload
-  Effect.GrantCopyCast payload -> Zones.grantCopyCast resolving source controller legal payload
-  Effect.GrantLookAtExiled payload -> Zones.grantLookAtExiled resolving source controller legal payload
-  Effect.MakePlotted payload -> Zones.makePlotted resolving source controller legal payload
-  Effect.MakeForetold payload -> Zones.makeForetold resolving source controller legal payload
-  Effect.MakeWarped payload -> Zones.makeWarped resolving source controller legal payload
-  Effect.Heal payload -> Zones.healArm resolving source controller legal payload
-  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) (Monad.void . Damage.dealBatch runPreventionRiders settleWith runSubgame) applyEffectAsOf memberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
-  Effect.ForEachNumber payload -> Zones.forEachNumber (settleWith runSubgame) applyLoopBody numberOffers (announceWith runSubgame resolving source controller) runSubgame resolving source controller legal chosen payload
-  Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolving source controller legal) runSubgame resolving source controller legal chosen payload
-  Effect.RepeatIf payload -> Zones.repeatIf applyLoopBody runSubgame resolving source controller legal chosen payload
-  Effect.Discover payload -> Zones.discover applyLoopBody runSubgame resolving source controller legal chosen payload
-  Effect.Draw payload -> Zones.draw (settleWith runSubgame) resolving source controller legal payload
-  Effect.Mill payload -> Zones.mill (settleWith runSubgame) resolving source controller legal payload
-  Effect.Reveal payload -> Zones.reveal resolving source controller legal chosen payload
-  Effect.LookAt payload -> Zones.lookAt resolving source controller legal chosen payload
-  Effect.Arrange payload -> Zones.arrange resolving source controller legal chosen payload
-  Effect.Scry payload -> Zones.scry (settleWith runSubgame) resolving source controller legal payload
-  Effect.Surveil payload -> Zones.surveil (settleWith runSubgame) resolving source controller legal payload
-  Effect.Fateseal payload -> Zones.fateseal resolving source controller legal payload
-  Effect.Clash payload -> Zones.clash resolving source controller legal payload
-  Effect.AsYouCascade payload -> Zones.asYouCascade (applyOneEffect Nothing) runSubgame resolving source controller legal chosen payload
-  Effect.Explore payload -> Zones.explore (settleWith runSubgame) resolving source controller legal payload
-  Effect.Connive payload -> Zones.connive (settleWith runSubgame) resolving source controller legal payload
-  Effect.Discard payload -> Zones.discard (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.LoseLife payload -> Zones.loseLife (settleWith runSubgame) resolving source controller legal payload
-  Effect.GainLife payload -> Zones.gainLife (settleWith runSubgame) resolving source controller legal payload
-  Effect.ExchangeLifeTotals payload -> Zones.exchangeLifeTotals (settleWith runSubgame) resolving controller legal payload
-  Effect.ExchangeValues payload -> Zones.exchangeValues (settleWith runSubgame) resolving source controller legal payload
-  Effect.SetLifeTotal payload -> Zones.setLifeTotal (settleWith runSubgame) resolving source controller legal payload
-  Effect.LoseGame payload -> Zones.loseGame resolving source controller legal payload
-  Effect.WinGame payload -> Zones.winGame resolving source controller legal payload
-  Effect.DrawGame -> Zones.drawGame source controller
-  Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) source controller
-  Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolving source controller legal payload
-  Effect.DecreaseSpeed payload -> Zones.decreaseSpeed resolving source controller legal payload
-  Effect.PlayerSacrifices payload -> Zones.playerSacrifices (settleWith runSubgame) resolving source controller legal payload
-  Effect.Vote payload -> Zones.vote resolving source controller legal payload
-  Effect.Bid payload -> Zones.bid resolving source controller legal payload
-  Effect.Create payload -> Objects.create (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.Conjure payload -> Objects.conjure (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.CreateCopy payload -> Objects.createCopy (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.BecomeCopy payload -> Objects.becomeCopy resolving source controller legal chosen payload
-  Effect.CopyStackObject payload -> Objects.copyStackObject resolving source controller legal payload
-  Effect.SetX payload -> Objects.setX resolving source controller legal payload
-  Effect.ChooseNewTargets payload -> Objects.chooseNewTargets resolving source controller legal payload
-  Effect.ChangeTargets payload -> Objects.changeTargets resolving source controller legal payload
-  Effect.ArmDelayedTrigger payload -> Objects.armDelayedTrigger resolving source controller legal payload
-  Effect.Replace payload -> Objects.replace resolving source controller legal payload
-  Effect.PreventNextDamage payload -> Objects.preventNextDamage resolving source controller legal payload
-  Effect.LaterPayment payload -> Objects.laterPayment resolving source controller legal payload
-  Effect.PreventAllDamage payload -> Objects.preventAllDamage resolving source controller legal payload
-  Effect.NextDamageInstance payload -> Objects.nextDamageInstance resolving source controller legal payload
-  Effect.RedirectDamage payload -> Objects.redirectDamage resolving source controller legal payload
-  Effect.SkipPhase payload -> Objects.skipPhase resolving source controller legal payload
-  Effect.AffectPlayers payload -> Objects.affectPlayers resolving source controller legal payload
-  Effect.RequireBlock payload -> Objects.requireBlock resolving source controller legal payload
-  Effect.Prohibit payload -> Objects.prohibit resolving source controller legal payload
-  Effect.ForbidAttack payload -> Objects.forbidAttack resolving source controller legal payload
-  Effect.ForbidBeingBlocked payload -> Objects.forbidBeingBlocked resolving source controller legal payload
-  Effect.WaiveRule payload -> Objects.waiveRule resolving source controller legal payload
-  Effect.RequireAttack payload -> Objects.requireAttack resolving source controller legal payload
-  Effect.CreateEmblem payload -> Objects.createEmblem resolving source controller legal payload
-  Effect.BecomeMonarch payload -> Objects.becomeMonarch resolving source controller legal payload
-  Effect.TakeTheInitiative payload -> Objects.takeTheInitiative resolving source controller legal payload
-  Effect.Designate payload -> Objects.designate resolving source controller legal payload
-  Effect.SetClassLevel payload -> Objects.setClassLevel legal payload
-  Effect.Undesignate payload -> Objects.undesignate resolving source controller legal payload
-  Effect.SetHalfLocked payload -> Objects.setHalfLocked resolving source controller legal payload
-  Effect.BecomeProtector payload -> Objects.becomeProtector controller legal payload
-  Effect.CounterAndMark payload -> Objects.counterAndMark controller legal payload
-  Effect.Mentor payload -> Objects.mentor source controller legal payload
-  Effect.Exploit -> Objects.exploit (settleWith runSubgame) resolving source controller legal
-  Effect.GiveGift -> Objects.giveGift controller
+applyOneEffect :: Maybe GameState.GameState -> Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
+applyOneEffect began runSubgame resolution chosen effect = case effect of
+  Effect.DealDamage payload -> Damage.dealDamage runPreventionRiders settleWith runSubgame resolution payload
+  Effect.Fight payload -> Damage.fight runPreventionRiders settleWith runSubgame resolution payload
+  Effect.ModifyTarget payload -> Damage.modifyTarget began resolution chosen payload
+  Effect.ChangeText payload -> Damage.changeText resolution payload
+  Effect.AddMana payload -> Damage.addMana resolution payload
+  Effect.ActivateManaAbilities payload -> Damage.activateManaAbilities performManaAbility runSubgame resolution payload
+  Effect.MoveMana payload -> Damage.moveMana (settleWith runSubgame) resolution payload
+  Effect.Search payload -> Damage.search (settleWith runSubgame) performManaAbility runSubgame resolution payload
+  Effect.ExileAllGraveyards -> Damage.exileAllGraveyards (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
+  Effect.ExileHandThenDraw -> Damage.exileHandThenDraw (settleWith runSubgame) (Resolution.controller resolution)
+  Effect.Note kind -> Damage.noteFor resolution kind
+  Effect.RestartGame payload -> Damage.restartGame performHandAction runSubgame resolution payload
+  Effect.PlaySubgame payload -> Damage.playSubgame runSubgame (Resolution.resolving resolution) payload
+  Effect.ChoosePlayer payload -> Damage.choosePlayer resolution payload
+  Effect.ChoosePlayerAtRandom payload -> Damage.choosePlayerAtRandom resolution payload
+  Effect.ChooseDamageSource payload -> Damage.chooseDamageSource resolution payload
+  Effect.ChooseCastSpell payload -> Damage.chooseCastSpell resolution payload
+  Effect.ChoosePermanents payload -> Damage.choosePermanents resolution payload
+  Effect.ChooseGroup payload -> Damage.chooseGroup resolution payload
+  Effect.RollDie payload -> Damage.rollDieArm proposeDice runSubgame resolution payload
+  Effect.Rethrow -> Damage.rethrow throwDice runSubgame (Resolution.resolving resolution) (Resolution.controller resolution)
+  Effect.RerollStoredResults payload -> Damage.rerollStoredResults throwDice runSubgame resolution payload
+  Effect.FlipCoin payload -> Damage.flipCoinArm settleWith runSubgame resolution chosen payload
+  Effect.Guess payload -> Zones.guess resolution chosen payload
+  Effect.ControlPlayerNext payload -> Damage.controlPlayerNext resolution payload
+  Effect.ControlPlayerThisResolution payload -> Damage.controlPlayerThisResolution (Resolution.controller resolution) (Resolution.legal resolution) payload
+  Effect.Destroy payload -> Damage.destroy (settleWith runSubgame) resolution chosen payload
+  Effect.Sacrifice payload -> Damage.sacrifice (settleWith runSubgame) resolution chosen payload
+  Effect.TurnFaceDown payload -> Damage.turnFaceDown resolution payload
+  Effect.TurnFaceUp payload -> Damage.turnFaceUp resolution payload
+  Effect.RemoveFromCombat payload -> Damage.removeFromCombat resolution payload
+  Effect.BecomesBlocked payload -> Damage.becomesBlocked (Resolution.legal resolution) payload
+  Effect.BlockAttacker payload -> Damage.blockAttacker resolution payload
+  Effect.JoinAttack payload -> Damage.joinAttack resolution payload
+  Effect.ReselectAttack payload -> Damage.reselectAttack resolution payload
+  Effect.SwitchBlockers payload -> Damage.switchBlockers (Resolution.legal resolution) payload
+  Effect.ExchangeBlocks payload -> Damage.exchangeBlocks (Resolution.legal resolution) payload
+  Effect.MoveToZone payload -> Zones.moveToZone (settleWith runSubgame) resolution chosen payload
+  Effect.ExchangeZones payload -> Zones.exchangeZones (settleWith runSubgame) resolution payload
+  Effect.ExchangeCardZones payload -> Zones.exchangeCardZones (settleWith runSubgame) resolution chosen payload
+  Effect.ShuffleIntoLibrary payload -> Zones.shuffleIntoLibrary (settleWith runSubgame) resolution payload
+  Effect.SetOwner payload -> Zones.setOwner resolution payload
+  Effect.ExchangeOwnership payload -> Zones.exchangeOwnership resolution payload
+  Effect.Ante payload -> Zones.ante (settleWith runSubgame) resolution payload
+  Effect.PutSticker payload -> Zones.putSticker resolution chosen payload
+  Effect.Shuffle payload -> Zones.shuffle Set.empty resolution payload
+  Effect.OfferCast payload -> Zones.offerCastArm offerCast runSubgame resolution chosen payload
+  Effect.OfferNamedCopy payload -> Zones.offerNamedCopy (offerOutsideCopy runSubgame (Resolution.resolving resolution)) (instructionGatePaid runSubgame resolution) resolution payload
+  Effect.OfferNotedCopy payload -> Zones.offerNotedCopy (offerOutsideCopy runSubgame (Resolution.resolving resolution)) resolution payload
+  Effect.GrantPlayFromExile payload -> Zones.grantPlayFromExile resolution payload
+  Effect.GrantCopyCast payload -> Zones.grantCopyCast resolution payload
+  Effect.GrantLookAtExiled payload -> Zones.grantLookAtExiled resolution payload
+  Effect.MakePlotted payload -> Zones.makePlotted resolution payload
+  Effect.MakeForetold payload -> Zones.makeForetold resolution payload
+  Effect.MakeWarped payload -> Zones.makeWarped resolution payload
+  Effect.Heal payload -> Zones.healArm resolution payload
+  Effect.ForEach payload -> Zones.forEach (settleWith runSubgame) (Monad.void . Damage.dealBatch runPreventionRiders settleWith runSubgame) applyEffectAsOf memberOffers (announceWith runSubgame (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution)) runSubgame resolution chosen payload
+  Effect.ForEachNumber payload -> Zones.forEachNumber (settleWith runSubgame) applyLoopBody numberOffers (announceWith runSubgame (Resolution.resolving resolution) (Resolution.source resolution) (Resolution.controller resolution)) runSubgame resolution chosen payload
+  Effect.Repeat payload -> Zones.repeatArm applyLoopBody (instructionGatePaid runSubgame resolution) runSubgame resolution chosen payload
+  Effect.RepeatIf payload -> Zones.repeatIf applyLoopBody runSubgame resolution chosen payload
+  Effect.Discover payload -> Zones.discover applyLoopBody runSubgame resolution chosen payload
+  Effect.Draw payload -> Zones.draw (settleWith runSubgame) resolution payload
+  Effect.Mill payload -> Zones.mill (settleWith runSubgame) resolution payload
+  Effect.Reveal payload -> Zones.reveal resolution chosen payload
+  Effect.LookAt payload -> Zones.lookAt resolution chosen payload
+  Effect.Arrange payload -> Zones.arrange resolution chosen payload
+  Effect.Scry payload -> Zones.scry (settleWith runSubgame) resolution payload
+  Effect.Surveil payload -> Zones.surveil (settleWith runSubgame) resolution payload
+  Effect.Fateseal payload -> Zones.fateseal resolution payload
+  Effect.Clash payload -> Zones.clash resolution payload
+  Effect.AsYouCascade payload -> Zones.asYouCascade (applyOneEffect Nothing) runSubgame resolution chosen payload
+  Effect.Explore payload -> Zones.explore (settleWith runSubgame) resolution payload
+  Effect.Connive payload -> Zones.connive (settleWith runSubgame) resolution payload
+  Effect.Discard payload -> Zones.discard (settleWith runSubgame) resolution chosen payload
+  Effect.LoseLife payload -> Zones.loseLife (settleWith runSubgame) resolution payload
+  Effect.GainLife payload -> Zones.gainLife (settleWith runSubgame) resolution payload
+  Effect.ExchangeLifeTotals payload -> Zones.exchangeLifeTotals (settleWith runSubgame) resolution payload
+  Effect.ExchangeValues payload -> Zones.exchangeValues (settleWith runSubgame) resolution payload
+  Effect.SetLifeTotal payload -> Zones.setLifeTotal (settleWith runSubgame) resolution payload
+  Effect.LoseGame payload -> Zones.loseGame resolution payload
+  Effect.WinGame payload -> Zones.winGame resolution payload
+  Effect.DrawGame -> Zones.drawGame (Resolution.source resolution) (Resolution.controller resolution)
+  Effect.RedistributeLifeTotals -> Zones.redistributeLifeTotals (settleWith runSubgame) (Resolution.source resolution) (Resolution.controller resolution)
+  Effect.IncreaseSpeed payload -> Zones.increaseSpeed resolution payload
+  Effect.DecreaseSpeed payload -> Zones.decreaseSpeed resolution payload
+  Effect.PlayerSacrifices payload -> Zones.playerSacrifices (settleWith runSubgame) resolution payload
+  Effect.Vote payload -> Zones.vote resolution payload
+  Effect.Bid payload -> Zones.bid resolution payload
+  Effect.Create payload -> Objects.create (settleWith runSubgame) resolution chosen payload
+  Effect.Conjure payload -> Objects.conjure (settleWith runSubgame) resolution chosen payload
+  Effect.CreateCopy payload -> Objects.createCopy (settleWith runSubgame) resolution chosen payload
+  Effect.BecomeCopy payload -> Objects.becomeCopy resolution chosen payload
+  Effect.CopyStackObject payload -> Objects.copyStackObject resolution payload
+  Effect.SetX payload -> Objects.setX resolution payload
+  Effect.ChooseNewTargets payload -> Objects.chooseNewTargets resolution payload
+  Effect.ChangeTargets payload -> Objects.changeTargets resolution payload
+  Effect.ArmDelayedTrigger payload -> Objects.armDelayedTrigger resolution payload
+  Effect.Replace payload -> Objects.replace resolution payload
+  Effect.PreventNextDamage payload -> Objects.preventNextDamage resolution payload
+  Effect.LaterPayment payload -> Objects.laterPayment resolution payload
+  Effect.PreventAllDamage payload -> Objects.preventAllDamage resolution payload
+  Effect.NextDamageInstance payload -> Objects.nextDamageInstance resolution payload
+  Effect.RedirectDamage payload -> Objects.redirectDamage resolution payload
+  Effect.SkipPhase payload -> Objects.skipPhase resolution payload
+  Effect.AffectPlayers payload -> Objects.affectPlayers resolution payload
+  Effect.RequireBlock payload -> Objects.requireBlock resolution payload
+  Effect.Prohibit payload -> Objects.prohibit resolution payload
+  Effect.ForbidAttack payload -> Objects.forbidAttack resolution payload
+  Effect.ForbidBeingBlocked payload -> Objects.forbidBeingBlocked resolution payload
+  Effect.WaiveRule payload -> Objects.waiveRule resolution payload
+  Effect.RequireAttack payload -> Objects.requireAttack resolution payload
+  Effect.CreateEmblem payload -> Objects.createEmblem resolution payload
+  Effect.BecomeMonarch payload -> Objects.becomeMonarch resolution payload
+  Effect.TakeTheInitiative payload -> Objects.takeTheInitiative resolution payload
+  Effect.Designate payload -> Objects.designate resolution payload
+  Effect.SetClassLevel payload -> Objects.setClassLevel (Resolution.legal resolution) payload
+  Effect.Undesignate payload -> Objects.undesignate resolution payload
+  Effect.SetHalfLocked payload -> Objects.setHalfLocked resolution payload
+  Effect.BecomeProtector payload -> Objects.becomeProtector (Resolution.controller resolution) (Resolution.legal resolution) payload
+  Effect.CounterAndMark payload -> Objects.counterAndMark (Resolution.controller resolution) (Resolution.legal resolution) payload
+  Effect.Mentor payload -> Objects.mentor resolution payload
+  Effect.Exploit -> Objects.exploit (settleWith runSubgame) resolution
+  Effect.GiveGift -> Objects.giveGift (Resolution.controller resolution)
   Effect.ItBecomes payload -> Objects.itBecomes payload
-  Effect.Attach payload -> Objects.attach resolving source legal payload
-  Effect.AttachAsThoughCreature payload -> Objects.attachAsThoughCreature source legal payload
-  Effect.AttachTarget payload -> Objects.attachTarget resolving source controller legal payload
-  Effect.AttachTargetToEach payload -> Objects.attachTargetToEach resolving source controller legal payload
-  Effect.AttachBound payload -> Objects.attachBound resolving source controller legal payload
-  Effect.AttachAll payload -> Objects.attachAll resolving source controller legal chosen payload
-  Effect.Unattach payload -> Objects.unattach resolving source controller legal chosen payload
-  Effect.ExileHaunting payload -> Objects.exileHaunting (settleWith runSubgame) resolving legal payload
-  Effect.Counter payload -> Counters.counter (settleWith runSubgame) resolving source controller legal payload
-  Effect.PutCounters payload -> Counters.putCounters resolving source controller legal chosen payload
-  Effect.Divide payload -> Counters.divide resolving source controller legal payload
-  Effect.PutCountersFrom payload -> Counters.putCountersFrom resolving source controller legal payload
-  Effect.PutCounterOfEachKind payload -> Counters.putCounterOfEachKind resolving source controller legal chosen payload
-  Effect.ChooseCardName payload -> Counters.chooseCardName resolving source controller legal payload
-  Effect.ChooseQuality payload -> Counters.chooseQuality resolving source controller legal payload
-  Effect.FromOutsideTheGame payload -> Counters.fromOutsideTheGame source controller payload
-  Effect.ExileThisSpell -> Counters.exileThisSpell (settleWith runSubgame) resolving
-  Effect.RemoveCounters payload -> Counters.removeCounters resolving source controller legal payload
-  Effect.RemoveCountersAmong payload -> Counters.removeCountersAmong resolving source controller legal payload
-  Effect.MoveCounters payload -> Counters.moveCounters resolving source controller legal payload
-  Effect.Proliferate payload -> Counters.proliferate resolving source controller legal payload
-  Effect.Bolster payload -> Counters.bolster resolving source controller legal payload
-  Effect.Adapt payload -> Counters.adapt resolving source controller legal payload
-  Effect.Earthbend payload -> Counters.earthbendArm applyEffectWith runSubgame resolving source controller legal chosen payload
-  Effect.Airbend payload -> Counters.airbend applyEffectWith runSubgame resolving source controller legal chosen payload
-  Effect.Assimilate payload -> Counters.assimilate applyEffectWith runSubgame resolving source controller legal chosen payload
-  Effect.Firebend payload -> Counters.firebend applyEffectWith runSubgame resolving source controller legal chosen payload
-  Effect.Amass payload -> Counters.amass (settleWith runSubgame) resolving source controller legal payload
-  Effect.Blight payload -> Counters.blight resolving source controller legal payload
-  Effect.TemptWithTheRing -> Counters.temptWithTheRing controller
-  Effect.OpenAttraction -> Counters.openAttraction (settleWith runSubgame) controller
-  Effect.RollToVisit -> rollToVisit runSubgame controller
-  Effect.Assemble payload -> Counters.assemble (settleWith runSubgame) resolving source controller legal payload
-  Effect.Reassemble payload -> Counters.reassemble applyEffectWith runSubgame resolving source controller legal chosen payload
-  Effect.Crank -> Counters.crank controller
-  Effect.Planeswalk p -> Counters.planeswalk resolving source controller legal p
-  Effect.ChaosEnsues ref -> Counters.chaosEnsues resolving source controller legal ref
-  Effect.RollPlanarDie -> Counters.rollPlanarDie (throwRecorded runSubgame) controller
-  Effect.Abandon -> Counters.abandon source
-  Effect.SetInMotion ref -> Counters.setInMotion resolving source controller legal ref
-  Effect.ClaimPrize -> Counters.claimPrize controller
-  Effect.Forage -> Counters.forage (settleWith runSubgame) resolving source controller
-  Effect.Populate mSlot -> Counters.populate (settleWith runSubgame) resolving controller mSlot
-  Effect.TimeTravel -> Counters.timeTravel resolving controller
-  Effect.Recruit -> Counters.recruit (settleWith runSubgame) controller
-  Effect.Learn -> Counters.learn (settleWith runSubgame) resolving source controller
-  Effect.Cloak payload -> Counters.cloak (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.ManifestDread payload -> Counters.manifestDread (settleWith runSubgame) resolving source controller legal payload
-  Effect.Venture payload -> Counters.venture controller payload
-  Effect.GainPlayerCounters payload -> Counters.gainPlayerCounters resolving source controller legal payload
-  Effect.RemovePlayerCounters payload -> Counters.removePlayerCounters resolving source controller legal payload
-  Effect.PayAny payload -> Counters.payAny (settleWith runSubgame) (payManaUnits runSubgame legal source) resolving source controller legal payload
-  Effect.ChooseNumber payload -> Counters.chooseNumber resolving source controller legal payload
-  Effect.BindAmount payload -> Counters.bindAmount resolving source controller legal payload
-  Effect.BindPlayers payload -> Counters.bindPlayers resolving source controller legal payload
-  Effect.BindObjects payload -> Counters.bindObjects resolving source controller legal chosen payload
-  Effect.BindLeaders payload -> Counters.bindLeaders resolving source controller legal payload
-  Effect.Tap payload -> Counters.tap resolving source controller legal payload
-  Effect.Untap payload -> Counters.untap resolving source controller legal chosen payload
-  Effect.Detain payload -> Counters.detain resolving source controller legal payload
-  Effect.Goad payload -> Counters.goad resolving source controller legal payload
-  Effect.Pair payload -> Counters.pair resolving source controller legal chosen payload
-  Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolving source controller legal payload
-  Effect.ReturnDuringNextUntap ref -> Counters.returnDuringNextUntap resolving source controller legal ref
-  Effect.Transform payload -> Counters.transform resolving source controller legal chosen payload
-  Effect.Convert payload -> Counters.convert resolving source controller legal chosen payload
-  Effect.Flip payload -> Counters.flipArm resolving source controller legal payload
-  Effect.Meld payload -> Counters.meld (settleWith runSubgame) resolving source controller legal payload
-  Effect.PhaseOut payload -> Counters.phaseOut resolving source controller legal payload
-  Effect.AddPhases payload -> Counters.addPhases controller payload
+  Effect.Attach payload -> Objects.attach resolution payload
+  Effect.AttachAsThoughCreature payload -> Objects.attachAsThoughCreature (Resolution.source resolution) (Resolution.legal resolution) payload
+  Effect.AttachTarget payload -> Objects.attachTarget resolution payload
+  Effect.AttachTargetToEach payload -> Objects.attachTargetToEach resolution payload
+  Effect.AttachBound payload -> Objects.attachBound resolution payload
+  Effect.AttachAll payload -> Objects.attachAll resolution chosen payload
+  Effect.Unattach payload -> Objects.unattach resolution chosen payload
+  Effect.ExileHaunting payload -> Objects.exileHaunting (settleWith runSubgame) (Resolution.resolving resolution) (Resolution.legal resolution) payload
+  Effect.Counter payload -> Counters.counter (settleWith runSubgame) resolution payload
+  Effect.PutCounters payload -> Counters.putCounters resolution chosen payload
+  Effect.Divide payload -> Counters.divide resolution payload
+  Effect.PutCountersFrom payload -> Counters.putCountersFrom resolution payload
+  Effect.PutCounterOfEachKind payload -> Counters.putCounterOfEachKind resolution chosen payload
+  Effect.ChooseCardName payload -> Counters.chooseCardName resolution payload
+  Effect.ChooseQuality payload -> Counters.chooseQuality resolution payload
+  Effect.FromOutsideTheGame payload -> Counters.fromOutsideTheGame (Resolution.source resolution) (Resolution.controller resolution) payload
+  Effect.ExileThisSpell -> Counters.exileThisSpell (settleWith runSubgame) (Resolution.resolving resolution)
+  Effect.RemoveCounters payload -> Counters.removeCounters resolution payload
+  Effect.RemoveCountersAmong payload -> Counters.removeCountersAmong resolution payload
+  Effect.MoveCounters payload -> Counters.moveCounters resolution payload
+  Effect.Proliferate payload -> Counters.proliferate resolution payload
+  Effect.Bolster payload -> Counters.bolster resolution payload
+  Effect.Adapt payload -> Counters.adapt resolution payload
+  Effect.Earthbend payload -> Counters.earthbendArm applyEffectWith runSubgame resolution chosen payload
+  Effect.Airbend payload -> Counters.airbend applyEffectWith runSubgame resolution chosen payload
+  Effect.Assimilate payload -> Counters.assimilate applyEffectWith runSubgame resolution chosen payload
+  Effect.Firebend payload -> Counters.firebend applyEffectWith runSubgame resolution chosen payload
+  Effect.Amass payload -> Counters.amass (settleWith runSubgame) resolution payload
+  Effect.Blight payload -> Counters.blight resolution payload
+  Effect.TemptWithTheRing -> Counters.temptWithTheRing (Resolution.controller resolution)
+  Effect.OpenAttraction -> Counters.openAttraction (settleWith runSubgame) (Resolution.controller resolution)
+  Effect.RollToVisit -> rollToVisit runSubgame (Resolution.controller resolution)
+  Effect.Assemble payload -> Counters.assemble (settleWith runSubgame) resolution payload
+  Effect.Reassemble payload -> Counters.reassemble applyEffectWith runSubgame resolution chosen payload
+  Effect.Crank -> Counters.crank (Resolution.controller resolution)
+  Effect.Planeswalk p -> Counters.planeswalk resolution p
+  Effect.ChaosEnsues ref -> Counters.chaosEnsues resolution ref
+  Effect.RollPlanarDie -> Counters.rollPlanarDie (throwRecorded runSubgame) (Resolution.controller resolution)
+  Effect.Abandon -> Counters.abandon (Resolution.source resolution)
+  Effect.SetInMotion ref -> Counters.setInMotion resolution ref
+  Effect.ClaimPrize -> Counters.claimPrize (Resolution.controller resolution)
+  Effect.Forage -> Counters.forage (settleWith runSubgame) resolution
+  Effect.Populate mSlot -> Counters.populate (settleWith runSubgame) (Resolution.resolving resolution) (Resolution.controller resolution) mSlot
+  Effect.TimeTravel -> Counters.timeTravel (Resolution.resolving resolution) (Resolution.controller resolution)
+  Effect.Recruit -> Counters.recruit (settleWith runSubgame) (Resolution.controller resolution)
+  Effect.Learn -> Counters.learn (settleWith runSubgame) resolution
+  Effect.Cloak payload -> Counters.cloak (settleWith runSubgame) resolution chosen payload
+  Effect.ManifestDread payload -> Counters.manifestDread (settleWith runSubgame) resolution payload
+  Effect.Venture payload -> Counters.venture (Resolution.controller resolution) payload
+  Effect.GainPlayerCounters payload -> Counters.gainPlayerCounters resolution payload
+  Effect.RemovePlayerCounters payload -> Counters.removePlayerCounters resolution payload
+  Effect.PayAny payload -> Counters.payAny (settleWith runSubgame) (payManaUnits runSubgame (Resolution.legal resolution) (Resolution.source resolution)) resolution payload
+  Effect.ChooseNumber payload -> Counters.chooseNumber resolution payload
+  Effect.BindAmount payload -> Counters.bindAmount resolution payload
+  Effect.BindPlayers payload -> Counters.bindPlayers resolution payload
+  Effect.BindObjects payload -> Counters.bindObjects resolution chosen payload
+  Effect.BindLeaders payload -> Counters.bindLeaders resolution payload
+  Effect.Tap payload -> Counters.tap resolution payload
+  Effect.Untap payload -> Counters.untap resolution chosen payload
+  Effect.Detain payload -> Counters.detain resolution payload
+  Effect.Goad payload -> Counters.goad resolution payload
+  Effect.Pair payload -> Counters.pair resolution chosen payload
+  Effect.DoesNotUntapNext payload -> Counters.doesNotUntapNext resolution payload
+  Effect.ReturnDuringNextUntap ref -> Counters.returnDuringNextUntap resolution ref
+  Effect.Transform payload -> Counters.transform resolution chosen payload
+  Effect.Convert payload -> Counters.convert resolution chosen payload
+  Effect.Flip payload -> Counters.flipArm resolution payload
+  Effect.Meld payload -> Counters.meld (settleWith runSubgame) resolution payload
+  Effect.PhaseOut payload -> Counters.phaseOut resolution payload
+  Effect.AddPhases payload -> Counters.addPhases (Resolution.controller resolution) payload
   Effect.AddStep payload -> Counters.addStep payload
   Effect.EndTurn -> Counters.endTurn runDamageRewriteEffect runReplacementEffects runSubgame
   Effect.EndCombatPhase -> Counters.endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame
-  Effect.GainControl payload -> Counters.gainControl resolving source controller legal payload
-  Effect.ExchangeControl payload -> Counters.exchangeControl resolving source controller legal payload
-  Effect.TakeExtraTurn payload -> Counters.takeExtraTurnArm resolving source controller legal payload
+  Effect.GainControl payload -> Counters.gainControl resolution payload
+  Effect.ExchangeControl payload -> Counters.exchangeControl resolution payload
+  Effect.TakeExtraTurn payload -> Counters.takeExtraTurnArm resolution payload
   Effect.ReverseTurnOrder -> Counters.reverseTurnOrder
 
 -- The no-subgame executor, for a test that drives one effect directly: a
 -- PlaySubgame resolves as a draw here (see noSubgame).
 applyEffect :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-applyEffect = applyEffectWith Common.noSubgame
+applyEffect resolving source controller legal = applyEffectWith Common.noSubgame Resolution.MkResolution {Resolution.resolving = resolving, Resolution.source = source, Resolution.controller = controller, Resolution.legal = legal}
 
 -- CR 615.5: run the additional effect of every prevention that has just been
 -- applied, draining StoredEffects.pendingPreventionRiders. Every caller runs it
@@ -982,7 +975,7 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
       RiderObligation.Mandatory -> pure True
       RiderObligation.Optional -> do
         gs <- State.get
-        if Common.clauseIsImpossible Feasibility.AsOption src src controller targets gs (Mint.mandatory (PreventionRider.effects rider))
+        if Common.clauseIsImpossible Feasibility.AsOption (Resolution.ofSource src controller targets) gs (Mint.mandatory (PreventionRider.effects rider))
           then pure False
           else (== OptionalDecision.Exercises) <$> Game.choose (Prompt.ChoosePreventionRider (Decide.deciderFor controller gs) controller src damagers amount)
     Monad.when runs (runRider runSubgame targets rider)
@@ -1268,7 +1261,7 @@ runDamageRewriteEffect runSubgame pending = do
       attempted = PendingReplacementEffect.effects pending
       fallback = PendingReplacementEffect.ifCant pending
       run = do
-        cant <- State.gets (\now -> not (Foldable.null fallback) && Common.clauseIsImpossible Feasibility.AsCost src src controller targets now (Mint.mandatory attempted))
+        cant <- State.gets (\now -> not (Foldable.null fallback) && Common.clauseIsImpossible Feasibility.AsCost (Resolution.ofSource src controller targets) now (Mint.mandatory attempted))
         Monad.void (Event.payingOnResolution False (runCarrying runSubgame src controller Map.empty targets (if cant then fallback else attempted)))
   -- CR 607.5: the effects read the source's links as the abilities it had as
   -- they began, so Olag, Ludevic's Hubris's counters, put after it becomes a
@@ -1303,19 +1296,12 @@ runDamageRewriteEffect runSubgame pending = do
 -- modes to bind.
 performHandAction :: Game.Type.Game Result.Result -> HandActionPerformer.HandActionPerformer
 performHandAction runSubgame source player =
-  Foldable.traverse_
-    ( applyEffectWith
-        runSubgame
-        source
-        source
-        player
-        -- CR 115.1: the reserved self slot is NOT a target, so there is no CR
-        -- 608.2b legality question -- the card is in the acting player's hand, or
-        -- is their vanguard, by construction. Binding it is how "this card" is
-        -- expressible with no self-variant opcode.
-        (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject source)))
-        (Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject source)))
-    )
+  -- CR 115.1: the reserved self slot is NOT a target, so there is no CR
+  -- 608.2b legality question -- the card is in the acting player's hand, or
+  -- is their vanguard, by construction. Binding it is how "this card" is
+  -- expressible with no self-variant opcode.
+  let self = Map.singleton Binding.triggerSource (Set.singleton (Recipient.ToObject source))
+   in Foldable.traverse_ (applyEffectWith runSubgame (Resolution.ofSource source player self) self)
 
 -- | CR 701.52a: roll a six-sided die to visit this player's Attractions. A die
 -- roll like any other (CR 706), then the result the Visit triggers read.
@@ -2151,7 +2137,7 @@ performManaAbility runSubgame =
 performManaPayGate :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
 performManaPayGate runSubgame source controller cIdx gate answers = do
   let offerAt = Maybe.fromMaybe cIdx (PayGate.offeredAt gate)
-  asked <- maybe (payGatePaid runSubgame source source controller (PayOffer.AtClause (ModeIndex.MkModeIndex 0) cIdx) Map.empty Nothing Set.empty Nothing gate) pure (Map.lookup offerAt answers)
+  asked <- maybe (payGatePaid runSubgame (Resolution.ofSource source controller Map.empty) (PayOffer.AtClause (ModeIndex.MkModeIndex 0) cIdx) Nothing Set.empty Nothing gate) pure (Map.lookup offerAt answers)
   pure (not (Set.null (Common.branchSelects (PayGate.branch gate) asked)), Map.insert offerAt asked answers)
 
 -- CR 605.4a: apply one triggered mana ability where it stands. CR 605.1b's
@@ -2212,7 +2198,7 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
         runClause acc (mi, cIdx, clause) = do
           now <- State.get
           let env = Map.union acc bound
-              holds = Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere now) (Slots.effectContext now source controller source env (PendingTrigger.bindings pending)) now source) (Clause.condition clause)
+              holds = Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere now) (Slots.effectContext now (Resolution.ofSource source controller env) (PendingTrigger.bindings pending)) now source) (Clause.condition clause)
           accepted <-
             if not holds
               then pure Nothing
@@ -2227,7 +2213,7 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
                           pure (made |> (pid, decision))
                       )
                       Seq.empty
-                      (Common.apnapDecidersOf asker env source source controller now)
+                      (Common.apnapDecidersOf asker (Resolution.ofSource source controller env) now)
                   let yes = Set.fromList (fmap (Recipient.ToPlayer . fst) (filter ((== OptionalDecision.Exercises) . snd) (Foldable.toList answers)))
                   pure (if Set.null yes then Nothing else Just yes)
           case accepted of
@@ -2309,7 +2295,7 @@ runCarrying runSubgame holder controller fixed =
           (Common.overHolderBindings holder (\x -> Map.withoutKeys x defined) gs)
             { GameState.detachedBindings = Map.adjust (\x -> Map.withoutKeys x defined) holder (GameState.detachedBindings gs)
             }
-        applyEffectWith runSubgame holder holder controller env env effect
+        applyEffectWith runSubgame (Resolution.ofSource holder controller env) env effect
         after <- State.get
         let carried = Binding.recipientsBySlot (Binding.targetsOf (holderBindings after)) (holderBindings after)
         pure (Map.union (Map.filter (not . Set.null) (Map.restrictKeys carried defined)) bound)
@@ -2440,16 +2426,18 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
                 (Binding.you, Set.singleton (Recipient.ToPlayer pid))
               ]
       Foldable.for_ (Modal.forcedSelection every (Modal.Type.selection modal)) $ \selection ->
-        Foldable.traverse_ (applyEffectWith runSubgame oid oid pid bound bound) (Modal.modesEffects selection modal)
+        Foldable.traverse_ (applyEffectWith runSubgame (Resolution.ofSource oid pid bound) bound) (Modal.modesEffects selection modal)
       pure True
 
 -- CR 101.4: the choices of an instruction Common.announces names, made under
 -- `legal` and not acted on, in a state the caller undoes (Common.announcing).
 announceWith :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game ()
-announceWith runSubgame resolving source controller effect legal = case effect of
-  Effect.PlayerSacrifices payload -> Zones.announceSacrifices resolving source controller legal payload
-  Effect.Discard payload -> Zones.announceDiscard resolving source controller legal payload
-  _ -> applyEffectWith runSubgame resolving source controller legal legal effect
+announceWith runSubgame resolving source controller effect legal =
+  let resolution = Resolution.MkResolution {Resolution.resolving = resolving, Resolution.source = source, Resolution.controller = controller, Resolution.legal = legal}
+   in case effect of
+        Effect.PlayerSacrifices payload -> Zones.announceSacrifices resolution payload
+        Effect.Discard payload -> Zones.announceDiscard resolution payload
+        _ -> applyEffectWith runSubgame resolution legal effect
 
 -- CR 608.2c: a loop body's instructions in written order, each read against what
 -- the loop's earlier instructions bound -- a clause re-reads its bindings per
@@ -2458,12 +2446,12 @@ announceWith runSubgame resolving source controller effect legal = case effect o
 -- down win, being CR 608.2b's re-validated targets. Parun.ZoneChangeSpec's Ad
 -- Nauseam group proves it: the loss reads the card the body's own move put into
 -- the hand.
-applyLoopBody :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-applyLoopBody runSubgame resolving source controller legal chosen bodyDefined body =
+applyLoopBody :: Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+applyLoopBody runSubgame resolution chosen bodyDefined body =
   let applyOne began effect = do
-        defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (Slots.slotBindings resolving gs)) bodyDefined)
-        applyEffectAsOf began runSubgame resolving source controller (Map.union legal defined) (Map.union chosen defined) effect
-   in Common.applyClauseEffects resolving source applyOne (Foldable.toList body)
+        defined <- State.gets (\gs -> Map.restrictKeys (Binding.targetsOf (Slots.slotBindings (Resolution.resolving resolution) gs)) bodyDefined)
+        applyEffectAsOf began runSubgame (resolution {Resolution.legal = Map.union (Resolution.legal resolution) defined}) (Map.union chosen defined) effect
+   in Common.applyClauseEffects (Resolution.resolving resolution) (Resolution.source resolution) applyOne (Foldable.toList body)
 
 -- The offer itself: who was offered this gate's cost, and which of them paid?
 -- CR 118.12's MANDATORY limb is not offered: a mandatory cost the payer can
@@ -2505,22 +2493,22 @@ applyLoopBody runSubgame resolving source controller legal chosen bodyDefined bo
 -- `consequence` is what follows from the answers, where it is carried out here
 -- rather than by the caller (Common.joinsPayments, Common.announces), which no
 -- Jointly gate has.
-payGatePaid :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Maybe (Consequence.Consequence (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))) -> PayGate.PayGate -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
-payGatePaid runSubgame resolving source controller offer legal announced committed consequence gate =
+payGatePaid :: Game.Type.Game Result.Result -> Resolution.Resolution -> PayOffer.PayOffer -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Maybe (Consequence.Consequence (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))) -> PayGate.PayGate -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
+payGatePaid runSubgame resolution offer announced committed consequence gate =
   let mandatory g = g {PayGate.obligation = PayObligation.Mandatory}
-   in caused resolving source controller $ do
+   in caused resolution $ do
         gs <- State.get
-        let named = Common.announcedOnly announced (Common.apnapDecidersOf (PayGate.payer gate) legal resolving source controller gs)
+        let named = Common.announcedOnly announced (Common.apnapDecidersOf (PayGate.payer gate) resolution gs)
         case PayGate.grouping gate of
           -- A COMMITTED payer (Parun.Engine.Resolve.chosenBranch) already chose to
           -- pay when they announced the branch, so their offer is CR 118.12's
           -- mandatory limb: paid when CR 118.3 allows, and not asked.
           PayerGrouping.Severally ->
-            payOffers runSubgame resolving source controller offer legal consequence gate (fmap (\payer -> (payer, if Set.member payer committed then mandatory gate else gate)) named)
+            payOffers runSubgame resolution offer consequence gate (fmap (\payer -> (payer, if Set.member payer committed then mandatory gate else gate)) named)
           PayerGrouping.Jointly -> do
             let team = filter (\x -> Foldable.elem x (Game.stillPlaying gs)) named
-            shares <- jointOffer resolving source controller offer legal committed gate team
-            paid <- maybe (pure Map.empty) (payOffers runSubgame resolving source controller offer legal Nothing gate) shares
+            shares <- jointOffer resolution offer committed gate team
+            paid <- maybe (pure Map.empty) (payOffers runSubgame resolution offer Nothing gate) shares
             let together = Maybe.isJust shares && Foldable.all Maybe.isJust paid
             pure (Map.fromList (fmap (\payer -> (payer, Nothing)) named <> fmap (\payer -> (payer, if together then Just (Maybe.fromMaybe 0 (Monad.join (Map.lookup payer paid))) else Nothing)) team))
 
@@ -2531,18 +2519,18 @@ payGatePaid runSubgame resolving source controller offer legal announced committ
 -- either pays or does not, so there is no payment for it to join and no later
 -- player to choose ahead of, and what triggers on not paying still finds the
 -- source its sacrifice takes (Thought Lash).
-payOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Consequence.Consequence (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
-payOffers runSubgame resolving source controller offer legal consequence gate offers = do
+payOffers :: Game.Type.Game Result.Result -> Resolution.Resolution -> PayOffer.PayOffer -> Maybe (Consequence.Consequence (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))) -> PayGate.PayGate -> [(PlayerId.PlayerId, PayGate.PayGate)] -> Game.Type.Game (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))
+payOffers runSubgame resolution offer consequence gate offers = do
   gs <- State.get
   let offerTo payer = Maybe.fromMaybe gate (List.lookup payer offers)
       several = Foldable.length offers > 1
       answerOf (plan, chose) = Common.declinedWith (ChosenAhead.picked chose) (Common.payerAnswerOf gs plan)
       -- A player who does not pay then chooses for what follows, as "they".
       rehearse earlier payer = do
-        plan <- payGatePaidBy runSubgame resolving source controller offer (fmap (fmap answerOf) earlier) legal payer (offerTo payer)
+        plan <- payGatePaidBy runSubgame resolution offer (fmap (fmap answerOf) earlier) payer (offerTo payer)
         chose <- case consequence >>= Consequence.announce of
           Just choose
-            | several && Maybe.isNothing (snd plan) -> Common.announcing gs (Common.takenBy (fmap (fmap answerOf) earlier)) choose [Map.insert Binding.gatePlayers (Set.singleton (Recipient.ToPlayer payer)) legal]
+            | several && Maybe.isNothing (snd plan) -> Common.announcing gs (Common.takenBy (fmap (fmap answerOf) earlier)) choose [Map.insert Binding.gatePlayers (Set.singleton (Recipient.ToPlayer payer)) (Resolution.legal resolution)]
           _ -> pure []
         pure (plan, Maybe.fromMaybe Common.nothingAnnounced (Maybe.listToMaybe chose))
       -- Each payer's answer carries the option the payment was made with
@@ -2552,7 +2540,7 @@ payOffers runSubgame resolving source controller offer legal consequence gate of
       -- per-member offer; Parun.CardSpec's "CR 118.12 no card names the option
       -- paid outside a loop's per-member offer" keeps it out of card data.
       optionOf payer attempts = case Seq.viewr attempts of
-        _ :> (_, cost, _) -> Common.payGateOption (snd (Common.gateCostOf resolving source controller legal (offerTo payer) gs)) cost
+        _ :> (_, cost, _) -> Common.payGateOption (snd (Common.gateCostOf resolution (offerTo payer) gs)) cost
         Seq.EmptyR -> 0
       answeredBy made = fmap (\(payer, ((attempts, bound), _)) -> (payer, bound, optionOf payer attempts)) (Foldable.toList made)
       outcomesOf made = Map.fromList (fmap (\(payer, bound, option) -> (payer, option <$ bound)) (answeredBy made))
@@ -2575,19 +2563,19 @@ payOffers runSubgame resolving source controller offer legal consequence gate of
             spentOn branch = case branch of
               PayBranch.IfPaid _ -> Binding.Type.mana =<< Map.lookup Binding.paidMana paid
               _ -> Nothing
-        State.modify' (Common.foldPaid resolving paid)
+        State.modify' (Common.foldPaid (Resolution.resolving resolution) paid)
         Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
-          Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch) Nothing))))
+          Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action (Resolution.source resolution) Nothing (spentOn branch) (selected branch) Nothing))))
       -- The choices are what the consequence asks first, in the order given.
       perform made act = Replay.replaying (Foldable.concatMap (ChosenAhead.answers . snd . snd) made) (Consequence.perform act (outcomesOf made))
       inside = Monad.mfilter (\act -> several && Consequence.joins act) consequence
-  made <- payRehearsed runSubgame source (\payer -> Common.gateSubject resolving (offerTo payer) gs) False False rehearse (fmap (\act made -> settleUp made *> perform made act) inside) (fmap fst offers)
+  made <- payRehearsed runSubgame (Resolution.source resolution) (\payer -> Common.gateSubject (Resolution.resolving resolution) (offerTo payer) gs) False False rehearse (fmap (\act made -> settleUp made *> perform made act) inside) (fmap fst offers)
   Monad.when (Maybe.isNothing inside) (settleUp made)
   -- CR 118.12 / 608.2c: a payment is an action too, and what it ended is over
   -- before the clause it is for. Braids, Arisen Nightmare's scenario
   -- braids-arisen-nightmare-s-opponent-may-sacrifice-the-creature-her-sacrifice-returned
   -- proves it.
-  Common.observeAction (settleWith runSubgame) (Just resolving)
+  Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
   State.modify' Trigger.fileBoards
   Monad.when (Maybe.isNothing inside) (Foldable.for_ consequence (perform made))
   pure (outcomesOf made)
@@ -2616,10 +2604,10 @@ payOffers runSubgame resolving source controller offer legal consequence gate of
 -- A cost Common.jointComponent refuses, or a choice of costs, is offered to
 -- nobody; Parun.CardSpec's "no card writes a joint offer the team cannot split"
 -- keeps both out of card data.
-jointOffer :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set PlayerId.PlayerId -> PayGate.PayGate -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe [(PlayerId.PlayerId, PayGate.PayGate)])
-jointOffer resolving source controller offer legal committed gate team = do
+jointOffer :: Resolution.Resolution -> PayOffer.PayOffer -> Set.Set PlayerId.PlayerId -> PayGate.PayGate -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe [(PlayerId.PlayerId, PayGate.PayGate)])
+jointOffer resolution offer committed gate team = do
   gs <- State.get
-  let (slots, options) = Common.gateCostOf resolving source controller legal gate gs
+  let (slots, options) = Common.gateCostOf resolution gate gs
   case (team, options) of
     (first : _, option :| [])
       | Just component <- Common.jointComponent option -> do
@@ -2635,7 +2623,7 @@ jointOffer resolving source controller offer legal committed gate team = do
                 pure (payer, shareOf (part picked))
               offered payable pick =
                 let attempt failed = do
-                      decision <- if forced then pure PaymentDecision.Pays else Game.chooseRestarting (Common.restartingOffer gate) (Prompt.ChooseToPay decider asker resolving offer option Seq.empty)
+                      decision <- if forced then pure PaymentDecision.Pays else Game.chooseRestarting (Common.restartingOffer gate) (Prompt.ChooseToPay decider asker (Resolution.resolving resolution) offer option Seq.empty)
                       if decision /= PaymentDecision.Pays
                         then pure Nothing
                         else do
@@ -2648,14 +2636,14 @@ jointOffer resolving source controller offer legal committed gate team = do
             CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> do
               -- None from a member this resolution can't cause to sacrifice
               -- (Tamiyo, Collector of Tales).
-              let pools = fmap (\payer -> (payer, Common.causable CausedAct.Sacrifice payer resolving source controller gs (Replacement.sacrificeCandidates (Just payer) slots payer (Just source) criterion gs))) team
+              let pools = fmap (\payer -> (payer, Common.causable CausedAct.Sacrifice payer resolution gs (Replacement.sacrificeCandidates (Just payer) slots payer (Just (Resolution.source resolution)) criterion gs))) team
                   pool = Foldable.concatMap snd pools
                   part picked = CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed (Natural.length picked))) (Filter.Type.And [criterion, among picked]) Set.empty)
               offered (Natural.length pool >= n) $ do
                 chosen <-
                   if n == 0 || Natural.length pool <= n
                     then pure (Set.fromList (List.genericTake n pool))
-                    else Game.choose (Prompt.ChooseSacrifices decider asker source pool n Seq.empty)
+                    else Game.choose (Prompt.ChooseSacrifices decider asker (Resolution.source resolution) pool n Seq.empty)
                 pure
                   ( chosen,
                     if Set.isSubsetOf chosen (Set.fromList pool) && Natural.length chosen == n
@@ -2663,17 +2651,17 @@ jointOffer resolving source controller offer legal committed gate team = do
                       else Nothing
                   )
             CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower n criterion keyword TotalPowerAct.Tap) -> do
-              let pools = fmap (\payer -> (payer, filter (\c -> Projection.controllerOf c gs == Just payer) (Cost.tapCandidates (Snapshot.each gs) slots payer source criterion))) team
+              let pools = fmap (\payer -> (payer, filter (\c -> Projection.controllerOf c gs == Just payer) (Cost.tapCandidates (Snapshot.each gs) slots payer (Resolution.source resolution) criterion))) team
                   powers = do
                     (payer, mine) <- pools
                     c <- mine
-                    pure (c, Cost.tapPower keyword payer source c gs)
+                    pure (c, Cost.tapPower keyword payer (Resolution.source resolution) c gs)
                   total picked =
                     Foldable.sum
                       (fmap snd (filter (\(c, _) -> Set.member c picked) powers))
                   part picked = CostComponent.TapPermanents (TapPermanents.MkTapPermanents (CostAmount.Fixed (Natural.length picked)) (Filter.Type.And [criterion, among picked]) Nothing TapState.Tapped)
               offered (Foldable.sum (fmap (max 0 . snd) powers) >= toInteger n) $ do
-                chosen <- Game.choose (Prompt.ChooseForTotalPower decider asker source TotalPowerAct.Tap powers n)
+                chosen <- Game.choose (Prompt.ChooseForTotalPower decider asker (Resolution.source resolution) TotalPowerAct.Tap powers n)
                 pure
                   ( chosen,
                     if Set.isSubsetOf chosen (Set.fromList (fmap fst powers)) && total chosen >= toInteger n
@@ -2714,14 +2702,14 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- Unprinted: a loop over numbers whose gate reads the loop's number, which no
 -- offer binds; Parun.EffectLintSpec's "no pay-gated ForEachNumber's gate reads
 -- its number" keeps it out of card data.
-memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]
-memberOffers runSubgame resolving source controller slot legal =
-  loopOffers runSubgame resolving source controller PayOffer.ForMember (\member -> Map.insert slot (Set.singleton member) legal)
+memberOffers :: Game.Type.Game Result.Result -> Resolution.Resolution -> SlotName.SlotName -> Maybe (Consequence.Consequence [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]
+memberOffers runSubgame resolution slot =
+  loopOffers runSubgame resolution PayOffer.ForMember (\member -> Map.insert slot (Set.singleton member) (Resolution.legal resolution))
 
-numberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()
-numberOffers runSubgame resolving source controller legal consequence numbers gate =
+numberOffers :: Game.Type.Game Result.Result -> Resolution.Resolution -> Consequence.Consequence [(Natural.Type.Natural, (Set.Set PlayerId.PlayerId, [Response.Response]))] -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game ()
+numberOffers runSubgame resolution consequence numbers gate =
   let selecting = filter (not . Set.null . fst . snd) . fmap (fmap (Bifunctor.first (Common.branchSelects (PayGate.branch gate))))
-   in Monad.void (loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal) (Just consequence {Consequence.perform = Consequence.perform consequence . selecting}) numbers gate)
+   in Monad.void (loopOffers runSubgame resolution PayOffer.ForNumber (const (Resolution.legal resolution)) (Just consequence {Consequence.perform = Consequence.perform consequence . selecting}) numbers gate)
 
 -- Each member with its offer's answers (Common.branchSelects' reading) and what
 -- its payer chose for the body in answering (ChosenAhead.ChosenAhead), the
@@ -2738,10 +2726,11 @@ numberOffers runSubgame resolving source controller legal consequence numbers ga
 -- (Binding.perMember), which the offer does not put in scope;
 -- Parun.EffectLintSpec's "no pay-gated ForEach's gate reads an earlier loop's
 -- or vote's per-member amount" keeps it out of card data.
-loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe (Consequence.Consequence [(member, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [member] -> PayGate.PayGate -> Game.Type.Game [(member, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]
-loopOffers runSubgame resolving source controller offerOf legalFor consequence members gate = do
+loopOffers :: (Eq member) => Game.Type.Game Result.Result -> Resolution.Resolution -> (member -> PayOffer.PayOffer) -> (member -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe (Consequence.Consequence [(member, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]) -> [member] -> PayGate.PayGate -> Game.Type.Game [(member, (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural), [Response.Response]))]
+loopOffers runSubgame resolution offerOf legalFor consequence members gate = do
   gs <- State.get
-  let payersOf member = Common.apnapDecidersOf (PayGate.payer gate) (legalFor member) resolving source controller gs
+  let resolutionFor member = resolution {Resolution.legal = legalFor member}
+      payersOf member = Common.apnapDecidersOf (PayGate.payer gate) (resolutionFor member) gs
       offeredTo payer = filter (Foldable.elem payer . payersOf) members
       payers = filter (not . Foldable.null . offeredTo) (Game.apnapOrder gs)
       agreedIn entries = do
@@ -2751,7 +2740,7 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
       -- but the offer is the same one.
       ownOffer payer member = offerOf member == PayOffer.ForMember (Recipient.ToPlayer payer)
       agreeOne earlier payer entries member = do
-        (slots, options) <- State.gets (Common.gateCostOf resolving source controller (legalFor member) gate)
+        (slots, options) <- State.gets (Common.gateCostOf (resolutionFor member) gate)
         let told = do
               (p, ((attempts, bound), theirs)) <- Foldable.toList earlier
               (m, (taken, chose)) <- Foldable.toList theirs
@@ -2768,7 +2757,7 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
               Monad.guard (not (Foldable.null (Cost.Type.components part)))
               pure part
             owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedIn entries) <> teammates <> drawn))
-        agreed <- Common.payGateAgreed resolving source controller (offerOf member) (Seq.fromList told) payer gate slots owed options
+        agreed <- Common.payGateAgreed resolution (offerOf member) (Seq.fromList told) payer gate slots owed options
         pure (entries |> (member, (fmap ((,) slots) agreed, Common.nothingAnnounced)))
       -- One payer's offers all answered, then paid as one payment. A failed one
       -- asks them all again (CR 734.1, payAgain).
@@ -2788,7 +2777,7 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
                   (bound, answers) <-
                     if Cost.onlyDraws cost
                       then pure (Just Map.empty, [])
-                      else payGateCost runSubgame moment slots (Common.gateSubject resolving gate gs) payer source cost
+                      else payGateCost runSubgame moment slots (Common.gateSubject (Resolution.resolving resolution) gate gs) payer (Resolution.source resolution) cost
                   let attempts = tried |> (slots, cost, answers)
                   Common.payAgain failed (slots, NonEmpty.toList (fmap snd agreed), answers) bound (\paid -> ((attempts, paid), entries)) (attempt attempts)
          in attempt Seq.empty Set.empty >>= choosing earlier payer
@@ -2806,7 +2795,7 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
         _ -> pure plan
       they payer = Map.insert Binding.gatePlayers (Set.singleton (Recipient.ToPlayer payer))
       manaAlone = Foldable.all (Foldable.null . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
-      optionsFor member = snd (Common.gateCostOf resolving source controller (legalFor member) gate gs)
+      optionsFor member = snd (Common.gateCostOf (resolutionFor member) gate gs)
       askedAbout made member =
         Map.fromList
           ( do
@@ -2822,15 +2811,15 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
         ChosenAhead.answers chose
       answersOf made = fmap (\member -> (member, (askedAbout made member, chosenFor made member))) members
       joined = Monad.mfilter Consequence.joins consequence
-      settleUp made = State.modify' (Common.foldPaid resolving (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
-  made <- payRehearsed runSubgame source (const (Common.gateSubject resolving gate gs)) manaAlone True rehearse (fmap (\act made -> settleUp made *> Consequence.perform act (answersOf made)) joined) payers
+      settleUp made = State.modify' (Common.foldPaid (Resolution.resolving resolution) (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
+  made <- payRehearsed runSubgame (Resolution.source resolution) (const (Common.gateSubject (Resolution.resolving resolution) gate gs)) manaAlone True rehearse (fmap (\act made -> settleUp made *> Consequence.perform act (answersOf made)) joined) payers
   Monad.when (Maybe.isNothing joined) (settleUp made)
   -- CR 118.12 / 608.2c: payOffers' reading, the payments over before the body.
   -- The scenario
   -- cr-610-3-read-the-runes-discards-to-the-megrim-its-sacrificed-banishing-light-held
   -- proves it. The board filed (CR 603.4) is a regression fence: no test reads
   -- an intervening "if" off it.
-  Common.observeAction (settleWith runSubgame) (Just resolving)
+  Common.observeAction (settleWith runSubgame) (Just (Resolution.resolving resolution))
   State.modify' Trigger.fileBoards
   Monad.when (Maybe.isNothing joined) (Foldable.for_ consequence (\act -> Consequence.perform act (answersOf made)))
   pure (answersOf made)
@@ -2947,18 +2936,18 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
 -- against and how it was answered (payGateCost's record), for payGatePaid to
 -- make again, and what the last one bound, if it was paid. A failed attempt
 -- counts: a mana ability the payer kept stands (CR 734.1).
-payGatePaidBy :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PayOffer.PayOffer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> PayGate.PayGate -> Game.Type.Game (Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding))
-payGatePaidBy runSubgame resolving source controller offer earlier legal payer gate =
+payGatePaidBy :: Game.Type.Game Result.Result -> Resolution.Resolution -> PayOffer.PayOffer -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> PlayerId.PlayerId -> PayGate.PayGate -> Game.Type.Game (Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding))
+payGatePaidBy runSubgame resolution offer earlier payer gate =
   let -- CR 734.1 / 118.12a: a payment that fails is reversed, which returns the
       -- payer to the choice, so they are asked again (payAgain).
       attempt tried failed = do
-        (slots, options) <- State.gets (Common.gateCostOf resolving source controller legal gate)
-        agreed <- Common.payGateAgreed resolving source controller offer earlier payer gate slots Nothing options
+        (slots, options) <- State.gets (Common.gateCostOf resolution gate)
+        agreed <- Common.payGateAgreed resolution offer earlier payer gate slots Nothing options
         case agreed of
           Nothing -> pure (tried, Nothing)
           Just cost -> do
-            subject <- State.gets (Common.gateSubject resolving gate)
-            (paid, answered) <- payGateCost runSubgame (PaymentMoment.DuringResolution (Common.takenBy earlier) False) slots subject payer source cost
+            subject <- State.gets (Common.gateSubject (Resolution.resolving resolution) gate)
+            (paid, answered) <- payGateCost runSubgame (PaymentMoment.DuringResolution (Common.takenBy earlier) False) slots subject payer (Resolution.source resolution) cost
             let attempts = tried |> (slots, cost, answered)
             Common.payAgain failed (cost, answered) paid ((,) attempts) (attempt attempts)
    in attempt Seq.empty Set.empty
