@@ -80,7 +80,7 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 
 -- | The snapshot one priority decision hands the next
 -- (Parun.Engine.Engine.priorityDecision).
-type Handed = Maybe (Snapshot.Snapshot, GameState.GameState)
+type Handed = Maybe Snapshot.Snapshot
 
 -- | One priority decision, offering no shortcut of its own.
 type Deciding = Handed -> LoopTrail.LoopTrail -> Game.Type.Game (PriorityWindow.PriorityWindow, Handed)

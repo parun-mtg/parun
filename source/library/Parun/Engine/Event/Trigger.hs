@@ -591,7 +591,7 @@ holdBoard gs =
 -- CR 603.8: `board`, which carries no filed boards of its own, beside what is
 -- armed on it.
 heldBoard :: GameState.GameState -> HeldBoard.HeldBoard GameState.GameState
-heldBoard board = HeldBoard.MkHeldBoard {HeldBoard.board = board, HeldBoard.armed = stateTriggersArmedOn Nothing board}
+heldBoard board = HeldBoard.MkHeldBoard {HeldBoard.board = board, HeldBoard.armed = stateTriggersArmedOn (Left board)}
 
 -- Could this permanent bear a CR 603.8 state trigger? Read without projecting
 -- it, so a superset: a grant in force is taken to reach every permanent, and a
@@ -3077,14 +3077,14 @@ zonesTriggeredFrom cond =
 -- The command zone too: CR 114.4 makes an emblem's abilities function there.
 -- Parun.ZoneTriggerSpec's "CommandZoneStateTrigger" proves it.
 --
--- `given` is a Snapshot of `gs`, or of a state differing from it in no field a
--- snapshot reads (Engine.settlePasses). Without one, only the permanents
--- `mayBearStateTrigger` admits and those their conditions read are projected,
--- each once: this runs after every instruction and every draw (`fileBoards`).
-stateTriggersOn :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggersOn given gs =
-  let bearers = maybe (filter (mayBearStateTrigger gs)) (const id) given (Set.toAscList (GameState.battlefield gs))
-      snapshot = Maybe.fromMaybe (Snapshot.each gs) given
+-- Off a Snapshot already taken, or else a bare state, of which only the
+-- permanents `mayBearStateTrigger` admits and those their conditions read are
+-- projected, each once: this runs after every instruction and every draw
+-- (`fileBoards`).
+stateTriggersOn :: Either GameState.GameState Snapshot.Snapshot -> [PendingTrigger.PendingTrigger]
+stateTriggersOn board =
+  let snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) = either Snapshot.each id board
+      bearers = either (const (filter (mayBearStateTrigger gs))) (const id) board (Set.toAscList (GameState.battlefield gs))
       viewOf = Just . Snapshot.views snapshot
       onBattlefield oid = case Projection.controllerOfGiven (Snapshot.grants snapshot) oid gs of
         Nothing -> []
@@ -3344,13 +3344,13 @@ stateTriggersOn given gs =
 -- held board, and data/scenarios/between-instructions' cr-603-8-* ones a board
 -- within a resolution.
 --
--- `given` is stateTriggersOn's, for `gs` alone.
-stateTriggers :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggers given gs = Foldable.foldl' widenArmed [] (fmap HeldBoard.armed (Snapshots.heldBoards (GameState.snapshots gs)) <> [stateTriggersArmedOn given gs])
+-- `board` is stateTriggersOn's, the live one alone.
+stateTriggers :: Either GameState.GameState Snapshot.Snapshot -> [PendingTrigger.PendingTrigger]
+stateTriggers board = Foldable.foldl' widenArmed [] (fmap HeldBoard.armed (Snapshots.heldBoards (GameState.snapshots (either id Snapshot.state board))) <> [stateTriggersArmedOn board])
 
 -- stateTriggersOn, each as it triggers there (`asTriggered`).
-stateTriggersArmedOn :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggersArmedOn given gs = Maybe.mapMaybe (asTriggered gs) (stateTriggersOn given gs)
+stateTriggersArmedOn :: Either GameState.GameState Snapshot.Snapshot -> [PendingTrigger.PendingTrigger]
+stateTriggersArmedOn board = Maybe.mapMaybe (asTriggered (either id Snapshot.state board)) (stateTriggersOn board)
 
 -- `earlier` and what `newlyArmed` finds beyond it.
 widenArmed :: [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]

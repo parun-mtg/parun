@@ -20,6 +20,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Stored as Stored
 import qualified Parun.Types.Activations as Activations
 import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
@@ -71,7 +72,7 @@ tapRoles candidates tolls before after =
         (board, _) <- boards
         (pid, source, cost) <- tolls
         let components = Cost.Type.components cost
-        claimed (Cost.paymentClaimsOf Map.empty pid source components board) (Cost.counterClaimsOf Map.empty pid source components board)
+        claimed (Cost.paymentClaimsOf (Snapshot.each board) Map.empty pid source components) (Cost.counterClaimsOf Map.empty pid source components board)
       claimed claims counters =
         fmap (\claim -> (Foldable.elem (Claim.axis claim) [ClaimAxis.Tapping, ClaimAxis.Untapping], Claim.pool claim)) claims
           <> fmap (\claim -> (False, Set.map fst (Map.keysSet (CounterClaim.carried claim)))) counters

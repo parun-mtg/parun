@@ -63,6 +63,7 @@ import qualified Parun.Engine.Resolve.Arms.Objects as Objects
 import qualified Parun.Engine.Resolve.Arms.Zones as Zones
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -2662,7 +2663,7 @@ jointOffer resolving source controller offer legal committed gate team = do
                       else Nothing
                   )
             CostComponent.TapForTotalPower (TapForTotalPower.MkTapForTotalPower n criterion keyword TotalPowerAct.Tap) -> do
-              let pools = fmap (\payer -> (payer, filter (\c -> Projection.controllerOf c gs == Just payer) (Cost.tapCandidates slots payer source criterion gs))) team
+              let pools = fmap (\payer -> (payer, filter (\c -> Projection.controllerOf c gs == Just payer) (Cost.tapCandidates (Snapshot.each gs) slots payer source criterion))) team
                   powers = do
                     (payer, mine) <- pools
                     c <- mine

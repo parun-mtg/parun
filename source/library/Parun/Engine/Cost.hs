@@ -1314,7 +1314,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                             tappable =
                               Maybe.mapMaybe
                                 (\vid -> fmap ((,) vid) (Filter.power (Projection.viewOfObject vid gs)))
-                                (tapCandidates Map.empty pid oid (Filter.Type.And untappedYours) gs)
+                                (tapCandidates (Snapshot.each gs) Map.empty pid oid (Filter.Type.And untappedYours))
                             tappingOne cost (vid, n) =
                               CandidateCost.MkCandidateCost
                                 (Just (Keyword.Type.Harmonize cost))
@@ -2221,7 +2221,7 @@ substitutionsOffering offersFor components slots pid oid supposed manaCost =
       reachOf substitute =
         let spent = substituteComponent substitute 1
             boards = supposed : fmap fst (selfFed slots pid oid (spent : components) supposed)
-         in Foldable.maximum (0 : fmap (\board -> Natural.length (substituteCandidates slots pid oid substitute (snd (board spent)))) boards)
+         in Foldable.maximum (0 : fmap (\board -> Natural.length (substituteCandidates slots pid oid substitute (Snapshot.state (board spent)))) boards)
       -- No substitute comes in any number (ManaSymbol.Endless). A fence: no cost
       -- offering one for every symbol (Heirloom Epic) has an {X}.
       ending symbol = case symbol of
@@ -2256,9 +2256,9 @@ substitutionsOffering offersFor components slots pid oid supposed manaCost =
 -- many of a symbol kind the offer can reach.
 substituteCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Keyword.Substitute -> GameState.GameState -> [ObjectId.ObjectId]
 substituteCandidates slots pid oid substitute gs = case substitute of
-  Keyword.TapUntapped criterion -> tapCandidates slots pid oid criterion gs
-  Keyword.TapToConvoke criterion -> tapCandidates slots pid oid criterion gs
-  Keyword.ExileFromGraveyard criterion -> exileCandidates slots pid oid yourGraveyard criterion gs
+  Keyword.TapUntapped criterion -> tapCandidates (Snapshot.each gs) slots pid oid criterion
+  Keyword.TapToConvoke criterion -> tapCandidates (Snapshot.each gs) slots pid oid criterion
+  Keyword.ExileFromGraveyard criterion -> exileCandidates (Snapshot.each gs) slots pid oid yourGraveyard criterion
 
 -- The component that SPENDS this many of a Keyword.Substitute's objects. Carrying
 -- the substitution as a component is what puts it on the same ClaimAxis as every
@@ -2336,13 +2336,9 @@ withoutMana kind n (ManaCost.MkManaCost symbols) =
 -- questions the mana-side gates pair with `Mana.canPayCommittingGiven`, shared so
 -- that a gate and an offer cannot ask different ones of a set of components one
 -- of them assembled.
-componentsPayable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
-componentsPayable slots pid oid components gs = componentsPayableGiven (Snapshot.each gs) slots pid oid components gs
-
--- The same question read off a snapshot of `gs` the caller already took.
-componentsPayableGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
-componentsPayableGiven board slots pid oid components gs =
-  Maybe.isJust (payableUnder [] board slots pid oid components gs (const (board, gs)))
+componentsPayable :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Bool
+componentsPayable board slots pid oid components =
+  Maybe.isJust (payableUnder [] board slots pid oid components (const board))
 
 -- CR 601.2f's ADDITIONAL-COSTS clause alone, bolted onto one candidate -- the
 -- shape CR 702.42a's entwine needs. Applied to whichever candidate the caster
@@ -2394,7 +2390,7 @@ withManaCostsOf pid srcId gs printed =
         | otherwise = case moving of
             [(i, exile)]
               | MoveCardsFromGraveyard.count exile == ObjectCount.Exactly (CostAmount.Fixed 1),
-                candidates@(_ : _) <- exileCandidates Map.empty pid srcId (MoveCardsFromGraveyard.players exile) (MoveCardsFromGraveyard.whichCards exile) gs ->
+                candidates@(_ : _) <- exileCandidates (Snapshot.each gs) Map.empty pid srcId (MoveCardsFromGraveyard.players exile) (MoveCardsFromGraveyard.whichCards exile) ->
                   fmap (\cid -> (narrowed i exile cid, Just cid)) candidates
             _ -> [(kept, Nothing)]
       objectOf moved source = case source of
@@ -2887,11 +2883,11 @@ definingCandidates pid oid ability gs = abilityPile pid oid ability gs <$> (Defi
 -- or Nothing where none does. The division is announced before the cost is paid
 -- (CR 601.2h), so which one is chosen ahead of the targets, as CR 601.2b makes
 -- a later choice that defines X.
-unattachChoices :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe [ObjectId.ObjectId]
-unattachChoices board pid oid ability gs
+unattachChoices :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> Maybe [ObjectId.ObjectId]
+unattachChoices board pid oid ability
   | dividesByUnattached ability = Just $ do
       CostComponent.Unattach criterion <- Cost.components (ActivatedAbility.cost ability)
-      unattachCandidatesGiven board Map.empty pid oid criterion gs
+      unattachCandidates board Map.empty pid oid criterion
   | otherwise = Nothing
 
 -- | CR 601.2d: does a target slot of this ability divide a number read off the
@@ -2972,10 +2968,10 @@ announce subject spending pid oid total_ printed = do
       -- its cost then untaps.
       let board = Snapshot.each gs
           sources = midPaymentSources pid gs
-          supposed = const (board, gs) : (if requiresNoMana manaCost then [] else afterMana Map.empty oid sources board pid gs)
+          supposed = const board : (if requiresNoMana manaCost then [] else afterMana Map.empty oid sources board pid)
           acting = actionClaimsOf subject gs
-          paying state = fmap ((,) (counterClaimsUnder state Map.empty pid oid (Cost.components cost))) (payableUnder acting board Map.empty pid oid (Cost.components cost) gs state)
-          (counters, claims) = Maybe.fromMaybe (counterClaimsOf Map.empty pid oid (Cost.components cost) gs, acting <> paymentClaimsOf Map.empty pid oid (Cost.components cost) gs) (Maybe.listToMaybe (Maybe.mapMaybe paying supposed))
+          paying state = fmap ((,) (counterClaimsUnder state Map.empty pid oid (Cost.components cost))) (payableUnder acting board Map.empty pid oid (Cost.components cost) state)
+          (counters, claims) = Maybe.fromMaybe (counterClaimsOf Map.empty pid oid (Cost.components cost) gs, acting <> paymentClaimsOf (Snapshot.each gs) Map.empty pid oid (Cost.components cost)) (Maybe.listToMaybe (Maybe.mapMaybe paying supposed))
       (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (Commitment.MkCommitment {Commitment.life = lifeOwedBy pid oid gs (Cost.components cost), Commitment.energy = energyOwedBy (Cost.components cost), Commitment.counters = counters, Commitment.claims = claims}) (payableLater subject spending pid [(oid, Cost.components cost)] manaCost total_ sources gs) manaCost
       pure
         ( cost
@@ -3482,12 +3478,8 @@ secretChoiceOf pid oid gs = do
 -- Souls' scenario proves that. The card being CAST is excluded
 -- (Game.beingCast), for the callers asking BEFORE CR 601.2a's move: Loathsome
 -- Chimera cannot be exiled for its own escape cost.
-exileCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerScope.PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-exileCandidates slots pid oid scope criterion gs = exileCandidatesGiven (Snapshot.each gs) slots pid oid scope criterion gs
-
--- The same pool read off a snapshot of `gs` the caller already took.
-exileCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerScope.PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-exileCandidatesGiven board slots pid oid scope criterion gs =
+exileCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerScope.PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+exileCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid scope criterion =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
       offered candidate = not (Game.beingCast gs candidate) && Filter.matches context (Snapshot.views board candidate) criterion
       owners = Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just oid) (Just pid) (Just pid) gs scope)
@@ -3509,7 +3501,7 @@ yourGraveyard = PlayerScope.Related PlayerRelation.You
 materialCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 materialCandidates slots pid oid criterion gs =
   materialsAmong (List.sort (Projection.controls pid gs)) slots pid oid criterion gs
-    <> exileCandidates slots pid oid yourGraveyard criterion gs
+    <> exileCandidates (Snapshot.each gs) slots pid oid yourGraveyard criterion
 
 -- Those of these objects meeting an ExileMaterials criterion, `oid` never one.
 materialsAmong :: [ObjectId.ObjectId] -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
@@ -3537,7 +3529,7 @@ materialsMatch slots pid oid criteria objects gs =
 -- named for Spinning Darkness are the proof.
 topExileCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileTopFromGraveyard.ExileTopFromGraveyard Keyword.Type.Keyword -> GameState.GameState -> Maybe [ObjectId.ObjectId]
 topExileCandidates slots pid oid (ExileTopFromGraveyard.MkExileTopFromGraveyard n criterion) gs =
-  let top = List.genericTake n (reverse (exileCandidates slots pid oid yourGraveyard criterion gs))
+  let top = List.genericTake n (reverse (exileCandidates (Snapshot.each gs) slots pid oid yourGraveyard criterion))
    in if Natural.length top == n then Just top else Nothing
 
 -- The cards a PutExiledIntoGraveyard component may take: every card in exile
@@ -3545,8 +3537,8 @@ topExileCandidates slots pid oid (ExileTopFromGraveyard.MkExileTopFromGraveyard 
 -- 801.5a, 108.4a), ascending. A face-down card has no characteristics (CR
 -- 406.3a), so only a public fact admits one -- its owner, or its link to the
 -- source (CR 607.2a).
-exiledCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-exiledCandidatesGiven board slots pid oid criterion gs =
+exiledCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+exiledCandidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
       inRange candidate = Projection.objectInRangeGiven (Snapshot.grants board) pid candidate gs
    in filter (\candidate -> inRange candidate && Filter.matches context (Snapshot.views board candidate) criterion) (Game.cardsInExile gs)
@@ -3557,13 +3549,13 @@ exiledCandidatesGiven board slots pid oid criterion gs =
 -- (Target.pileMembers).
 exiledOffer :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [Set.Set ObjectId.ObjectId]
 exiledOffer slots pid oid criterion gs =
-  ListUtils.nubOrd (fmap (\candidate -> Target.pileOption (Just pid) candidate gs) (exiledCandidatesGiven (Snapshot.each gs) slots pid oid criterion gs))
+  ListUtils.nubOrd (fmap (\candidate -> Target.pileOption (Just pid) candidate gs) (exiledCandidatesGiven (Snapshot.each gs) slots pid oid criterion))
 
 -- CR 601.2h's random half, asked of a PutExiledIntoGraveyard component: does
 -- the payer's offer hold a pile they would draw out of at random (CR 406.4)?
 drawsFromPile :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Bool
 drawsFromPile slots pid oid criterion gs =
-  Foldable.any (\candidate -> not (Exile.mayChoose (Just pid) candidate gs)) (exiledCandidatesGiven (Snapshot.each gs) slots pid oid criterion gs)
+  Foldable.any (\candidate -> not (Exile.mayChoose (Just pid) candidate gs)) (exiledCandidatesGiven (Snapshot.each gs) slots pid oid criterion)
 
 -- CR 701.59a's collect evidence N as the threshold exile it is: the WHOLE
 -- graveyard by mana value -- "any number of cards from your graveyard" names no
@@ -3587,16 +3579,12 @@ evidenceExile n =
 --
 -- Unprinted: any other zone, which Parun.Codec.ExileCardsTotalling refuses;
 -- it offers nothing here.
-totallingCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-totallingCandidates slots pid oid exile gs = totallingCandidatesGiven (Snapshot.each gs) slots pid oid exile gs
-
--- The same pool read off a snapshot of `gs` the caller already took.
-totallingCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-totallingCandidatesGiven board slots pid oid exile gs =
+totallingCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> [ObjectId.ObjectId]
+totallingCandidates board slots pid oid exile =
   let criterion = ExileCardsTotalling.whichCards exile
    in case ExileCardsTotalling.zone exile of
-        Zone.Graveyard -> exileCandidatesGiven board slots pid oid yourGraveyard criterion gs
-        Zone.Battlefield -> returnCandidatesGiven board slots pid oid criterion gs
+        Zone.Graveyard -> exileCandidates board slots pid oid yourGraveyard criterion
+        Zone.Battlefield -> returnCandidates board slots pid oid criterion
         _ -> []
 
 -- CR 601.2b: the values of X at which a threshold exile comparing against an
@@ -3611,7 +3599,7 @@ totallingXs pid oid gs cost =
         ( do
             CostComponent.ExileCardsTotalling exile <- Cost.components cost
             Monad.guard (totalReadsX exile)
-            let shares = fmap (\candidate -> tallyShare (ExileCardsTotalling.tally exile) candidate gs) (totallingCandidates Map.empty pid oid exile gs)
+            let shares = fmap (\candidate -> tallyShare (ExileCardsTotalling.tally exile) candidate gs) (totallingCandidates (Snapshot.each gs) Map.empty pid oid exile)
             reached <- Set.toList (Set.map Filter.gatheredTotal (Foldable.foldl' (\seen share -> Set.union seen (Set.map (\gathered -> Filter.gather gathered share) seen)) (Set.singleton Filter.nothingGathered) shares))
             Just x <- [Integer.toNatural reached, Integer.toNatural (reached + 1)]
             pure x
@@ -3635,13 +3623,13 @@ costTotalReadsX cost =
 
 -- CR 118.3: whether some choice out of the pool meets the payload at this
 -- threshold (Filter.someSubsetMeets).
-totallingPayable :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> Natural.Type.Natural -> GameState.GameState -> Bool
-totallingPayable board slots pid oid exile n gs =
+totallingPayable :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExileCardsTotalling.ExileCardsTotalling Keyword.Type.Keyword -> Natural.Type.Natural -> Bool
+totallingPayable board slots pid oid exile n =
   Filter.someSubsetMeets
     (ExileCardsTotalling.comparison exile)
     (toInteger n)
     (ExileCardsTotalling.fewest exile)
-    (fmap (tallyShareGiven (ExileCardsTotalling.tally exile) (Snapshot.views board)) (totallingCandidatesGiven board slots pid oid exile gs))
+    (fmap (tallyShareGiven (ExileCardsTotalling.tally exile) (Snapshot.views board)) (totallingCandidates board slots pid oid exile))
 
 -- CR 202.3's mana value of one card, read off its CR 613 projection.
 evidenceValue :: (ObjectId.ObjectId -> Filter.View) -> ObjectId.ObjectId -> Integer
@@ -3679,7 +3667,7 @@ exileTotalling perform slots pid oid exile@(ExileCardsTotalling.MkExileCardsTota
   CostAmount.PlayerCount _ -> pure Nothing
   CostAmount.Fixed n -> do
     gs <- State.get
-    let candidates = totallingCandidates slots pid oid exile gs
+    let candidates = totallingCandidates (Snapshot.each gs) slots pid oid exile
         decider = Decide.deciderFor pid gs
         shareOf c = tallyShare tally c gs
     chosen <- Game.choose (Prompt.ChooseExilesTotalling decider pid oid tally (fmap (\c -> (c, shareOf c)) candidates) comparison n fewest)
@@ -3795,27 +3783,19 @@ faceCast oid gs = do
 --
 -- CR 101.2 / 118.3: less every permanent an effect says can't become tapped
 -- (Event.tapPermitted), so the gate and the payment both pass it over.
-tapCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-tapCandidates slots pid oid criterion gs = tapCandidatesGiven (Snapshot.each gs) slots pid oid criterion gs
-
--- The same pool read off a snapshot of `gs` the caller already took.
-tapCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-tapCandidatesGiven board slots pid oid criterion gs =
-  filter (\candidate -> Event.tapPermitted TapCause.OtherTap candidate gs) (criterionPoolGiven board slots pid oid criterion gs)
+tapCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+tapCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
+  filter (\candidate -> Event.tapPermitted TapCause.OtherTap candidate gs) (criterionPool board slots pid oid criterion)
 
 -- The permanents a TapForTotalPower payment on `oid` may choose: `tapCandidates`
 -- for a tap, and for a sacrifice Sacrifice's pool, the matching permanents the
 -- payer controls less any CR 101.2 says can't be sacrificed (CR 701.21a).
-totalPowerCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapForTotalPower.TapForTotalPower Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-totalPowerCandidates slots pid oid payload gs = totalPowerCandidatesGiven (Snapshot.each gs) slots pid oid payload gs
-
--- The same pool read off a snapshot of `gs` the caller already took.
-totalPowerCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapForTotalPower.TapForTotalPower Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-totalPowerCandidatesGiven board slots pid oid payload gs =
+totalPowerCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapForTotalPower.TapForTotalPower Keyword.Type.Keyword -> [ObjectId.ObjectId]
+totalPowerCandidates board slots pid oid payload =
   let criterion = TapForTotalPower.whichPermanents payload
    in case TapForTotalPower.act payload of
-        TotalPowerAct.Tap -> tapCandidatesGiven board slots pid oid criterion gs
-        TotalPowerAct.Sacrifice -> Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion gs
+        TotalPowerAct.Tap -> tapCandidates board slots pid oid criterion
+        TotalPowerAct.Sacrifice -> Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion
 
 -- What a TapForTotalPower payment spends of each permanent it chooses: its
 -- untapped-ness, or the permanent itself, Sacrifice's axis.
@@ -3824,29 +3804,25 @@ totalPowerAxis act = case act of
   TotalPowerAct.Tap -> ClaimAxis.Tapping
   TotalPowerAct.Sacrifice -> ClaimAxis.Removal Zone.Battlefield
 
--- Every battlefield object a cost's criterion admits, ascending: the pool
--- `tapCandidatesGiven` narrows, and the one a return reads whole.
-criterionPool :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-criterionPool slots pid oid criterion gs = criterionPoolGiven (Snapshot.each gs) slots pid oid criterion gs
-
--- CR 613.1b / 101.2: `criterionPoolGiven` less what the payer can't gain
+-- CR 613.1b / 101.2: `criterionPool` less what the payer can't gain
 -- control of (Guardian Beast), the GainControl cost's pool, so the CR 118.3
 -- gate, the claim and the choice ask one question.
-controllablePoolGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-controllablePoolGiven board slots pid oid criterion gs =
-  let pool = criterionPoolGiven board slots pid oid criterion gs
+controllablePoolGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+controllablePoolGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
+  let pool = criterionPool board slots pid oid criterion
       barred = ObjectRestriction.uncontrollable pid pool gs
    in filter (\x -> Set.notMember x barred) pool
 
--- The same pool read off a snapshot of `gs` the caller already took.
-criterionPoolGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-criterionPoolGiven board slots pid oid criterion gs = criterionAmongGiven board slots pid oid criterion gs (Set.toList (GameState.battlefield gs))
+-- Every battlefield object a cost's criterion admits, ascending: the pool
+-- `tapCandidates` narrows, and the one a return reads whole.
+criterionPool :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+criterionPool board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion = criterionAmongGiven board slots pid oid criterion (Set.toList (GameState.battlefield gs))
 
 -- The objects among `pool` a cost's criterion admits, ascending: the
--- battlefield's for `criterionPoolGiven`, the stack's spells for
+-- battlefield's for `criterionPool`, the stack's spells for
 -- `exilePermanentsCandidatesGiven`.
-criterionAmongGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
-criterionAmongGiven board slots pid oid criterion gs pool =
+criterionAmongGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+criterionAmongGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion pool =
   let -- CR 702.122d's and 702.196b's prohibitions ride the CONTEXT rather
       -- than narrowing the pool here, confining each rule to its keyword's
       -- cost: the atom that reads them is written only by
@@ -3874,15 +3850,15 @@ criterionAmongGiven board slots pid oid criterion gs pool =
 -- pool for a tap, and for an untap only the tapped ones (CR 701.26b) no effect
 -- says can't become untapped (CR 614.17b), UntapThis' two conjuncts read over
 -- another permanent.
-turnCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapPermanents.TapPermanents Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-turnCandidatesGiven board slots pid oid tap gs =
+turnCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> TapPermanents.TapPermanents Keyword.Type.Keyword -> [ObjectId.ObjectId]
+turnCandidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid tap =
   let criterion = TapPermanents.whichPermanents tap
       untappable candidate =
         fmap Object.tapped (Game.lookupObject candidate gs) == Just TapState.Tapped
           && not (UntapRestriction.cantBecomeUntapped candidate gs)
    in case TapPermanents.becoming tap of
-        TapState.Tapped -> tapCandidatesGiven board slots pid oid criterion gs
-        TapState.Untapped -> filter untappable (criterionPoolGiven board slots pid oid criterion gs)
+        TapState.Tapped -> tapCandidates board slots pid oid criterion
+        TapState.Untapped -> filter untappable (criterionPool board slots pid oid criterion)
 
 -- The axis a TapPermanents component's turning spends.
 turnAxis :: TapState.TapState -> ClaimAxis.ClaimAxis
@@ -3898,12 +3874,8 @@ turnAxis becoming = case becoming of
 -- you don't control, and no rule says the same of returning one, so the
 -- criterion carries the restriction where a card wants it (Meloku the Clouded
 -- Mirror's does, Drake Familiar's does not).
-returnCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+returnCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
 returnCandidates = criterionPool
-
--- The same pool read off a snapshot of `gs` the caller already took.
-returnCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-returnCandidatesGiven = criterionPoolGiven
 
 -- The objects an ExilePermanents component on `oid` may exile: Food Chain's
 -- permanents, or the spells its criterion admits on every stack
@@ -3912,22 +3884,22 @@ returnCandidatesGiven = criterionPoolGiven
 --
 -- Unprinted: any other zone, which Parun.Codec.ExilePermanents refuses; it
 -- offers nothing here.
-exilePermanentsCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExilePermanents.ExilePermanents Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-exilePermanentsCandidatesGiven board slots pid oid exile gs =
+exilePermanentsCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ExilePermanents.ExilePermanents Keyword.Type.Keyword -> [ObjectId.ObjectId]
+exilePermanentsCandidatesGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid exile =
   let criterion = ExilePermanents.whichPermanents exile
    in case ExilePermanents.zone exile of
-        Zone.Battlefield -> returnCandidatesGiven board slots pid oid criterion gs
-        Zone.Stack -> criterionAmongGiven board slots pid oid criterion gs (filter (\candidate -> Game.isSpell candidate gs) (Game.allStacks gs))
+        Zone.Battlefield -> returnCandidates board slots pid oid criterion
+        Zone.Stack -> criterionAmongGiven board slots pid oid criterion (filter (\candidate -> Game.isSpell candidate gs) (Game.allStacks gs))
         _ -> []
 
 -- The permanents a plain counter cost (BlightCost.plain) on `oid` may put its
--- counters on: `criterionPoolGiven` narrowed to the ones that can take that
+-- counters on: `criterionPool` narrowed to the ones that can take that
 -- kind, CR 118.3 with CR 101.2 and Suncleanser's ruling, as Blight.payable
 -- narrows a blight's. Chosen, not targeted (Sheltering Ancient's ruling), so
 -- hexproof and protection do not enter into it.
-plainCounterPool :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ChosenCounters.ChosenCounters Keyword.Type.Keyword -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-plainCounterPool board slots oid chosen pid gs =
-  filter (\candidate -> not (CounterRestriction.prohibited CounterAct.Put candidate (ChosenCounters.kind chosen) gs)) (criterionPoolGiven board slots pid oid (ChosenCounters.whichPermanent chosen) gs)
+plainCounterPool :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ChosenCounters.ChosenCounters Keyword.Type.Keyword -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+plainCounterPool board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots oid chosen pid =
+  filter (\candidate -> not (CounterRestriction.prohibited CounterAct.Put candidate (ChosenCounters.kind chosen) gs)) (criterionPool board slots pid oid (ChosenCounters.whichPermanent chosen))
 
 -- The players who may act toward a PlayersAct component, or Nothing where it
 -- can't be paid: the players the cost names within the payer's range (CR
@@ -3957,13 +3929,9 @@ costActors slots pid cost gs =
 -- 701.3d's unattach of an Equipment equipping nothing does nothing and so cannot
 -- pay the cost (CR 118.3). Not narrowed to what the payer controls,
 -- `returnCandidates`' reading and for its reason.
-unattachCandidates :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-unattachCandidates slots pid oid criterion gs = unattachCandidatesGiven (Snapshot.each gs) slots pid oid criterion gs
-
--- The same pool read off a snapshot of `gs` the caller already took.
-unattachCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-unattachCandidatesGiven board slots pid oid criterion gs =
-  filter (\candidate -> Maybe.isJust (Game.lookupObject candidate gs >>= Object.attachedTo)) (criterionPoolGiven board slots pid oid criterion gs)
+unattachCandidates :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+unattachCandidates board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid criterion =
+  filter (\candidate -> Maybe.isJust (Game.lookupObject candidate gs >>= Object.attachedTo)) (criterionPool board slots pid oid criterion)
 
 -- CR 613.1b / 611.2c: one stored layer-2 effect from `source` giving
 -- `recipient` the frozen `targets` until `expiry`. CR 302.6 is the caller's, once
@@ -4014,7 +3982,7 @@ mixedRemovalCandidates slots pid oid which partner criterion gs =
 -- over the permanents and the cost's partner (CountersFromPermanents.partner).
 removalPool :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PermanentPartner.PermanentPartner -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 removalPool slots pid oid partner criterion gs =
-  criterionAmongGiven (Snapshot.each gs) slots pid oid criterion gs (Game.permanentsAnd partner gs)
+  criterionAmongGiven (Snapshot.each gs) slots pid oid criterion (Game.permanentsAnd partner gs)
 
 -- The counters of the kinds `which` reaches that can be removed from one object
 -- (CR 101.2, 118.3), by kind.
@@ -4262,12 +4230,8 @@ payNonManaActivation refused perform before onStack paying pid srcId ability sta
 -- an EMPTY pool rather than Nothing.
 --
 -- EXHAUSTIVE with no wildcard.
-claimOf :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Maybe Claim.Type.Claim
-claimOf slots pid oid component gs = claimOfGiven (Snapshot.each gs) slots pid oid component gs
-
--- The same claim read off a snapshot of `gs` the caller already took.
-claimOfGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Maybe Claim.Type.Claim
-claimOfGiven board slots pid oid component gs =
+claimOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Maybe Claim.Type.Claim
+claimOf board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid component =
   let claim a p n = Just (Claim.Type.MkClaim {Claim.Type.axis = a, Claim.Type.pool = p, Claim.Type.count = n, Claim.Type.selection = Nothing})
       -- One selection of `n` candidates kept together by `selection`, out of
       -- the candidates holding values; the values read once each.
@@ -4286,14 +4250,14 @@ claimOfGiven board slots pid oid component gs =
           )
       -- A `*This` arm's pool: the object itself where `canPayComponent` pays the
       -- component, so the two agree by construction.
-      itself = if canPayComponentGiven board slots pid oid component gs then Set.singleton oid else Set.empty
+      itself = if canPayComponentGiven board slots pid oid component then Set.singleton oid else Set.empty
    in case component of
         -- CR 701.21a: the permanents this player controls that match the criterion.
         -- Where they must have different names (CR 201.2b), one selection of
         -- `n` kept apart, so a mana source sacrificed for the mana cannot also
         -- be the group's third name (CR 118.3).
         CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) criterion axes) ->
-          let candidates = Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion gs
+          let candidates = Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion
            in if Set.null axes
                 then claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList candidates) n
                 else grouped (ClaimAxis.Removal Zone.Battlefield) Selection.KeptApart n (Target.objectDiffering axes gs) candidates
@@ -4358,7 +4322,7 @@ claimOfGiven board slots pid oid component gs =
         -- graveyard (CR 400.3), DiscardCards' grouping: two of Jötun Grunt's
         -- repetitions cannot both draw on a graveyard holding three cards.
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ scope sharing) ->
-          let candidates = exileCandidatesGiven board slots pid oid scope criterion gs
+          let candidates = exileCandidates board slots pid oid scope criterion
            in case sharing of
                 Just trait -> grouped (ClaimAxis.Removal Zone.Graveyard) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList candidates) n
@@ -4376,7 +4340,7 @@ claimOfGiven board slots pid oid component gs =
         -- a NECESSARY condition: Fabrication Foundry's exact X reaches X, and
         -- "one or more" takes one. canPayComponent asks the exact question.
         CostComponent.ExileCardsTotalling exile@(ExileCardsTotalling.MkExileCardsTotalling (CostAmount.Fixed n) comparison fewest tally _ zone) ->
-          let pool = totallingCandidatesGiven board slots pid oid exile gs
+          let pool = totallingCandidates board slots pid oid exile
               shareOf = tallyShareGiven tally (Snapshot.views board)
               amountOf candidate = Filter.shareTotal [shareOf candidate]
               typesOf candidate = case shareOf candidate of
@@ -4401,18 +4365,18 @@ claimOfGiven board slots pid oid component gs =
         -- Nothing until CR 601.2b fixes the threshold, Sacrifice's arm.
         CostComponent.ExileCardsTotalling _ -> Nothing
         -- The arm above over CR 701.59a's whole graveyard by mana value.
-        CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> claimOfGiven board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n)) gs
+        CostComponent.CollectEvidence _ (CostAmount.Fixed n) -> claimOf board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n))
         -- Nothing until CR 107.3f fixes the amount, Sacrifice's arm.
         CostComponent.CollectEvidence {} -> Nothing
         -- The Fixed arm above at the amount these slots fix (fixComputed).
-        CostComponent.CollectEvidenceOfTargets -> claimOfGiven board slots pid oid (fixComputed slots gs component) gs
+        CostComponent.CollectEvidenceOfTargets -> claimOf board slots pid oid (fixComputed slots gs component)
         -- A pool of exactly the cards CR 404.2's order picked, or none.
         CostComponent.ExileTopFromGraveyard exile ->
           claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList (Maybe.fromMaybe [] (topExileCandidates slots pid oid exile gs))) (ExileTopFromGraveyard.count exile)
         -- Every exiled card the criterion admits, a face-down one included: CR
         -- 406.4 reaches it through its pile, so it is a card the payment can spend.
         CostComponent.PutExiledIntoGraveyard criterion ->
-          claim (ClaimAxis.Removal Zone.Exile) (Set.fromList (exiledCandidatesGiven board slots pid oid criterion gs)) 1
+          claim (ClaimAxis.Removal Zone.Exile) (Set.fromList (exiledCandidatesGiven board slots pid oid criterion)) 1
         CostComponent.MoveThisFrom move -> claim (ClaimAxis.Removal (MoveThisFrom.zone move)) itself 1
         -- CR 701.17a and CR 406.2 spend cards out of the paying player's own
         -- library, so the pool is that library and the count is how many the move
@@ -4447,10 +4411,10 @@ claimOfGiven board slots pid oid component gs =
         --
         -- Tapped candidates are included, as in TapPermanents' below; CR
         -- 702.122a's own criterion excludes them. A sacrifice's pool and axis
-        -- are Sacrifice's above (`totalPowerCandidatesGiven`,
+        -- are Sacrifice's above (`totalPowerCandidates`,
         -- `totalPowerAxis`).
         CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower threshold _ keyword act)
-          | threshold > 0 -> reaching (totalPowerAxis act) (toInteger threshold) (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs) (totalPowerCandidatesGiven board slots pid oid payload gs)
+          | threshold > 0 -> reaching (totalPowerAxis act) (toInteger threshold) (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs) (totalPowerCandidates board slots pid oid payload)
           | otherwise -> Nothing
         -- CR 601.2f's "tapping permanents", on the TAPPING axis: the scenario
         -- mana-source/cr-601-2h-a-creature-tapped-for-mana-can-still-be-sacrificed
@@ -4468,7 +4432,7 @@ claimOfGiven board slots pid oid component gs =
         -- An untap spends TAPPED-ness instead, on ClaimAxis.Untapping, out of a
         -- pool `turnCandidatesGiven` confines to tapped permanents.
         CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ sharing becoming) ->
-          let candidates = turnCandidatesGiven board slots pid oid tap gs
+          let candidates = turnCandidatesGiven board slots pid oid tap
            in case sharing of
                 Just trait -> grouped (turnAxis becoming) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
                 Nothing -> claim (turnAxis becoming) (Set.fromList candidates) n
@@ -4481,14 +4445,14 @@ claimOfGiven board slots pid oid component gs =
         -- cr-601-2b-infernal-harvest-pays-with-three-untapped-swamps-then-returns-them-all
         -- proves it.
         CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents (CostAmount.Fixed n) criterion) ->
-          claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidatesGiven board slots pid oid criterion gs)) n
+          claim (ClaimAxis.Removal Zone.Battlefield) (Set.fromList (returnCandidates board slots pid oid criterion)) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
         CostComponent.ReturnPermanents _ -> Nothing
         -- CR 406.2's exile out of the same pool, ReturnPermanents' reading, or
         -- out of the stack's spells on that zone's axis. A FENCE for the
         -- stack: Nivmagus Elemental's cost states one object-claiming component.
         CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ zone) ->
-          claim (ClaimAxis.Removal zone) (Set.fromList (exilePermanentsCandidatesGiven board slots pid oid exile gs)) n
+          claim (ClaimAxis.Removal zone) (Set.fromList (exilePermanentsCandidatesGiven board slots pid oid exile)) n
         -- Its own axis: CR 701.3d leaves the permanent on the battlefield, so a
         -- removal paid after it still finds it, but a second unattach does not.
         -- One a mana ability takes first is gone (Mana.keepings), which the
@@ -4497,7 +4461,7 @@ claimOfGiven board slots pid oid component gs =
         -- proves.
         -- A FENCE: Toralf's Hammer's cost states one object-claiming component.
         CostComponent.Unattach criterion ->
-          claim ClaimAxis.Unattaching (Set.fromList (unattachCandidatesGiven board slots pid oid criterion gs)) 1
+          claim ClaimAxis.Unattaching (Set.fromList (unattachCandidates board slots pid oid criterion)) 1
         CostComponent.PayLife _ -> Nothing
         CostComponent.PayComputedLife _ -> Nothing
         CostComponent.PayPlayerCounters _ _ -> Nothing
@@ -4534,7 +4498,7 @@ claimOfGiven board slots pid oid component gs =
         -- gain (Herald of Leshrac's ruling), so a cost repeated per age
         -- counter needs that many distinct permanents.
         CostComponent.GainControl criterion ->
-          claim ClaimAxis.Controlling (Set.fromList (controllablePoolGiven board slots pid oid criterion gs)) 1
+          claim ClaimAxis.Controlling (Set.fromList (controllablePoolGiven board slots pid oid criterion)) 1
         -- CR 205.3's choice spends nothing either.
         CostComponent.ChooseQuality _ -> Nothing
         -- No claim: rule 701.67a's taps are a component of their own once the
@@ -4590,11 +4554,11 @@ jointlyPayable beside supposed slots pid oid components gs =
 
 -- CR 601.2g-h: the board each component of a cost is judged on, the mana
 -- abilities activated for the cost resolving before any of it is paid.
-type Supposition = CostComponent.CostComponent Keyword.Type.Keyword -> (Snapshot.Snapshot, GameState.GameState)
+type Supposition = CostComponent.CostComponent Keyword.Type.Keyword -> Snapshot.Snapshot
 
 -- Every component judged on the board at hand.
 asItStands :: GameState.GameState -> Supposition
-asItStands gs = const (Snapshot.each gs, gs)
+asItStands gs = const (Snapshot.each gs)
 
 -- The boards the mana abilities among `sources` could leave this player to pay
 -- the rest of a cost on: every card one could put into their graveyard there,
@@ -4602,16 +4566,15 @@ asItStands gs = const (Snapshot.each gs, gs)
 -- those it takes, for one untapping some (Halo Fountain's 2022-04-29 ruling);
 -- every counter they put, for one removing some (`withCounters`); both of those,
 -- for one taking permanents by either (`metBy`); and, for the rest, the board at
--- hand, then the one without what keeps a permanent from being sacrificed. `board` is `gs`'s own, and `slots` and `payee`, the object
--- the cost is of, are the cost's.
+-- hand, then the one without what keeps a permanent from being sacrificed.
+-- `slots` and `payee`, the object the cost is of, are the cost's.
 --
 -- Each takes every activation at once, so it over-admits where they compete
 -- (one Phyrexian Tower beside two creatures), and CR 734.1 reverses the
 -- payment that then falls short.
-afterMana :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> [Supposition]
-afterMana slots payee sources board pid gs =
-  let seen state = (Snapshot.each state, state)
-      without gone state = state {GameState.battlefield = Set.difference (GameState.battlefield state) gone}
+afterMana :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> [Supposition]
+afterMana slots payee sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
+  let without gone state = state {GameState.battlefield = Set.difference (GameState.battlefield state) gone}
       -- CR 101.2: what a mana ability could take whose leaving lets another
       -- permanent be sacrificed (Assault Suit).
       restricted state = ObjectRestriction.unsacrificeable (Set.toList (GameState.battlefield state)) state
@@ -4619,18 +4582,18 @@ afterMana slots payee sources board pid gs =
       holds oid = not (Set.isSubsetOf (Set.delete oid held) (restricted (without (Set.singleton oid) gs)))
       holding = if Set.null held then Set.empty else Set.filter holds (Set.intersection (GameState.battlefield gs) (Mana.takeable sources))
       over base =
-        let filled = seen (Foldable.foldl' (movedToGraveyard pid) (snd base) (arriving sources pid gs))
-            marked = seen (withCounters sources pid gs (snd base))
-            tapping turned = seen (tappedOn (snd base) turned)
-            changed = seen (tappedOn (snd marked) (Set.unions (fmap fst tappings)))
+        let filled = Snapshot.each (Foldable.foldl' (movedToGraveyard pid) (Snapshot.state base) (arriving sources pid gs))
+            marked = Snapshot.each (withCounters sources pid gs (Snapshot.state base))
+            tapping turned = Snapshot.each (tappedOn (Snapshot.state base) turned)
+            changed = Snapshot.each (tappedOn (Snapshot.state marked) (Set.unions (fmap fst tappings)))
             tappings = Map.fromDistinctAscList (zip [0 :: Int ..] (Mana.tappings sources))
-            untapped = Set.filter (\candidate -> fmap Object.tapped (Game.lookupObject candidate (snd base)) == Just TapState.Untapped)
+            untapped = Set.filter (\candidate -> fmap Object.tapped (Game.lookupObject candidate (Snapshot.state base)) == Just TapState.Untapped)
             -- Of the untapped permanents the component would take tapped, as many
             -- as the mana abilities could tap between them, each tapping as many
             -- as it does and no more.
             turnedFor component =
-              let (on, state) = tapping (Set.unions (fmap fst tappings))
-                  wanted = if component == CostComponent.UntapThis then Set.singleton payee else foldMap Claim.Type.pool (claimOfGiven on slots pid payee component state)
+              let turned = tapping (Set.unions (fmap fst tappings))
+                  wanted = if component == CostComponent.UntapThis then Set.singleton payee else foldMap Claim.Type.pool (claimOf turned slots pid payee component)
                   tappedBy candidate = Map.keysSet (Map.filter (Set.member candidate . fst) tappings)
                   joining kept candidate = if Claim.fillable (\index -> maybe 0 snd (Map.lookup index tappings)) (fmap (\each -> (tappedBy each, 1)) (candidate : kept)) then candidate : kept else kept
                in tapping (Foldable.foldl' joining [] (Set.toList (untapped wanted)))
@@ -4638,7 +4601,7 @@ afterMana slots payee sources board pid gs =
               if costReadsGraveyard component
                 then filled
                 else if costRemovesCounters component then marked else if costUntaps component then turnedFor component else metBy slots pid payee component base changed
-   in over (board, gs) : (if Set.null holding then [] else [over (seen (without holding gs))])
+   in over board : (if Set.null holding then [] else [over (Snapshot.each (without holding gs))])
 
 -- This board with these permanents tapped.
 tappedOn :: (Foldable.Foldable t) => GameState.GameState -> t ObjectId.ObjectId -> GameState.GameState
@@ -4651,9 +4614,9 @@ tappedOn state turned = state {GameState.objects = Foldable.foldr (Map.adjust (\
 -- Unprinted: a part taking more than one permanent so, of which `after` may
 -- hold more tapped than were; and one taking a permanent by a power or a
 -- toughness that a counter or a tap would change.
-metBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> (Snapshot.Snapshot, GameState.GameState) -> (Snapshot.Snapshot, GameState.GameState) -> (Snapshot.Snapshot, GameState.GameState)
+metBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Snapshot.Snapshot -> Snapshot.Snapshot -> Snapshot.Snapshot
 metBy slots pid oid component before after =
-  let pool (on, state) = foldMap Claim.Type.pool (claimOfGiven on slots pid oid component state)
+  let pool on = foldMap Claim.Type.pool (claimOf on slots pid oid component)
    in if takesByStatus component && not (Set.isSubsetOf (pool after) (pool before)) then after else before
 
 -- Does this part take permanents by whether they are tapped or what counters
@@ -4727,14 +4690,14 @@ sameMana pid before after =
 
 -- The claims (`paymentClaimsOf`) of components that can all be paid together on
 -- the boards `reached` has them paid on, those the cost's own taps leave among
--- them (`ownTaps`), beside these others, or Nothing. `board` is `gs`'s own.
-payableUnder :: [Claim.Type.Claim] -> Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Supposition -> Maybe [Claim.Type.Claim]
-payableUnder beside board slots pid oid components gs reached =
+-- them (`ownTaps`), beside these others, or Nothing.
+payableUnder :: [Claim.Type.Claim] -> Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Supposition -> Maybe [Claim.Type.Claim]
+payableUnder beside board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid components reached =
   let supposed = ownTaps slots pid oid components reached
       under (judged, unfed) =
-        let paid component = let (on, state) = judged component in canPayComponentGiven on slots pid oid component state
+        let paid component = canPayComponentGiven (judged component) slots pid oid component
          in if Foldable.all paid components && jointlyPayable (beside <> unfed) judged slots pid oid components gs
-              then Just (claimsUnder judged slots pid oid components <> beside <> unfed <> stayingUnder judged board slots pid oid components gs)
+              then Just (claimsUnder judged slots pid oid components <> beside <> unfed <> stayingUnder judged board slots pid oid components)
               else Nothing
    in Foldable.asum (fmap under ((supposed, []) : selfFed slots pid oid components supposed))
 
@@ -4745,7 +4708,7 @@ ownTaps :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.P
 ownTaps slots pid oid components supposed =
   let turned = foldMap Claim.Type.pool (filter ((== ClaimAxis.Tapping) . Claim.Type.axis) (claimsUnder supposed slots pid oid components))
    in if Foldable.any takesByStatus components
-        then \component -> let (on, state) = supposed component; after = tappedOn state turned in metBy slots pid oid component (on, state) (Snapshot.each after, after)
+        then \component -> let on = supposed component in metBy slots pid oid component on (Snapshot.each (tappedOn (Snapshot.state on) turned))
         else supposed
 
 -- CR 601.2h: the boards the cost's own parts leave its readers of a graveyard,
@@ -4786,16 +4749,16 @@ fedInto :: Zone.Zone -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) 
 fedInto zone slots pid oid components supposed = do
   let reads_ component = costReads component == Just zone
       seesMoved component = reads_ component || (zone == Zone.Hand && costReadsGraveyard component && ManaAbility.costFills component /= Just Zone.Hand)
-  (_, reached) <- fmap supposed (Foldable.find reads_ components)
+  reached <- fmap (Snapshot.state . supposed) (Foldable.find reads_ components)
   let affecting = Projection.replacementsAffecting reached
       -- What a part may move, and how many of it that is.
       moves component =
-        let (on, state) = supposed component
+        let on@(Snapshot.MkSnapshot {Snapshot.state = state}) = supposed component
             whole pool = Just (Set.fromList pool, Natural.length pool)
          in case component of
               CostComponent.DiscardCards discard | DiscardCards.count discard == ObjectCount.Every -> whole (discardCandidates slots pid oid (DiscardCards.whichCards discard) state)
               CostComponent.Sacrifice sacrifice | Sacrifice.count sacrifice == ObjectCount.Every -> whole (Replacement.sacrificeCandidates (Just pid) slots pid (Just oid) (Sacrifice.whichPermanents sacrifice) state)
-              _ -> fmap (\claim -> (Claim.Type.pool claim, Claim.objectsOf claim)) (claimOfGiven on slots pid oid component state)
+              _ -> fmap (\claim -> (Claim.Type.pool claim, Claim.objectsOf claim)) (claimOf on slots pid oid component)
       arrives card = case Game.lookupObject card reached of
         Just object
           | Object.owner object == pid && Object.zone object /= zone ->
@@ -4828,7 +4791,7 @@ fedInto zone slots pid oid components supposed = do
             cards = Set.unions each
          in Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Removal zone, Claim.Type.pool = cards, Claim.Type.count = Natural.minusSaturating (Natural.length cards) most, Claim.Type.selection = Nothing}
   Monad.guard (not (Foldable.null grouped))
-  pure (\component -> if seesMoved component then (Snapshot.each moved, moved) else supposed component, fmap unfed grouped)
+  pure (\component -> if seesMoved component then Snapshot.each moved else supposed component, fmap unfed grouped)
 
 -- CR 119.3 / 605.3b: what this effect of a mana ability of `oid`'s does to the
 -- life of `pid`, who activated it, replacements and prevention included; Nothing
@@ -5036,7 +4999,7 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
             routesOf = Map.fromListWith (<>) (fmap (fmap (fmap (\(_, yield, manaCost, own) -> (yield, manaCost, own {Activations.claims = fmap (\claim -> claim {Claim.Type.pool = Set.empty}) (Activations.claims own)})))) supplied)
             -- Two objects nothing here tells apart are one.
             likeness candidate = (Map.lookup candidate pcs, Game.isToken candidate board, fmap Object.counters (Game.lookupObject candidate board), fmap (Set.member candidate . Claim.Type.pool) drawing, Map.lookup candidate routesOf, fmap (Set.member candidate) (Mana.sourceSpoiled from), Foldable.elem candidate paidFor)
-            candidatesOf source component = ListUtils.nubOrdOn likeness (filter (\candidate -> Foldable.notElem candidate paidFor) (Foldable.concatMap (Set.toList . Claim.Type.pool) (claimOf Map.empty pid source component board)))
+            candidatesOf source component = ListUtils.nubOrdOn likeness (filter (\candidate -> Foldable.notElem candidate paidFor) (Foldable.concatMap (Set.toList . Claim.Type.pool) (claimOf (Snapshot.each board) Map.empty pid source component)))
          in do
               source <- ListUtils.nubOrdOn likeness (Mana.sourceIds from)
               Monad.guard (Foldable.notElem source paidFor && Projection.controllerOf source board == Just pid)
@@ -5061,7 +5024,7 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                           ObjectCount.Exactly (CostAmount.Fixed 1) -> Just (fmap (\candidate -> ([candidate], Nothing)) (candidatesOf source component))
                           ObjectCount.Exactly (CostAmount.Announced _) ->
                             let one = CostComponent.Sacrifice sacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1)}
-                                pool = filter (\candidate -> Foldable.notElem candidate paidFor) (Foldable.concatMap (Set.toList . Claim.Type.pool) (claimOf Map.empty pid source one board))
+                                pool = filter (\candidate -> Foldable.notElem candidate paidFor) (Foldable.concatMap (Set.toList . Claim.Type.pool) (claimOf (Snapshot.each board) Map.empty pid source one))
                              in Just (fmap (\taken -> (taken, Just (Natural.length taken))) (drop 1 (List.inits pool)))
                           _ -> Nothing
                     CostComponent.DiscardCards discard
@@ -5142,10 +5105,10 @@ payableLater subject spending pid charges manaCost total_ swept gs =
       totals = Foldable.concatMap fst completed
       owed board = Foldable.sum (fmap (\(oid, components) -> lifeOwedBy pid oid board components) charges)
       owesLife = owed gs > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife swept
-      claims board = actionClaimsOf subject board <> Foldable.concatMap (\(oid, components) -> paymentClaimsOf Map.empty pid oid components board) charges
+      claims board = actionClaimsOf subject board <> Foldable.concatMap (uncurry (paymentClaimsOf (Snapshot.each board) Map.empty pid)) charges
       boards =
         filter
-          (\(board, _) -> Foldable.all (\(oid, components) -> componentsPayable Map.empty pid oid components board) charges)
+          (\(board, _) -> Foldable.all (uncurry (componentsPayable (Snapshot.each board) Map.empty pid)) charges)
           (madeFirst subject (midPaymentSources pid) (couldReach subject spending False totals pid) owesLife (Foldable.any (Foldable.any costReadsGraveyard . snd) charges) (Mana.typesNamed spending totals swept) (mostAsked totals) (claims gs) (fmap fst charges) swept pid gs)
       energy = Foldable.sum (fmap (energyOwedBy . snd) charges)
       counters board = Foldable.concatMap (\(oid, components) -> counterClaimsOf Map.empty pid oid components board) charges
@@ -5266,7 +5229,7 @@ movable sources pid gs =
       single component = case component of
         CostComponent.Sacrifice sacrifice -> CostComponent.Sacrifice sacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.differentIn = Set.empty}
         _ -> component
-      spent source option = foldMap (\component -> foldMap Claim.Type.pool (claimOf Map.empty pid source (single component) gs)) (filter ManaAbility.costFillsGraveyard (Cost.components (ManaOption.cost option)))
+      spent source option = foldMap (foldMap Claim.Type.pool . claimOf (Snapshot.each gs) Map.empty pid source . single) (filter ManaAbility.costFillsGraveyard (Cost.components (ManaOption.cost option)))
       filled source = foldMap (\option -> Set.union (spent source option) (if sacrificesItself source option then Set.singleton source else Set.empty)) (options source)
       -- A token on top of a merged permanent leaves the cards under it (CR 731.3).
       represented candidate = case foldMap (Foldable.toList . Game.componentsOf . Object.source) (Game.lookupObject candidate gs) of
@@ -5390,24 +5353,17 @@ leavesTaps component = case component of
 -- axis each spends it (Parun.Types.ClaimAxis) -- what `jointlyPayable` asks
 -- Hall's condition of, and what the MANA side is handed to ask it of these
 -- claims and its sources' together.
-claimsOf :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
-claimsOf slots pid oid components gs = claimsOfGiven (Snapshot.each gs) slots pid oid components gs
-
--- The same claims read off a snapshot of `gs` the caller already took.
-claimsOfGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
-claimsOfGiven board slots pid oid components gs = claimsUnder (const (board, gs)) slots pid oid components
+claimsOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Claim.Type.Claim]
+claimsOf board = claimsUnder (const board)
 
 -- The same claims, each read off the board `supposed` has it paid on.
 claimsUnder :: Supposition -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Claim.Type.Claim]
-claimsUnder supposed slots pid oid = Maybe.mapMaybe (\component -> let (on, state) = supposed component in claimOfGiven on slots pid oid component state)
+claimsUnder supposed slots pid oid = Maybe.mapMaybe (\component -> claimOf (supposed component) slots pid oid component)
 
 -- `claimsOf`, and what the cost needs still there once its mana is made (CR
 -- 601.2h, `stayingOf`): what a payment is handed to the MANA side with.
-paymentClaimsOf :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
-paymentClaimsOf slots pid oid components gs = paymentClaimsOfGiven (Snapshot.each gs) slots pid oid components gs
-
-paymentClaimsOfGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
-paymentClaimsOfGiven board slots pid oid components gs = claimsOfGiven board slots pid oid components gs <> stayingOf board slots pid oid components gs
+paymentClaimsOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Claim.Type.Claim]
+paymentClaimsOf board slots pid oid components = claimsOf board slots pid oid components <> stayingOf board slots pid oid components
 
 -- What these components need where it is and spend nothing of
 -- (ClaimAxis.Staying): the source of one that cannot be paid without it, and the
@@ -5417,13 +5373,13 @@ paymentClaimsOfGiven board slots pid oid components gs = claimsOfGiven board slo
 -- A card a mana ability sacrifices or discards is there for a craft or a forage,
 -- in the graveyard they also draw on, and a token is not (CR 111.7). None is
 -- milled for mana (CR 605.1a).
-stayingOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
-stayingOf board slots pid oid components gs = stayingUnder (const (board, gs)) board slots pid oid components gs
+stayingOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Claim.Type.Claim]
+stayingOf board = stayingUnder (const board) board
 
 -- The same claims, what a part reveals or beholds read off the board `supposed`
 -- has it paid on, where the cost may have returned the card first (`fedInto`).
-stayingUnder :: Supposition -> Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
-stayingUnder supposed board slots pid oid components gs =
+stayingUnder :: Supposition -> Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [Claim.Type.Claim]
+stayingUnder supposed board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid components =
   let staying candidates n = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Staying, Claim.Type.pool = Set.fromList candidates, Claim.Type.count = n, Claim.Type.selection = Nothing}
       candidatesOf component = case component of
         CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> Just (staying (revealFromHandCandidates slots pid oid criterion (on component)) n)
@@ -5436,11 +5392,11 @@ stayingUnder supposed board slots pid oid components gs =
                 -- objects left still share serves.
                 Just family -> (staying (Map.keys (typed family)) 1) {Claim.Type.selection = Just (Selection.SharingOne (Behold.count behold) (typed family))}
         CostComponent.BeholdAndExile criterion -> Just (staying (beholdCandidates Nothing Zone.Hand slots pid oid criterion (on component)) 1)
-        CostComponent.Blight blight -> Just (staying (maybe (Blight.payable pid gs) (\chosen -> plainCounterPool board slots oid chosen pid gs) (BlightCost.plain blight)) 1)
+        CostComponent.Blight blight -> Just (staying (maybe (Blight.payable pid gs) (\chosen -> plainCounterPool board slots oid chosen pid) (BlightCost.plain blight)) 1)
         CostComponent.ExileMaterials materials ->
           let criterion = ExileMaterials.whichObjects materials
               others = filter (\candidate -> Set.notMember candidate arrivals) (materialCandidates slots pid oid criterion gs)
-              cards = filter (\candidate -> candidate /= oid && Set.member candidate (arrivedCards Zone.Graveyard pid gs filled)) (exileCandidates slots pid oid yourGraveyard criterion filled)
+              cards = filter (\candidate -> candidate /= oid && Set.member candidate (arrivedCards Zone.Graveyard pid gs filled)) (exileCandidates (Snapshot.each filled) slots pid oid yourGraveyard criterion)
            in Just $ case ExileMaterials.sharing materials of
                 Nothing -> staying others (Natural.minusSaturating (ExileMaterials.count materials) (Natural.length cards))
                 -- One group holding a value in common, Behold's above. A card
@@ -5457,7 +5413,7 @@ stayingUnder supposed board slots pid oid components gs =
           | Natural.length (Forage.exileCandidates pid filled) >= 3 -> Nothing
           | otherwise -> Just (staying (filter (admitsFood pid oid foods gs) (Forage.foodCandidates pid gs)) 1)
         _ -> Nothing
-      on component = snd (supposed component)
+      on component = Snapshot.state (supposed component)
       arrivals = arriving (midPaymentSources pid gs) pid gs
       filled = Foldable.foldl' (movedToGraveyard pid) gs arrivals
    in (if rootedIn components then (staying [oid] 1 :) else id) (Maybe.mapMaybe candidatesOf components)
@@ -5529,7 +5485,7 @@ canPayReading slots subject pid oid stated gs =
         || not (Foldable.all requiresNoMana totals)
           && Foldable.any
             (\(board, from) -> canPayFrom True from slots subject pid oid fixed board)
-            (madeFirst subject (midPaymentSources pid) (couldReach subject ManaSpending.AsProduced (Foldable.any (offersSubstitutes . statedSubstitutions components slots pid oid gs) totals) totals pid) owesLife (Foldable.any costReadsGraveyard components) (Mana.typesNamed ManaSpending.AsProduced totals swept) (mostAsked totals) (claimsOf slots pid oid components gs) [oid] swept pid gs)
+            (madeFirst subject (midPaymentSources pid) (couldReach subject ManaSpending.AsProduced (Foldable.any (offersSubstitutes . statedSubstitutions components slots pid oid gs) totals) totals pid) owesLife (Foldable.any costReadsGraveyard components) (Mana.typesNamed ManaSpending.AsProduced totals swept) (mostAsked totals) (claimsOf (Snapshot.each gs) slots pid oid components) [oid] swept pid gs)
 
 -- `canPayReading` on this board alone, `sources` its midPaymentSources; `opened`
 -- where the board is one an open mana window left (`madeFirst`), so a cost
@@ -5553,16 +5509,16 @@ canPayFrom opened sources slots subject pid oid stated gs = case withoutForbidde
         grants = Projection.controlGrants gs
         board = Snapshot.given pcs off grants gs
         costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
-        later = if requiresNoMana manaCost then [] else afterMana slots oid sources board pid gs
+        later = if requiresNoMana manaCost then [] else afterMana slots oid sources board pid
         payableWith (residual, extra) =
-          let components = afterDraws board slots pid oid (not (requiresNoMana manaCost)) (Cost.components cost <> substituteComponents extra) gs
-              under = payableUnder (actionClaimsOf subject gs) board slots pid oid components gs
+          let components = afterDraws board slots pid oid (not (requiresNoMana manaCost)) (Cost.components cost <> substituteComponents extra)
+              under = payableUnder (actionClaimsOf subject gs) board slots pid oid components
               payable supposed claims = Mana.canPayCommittingGiven subject ManaSpending.AsProduced costClauses sources pid (Commitment.MkCommitment {Commitment.life = lifeOwedBy pid oid gs components, Commitment.energy = energyOwedBy components, Commitment.counters = counterClaimsUnder supposed slots pid oid components, Commitment.claims = claims}) residual gs
               -- A graveyard the mana abilities fill gives the cost cards theirs
               -- would otherwise take from it, and the counters they put
               -- likewise.
               afterwards = Foldable.any (\supposed -> Foldable.any (payable supposed) (under supposed)) later
-              standing = const (board, gs)
+              standing = const board
            in not (opened && requiresNoMana residual) && case under standing of
                 Just claims -> payable standing claims || (Foldable.any costFedByMana components && afterwards)
                 Nothing -> afterwards
@@ -5575,14 +5531,14 @@ canPayFrom opened sources slots subject pid oid stated gs = case withoutForbidde
 -- it stays short. Only a discard stating no quality, a shared name being one
 -- and different names another: the drawn card is face down (CR 121.8). The
 -- scenario ormos-archive-keeper-cannot-discard-a-card-drawn-for-its-mana.
-afterDraws :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [CostComponent.CostComponent Keyword.Type.Keyword]
-afterDraws board slots pid oid paysMana components gs =
+afterDraws :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [CostComponent.CostComponent Keyword.Type.Keyword]
+afterDraws board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid paysMana components =
   let discardsAnyCards component = case component of
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) criterion _ sharing axes) -> not (Filter.statesAQuality criterion) && Maybe.isNothing sharing && Set.null axes
         _ -> False
    in -- mayDrawMidPayment last: it projects the board, and what is payable
       -- already needs no draw.
-      if paysMana && Foldable.any discardsAnyCards components && not (componentsPayableGiven board slots pid oid components gs) && Mana.mayDrawMidPayment gs
+      if paysMana && Foldable.any discardsAnyCards components && not (componentsPayable board slots pid oid components) && Mana.mayDrawMidPayment gs
         then filter (not . discardsAnyCards) components
         else components
 
@@ -5707,18 +5663,18 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         Mana.ForOffer -> Foldable.any (\(counters, claims) -> manaPartPayable sources charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost counters claims gs) (ways (Cost.mana cost))
         Mana.ForSupply -> supplied
         Mana.ForSupplyOn _ _ -> supplied
-      supplied = Maybe.isJust (Cost.mana cost) && Maybe.isJust (under (const (board, gs)))
+      supplied = Maybe.isJust (Cost.mana cost) && Maybe.isJust (under (const board))
       board = Snapshot.each gs
-      under = payableUnder [] board Map.empty pid oid (Cost.components cost) gs
+      under = payableUnder [] board Map.empty pid oid (Cost.components cost)
       -- The claims of the components on each board they can be paid on: this one,
       -- else those the mana paying the route could leave (`afterMana`), as
       -- Pili-Pala tapped for the {2} of its own "{2}, {Q}" is there to untap.
       -- Mana.ForSupply asks the board at hand alone, a tap and an untap in turn
       -- being Mana.turnsOf's.
       claiming supposed = fmap ((,) (counterClaimsUnder supposed Map.empty pid oid (Cost.components cost))) (under supposed)
-      ways mana = case (claiming (const (board, gs)), mana) of
+      ways mana = case (claiming (const board), mana) of
         (Just claims, _) -> [claims]
-        (Nothing, Just manaCost) | not (requiresNoMana manaCost) -> Maybe.mapMaybe claiming (afterMana Map.empty oid sources board pid gs)
+        (Nothing, Just manaCost) | not (requiresNoMana manaCost) -> Maybe.mapMaybe claiming (afterMana Map.empty oid sources board pid)
         _ -> []
       leftOf = maybe id min (ActivationRestriction.activationsLeft oid ability restrictions riderGrants gs)
    in if payable
@@ -5758,7 +5714,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
             { -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
               -- Stalker's once each turn, whatever its life cost allows).
               Activations.times = leftOf (repeatsOf pid oid cost gs),
-              Activations.claims = claimsOf Map.empty pid oid (Cost.components cost) gs,
+              Activations.claims = claimsOf (Snapshot.each gs) Map.empty pid oid (Cost.components cost),
               Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
               Activations.harms = harmOf pid oid ability gs,
               Activations.energy = energyOwedBy (Cost.components cost),
@@ -5873,7 +5829,7 @@ manaPartPayable sources charged pid oid named narrowing cost counters claims gs 
 repeatsOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Natural.Type.Natural
 repeatsOf pid oid cost gs =
   let components = Cost.components cost
-      claims = claimsOf Map.empty pid oid components gs
+      claims = claimsOf (Snapshot.each gs) Map.empty pid oid components
       objectCeiling = if Foldable.null claims then [] else [Claim.repeats claims]
       lifeCeiling = case lifeOwedBy pid oid gs components of
         0 -> []
@@ -5968,7 +5924,7 @@ uncountedCeiling pid oid claims gs component =
                 ( alone
                     (totalPowerAxis act)
                     threshold
-                    (fmap (max 0 . (\candidate -> tapPower keyword pid oid candidate gs)) (totalPowerCandidates Map.empty pid oid payload gs))
+                    (fmap (max 0 . (\candidate -> tapPower keyword pid oid candidate gs)) (totalPowerCandidates (Snapshot.each gs) Map.empty pid oid payload))
                 )
           | otherwise -> Nothing
         -- TapForTotalPower's arm above one zone over: CR 701.59a's number is a
@@ -5984,7 +5940,7 @@ uncountedCeiling pid oid claims gs component =
                 ( alone
                     (ClaimAxis.Removal zone)
                     threshold
-                    (fmap (\candidate -> Filter.shareTotal [tallyShare tally candidate gs]) (totallingCandidates Map.empty pid oid exile gs))
+                    (fmap (\candidate -> Filter.shareTotal [tallyShare tally candidate gs]) (totallingCandidates (Snapshot.each gs) Map.empty pid oid exile))
                 )
           | otherwise -> Nothing
         -- 1, the header's understatement: an exact total or a fewest is not a
@@ -6157,7 +6113,7 @@ canPaySomeCompletion slots subject spending pid oid total_ substitute cost gs =
   let (pcs, offBoard) = Projection.projectBoard gs
       grants = Projection.controlGrants gs
       sources = supplyManaSourcesGiven (manaActivationsFor grants (ActivationProhibition.gathered gs) (PlayerEffect.applying pid gs) pcs offBoard pid gs) grants pcs offBoard pid gs
-   in canPaySomeCompletionGiven slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses sources) pid subject gs) sources (Snapshot.given pcs offBoard grants gs) pid oid total_ substitute cost gs
+   in canPaySomeCompletionGiven slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses sources) pid subject gs) sources (Snapshot.given pcs offBoard grants gs) pid oid total_ substitute cost
 
 -- CR 116.2c / 119.4: the life `pid` may pay for mana right now, off the same list
 -- at priority (Action.legalActions) and in a payment (`payManaWindowThen`).
@@ -6354,8 +6310,8 @@ midPayment capacity measure =
 -- components are asked over `board` after withoutForbiddenPayments has taken
 -- out what `subject` can't pay. `costClauses` is Mana.costClausesFor's answer
 -- for `subject` on `gs`.
-canPaySomeCompletionGiven :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid total_ substitute stated gs =
+canPaySomeCompletionGiven :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> Bool
+canPaySomeCompletionGiven slots subject spending costClauses sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid total_ substitute stated =
   let -- The total and what each part of it reads are settled before the mana
       -- abilities are activated (CR 601.2f).
       fixed = fixComputedLife pid oid gs stated
@@ -6371,18 +6327,18 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
         board_ <- [gs, Foldable.foldl' (movedToGraveyard pid) gs (take 1 (Set.toList (movable sources pid gs)))]
         fmap (offersSubstitutes . substitute (asItStands board_)) totals
       laterOn (state, from) =
-        canPaySomeCompletionOn True slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses from) pid subject state) from (Snapshot.each state) pid oid total_ substitute fixed state
-   in canPaySomeCompletionOn False slots subject spending costClauses sources board pid oid total_ substitute stated gs
+        canPaySomeCompletionOn True slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses from) pid subject state) from (Snapshot.each state) pid oid total_ substitute fixed
+   in canPaySomeCompletionOn False slots subject spending costClauses sources board pid oid total_ substitute stated
         || not (Foldable.all requiresNoMana totals)
-          && Foldable.any laterOn (madeFirst subject sweeping (couldReach subject spending helped totals pid) owesLife (helped || Foldable.any costReadsGraveyard (Cost.components stated)) (Mana.typesNamed spending totals sources) (mostAsked totals) (claimsOfGiven board slots pid oid (Cost.components stated) gs) [oid] sources pid gs)
+          && Foldable.any laterOn (madeFirst subject sweeping (couldReach subject spending helped totals pid) owesLife (helped || Foldable.any costReadsGraveyard (Cost.components stated)) (Mana.typesNamed spending totals sources) (mostAsked totals) (claimsOf board slots pid oid (Cost.components stated)) [oid] sources pid gs)
 
 -- `canPaySomeCompletionGiven` on this board alone; `opened` as `canPayFrom`'s.
-canPaySomeCompletionOn :: Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPaySomeCompletionOn opened slots subject spending costClauses sources board pid oid total_ substitute stated gs = case withoutForbiddenPayments slots subject pid oid gs stated of
+canPaySomeCompletionOn :: Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> Bool
+canPaySomeCompletionOn opened slots subject spending costClauses sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid oid total_ substitute stated = case withoutForbiddenPayments slots subject pid oid gs stated of
   Nothing -> False
   Just Cost.MkCost {Cost.mana = Nothing} -> False
   Just permitted@Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost symbols)} ->
-    let cost = permitted {Cost.components = afterDraws board slots pid oid paysMana (Cost.components permitted) gs}
+    let cost = permitted {Cost.components = afterDraws board slots pid oid paysMana (Cost.components permitted)}
         -- CR 601.2g asks of the TOTAL cost, so Thalia, Guardian of Thraben's
         -- {1} opens the window over an alternative cost printing no mana.
         paysMana = Foldable.any (\(completed, _) -> not (Foldable.all (Foldable.null . ManaCost.unwrap) (total_ (ManaCost.MkManaCost completed)))) (Mana.completions symbols)
@@ -6394,7 +6350,7 @@ canPaySomeCompletionOn opened slots subject spending costClauses sources board p
         -- the cost's: a creature tapped for convoke is one the printed cost
         -- cannot also tap. So the claims are asked of the UNION, once per
         -- entry; the no-substitute entry is answered out of the hoisted `own`.
-        claimsWith supposed own extra = if Foldable.null extra then own else payableUnder [] board slots pid oid (Cost.components cost <> substituteComponents extra) gs supposed
+        claimsWith supposed own extra = if Foldable.null extra then own else payableUnder [] board slots pid oid (Cost.components cost <> substituteComponents extra) supposed
         completions = Mana.completionsUnder spending symbols
         payable supposed own entries =
           Foldable.any
@@ -6412,8 +6368,8 @@ canPaySomeCompletionOn opened slots subject spending costClauses sources board p
                   (total_ (ManaCost.MkManaCost completed))
             )
             completions
-        ownUnder = payableUnder [] board slots pid oid (Cost.components cost) gs
-        standing = const (board, gs)
+        ownUnder = payableUnder [] board slots pid oid (Cost.components cost)
+        standing = const board
         ownStanding = ownUnder standing
         -- CR 601.2g-h: a cost the board at hand can't pay is asked of the
         -- boards the mana abilities could leave (`afterMana`), but only where
@@ -6426,7 +6382,7 @@ canPaySomeCompletionOn opened slots subject spending costClauses sources board p
           let entries = substitute supposed mana
            in if Maybe.isNothing ownStanding || Foldable.any costFedByMana (Cost.components cost) || Natural.length entries > Natural.length (substitute standing mana) then entries else []
      in payable standing ownStanding (substitute standing)
-          || (paysMana && Foldable.any (\supposed -> payable supposed (ownUnder supposed) (entriesUnder supposed)) (afterMana slots oid sources board pid gs))
+          || (paysMana && Foldable.any (\supposed -> payable supposed (ownUnder supposed) (entriesUnder supposed)) (afterMana slots oid sources board pid))
 
 -- CR 601.2g's other half: the zone whose cards this component draws on, a
 -- graveyard or the payer's hand, so more of them there never make it harder to
@@ -6930,7 +6886,7 @@ counterClaimsOf slots pid oid components gs = counterClaimsUnder (asItStands gs)
 -- `counterClaimsOf`, each component's read off the board `supposed` has it paid
 -- on.
 counterClaimsUnder :: Supposition -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> [CounterClaim.CounterClaim Keyword.Type.Keyword]
-counterClaimsUnder supposed slots pid oid = filter ((> 0) . CounterClaim.count) . Maybe.mapMaybe (\component -> counterClaimOf slots pid oid component (snd (supposed component)))
+counterClaimsUnder supposed slots pid oid = filter ((> 0) . CounterClaim.count) . Maybe.mapMaybe (\component -> counterClaimOf slots pid oid component (Snapshot.state (supposed component)))
 
 counterClaimOf :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Maybe (CounterClaim.CounterClaim Keyword.Type.Keyword)
 counterClaimOf slots pid oid component gs =
@@ -7011,11 +6967,11 @@ counterClaimOf slots pid oid component gs =
 -- under the announcement the caller is measuring; every criterion below is read
 -- against it, so a gate and CR 601.2h's payment answer one question.
 canPayComponent :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPayComponent slots pid oid component gs = canPayComponentGiven (Snapshot.each gs) slots pid oid component gs
+canPayComponent slots pid oid component gs = canPayComponentGiven (Snapshot.each gs) slots pid oid component
 
--- The same gate read off a snapshot of `gs` the caller already took.
-canPayComponentGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> GameState.GameState -> Bool
-canPayComponentGiven board slots pid oid component gs = case component of
+-- The same gate read off a snapshot the caller already took.
+canPayComponentGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> Bool
+canPayComponentGiven board@(Snapshot.MkSnapshot {Snapshot.state = gs}) slots pid oid component = case component of
   -- CR 107.5: a permanent that's already tapped can't be tapped again to pay the
   -- cost; CR 101.2: nor one an effect says can't become tapped.
   CostComponent.TapThis -> case Game.lookupObject oid gs of
@@ -7071,7 +7027,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- such group. With no axis to keep apart that is every candidate.
   CostComponent.Sacrifice (Sacrifice.MkSacrifice count criterion axes) -> case count of
     ObjectCount.Exactly amount -> payableAnnounced amount $ \n ->
-      apartCount axes (Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion gs) gs >= n
+      apartCount axes (Replacement.sacrificeCandidatesGiven board (Just pid) slots pid (Just oid) criterion) gs >= n
     ObjectCount.Every -> True
   -- CR 702.122a: payable iff SOME subset of the candidates reaches the
   -- threshold, decided without enumerating one -- the greatest total any subset
@@ -7080,7 +7036,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- rather than a bound, and `>=` because CR 702.122a says "or greater". A
   -- threshold of 0 is payable by the empty set, with no special case.
   CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower n _ keyword _) ->
-    Foldable.sum (fmap (max 0 . (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs)) (totalPowerCandidatesGiven board slots pid oid payload gs)) >= toInteger n
+    Foldable.sum (fmap (max 0 . (\candidate -> tapPowerGiven keyword (Snapshot.projected board) pid oid candidate gs)) (totalPowerCandidates board slots pid oid payload)) >= toInteger n
   -- Sacrifice's arm read over tapping: the count is HOW MANY, so the question
   -- is a size and not a sum. "Untapped" is not asked here and is not missing --
   -- CR 107.5's exclusion is not this component's, so a card that wants it
@@ -7091,7 +7047,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- CR 205.3m where the permanents must share a creature type: payable iff n
   -- candidates hold ONE type in common, the largest such group.
   CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents amount _ sharing _) -> payableAnnounced amount $ \n ->
-    sharingCount sharing (turnCandidatesGiven board slots pid oid tap gs) gs >= n
+    sharingCount sharing (turnCandidatesGiven board slots pid oid tap) gs >= n
   -- CR 118.3: this player must have at least `n` permanents the criterion
   -- admits to return, WITHOUT CR 101.2's sacrifice prohibition, as in
   -- ReturnThis' arm. `claimOf` must agree.
@@ -7099,13 +7055,13 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- REDUNDANT with that claim on every board this pool can build, so
   -- Parun.CostSpec asks this function directly.
   CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> payableAnnounced amount $ \n ->
-    Natural.length (returnCandidatesGiven board slots pid oid criterion gs) >= n
+    Natural.length (returnCandidates board slots pid oid criterion) >= n
   -- CR 118.3 for the exile, the arm above's reading over the same pool.
   CostComponent.ExilePermanents exile@(ExilePermanents.MkExilePermanents n _ _) ->
-    Natural.length (exilePermanentsCandidatesGiven board slots pid oid exile gs) >= n
+    Natural.length (exilePermanentsCandidatesGiven board slots pid oid exile) >= n
   -- CR 118.3: payable only if a permanent the criterion admits is attached to
   -- something.
-  CostComponent.Unattach criterion -> not (Foldable.null (unattachCandidatesGiven board slots pid oid criterion gs))
+  CostComponent.Unattach criterion -> not (Foldable.null (unattachCandidates board slots pid oid criterion))
   -- CR 118.3: payable only if the hand holds at least that many cards the
   -- criterion admits.
   --
@@ -7202,7 +7158,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Every matching card is paid by however many there are, none included (Grip
   -- of Amnesia's ruling).
   CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard count criterion _ scope sharing) -> case count of
-    ObjectCount.Exactly amount -> payableAnnounced amount (\n -> sharingCount sharing (exileCandidatesGiven board slots pid oid scope criterion gs) gs >= n)
+    ObjectCount.Exactly amount -> payableAnnounced amount (\n -> sharingCount sharing (exileCandidates board slots pid oid scope criterion) gs >= n)
     ObjectCount.Every -> True
   -- CR 118.3 over CR 702.167a's two pools at once. ">=" answers both readings
   -- of the count: "one or more" moves the CEILING and never the floor.
@@ -7225,17 +7181,17 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Baron Helmut Zemo's "or more" is every matching card together, and for
   -- Fabrication Foundry's exact X a search. Unpayable while unannounced.
   CostComponent.ExileCardsTotalling exile ->
-    payableAnnounced (ExileCardsTotalling.threshold exile) (\n -> totallingPayable board slots pid oid exile n gs)
-  CostComponent.CollectEvidence _ amount -> payableAnnounced amount (\n -> canPayComponentGiven board slots pid oid (CostComponent.ExileCardsTotalling (evidenceExile n)) gs)
+    payableAnnounced (ExileCardsTotalling.threshold exile) (totallingPayable board slots pid oid exile)
+  CostComponent.CollectEvidence _ amount -> payableAnnounced amount (canPayComponentGiven board slots pid oid . CostComponent.ExileCardsTotalling . evidenceExile)
   -- The arm above at the amount these slots fix (fixComputed).
-  CostComponent.CollectEvidenceOfTargets -> canPayComponentGiven board slots pid oid (fixComputed slots gs component) gs
+  CostComponent.CollectEvidenceOfTargets -> canPayComponentGiven board slots pid oid (fixComputed slots gs component)
   -- CR 118.3 again: payable only if the graveyard holds enough matching cards,
   -- since the top ones are then determined.
   CostComponent.ExileTopFromGraveyard exile ->
     Maybe.isJust (topExileCandidates slots pid oid exile gs)
   -- CR 118.3: payable only if exile holds a card the criterion admits.
   CostComponent.PutExiledIntoGraveyard criterion ->
-    not (Foldable.null (exiledCandidatesGiven board slots pid oid criterion gs))
+    not (Foldable.null (exiledCandidatesGiven board slots pid oid criterion))
   -- CR 107.14 / CR 118.3: payable only if the player has at least that many
   -- counters of the kind.
   CostComponent.PayPlayerCounters kind amount -> payableAnnounced amount (Game.playerCountersOf kind pid gs >=)
@@ -7320,7 +7276,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- ruling makes it unpayable where no opponent controls a creature.
   CostComponent.Blight blight -> payableAnnounced (BlightCost.amount blight) $ \_ -> case BlightCost.plain blight of
     Nothing -> Blight.canBlight pid gs
-    Just chosen -> not (Foldable.null (plainCounterPool board slots oid chosen pid gs))
+    Just chosen -> not (Foldable.null (plainCounterPool board slots oid chosen pid))
   -- CR 119.7: a cost that has a player gain life can't be paid toward one who
   -- can't gain life, and CR 121.2b likewise of a draw (`costActors`).
   CostComponent.PlayersAct cost -> Maybe.isJust (costActors slots pid cost gs)
@@ -7329,7 +7285,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- CR 118.3: payable only while the criterion admits a permanent; a cost
   -- repeated per age counter asks `jointlyPayable` for that many distinct
   -- ones (Herald of Leshrac's ruling).
-  CostComponent.GainControl criterion -> not (Foldable.null (controllablePoolGiven board slots pid oid criterion gs))
+  CostComponent.GainControl criterion -> not (Foldable.null (controllablePoolGiven board slots pid oid criterion))
   -- CR 118.3: a player who can neither exile three cards from their graveyard
   -- nor sacrifice a Food can't choose either half, which is how a forage COST is
   -- unpayable rather than a no-op -- CR 601.2h's "unpayable costs can't be paid",
@@ -7494,7 +7450,7 @@ aimingSignature sentences pid oid gs cost =
         else
           let context = Projection.sourceContext gs (Just pid) oid
               wanted = Maybe.mapMaybe CostReduction.whichTargets sentences
-              claims = claimsOf Map.empty pid oid (Cost.components cost) gs
+              claims = claimsOf (Snapshot.each gs) Map.empty pid oid (Cost.components cost)
               computed = Foldable.any targetComputed (Cost.components cost)
               -- One gather for every target asked.
               viewOf = Projection.viewsOf gs
@@ -8049,7 +8005,7 @@ announceSubstitutionsReading slots substituting pid oid cost = case Cost.mana co
     gs <- State.get
     let variant (residual, extra) = (cost {Cost.mana = Just residual}, extra)
         whole (candidate, extra) = candidate {Cost.components = Cost.components candidate <> substituteComponents extra}
-        offered = filter (\candidate -> componentsPayable slots pid oid (Cost.components (whole candidate)) gs) (fmap variant (substituting (Cost.components cost) slots pid oid gs manaCost))
+        offered = filter (componentsPayable (Snapshot.each gs) slots pid oid . Cost.components . whole) (fmap variant (substituting (Cost.components cost) slots pid oid gs manaCost))
     case offered of
       -- REACHABLE, and not by the gate's measurement: this runs after CR 601.2g's
       -- window, so a mana ability may have tapped the very permanent the cost's
@@ -8510,7 +8466,7 @@ announceToll pid charges = do
             -- toll still needs, and what earlier answers have already spent.
             let others = Foldable.concatMap symbolsOf done <> Foldable.concatMap symbolsOf rest
                 total_ mana = [ManaCost.MkManaCost (ManaCost.unwrap mana <> others)]
-                claimed = Foldable.concatMap (\(t, c) -> paymentClaimsOf Map.empty pid t (Cost.components c) gs) charges
+                claimed = Foldable.concatMap (\(t, c) -> paymentClaimsOf (Snapshot.each gs) Map.empty pid t (Cost.components c)) charges
             (settled, _, life, _) <-
               Mana.announce
                 (PaymentSubject.ForNeither Nothing ManaNarrowing.none)
@@ -8741,7 +8697,7 @@ movesLast parts =
 lifeOrderObservable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> GameState.GameState -> Bool
 lifeOrderObservable slots pid parts gs =
   let owed = Foldable.sum (fmap (\part -> lifeOwedBy pid (costOf part) gs (Foldable.toList (instruction part))) parts)
-      removals = filter ((== ClaimAxis.Removal Zone.Battlefield) . Claim.Type.axis) (Foldable.concatMap (\part -> claimsOf slots pid (costOf part) (Foldable.toList (instruction part)) gs) parts)
+      removals = filter ((== ClaimAxis.Removal Zone.Battlefield) . Claim.Type.axis) (Foldable.concatMap (\part -> claimsOf (Snapshot.each gs) slots pid (costOf part) (Foldable.toList (instruction part))) parts)
       leaving = Set.unions (fmap Claim.Type.pool removals)
       taken = fmap Set.singleton (Set.toList leaving) <> (Monad.guard (Foldable.sum (fmap Claim.Type.count removals) > 1) *> [leaving])
       afterLoss = Game.adjustLife pid (negate (toInteger owed))
@@ -10494,11 +10450,11 @@ chosenFor moment slots pid oid free component = do
         Nothing -> pure Nothing
         Just n -> picking n pool (Game.choose (Prompt.ChooseSacrifices decider pid oid pool n (earlierPayers moment))) (\chosen -> allApart axes chosen gs)
     CostComponent.ExilePermanents exile -> do
-      let pool = filter free (exilePermanentsCandidatesGiven (Snapshot.each gs) slots pid oid exile gs)
+      let pool = filter free (exilePermanentsCandidatesGiven (Snapshot.each gs) slots pid oid exile)
           n = ExilePermanents.count exile
       picking n pool (Game.choose (Prompt.ChooseExiles decider pid oid pool n)) (const True)
     CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard count criterion _ scope sharing) -> do
-      let every = filter free (exileCandidates slots pid oid scope criterion gs)
+      let every = filter free (exileCandidates (Snapshot.each gs) slots pid oid scope criterion)
       case countOf count every of
         Nothing -> pure Nothing
         Just n -> do
@@ -10692,7 +10648,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- cost to several payers severally" keeps it out of card data.
   CostComponent.TapForTotalPower payload@(TapForTotalPower.MkTapForTotalPower n criterion keyword act) -> do
     gs <- State.get
-    let candidates = totalPowerCandidates slots pid oid payload gs
+    let candidates = totalPowerCandidates (Snapshot.each gs) slots pid oid payload
         decider = Decide.deciderFor pid gs
         powers = fmap (\c -> (c, tapPower keyword pid oid c gs)) candidates
     chosen <- Game.choose (Prompt.ChooseForTotalPower decider pid oid act powers n)
@@ -10725,7 +10681,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Binding.untappedPermanent: Benthic Explorers' "that land".
   CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents amount _ sharing becoming) -> paidAnnounced amount $ \n -> do
     gs <- State.get
-    let candidates = turnCandidatesGiven (Snapshot.each gs) slots pid oid tap gs
+    let candidates = turnCandidatesGiven (Snapshot.each gs) slots pid oid tap
         turn = case becoming of
           TapState.Tapped -> tapObject pid
           TapState.Untapped -> Event.untap
@@ -10753,7 +10709,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- information (CR 608.2h) filed under the old id (CR 400.7).
   CostComponent.ReturnPermanents (ReturnPermanents.MkReturnPermanents amount criterion) -> paidAnnounced amount $ \n -> do
     gs <- State.get
-    let candidates = returnCandidates slots pid oid criterion gs
+    let candidates = returnCandidates (Snapshot.each gs) slots pid oid criterion
         decider = Decide.deciderFor pid gs
     chosen <-
       if n == 0 || Natural.length candidates <= n
@@ -10782,7 +10738,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- at the announcement (unattachChoices).
   CostComponent.Unattach criterion -> do
     gs <- State.get
-    chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (unattachCandidates slots pid oid criterion gs)
+    chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (unattachCandidates (Snapshot.each gs) slots pid oid criterion)
     case chosen of
       Nothing -> pure Payment.Unpaid
       Just subject -> do
@@ -11128,7 +11084,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.Blight (BlightCost.MkBlightCost amount plain) -> paidAnnounced amount $ \n -> do
     blighted <- case plain of
       Nothing -> Blight.blight Nothing Blight.payable (CounterCause.ByPayment pid) oid n
-      Just chosen -> Blight.blight (Just (ChosenCounters.kind chosen)) (\payer g -> plainCounterPool (Snapshot.each g) slots oid chosen payer g) (CounterCause.ByPayment pid) oid n
+      Just chosen -> Blight.blight (Just (ChosenCounters.kind chosen)) (\payer g -> plainCounterPool (Snapshot.each g) slots oid chosen payer) (CounterCause.ByPayment pid) oid n
     -- The creature chosen is DISCARDED here, where the effect arm binds it: CR
     -- 701.68c's "blighted creature" is read by a later clause of the same
     -- resolution. The AMOUNT is bound under Binding.blightCost, which "if this
@@ -11244,7 +11200,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- data/scenarios/herald-of-leshrac is the proof.
   CostComponent.GainControl criterion -> do
     gs <- State.get
-    chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (controllablePoolGiven (Snapshot.each gs) slots pid oid criterion gs)
+    chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (controllablePoolGiven (Snapshot.each gs) slots pid oid criterion)
     case chosen of
       Nothing -> pure Payment.Unpaid
       Just subject -> do
@@ -11446,7 +11402,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- card".
   CostComponent.PutExiledIntoGraveyard criterion -> do
     gs <- State.get
-    let candidates = exiledCandidatesGiven (Snapshot.each gs) slots pid oid criterion gs
+    let candidates = exiledCandidatesGiven (Snapshot.each gs) slots pid oid criterion
     picked <- Game.chooseAmong (\decider asked offered -> Prompt.ChoosePile decider asked oid offered Seq.empty) pid (exiledOffer slots pid oid criterion gs)
     drawn <- traverse (Game.drawAmong Prompt.RandomObject . Set.toAscList) picked
     case Monad.join drawn of

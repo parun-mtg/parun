@@ -41,8 +41,9 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 -- sources, plus the delayed store as it stands afterwards.
 --
 -- Takes the GROUPED events, because eventTriggers depends on which of them were
--- simultaneous (CR 603.10a). `given` is a snapshot CR 603.8's scan may read of
--- `gs` (Trigger.stateTriggers).
+-- simultaneous (CR 603.10a). `given` is a snapshot CR 603.8's scan
+-- (Trigger.stateTriggers) may ask of `gs`, taken of it or of a state differing
+-- in no field a snapshot reads (Engine.settlePasses).
 gatherTriggers :: Maybe Snapshot.Snapshot -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> Game.Type.Game ([PendingTrigger.PendingTrigger], Seq.Seq DelayedTrigger.DelayedTrigger)
 gatherTriggers given grouped gs = do
   -- Already CR 603.4-filtered: delayedPending has to run the check itself,
@@ -52,7 +53,7 @@ gatherTriggers given grouped gs = do
   -- In Game rather than pure because CR 603.7b's second sentence is a QUESTION
   -- for the entry's controller.
   (fromDelayed, surviving) <- Trigger.delayedPending grouped gs
-  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers given gs <> fromDelayed, surviving)
+  pure (Maybe.mapMaybe (Trigger.asTriggered gs) (Trigger.eventTriggers grouped gs) <> Trigger.stateTriggers (maybe (Left gs) (Right . Snapshot.withState gs) given) <> fromDelayed, surviving)
 
 -- | CR 603.3b: the abilities a round of GameEvent.AbilityTriggered records fires,
 -- for Parun.Engine.Engine.reactions to fold into the same batch.
@@ -90,7 +91,7 @@ triggeredSources gs =
         Monad.guard (Trigger.isReflexive entry)
         Monad.guard (Trigger.delayedArmed gs entry)
         pure (Trigger.reflexiveFiring entry)
-      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (Record.unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers Nothing gs
+      pending = filter (Trigger.interveningHolds gs) (Trigger.eventTriggers (Record.unscannedGrouped gs) gs <> reflexive) <> Trigger.stateTriggers (Left gs)
    in Set.fromList
         ( do
             TriggerSource.OfObject oid <- fmap PendingTrigger.source (withinTriggerLimit gs pending)

@@ -621,9 +621,9 @@ checkStateBasedActions instead = Monad.void (performStateBasedActions instead)
 -- meets (Lich's Mirror's reset),
 -- Parun.Engine.Resolve.Effect.runDamageRewriteEffect, which this module cannot
 -- import: they run INSIDE the pass (CR 614.1a), before the pass moves anything
--- (checkOnce says why). Also answers the Snapshot the pass judged by, with the
--- state it was taken of (Engine.settlePasses).
-performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
+-- (checkOnce says why). Also answers the Snapshot the pass judged by
+-- (Engine.settlePasses).
+performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, Snapshot.Snapshot)
 performStateBasedActions = performStateBasedActionsGiven Nothing
 
 -- performStateBasedActions, judging by `given`, a Projection.projectBoard that
@@ -631,7 +631,7 @@ performStateBasedActions = performStateBasedActionsGiven Nothing
 -- ahead of checkOnce writes Scratch.causing, Scratch.arrivals,
 -- Bookkeeping.eventGroupDepth, Snapshots.boardAfterEvent and
 -- Snapshots.heldBoards, none of which a projection reads.
-performStateBasedActionsGiven :: Maybe (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
+performStateBasedActionsGiven :: Maybe (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, Snapshot.Snapshot)
 performStateBasedActionsGiven given instead = Event.causedBy Nothing $ do
   -- CR 704.1 / 704.2: a state-based action is a game rule's, never the effect
   -- (CR 609.1) of a spell resolving around a mid-resolution check (CR 725.1c).
@@ -666,7 +666,7 @@ wouldMove act gs =
 
 -- The pass itself, which is one event; `performStateBasedActions` above says why
 -- CR 800.4a's fourth clause is handed back rather than run here.
-checkOnce :: Maybe (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState), Game.Type.Game ())
+checkOnce :: Maybe (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, Snapshot.Snapshot, Game.Type.Game ())
 checkOnce given instead = do
   gs <- State.get
   let -- CR 704.5f/g are checked against the state BEFORE any of them apply: SBAs
@@ -680,7 +680,7 @@ checkOnce given instead = do
       -- neither -- which is the posture Target.legalRecipientsGiven argues for.
       grants = Projection.controlGrants gs
       snapshot = Snapshot.given pcs offBoard grants gs
-      pools = Target.poolsOf snapshot gs
+      pools = Target.poolsOf snapshot
       classify oid = case Map.lookup oid pcs of
         Nothing -> Nothing
         Just pc
@@ -1061,4 +1061,4 @@ checkOnce given instead = do
     settled <- State.get
     let walkers = ListUtils.nubOrd (Maybe.mapMaybe (\item -> Planechase.controllerOfFaceUp item settled) spentPhenomena)
     Foldable.for_ walkers (Planechase.planeswalk PlaneswalkCause.Phenomenon PlaneswalkAway.FromEveryCard Nothing)
-  pure (acted, (snapshot, gs), thenExile)
+  pure (acted, snapshot, thenExile)
