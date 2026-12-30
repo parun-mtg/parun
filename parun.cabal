@@ -3226,6 +3226,7 @@ library
     Parun.Types.CombatStep
     Parun.Types.CommanderColors
     Parun.Types.CommandZoneDecision
+    Parun.Types.Commitment
     Parun.Types.CommittedCrime
     Parun.Types.CompanionCondition
     Parun.Types.CompanyCount

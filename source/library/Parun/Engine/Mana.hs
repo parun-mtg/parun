@@ -72,6 +72,7 @@ import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Commitment as Commitment
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChange as CostChange
@@ -2031,13 +2032,10 @@ phyrexianLife = 2
 -- the mana route before anything is tapped. A player who then taps it for
 -- something else fails the payment at CR 601.2h.
 --
--- `outside`, `outsideEnergy`, `outsideCounters` and `claimed` are what the REST
--- of the cost owes in life (Cost.lifeOwedBy), energy (Cost.energyOwedBy),
--- counters (Cost.counterClaimsOf) and objects (Parun.Types.ClaimAxis, #1134). A
--- route offered here has to be payable alongside them (CR 118.3): a {G/P}
--- beside an additional cost of 2 life must not be offered at 3. `outsideEnergy`
--- is a fence: no cost in data/cards/ pairs an energy payment with a symbol this
--- function offers two routes for.
+-- `outside` is what the REST of the cost owes. A route offered here has to be
+-- payable alongside it (CR 118.3): a {G/P} beside an additional cost of 2 life
+-- must not be offered at 3. Its energy is a fence: no cost in data/cards/ pairs
+-- an energy payment with a symbol this function offers two routes for.
 --
 -- `spending` is CR 118.14's permission: under one to spend mana of any type the
 -- off-colour route is a real one. It comes back with its mana cost announced as
@@ -2048,8 +2046,8 @@ phyrexianLife = 2
 -- life the announcements commit.
 --
 -- FILTERED, NOT TRUSTED, the chooseSource posture.
-announce :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> (ManaSpending.ManaSpending -> Natural.Type.Natural -> ManaCost.ManaCost -> Bool) -> ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, ManaSpending.ManaSpending, Natural.Type.Natural, Natural.Type.Natural)
-announce subject capacity spending pid oid total outside outsideEnergy outsideCounters claimed later (ManaCost.MkManaCost symbols) =
+announce :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> Commitment.Commitment -> (ManaSpending.ManaSpending -> Natural.Type.Natural -> ManaCost.ManaCost -> Bool) -> ManaCost.ManaCost -> Game.Type.Game (ManaCost.ManaCost, ManaSpending.ManaSpending, Natural.Type.Natural, Natural.Type.Natural)
+announce subject capacity spending pid oid total outside later (ManaCost.MkManaCost symbols) =
   let -- "Payable" here means SOME completion of the remaining announcements pays
       -- it, since CR 601.2 reverses a casting at any step it cannot comply
       -- with. Enumerated here rather than left to canPay's own `resolutions` so
@@ -2070,7 +2068,7 @@ announce subject capacity spending pid oid total outside outsideEnergy outsideCo
               Foldable.any
                 ( \totalled ->
                     let under = spendingOwing (advance owing ways) owedTail
-                     in canPayCommitting subject capacity under pid (outside + extra + life) outsideEnergy outsideCounters claimed totalled gs || later under (extra + life) totalled
+                     in canPayCommitting subject capacity under pid outside {Commitment.life = Commitment.life outside + extra + life} totalled gs || later under (extra + life) totalled
                 )
                 (total (ManaCost.MkManaCost (reverse done <> ways <> tail_)))
          in Foldable.any candidate (splitCompletions (maybe 0 snd (advance owing ways)) rest)
@@ -2296,24 +2294,21 @@ chooseLifeForSymbols colors clauses spending0 budget pid oid pool (ManaCost.MkMa
 -- for it (spendableFor). A caller with a subject, or a mana cost that is part
 -- of a whole cost, wants canPayCommitting below.
 canPay :: Capacity -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
-canPay capacity pid = canPayCommitting (PaymentSubject.ForNeither Nothing ManaNarrowing.none) capacity ManaSpending.AsProduced pid 0 0 [] []
+canPay capacity pid = canPayCommitting (PaymentSubject.ForNeither Nothing ManaNarrowing.none) capacity ManaSpending.AsProduced pid mempty
 
 -- The same question with the payer's CR 118.14 permission and with resources
 -- already spoken for by the rest of the cost: `spending`, which `relax` applies
--- to the demands; `committed` life (CR 119.4), CR 118.13a's announced choices
--- included; `committedEnergy` (CR 107.14); `committedCounters`, removed from
--- objects (Parun.Types.CounterClaim); and `claimed`, the objects it will spend,
--- whether by taking them out of a zone or by tapping them
--- (Parun.Types.ClaimAxis, Cost.claimOf). One object cannot serve both this
--- cost's claim and a source's (CR 118.10, #1134).
-canPayCommitting :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
-canPayCommitting subject capacity spending pid committed committedEnergy committedCounters claimed cost gs =
+-- to the demands, and `commitment`, whose life counts CR 118.13a's announced
+-- choices. One object cannot serve both its claim and a source's (CR 118.10,
+-- #1134).
+canPayCommitting :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> Commitment.Commitment -> ManaCost.ManaCost -> GameState.GameState -> Bool
+canPayCommitting subject capacity spending pid commitment cost gs =
   let (pcs, off) = Projection.projectBoard gs
       sources = supplySourcesGiven capacity (Projection.controlGrants gs) pcs off pid gs
-   in canPayCommittingGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pcs pid committed committedEnergy committedCounters claimed cost gs
+   in canPayCommittingGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pid commitment cost gs
 
 -- The same question given a board already walked; see payableResolutionsGiven
--- for what `sources` and `pcs` are.
+-- for what `sources` is.
 --
 -- A cost with a resolution demanding no mana and no life ({T}, {0}) is answered
 -- by the board activating nothing (CR 605.3a's "may"), without the walk: every
@@ -2342,24 +2337,25 @@ canPayCommitting subject capacity spending pid committed committedEnergy committ
 -- is the proof.
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
-canPayCommittingGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> Bool
-canPayCommittingGiven subject stated costClauses sources pcs pid committed committedEnergy committedCounters claimed printed gs =
-  let colors = PlayerEffect.lifeForSymbolsOf (sourceLifeForSymbols sources) subject pid gs
+canPayCommittingGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Commitment.Commitment -> ManaCost.ManaCost -> GameState.GameState -> Bool
+canPayCommittingGiven subject stated costClauses sources pid commitment printed gs =
+  let committed = Commitment.life commitment
+      colors = PlayerEffect.lifeForSymbolsOf (sourceLifeForSymbols sources) subject pid gs
       cost = payableWithLife colors printed
       spending = spendingWithLife colors stated
       ways = resolutions spending cost
       (owing, free) = List.partition (paysLife committed) ways
       plainly swept asked =
         let left = Maybe.mapMaybe (owedPast (admitsUnder subject cost pid gs) costClauses swept) asked
-         in not (Foldable.null left) && plainPayable subject costClauses swept pid committed committedEnergy committedCounters claimed cost left gs
+         in not (Foldable.null left) && plainPayable subject costClauses swept pid commitment cost left gs
       payable
         | committed > 0 && PlayerEffect.prohibitsPayingLife subject pid gs = False
-        | Foldable.any demandsNothing ways = activatingNothing pid committed committedEnergy committedCounters claimed gs
+        | Foldable.any demandsNothing ways = activatingNothing pid commitment gs
         | otherwise = payableFrom sources || not (Foldable.null (sourceDecided sources)) && Foldable.all payableFrom (sourceDecided sources)
       payableFrom swept
         | plainly swept free || plainly (sourceTold swept) owing = True
         | not (ceilingAdmits True spending costClauses swept pid cost gs) = False
-        | otherwise = not (Foldable.null (payableResolutionsGiven subject spending costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs))
+        | otherwise = not (Foldable.null (payableResolutionsGiven subject spending costClauses swept pid commitment cost gs))
    in payable
 
 -- Does the cost spend life, this resolution's or the `committed` part?
@@ -2427,8 +2423,8 @@ plainSupplies clauses oid routes =
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`, and `ways`
 -- what `owedPast` leaves of the resolutions of `cost` asked about.
-plainPayable :: PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> GameState.GameState -> Bool
-plainPayable subject costClauses swept pid committed committedEnergy committedCounters claimed cost ways gs =
+plainPayable :: PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Commitment.Commitment -> ManaCost.ManaCost -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> GameState.GameState -> Bool
+plainPayable subject costClauses swept pid Commitment.MkCommitment {Commitment.life = committed, Commitment.energy = committedEnergy, Commitment.counters = committedCounters, Commitment.claims = claimed} cost ways gs =
   let clauses = sourceClauses swept
       servesCost
         | costClauses == clauses = serves
@@ -2627,12 +2623,12 @@ ceilingAdmits jointly spending costClauses swept pid cost gs =
 -- CR 118.3 asked of the board activating no mana ability: the claims, the
 -- counters, CR 107.14's energy and CR 119.4's life the rest of the cost spends,
 -- held by themselves -- payableResolutionsGiven's guards on its pool-only board.
-activatingNothing :: PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> GameState.GameState -> Bool
-activatingNothing pid committed committedEnergy committedCounters claimed gs =
-  Claim.satisfiable claimed
-    && Claim.countersSatisfiable committedCounters
-    && committedEnergy <= Game.energyOf pid gs
-    && Event.lifePayable pid gs committed
+activatingNothing :: PlayerId.PlayerId -> Commitment.Commitment -> GameState.GameState -> Bool
+activatingNothing pid commitment gs =
+  Claim.satisfiable (Commitment.claims commitment)
+    && Claim.countersSatisfiable (Commitment.counters commitment)
+    && Commitment.energy commitment <= Game.energyOf pid gs
+    && Event.lifePayable pid gs (Commitment.life commitment)
 
 -- ONE option a group offers a board: the mana it would add, the mana its own
 -- activations would eat (CR 602.2b), and what those activations spend besides.
@@ -4177,9 +4173,9 @@ supplySourcesGiven capacity grants pcs off pid gs =
 --
 -- A BOARD is the pool plus one option taken from every group, and is a board
 -- only if the activations it took are JOINTLY payable (CR 118.3, CR 118.10)
--- alongside `claimed`: one creature cannot be sacrificed to both Ashnod's Altar
--- and Phyrexian Tower (#1126). A RESOLVED cost is payable when SOME board
--- satisfies all three clauses:
+-- alongside the `commitment`: one creature cannot be sacrificed to both
+-- Ashnod's Altar and Phyrexian Tower (#1126). A RESOLVED cost is payable when
+-- SOME board satisfies all three clauses:
 --
 --   1. every typed demand can be met at once -- a matching of demands into
 --      supplies that saturates the demand side;
@@ -4188,7 +4184,7 @@ supplySourcesGiven capacity grants pcs off pid gs =
 --      does not depend on WHICH matching; and
 --   3. CR 119.4's floor admits the life: this resolution's own, the BOARD's
 --      activations' (Treasonous Ogre's "Pay 3 life: Add {R}" three times is 9)
---      and whatever is already spoken for (`committed`; see canPayCommitting),
+--      and whatever is already spoken for (`commitment`; see canPayCommitting),
 --      as ONE total, since paying k amounts in turn is affordable iff their sum
 --      is. A total of 0 always passes (CR 119.4b, Event.canPayLife).
 --
@@ -4213,42 +4209,53 @@ supplySourcesGiven capacity grants pcs off pid gs =
 -- CR 107.4e's {2/B} and CR 107.4f's {G/P} are resolved AWAY before clauses 1
 -- and 2 are asked, which count one supply per typed demand.
 --
--- `swept` is supplySourcesGiven's answer for this player and `pcs` the board's
--- projection, both of this `gs`: handed in because an enumeration asks this
--- once per permanent (#200, #716, #1073, #6432). `swept` carries the capacity
--- its list was swept under, so the supplies and the list cannot be measured
--- under two.
+-- `swept` is supplySourcesGiven's answer for this player on this `gs`: handed in
+-- because an enumeration asks this once per permanent (#200, #716, #1073,
+-- #6432). It carries the capacity its list was swept under, so the supplies and
+-- the list cannot be measured under two.
 --
--- `claimed` is the whole cost's claims, since CR 601.2g's mana window and CR
--- 601.2h's payment each need their own object, unless they spend on different
--- axes: beside Phyrexian Tower and one creature, Village Rites' creature buys
--- the {B} or pays the additional cost, not both (#1134).
-payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
-payableResolutionsGiven subject spending costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs =
-  let ways = resolutions spending cost
+-- `commitment` holds the whole cost's claims, since CR 601.2g's mana window and
+-- CR 601.2h's payment each need their own object, unless they spend on
+-- different axes: beside Phyrexian Tower and one creature, Village Rites'
+-- creature buys the {B} or pays the additional cost, not both (#1134).
+payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Commitment.Commitment -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
+payableResolutionsGiven subject spending costClauses swept pid commitment cost gs =
+  let committed = Commitment.life commitment
+      ways = resolutions spending cost
       asking asked sources =
         let left = do
               way <- filter asked ways
               owed <- Maybe.maybeToList (owedPast (admitsUnder subject cost pid gs) costClauses sources way)
               pure (way, owed)
-            found = if Foldable.null left then [] else payableKeeping (ListUtils.nubOrd (fmap snd left)) subject costClauses sources pcs pid committed committedEnergy committedCounters claimed cost gs
+            found = if Foldable.null left then [] else payableKeeping (ListUtils.nubOrd (fmap snd left)) subject costClauses sources pid commitment cost gs
          in fmap fst (filter (\(_, owed) -> Foldable.elem owed found) left)
       owing = asking (paysLife committed) (sourceTold swept)
       free = asking (not . paysLife committed) (sourceDrained swept)
       -- CR 601.2b / 602.2b: with one activation of a route announcing any X
       -- (`sourceBursts`), what that spends held beside the cost's own parts.
-      bursting = Foldable.concatMap (\(own, after) -> payableResolutionsGiven subject spending costClauses after pcs pid (committed + Activations.life own + Activations.harms own) (committedEnergy + Activations.energy own) (committedCounters <> Activations.takes own) (claimed <> Activations.claims own) cost gs) (sourceBursts swept)
+      bursting = Foldable.concatMap (\(own, after) -> payableResolutionsGiven subject spending costClauses after pid (commitment <> activationCommitment own) cost gs) (sourceBursts swept)
    in filter (\way -> Foldable.elem way (if paysLife committed way then owing else free) || Foldable.elem way bursting) ways
+
+-- What one activation of a mana ability commits, the life its effects then take
+-- counted with the life it pays (CR 119.3).
+activationCommitment :: Activations.Activations -> Commitment.Commitment
+activationCommitment activations =
+  Commitment.MkCommitment
+    { Commitment.life = Activations.life activations + Activations.harms activations,
+      Commitment.energy = Activations.energy activations,
+      Commitment.counters = Activations.takes activations,
+      Commitment.claims = Activations.claims activations
+    }
 
 -- The ones payable of these ways to pay the cost, each what `owedPast` left of
 -- one, the sources read as they are: the caller says how the life their effects
 -- take is counted.
-payableKeeping :: [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
-payableKeeping asked subject costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs =
-  let walk = payableSparing asked False subject costClauses swept pcs pid committed committedEnergy
-      keeping (kept, lost) = walk kept (losingCounters lost committedCounters) (losing lost claimed) cost gs
-   in case keepings swept committedCounters claimed of
-        [(kept, lost)] | Set.null kept, Set.null lost -> walk kept committedCounters claimed cost gs
+payableKeeping :: [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Commitment.Commitment -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
+payableKeeping asked subject costClauses swept pid commitment cost gs =
+  let walk = payableSparing asked False subject costClauses swept pid
+      keeping (kept, lost) = walk kept commitment {Commitment.counters = losingCounters lost (Commitment.counters commitment), Commitment.claims = losing lost (Commitment.claims commitment)} cost gs
+   in case keepings swept (Commitment.counters commitment) (Commitment.claims commitment) of
+        [(kept, lost)] | Set.null kept, Set.null lost -> walk kept commitment cost gs
         choices ->
           let found = fmap keeping choices
            in filter (\resolution -> Foldable.any (Foldable.elem resolution) found) asked
@@ -4374,8 +4381,8 @@ keepings swept committedCounters claimed =
 -- The walk with `reserved` out of every mana ability's reach (`keepings`).
 -- `loosely`, a source taking objects for no mana may take them once it has left
 -- itself: a relaxation, which refuses nothing the walk would not.
-payableSparing :: [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> Bool -> PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Set.Set ObjectId.ObjectId -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
-payableSparing costResolutions loosely subject costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs =
+payableSparing :: [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> Bool -> PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> Commitment.Commitment -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
+payableSparing costResolutions loosely subject costClauses unspared pid reserved commitment@Commitment.MkCommitment {Commitment.life = committed, Commitment.energy = committedEnergy, Commitment.counters = committedCounters, Commitment.claims = claimed} cost gs =
   let swept = unspared {sourceSupplies = fmap (sparingKept reserved) (sourceSupplies unspared)}
       sources = sourceIds swept
       -- Every payment a board can hold: the outer cost's, plus each source's
@@ -5652,8 +5659,8 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- Two cheaper walks settle most costs, their orders being far the fewer:
       -- one with none of the sources at risk for what they take themselves ever
       -- taken, whose every payment is one here; and the relaxation (`loosely`).
-      simply = if Set.null takersAtRisk then [] else payableSparing costResolutions False subject costClauses unspared pcs pid committed committedEnergy (Set.union reserved takersAtRisk) committedCounters claimed cost gs
-      possibly = if Set.null takersAtRisk then costResolutions else payableSparing costResolutions True subject costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs
+      simply = if Set.null takersAtRisk then [] else payableSparing costResolutions False subject costClauses unspared pid (Set.union reserved takersAtRisk) commitment cost gs
+      possibly = if Set.null takersAtRisk then costResolutions else payableSparing costResolutions True subject costClauses unspared pid reserved commitment cost gs
    in filter (\resolution -> Foldable.elem resolution simply || Foldable.elem resolution possibly && payable resolution) costResolutions
 
 -- Whether some resolution of this cost pays life, which is the one thing
@@ -5684,6 +5691,6 @@ lifeNeeded subject capacity spending pid cost gs =
 lifeNeededGiven :: PaymentSubject.PaymentSubject -> Capacity -> ManaSpending.ManaSpending -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
 lifeNeededGiven subject capacity spending grants pcs off pid cost gs =
   let sources = supplySourcesGiven capacity grants pcs off pid gs
-   in case payableResolutionsGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pcs pid 0 0 [] [] cost gs of
+   in case payableResolutionsGiven subject spending (costClausesFor spending (sourceClauses sources) pid subject gs) sources pid mempty cost gs of
         (_, _, life) : _ -> Just life
         [] -> Nothing

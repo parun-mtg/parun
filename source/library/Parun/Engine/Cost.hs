@@ -140,6 +140,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Commitment as Commitment
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.Condition as Condition.Type
@@ -2975,7 +2976,7 @@ announce subject spending pid oid total_ printed = do
           acting = actionClaimsOf subject gs
           paying state = fmap ((,) (counterClaimsUnder state Map.empty pid oid (Cost.components cost))) (payableUnder acting board Map.empty pid oid (Cost.components cost) gs state)
           (counters, claims) = Maybe.fromMaybe (counterClaimsOf Map.empty pid oid (Cost.components cost) gs, acting <> paymentClaimsOf Map.empty pid oid (Cost.components cost) gs) (Maybe.listToMaybe (Maybe.mapMaybe paying supposed))
-      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (lifeOwedBy pid oid gs (Cost.components cost)) (energyOwedBy (Cost.components cost)) counters claims (payableLater subject spending pid [(oid, Cost.components cost)] manaCost total_ sources gs) manaCost
+      (announced, announcedSpending, life, paidWithLife) <- Mana.announce subject (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) spending pid oid total_ (Commitment.MkCommitment {Commitment.life = lifeOwedBy pid oid gs (Cost.components cost), Commitment.energy = energyOwedBy (Cost.components cost), Commitment.counters = counters, Commitment.claims = claims}) (payableLater subject spending pid [(oid, Cost.components cost)] manaCost total_ sources gs) manaCost
       pure
         ( cost
             { Cost.mana = Just announced,
@@ -5150,7 +5151,7 @@ payableLater subject spending pid charges manaCost total_ swept gs =
       counters board = Foldable.concatMap (\(oid, components) -> counterClaimsOf Map.empty pid oid components board) charges
    in \under life totalled ->
         not (requiresNoMana totalled)
-          && Foldable.any (\(board, from) -> Mana.canPayCommittingGiven subject under (Mana.costClausesFor under (Mana.sourceClauses from) pid subject board) from (fst (Projection.projectBoard board)) pid (owed board + life) energy (counters board) (claims board) totalled board) boards
+          && Foldable.any (\(board, from) -> Mana.canPayCommittingGiven subject under (Mana.costClausesFor under (Mana.sourceClauses from) pid subject board) from pid (Commitment.MkCommitment {Commitment.life = owed board + life, Commitment.energy = energy, Commitment.counters = counters board, Commitment.claims = claims board}) totalled board) boards
 
 -- Whether everything these sources and the pool could add, spending nothing,
 -- comes to one of these totals (Mana.ceilingAdmits), or something but mana
@@ -5556,7 +5557,7 @@ canPayFrom opened sources slots subject pid oid stated gs = case withoutForbidde
         payableWith (residual, extra) =
           let components = afterDraws board slots pid oid (not (requiresNoMana manaCost)) (Cost.components cost <> substituteComponents extra) gs
               under = payableUnder (actionClaimsOf subject gs) board slots pid oid components gs
-              payable supposed claims = Mana.canPayCommittingGiven subject ManaSpending.AsProduced costClauses sources pcs pid (lifeOwedBy pid oid gs components) (energyOwedBy components) (counterClaimsUnder supposed slots pid oid components) claims residual gs
+              payable supposed claims = Mana.canPayCommittingGiven subject ManaSpending.AsProduced costClauses sources pid (Commitment.MkCommitment {Commitment.life = lifeOwedBy pid oid gs components, Commitment.energy = energyOwedBy components, Commitment.counters = counterClaimsUnder supposed slots pid oid components, Commitment.claims = claims}) residual gs
               -- A graveyard the mana abilities fill gives the cost cards theirs
               -- would otherwise take from it, and the counters they put
               -- likewise.
@@ -5703,7 +5704,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         Mana.ForSupplyOn _ _ -> []
       reduced = chargedUnder (manaActivationAdjustmentsGiven effects pid ability oid gs)
       payable = case measure of
-        Mana.ForOffer -> Foldable.any (\(counters, claims) -> manaPartPayable sources pcs charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost counters claims gs) (ways (Cost.mana cost))
+        Mana.ForOffer -> Foldable.any (\(counters, claims) -> manaPartPayable sources charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost counters claims gs) (ways (Cost.mana cost))
         Mana.ForSupply -> supplied
         Mana.ForSupplyOn _ _ -> supplied
       supplied = Maybe.isJust (Cost.mana cost) && Maybe.isJust (under (const (board, gs)))
@@ -5813,8 +5814,8 @@ manaAbilityNarrowing = maybe ManaNarrowing.none (\ability -> announcing (Activat
 -- reduction's hybrid halves (CR 118.7e) and the order of several reductions are
 -- the payer's, so a cost this refuses has to be one NO resolution could have
 -- paid.
-manaPartPayable :: Mana.Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [ManaCost.ManaCost] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> Cost.Cost Keyword.Type.Keyword -> [CounterClaim.CounterClaim Keyword.Type.Keyword] -> [Claim.Type.Claim] -> GameState.GameState -> Bool
-manaPartPayable sources pcs charged pid oid named narrowing cost counters claims gs =
+manaPartPayable :: Mana.Sources -> [ManaCost.ManaCost] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> ManaNarrowing.ManaNarrowing -> Cost.Cost Keyword.Type.Keyword -> [CounterClaim.CounterClaim Keyword.Type.Keyword] -> [Claim.Type.Claim] -> GameState.GameState -> Bool
+manaPartPayable sources charged pid oid named narrowing cost counters claims gs =
   let subject = PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing
       costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
    in Foldable.any (Foldable.null . ManaCost.unwrap) charged
@@ -5825,12 +5826,13 @@ manaPartPayable sources pcs charged pid oid named narrowing cost counters claims
                 ManaSpending.AsProduced
                 costClauses
                 sources
-                pcs
                 pid
-                (lifeOwedBy pid oid gs (Cost.components cost))
-                (energyOwedBy (Cost.components cost))
-                counters
-                claims
+                Commitment.MkCommitment
+                  { Commitment.life = lifeOwedBy pid oid gs (Cost.components cost),
+                    Commitment.energy = energyOwedBy (Cost.components cost),
+                    Commitment.counters = counters,
+                    Commitment.claims = claims
+                  }
                 totalled
                 gs
           )
@@ -6401,7 +6403,7 @@ canPaySomeCompletionOn opened slots subject spending costClauses sources board p
                   ( Foldable.any
                       ( \(residual, extra) ->
                           Foldable.any
-                            (\claims -> Mana.canPayCommittingGiven subject announcedSpending costClauses sources (Snapshot.projected board) pid (outside + life) outsideEnergy (outsideCounters supposed) claims residual gs)
+                            (\claims -> Mana.canPayCommittingGiven subject announcedSpending costClauses sources pid (Commitment.MkCommitment {Commitment.life = outside + life, Commitment.energy = outsideEnergy, Commitment.counters = outsideCounters supposed, Commitment.claims = claims}) residual gs)
                             (claimsWith supposed own extra)
                       )
                       . filter (\(residual, _) -> not (opened && requiresNoMana residual))
@@ -8517,10 +8519,12 @@ announceToll pid charges = do
                 pid
                 tag
                 total_
-                (outside + committed)
-                outsideEnergy
-                outsideCounters
-                claimed
+                Commitment.MkCommitment
+                  { Commitment.life = outside + committed,
+                    Commitment.energy = outsideEnergy,
+                    Commitment.counters = outsideCounters,
+                    Commitment.claims = claimed
+                  }
                 (\under extra -> payableLater (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced pid (fmap (fmap Cost.components) charges) manaCost total_ (midPaymentSources pid gs) gs under (committed + extra))
                 manaCost
             let paid =

@@ -59,6 +59,7 @@ import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.Commitment as Commitment
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CounterKind as CounterKind
@@ -1316,8 +1317,8 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
         tapping = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton elfId, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy [] claims cost gs,
-                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy [] claims cost gs))
+           in ( Mana.canPayCommittingGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice Commitment.MkCommitment {Commitment.life = life, Commitment.energy = energy, Commitment.counters = [], Commitment.claims = claims} cost gs,
+                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice Commitment.MkCommitment {Commitment.life = life, Commitment.energy = energy, Commitment.counters = [], Commitment.claims = claims} cost gs))
               )
     Spec.assertBool s (not (Foldable.null (Mana.sourceIds sources))) "the board offers sources for the walk to take"
     Spec.assertEqWith s "nothing committed pays" (ask 0 0 [] []) (True, True)
@@ -1327,6 +1328,28 @@ demandsNoManaSpec s registry = Spec.describe s "a cost demanding no mana" $ do
     Spec.assertEqWith s "CR 107.14 no energy pays none" (ask 0 1 [] []) (False, False)
     Spec.assertEqWith s "CR 118.3 one Elf taps once" (ask 0 0 [tapping] []) (True, True)
     Spec.assertEqWith s "CR 118.3 but not twice" (ask 0 0 [tapping, tapping] []) (False, False)
+
+-- What an activation adds to the cost's own commitments
+-- (Mana.activationCommitment), which Mana.payableResolutionsGiven's any-X
+-- routes are weighed under: every resource adds up, and CR 119.3's life counts
+-- beside CR 119.4's.
+activationCommitmentSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+activationCommitmentSpec s registry = Spec.describe s "an activation's commitment" $ do
+  Spec.it s "CR 119.3 / 119.4 the life an ability takes counts with the life it pays" $ do
+    tomb <- S.printingOf s registry "Ancient Tomb"
+    confluence <- S.printingOf s registry "Mana Confluence"
+    celebrant <- S.printingOf s registry "Blood Celebrant"
+    -- Beside Blood Celebrant, which eats mana and pays life both, the drained
+    -- sources keep what an ability's effects take.
+    let committed printing =
+          let (oid, g1) = S.addPermanent printing S.alice (Setup.emptyGame S.bothPlayers)
+              gs = snd (S.addPermanent celebrant S.alice g1)
+              sources = Mana.sourceDrained (Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) (Projection.projectAll gs) (Projection.projectOffBoard gs) S.alice gs)
+           in Foldable.foldMap (Foldable.foldMap (\(activations, _, _, _) -> Mana.activationCommitment activations) . take 1 . snd) (filter ((==) oid . fst) (zip (Mana.sourceIds sources) (Mana.sourceSupplies sources)))
+        summary commitment = (Commitment.life commitment, Foldable.length (Commitment.claims commitment))
+    Spec.assertEqWith s "Ancient Tomb deals 2 and taps itself" (summary (committed tomb)) (2, 1)
+    Spec.assertEqWith s "Mana Confluence pays 1 and taps itself" (summary (committed confluence)) (1, 1)
+    Spec.assertEqWith s "the two together" (summary (committed tomb <> committed confluence)) (3, 2)
 
 -- Mana.canPayCommittingGiven asks Mana.plainPayable before the walk: the pool
 -- and the plain sources alone, every other group taken no times. Each case
@@ -1357,8 +1380,8 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         tapping oid = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton oid, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.plainPayable (PaymentSubject.ForNeither Nothing ManaNarrowing.none) clauses sources S.alice life energy [] claims cost (Mana.resolutions ManaSpending.AsProduced cost) gs,
-                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy [] claims cost gs))
+           in ( Mana.plainPayable (PaymentSubject.ForNeither Nothing ManaNarrowing.none) clauses sources S.alice Commitment.MkCommitment {Commitment.life = life, Commitment.energy = energy, Commitment.counters = [], Commitment.claims = claims} cost (Mana.resolutions ManaSpending.AsProduced cost) gs,
+                not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice Commitment.MkCommitment {Commitment.life = life, Commitment.energy = energy, Commitment.counters = [], Commitment.claims = claims} cost gs))
               )
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)
         green = ManaSymbol.OfType (ManaType.Colored Color.Green)
@@ -1487,7 +1510,7 @@ askCeiling gs symbols =
       clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       cost = ManaCost.MkManaCost symbols
    in ( Mana.ceilingAdmits True ManaSpending.AsProduced clauses sources S.alice cost gs,
-        not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] [] cost gs))
+        not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice mempty cost gs))
       )
 
 -- Activates the ALTAR and nothing else, pays its {B} off the Birds, and asks the
@@ -1749,6 +1772,7 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   transmograntAltarSpec s registry
   pluralBoardSpec s registry
   demandsNoManaSpec s registry
+  activationCommitmentSpec s registry
   plainSourcesSpec s registry
   manaCeilingSpec s registry
   claimMatchingSpec s
