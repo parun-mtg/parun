@@ -84,6 +84,7 @@ import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -378,7 +379,7 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
         (giantB, gs) = S.addPermanent giant S.bob g3
         slot = SlotName.MkSlotName (Text.pack "each")
         legal = Map.singleton slot (Set.fromList [Recipient.ToObject pikerA, Recipient.ToObject giantA])
-        context = Slots.effectContextNaming slot pikerA gs S.noSource S.alice S.noSource legal Map.empty
+        context = Slots.effectContextNaming slot pikerA gs (Resolution.ofSource S.noSource S.alice legal) Map.empty
         sharesName oid = Filter.matches context (Projection.viewOfObject oid gs) (Filter.Type.Shares Trait.Name (Anchor.Bound Nothing slot))
     Spec.assertEqWith
       s

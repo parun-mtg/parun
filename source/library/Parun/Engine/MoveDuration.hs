@@ -37,6 +37,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Resolution as Resolution
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
 import qualified Parun.Types.Settle as Settle
@@ -87,25 +88,25 @@ watchedObject watched source legal = case watched of
 -- is the proof, and its sibling
 -- cr-610-3b-a-crowning-while-palace-jailers-exile-waits-for-the-stack-keeps-the-creature.json
 -- that a crowning before the exile reaches the stack counts.
-hasHappened :: MoveDuration.Type.MoveDuration -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> GameState.GameState -> Bool
-hasHappened duration resolving source legal controller gs = case duration of
-  MoveDuration.Type.UntilLeavesTheBattlefield watched -> maybe True (\x -> hasLeftTheBattlefield x gs) (watchedObject watched source legal)
-  MoveDuration.Type.UntilAnOpponentBecomesTheMonarch -> case Map.lookup resolving (TurnRegisters.stackedIn (GameState.turn gs)) of
+hasHappened :: MoveDuration.Type.MoveDuration -> Resolution.Resolution -> GameState.GameState -> Bool
+hasHappened duration resolution gs = case duration of
+  MoveDuration.Type.UntilLeavesTheBattlefield watched -> maybe True (\x -> hasLeftTheBattlefield x gs) (watchedObject watched (Resolution.source resolution) (Resolution.legal resolution))
+  MoveDuration.Type.UntilAnOpponentBecomesTheMonarch -> case Map.lookup (Resolution.resolving resolution) (TurnRegisters.stackedIn (GameState.turn gs)) of
     Nothing -> False
     Just since ->
       Foldable.any
         ( \logged -> case LoggedEvent.event logged of
-            GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch pid) -> LoggedEvent.group logged >= since && Game.areOpponents gs controller pid
+            GameEvent.BecameMonarch (Crowned.MkCrowned Crown.Monarch pid) -> LoggedEvent.group logged >= since && Game.areOpponents gs (Resolution.controller resolution) pid
             _ -> False
         )
         (Turn.eventsThisTurn gs)
   -- CR 901.11's planeswalk is a GameEvent.TurnedUpOffDeck off a planar deck,
   -- looked for the way a crowning is.
-  MoveDuration.Type.UntilAPlayerPlaneswalks away -> case Map.lookup resolving (TurnRegisters.stackedIn (GameState.turn gs)) of
+  MoveDuration.Type.UntilAPlayerPlaneswalks away -> case Map.lookup (Resolution.resolving resolution) (TurnRegisters.stackedIn (GameState.turn gs)) of
     Nothing -> False
     Just since ->
       Foldable.any
-        (\logged -> LoggedEvent.group logged >= since && isPlaneswalk (if away then Just source else Nothing) (LoggedEvent.event logged))
+        (\logged -> LoggedEvent.group logged >= since && isPlaneswalk (if away then Just (Resolution.source resolution) else Nothing) (LoggedEvent.event logged))
         (Turn.eventsThisTurn gs)
 
 -- | The watch a move with this duration arms, for the move's source, `legal`
@@ -113,12 +114,12 @@ hasHappened duration resolving source legal controller gs = case duration of
 -- the move. CR 726's watch is armed undischarged whoever holds the crown now,
 -- so an opponent who already holds it does not free the object: Palace
 -- Jailer's ruling makes the ending a crowning, not a state.
-endingOf :: MoveDuration.Type.MoveDuration -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ReturnEnding.ReturnEnding
-endingOf duration source legal controller = case duration of
-  MoveDuration.Type.UntilLeavesTheBattlefield watched -> fmap ReturnEnding.Leaves (watchedObject watched source legal)
+endingOf :: MoveDuration.Type.MoveDuration -> Resolution.Resolution -> Maybe ReturnEnding.ReturnEnding
+endingOf duration resolution = case duration of
+  MoveDuration.Type.UntilLeavesTheBattlefield watched -> fmap ReturnEnding.Leaves (watchedObject watched (Resolution.source resolution) (Resolution.legal resolution))
   MoveDuration.Type.UntilAnOpponentBecomesTheMonarch ->
-    Just (ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = controller, MonarchWatch.due = Nothing})
-  MoveDuration.Type.UntilAPlayerPlaneswalks away -> Just (ReturnEnding.Planeswalked (if away then Just source else Nothing) Nothing)
+    Just (ReturnEnding.OpponentCrowned MonarchWatch.MkMonarchWatch {MonarchWatch.controller = Resolution.controller resolution, MonarchWatch.due = Nothing})
+  MoveDuration.Type.UntilAPlayerPlaneswalks away -> Just (ReturnEnding.Planeswalked (if away then Just (Resolution.source resolution) else Nothing) Nothing)
 
 -- | CR 901.11: a planeswalk is a card moved off a planar deck and turned face
 -- up; with an object, one away from it (CR 901.11b).
