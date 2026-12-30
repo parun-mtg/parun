@@ -139,8 +139,7 @@ linesOf text =
 cardIn :: Text.Text -> Maybe (Written, Natural.Natural)
 cardIn raw = do
   let line = Text.strip raw
-  Monad.guard (not (Text.null line) && not (headed line) && not (DeckList.isNameHeader line))
-  Monad.guard (Maybe.isNothing (DeckList.formatNamed line))
+  Monad.guard (not (Text.null line) && not (headed line) && not (DeckList.isHeader line))
   (n, written) <- DeckList.countOf line
   pure (written, n)
 

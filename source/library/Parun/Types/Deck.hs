@@ -8,6 +8,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DraftNote as DraftNote
+import qualified Parun.Types.EventTeam as EventTeam
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.StickerSheet as StickerSheet
@@ -78,14 +79,18 @@ data Deck = MkDeck
     -- choice, arriving with the deck as `conspiracies` does, and like them
     -- neither among `cards` nor left in `sideboard`. Parun.Legality judges
     -- it against the abilities of the cards named.
-    exiledBeforeGame :: Map.Map CardName.CardName (Map.Map Printing.Printing Natural.Natural)
+    exiledBeforeGame :: Map.Map CardName.CardName (Map.Map Printing.Printing Natural.Natural),
+    -- | The event team this player is on (Player.eventTeam); Nothing for none.
+    -- The player's and not the cards', arriving with the deck as `draftNotes`
+    -- does (docs/decisions/where-a-players-event-team-comes-from.md).
+    eventTeam :: Maybe EventTeam.EventTeam
   }
   deriving (Eq, Ord, Show)
 
 -- | A deck with no commander, no vanguard, no dungeons, no sideboard, no
--- conspiracies, no supplementary decks, no draft notes and nothing exiled
--- before the game -- every format but Commander and Vanguard,
+-- conspiracies, no supplementary decks, no draft notes, nothing exiled
+-- before the game and no event team -- every format but Commander and Vanguard,
 -- every game nobody ventures in, every game nobody wishes in, and every game
 -- outside Conspiracy Draft.
 fromCards :: Map.Map Printing.Printing Natural.Natural -> Deck
-fromCards m = MkDeck {cards = m, commander = Map.empty, vanguard = Nothing, dungeons = Set.empty, sideboard = Map.empty, conspiracies = Map.empty, sideDecks = Map.empty, stickerSheets = Seq.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty}
+fromCards m = MkDeck {cards = m, commander = Map.empty, vanguard = Nothing, dungeons = Set.empty, sideboard = Map.empty, conspiracies = Map.empty, sideDecks = Map.empty, stickerSheets = Seq.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, eventTeam = Nothing}

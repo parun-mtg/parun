@@ -322,7 +322,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
     dragon <- S.printingOf s registry "Hoarding Dragon"
     let deck =
           Deck.MkDeck
-            { Deck.cards = Map.empty,
+            { Deck.eventTeam = Nothing,
+              Deck.cards = Map.empty,
               Deck.commander = Map.empty,
               Deck.vanguard = Nothing,
               Deck.dungeons = Set.empty,
