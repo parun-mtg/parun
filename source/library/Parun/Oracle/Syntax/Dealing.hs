@@ -104,6 +104,21 @@ harming =
       nameless = fmap (\c -> c {Clause.effects = fmap (named Nothing) (Clause.effects c)})
    in Grammar.partial make (\cs -> Monad.guard (make (nameless cs) == Just cs) *> Just (nameless cs))
 
+-- | No reading where "when damage is prevented this way" is watched for and no
+-- instruction before it prevents any.
+shielding :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+shielding =
+  let prevents e = case e of
+        Effect.PreventAllDamage _ -> True
+        Effect.PreventNextDamage _ -> True
+        Effect.NextDamageInstance _ -> True
+        _ -> False
+      watches e = case fmap (snd . fst) (Reflexive.delayed e) of
+        Just (TriggerCondition.SelfPreventsDamage _) -> True
+        _ -> False
+      sheltered es = not (Foldable.any watches (takeWhile (not . prevents) es))
+   in Grammar.admitting (const (sheltered . Foldable.concatMap (Foldable.toList . Clause.effects)))
+
 -- | What an instruction of these kinds does its work on, and the same done to
 -- something else.
 affecting :: Effect -> Maybe (ObjectRef.ObjectRef, ObjectRef.ObjectRef -> Effect)

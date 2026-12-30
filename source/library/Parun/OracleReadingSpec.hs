@@ -1987,7 +1987,9 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       [ "If a creature dealt damage this way would die this turn, exile it instead.",
         "Draw a card. If a player is dealt damage this way, scry 1.",
         "If a Dragon is dealt damage this way, destroy it. ~ deals 1 damage to each creature.",
-        "Draw a card. You gain life equal to the damage prevented this way."
+        "Draw a card. You gain life equal to the damage prevented this way.",
+        "Draw a card. When damage is prevented this way, you gain that much life.",
+        "Draw a card. When a creature dealt damage this way dies this turn, scry 1."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
