@@ -21,7 +21,7 @@ otherwise. Every other card of these sets is in the pool.
 | Black Lotus Unknown Planechase (OUNK) | Dexterity: Shrinking Plane, Windmill Farm |
 | Black Lotus Unknown Planechase (OUNK) | Reading what no card data holds: Clamilton Estate (printed lines), Multiversal High Council (universes), Secret Lair (foils), Fleem-for-All (a token with no published characteristics), The Big Aquarium (marine animals), Sorin's Remastered Manor (horror movie monsters) |
 | Black Lotus Unknown Planechase (OUNK) | Stroopwafel Cafe, whose Food is sacrificed from a library, which CR 701.21a doesn't allow |
-| Black Lotus Unknown Planechase (OUNK) | Unknown Event, Royal Booster, The Pro Tour (#16504); Year-End Review, The Command Zone (#16505); Team-Up! (#16506); the six ranks, Captain through Navigator (#16509); Jace's Bloomburrow (#16510); Mad Labs (#16511) |
+| Black Lotus Unknown Planechase (OUNK) | Unknown Event, Royal Booster, The Pro Tour (#16504); Year-End Review, The Command Zone (#16505); the six ranks, Captain through Navigator (#16509); Jace's Bloomburrow (#16510); Mad Labs (#16511) |
 | Secret Lair Showcase Planes (PSSC) | Imaginary Friends (#16507), Deceptive Divination (#16508) |
 
 ## Unfiled leads

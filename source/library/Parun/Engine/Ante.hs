@@ -71,22 +71,20 @@ ownershipChanges gs =
 -- primary player; without the shared team turns option its first seat still
 -- playing answers (docs/decisions/who-on-a-winning-team-takes-the-ante.md). The
 -- scenario "CR 407.2 / 104.2c the winning team's primary player shares out the
--- ante" proves it.
+-- ante" proves it. So do several players one effect made win (CR 104.2b).
 payOut :: Game.Type.Game ()
 payOut = do
   gs <- State.get
   let ante = Set.toList (GameState.ante gs)
       payTo oid winner = State.modify' (Game.setOwner oid winner)
-  case GameState.result gs of
-    Just (Result.Won winner) -> Foldable.traverse_ (\x -> payTo x winner) ante
-    Just (Result.TeamWon team) -> do
-      let onTeam pid = Teams.teamOf (Game.teams gs) pid == Just team
-          winners = filter onTeam (GameState.seating gs)
-      case filter onTeam (Game.stillPlayingInOrder gs) of
+      share winners = case filter (\pid -> Foldable.elem pid winners) (Game.stillPlayingInOrder gs) of
         [] -> pure ()
         speaker : _ ->
           Foldable.for_ ante $ \oid -> do
             taker <- Game.chooseAmong (\decider asked -> Prompt.ChoosePlayer decider asked oid) (Game.primaryOf gs speaker) winners
             Foldable.traverse_ (payTo oid) taker
+  case GameState.result gs of
+    Just (Result.Won winners) -> share (Foldable.toList winners)
+    Just (Result.TeamWon team) -> share (filter (\pid -> Teams.teamOf (Game.teams gs) pid == Just team) (GameState.seating gs))
     Just Result.Drawn -> pure ()
     Nothing -> pure ()

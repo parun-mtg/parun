@@ -2424,7 +2424,7 @@ replaySpec s registry =
           -- replay does not consume it, and every later prompt meets the same
           -- entry -- so the whole transcript is stranded behind it.
           ((_, drifted), desync) = Replay.replay (Response.ChoseX (XDecision.Announces 0) : transcript) base Engine.runStep
-      Spec.assertEqWith s "recorded: alice conceded, bob wins" (GameState.result conceded) (Just (Result.Won S.bob))
+      Spec.assertEqWith s "recorded: alice conceded, bob wins" (GameState.result conceded) (Just (Result.Won (pure S.bob)))
       Spec.assertEqWith s "replayed: the concession is gone" (GameState.result drifted) Nothing
       Spec.assertEqWith s "and the report says so" desync (Just (Desync.Mismatched 0 (Response.ChoseX (XDecision.Announces 0))))
     Spec.it s "a ChooseTargets answer round-trips through the transcript" $ do

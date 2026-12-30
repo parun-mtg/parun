@@ -1377,6 +1377,7 @@ playerEffectParts asking =
           Children.playerDesignator = Const.Const . keywordDesignatorNames asking,
           Children.playerActivations = Const.Const . activationCriteriaNames asking,
           Children.playerZone = Const.Const . inZoneNames asking,
+          Children.playerPlayer = Const.Const . playerRefNames asking,
           Children.playerTurn = Const.Const . turnScopeNames asking,
           -- Mana's type names no object and reads no history.
           Children.playerManaFilter = const (Const.Const mempty),

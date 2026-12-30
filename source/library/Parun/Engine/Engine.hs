@@ -1503,6 +1503,8 @@ settlePasses = do
   -- board the exile leaves rather than an Aura still attached to a permanent
   -- that has gone.
   orphaned <- Departure.exileOrphanedByEndedControl
+  -- CR 104.2b: a win an effect no longer precludes.
+  Monad.void Departure.settleWins
   -- CR 702.145c/d/f/g, which are not state-based actions but are checked here
   -- for CR 704.3's reason. Before the SBA pass, since turning a permanent over
   -- changes its power and toughness.

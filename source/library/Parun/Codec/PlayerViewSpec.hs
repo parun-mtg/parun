@@ -111,7 +111,7 @@ testView =
       PlayerView.crowns = Map.empty,
       PlayerView.initiative = Nothing,
       PlayerView.daytime = Nothing,
-      PlayerView.result = Just (Result.Won (PlayerId.MkPlayerId 1)),
+      PlayerView.result = Just (Result.Won (pure (PlayerId.MkPlayerId 1))),
       PlayerView.undone = Just Undoing.UnpaidCost
     }
 
@@ -130,4 +130,4 @@ viewJsonWith afterStack =
     <> ",\"undone\":{\"type\":\"UnpaidCost\"}}"
 
 wonJson :: String
-wonJson = "{\"type\":\"Won\",\"value\":1}"
+wonJson = "{\"type\":\"Won\",\"value\":[1]}"

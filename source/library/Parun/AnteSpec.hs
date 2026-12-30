@@ -347,7 +347,7 @@ spec s registry = Spec.describe s "Ante" $ do
         drew = S.runPure S.identityAnswer g1 (Departure.leaveGameTogether True Departure.Type.Drew [S.bob])
         won = S.runPure S.identityAnswer drew (Departure.leaveGame Departure.Type.Conceded S.carol)
     Spec.assertEqWith s "CR 407.2 alice, the winner, owns every ante card" (fmap (\oid -> fmap Object.owner (Game.lookupObject oid won)) staked) (replicate 3 (Just S.alice))
-    Spec.assertEqWith s "CR 104.2a alice won" (GameState.result won) (Just (Result.Won S.alice))
+    Spec.assertEqWith s "CR 104.2a alice won" (GameState.result won) (Just (Result.Won (pure S.alice)))
     Spec.assertEqWith s "and bob's draw had decided nothing" (GameState.result drew) Nothing
   -- alice and bob are a team without the shared team turns option; bob
   -- concedes, then carol does, and the team wins (CR 104.2c) -- bob too, though

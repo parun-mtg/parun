@@ -127,7 +127,6 @@ import qualified Parun.Types.FromReference as FromReference
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameOutcome as GameOutcome
-import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantCopyCast as GrantCopyCast
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
@@ -153,7 +152,6 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.Mana as Mana.Type
-import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.Modification as Modification
@@ -184,7 +182,6 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.PutSticker as PutSticker
 import qualified Parun.Types.Quantity as Quantity.Type
-import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Relocation as Relocation
 import qualified Parun.Types.Repeat as Repeat
@@ -2171,30 +2168,11 @@ loseGame resolution ref = do
     Just (LoopPool.Losers earlier) -> State.modify' (Common.setPool (Just (LoopPool.Losers (Set.union earlier named))))
     _ -> Common.loseGameTogether named
 
--- CR 104.2b with CR 801.14: a player the reference names wins the game, spelt
--- as each of their opponents within their range losing it, CR 104.2a then
--- settling the win (Departure.outcomeAfterLeaving). One departure set over
--- every winner, for loseGame's reason.
---
--- Under an unlimited range a winner an effect says can't win the game wins
--- nothing, and an opponent who can't lose leaves all the same, the win ending
--- the game (CR 104.1). Under a limited one CR 104.3h makes the effect those
--- opponents LOSING instead: a can't-lose effect stops it and a can't-win one
--- does not. Only those losses meet a loss replacement (Lich's Mirror's ruling).
+-- CR 104.2b: the players the reference names win the game together.
 winGame :: Resolution.Resolution -> PlayerRef.PlayerRef -> Game.Type.Game ()
 winGame resolution ref = do
   gs <- State.get
-  let limited winner = Maybe.isJust (RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) winner)
-      winners = filter (\pid -> Foldable.elem pid (Game.stillPlaying gs) && (limited pid || not (PlayerEffect.precludes GameOutcome.Win pid gs))) (Slots.playerRefPlayers resolution gs ref)
-      losers =
-        Set.fromList
-          ( do
-              winner <- winners
-              pid <- Players.offer winner gs PlayerRelation.Opponent
-              Monad.guard (not (limited winner && PlayerEffect.precludes GameOutcome.Lose pid gs))
-              pure pid
-          )
-  Departure.leaveGameTogether (Foldable.all limited winners) Departure.Type.Lost (filter (\x -> Set.member x losers) (Game.apnapOrder gs))
+  Departure.winTogether (fmap ((,) (Resolution.source resolution)) (Slots.playerRefPlayers resolution gs ref))
 
 -- CR 104.4c with CR 801.15: the game is a draw for the controller and each
 -- player within their range, who leave it; everyone else plays on. Under an

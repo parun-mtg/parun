@@ -9,6 +9,7 @@ import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -21,6 +22,7 @@ import qualified Parun.Codec.PlayerId as Codec.PlayerId
 import qualified Parun.Codec.TeamId as Codec.TeamId
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Offer as Offer
 import qualified Parun.Play.Series as Series
@@ -66,8 +68,8 @@ data Verdict
   = MkWon
   | MkLost
   | MkDrawn
-  | -- | Won by this seat, at a screen more than one person played (shared).
-    MkWonBy PlayerId.PlayerId
+  | -- | Won by these seats, at a screen more than one person played (shared).
+    MkWonBy (NonEmpty.NonEmpty PlayerId.PlayerId)
   | -- | Won by this team (CR 104.2c), at a screen more than one person
     -- played (shared).
     MkTeamWonBy TeamId.TeamId
@@ -76,14 +78,16 @@ data Verdict
   deriving (Eq, Show)
 
 -- | A verdict: a bare tag, or a seat's or a team's win at a shared screen
--- as @{"MkWonBy": seat}@ or @{"MkTeamWonBy": team}@.
+-- as @{"MkWonBy": seat}@, @{"MkWonByEach": [seat, seat]}@ where several won
+-- (CR 104.2b), or @{"MkTeamWonBy": team}@.
 verdictCodec :: Codec.Codec Verdict
 verdictCodec =
   let tagOf v = case v of
         MkWon -> "MkWon"
         MkLost -> "MkLost"
         MkDrawn -> "MkDrawn"
-        MkWonBy _ -> "MkWonBy"
+        MkWonBy (_ :| []) -> "MkWonBy"
+        MkWonBy _ -> "MkWonByEach"
         MkTeamWonBy _ -> "MkTeamWonBy"
         MkStopped -> "MkStopped"
    in Arm.keyed
@@ -91,7 +95,8 @@ verdictCodec =
         [ Arm.nullary "MkWon" MkWon,
           Arm.nullary "MkLost" MkLost,
           Arm.nullary "MkDrawn" MkDrawn,
-          Arm.payload "MkWonBy" Codec.PlayerId.codec MkWonBy (\v -> case v of MkWonBy pid -> Just pid; _ -> Nothing),
+          Arm.payload "MkWonBy" Codec.PlayerId.codec (MkWonBy . pure) (\v -> case v of MkWonBy (pid :| []) -> Just pid; _ -> Nothing),
+          Arm.payload "MkWonByEach" (Common.nonEmpty Codec.PlayerId.codec) MkWonBy (\v -> case v of MkWonBy pids -> Just pids; _ -> Nothing),
           Arm.payload "MkTeamWonBy" Codec.TeamId.codec MkTeamWonBy (\v -> case v of MkTeamWonBy team -> Just team; _ -> Nothing),
           Arm.nullary "MkStopped" MkStopped
         ]
@@ -101,7 +106,7 @@ verdictCodec =
 verdictOf :: Maybe PlayerId.PlayerId -> Either a (Result.Result, GameState.GameState) -> Verdict
 verdictOf told outcome = case outcome of
   Left _ -> MkStopped
-  Right (Result.Won pid, _) -> maybe (MkWonBy pid) (\seat -> if pid == seat then MkWon else MkLost) told
+  Right (Result.Won pids, _) -> maybe (MkWonBy pids) (\seat -> if Foldable.elem seat pids then MkWon else MkLost) told
   Right (Result.TeamWon team, gs) -> maybe (MkTeamWonBy team) (\seat -> if Teams.teamOf (GameSettings.teams (MatchScope.settings (GameState.match gs))) seat == Just team then MkWon else MkLost) told
   Right (Result.Drawn, _) -> MkDrawn
 
@@ -121,7 +126,7 @@ leftEarly naming count why leaver told =
       left = Wording.player naming leaver <> Text.pack " " <> why <> Text.pack "."
       stopped = Text.pack "The game stopped: " <> left
    in case others of
-        [winner] -> (maybe (MkWonBy winner) (\r -> if r == winner then MkWon else MkLost) told, [Wording.result naming told (Result.Won winner), left])
+        [winner] -> (maybe (MkWonBy (pure winner)) (\r -> if r == winner then MkWon else MkLost) told, [Wording.result naming told (Result.Won (pure winner)), left])
         _
           | told == Just leaver -> (MkLost, [Wording.acts naming told leaver "loses" <> Text.pack ".", stopped])
           | otherwise -> (MkStopped, [stopped])
@@ -246,9 +251,11 @@ outcomeOf :: Ending -> Series.Outcome
 outcomeOf ending = case (verdict ending, viewer ending) of
   (MkWon, Just seat) -> Series.MkWonBy seat
   (MkLost, Just seat) -> Series.MkWonBy (Series.opponent seat)
-  (MkWonBy seat, _) -> Series.MkWonBy seat
+  (MkWonBy (seat :| []), _) -> Series.MkWonBy seat
   (MkDrawn, _) -> Series.MkDrawn
-  -- No team plays a game of two, nor does no seat win or lose.
+  -- No team plays a game of two, whose two never both win, nor does no seat
+  -- win or lose.
+  (MkWonBy _, _) -> Series.MkStopped
   (MkTeamWonBy _, _) -> Series.MkStopped
   (MkWon, Nothing) -> Series.MkStopped
   (MkLost, Nothing) -> Series.MkStopped
@@ -290,7 +297,7 @@ view naming series between kept ending =
         MkWon -> ("You win!", "won", drop 1 (said ending))
         MkLost -> ("You lose", "lost", drop 1 (said ending))
         MkDrawn -> ("A draw", "drawn", drop 1 (said ending))
-        MkWonBy pid -> (Text.unpack (Wording.player naming pid) <> " wins!", "won", drop 1 (said ending))
+        MkWonBy pids -> (Text.unpack (Wording.whoWon naming Nothing pids) <> "!", "won", drop 1 (said ending))
         MkTeamWonBy team -> (Text.unpack (Wording.team team) <> " wins!", "won", drop 1 (said ending))
         MkStopped -> ("Game over", "stopped", said ending)
       again = if verdict ending == MkStopped then Text.pack " This game is played again." else Text.empty

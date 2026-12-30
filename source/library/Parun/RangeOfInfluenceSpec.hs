@@ -413,7 +413,7 @@ spec s registry =
               leadIn = passing (half - 1) (Game.involve S.carol (at 19 (S.withRange 1 S.fourPlayerGame)))
               board = Game.involve S.alice (passing (half + 1) (at 20 leadIn))
               after = S.runPure S.identityAnswer board Departure.checkMandatoryLoop
-          Spec.assertEqWith s "CR 801.16 carol, the last one playing, wins" (GameState.result after) (Just (Result.Won S.carol))
+          Spec.assertEqWith s "CR 801.16 carol, the last one playing, wins" (GameState.result after) (Just (Result.Won (pure S.carol)))
 
 -- Dave's Lightning Bolt cast at alice on `base`, then alice's `name` cast at
 -- the Bolt and both resolved. Alice answers each target prompt with the Bolt,

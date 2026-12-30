@@ -58,6 +58,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
@@ -634,7 +635,7 @@ outcomeAfterLeaving leaving gs = case Game.stillPlaying gs of
   survivors@(first : rest) -> case Teams.teamOf (Game.teams gs) first of
     Just team | Foldable.all (\pid -> Teams.teamOf (Game.teams gs) pid == Just team) rest -> Just (Result.TeamWon team)
     _ -> case survivors of
-      [winner] -> Just (Result.Won winner)
+      [winner] -> Just (Result.Won (pure winner))
       _ -> Nothing
 
 -- CR 104.1: the one door GameState.result is set through. A game ends the
@@ -673,6 +674,52 @@ leaveGameTogether replacing reason pids = do
   departTogether replacing reason pids
   departed <- State.get
   settle (outcomeAfterLeaving pids departed)
+
+-- CR 104.2b with CR 801.14: these players win the game, each by the effect of
+-- the source beside them, spelt as everyone else leaving it at once.
+--
+-- One an effect says can't win wins nothing, and an opponent who can't lose
+-- leaves all the same, the win ending the game (CR 104.1). Under a limited range
+-- CR 104.3h makes the effect the winner's opponents in range LOSING instead,
+-- unless its source is planar (CR 801.18): a can't-lose effect stops that and a
+-- can't-win one does not, and only those losses meet a loss replacement (Lich's
+-- Mirror's ruling). A winner who loses by it loses (CR 104.3f).
+--
+-- Winners on one team are that team winning (CR 104.2c); otherwise every winner
+-- wins, with the whole of their team.
+winTogether :: [(ObjectId.ObjectId, PlayerId.PlayerId)] -> Game.Type.Game ()
+winTogether named = do
+  gs <- State.get
+  let limited (source, winner) = not (Plane.exemptFromRange source gs) && Maybe.isJust (RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) winner)
+      (ranged, outright) = List.partition limited (filter (\(_, pid) -> Foldable.elem pid (Game.stillPlaying gs)) named)
+      beaten =
+        Set.fromList
+          ( do
+              (_, winner) <- ranged
+              pid <- Players.offer winner gs PlayerRelation.Opponent
+              Monad.guard (not (PlayerEffect.precludes GameOutcome.Lose pid gs))
+              pure pid
+          )
+      winners = filter (\pid -> Set.notMember pid beaten && not (PlayerEffect.precludes GameOutcome.Win pid gs)) (fmap snd outright)
+      wins pid = Foldable.any (\winner -> winner == pid || Teams.sameTeam (Game.teams gs) winner pid) winners
+      losers = filter (\pid -> if Foldable.null winners then Set.member pid beaten else not (wins pid)) (Game.apnapOrder gs)
+      shared = fmap Result.Won (NonEmpty.nonEmpty (filter wins (GameState.seating gs)))
+  Monad.unless (Foldable.null winners && Foldable.null losers) $ do
+    departTogether (Foldable.null winners) Departure.Lost losers
+    departed <- State.get
+    settle (Foldable.asum [outcomeAfterLeaving losers departed, shared])
+
+-- CR 104.2b: the wins stored effects wait for, taken as each action ends
+-- (Resolve.Common.observeAction) and as a settle begins.
+-- Answers whether anyone left the game by it.
+settleWins :: Game.Type.Game Bool
+settleWins = do
+  gs <- State.get
+  case PlayerEffect.winning gs of
+    due@(_ : _) | Maybe.isNothing (GameState.result gs) -> do
+      winTogether due
+      State.gets ((/= Game.stillPlaying gs) . Game.stillPlaying)
+    _ -> pure False
 
 -- CR 104.4b: a game that has entered a loop of mandatory actions is a draw.
 -- Never overwrites a result the game already has.

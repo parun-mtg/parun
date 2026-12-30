@@ -5519,7 +5519,9 @@ observeAction settle resolving = do
         entering <- State.gets (not . Map.null . Scratch.enteringSubjects . GameState.scratch)
         returned <- if entering then pure False else MoveDuration.returnDue settle
         phasedIn <- if entering then pure False else State.state Phasing.phaseInDue
-        Monad.when (swept || dayNight || designated || orphaned || unpaired || returned || phasedIn) observe
+        -- CR 104.2b: a win waited for, or one an effect no longer precludes.
+        beaten <- Departure.settleWins
+        Monad.when (swept || dayNight || designated || orphaned || unpaired || returned || phasedIn || beaten) observe
   Monad.unless open (Event.causedBy Nothing observe)
 
 -- CR 101.2: `oids` less what `gainer` can't gain control of.

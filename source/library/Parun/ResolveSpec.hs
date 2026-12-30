@@ -1166,7 +1166,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     let g0 = Setup.emptyGame S.bothPlayers
         -- a stub runner: no real subgame, just report alice won.
         stubRunner :: Game.Type.Game Result.Result
-        stubRunner = pure (Result.Won S.alice)
+        stubRunner = pure (Result.Won (pure S.alice))
         (spellId, g1) = subgameSpellOn lightningBolt "Subgame Test Spell" nonWinnersLose3 g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Resolve.resolveSpellWith stubRunner spellId))
     Spec.assertEqWith s "bob, the one player who did not win, lost 3 to the follow-on" (S.lifeOf S.bob after) (Just 17)
@@ -1192,7 +1192,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     -- a roster bug would wrongly charge.
     let g0 = S.departs Departure.Type.Conceded S.bob S.threePlayerGame
         stubRunner :: Game.Type.Game Result.Result
-        stubRunner = pure (Result.Won S.alice)
+        stubRunner = pure (Result.Won (pure S.alice))
         (spellId, g1) = subgameSpellOn lightningBolt "Subgame Test Spell (Three Seats, One Departed)" nonWinnersLose3 g0
         after = snd (Engine.runGamePure S.identityAnswer g1 (Resolve.resolveSpellWith stubRunner spellId))
     Spec.assertEqWith s "carol, a genuine subgame participant who did not win, lost 3" (S.lifeOf S.carol after) (Just 17)

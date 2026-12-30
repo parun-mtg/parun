@@ -7,6 +7,7 @@ module Parun.SealedSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -90,7 +91,7 @@ playing s registry poolOf builds =
               decks <- (NonEmpty.:|) <$> deckOf s registry now <*> fmap pure (deckOf s registry theirs)
               (outcome, _) <- Match.game registry Nothing Map.empty Sample.known deal 0 [] decks
               result <- case outcome of
-                Right (Result.Won winner, _) -> pure (Series.MkWonBy winner)
+                Right (Result.Won (winner :| []), _) -> pure (Series.MkWonBy winner)
                 Right _ -> pure Series.MkDrawn
                 Left why -> Spec.assertFailure s (Text.unpack why)
               go (Tournament.report round' game Nothing result [now, theirs] after)

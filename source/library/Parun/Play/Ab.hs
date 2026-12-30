@@ -12,6 +12,7 @@ import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Identity as Identity
 import qualified Data.List as List
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -178,7 +179,8 @@ endingOf outcome = case outcome of
   Right (result, gs) ->
     let turn = TurnRegisters.turnNumber (GameState.turn gs)
      in case result of
-          Result.Won winner -> AbEnding.Won winner turn
+          Result.Won (winner :| []) -> AbEnding.Won winner turn
+          Result.Won _ -> AbEnding.Failed (Text.pack "both seats won")
           Result.Drawn -> AbEnding.Drawn turn
           Result.TeamWon _ -> AbEnding.Failed (Text.pack "a team won a game without teams")
 

@@ -154,10 +154,10 @@ game registry format searchers prior seed index observers decks =
    in State.runStateT (Game.run Program.foldProgramM (lifted registry) GameSettings.plain {GameSettings.format = format} Limits.standard ([Record.recording (Command.labels count) sink, Search.watching (\f -> State.modify' (\played -> let kept = f (plays played) in seq kept played {plays = kept})), Sample.remembering (\f -> State.modify' (\played -> let kept = f (memories played) in seq kept played {memories = kept}))] <> observers) (Map.fromList (fmap (\n -> (Command.idOf n, seat n)) [1 .. count])) (Generator.fromKey (seedAt seed index)) Map.empty Nothing (Command.seated (firstAt index) decks)) unplayed
 
 -- | A game's positions as `parun fit` reads them (Fit.row), keyed by the
--- game's seed; none for a game no seat won.
+-- game's seed; none for a game no one seat won.
 rows :: Key.Type.Key -> Either Text.Text (Result.Result, GameState.GameState) -> Seq.Seq Position.Position -> [Text.Text]
 rows key outcome kept = case outcome of
-  Right (Result.Won winner, _) -> fmap (Fit.row (Key.toHex key) winner) (Foldable.toList kept)
+  Right (Result.Won (winner :| []), _) -> fmap (Fit.row (Key.toHex key) winner) (Foldable.toList kept)
   _ -> []
 
 -- | A pair of decks, seat 1's first.
@@ -234,12 +234,19 @@ ended outcome = case outcome of
 summary :: Natural.Type.Natural -> Tally.Tally -> [Text.Text]
 summary count tally =
   let won result = Map.findWithDefault 0 result (Tally.results tally)
+      wonBy pid =
+        Foldable.sum
+          ( do
+              (Result.Won pids, k) <- Map.toList (Tally.results tally)
+              Monad.guard (Foldable.elem pid pids)
+              pure k
+          )
       mean finished
         | finished == 0 = "No game reached a result."
         | otherwise =
             let tenths = div (Tally.turns tally * 20 + finished) (2 * finished)
              in "A game with a result lasted " <> show (div tenths 10) <> "." <> show (mod tenths 10) <> " turns on average."
-   in fmap (\n -> Text.pack ("Seat " <> show n <> " won " <> show (won (Result.Won (Command.idOf n))) <> " of " <> show count <> " games.")) [1, 2]
+   in fmap (\n -> Text.pack ("Seat " <> show n <> " won " <> show (wonBy (Command.idOf n)) <> " of " <> show count <> " games.")) [1, 2]
         <> ( do
                (Result.TeamWon team, k) <- Map.toList (Tally.results tally)
                pure (Text.pack ("Team " <> show (TeamId.unwrap team) <> " won " <> show k <> " of " <> show count <> " games."))

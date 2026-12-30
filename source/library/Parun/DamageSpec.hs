@@ -845,7 +845,7 @@ sbaSpec s =
 
     Spec.it s "one remaining player wins" $
       let after = S.settleSba sbaBase {GameState.drewFromEmpty = Set.singleton S.alice}
-       in Spec.assertEqWith s "bob won" (GameState.result after) (Just (Result.Won S.bob))
+       in Spec.assertEqWith s "bob won" (GameState.result after) (Just (Result.Won (pure S.bob)))
 
     Spec.it s "simultaneous last departures draw" $
       let after = S.settleSba sbaBase {GameState.drewFromEmpty = Set.fromList [S.alice, S.bob]}

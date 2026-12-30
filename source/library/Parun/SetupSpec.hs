@@ -634,7 +634,7 @@ restartSpec s registry = Spec.describe s "restart (CR 728)" $ do
         afterRestart = snd (Engine.runGamePure S.identityAnswer g0 (Setup.restartGame S.performer Set.empty S.alice))
         afterSba = snd (Engine.runGamePure S.identityAnswer afterRestart Engine.settleForPriority)
     Spec.assertEqWith s "bob drew from an empty library during the opening draw" (Set.member S.bob (GameState.drewFromEmpty afterRestart)) True
-    Spec.assertEqWith s "CR 728.3: bob loses, alice wins at the SBA check" (GameState.result afterSba) (Just (Result.Won S.alice))
+    Spec.assertEqWith s "CR 728.3: bob loses, alice wins at the SBA check" (GameState.result afterSba) (Just (Result.Won (pure S.alice)))
 
   Spec.it s "CR 728.1/730.4 #147: a rebuild does not revive a player who had already left" $ do
     -- CR 728.1: bob left BEFORE the game ended, so he is not one of "all
