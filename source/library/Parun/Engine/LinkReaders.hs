@@ -26,25 +26,23 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 -- (Filter.CounterLinkedToSource) or the permanents they put onto the
 -- battlefield (Filter.EnteredWithSource)? Asked of everything `readsOwn`
 -- gathers, its abilities on the stack included, which keep what they are after
--- the source changes (CR 113.7a). Erring towards yes, the safe direction.
--- data/scenarios/tetravus-copied-by-a-clone-turned-into-a-frog-in-response-still-exiles-the-tokens-it-made.json
--- proves the stack clause.
+-- the source changes (CR 113.7a;
+-- data/scenarios/tetravus-copied-by-a-clone-turned-into-a-frog-in-response-still-exiles-the-tokens-it-made.json).
+-- Erring towards yes, the safe direction.
 readsOwnLinks :: GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwnLinks = readsOwn Mentions.readsSourceLinks
 
--- | CR 607.2: can `source` read the cards it exiled? readsOwnLinks' search, for
--- the pile. The scenario
--- gisa-beside-stone-of-erech-lets-the-creatures-controller-keep-it-from-her
--- proves it.
+-- | CR 607.2: can `source` read the cards it exiled
+-- (data/scenarios/gisa-beside-stone-of-erech-lets-the-creatures-controller-keep-it-from-her.json)?
 readsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwnExiles = readsOwn Mentions.readsExilePile
 
 -- | CR 607.2a: does `source` read the cards it has ever exiled, their number,
--- the last, their keywords or the cards themselves? readsOwnLinks' search, for
--- reads a card that has left exile is still part of. Asked of a link's source
--- alone: a copy of the spell it was (ExileLink.copies) has its text, so it
--- reads nothing the source does not. The scenario
--- colfenor-s-urn-counts-a-card-that-has-left-exile proves it.
+-- the last, their keywords or the cards themselves, reads a card that has left
+-- exile is still part of
+-- (data/scenarios/colfenor-s-urn-counts-a-card-that-has-left-exile.json)?
+-- Asked of a link's source alone: a copy of the spell it was (ExileLink.copies)
+-- has its text, so it reads nothing the source does not.
 countsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
 countsOwnExiles = readsOwn Mentions.readsExileTally
 
@@ -72,9 +70,8 @@ stackedReads asking source gs oid =
 -- Filter.EnteredWithSource. Adds to the permanent's links rather than
 -- replacing them, and writes nothing where the source cannot read it
 -- (readsOwnLinks), so a row no reader reaches never parts two permanents
--- (Parun.Engine.Interchangeable.namedByRelation). The scenario
--- "CR 610.3 an Elf Banisher Priest returned is no candidate of its own" under
--- data/scenarios/mana-source/ proves it.
+-- (Parun.Engine.Interchangeable.namedByRelation; data/scenarios/mana-source's
+-- "CR 610.3 an Elf Banisher Priest returned is no candidate of its own").
 recordEntry :: EntryLink.EntryLink -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordEntry link entrant gs
   | readsOwnLinks gs (EntryLink.source link) = gs {GameState.links = (GameState.links gs) {Links.enteredWith = Map.insertWith Set.union entrant (Set.singleton link) (Links.enteredWith (GameState.links gs))}}

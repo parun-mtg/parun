@@ -3,9 +3,7 @@
 -- CR 104.2a / 104.3: what happens when a player leaves the game.
 --
 -- Apart from Parun.Engine.Sba because CR 104.3a's concession is immediate, not
--- a state-based action. The query half (Game.stillPlaying) lives in
--- Parun.Engine.Game because this module imports the event pipeline, which could
--- not reach it here.
+-- a state-based action. The query half is Game.stillPlaying.
 module Parun.Engine.Departure where
 
 import qualified Control.Monad as Monad
@@ -72,32 +70,20 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Zone as Zone
 
--- Mark a player as having left, with the reason they left, and perform
--- everything the rules attach to that moment.
 depart :: Departure.Departure -> PlayerId.PlayerId -> Game.Type.Game ()
 depart reason pid = departTogether True reason [pid]
 
--- Mark a set of players as having left at once and perform everything the rules
--- attach to that moment.
---
 -- The status flip sits between the pure clauses and the exile. The first clause
 -- files CR 608.2h's last known information from the board as the player left,
 -- so it runs before; the fourth clause's exile happens after, so CR 800.4h
 -- hands a CR 616.1 choice inside it to the next player (Replacement.chooserOf),
 -- and CR 800.4b/800.4d's gates refuse anything a replacement there would give a
 -- departed one. Every player in the set is flipped before any exile runs, so
--- that choice also skips a seat leaving in the same event.
--- Parun.DepartureSpec's "a replacement choice inside the departure's exile goes
--- to the next player" and "... skips a seat leaving in the same event" prove
--- both placements.
+-- that choice also skips a seat leaving in the same event
+-- (Parun.DepartureSpec's "a replacement choice inside the departure's exile goes
+-- to the next player" and "... skips a seat leaving in the same event").
 --
--- CR 726.4 belongs inside this function: the active player becomes the monarch
--- at the same time the player leaves. Monarch.reassignOnDeparture needs the
--- flip done.
---
--- A departing emperor's team (CR 809.5b / 809.5c, Emperor.fallsWith) and a
--- Two-Headed Giant player's (CR 810.8a / 810.8b, teamFallsWith) leave in the
--- same event.
+-- Monarch.reassignOnDeparture (CR 726.4) needs the flip done.
 --
 -- `replacing` says whether a Lost departure here is a loss a replacement may
 -- meet (CR 614.1a): False only for CR 104.2b's win, which parun spells as the
@@ -109,45 +95,39 @@ departTogether replacing reason named = Monad.join (leaveTogether Nothing replac
 -- `departTogether` up to CR 800.4a's fourth clause, which it hands back rather
 -- than performs: that clause comes "Then", so a caller already inside a
 -- `simultaneously` bracket runs it after its bracket closes, where it gets its
--- own event group. The Palace Jailer and Banisher Priest board in
--- data/scenarios/simultaneous-moves where the monarch loses to a state-based
--- action proves it.
+-- own event group
+-- (data/scenarios/simultaneous-moves/monarch-losing-frees-jailer-prisoner-before-priest-prisoner.json).
 --
 -- `asOf` is the board a replacement is gathered from, Parun.Engine.Sba's
--- pre-pass board (through `losing`) for CR 704.3's reason: a Lich's Mirror the
--- same pass destroys still replaces the loss (Event.applyReplacementsIn).
--- Nothing reads the live board.
+-- pre-pass board for CR 704.3's reason: a Lich's Mirror the same pass destroys
+-- still replaces the loss.
 leaveTogether :: Maybe GameState.GameState -> Bool -> Departure.Departure -> [PlayerId.PlayerId] -> Game.Type.Game (Game.Type.Game ())
 leaveTogether asOf replacing reason named = losing asOf replacing reason named >>= leaveAll asOf
 
--- Who leaves, and why, when these players would: `leaveTogether` up to its
--- departures, with every loss offered to the replacements that watch it first.
--- Split out so Parun.Engine.Sba can offer a check's losses before the check
--- moves anything, and run what replaced them while the moves are still
--- contested (Scratch.contested).
+-- `leaveTogether` up to its departures. Split out so Parun.Engine.Sba can offer
+-- a check's losses before the check moves anything, and run what replaced them
+-- while the moves are still contested (Scratch.contested).
 losing :: Maybe GameState.GameState -> Bool -> Departure.Departure -> [PlayerId.PlayerId] -> Game.Type.Game [(Departure.Departure, PlayerId.PlayerId)]
 losing asOf replacing reason named = do
   before <- State.get
-  -- CR 104.3 / 614.1a: each loss is one event, whatever its reasons, offered to
-  -- the replacements that watch it (Lich's Mirror). Asked of the players named
-  -- FIRST, since an emperor's or a teammate's loss that is replaced takes
-  -- nobody with it (CR 104.3i, 810.8a). In APNAP order (CR 616.1): the scenario
-  -- cr-616-1-two-players-losses-are-replaced-in-turn-order proves it.
+  -- CR 104.3 / 614.1a: each loss is one event, whatever its reasons. Asked of
+  -- the players named FIRST, since an emperor's or a teammate's loss that is
+  -- replaced takes nobody with it (CR 104.3i, 810.8a). In APNAP order (CR
+  -- 616.1; cr-616-1-two-players-losses-are-replaced-in-turn-order).
   let propose candidates =
         if replacing
           then Set.fromList <$> Monad.filterM (fmap Maybe.isNothing . Event.applyReplacementsIn Settle.none asOf Set.empty Set.empty . ProposedEvent.WouldLoseGame) (Replacement.bySeat before Just candidates)
           else pure Set.empty
   replacedNamed <- propose (if reason == Departure.Lost then named else [])
-  -- CR 101.2 / 104.3i: a general an effect says can't lose the game stays in
-  -- when their emperor's team loses; data/scenarios/emperor/cr-104-3i-* proves it.
+  -- CR 101.2 / 104.3i
+  -- (data/scenarios/emperor/cr-104-3i-a-general-who-can-t-lose-stays-when-the-emperor-falls.json).
   let keeps (why, pid) = why /= Departure.Lost || not (PlayerEffect.precludes GameOutcome.Lose pid before)
       falling = filter (\x -> Set.notMember x replacedNamed) named
       fallen = filter keeps (Emperor.fallsWith reason falling before)
       team = teamFallsWith reason falling before
   -- A general falling with their emperor loses (CR 104.3i) and is proposed. A
   -- teammate of a conceding player is not: CR 810.8b's team leaves the game
-  -- IMMEDIATELY, as the concession itself does (CR 104.3a), and the Mirror's
-  -- ruling gives it no effect against a concession.
+  -- IMMEDIATELY, and the Mirror's ruling gives it no effect against a concession.
   -- A player whose own loss was just replaced is not proposed a second time.
   replacedFallen <-
     propose
@@ -161,9 +141,8 @@ losing asOf replacing reason named = do
           )
       )
   -- In Two-Headed Giant a team loses only as a team (CR 810.8a), so a replaced
-  -- member's loss is the whole team's. data/scenarios/game-outcome/*lich-s-mirror*,
-  -- data/scenarios/team/cr-810-8a-lich-s-mirror-* and
-  -- data/scenarios/emperor/cr-104-3i-lich-s-mirror-* prove it.
+  -- member's loss is the whole team's
+  -- (data/scenarios/team/cr-810-8a-lich-s-mirror-keeps-its-controller-s-team-in.json).
   let replaced = Set.union replacedNamed replacedFallen
       spared pid =
         Set.member pid replaced
@@ -171,10 +150,9 @@ losing asOf replacing reason named = do
       leaving = fmap (\pid -> (reason, pid)) falling <> fallen <> team
   pure (filter (\(why, pid) -> why /= Departure.Lost || not (spared pid)) leaving)
 
--- `leaveTogether`'s departures, for the players `losing` named. `asOf` is what
--- the holdings filed for CR 800.4i are read off, Nothing being the live board:
--- Parun.Engine.Sba's pre-pass one, since a permanent dying in the check a player
--- loses in was still theirs just before it (CR 704.3).
+-- `asOf` is what the holdings filed for CR 800.4i are read off, Nothing being
+-- the live board: Parun.Engine.Sba's pre-pass one, since a permanent dying in
+-- the check a player loses in was still theirs just before it (CR 704.3).
 leaveAll :: Maybe GameState.GameState -> [(Departure.Departure, PlayerId.PlayerId)] -> Game.Type.Game (Game.Type.Game ())
 leaveAll asOf departing = do
   continues <- State.gets continuesAfterDeparture
@@ -188,27 +166,26 @@ leaveAll asOf departing = do
       clauses pid = if continues then nonCardStackObjectsCease pid . controlEffectsEnd pid . objectsLeaveWith before pid else id
   -- One event: CR 800.4a's leaving is a single instant for every player in the
   -- set, and CR 726.4's crowning shares it, so CR 610.3d returns the prisoners
-  -- both free together. data/scenarios/simultaneous-moves' concession board
-  -- proves it.
+  -- both free together
+  -- (data/scenarios/simultaneous-moves/monarch-concession-frees-jailer-and-priest-prisoners-together.json).
   --
   -- CR 603.10a / 603.10f: the group looks back to `before`, whichever clause
-  -- changed the board. data/scenarios's "Harmonic Prodigy stolen by a conceding
-  -- player" scenario proves it.
+  -- changed the board
+  -- (harmonic-prodigy-stolen-by-a-conceding-player-does-not-double-withengar-unbounds-loss-trigger).
   Event.simultaneously $ do
     State.modify' (Event.fileBoardBefore before)
     Foldable.for_ departing (\(why, pid) -> State.modify' (leave why pid . clauses pid))
     Monad.when continues (State.modify' (fileHoldings (Maybe.fromMaybe before asOf) pids))
     -- CR 807.4c / 807.4e: the turn markers, once every status has flipped.
     State.modify' (GrandMelee.departed pids)
-    -- CR 603.9: a player who leaves loses, whatever the reason, unless the game
-    -- was a draw for them. Inside the bracket, so CR 603.10f's look-back finds
-    -- the permanents the first clause just took with them.
+    -- CR 603.9: a player who leaves loses, unless the game was a draw for them.
+    -- Inside the bracket, so CR 603.10f's look-back finds the permanents the
+    -- first clause just took with them.
     Foldable.for_ departing $ \(why, pid) ->
       Monad.unless (why == Departure.Drew) (State.modify' (Event.recordEvent (GameEvent.LostTheGame pid)))
     Foldable.for_ pids $ \pid -> do
       Monarch.reassignOnDeparture pid
-      -- CR 727.4, the same clause one rule over and for the same reason: the
-      -- active player takes the initiative at the same time its holder leaves.
+      -- CR 727.4.
       Initiative.reassignOnDeparture pid
   -- CR 800.4a's fourth clause: "Then", so after the instant above.
   pure . Monad.when continues $ do
@@ -216,8 +193,8 @@ leaveAll asOf departing = do
     -- CR 901.10 / 901.14b: the replacement plane, once CR 800.4a is done.
     Planechase.playersLeft before pids
 
--- CR 800.4i: Snapshots.departedHoldings for players leaving together, read off
--- `asOf`. The records are lazy, a projection each and seldom read.
+-- CR 800.4i: Snapshots.departedHoldings for players leaving together. The
+-- records are lazy, a projection each and seldom read.
 fileHoldings :: GameState.GameState -> [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
 fileHoldings asOf pids gs =
   let present oid obj = Object.zone obj /= Zone.Battlefield || Set.member oid (GameState.battlefield asOf)
@@ -230,11 +207,9 @@ fileHoldings asOf pids gs =
       snapshots = GameState.snapshots gs
    in gs {GameState.snapshots = snapshots {Snapshots.departedHoldings = Map.union filed (Snapshots.departedHoldings snapshots)}}
 
--- | CR 810.8a / 810.8b: the departing players' teammates still playing in
--- Two-Headed Giant, losing when that player loses or concedes. None outside the
--- variant, where CR 104.3g waits for every member. A draw is not a loss, so it
--- takes nobody with it (CR 104.4g). Archenemy Commander shares a life total and
--- not this:
+-- | CR 810.8a / 810.8b. None outside Two-Headed Giant, where CR 104.3g waits for
+-- every member. A draw is not a loss (CR 104.4g). Archenemy Commander shares a
+-- life total and not this:
 -- docs/decisions/whether-a-concession-in-archenemy-commander-takes-the-team.md.
 --
 -- CR 810.8a's "can't win" and "can't lose" need nothing here:
@@ -256,17 +231,13 @@ teamFallsWith reason leaving gs =
 -- players. GameState.seating is never shortened, so a three-player game down to
 -- two survivors still continues.
 --
--- Observable in a two-player subgame, which is read after it ends: CR 730.5 has
--- each player take the cards they own into their main-game library, and
--- Setup.funnelBack does that from the finished subgame's object pool, which CR
--- 800.4a's object removal would have emptied of the loser's cards.
+-- Observable in a two-player subgame: Setup.funnelBack returns the cards (CR
+-- 730.5) from the finished subgame's object pool, which CR 800.4a's object
+-- removal would have emptied of the loser's cards.
 continuesAfterDeparture :: GameState.GameState -> Bool
 continuesAfterDeparture gs = Foldable.length (GameState.seating gs) > 2
 
--- CR 800.4a, first clause: every object owned by the departing player leaves the
--- game, each through Event.leaveTheGame -- the step CR 730.4a's subgame crossing
--- shares -- which files its CR 608.2h record, hands over CR 604.2's lingering
--- effects and deletes it with everything keyed on it.
+-- CR 800.4a, first clause, each object through Event.leaveTheGame.
 --
 -- Not a zone change: no Moved event and no CR 616 replacement. Each departure is
 -- recorded as a GameEvent.LeftTheGame, for CR 603.6c.
@@ -294,23 +265,19 @@ objectsLeaveWith :: GameState.GameState -> PlayerId.PlayerId -> GameState.GameSt
 objectsLeaveWith asOf pid gs =
   let -- CR 800.4n: objects the player owns in the ante do not leave the game,
       -- an exception to CR 800.4a.
-      -- CR 901.10: nor does an ability from a phenomenon (CR 901.10b).
-      -- CR 901.15b / 800.4p: nor a card of the communal planar deck, which the
-      -- planar controller owns and the designation leaves a departing one first.
+      -- CR 901.10b: nor does an ability from a phenomenon.
+      -- CR 901.15b / 800.4p: nor a card of the communal planar deck: the planar
+      -- controller owns it, and that designation leaves a departing one first.
       communal = Planechase.communalDeck gs
       owned = filter (\oid -> Maybe.isNothing (Plane.phenomenonOwnerOf oid gs) && Set.notMember oid communal) (Map.keys (Map.filter (\obj -> Object.owner obj == pid && Object.zone obj /= Zone.Ante) (GameState.objects gs)))
       -- Each object's departure, from the zone it was in: CR 603.6c's second
       -- trigger event for a phased-in permanent, and for any other object the
-      -- record Game.departedIn reads (CR 608.2h's Spellweaver Volute, whose
-      -- card leaves a graveyard). Game.leftItsZone keeps the latter from being
-      -- a zone-change trigger event.
+      -- record Game.departedIn reads (CR 608.2h). Game.leftItsZone keeps the
+      -- latter from being a zone-change trigger event.
       --
       -- A phased-out permanent records nothing (CR 702.26k):
       -- Parun.Engine.Phasing takes it out of GameState.battlefield and leaves
       -- its Object.zone alone.
-      --
-      -- One event group for the batch, so a look-back condition reads them as
-      -- simultaneous rather than as a sequence.
       leftFrom oid = case Map.lookup oid (GameState.objects gs) of
         Just obj
           | Set.member oid (GameState.battlefield asOf) -> Just Zone.Battlefield
@@ -318,23 +285,20 @@ objectsLeaveWith asOf pid gs =
         _ -> Nothing
       departures = Maybe.mapMaybe (\oid -> fmap (\zone -> GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.OwnerLeft (Event.leavingSeen asOf oid))) (leftFrom oid)) owned
       -- Every one read against `asOf`, the board BEFORE any player in the set
-      -- left, rather than against the running state: rule 800.4a's first clause
-      -- is one event for all of them, so a permanent's record must not read a
-      -- board its siblings have already been removed from. Event.changeZoneInBatch's
-      -- `asOf` is the same reading for the same reason. data/scenarios's two
-      -- "Funeral March triggers when its owner and its creature's owner leave at
-      -- one instant" scenarios, differing in seats, prove it.
+      -- left, not the running state: the first clause is one event for all of
+      -- them, so a permanent's record must not read a board its siblings have
+      -- already been removed from
+      -- (funeral-march-creatures-owner-seated-first-leaves-with-its-owner).
       removed = Foldable.foldl' (Event.leaveTheGame asOf) gs owned
       -- CR 108.3 / 407.3: a card whose owner changed keeps that change past the
       -- game it left, for Ante.ownershipChanges' report and Setup.funnelBack's
       -- CR 730.5 return.
       departed = Map.filter Ante.ownerChanged (Map.restrictKeys (GameState.objects gs) (Set.fromList owned))
       recorded = removed {GameState.departedCards = Map.union departed (GameState.departedCards removed)}
-      -- CR 708.9's third sentence: the departing player reveals each face-down
-      -- permanent, face-down component and face-down spell they own, read off `asOf` and recorded
-      -- ahead of the LeftTheGame events, as the zone-change funnel reveals before
-      -- the move. Parun.FaceDownSpec's "CR 708.9 the Witness draws when a
-      -- face-down permanent's owner leaves the game" proves it.
+      -- CR 708.9's third sentence, read off `asOf` and recorded ahead of the
+      -- LeftTheGame events, as the zone-change funnel reveals before the move
+      -- (Parun.FaceDownSpec's "CR 708.9 the Witness draws when a face-down
+      -- permanent's owner leaves the game").
       revealed = Foldable.concatMap (Event.leavingReveals asOf) owned
       -- CR 701.3d: ahead of the LeftTheGame events, as the zone-change funnel
       -- records it ahead of the move. leaveAll files the CR 603.10c board.
@@ -344,56 +308,37 @@ objectsLeaveWith asOf pid gs =
         recorded
 
 -- CR 800.4a, second clause: any effects which give that player control of
--- objects or players end.
+-- objects or players end. Control is STORED in four places:
 --
--- Four carriers, because parun STORES control in four places:
---
---   * a stored layer-2 SetController continuous effect (Master Thief, Act of
---     Treason -- both in the pool). Projection.givesControlTo makes the match, so
---     the case on Modification stays where it belongs.
---   * GameState.control -- a live Decider, whether it holds for this turn (CR
---     724.1) or for one resolution (CR 724.2).
---   * GameState.pendingControl -- a Decider scheduled for a later turn or
---     combat phase (CR 724.1b). CR 800.4b says the same thing one step later,
---     at Engine.promoteControl; neither is the other's spare.
---   * a floating CR 616.1b control-on-entry replacement (Gather Specimens, the
---     pool's producer), whose whole content is that objects enter under CR
---     109.5's "you" -- the PlayerId this row baked when it was installed (see
---     Parun.Types.ActiveReplacement's `controller`). Read as a bucket
---     (Replacement.bucketOfEffect, CR 616.1's own classification) rather than as
---     a rewrite constructor, so the rules core classifies and never identifies.
+--   * a layer-2 SetController continuous effect. Projection.givesControlTo makes
+--     the match, so the case on Modification stays where it belongs.
+--   * GameState.control: a live Decider (CR 724.1, 724.2).
+--   * GameState.pendingControl: a Decider scheduled for a later turn or combat
+--     phase (CR 724.1b). CR 800.4b says the same thing one step later, at
+--     Engine.promoteControl; neither is the other's spare.
+--   * a floating CR 616.1b control-on-entry replacement, whose objects enter
+--     under the PlayerId the row baked when it was installed. Read as a bucket
+--     (Replacement.bucketOfEffect) rather than as a rewrite constructor, so the
+--     rules core classifies and never identifies.
 --
 -- That fourth carrier is a reading of CR 800.4a:
 -- docs/decisions/whether-a-player-leaving-ends-a-control-on-entry-replacement.md.
 -- CR 800.4b stays the backstop for an entry that names a departed player for
 -- some other reason (Event.createTokens' guard).
 --
--- Control has another source, deliberately absent from that list: a layer-2
--- control-granting STATIC ability (Control Magic's
--- Modification.SetControllerToSource, CR 613.1b), which
--- Projection.controlGrants re-derives from the battlefield at every projection
--- and never stores. There is nothing here to filter, and filtering is not what
--- the rule wants either: CR 611.3a/611.3b keep a static ability's effect from
--- being locked in, and CR 109.5 makes its "you" the source's current
--- controller. So the effect stops giving the departing player control exactly
--- when its SOURCE stops being theirs, which the other clauses already do -- if
--- they OWN the source it left with the first clause, and if they merely
--- CONTROLLED it, the effect that gave them the source is a stored carrier this
--- clause just ended. One naming a designation (Fealty to the Realm) hands the
--- object to its next holder as the crown passes (CR 726.4).
+-- Deliberately absent: a control-granting STATIC ability (CR 613.1b), which
+-- Projection.controlGrants re-derives at every projection and never stores. CR
+-- 109.5 makes its "you" the source's current controller, so it stops giving the
+-- departing player control when its SOURCE stops being theirs, which the first
+-- clause or this one already does. One naming a designation hands the object to
+-- its next holder as the crown passes (CR 726.4).
 --
--- Object.enteredUnder is not a carrier at all, and must never be swept here,
--- however much it looks like one. CR 110.2a's entry controller is the player
--- who controls the permanent BY DEFAULT (CR 110.2), which is the other side of
--- the line CR 800.4c draws, and no effect is giving it to them: the one-shot
--- that put the permanent there finished resolving. Clearing it would put the
--- permanent back under its owner and leave the fourth clause with nothing to
--- exile, as data/scenarios/departure's cr-800-4a-110-2a scenario proves.
+-- Object.enteredUnder is not a carrier, and must never be swept here: CR
+-- 110.2a's entry controller is the DEFAULT one (CR 110.2), which no effect is
+-- giving. Clearing it would leave the fourth clause with nothing to exile
+-- (data/scenarios/departure/cr-800-4a-110-2a-a-permanent-that-entered-under-the-departing-player-s-control-is-exiled-not.json).
 --
--- A stored SetControllerToSource is inert, so there is nothing here for CR 800.4a
--- to end (#199).
---
--- CR 800.4a is immediate, so Master Thief's effect is ended here rather than left
+-- CR 800.4a is immediate, so a conditional effect is ended here rather than left
 -- to Expiry.sweepConditional's next sweep.
 controlEffectsEnd :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 controlEffectsEnd pid gs =
@@ -405,35 +350,29 @@ controlEffectsEnd pid gs =
               { StoredEffects.continuousEffects = filter (not . Projection.givesControlTo pid) (StoredEffects.continuousEffects (GameState.stored gs)),
                 StoredEffects.replacements = filter (not . givesControlOnEntryTo pid) (StoredEffects.replacements (GameState.stored gs))
               },
-          -- Per ROW, not per player: CR 800.4a ends the departing player's own
-          -- controlling effects, and a row underneath held by someone still
-          -- playing is untouched (CR 724.1a then makes the topmost survivor the
-          -- one that works). A stack with nothing left loses its key.
+          -- Per ROW, not per player: a row underneath held by someone still
+          -- playing is untouched (CR 724.1a).
           GameState.control = Map.mapMaybe (NonEmpty.nonEmpty . NonEmpty.filter (not . heldBy . PlayerControl.decider)) (GameState.control gs),
           GameState.pendingControl = Map.mapMaybe (NonEmpty.nonEmpty . NonEmpty.filter (not . heldBy . PlayerControl.decider)) (GameState.pendingControl gs)
         }
 
 -- Is this floating row one of CR 800.4a's "effects which give that player
--- control of any objects"? The bucket half spares a departing player's Giant
--- Growth or damage shield, proved by data/scenarios/prevention's "CR 800.4a a
--- departing player's shield is not a control effect, so it stays". The
--- controller half spares a row installed by a player still in the game, proved
--- by data/scenarios/replacement's "CR 616.1b a departed player's row is not a
--- candidate, so carol is not asked".
+-- control of any objects"? The bucket half spares a departing player's damage
+-- shield (data/scenarios/prevention's "CR 800.4a a departing player's shield is
+-- not a control effect, so it stays"). The controller half spares a row
+-- installed by a player still in the game (data/scenarios/replacement's "CR
+-- 616.1b a departed player's row is not a candidate, so carol is not asked").
 --
--- ActiveReplacement.controller is CR 109.5's "you" as of installation, the only
--- player any floating control-on-entry row can name (Gather Specimens'
--- EntryRewrite.UnderControlOf You). A row naming somebody else would need the
--- recipient re-derived here.
+-- ActiveReplacement.controller is the only player any floating control-on-entry
+-- row can name (EntryRewrite.UnderControlOf You). A row naming somebody else
+-- would need the recipient re-derived here.
 givesControlOnEntryTo :: PlayerId.PlayerId -> ActiveReplacement.ActiveReplacement -> Bool
 givesControlOnEntryTo pid active =
   ActiveReplacement.controller active == pid
     && Replacement.bucketOfEffect (ActiveReplacement.effect active) == ReplacementBucket.ControlOnEntry
 
--- CR 800.4a, third clause: objects on the stack the departing player controlled
--- that are not represented by cards cease to exist -- an activated or triggered
--- ability, a copy, or a token somehow there. A spell that is a card left with
--- the first clause, or is the fourth's.
+-- CR 800.4a, third clause. A spell that is a card left with the first clause, or
+-- is the fourth's.
 --
 -- Usually empty: the first two clauses took `pid`'s own objects and stored
 -- control effects, an ability's owner is its controller, and
@@ -449,25 +388,20 @@ nonCardStackObjectsCease pid gs =
         Nothing -> False
         Just obj -> case Object.source obj of
           Source.OfCard _ -> False
-          -- CR 108.2: represented by cards, so CR 800.4a's "objects on the
-          -- stack not represented by cards" does not reach it. It is never on the
-          -- stack anyway (CR 701.42a).
+          -- CR 108.2: represented by cards. Never on the stack anyway (CR
+          -- 701.42a).
           Source.OfMeld _ -> False
-          -- CR 731.2 merges an object into a permanent on the battlefield, so a
-          -- merged permanent is never on the stack either and rule 800.4a does
-          -- not reach it -- whatever its components are (CR 731.2d).
+          -- CR 731.2: likewise never on the stack.
           Source.OfMerge _ -> False
           Source.OfToken _ -> True
           Source.OfAbility _ -> True
           Source.OfTrigger _ -> True
           Source.OfEmblem _ -> True
-          -- CR 112.1a: a copy of a spell has no card associated with it, so CR
-          -- 800.4a reaches it along with the rest.
+          -- CR 112.1a.
           Source.OfSpellCopy _ -> True
-          -- CR 707.10a's copy of a CARD is no more represented by a card than a
-          -- copy of a spell is, so CR 800.4a reaches it too once CR 723.3c's or CR
-          -- 707.12's permission has put it on the stack. Before that it sits in the
-          -- zone it was made in, where the zone filter this feeds never looks.
+          -- CR 707.10a's copy of a CARD is no more represented by a card. Before
+          -- CR 723.3c or CR 707.12 puts it on the stack, the zone filter this
+          -- feeds never looks at it.
           Source.OfCardCopy _ -> True
           Source.OfInherentTrigger _ -> True
       -- CR 901.10b: an ability from a phenomenon this player owns stays, for
@@ -475,42 +409,27 @@ nonCardStackObjectsCease pid gs =
       theirs oid = Projection.controllerOf oid gs == Just pid && notACard oid && Plane.phenomenonOwnerOf oid gs /= Just pid
    in Foldable.foldl' (flip Game.cease) gs (filter theirs (Game.allStacks gs))
 
--- CR 800.4a, fourth clause: objects still controlled by the departing player
--- are exiled. CR 109.4 gives a controller only to objects on the stack or the
--- battlefield, so the search covers those two, phased-out permanents included
--- (CR 702.26n, exilePhasedOut).
---
--- What reaches it is an object whose Object.enteredUnder is `pid`, who neither
--- owns it nor holds it by a stored effect, so the first two clauses miss it: a
--- Meandering Towershell a thief returned under their own control (CR 110.2a),
--- or a spell `pid` cast off a card somebody else owns (CR 405.4).
--- data/scenarios/departure's cr-800-4a-110-2a scenario proves the first.
+-- CR 800.4a, fourth clause. What reaches it is an object whose
+-- Object.enteredUnder is `pid`, who neither owns it nor holds it by a stored
+-- effect, so the first two clauses miss it: a permanent put there under their
+-- control (CR 110.2a), or a spell `pid` cast off a card somebody else owns (CR
+-- 405.4).
 --
 -- Clause 2 is exhaustive because every stored layer-2 grant carries a baked
 -- player, which it matches by payload. SetControllerToSource carries none, and
 -- card JSON could reach it through Effect.ModifyTarget; no card does, and
--- Parun.CardSpec lints the pool to keep it that way (#199).
---
--- Through Event.changeZoneInBatch, where CR 400.7's new object, CR 613.7d's
--- timestamp, CR 608.2h's last known information and CR 603.6c's
--- leaves-the-battlefield triggers all live. The departing player's own such
--- trigger never reaches the stack (CR 603.3a, CR 800.4d).
+-- Parun.EffectLintSpec's "no card authors a control modification into a
+-- resolving effect" keeps it that way (#199).
 --
 -- The victims are fixed from the board before the first move, so a permanent
 -- this loop has already exiled cannot be re-derived into the list; the funnel's
 -- own existence check drops one that a replacement effect moved elsewhere
 -- meanwhile.
 --
--- CR 800.4h reaches this move through Replacement.chooserOf: the funnel's CR
--- 616.1 loop asks the affected object's controller, here the player leaving,
--- and that is a rule requiring a choice rather than an object requiring one (CR
--- 800.4g, Parun.Engine.Resolve.Common.askedChooser). It fires because `depart`
+-- CR 800.4h reaches this move through Replacement.chooserOf, because `depart`
 -- marks the player departed before this runs.
 --
--- In batch and in one event group, against that same board: "those objects are
--- exiled" is one event, so no member's CR 608.2h record or CR 616.1 candidate
--- list may read a board its siblings have already left. Players leaving
--- together share that one event
+-- Players leaving together share one event
 -- (docs/decisions/whether-players-leaving-together-exile-what-they-control-as-one-event.md).
 remainingControlledExiled :: [PlayerId.PlayerId] -> Game.Type.Game ()
 remainingControlledExiled pids = do
@@ -518,11 +437,8 @@ remainingControlledExiled pids = do
   exileAll gs (Foldable.concatMap (\pid -> controlledBy pid gs) pids)
 
 -- The objects a player controls, over the two zones CR 109.4 gives a controller
--- one in, phased-out permanents included: CR 702.26n's first sentence names CR
--- 800.4a's exile and CR 800.4c's as rules reaching one, so both searches are on
--- the far side of CR 702.26b's "except". The control-grant list is hoisted once
--- for the battlefield and the phased-out rows; the stack is short enough that the
--- plain query is not worth threading it.
+-- one in, phased-out permanents included (CR 702.26n). The control-grant list is
+-- hoisted once for the battlefield and the phased-out rows; the stack is short.
 controlledBy :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 controlledBy pid gs =
   let grants = Projection.controlGrants gs
@@ -530,13 +446,9 @@ controlledBy pid gs =
       phasedOut = filter (\oid -> Projection.controllerOfGiven grants oid gs == Just pid) (Map.keys (GameState.phasedOut gs))
    in Projection.controlsGiven grants pid gs <> onStack <> phasedOut
 
--- One writer for both exiles this rule asks for, and for the reason
--- remainingControlledExiled's own comment gives: the victims are fixed from the
--- board BEFORE the first move, and they go in ONE event group so that neither a
--- member's CR 608.2h record nor its CR 616.1 candidate list reads a board its
--- siblings have already left.
---
--- A phased-out victim goes by exilePhasedOut instead of the funnel.
+-- The victims are fixed from the board BEFORE the first move, and they go in ONE
+-- event group, so that neither a member's CR 608.2h record nor its CR 616.1
+-- candidate list reads a board its siblings have already left.
 exileAll :: GameState.GameState -> [ObjectId.ObjectId] -> Game.Type.Game ()
 exileAll gs victims =
   let (hidden, seen) = List.partition (\x -> Map.member x (GameState.phasedOut gs)) victims
@@ -551,11 +463,9 @@ exileAll gs victims =
 -- state-based action does (Commander.returnable).
 -- docs/decisions/whether-a-phased-out-permanent-exiled-with-its-departed-controller-leaves-visibly.md.
 --
--- Event.leaveTheGame files its CR 608.2h record and deletes it, and each card
--- it represents (CR 713.8, CR 731.3) arrives in its owner's exile as a new
--- object (CR 400.7), its stickers on the one its owner picks (CR 400.7m, CR
--- 123.5c, CR 613.7k), with any counters its ability keeps
--- (Carry.keepingCounters) and Alchemy's perpetual effects (Carry.perpetuate).
+-- Each card it represents (CR 713.8, CR 731.3) arrives as a new object (CR
+-- 400.7), its stickers on the one its owner picks (CR 400.7m, CR 123.5c, CR
+-- 613.7k), with any counters its ability keeps and Alchemy's perpetual effects.
 exilePhasedOut :: GameState.GameState -> ObjectId.ObjectId -> Game.Type.Game ()
 exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
   Nothing -> pure ()
@@ -578,26 +488,19 @@ exilePhasedOut asOf oid = case Game.lookupObject oid asOf of
         Traversable.for (Seq.fromList (zip [0 ..] components)) (\(index, component) -> place (Game.representComponent component . arriving (keeper == Just index)))
     Carry.perpetuate oid arrivals
 
--- CR 800.4c: when an effect giving a player still in the game control of an
--- object ends, no other effect gives control of it to a player in the game, and
--- the player who controlled it by default has left, the object is exiled.
---
--- A predicate on the board, since control is derived: an object whose
+-- CR 800.4c. A predicate on the board, since control is derived: an object whose
 -- controller reads as a departed player is one whose loan has ended. Nothing
 -- else can put an object into that state after the departure, because CR 800.4b
 -- and CR 800.4d refuse it and CR 800.4a's fourth clause has already exiled
 -- every object the player controlled.
 --
 -- Not a state-based action: it runs after every action of a resolution
--- (Resolve.Common.observeAction), "as soon as the control-changing effect
--- ends", and in Parun.Engine.Engine.performSettle for an effect that ends
--- outside one. The scenario
--- cr-800-4c-austere-command-exiles-a-departed-players-loan-as-control-magic-goes
--- proves the first.
+-- (Resolve.Common.observeAction), and in Parun.Engine.Engine.performSettle for
+-- an effect that ends outside one
+-- (cr-800-4c-austere-command-exiles-a-departed-players-loan-as-control-magic-goes).
 --
 -- Gated by continuesAfterDeparture: a finished two-player game is still read,
--- by Parun.RingSpec and by Setup.funnelBack, and CR 800.4a's clauses did not
--- run there.
+-- by Setup.funnelBack, and CR 800.4a's clauses did not run there.
 --
 -- Reports whether it moved anything, since the exile can fire CR 603.6c's
 -- leaves-the-battlefield abilities and the settle must loop.
@@ -605,8 +508,6 @@ exileOrphanedByEndedControl :: Game.Type.Game Bool
 exileOrphanedByEndedControl = do
   gs <- State.get
   let playing = Game.stillPlaying gs
-      -- GameState.seating is the roster the game began with, so the players
-      -- missing from it are exactly those who have left.
       departed = filter (\pid -> Foldable.notElem pid playing) (GameState.seating gs)
       victims = Foldable.concatMap (\pid -> controlledBy pid gs) departed
   if not (continuesAfterDeparture gs) || Foldable.null victims
@@ -615,15 +516,12 @@ exileOrphanedByEndedControl = do
       exileAll gs victims
       pure True
 
--- CR 104.2a: a player still in the game wins if their opponents have all left.
+-- CR 104.2a. `gs` is the state after the departures have been applied. `leaving`
+-- tells "nobody is playing because they all left at once" (a draw, CR 104.4d)
+-- from "nobody was playing to begin with" (no result).
 --
--- `gs` is the state after the departures have been applied. `leaving` tells
--- "nobody is playing because they all left at once" (a draw, CR 104.4d) from
--- "nobody was playing to begin with" (no result).
---
--- CR 104.2c: survivors all on one team are that team winning, however many they
--- are. CR 809.5a is this too: an emperor wins only when every opponent has
--- left.
+-- CR 104.2c: survivors all on one team are that team winning. CR 809.5a is this
+-- too: an emperor wins only when every opponent has left.
 --
 -- Implementation-defined: CR 100.1 seats two players or more, so a game seated
 -- with one (the web client's goldfish) is outside it; its player never wins by
@@ -638,11 +536,9 @@ outcomeAfterLeaving leaving gs = case Game.stillPlaying gs of
       [winner] -> Just (Result.Won (pure winner))
       _ -> Nothing
 
--- CR 104.1: the one door GameState.result is set through. A game ends the
--- moment a result is reached, so a result already set is kept. A result is paid
--- out as it is set (CR 407.2, Ante.payOut), and every face-down card is
--- revealed as the game ends (CR 708.9, Event.endOfGameReveals) -- a subgame's
--- too, since its end comes through here.
+-- CR 104.1: the one door GameState.result is set through; a result already set
+-- is kept. A result is paid out as it is set (CR 407.2), and every face-down
+-- card is revealed as the game ends (CR 708.9), a subgame's too.
 settle :: Maybe Result.Result -> Game.Type.Game ()
 settle outcome = do
   gs <- State.get
@@ -653,22 +549,14 @@ settle outcome = do
     _ -> pure ()
 
 -- CR 104.3a: leave the game IMMEDIATELY, and settle CR 104.2a right now rather
--- than at the next state-based action check -- which is the whole distinction
--- between 104.3a and 104.3b. An already-decided result is kept rather than
--- overwritten: CR 104.1 says the game already ended the moment a result was set,
--- and CR 104.2a's override describes the win itself, not a license to replace a
--- result the game already has. settle keeps it, the door Parun.Engine.Sba's pass
--- shares.
+-- than at the next state-based action check.
 leaveGame :: Departure.Departure -> PlayerId.PlayerId -> Game.Type.Game ()
 leaveGame reason pid = leaveGameTogether True reason [pid]
 
--- The same door for a SET of players leaving at once, which is what CR 104.3e's
--- effect can name ("each player loses the game"). departTogether in the order
--- given -- CR 800.4a's clauses are observable, so who goes first matters -- and
--- then ONE CR 104.2a settle over the whole set, which is what makes CR
--- 104.4a's "if all the players remaining in a game lose simultaneously, the game
--- is a draw" reachable: settling seat by seat would instead hand the
--- second-to-last departure's survivor the win.
+-- The same door for a SET of players leaving at once (CR 104.3e), in the order
+-- given, since CR 800.4a's clauses are observable. ONE CR 104.2a settle over the
+-- whole set, which is what makes CR 104.4a's draw reachable: settling seat by
+-- seat would hand the second-to-last departure's survivor the win.
 leaveGameTogether :: Bool -> Departure.Departure -> [PlayerId.PlayerId] -> Game.Type.Game ()
 leaveGameTogether replacing reason pids = do
   departTogether replacing reason pids
@@ -721,16 +609,14 @@ settleWins = do
       State.gets ((/= Game.stillPlaying gs) . Game.stillPlaying)
     _ -> pure False
 
--- CR 104.4b: a game that has entered a loop of mandatory actions is a draw.
--- Never overwrites a result the game already has.
+-- CR 104.4b.
 --
--- CR 801.16 under limited range: a draw for the loop's players and every player
--- within any of their ranges, who leave while the rest play on. The loop's
--- players are those GameState.loopInvolvement stamped since the tally got
--- halfway to its limit (LoopTally.halfway), which every cycle of a loop is and
--- a lead-in shorter than half the limit is not. The survivors' tallies restart,
--- rather than drawing them at the next check. A ranged loop naming nobody still
--- playing falls back to the whole table.
+-- CR 801.16 under limited range: the loop's players are those
+-- GameState.loopInvolvement stamped since the tally got halfway to its limit
+-- (LoopTally.halfway), which every cycle of a loop is and a lead-in shorter than
+-- half the limit is not. The survivors' tallies restart, rather than drawing
+-- them at the next check. A ranged loop naming nobody still playing falls back
+-- to the whole table.
 --
 -- Parun.GameSpec's "a borrowed Lich's Mirror moving nothing is a draw" proves
 -- the count of state-based action passes, for a loop that never uses the stack.
@@ -747,18 +633,15 @@ checkMandatoryLoop = do
         State.modify' (Game.overBookkeeping LoopTally.restart)
       else settle (Just Result.Drawn)
 
--- CR 104.4b inside a run of state-based action passes: count the pass just made,
--- and check.
+-- CR 104.4b inside a run of state-based action passes.
 checkAfterPass :: Game.Type.Game ()
 checkAfterPass = do
   State.modify' (Game.overBookkeeping LoopTally.passed)
   checkMandatoryLoop
 
--- CR 104.4b inside a repeated process: count the run an object of this player's
--- just made, and check. Answers whether the count reached its limit, which ends
--- the process: the game is a draw, or its loop's players have left it (CR
--- 104.4f). The scenario
--- helm-of-obedience-against-wheel-of-sun-and-moon-is-a-draw proves it.
+-- CR 104.4b inside a repeated process. Answers whether the count reached its
+-- limit, which ends the process: the game is a draw, or its loop's players have
+-- left it (CR 104.4f; helm-of-obedience-against-wheel-of-sun-and-moon-is-a-draw).
 checkAfterRun :: PlayerId.PlayerId -> Game.Type.Game Bool
 checkAfterRun controller = do
   State.modify' (Game.overBookkeeping LoopTally.passed . Game.involve controller)

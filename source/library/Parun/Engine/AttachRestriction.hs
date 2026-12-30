@@ -6,8 +6,7 @@
 -- A refused pairing must neither be ATTACHED
 -- (Parun.Engine.Attach.attachmentFor, and Parun.Engine.Stack for CR 608.3c's
 -- Aura spell, which goes through no attachmentFor) nor be left STANDING by a
--- restriction that began later (Parun.Engine.Sba: fallsOff buries an Aura, CR
--- 704.5m, and becomesUnattached detaches an Equipment, CR 704.5n).
+-- restriction that began later (Parun.Engine.Sba; CR 704.5m, 704.5n).
 --
 -- TWO ENTRY POINTS, for CR 702.16n: an Aura that says "this effect doesn't
 -- remove Auras" spares them from the two state-based actions and says nothing
@@ -48,15 +47,13 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- CR 303.4 and CR 301.5 with CR 101.2: does any effect in force right now say
 -- `subject` can't become attached to `host`?
 --
--- As Parun.Engine.ObjectRestriction.restricted, the CR 305.7 and CR 613.1f
--- ability losses are asked of the RESTRICTING permanent, the CR 612.1 word swap
--- is applied to the affected set AND the attachers filter, and the affected set
--- is read against the FULL projection (CR 613.11).
+-- The CR 305.7 and CR 613.1f ability losses are asked of the RESTRICTING
+-- permanent, the CR 612.1 word swap is applied to the affected set AND the
+-- attachers filter, and the affected set is read against the FULL projection
+-- (CR 613.11).
 --
 -- The filter's frame is the RESTRICTING permanent: its id is Filter.IsSource
--- (Consecrate Land's "other Auras") and its controller CR 109.5's "you". For a
--- MINTED row that is the HOST. The subject is matched through its own
--- projection.
+-- and its controller CR 109.5's "you". For a MINTED row that is the HOST.
 refuses :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 refuses = barredBy id Map.empty
 
@@ -66,15 +63,12 @@ refuses = barredBy id Map.empty
 -- `removal`).
 --
 -- Against a pre-computed projection: Parun.Engine.Sba asks this once per
--- attached permanent on every state-based pass and already holds the CR 704.3
--- pre-pass map. Threading one down to Parun.Engine.Attach.attachmentFor, which
--- passes Map.empty to `refuses`, was considered and declined; see #2396.
+-- attached permanent on every state-based pass.
 removesGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 removesGiven = barredBy removal
 
--- CR 702.16n: a row asked as CR 704.5m's or CR 704.5n's question rather than CR
--- 701.3a's -- its attachers less its `spares`, a Not conjoined in the row's own
--- frame. Rule 702.16n's last sentence needs nothing here: a second protection
+-- CR 702.16n: a row's attachers less its `spares`, a Not conjoined in the row's
+-- own frame. The rule's last sentence needs nothing here: a second protection
 -- instance from the same quality is a distinct keyword when its exception
 -- differs, so its own unnarrowed row still removes what this one spares.
 removal :: AttachRestriction.AttachRestriction -> AttachRestriction.AttachRestriction
@@ -82,9 +76,8 @@ removal row = case AttachRestriction.spares row of
   Nothing -> row
   Just spared -> row {AttachRestriction.attachers = Filter.Type.And [AttachRestriction.attachers row, Filter.Type.Not spared]}
 
--- The body both questions share, and the one `refuses`'s haddock above describes
--- gate for gate. `narrow` is the only difference: the same rows, printed and
--- minted, each asked as a refusal or as a removal.
+-- The body both questions share: the same rows, printed and minted, `narrow`
+-- asking each as a refusal or as a removal.
 barredBy :: (AttachRestriction.AttachRestriction -> AttachRestriction.AttachRestriction) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 barredBy narrow pcs subject host gs =
   let anySetter = Projection.anySetsLandSubtype gs
@@ -96,7 +89,7 @@ barredBy narrow pcs subject host gs =
       grants = Projection.controlGrants gs
       -- CR 613.1f: what a stored grant gave the permanent, whose gates
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
-      -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
+      -- word swap (CR 612.3).
       grantedRules = Projection.grantedRuleAbilities gs
       fromGrant source = Foldable.any (fromRestriction source []) (RuleAbilities.attachRestrictions (grantedRules source))
       fromPermanent source = case RuleAbilities.attachRestrictions (Projection.ruleAbilitiesOf source gs) of
@@ -111,8 +104,8 @@ barredBy narrow pcs subject host gs =
             affected = AttachRestriction.affected restriction
             attachers = AttachRestriction.attachers restriction
             you = Projection.controllerOf source gs
-            -- CR 611.3a: an "as long as" is asked live, AttackCost.inForce's
-            -- reading, with the restricting permanent as source and "you".
+            -- CR 611.3a: asked live, with the restricting permanent as source
+            -- and "you".
             inForce = case AttachRestriction.while restriction of
               Nothing -> True
               Just condition -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs you source) gs source condition
@@ -127,24 +120,18 @@ barredBy narrow pcs subject host gs =
             barred =
               Filter.matches
                 -- CR 123.6: the carrier is the row's source, which for a row
-                -- rule 702.16 minted is the protected host itself -- the same
-                -- frame this function's haddock states for the minted case.
+                -- CR 702.16 minted is the protected host itself.
                 (Projection.sourceContext gs you source)
                   { Filter.carrierStickers = Game.stickersOn source gs
                   }
                 subjectView
                 (if Foldable.null changes then attachers else WordSwap.rewrite changes attachers)
          in inForce && named && barred
-      -- CR 702: the rows rule 702 gives the HOST for holding a keyword
-      -- (mintedAttachRestrictionsOf; CR 702.16c, 702.16d). Only the HOST's: no
-      -- keyword says anything about what may be attached to somebody ELSE.
-      -- `narrow` asks its rows as either question.
-      --
-      -- Read off the PROJECTION rather than the printed face, so a granted or
-      -- removed keyword is seen (CR 613.1f). That is also why these rows skip
-      -- the gates the printed ones take: the projection has already applied CR
-      -- 305.7's and CR 613.1f's losses, and CR 612.2 does not reach what a
-      -- keyword MEANS, hence the empty change list below.
+      -- CR 702: the rows a keyword gives the HOST holding it (CR 702.16c,
+      -- 702.16d). Read off the PROJECTION rather than the printed face (CR
+      -- 613.1f), so these rows skip the gates the printed ones take: the
+      -- projection has already applied CR 305.7's and CR 613.1f's losses, and CR
+      -- 612.2 does not reach what a keyword MEANS, hence the empty change list.
       fromKeywords =
         Foldable.any
           (fromRestriction host [])

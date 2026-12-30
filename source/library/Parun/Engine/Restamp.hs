@@ -35,8 +35,9 @@ import qualified Parun.Types.Zone as Zone
 -- moment receives them in. The RESULT is the caller's fold order, so whatever
 -- comes back first takes the EARLIER stamp.
 --
--- APNAP (CR 101.4) over the seat each object belongs to, then that seat's own
--- choice among the objects it holds, one Prompt.OrderTimestamps per group. A
+-- APNAP (CR 101.4) over the seat each object belongs to
+-- (Parun.RestampSpec's "CR 613.7m the non-active player's simultaneous stamp is
+-- the later one"), then that seat's own choice among the objects it holds. A
 -- group is the object's controller's, or its owner's where it has none (CR
 -- 108.4a). An id no longer in the game sorts last and asks nobody.
 --
@@ -47,11 +48,8 @@ import qualified Parun.Types.Zone as Zone
 -- Asked at two or more, whether or not the relative stamp is ever read, which
 -- this cannot know. Elided only where the members are all interchangeable
 -- (Parun.Engine.Interchangeable, the earliest-stamped against each other
--- member, which covers every stamp between them): data/scenarios/restamp's
--- "identical tokens created together ask no order" proves it. Game.permute
--- keeps the engine's order for a non-permutation answer.
---
--- Proved by Parun.RestampSpec, whose two boards separate the keys.
+-- member, which covers every stamp between them;
+-- data/scenarios/restamp/cr-613-7m-identical-tokens-created-together-ask-no-order.json).
 order :: [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 order oids = do
   gs <- State.get
@@ -77,8 +75,7 @@ order oids = do
 
 -- | CR 713.8b / 731.3b: the exception to `order` -- ONE player, the one who
 -- exiled a melded or merged permanent, orders the cards it became, which have
--- just been put into exile with stamps from `start` on. Permutes those stamps in
--- place (`reassign`); asked at two or more, filtered by Game.permute.
+-- just been put into exile with stamps from `start` on.
 orderFor :: PlayerId.PlayerId -> Timestamp.Timestamp -> [ObjectId.ObjectId] -> Game.Type.Game ()
 orderFor pid start arrivals = case arrivals of
   _ : _ : _ -> do
@@ -91,7 +88,8 @@ orderFor pid start arrivals = case arrivals of
 -- at one moment: `arrivals` in the order they arrived, `start` the first
 -- stamp the batch could have minted. Asked AFTER the arrivals, because what
 -- an arrival is (its controller, its host, the object a copy entry chose) is
--- settled only as it enters.
+-- settled only as it enters
+-- (data/scenarios/restamp/cr-613-7m-610-3-the-seat-s-answer-orders-permanents-returning-together.json).
 --
 -- An in-place PERMUTATION of the stamps the batch minted, never fresh ones, so
 -- nothing outside the batch moves relative to it. Each arrival carries the
@@ -105,13 +103,10 @@ orderFor pid start arrivals = case arrivals of
 -- 2026-08-23). A card whose graveyard ability set such a value would refute
 -- that.
 --
--- Proved by Parun.RestampSpec's Replenish and Rite of Replication boards, and
--- by data/scenarios/restamp's "orders permanents returning together" pair.
---
 -- Inside a CR 608.2f action (Event.together) the batch is only noted, and the
 -- action's whole batch is settled once as it ends, whichever instruction or
--- iteration did it. Proved by Parun.RestampSpec's Mirror Match board, and on
--- the conjure road by its Ornate Imitations board.
+-- iteration did it
+-- (data/scenarios/restamp/cr-613-7m-608-2f-the-controller-orders-every-token-one-loop.json).
 settle :: Timestamp.Timestamp -> [ObjectId.ObjectId] -> Game.Type.Game ()
 settle start arrivals = do
   gs <- State.get
@@ -123,8 +118,8 @@ settle start arrivals = do
       ordered <- order (filter (\oid -> fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Battlefield) arrivals)
       State.modify' (reassign start ordered)
       -- CR 603.10: the board just after the entry is the one under the chosen
-      -- stamps. data/scenarios/restamp's "an enters trigger reads the chosen
-      -- stamps" pair (Kiora beside Replenish's Humility) proves it.
+      -- stamps
+      -- (data/scenarios/restamp/cr-613-7m-603-10-an-enters-trigger-reads-the-chosen-stamps-reversed.json).
       State.modify' (\after -> Foldable.foldr Trigger.resampleEntry after ordered)
 
 -- The permutation `settle` asks for: the batch's stamps, pooled and sorted, dealt

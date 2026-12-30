@@ -816,6 +816,5 @@ reviewed pid pass agreed now =
                 barred = Monad.guard (Set.notMember other (chose turning)) *> acted other turning
             pure at {trail = (trail at) {LoopTrail.stopping = fmap ((,) other) barred}}
 
--- | Go on from a moment.
 adopt :: Moment -> Game.Type.Game (PriorityWindow.PriorityWindow, Handed)
 adopt moment = (PriorityWindow.Open (trail moment), handed moment) <$ State.put (game moment)

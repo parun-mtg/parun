@@ -74,7 +74,6 @@ stacked oid =
             )
     )
 
--- | An object on the stack begins to resolve.
 resolving :: ObjectId.ObjectId -> Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
 resolving oid =
   overTallies
@@ -118,11 +117,9 @@ passed =
          in (count, tally {LoopTally.passes = count : outer})
     )
 
--- | The innermost run has ended.
 passesEnded :: Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
 passesEnded = overTallies (\tally -> tally {LoopTally.passes = drop 1 (LoopTally.passes tally)})
 
--- | Whichever tally has reached its limit.
 overrun :: Bookkeeping.Bookkeeping -> Maybe LoopTally.LoopTally
 overrun bookkeeping =
   let at (limit, tally)
@@ -136,7 +133,6 @@ overrun bookkeeping =
             ]
         )
 
--- | Whether any of a tally's measures is at `limit`.
 reached :: Natural.Natural -> LoopTally.LoopTally -> Bool
 reached limit tally =
   LoopTally.longest tally >= limit

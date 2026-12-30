@@ -111164,7 +111164,8 @@
     },
     "YBLB": {
       "24": {"card":"Euru, Acorn Scrounger"},
-      "7": {"card":"Shellfish Scholar"}
+      "7": {"card":"Shellfish Scholar"},
+      "12": {"card":"Tasteful Offering"}
     },
     "YBRO": {
       "17": {"card":"Assemble the Team"},
@@ -111195,7 +111196,8 @@
       "34": {"card":"Timetwister"}
     },
     "YDSK": {
-      "21": {"card":"Fear of Change"}
+      "21": {"card":"Fear of Change"},
+      "24": {"card":"Mangled Soulrager"}
     },
     "YECL": {
       "4": {"card":"Aquatic Subtlety"},
@@ -111224,6 +111226,7 @@
     },
     "YLCI": {
       "14": {"card":"Caldera Breaker"},
+      "25": {"card":"Merfolk Tunnel-Guide"},
       "31": {"card":"Thieving Magpie"}
     },
     "YMID": {

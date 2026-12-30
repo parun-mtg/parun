@@ -1,7 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- | What one viewpoint may see of one object (CR 400.2). The one place that asks;
--- each later source of visibility joins as a term of sees.
+-- | What one viewpoint may see of one object (CR 400.2). The one place that asks.
 module Parun.Engine.Visibility where
 
 import qualified Control.Monad as Monad
@@ -62,8 +61,7 @@ seesGiven printed viewpoint oid gs = case viewpoint of
   Viewpoint.EverySeat -> foldMap (\seat -> seesGiven printed (Viewpoint.Seat seat) oid gs) (Map.keys (GameState.players gs))
   Viewpoint.Everything -> Visibility.Visible
 
--- | Whether a viewpoint is told what only these players were. Every seat's is
--- told what any player was, each player being a seat of the game.
+-- | Whether a viewpoint is told what only these players were.
 within :: Viewpoint.Viewpoint -> Set.Set PlayerId.PlayerId -> Bool
 within viewpoint audience = case viewpoint of
   Viewpoint.Seat pid -> Set.member pid audience
@@ -71,8 +69,7 @@ within viewpoint audience = case viewpoint of
   Viewpoint.EverySeat -> not (Set.null audience)
   Viewpoint.Everything -> True
 
--- | CR 701.20a: a revealed card is seen by every player while any of its
--- windows is live.
+-- | CR 701.20a.
 revealedNow :: ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
 revealedNow oid gs =
   let live window = case window of
@@ -183,8 +180,7 @@ witnessed viewpoint logged =
     GameEvent.CountedAct {} -> Visibility.Visible
     GameEvent.StickerPut {} -> Visibility.Visible
 
--- | CR 400.2: whether every player still in the game may see an object's face
--- now.
+-- | CR 400.2.
 seenByEveryone :: ObjectId.ObjectId -> GameState.GameState -> Bool
 seenByEveryone oid gs =
   let printed = PlayerEffect.printedRows gs
@@ -208,10 +204,10 @@ handsShown printed gs =
         pure (oid, Set.fromList seers)
     )
 
--- | CR 724.4: the players this player controls, directly or through another
--- they control, by Parun.Engine.Decide.privyTo's reading, so a dormant row
--- waiting for its spell (CR 724.2) or one overwritten by a later control (CR
--- 724.1a) lends no sight.
+-- | CR 724.4: the players this player controls, directly or through another they
+-- control. By Parun.Engine.Decide.privyTo's reading, so a dormant row waiting for
+-- its spell (CR 724.2) or one overwritten by a later control (CR 724.1a) lends no
+-- sight.
 controlledBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 controlledBy pid gs =
   filter (\seat -> (seat /= pid) && Set.member pid (Decide.privyTo seat gs)) (Map.keys (GameState.control gs))
@@ -238,10 +234,9 @@ base printed viewer oid gs = case Game.lookupObject oid gs of
         | Conspiracy.isFaceDownConspiracy oid gs -> visibleIf (Foldable.any (\pid -> View.controllerOf oid gs == Just pid) viewer) -- CR 315.7
         | otherwise -> Visibility.Obscured -- CR 708.5
 
--- | CR 402.3: whether this player may look at that player's hand -- their own,
--- or under CR 808.5, 809.7 and 810.5 a teammate's. CR 811.5 allows the latter
--- in Alternating Teams only between teammates seated next to each other, read
--- as CR 811.4's limit reads it (Game.neighbours); see
+-- | CR 402.3, with a teammate's hand under CR 808.5, 809.7 and 810.5. CR 811.5
+-- allows the latter in Alternating Teams only between teammates seated next to
+-- each other, read as CR 811.4's limit reads it (Game.neighbours); see
 -- docs/decisions/whether-alternating-teams-teammates-review-hands-across-an-emptied-seat.md.
 reviewsHandOf :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 reviewsHandOf pid owner gs =
@@ -249,8 +244,7 @@ reviewsHandOf pid owner gs =
       beside = Foldable.elem owner (Game.neighbours pid gs)
    in pid == owner || Teams.sameTeam (Game.teams gs) pid owner && (not (GameSettings.alternatingTeams settings) || beside)
 
--- | CR 401.6: the top card of a player's library, if a player effect reveals it
--- to every player now. A grant showing it to its owner alone is a look, not a
+-- | CR 401.6. A grant showing the card to its owner alone is a look, not a
 -- reveal. Over printedRows taken of this same `gs`.
 --
 -- Unprinted: a grant's matching Filter (Shows.matching), which this ignores.

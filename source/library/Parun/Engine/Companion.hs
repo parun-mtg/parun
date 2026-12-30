@@ -1,16 +1,10 @@
 {-# LANGUAGE Safe #-}
 
--- CR 702.139: CR 103.2b's pre-game reveal of a card whose condition this
--- player's starting deck fulfills, and CR 116.2g's special action that pays {3}
--- to put that card into their hand from outside the game.
+-- CR 702.139: CR 103.2b's pre-game reveal, and CR 116.2g's special action.
 --
--- Parun.Engine.Foretell's shape: a gate, an offer, and a performer that pays
--- before it moves anything. Outside the game is no zone (CR 400.11), so no
--- object stands for the companion and Parun.Engine.Event.Outside.bringChosen is
--- the door rather than a zone change.
---
--- The condition is data the card carries; this module never asks which CARD is
--- being revealed.
+-- Outside the game is no zone (CR 400.11), so no object stands for the companion
+-- and Parun.Engine.Event.Outside.bringChosen is the door rather than a zone
+-- change.
 module Parun.Engine.Companion where
 
 import qualified Control.Monad as Monad
@@ -59,12 +53,9 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RuleFamily as RuleFamily.Type
 import qualified Parun.Types.Zone as Zone
 
--- CR 116.2g: what the special action costs -- "may pay {3} to put that card from
--- outside the game into their hand".
---
--- Minted here rather than read off Keyword.Companion, Parun.Engine.Foretell's
--- `actionCost` reason: rule 116.2g fixes this amount for every printing, and the
--- keyword's own payload is the CONDITION rather than a price.
+-- CR 116.2g. Minted here rather than read off Keyword.Companion: the rule fixes
+-- this amount for every printing, and the keyword's own payload is the CONDITION
+-- rather than a price.
 actionCost :: Cost.Type.Cost Keyword.Keyword
 actionCost =
   Cost.Type.MkCost
@@ -72,12 +63,8 @@ actionCost =
       Cost.Type.components = []
     }
 
--- CR 702.139a's condition, read off a printing's printed face, or Nothing for a
--- printing with no companion ability.
---
--- The PRINTED face, Parun.Engine.Event.Outside.eligible's reason: a card outside the game
--- has no object to project (CR 400.11), and rule 702.139a says the ability
--- "functions outside the game", so there is nothing else to read it from.
+-- CR 702.139a's condition. The PRINTED face: a card outside the game has no
+-- object to project (CR 400.11).
 conditionOf :: PrintingId.PrintingId -> GameState.GameState -> Maybe (CompanionCondition.CompanionCondition Keyword.Keyword)
 conditionOf printingId gs = do
   card <- Game.cardOfPrinting printingId gs
@@ -88,30 +75,24 @@ conditionOf printingId gs = do
         (Foldable.toList (Face.keywordSet face))
     )
 
--- CR 702.139a: does this player's STARTING DECK fulfill the condition?
+-- CR 702.139a.
 --
--- EachCard: every card in it must match. One Filter states "each [subject] card
--- ... [requirement]", the implication being an @Or@.
---
--- DifferentNames: the cards the Filter matches have different names (CR
--- 201.2b), counting a printing held twice as two cards and comparing CR
+-- DifferentNames counts a printing held twice as two cards and compares CR
 -- 709.4a's names (Card.combinedNames), so a split card shares a name with a
 -- card named for either half.
 --
--- SharedCardType: some one card type (CR 205.2a) is on every card the Filter
--- matches, vacuously so where it matches none.
+-- SharedCardType is vacuously true where the Filter matches no card.
 --
--- CardsOverMinimum: the deck's size against the minimum of the game's format
--- (CR 100.2), less what the player's conspiracies take off it (Advantageous
--- Proclamation), and constructed's sixty (CR 100.2a) in a game under no format,
--- which Yorion, Sky Nomad's ruling of 2020-04-17 calls casual freeform play.
+-- CardsOverMinimum: the minimum of the game's format (CR 100.2), less what the
+-- player's conspiracies take off it, and constructed's sixty (CR 100.2a) in a
+-- game under no format, which Yorion, Sky Nomad's ruling of 2020-04-17 calls
+-- casual freeform play.
 --
 -- Player.startingDeck and never the library (CR 702.139b): the deck once the
 -- sideboard was set aside and before the commander was, not what is left after
 -- opening hands. Matched against the PRINTED face: nothing has changed a
 -- characteristic yet, and a commander is already in the command zone (CR
--- 903.6). No source and no slot bindings, nothing resolving before the game
--- begins.
+-- 903.6).
 fulfilled :: CompanionCondition.CompanionCondition Keyword.Keyword -> PlayerId.PlayerId -> GameState.GameState -> Bool
 fulfilled condition pid gs =
   let context = Filter.contextIn gs (Just pid) Nothing
@@ -147,12 +128,7 @@ fulfilled condition pid gs =
               family = maybe RuleFamily.Type.Constructed Format.rules (GameSettings.format (MatchScope.settings (GameState.match gs)))
            in Foldable.sum (fmap snd deck) >= Conspiracy.reducedMinimum conspiracies (RuleFamily.minimumDeckSize family) + extra
 
--- CR 103.2b: the cards this player may reveal as a companion: the ones they own
--- outside the game that have a companion ability whose condition their starting
--- deck fulfills, in interning order.
---
--- Player.outsideTheGame and not the deck's sideboard field: rule 103.2b runs
--- AFTER rule 103.2a has set the sideboard aside.
+-- CR 103.2b, in interning order.
 --
 -- In a subgame, CR 730.4's main-game objects (GameState.outsideObjects) are
 -- offered too, but not a FACE-DOWN one, which CR 708.2 leaves no abilities.
@@ -176,21 +152,20 @@ revealable pid gs =
       fromOuter = fmap (OutsideCard.InAnotherGame . fst) (filter (admitsOuter . snd) (Map.toAscList (GameState.outsideObjects gs)))
    in fromPool <> fromOuter
 
--- CR 116.2g: is this card still outside the game, where the special action has
--- to find it?
+-- CR 116.2g.
 stillOutside :: PlayerId.PlayerId -> OutsideCard.OutsideCard -> GameState.GameState -> Bool
 stillOutside pid card gs = case card of
   OutsideCard.InPool printingId ->
     Map.findWithDefault 0 printingId (maybe Map.empty Player.outsideTheGame (Map.lookup pid (GameState.players gs))) > 0
   OutsideCard.InAnotherGame outerId -> Map.member outerId (GameState.outsideObjects gs)
 
--- CR 103.2b: put the reveal to this player, and record what they revealed.
+-- CR 103.2b.
 --
 -- OPTIONAL, so the prompt is raised even for one card. FILTERED, NOT TRUSTED:
 -- an answer naming a printing this player may not reveal is read as declining.
 --
--- The card is NOT taken out of Player.outsideTheGame (CR 103.2b's last
--- sentence); CR 116.2g is what spends it.
+-- The card is NOT taken out of Player.outsideTheGame; CR 116.2g is what spends
+-- it.
 reveal :: PlayerId.PlayerId -> Game.Type.Game ()
 reveal pid = do
   gs0 <- State.get
@@ -208,18 +183,13 @@ reveal pid = do
               Map.adjust (\p -> p {Player.companion = chosen}) pid (GameState.players gs)
           }
 
--- CR 116.2g: may this player take the companion special action right now? They
--- chose a companion, have not taken the action yet this game, are in a main
--- phase of their own turn with the stack empty (Turn.sorcerySpeedWindow), and
--- can pay the {3}.
---
--- Rule 116.2g leaves implicit that the card is still outside the game: a wish
--- (CR 400.11b) spends the same pool entry or outside object. In a Commander
+-- CR 116.2g. The rule leaves implicit that the card is still outside the game: a
+-- wish (CR 400.11b) spends the same pool entry or outside object. In a Commander
 -- game CR 903.11a's limits apply to the card's coming in
 -- (Event.commanderAdmits, CR 702.139d), not to the reveal.
 --
 -- Cost.canPay and NOT Cost.total's CR 601.2f adjustments, a special action
--- being neither a cast nor an activation (#90). The PRIORITY clause has no
+-- being neither a cast nor an activation. The PRIORITY clause has no
 -- conjunct: legalActions is asked only of the priority holder.
 canTake :: PlayerId.PlayerId -> GameState.GameState -> Bool
 canTake pid gs = case Map.lookup pid (GameState.players gs) of
@@ -233,7 +203,7 @@ canTake pid gs = case Map.lookup pid (GameState.players gs) of
         && Turn.sorcerySpeedWindow pid gs
         && Cost.canPay (PaymentSubject.ForNeither Nothing ManaNarrowing.none) pid (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) actionCost gs
 
--- CR 116.2g / 702.139a: pay {3} and put the companion into this player's hand.
+-- CR 116.2g / 702.139a.
 --
 -- REJECT-NOT-REPAIR, and the payment first: a payment that fails restores the
 -- state from before it was attempted and the card stays outside the game.
@@ -243,8 +213,7 @@ canTake pid gs = case Map.lookup pid (GameState.players gs) of
 -- supply rather than peeked at, unlike canTake's: a mana ability activated to
 -- pay this cost may mint an object, which would be given the peeked id.
 --
--- Event.bringChosen MINTS the card into the hand, no object having stood for
--- it. That call spends the pool entry, or for a main-game object records CR
+-- Event.bringChosen spends the pool entry, or for a main-game object records CR
 -- 730.4a's crossing, so a second action could not find it again (CR 702.139c).
 take :: ManaAbilityPerformer.ManaAbilityPerformer -> PlayerId.PlayerId -> Game.Type.Game ()
 take perform pid = do
@@ -254,16 +223,12 @@ take perform pid = do
     else case Map.lookup pid (GameState.players before) >>= Player.companion of
       Nothing -> pure ()
       Just card -> do
-        -- `before` is taken ahead of `freshObjectId`, which bumps
-        -- Bookkeeping.nextObjectId, so CR 734.1's reversal inside Cost.payAction
-        -- puts the counter back with the rest. Nothing observes it either way:
-        -- an object id is opaque and the counter only ever rises.
+        -- `before` is taken ahead of `freshObjectId`, so CR 734.1's reversal
+        -- inside Cost.payAction puts the counter back with the rest.
         noSource <- State.state Game.freshObjectId
         paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource actionCost
         Foldable.for_ paid $ \_ -> do
-          -- CR 702.139a names the hand, which is the whole of what the
-          -- destination says here: this is the rulebook's own action, not a
-          -- card's sentence.
+          -- CR 702.139a names the hand.
           _ <- Event.bringChosen (Event.arrivalOf OutsideDestination.Hand) False pid [card]
           State.modify' $ \gs ->
             gs

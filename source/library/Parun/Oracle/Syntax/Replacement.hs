@@ -48,6 +48,8 @@ import qualified Parun.Types.DamageR as DamageR
 import qualified Parun.Types.DamageRewrite as DamageRewrite
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
+import qualified Parun.Types.DieRollR as DieRollR
+import qualified Parun.Types.DieRollRewrite as DieRollRewrite
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DrawRewrite as DrawRewrite
@@ -58,6 +60,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeGainCause as LifeGainCause
@@ -217,7 +220,7 @@ coveredBy p = fmap (\who -> (who, DamagePattern.whatRecipient p)) (Damage.unrela
 -- | "If [an event would happen], [another does] instead" (CR 614.1a), given what
 -- closes the event.
 replaced :: Saying -> Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
-replaced saying timed = Grammar.choice (fmap (\g -> g timed) [damaging saying, dying, gaining, losing, drawing saying, making, counting, spared, paying])
+replaced saying timed = Grammar.choice (fmap (\g -> g timed) [damaging saying, dying, gaining, losing, drawing saying, making, counting, multiplying, rolling, spared, paying])
 
 -- | An event's words, its time, and what is done instead.
 occurring :: Timed -> Grammar a -> Grammar b -> Grammar (Maybe Condition.Type.Condition, (a, b))
@@ -527,11 +530,28 @@ counting timed =
       form (subject, opened, joint, verb) = Grammar.partial (\(kind, (gate, rest)) -> Just (gate, ((subject, kind), rest))) (\(gate, ((who, kind), rest)) -> Monad.guard (who == subject) *> Just (kind, (gate, rest))) (Grammar.before ("if " <> opened) (kinded (event joint verb)))
    in building make match (Grammar.choice (fmap form forms))
 
+-- | "If you would put one or more counters on a permanent or player, put twice
+-- that many of each of those kinds of counters on that permanent or player
+-- instead" (CR 122.6).
+multiplying :: Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
+multiplying timed =
+  let doubled = ReplacementEffect.CounterR CounterR.MkCounterR {CounterR.matching = CounterPattern.MkCounterPattern {CounterPattern.whichKind = Nothing, CounterPattern.subject = CounterSubject.ByPlayer (ControllerRelation.Related PlayerRelation.You), CounterPattern.whose = ControllerRelation.Related PlayerRelation.AnyPlayer, CounterPattern.onWhat = Filter.And [], CounterPattern.onWho = Just (ControllerRelation.Related PlayerRelation.AnyPlayer), CounterPattern.whichPlayerKind = Nothing}, CounterR.scaling = Scaling.Multiply 2, CounterR.barsAdditional = False}
+   in happening timed "you would put one or more counters on a permanent or player" "put twice that many of each of those kinds of counters on that permanent or player instead" doubled
+
+-- | "If you would roll one or more dice, instead roll that many dice plus one and
+-- ignore the lowest roll" (CR 706.6).
+rolling :: Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
+rolling timed = happening timed "you would roll one or more dice" "instead roll that many dice plus one and ignore the lowest roll" (ReplacementEffect.DieRollR DieRollR.MkDieRollR {DieRollR.whose = ControllerRelation.Related PlayerRelation.You, DieRollR.rewrite = DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest})
+
+-- | One event and what is done instead, in these words alone.
+happening :: Timed -> String -> String -> Replacement -> Grammar (Maybe Condition.Type.Condition, Replacement)
+happening timed event rewrite r = Grammar.partial (\(gate, ((), ())) -> Just (gate, r)) (\(gate, x) -> Monad.guard (x == r) *> Just (gate, ((), ()))) (occurring timed (Grammar.word event) (Grammar.word rewrite))
+
 -- | "If ~ would be destroyed, regenerate it" (CR 701.19b).
 spared :: Timed -> Grammar (Maybe Condition.Type.Condition, Replacement)
 spared timed =
   let regenerated = ReplacementEffect.DestructionR DestructionR.MkDestructionR {DestructionR.matching = Nothing, DestructionR.rewrite = DestructionRewrite.Regenerate Seq.empty}
-   in Grammar.partial (\(gate, ((), ())) -> Just (gate, regenerated)) (\(gate, r) -> Monad.guard (r == regenerated) *> Just (gate, ((), ()))) (occurring timed (Grammar.word (Reference.self <> " would be destroyed")) (Grammar.word "regenerate it"))
+   in happening timed (Reference.self <> " would be destroyed") "regenerate it" regenerated
 
 -- | "If ~ would enter, sacrifice two untapped lands instead. If you do, put ~
 -- onto the battlefield. If you don't, put it into its owner's graveyard."

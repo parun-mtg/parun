@@ -17,9 +17,8 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 
 -- CR 116.2d: the name the source's face gives the ability stating this
 -- restriction, so a payment can say WHICH effect it ignores, and a CR 613.1f
--- removal which one it removes. Read off any arm that names a SUBJECT,
--- because one sentence can name both halves of "can't attack or block"
--- (Volrath's Curse).
+-- removal which one it removes. Read off any arm that names a SUBJECT, because
+-- one sentence can name both halves of "can't attack or block".
 --
 -- The BOUNDING arms answer Nothing: CR 116.2d's offer goes to the controller of
 -- the creature the effect is aimed at, which a whole-declaration bound does not

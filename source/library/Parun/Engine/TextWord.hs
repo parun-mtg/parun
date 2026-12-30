@@ -1,9 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- CR 612.2's word families over Parun.Types.TextWord: which family a word
--- belongs to, which pairs a text change may swap, and what a list of swaps
--- leaves a word as. A word's family is the rulebook's (CR 105.1, CR 205.3), so
--- casing on one is the same kind of act as casing on a Phase.
+-- CR 612.2's word families over Parun.Types.TextWord. A word's family is the
+-- rulebook's (CR 105.1, CR 205.3), so casing on one is like casing on a Phase.
 module Parun.Engine.TextWord where
 
 import qualified Data.Foldable as Foldable
@@ -29,9 +27,7 @@ inFamily family word = case word of
   TextWord.SubtypeWord s -> case family of
     WordFamily.BasicLandType -> Subtype.isLandType s
     WordFamily.CreatureType -> Subtype.isCreatureType s
-    -- CR 205.3h, read off correlatedCardTypes' list rather than restated. A
-    -- regression fence: its one reader is Rewrite.swapWordIn over a
-    -- ChangeText's new word, and Synthetic Enchanted Evolution names none.
+    -- CR 205.3h, read off correlatedCardTypes' list rather than restated.
     WordFamily.EnchantmentType -> Set.member CardType.Enchantment (Subtype.correlatedCardTypes s)
     WordFamily.Color -> False
 
@@ -52,8 +48,8 @@ swappable families newWord (from, to) =
       -- or Cat".
       NewWord.Exactly word -> to == word
 
--- `swappable`'s family test, apart from the pair: a subtype some CR 205.3 list
--- names (Subtype.printedOnly's are in none).
+-- `swappable`'s family test, apart from the pair (Subtype.printedOnly's are in
+-- no CR 205.3 list).
 choosable :: WordFamily.WordFamily -> TextWord.TextWord -> Bool
 choosable family word = case (family, word) of
   (WordFamily.BasicLandType, TextWord.SubtypeWord s) -> Subtype.isBasicLandType s
@@ -67,7 +63,6 @@ choosable family word = case (family, word) of
 firstSwap :: Set.Set WordFamily.WordFamily -> NewWord.NewWord -> Maybe (TextWord.TextWord, TextWord.TextWord)
 firstSwap families newWord = Maybe.listToMaybe (swaps families newWord)
 
--- | Every `swappable` pair, in TextWord's order.
 swaps :: Set.Set WordFamily.WordFamily -> NewWord.NewWord -> [(TextWord.TextWord, TextWord.TextWord)]
 swaps families newWord =
   let offered = filter (\word -> Foldable.any (\x -> choosable x word) families) everyWord
@@ -79,7 +74,6 @@ swaps families newWord =
             pure (from, to)
         )
 
--- Every word of every family, colours first.
 everyWord :: [TextWord.TextWord]
 everyWord = fmap TextWord.ColorWord [minBound ..] <> fmap TextWord.SubtypeWord [minBound ..]
 
@@ -90,7 +84,6 @@ subtypeAfter pairs s = case lookup (TextWord.SubtypeWord s) pairs of
   Just (TextWord.SubtypeWord t) -> t
   _ -> s
 
--- | `subtypeAfter` for a colour word used as a colour word (CR 612.2).
 colorAfter :: [(TextWord.TextWord, TextWord.TextWord)] -> Color.Color -> Color.Color
 colorAfter pairs c = case lookup (TextWord.ColorWord c) pairs of
   Just (TextWord.ColorWord d) -> d

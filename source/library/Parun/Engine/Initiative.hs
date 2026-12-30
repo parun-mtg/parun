@@ -33,35 +33,27 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
--- CR 727.2 / 701.49d: "ventures into Undercity" -- a venture indicating the
--- dungeon type Undercity (CR 205.3p), which Parun.Engine.Dungeon.enterable reads
--- and which Undercity's own "you can't enter this dungeon unless you 'venture
--- into Undercity'" requires.
+-- CR 727.2 / 701.49d: the venture Undercity's own entry restriction asks for
+-- (Parun.Engine.Dungeon.enterable).
 ventureIntoUndercity :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ventureIntoUndercity = Effect.Venture (Just Subtype.Undercity)
 
--- CR 727.2, first: "at the beginning of the upkeep of the player who has the
--- initiative, that player ventures into Undercity". Controller-scoped to the
--- holder, so @Relative You@ plus the holder as "you" is exactly the holder's own
--- upkeep.
+-- CR 727.2, first. Controller-scoped to the holder.
 upkeepVenture :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 upkeepVenture =
   Mint.trigger
     Mint.yourUpkeep
     (Seq.singleton ventureIntoUndercity)
 
--- CR 727.2, second: "whenever one or more creatures a player controls deal
--- combat damage to the player who has the initiative, the controller of those
--- creatures takes the initiative". Controlled by the current holder; hands the
--- designation to a DIFFERENT player.
+-- CR 727.2, second. Controlled by the current holder; hands the designation to
+-- a DIFFERENT player.
 combatHandoff :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 combatHandoff =
   Mint.trigger
     TriggerCondition.CreaturesDealtCombatDamageToInitiative
     (Seq.singleton (Effect.TakeTheInitiative InitiativeTarget.ControllerOfSource))
 
--- CR 727.2, third: "whenever a player takes the initiative, that player ventures
--- into Undercity". CR 727.5 is this ability's rule -- it fires on a re-take too.
+-- CR 727.2, third. It fires on a re-take too (CR 727.5).
 takeVenture :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 takeVenture = Mint.trigger TriggerCondition.PlayerTookInitiative (Seq.singleton ventureIntoUndercity)
 
@@ -75,14 +67,13 @@ takeVenture = Mint.trigger TriggerCondition.PlayerTookInitiative (Seq.singleton 
 -- The second is a BATCH reading ("one or more creatures"), where CR 726.2's
 -- crown steal is one trigger per creature; Event.Trigger.batchScoped and
 -- batchPartition carry the difference. Parun.Engine.Damage.dealWave brackets
--- each CR 510.2 damage step as one group, so a first-strike step and the
--- regular step trigger twice.
+-- each CR 510.2 damage step as one group.
 --
 -- The holder is the one in the game filed after the event: a hand-off gathered
 -- off lethal damage is the departed holder's, whom CR 800.4d keeps off the
--- stack. Proved by Parun.InitiativeSpec's "CR 727.4/800.4d lethal combat damage
--- to the holder hands the initiative to the active player, not the damager's
--- controller".
+-- stack (Parun.InitiativeSpec's "CR 727.4/800.4d lethal combat damage to the
+-- holder hands the initiative to the active player, not the damager's
+-- controller").
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs =
   let held = case GameState.initiative gs of

@@ -47,18 +47,16 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 
--- | CR 701.66a's first two sentences, in written order (CR 608.2c): the
--- animation, then the counters.
+-- | CR 701.66a's first two sentences, in written order (CR 608.2c).
 --
 -- THREE Modifications and so three continuous effects, where the rule prints
 -- one sentence. Indistinguishable, since the three sit in layers 4, 7b and 6
 -- and a timestamp orders only effects competing within one layer (CR 613).
 --
--- NO Land card type is added: the object is already a land (rule 701.66a's
--- target, re-checked by CR 608.2b).
+-- NO Land card type is added: the object is already a land (CR 608.2b).
 --
--- Duration.Indefinite and not UntilEndOfTurn: rule 701.66a states no duration
--- (CR 611.2a).
+-- Duration.Indefinite and NOT UntilEndOfTurn: CR 701.66a states no duration (CR
+-- 611.2a).
 instructions :: Earthbend.Earthbend -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 instructions earthbend =
   let ref = Earthbend.ref earthbend
@@ -79,10 +77,9 @@ instructions earthbend =
             }
       ]
 
--- | CR 701.66a's third sentence, as the opcode that creates it. Onset.Immediately
--- with no stated duration -- CR 603.7a's floor and CR 603.7b's default -- because
--- rule 701.66a gates neither end of the envelope: the ability watches from the
--- moment it is created and fires once.
+-- | CR 701.66a's third sentence, as the opcode that creates it.
+-- Onset.Immediately (CR 603.7a) with no stated duration (CR 603.7b), CR 701.66a
+-- gating neither end.
 arm :: Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 arm =
   Effect.ArmDelayedTrigger
@@ -101,11 +98,9 @@ arm =
 returnName :: AbilityName.AbilityName
 returnName = AbilityName.MkAbilityName (Text.pack "earthbend")
 
--- | CR 701.66a: "when that land dies or is put into exile, return it to the
--- battlefield tapped under your control".
---
--- The condition names Parun.Engine.Binding.earthbentLand, which the arming
--- resolution stamped onto the resolving object (CR 603.7c).
+-- | CR 701.66a's third sentence. The condition names
+-- Parun.Engine.Binding.earthbentLand, which the arming resolution stamped onto
+-- the resolving object (CR 603.7c).
 --
 -- The payload acts on Binding.became and NOT on the earthbent land: the id the
 -- condition matched is the battlefield permanent, which no longer exists, while
@@ -128,7 +123,6 @@ returnAbility =
               MoveToZone.duration = Nothing,
               MoveToZone.piling = Piling.Unpiled
             }
-      -- CR 701.66a: "when that land dies or is put into exile".
       condition =
         LeavesTrigger.defaultValue
           { LeavesTrigger.permanent = LeavingPermanent.Bound Binding.earthbentLand,

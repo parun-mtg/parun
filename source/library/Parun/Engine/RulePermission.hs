@@ -1,13 +1,9 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 702.14c / 509.1a / 508.1f /
--- 122.2 / 613.11: the continuous effects that lift a rule for an object
--- (Parun.Types.RuleWaiver), printed rows and the rows a resolution stored
--- (Parun.Types.ActiveRuleWaiver) alike. On the axis CR 613.11 reaches past
--- the layer system; not a layer.
---
--- The only reader of Parun.Types.RulePermission: callers never learn which card
--- produced a waiver.
+-- 122.2 / 613.11: the continuous effects that lift a rule for an object, printed
+-- rows and the rows a resolution stored (Parun.Types.ActiveRuleWaiver) alike.
+-- Callers never learn which card produced a waiver.
 module Parun.Engine.RulePermission where
 
 import qualified Control.Monad as Monad
@@ -40,21 +36,16 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 
 -- CR 702.3b / 302.6: which of `candidates` an effect in force right now lifts
 -- which rule for, and at which CR 508.1b announcements: Nothing is every one,
--- Just the (defending player, kind) pairs a target-bound permission names
--- (Frenzied Saddlebrute). Two permissions lifting one rule reach the union,
--- an unbound one absorbing the rest. The same CR 305.7 and CR 613.1f ability
--- losses are asked of the source as in
--- Parun.Engine.KeywordCostRestriction.prohibited, the same CR 612.1 word
--- swap, read against the FULL projection (CR 613.11).
+-- Just the (defending player, kind) pairs a target-bound permission names. Two
+-- permissions lifting one rule reach the union, an unbound one absorbing the
+-- rest.
 waivers :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, RuleWaiver.RuleWaiver) (Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)))
 waivers candidates gs = Map.fromListWith (liftA2 Set.union) (fmap (\(candidate, waiver, reach, _) -> ((candidate, waiver), reach)) (granted candidates gs))
 
--- CR 702.9b / 702.17b / 702.28b / 702.14c: which (blocker, attacker) pairs
--- among `blockers` and `attackers` a permission in force lifts `waiver`'s
--- evasion for (Dragon Hunter's flying, Aetherflame Wall's shadow, Street
--- Savvy's landwalk), its attackers filter matched in the blocker's context
--- (CR 509.1a). CombatRestriction.barredBlocks reads each pair's blocker with
--- reach too (CR 609.4).
+-- CR 702.9b / 702.17b / 702.28b / 702.14c: which (blocker, attacker) pairs a
+-- permission in force lifts `waiver`'s evasion for, its attackers filter matched
+-- in the blocker's context (CR 509.1a). CombatRestriction.barredBlocks reads
+-- each pair's blocker with reach too (CR 609.4).
 --
 -- Unprinted: an against on this waiver would need a reach keyed by the
 -- attacker's defending player; Parun.FilterPositionLintSpec's "CR 508.1b no
@@ -64,8 +55,7 @@ blockWaived waiver blockers attackers gs = Map.keysSet (blockWaivedBy (\waives -
 
 -- blockWaived over the waivers `select` picks, each pair keyed to what it
 -- picked from them: the sides RuleWaiver.ShadowEvasion names, or the landwalk
--- criteria RuleWaiver.LandwalkEvasion names (Gosta Dirk's islandwalk), Nothing
--- for every landwalk (Street Savvy).
+-- criteria RuleWaiver.LandwalkEvasion names, Nothing for every landwalk.
 blockWaivedBy :: (Ord a) => (RuleWaiver.RuleWaiver -> Maybe a) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map (ObjectId.ObjectId, ObjectId.ObjectId) (Set.Set a)
 blockWaivedBy select blockers attackers gs = Map.fromListWith Set.union $ do
   (blocker, waives, _, wanted) <- granted blockers gs
@@ -87,10 +77,9 @@ keepsCounters oid gs =
   not (maybe False Object.exiledFaceDown (Game.lookupObject oid gs))
     && Foldable.any (\(_, waiver, _, _) -> waiver == RuleWaiver.CounterLoss) (grantedBy [oid] [oid] gs)
 
--- Every (candidate, waiver, reach, attackers) row in force: `waivers`' walk,
--- the attackers filter under the source's CR 612.1 word swap. A stored row
--- names neither a reach nor an attackers filter: Parun.Types.WaiveRule carries
--- no field for one.
+-- Every (candidate, waiver, reach, attackers) row in force. A stored row names
+-- neither a reach nor an attackers filter: Parun.Types.WaiveRule carries no
+-- field for one.
 --
 -- Unprinted: a stored row waiving any rule but RuleWaiver.AttackTap,
 -- RuleWaiver.Defender and RuleWaiver.BlockLimit, which Parun.EffectLintSpec's
@@ -111,7 +100,6 @@ granted candidates gs =
    in grantedBy (Set.toList (GameState.battlefield gs)) candidates gs
         <> Foldable.concatMap fromStored (StoredEffects.ruleWaivers (GameState.stored gs))
 
--- `granted`'s rows from the abilities of `sources` alone.
 grantedBy :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, RuleWaiver.RuleWaiver, Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)), Maybe (Filter.Type.Filter Keyword.Keyword))]
 grantedBy sources candidates gs =
   let anySetter = Projection.anySetsLandSubtype gs
@@ -121,21 +109,18 @@ grantedBy sources candidates gs =
       pcs = Projection.projectAll gs
       grants = Projection.controlGrants gs
       named source affected candidate = Projection.affectsOn pcs grants source candidate affected gs
-      -- CR 613.1f: what a stored grant gave the permanent (Prison Barricade's
-      -- kicked entry), with no CR 612.1 word swap (CR 612.3).
+      -- CR 613.1f: what a stored grant gave the permanent, with no CR 612.1 word
+      -- swap (CR 612.3).
       grantedRules = Projection.grantedRuleAbilities gs
       fromGrant source = Foldable.concatMap (fromPermission source []) (RuleAbilities.rulePermissions (grantedRules source))
       fromPermanent source = case RuleAbilities.rulePermissions (Projection.ruleAbilitiesOf source gs) of
-        -- Every source in almost every game.
         [] -> []
         permissions ->
           if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then Foldable.concatMap (fromPermission source (Projection.readerTextChanges source gs)) permissions
             else []
-      -- The "as long as" (CR 611.3a), BlockPermission's `granted`: asked once
-      -- per permission, against the source, since CR 109.5 fixes the "you"
-      -- inside it.
+      -- CR 611.3a, asked once per permission.
       gated source changes permission = case RulePermission.while permission of
         Nothing -> True
         Just condition ->
@@ -161,8 +146,7 @@ grantedBy sources candidates gs =
       fromPermission source changes permission =
         let affected = RulePermission.affected permission
             attackers = (if Foldable.null changes then id else WordSwap.rewrite changes) <$> RulePermission.attackers permission
-            -- CR 612.2: a land type word in the landwalk named is a word a
-            -- text change reaches, as in the attackers filter.
+            -- CR 612.2.
             waives = case RulePermission.waives permission of
               RuleWaiver.LandwalkEvasion criterion | not (Foldable.null changes) -> RuleWaiver.LandwalkEvasion (WordSwap.rewrite changes <$> criterion)
               waiver -> waiver

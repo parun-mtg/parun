@@ -48,6 +48,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Power as Power
@@ -102,9 +103,6 @@ face spellbook melded turned (printed, power, toughness) = do
       numbered = [Set.member CardType.Planeswalker types == loyal || (turned && not loyal), Set.member CardType.Battle types == Maybe.isJust (Face.defense printed)]
   Monad.unless (Foldable.and numbered) (refuse "type: loyalty or defense")
   plain <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping melded spellbook printed))
-  -- The text overload changes (CR 702.96a) is a second set of instructions,
-  -- which no passage prints.
-  Monad.when (Foldable.any (\x -> case x of Ability.Keywords ks -> Foldable.any overloads ks; _ -> False) plain) (refuse "text: overload changes it")
   measured <- Bifunctor.first NonEmpty.singleton (traverse number power)
   resisting <- Bifunctor.first NonEmpty.singleton (traverse number toughness)
   -- A station card's box is beside a symbol, so is not its own (CR 722.2c).
@@ -193,7 +191,7 @@ asRead passages named =
         f
           { Face.keywords = Map.mapKeysWith (+) (\k -> Map.findWithDefault k (Meaning.keyword k) keywords) (Face.keywords f),
             Face.enchant = fmap (as Ability.Enchant (\a -> case a of Ability.Enchant x -> Just x; _ -> Nothing)) (Face.enchant f),
-            Face.spell = if Face.spell f == Face.defaultSpell then Face.spell f else as Ability.Spell (\a -> case a of Ability.Spell x -> Just x; _ -> Nothing) (Face.spell f),
+            Face.spell = if Face.spell f == Face.defaultSpell then Face.spell f else as (\x -> Ability.spelling f {Face.spell = x}) (\a -> case a of Ability.Spell x -> Just x; Ability.Priced _ x -> Just x; _ -> Nothing) (Face.spell f),
             Face.activatedAbilities = fmap (as Ability.Activated (\a -> case a of Ability.Activated x -> Just x; _ -> Nothing)) (Face.activatedAbilities f),
             Face.triggeredAbilities = fmap (as Ability.Triggered (\a -> case a of Ability.Triggered x -> Just x; _ -> Nothing)) (Face.triggeredAbilities f),
             Face.replacementEffects = fmap (as Ability.Entering (\a -> case a of Ability.Entering x -> Just x; _ -> Nothing)) (Face.replacementEffects f),
@@ -211,11 +209,6 @@ asRead passages named =
                   CastingCosts.costReductions = fmap (as Ability.Costing (\a -> case a of Ability.Costing x -> Just x; _ -> Nothing)) (CastingCosts.costReductions costs)
                 }
           }
-
-overloads :: Keyword.Keyword -> Bool
-overloads k = case k of
-  Keyword.Overload _ -> True
-  _ -> False
 
 -- | A printed power or toughness: a star, or a number, which may be below zero
 -- (Char-Rumbler).
@@ -265,6 +258,9 @@ add f ability =
         -- Nothing remembers the modes of a spell or a mana ability.
         Ability.Spell m
           | spell && forgets m && Face.spell f == Face.defaultSpell -> arming m (\g x -> g {Face.spell = x})
+          | otherwise -> misplaced
+        Ability.Priced costs m
+          | spell && Face.spell f == Face.defaultSpell -> arming m (\g x -> g {Face.spell = x, Face.modeCosts = Map.fromList (zip (fmap ModeIndex.MkModeIndex [0 ..]) costs)})
           | otherwise -> misplaced
         Ability.Activated a
           | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced

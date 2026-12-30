@@ -1,19 +1,15 @@
 {-# LANGUAGE Safe #-}
 
 -- CR 602.5 / 101.2 / 613.11: the continuous effects that forbid an activation,
--- printed at an object, past the layer system. The only reader of
--- Parun.Types.ActivationProhibition, the printed carrier, and of the stored
--- rows a resolution leaves behind (Parun.Types.ActiveObjectProhibition's
--- Activate).
+-- printed at an object, past the layer system.
 --
 -- Two places must ask, parun having no single "may this permanent act" funnel:
--- CR 117.1b's window is Parun.Engine.Activate's activatableGiven and CR
+-- CR 117.1b's window is Parun.Engine.Activatable's activatableGiven and CR
 -- 605.3a's two mana windows are Parun.Engine.Cost's manaActivations. Gating
 -- only the first would leave every mana ability going through.
 --
 -- The ability's facts (CR 605.1a's kind among them) are the caller's to state,
--- only the caller holding the ability. A row's criteria are asked of them by
--- Filter.abilityMeets.
+-- only the caller holding the ability.
 module Parun.Engine.ActivationProhibition where
 
 import qualified Data.Foldable as Foldable
@@ -44,14 +40,12 @@ import qualified Parun.Types.TextWord as TextWord
 -- survive is the reader's question.
 gathered :: GameState.GameState -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)]
 gathered gs =
-  let -- Hoisted out of the walk as ObjectRestriction.restricted hoists
-      -- them, and both unforced until some permanent actually declares a
-      -- prohibition.
+  let -- Unforced until some permanent actually declares a prohibition.
       anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.namedAbilityRemoval gs
       -- CR 613.1f: what a stored grant gave the permanent, whose gates
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
-      -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
+      -- word swap (CR 612.3).
       grantedRules = Projection.grantedRuleAbilities gs
       fromGrant source = fmap (\prohibition -> (source, [], prohibition)) (RuleAbilities.activationProhibitions (grantedRules source))
       fromPermanent source = case RuleAbilities.activationProhibitions (Projection.ruleAbilitiesOf source gs) of
@@ -69,12 +63,10 @@ gathered gs =
           let kept = filter (\prohibition -> not (removed (ActivationProhibition.name prohibition) source)) prohibitions
            in if Projection.liveAfterLayers anySetter source gs && not (Foldable.null kept)
                 then
-                  -- CR 612.1's word swap over the SOURCE's own text, computed here
-                  -- rather than hoisted beside anySetter, the placement
-                  -- CombatRestriction.restricted argues for: readerTextChanges
-                  -- folds the whole continuous-effect list, and the empty case
-                  -- above already turned away every permanent that prints no
-                  -- prohibition.
+                  -- CR 612.1's word swap, computed here rather than hoisted
+                  -- beside anySetter: readerTextChanges folds the whole
+                  -- continuous-effect list, and the empty case above already
+                  -- turned away every permanent that prints no prohibition.
                   fmap (\prohibition -> (source, Projection.readerTextChanges source gs, prohibition)) kept
                 else []
    in Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
@@ -82,20 +74,12 @@ gathered gs =
 -- CR 602.5 with CR 101.2: which of `candidates` an effect in force right now
 -- says can't have an activated ability with these facts activated.
 --
--- A set of ids and not a per-candidate predicate, which would re-walk the
--- battlefield per candidate.
---
 -- `rows` must be `gathered gs`'s own answer, and `pcs` and `grants` the same
 -- board's, which a per-ability loop takes once rather than per ability.
 cantActivateGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityFacts.AbilityFacts -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 cantActivateGiven pcs grants rows facts candidates gs =
-  let -- The row's criteria asked of the ability's facts (Filter.abilityMeets):
-      -- Realmbreaker's Grasp's "unless they're mana abilities" leaves
-      -- NonManaAbility (CR 605.1a).
-      --
-      -- CR 116.2d: a permanent whose controller has paid to ignore the ability
-      -- stating this prohibition may have its abilities activated again
-      -- (Volrath's Curse).
+  let -- CR 116.2d: a permanent whose controller has paid to ignore the ability
+      -- stating this prohibition may have its abilities activated again.
       fromProhibition (source, changes, prohibition) =
         if Filter.abilityMeets (ActivationProhibition.criteria prohibition) facts
           then
@@ -111,12 +95,8 @@ cantActivateGiven pcs grants rows facts candidates gs =
    in Set.fromList (Foldable.concatMap fromProhibition rows) <> storedSubjects
 
 -- The permanents that `source`'s ability named `name` forbids activations on
--- right now, for Parun.Engine.Ignore, which unions it with
--- Parun.Engine.CombatRestriction.namedSubjects: Volrath's Curse states both
--- carriers in one sentence under one name.
---
--- Every activated ability whatever the row's criteria: one payment lifts
--- whatever the ability states.
+-- right now. Every activated ability whatever the row's criteria: one payment
+-- lifts whatever the ability states.
 --
 -- The ignore is not applied: CR 116.2d forbids no repeat, so the offer has to
 -- stand after it has been taken.
@@ -133,11 +113,7 @@ namedSubjects source name gs =
    in Foldable.concatMap fromProhibition (gathered gs)
 
 -- CR 613.11 puts these effects after every layer, so the affected set is read
--- against the FULL projection -- the opposite of Projection.affects's callers
--- inside the layer fold, which read characteristics as of their own layer.
---
--- CR 612.1 again, on the other half of the same printed sentence: the AFFECTED
--- set is rewritten before it is asked.
+-- against the FULL projection.
 named :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> ObjectId.ObjectId -> [(TextWord.TextWord, TextWord.TextWord)] -> ActivationProhibition.ActivationProhibition -> ObjectId.ObjectId -> GameState.GameState -> Bool
 named pcs grants source changes prohibition candidate gs =
   let affected = ActivationProhibition.affected prohibition
@@ -149,6 +125,5 @@ named pcs grants source changes prohibition candidate gs =
         (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)
         gs
 
--- `prohibited` given a board the caller has already walked (cantActivateGiven).
 prohibitedGiven :: Map.Map ObjectId.ObjectId ProjectedCharacteristics.ProjectedCharacteristics -> [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.ActivationProhibition)] -> AbilityFacts.AbilityFacts -> ObjectId.ObjectId -> GameState.GameState -> Bool
 prohibitedGiven pcs grants rows facts oid gs = Set.member oid (cantActivateGiven pcs grants rows facts [oid] gs)

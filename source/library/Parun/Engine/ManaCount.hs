@@ -22,12 +22,9 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 evaluate :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ManaCount.ManaCount -> Maybe Integer
 evaluate viewOf context gs count = fmap (toInteger . Foldable.length) (units viewOf context gs count)
 
--- | The surviving units themselves, in pool order: what evaluate counts, and
--- what Parun.Types.ManaProduction.Pooled copies the types of (CR 701.10f).
+-- | The surviving units themselves, in pool order (CR 701.10f).
 units :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ManaCount.ManaCount -> Maybe [ManaUnit.ManaUnit]
 units viewOf context gs count = do
-  -- CR 106.4 attaches a pool to a player, so the same PlayerRef reading a
-  -- Scope.InZone uses answers WHOSE pool -- one resolution of the reference for
-  -- both, which is what keeps the two from disagreeing.
+  -- CR 106.4: whose pool.
   pids <- Count.playersFor viewOf context gs (ManaCount.player count)
   pure (Foldable.concatMap (filter (ManaFilter.matches (ManaCount.filter count)) . Mana.unwrap . (\x -> Game.poolOf x gs)) pids)

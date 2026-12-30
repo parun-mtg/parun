@@ -2,9 +2,8 @@
 
 -- CR 509.1a / 613.11: the continuous effects that let a creature block MORE
 -- than the one creature CR 509.1a gives it, applied after the layer system.
--- Reads the printed Parun.Types.BlockPermission and the stored
--- RuleWaiver.BlockLimit. Parun.Engine.Combat asks for a NUMBER per creature, or
--- for no bound at all, and never learns which card produced it.
+-- Parun.Engine.Combat asks for a NUMBER per creature, or for no bound at all,
+-- and never learns which card produced it.
 module Parun.Engine.BlockPermission where
 
 import qualified Control.Monad as Monad
@@ -31,15 +30,12 @@ import qualified Parun.Types.RuleWaiver as RuleWaiver
 --
 -- SUMMED and not intersected, unlike Parun.Engine.CombatRestriction.bounded:
 -- two permissions are two additional creatures. Nothing is a card's "any number
--- of creatures" (Palace Guard), and it ABSORBS in the sum, which is what `(+)
--- <$> _ <*> _` does.
---
--- A map and not a per-creature predicate, so the battlefield is walked once per
--- declaration pass rather than per candidate (#200).
+-- of creatures", and it ABSORBS in the sum, which is what `(+) <$> _ <*> _`
+-- does. One map for all of them, so a declaration pass walks the battlefield
+-- once rather than per candidate.
 additionalBlocks :: [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId (Maybe Natural.Natural)
 additionalBlocks candidates gs =
-  let -- Hoisted out of the walk exactly as CombatRestriction.inForce hoists them,
-      -- and unforced until some permanent actually prints a permission.
+  let -- Unforced until some permanent actually prints a permission.
       anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- One whole-board projection and one grant walk for the whole walk, both
@@ -50,15 +46,10 @@ additionalBlocks candidates gs =
       -- against the FULL projection.
       named source affected creature =
         Projection.affectsOn pcs grants source creature affected gs
-      -- One reading of the source, shared by the gate and the amount below: CR
-      -- 109.5's "you" and Filter.IsSource both mean the permanent printing the
-      -- sentence, so both ask through the same Context.
       contextOf source = Projection.sourceContext gs (Projection.controllerOf source gs) source
-      -- The "as long as" (CR 611.3a), read exactly as CombatRestriction.inForce
-      -- reads its "unless" and with the opposite polarity: a permission whose
-      -- gate does NOT hold grants nothing. Asked once per permission and not
-      -- per candidate, because CR 109.5 fixes the "you" inside it as the
-      -- SOURCE's controller.
+      -- The "as long as" (CR 611.3a), with the opposite polarity to
+      -- CombatRestriction.inForce's "unless": a permission whose gate does NOT
+      -- hold grants nothing.
       granted source changes permission = case BlockPermission.while permission of
         Nothing -> True
         Just condition ->
@@ -68,14 +59,12 @@ additionalBlocks candidates gs =
             gs
             source
             (if Foldable.null changes then condition else Projection.rewriteCondition changes condition)
-      -- CR 509.1a's number, which the card may COUNT rather than print (Kemba's
-      -- Legion). A quantity is evaluated against the SOURCE, and re-evaluated
-      -- on every call so an Equipment moving away lowers the arity at once.
+      -- CR 509.1a's number, which the card may COUNT rather than print.
       --
       -- An UNANSWERABLE quantity grants 0, since Nothing here would read as
-      -- Palace Guard's "any number"; a negative one is zero too (CR 107.1b).
-      -- Both clamps are regression FENCES: the pool's one counted permission
-      -- counts objects in a zone.
+      -- "any number"; a negative one is zero too (CR 107.1b). Both clamps are
+      -- regression FENCES: the pool's one counted permission counts objects in
+      -- a zone.
       amount source changes permission = case BlockPermission.additional permission of
         Nothing -> Nothing
         Just quantity ->
@@ -91,13 +80,11 @@ additionalBlocks candidates gs =
         -- Every permanent in almost every game.
         [] -> []
         permissions ->
-          -- The same two ability losses CombatRestriction.inForce asks about:
           -- CR 305.7's basic-land subtype set, and CR 604.2 against a CR
           -- 613.1f layer-6 removal.
           if Projection.liveAfterLayers anySetter source gs && not (removed source)
             then
-              -- CR 612.1's word swap over the source's own text, computed here
-              -- rather than hoisted for CombatRestriction.inForce's reason: the
+              -- CR 612.1's word swap, computed here rather than hoisted: the
               -- empty case above already turned away every permanent that
               -- prints no permission.
               rowsOf source (Projection.readerTextChanges source gs) permissions
@@ -114,21 +101,21 @@ additionalBlocks candidates gs =
         pure (creature, extra)
       -- CR 613.1f: what a stored grant gave the permanent, whose gates
       -- Projection.grantedRuleAbilities has asked already, with no CR 612.1
-      -- word swap (CR 612.3) -- CombatRestriction.gathered's reading.
+      -- word swap (CR 612.3).
       grantedRules = Projection.grantedRuleAbilities gs
       fromGrant source = rowsOf source [] (RuleAbilities.blockPermissions (grantedRules source))
       -- CR 902.7: a face-up vanguard card's permission functions from the
-      -- command zone, on CombatRestriction.gathered's terms -- CR 113.6p's list
-      -- rather than the whole zone, no liveness gate and no CR 612.1 word swap.
-      -- data/scenarios/vanguard/two-headed-giant-of-foriys-avatar-lets-its-owner-s-creature-block-two-attackers.json
-      -- proves it.
+      -- command zone: CR 113.6p's list rather than the whole zone, no liveness
+      -- gate and no CR 612.1 word swap
+      -- (data/scenarios/vanguard/two-headed-giant-of-foriys-avatar-lets-its-owner-s-creature-block-two-attackers.json).
       fromCommandZone source
         | Vanguard.functionsFromCommandZone source gs =
             rowsOf source [] (RuleAbilities.blockPermissions (Projection.ruleAbilitiesOf source gs))
         | otherwise = []
       -- CR 611.2a / 113.12: what a resolution said the creature can block, a
       -- stored waiver rather than an ability of it. A row each, so two
-      -- activations add twice. data/scenarios/quality-not-ability/ proves it.
+      -- activations add twice (data/scenarios/quality-not-ability's
+      -- luminous-guardian-activated-twice-blocks-three-attackers-as-a-frog).
       waived = do
         (creature, RuleWaiver.BlockLimit extra, _, _) <- RulePermission.granted candidates gs
         pure (creature, extra)

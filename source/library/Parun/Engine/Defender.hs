@@ -38,12 +38,9 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 defendingPlayers :: GameState.GameState -> [PlayerId.PlayerId]
 defendingPlayers = Combat.defenders . (TurnRegisters.combat . GameState.turn)
 
--- CR 802.2: EVERY defending player, the ones CR 811.4 bars attacks on
--- (Parun.Types.Combat's barred) included. defendingPlayers above is the
--- attackable part, which every combat rule reads; this is for CR 802.2a's
--- "defending player" with no attacking creature to resolve it, which the
--- controller chooses from the whole group (Yare, Kusari-Gama).
--- Parun.Engine.Turn.roleHolders holds the definition.
+-- CR 802.2: EVERY defending player, the ones CR 811.4 bars attacks on included.
+-- For CR 802.2a's "defending player" with no attacking creature to resolve it,
+-- which the controller chooses from the whole group.
 designatedPlayers :: GameState.GameState -> [PlayerId.PlayerId]
 designatedPlayers = Turn.roleHolders PlayerRole.Defending
 
@@ -58,8 +55,8 @@ designatedPlayers = Turn.roleHolders PlayerRole.Defending
 -- Projection pass Projection.viewWithLastKnownAnywhere, CR 608.2h's last known
 -- information once CR 704.5i has buried the planeswalker; the CR 613 layer fold
 -- frames through Parun.Engine.SourceContext.framedWith with its own bounded
--- view. data/scenarios/planeswalker-combat's "swathcutter-giant" and
--- "gaeas-liege" scenarios prove the two.
+-- view
+-- (data/scenarios/planeswalker-combat/cr-508-5-506-4e-whole-cards-gaeas-liege-attacking-a-siege-that-is-only-a-battle-counts-its.json).
 --
 -- CR 506.4 removes a planeswalker whose controller changes from combat, so the
 -- lookup serves only CR 802.2a's PRESENT tense. After the removal,
@@ -78,9 +75,9 @@ playerOf viewOf target gs = case target of
   --
   -- The declaration itself reaches the second arm: Parun.Engine.Combat writes
   -- attackedUnder and the AttackerDeclared event after CR 508.1i's mana window,
-  -- so a battle sacrificed to pay the attack cost has already gone.
-  -- Parun.BattleSpec's "CR 508.1i / 508.5 a Siege sacrificed to pay the attack
-  -- tax leaves its protector defending" proves it.
+  -- so a battle sacrificed to pay the attack cost has already gone
+  -- (Parun.BattleSpec's "CR 508.1i / 508.5 a Siege sacrificed to pay the attack
+  -- tax leaves its protector defending").
   --
   -- Battlefield membership rather than a missing object, so a battle still in
   -- GameState.objects but in another zone reads as gone.
@@ -90,8 +87,8 @@ playerOf viewOf target gs = case target of
 
 -- CR 506.4e's third sentence: a permanent attacked as a planeswalker that is
 -- now a battle and no planeswalker is a battle being attacked, so CR 310.9d
--- makes its protector the defending player relative to it. Proved by
--- data/scenarios/planeswalker-combat's "only-a-battle-is-blocked-by-its-protector".
+-- makes its protector the defending player relative to it
+-- (data/scenarios/planeswalker-combat/cr-310-9c-506-4e-whole-cards-attacked-as-a-planeswalker-a-siege-that-is-only-a-battle-is.json).
 onlyBattle :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> GameState.GameState -> Bool
 onlyBattle viewOf pw gs =
   maybe
@@ -99,16 +96,14 @@ onlyBattle viewOf pw gs =
     (\view -> Set.member CardType.Battle (Filter.cardTypes view) && Set.notMember CardType.Planeswalker (Filter.cardTypes view))
     (viewOf gs pw)
 
--- The same rule, asked of the attacking CREATURE rather than of what it
--- attacks. Nothing when the object is not attacking at all.
+-- CR 508.5, asked of the attacking CREATURE rather than of what it attacks.
+-- Nothing when the object is not attacking at all.
 --
 -- CR 802.2a's THIRD sentence lives here rather than in playerOf, because "the
 -- controller of the planeswalker that creature was attacking before it was
 -- removed from combat" is recorded per attacker (Parun.Types.Combat's
--- attackedUnder) and playerOf sees only the target. The recorded seat and the
--- live one differ only for a creature no longer attacking it (CR 506.4).
--- Battles read the record too: their protector moves under CR 310.9f and CR
--- 704.5y.
+-- attackedUnder) and playerOf sees only the target. Battles read the record too:
+-- their protector moves under CR 310.9f and CR 704.5y.
 --
 -- playerOf's own live arms answer for an attacker with no recorded seat: a
 -- combat record built by hand rather than declared.
@@ -127,9 +122,7 @@ playerOfAttackerOrFirst viewOf attacker gs =
 -- CR 508.5 whole: playerOfAttacker while the creature is attacking, and once it
 -- has been removed from combat, the player it was attacking before that
 -- (Combat.removedDefending) -- for a reference made by an ability of that
--- creature, which can outlive the attack (Sensational Spider-Man's trigger,
--- provoke). The combat callers keep playerOfAttacker: each asks about a
--- creature still attacking.
+-- creature, which can outlive the attack.
 defendingPlayerOf :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 defendingPlayerOf viewOf attacker gs =
   Foldable.asum
@@ -137,8 +130,7 @@ defendingPlayerOf viewOf attacker gs =
       Map.lookup attacker (Combat.removedDefending (TurnRegisters.combat (GameState.turn gs)))
     ]
 
--- playerOfAttacker with the target already in hand, for a caller walking
--- Combat.attackers' own entries (Parun.Engine.Damage).
+-- playerOfAttacker with the target already in hand.
 defenderOfAttack :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
 defenderOfAttack viewOf attacker target gs = case target of
   AttackTarget.OfPlayer {} -> playerOf viewOf target gs

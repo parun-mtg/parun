@@ -40,13 +40,11 @@ import qualified Parun.Types.Zone as Zone
 -- card the walk exiled is still where it arrived.
 --
 -- The offer and the hand move read only a card the walk stopped on, so a walk
--- that ran the library out (CR 701.57b's "impossible") offers nothing and puts
--- nothing into the hand. The data\/scenarios\/investigate discover scenarios
--- prove the offer, the hand and the bottom.
+-- that ran the library out (CR 701.57b) offers nothing and puts nothing into
+-- the hand (the data\/scenarios\/investigate discover scenarios).
 --
--- The walk binds every card it exiled at Binding.discoveredCards. The player is
--- the discovering one, whose library the walk reads and who is offered the
--- cast; the Zoyowa's Justice scenarios prove both.
+-- The player is the discovering one, whose library the walk reads and who is
+-- offered the cast (the Zoyowa's Justice scenarios).
 walk :: PlayerRef.PlayerRef -> Integer -> Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)
 walk discoverer n =
   let exiling = TopOfLibraryUntil.MkTopOfLibraryUntil {TopOfLibraryUntil.player = discoverer, TopOfLibraryUntil.filter = stopsOn n, TopOfLibraryUntil.weight = Quantity.Literal 1, TopOfLibraryUntil.count = Quantity.Literal 1, TopOfLibraryUntil.cap = Nothing, TopOfLibraryUntil.deck = Nothing}

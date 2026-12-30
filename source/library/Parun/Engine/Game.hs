@@ -195,29 +195,24 @@ import qualified Parun.Types.ZonePosition as ZonePosition
 -- Ask a player a question and wait for the answer. The ONE way the engine
 -- suspends: every prompt goes through here, 'choose' below included.
 --
--- Attaches the game the question came from (#153): the interpreter cannot see
--- StateT's state at a suspension. `enclosing` starts empty; Engine.playSubgame
--- pushes onto it from the frame above (CR 730.1a).
+-- Attaches the game the question came from: the interpreter cannot see StateT's
+-- state at a suspension. `enclosing` starts empty; Engine.playSubgame pushes
+-- onto it from the frame above (CR 730.1a).
 ask :: Prompt.Prompt r -> Game.Game r
 ask p = do
   gs <- State.get
   Trans.lift (Program.prompt (Asked.MkAsked {Asked.enclosing = [], Asked.game = gs, Asked.prompt = p}))
 
 -- CR 106.4: this player's mana pool. Absent from the map means an empty pool,
--- which is why every reader goes through here rather than through the Map. Here
--- rather than in Parun.Engine.Mana because Parun.Engine.ManaCount reads a pool
--- too and sits far below Mana; the convention needs one home both halves can
--- see.
+-- which is why every reader goes through here rather than through the Map.
 poolOf :: PlayerId.PlayerId -> GameState.GameState -> Mana.Mana
 poolOf pid gs = Map.findWithDefault (Mana.MkMana []) pid (GameState.manaPool gs)
 
--- CR 107.14 / 118.3: how many energy counters this player has. The one reading
--- every energy payability gate and bound shares, so they agree; here because
--- Parun.Engine.Mana sits below Cost.
+-- CR 107.14 / 118.3.
 energyOf :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 energyOf = playerCountersOf PlayerCounterKind.Energy
 
--- CR 122.1: how many counters of this kind this player has.
+-- CR 122.1.
 playerCountersOf :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural
 playerCountersOf kind pid gs =
   maybe 0 (Map.findWithDefault 0 kind . Player.counters) (Map.lookup pid (GameState.players gs))
@@ -231,9 +226,8 @@ lookupObject oid gs = Map.lookup oid (GameState.objects gs)
 -- Only cards in exile NOW: one that left is a new object (CR 400.7).
 --
 -- CR 607.2n's pile is read off Links.exiledBeforeGame for the player `you`,
--- the reading ability's controller, whatever `src` is.
--- data/scenarios/arcane-savant-copies-a-card-its-controller-exiled-before-the-game.json
--- proves it.
+-- the reading ability's controller, whatever `src` is
+-- (data/scenarios/arcane-savant-copies-a-card-its-controller-exiled-before-the-game.json).
 linkedPile :: Maybe PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ExiledPile.ExiledPile -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 linkedPile you reader acquisition pile src gs =
   let linked o = case pile of
@@ -279,11 +273,9 @@ markChosenExile pile card gs =
    in gs {GameState.links = (GameState.links gs) {Links.exiledWith = Map.mapWithKey mark (Links.exiledWith (GameState.links gs))}}
 
 -- | CR 607.2a / 613.7d: the LAST of these cards to have been exiled, the one
--- with the latest timestamp -- Duplicant's "the last creature card exiled with
--- it", Ice Cauldron's "the last card exiled with this artifact". CR 713.8b and
--- 731.3b let the exiler order two cards exiled at once, and
--- Parun.Engine.Event.Core.changeZoneWithCause asks for that order and stamps the
--- cards by it, so the latest stamp is "last" there too. Nothing for none.
+-- with the latest timestamp. CR 713.8b and 731.3b let the exiler order two
+-- cards exiled at once, and Parun.Engine.Event.Core.changeZoneWithCause stamps
+-- the cards by that order, so the latest stamp is "last" there too.
 lastExiled :: [ObjectId.ObjectId] -> GameState.GameState -> Maybe ObjectId.ObjectId
 lastExiled cards gs =
   fmap
@@ -336,11 +328,8 @@ castOrigin = maybe CastOrigin.OutsideTheGame CastOrigin.FromZone
 -- exactly this. After the move the zone is Stack, and CR 400.7 clears the field
 -- on every other arrival. An activation stamps nothing: CR 602.2a's source
 -- stays a legal candidate for its own cost.
---
--- data/scenarios/cost's "CR 118.3 one fuel card in hand is one activation, and
--- {B}{B} does not pay {4}" and
--- data/scenarios/cast/cr-702-138a-a-graveyard-two-cards-deep-cannot-pay-the-escape-cost.json
--- prove it.
+-- (data/scenarios/cost's "CR 118.3 one fuel card in hand is one activation, and
+-- {B}{B} does not pay {4}").
 beingCast :: GameState.GameState -> ObjectId.ObjectId -> Bool
 beingCast gs candidate = case lookupObject candidate gs of
   Nothing -> False
@@ -372,10 +361,9 @@ withoutBeingCast gs =
 
 -- CR 601.2a / 601.2f: a card whose cast is being proposed (beingCast) is still
 -- in its old zone on a gate's board, but its total is determined with it on the
--- stack under its caster (CR 112.2), so its abilities are projected there.
--- Every other board is returned unchanged. data/scenarios/cost's "CR 601.2f
--- undaunted the graveyard card lost applies to the spell" (Yixlid Jailer)
--- proves it.
+-- stack under its caster (CR 112.2), so its abilities are projected there
+-- (data/scenarios/cost's "CR 601.2f undaunted the graveyard card lost applies to
+-- the spell"). Every other board is returned unchanged.
 asSpell :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 asSpell pid oid gs
   | beingCast gs oid =
@@ -388,8 +376,8 @@ asSpell pid oid gs
   | otherwise = gs
 
 -- CR 109.5: the board with `pid` the would-be controller of a card they would
--- cast, which is still where it lies; the board unchanged where it already
--- answers to them. The scenarios a-stolen-crashing-tide-has-* prove it.
+-- cast, which is still where it lies (the scenarios
+-- a-stolen-crashing-tide-has-*).
 underCaster :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 underCaster pid oid gs = case lookupObject oid gs of
   Just object
@@ -407,7 +395,7 @@ freshObjectId gs =
 
 -- An id for an object only one seat is shown, drawn above every id
 -- `freshObjectId` will mint and past the highest such id live, so how many
--- there are moves no id another seat sees. The state is unchanged.
+-- there are moves no id another seat sees.
 freshHiddenId :: GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 freshHiddenId gs = case Map.lookupMax (GameState.objects gs) of
   Just (ObjectId.MkObjectId n, _) | n >= hiddenIdFloor -> (ObjectId.MkObjectId (n + 1), gs)
@@ -423,9 +411,8 @@ freshTimestamp gs =
   let Timestamp.MkTimestamp n = Bookkeeping.nextTimestamp (GameState.bookkeeping gs)
    in (Timestamp.MkTimestamp n, gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.nextTimestamp = Timestamp.MkTimestamp (n + 1)}})
 
--- CR 613.7k: each sticker on the object takes a new timestamp immediately
--- after the object's own, keeping their relative order. Called right after the
--- object is stamped, so nothing is minted in between.
+-- CR 613.7k. Called right after the object is stamped, so nothing is minted in
+-- between.
 restampStickers :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 restampStickers oid gs = case lookupObject oid gs of
   Nothing -> gs
@@ -433,7 +420,7 @@ restampStickers oid gs = case lookupObject oid gs of
     let (restamped, stamped) = restampPlacements (Object.stickers obj) gs
      in stamped {GameState.objects = Map.adjust (\o -> o {Object.stickers = restamped}) oid (GameState.objects stamped)}
 
--- | CR 613.7k: each placement takes a new timestamp, in their order.
+-- | CR 613.7k, in their order.
 restampPlacements :: Seq.Seq StickerPlacement.StickerPlacement -> GameState.GameState -> (Seq.Seq StickerPlacement.StickerPlacement, GameState.GameState)
 restampPlacements placements gs =
   let step (acc, g) placement =
@@ -441,8 +428,7 @@ restampPlacements placements gs =
          in (acc |> placement {StickerPlacement.timestamp = ts}, g')
    in Foldable.foldl' step (Seq.empty, gs) placements
 
--- | CR 123.2: the sheet a sticker is printed on, among its owner's brought
--- sheets.
+-- | CR 123.2.
 stickerSheetOf :: StickerRef.StickerRef -> GameState.GameState -> Maybe StickerSheet.StickerSheet
 stickerSheetOf ref gs = do
   player <- Map.lookup (StickerRef.owner ref) (GameState.players gs)
@@ -454,12 +440,11 @@ stickerSheetOf ref gs = do
 stickerContents :: Seq.Seq StickerPlacement.StickerPlacement -> GameState.GameState -> Seq.Seq StickerContent.StickerContent
 stickerContents placements gs = Seq.fromList (Maybe.mapMaybe (\p -> stickerContent (StickerPlacement.sticker p) gs) (Foldable.toList placements))
 
--- | CR 123.1: what the stickers on this object say now, oldest first; none
--- for an id naming no object.
+-- | CR 123.1, oldest first; none for an id naming no object.
 stickersOn :: ObjectId.ObjectId -> GameState.GameState -> Seq.Seq StickerContent.StickerContent
 stickersOn oid gs = foldMap (\o -> stickerContents (Object.stickers o) gs) (lookupObject oid gs)
 
--- | CR 123.2 / 123.6-123.9: what a sticker says, read off its sheet.
+-- | CR 123.2 / 123.6-123.9.
 stickerContent :: StickerRef.StickerRef -> GameState.GameState -> Maybe StickerContent.StickerContent
 stickerContent ref gs = do
   sheet <- stickerSheetOf ref gs
@@ -476,13 +461,12 @@ sheetContent sheet kind index = do
     StickerKind.PowerToughness -> StickerContent.PowerToughness <$> Seq.lookup i (StickerSheet.powerToughness sheet)
     StickerKind.Art -> StickerContent.Art <$ Monad.guard (index < StickerSheet.art sheet)
 
--- CR 111.2 / 707.2: the token a lot mints, on the battlefield under its
--- creator, with the copied permanent's copiable values in the layer-1 snapshot
--- where the lot is a copy. Stamped at the mint, not after the entry loop: CR
--- 614.12 asks for the characteristics it would have on the battlefield. The
--- creation's own status (CR 110.5b) is the caller's. A double-faced copy shows
--- the face its original showed, and its other face is stamped beside it (CR
--- 707.8a) for `turnedObject` to swap in.
+-- CR 111.2 / 707.2: the token a lot mints, with the copied permanent's copiable
+-- values in the layer-1 snapshot where the lot is a copy. Stamped at the mint,
+-- not after the entry loop: CR 614.12 asks for the characteristics it would have
+-- on the battlefield. The creation's own status (CR 110.5b) is the caller's. A
+-- double-faced copy shows the face its original showed, and its other face is
+-- stamped beside it (CR 707.8a) for `turnedObject` to swap in.
 tokenOfLot :: PlayerId.PlayerId -> PrintingId.PrintingId -> TokenLot.TokenLot -> Timestamp.Timestamp -> Object.Object
 tokenOfLot owner printing lot ts =
   (Object.new owner (Source.OfToken printing) Zone.Battlefield ts)
@@ -509,8 +493,8 @@ freshPrintingId gs =
 -- way to obtain a PrintingId, which makes a dangling one unconstructible.
 --
 -- IDEMPOTENT, so a caller may intern wherever it is convenient and the table is
--- bounded by DISTINCT printings (#1594). The cost is a deep Ord Card per
--- intern, through Bookkeeping.printingIds, never on a read.
+-- bounded by DISTINCT printings. The cost is a deep Ord Card per intern, never
+-- on a read.
 intern :: Printing.Printing -> GameState.GameState -> (PrintingId.PrintingId, GameState.GameState)
 intern printing gs = case Map.lookup printing (Bookkeeping.printingIds (GameState.bookkeeping gs)) of
   Just pid -> (pid, gs)
@@ -529,35 +513,24 @@ intern printing gs = case Map.lookup printing (Bookkeeping.printingIds (GameStat
 printingOf :: PrintingId.PrintingId -> GameState.GameState -> Maybe Printing.Printing
 printingOf pid gs = Map.lookup pid (KnownPrintings.byId (Bookkeeping.printings (GameState.bookkeeping gs)))
 
--- The PRINTING behind an object, which is `cardOf` one unwrap earlier.
---
--- It exists because the difference is an allocation on the layer fold's hot
--- path: this hands back the Maybe the table lookup already built, where cardOf
--- fmaps Printing.card into a SECOND one. A caller that goes straight on to read
--- a field of the card wants this and pays for the unwrap in nothing. Enumerated
--- rather than delegated to printingIdOfSource below, and the duplication is
--- deliberate: routing this through it measured 130376 -> 167528 bytes per
--- permanent, which is the whole optimisation. No wildcard arm, so -Werror still
--- reports both sites when a card-shaped Source constructor is added -- the
--- silent-absorption hazard is the `_`, not the second enumeration.
+-- The PRINTING behind an object. Enumerated rather than delegated to
+-- printingIdOfSource below, which allocates on the layer fold's hot path. No
+-- wildcard arm, so -Werror reports both sites when a card-shaped Source
+-- constructor is added.
 printingOfObject :: ObjectId.ObjectId -> GameState.GameState -> Maybe Printing.Printing
 printingOfObject oid gs = case fmap Object.source (lookupObject oid gs) of
   Nothing -> Nothing
   Just (Source.OfCard pid) -> printingOf pid gs
-  -- CR 713.5c: the combined back face, which is the printing every
-  -- characteristic read of a melded permanent resolves through.
+  -- CR 713.5c: the combined back face.
   Just (Source.OfMeld meld) -> printingOf (MeldSource.result meld) gs
-  -- CR 731.2a: "a merged permanent has only the characteristics of its topmost
-  -- component", so the head of the component list is the printing every
-  -- characteristic read of a merged permanent resolves through.
+  -- CR 731.2a: only the topmost component's characteristics.
   Just (Source.OfMerge components) -> printingOf (printingOfComponent (ShownComponent.component (NonEmpty.head components))) gs
   Just (Source.OfToken pid) -> printingOf pid gs
   Just (Source.OfAbility _) -> Nothing
   Just (Source.OfTrigger _) -> Nothing
   Just (Source.OfEmblem pid) -> printingOf pid gs
   Just (Source.OfSpellCopy pid) -> printingOf pid gs
-  -- The printing this copy's whole card comes off: CR 723.3c's interned prepare
-  -- spell, or CR 707.12's copied card's own.
+  -- CR 723.3c's interned prepare spell, or CR 707.12's copied card's own.
   Just (Source.OfCardCopy pid) -> printingOf pid gs
   Just (Source.OfInherentTrigger _) -> Nothing
 
@@ -571,7 +544,7 @@ supplementaryDeckIds :: GameState.GameState -> Set.Set ObjectId.ObjectId
 supplementaryDeckIds gs =
   Set.fromList (foldMap (foldMap Foldable.toList) (GameState.sideDecks gs))
 
--- | This player's supplementary deck of this kind, top first.
+-- | Top first.
 sideDeckOf :: SideDeck.SideDeck -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 sideDeckOf kind pid gs = foldMap Foldable.toList (Map.lookup pid (sideDecksOf kind gs))
 
@@ -582,7 +555,6 @@ overSideDecks kind f gs =
   let rewritten = f (sideDecksOf kind gs)
    in gs {GameState.sideDecks = if Map.null rewritten then Map.delete kind (GameState.sideDecks gs) else Map.insert kind rewritten (GameState.sideDecks gs)}
 
--- The supplies and caches of a game nothing has happened in yet.
 blankBookkeeping :: Bookkeeping.Bookkeeping
 blankBookkeeping =
   Bookkeeping.MkBookkeeping
@@ -607,7 +579,6 @@ blankBookkeeping =
       Bookkeeping.turnOrderReversedByStatic = False
     }
 
--- The snapshots of a game nothing has happened in yet.
 blankSnapshots :: Snapshots.Snapshots GameState.GameState
 blankSnapshots =
   Snapshots.MkSnapshots
@@ -629,7 +600,6 @@ blankSnapshots =
       Snapshots.handSights = Map.empty
     }
 
--- The resolution scratch of a game nothing is resolving in.
 blankScratch :: Scratch.Scratch
 blankScratch =
   Scratch.MkScratch
@@ -677,7 +647,6 @@ blankScratch =
       Scratch.bracketsAroundReplacement = 0
     }
 
--- The links of a game nothing has happened in yet.
 blankLinks :: Links.Links
 blankLinks =
   Links.MkLinks
@@ -696,7 +665,6 @@ blankLinks =
       Links.damagePreventedBy = Map.empty
     }
 
--- The history of a game nothing has happened in yet.
 blankHistory :: History.History
 blankHistory =
   History.MkHistory
@@ -707,7 +675,6 @@ blankHistory =
       History.endedGames = Map.empty
     }
 
--- | Rewrite the turn being worked (GameState.turn).
 overTurn :: (TurnRegisters.TurnRegisters -> TurnRegisters.TurnRegisters) -> GameState.GameState -> GameState.GameState
 overTurn f gs = gs {GameState.turn = f (GameState.turn gs)}
 
@@ -727,12 +694,10 @@ byStackObject body = do
       else gs
   pure result
 
--- | Rewrite the bookkeeping (GameState.bookkeeping).
 overBookkeeping :: (Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping) -> GameState.GameState -> GameState.GameState
 overBookkeeping f gs = gs {GameState.bookkeeping = f (GameState.bookkeeping gs)}
 
--- | CR 103.3a: shuffle this player's supplementary deck of this kind. A player
--- with none is not asked: there is nothing to shuffle.
+-- | CR 103.3a. A player with none is not asked: there is nothing to shuffle.
 shuffleSideDeck :: SideDeck.SideDeck -> PlayerId.PlayerId -> Game.Game ()
 shuffleSideDeck kind pid = do
   gs <- State.get
@@ -752,15 +717,13 @@ lightsOf oid gs = case fmap Object.source (lookupObject oid gs) of
 
 -- | CR 718.1 / 718.6 and the Unstable FAQ: the supplementary deck this
 -- object's card back belongs to, Nothing for a traditional back or for no card.
--- Every Attraction card has an Astrotorium back and every Contraption card a
--- Contraption back, so the printed type line is the answer; the projection is
--- not, the back being the physical card's.
+-- The printed type line is the answer and the projection is not, the back being
+-- the physical card's.
 sideDeckBack :: ObjectId.ObjectId -> GameState.GameState -> Maybe SideDeck.SideDeck
 sideDeckBack oid gs = case fmap Object.source (lookupObject oid gs) of
   Just (Source.OfCard pid) -> sideDeckBackOf . Printing.card =<< printingOf pid gs
   _ -> Nothing
 
--- | `sideDeckBack`, of a card rather than an object.
 sideDeckBackOf :: Card.Type.Card -> Maybe SideDeck.SideDeck
 sideDeckBackOf card =
   let printed subtype = Foldable.any (Foldable.elem subtype . TypeLine.subtypes . Face.typeLine) (Card.Type.faces card)
@@ -768,19 +731,15 @@ sideDeckBackOf card =
         (fmap snd (filter (\(subtype, _) -> printed subtype) [(Subtype.Attraction, SideDeck.Attraction), (Subtype.Contraption, SideDeck.Contraption)]))
 
 -- | CR 108.2a: is this a nontraditional card? A card type CR 309.1, 311.1,
--- 312.1, 313.1 and 314.1 see only on one, or a supplementary deck's back
--- (`sideDeckBackOf`: CR 718.1, the Unstable FAQ). A classification of the printing, never a case
--- on which card it is.
+-- 312.1, 313.1 and 314.1 see only on one, or a supplementary deck's back.
 isNontraditional :: Card.Type.Card -> Bool
 isNontraditional card =
   let nontraditional = Set.fromList [CardType.Dungeon, CardType.Plane, CardType.Phenomenon, CardType.Vanguard, CardType.Scheme]
    in Maybe.isJust (sideDeckBackOf card) || not (Foldable.all (Set.disjoint nontraditional . TypeLine.types . Face.typeLine) (Card.Type.faces card))
 
--- Reject-not-repair: only a genuine permutation of the offered indices is
--- honoured. Anything else -- a short answer, a duplicate, an out-of-range index
--- -- leaves the canonical order standing rather than dropping or duplicating an
--- entry. Prompt.Shuffle answers with object ids and goes through honourShuffle
--- instead.
+-- Reject-not-repair: anything but a permutation of the offered indices leaves
+-- the canonical order standing rather than dropping or duplicating an entry.
+-- Prompt.Shuffle answers with object ids and goes through honourShuffle instead.
 permute :: [a] -> [Natural.Type.Natural] -> [a]
 permute xs order =
   let canonical :: [Natural.Type.Natural]
@@ -849,8 +808,7 @@ clearUndoing :: PlayerId.PlayerId -> Game.Game ()
 clearUndoing pid = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.undone = Map.delete pid (Bookkeeping.undone (GameState.bookkeeping gs))}})
 
 -- What this act does to this board under each order its replacement effects could
--- be applied in (CR 616.1), run and discarded; nothing where it asks a player
--- anything else.
+-- be applied in (CR 616.1); nothing where it asks a player anything else.
 everyOrder :: Game.Game a -> GameState.GameState -> [(a, GameState.GameState)]
 everyOrder act =
   let ordered :: Program.Program (Asked.Asked GameState.GameState) b -> [b]
@@ -861,20 +819,18 @@ everyOrder act =
           _ -> []
    in ordered . State.runStateT act
 
--- | @chooser@ picks one of @candidates@ through the prompt @question@ builds,
--- THE ask-and-check of every choice of one player or object from a list the
--- caller fixed. Nothing at no candidate (CR 101.3); elided at one, the options
--- being indistinguishable. The answer is FILTERED rather than trusted, falling
--- back to the first candidate, since every caller's choice is mandatory. The
+-- | @chooser@ picks one of @candidates@ through the prompt @question@ builds.
+-- Nothing at no candidate (CR 101.3); elided at one, the options being
+-- indistinguishable. The answer is FILTERED rather than trusted, falling back
+-- to the first candidate, since every caller's choice is mandatory. The
 -- candidates are the caller's, CR 801.5a's range cut included.
 chooseAmong :: (Eq a) => (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty a -> Prompt.Prompt a) -> PlayerId.PlayerId -> [a] -> Game.Game (Maybe a)
 chooseAmong question chooser candidates = do
   gs <- State.get
   among choose (question (Decide.deciderFor chooser gs) chooser) candidates
 
--- | chooseAmong's optional twin, for a choice the player may decline: Nothing at no
--- candidate, and ASKED at one, since declining makes even one a real choice. The
--- answer is FILTERED rather than trusted, an answer outside the offer declining.
+-- | chooseAmong's optional twin: Nothing at no candidate, and ASKED at one, since
+-- declining makes even one a real choice. An answer outside the offer declines.
 mayChooseAmong :: (Eq a) => (Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty a -> Prompt.Prompt (Maybe a)) -> PlayerId.PlayerId -> [a] -> Game.Game (Maybe a)
 mayChooseAmong question chooser candidates = case NonEmpty.nonEmpty candidates of
   Nothing -> pure Nothing
@@ -883,15 +839,12 @@ mayChooseAmong question chooser candidates = case NonEmpty.nonEmpty candidates o
     answer <- choose (question (Decide.deciderFor chooser gs) chooser offered)
     pure (Foldable.find (\candidate -> Just candidate == answer) candidates)
 
--- | One of @candidates@ drawn at random through the prompt @question@ builds:
--- chooseAmong's shape for RANDOMNESS, so through `ask` and not `choose` (CR
--- 701.9b's "at random" is not "the player chooses"). Nothing at no candidate,
--- elided at one, the answer FILTERED rather than trusted.
+-- | One of @candidates@ drawn at random: chooseAmong's shape for RANDOMNESS, so
+-- through `ask` and not `choose` (CR 701.9b).
 drawAmong :: (Eq a) => (NonEmpty.NonEmpty a -> Prompt.Prompt a) -> [a] -> Game.Game (Maybe a)
 drawAmong = among ask
 
--- | Up to @count@ of @candidates@, drawn one at a time through drawAmong and
--- each dropped before the next draw, so no candidate is drawn twice. Stops
+-- | Up to @count@ of @candidates@, each dropped before the next draw. Stops
 -- early when the candidates run out (CR 609.3).
 drawDistinct :: (Eq a) => (NonEmpty.NonEmpty a -> Prompt.Prompt a) -> Natural.Type.Natural -> [a] -> Game.Game [a]
 drawDistinct question count candidates
@@ -900,8 +853,8 @@ drawDistinct question count candidates
       drawAmong question candidates
         >>= maybe (pure []) (\drawn -> (drawn :) <$> drawDistinct question (count - 1) (filter (/= drawn) candidates))
 
--- | CR 700.2a / 700.2b: "choose one at random" -- one of the selections that
--- could have been announced, each equally likely, drawn by its position.
+-- | CR 700.2a / 700.2b: one of the selections that could have been announced,
+-- each equally likely, drawn by its position.
 drawSelection :: [Seq.Seq ModeIndex.ModeIndex] -> Game.Game (Maybe (Seq.Seq ModeIndex.ModeIndex))
 drawSelection offered =
   fmap
@@ -914,8 +867,6 @@ drawSelection offered =
 keepingDrawnModes :: GameState.GameState -> GameState.GameState -> GameState.GameState
 keepingDrawnModes since gs = gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.drawnModes = Bookkeeping.drawnModes (GameState.bookkeeping since)}}
 
--- chooseAmong and drawAmong's shared none / one / ask / check, @put@ being how
--- the question is put.
 among :: (Eq a) => (Prompt.Prompt a -> Game.Game a) -> (NonEmpty.NonEmpty a -> Prompt.Prompt a) -> [a] -> Game.Game (Maybe a)
 among put question candidates = case candidates of
   [] -> pure Nothing
@@ -934,9 +885,9 @@ involve :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 involve pid gs = gs {GameState.loopInvolvement = Map.insert pid (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) (GameState.loopInvolvement gs)}
 
 -- CR 108.1: a name a player just chose (CR 201.4), looked up in the Oracle card
--- reference and the card it names remembered in Bookkeeping.lookedUp, then
--- handed back. Every Prompt.ChooseCardName answer goes through here but one
--- from Parun.Engine.Resolve.Common.chooseNameAmong's list, whose cards need no
+-- reference and remembered in Bookkeeping.lookedUp. Every Prompt.ChooseCardName
+-- answer goes through here but one from
+-- Parun.Engine.Resolve.Common.chooseNameAmong's list, whose cards need no
 -- lookup.
 --
 -- Asked, not chosen: nobody decides what the reference says, so CR 104.4b's
@@ -959,8 +910,7 @@ lookUpCard name = do
           pure (Just pid)
     _ -> pure Nothing
 
--- CR 400.2: a property of the ZONE and never of the card: a hand every one of
--- whose cards is currently revealed is still a hidden zone. Exhaustive so a new
+-- CR 400.2: a property of the ZONE and never of the card. Exhaustive so a new
 -- Zone constructor cannot join the public side by default.
 isHiddenZone :: Zone.Zone -> Bool
 isHiddenZone zone = case zone of
@@ -970,19 +920,15 @@ isHiddenZone zone = case zone of
   Zone.Battlefield -> False
   Zone.Stack -> False
   Zone.Exile -> False
-  -- CR 400.2 names the command zone among the public ones.
   Zone.Command -> False
-  -- CR 400.2: "graveyard, battlefield, stack, exile, ante, and command are
-  -- public zones".
   Zone.Ante -> False
 
--- CR 400.7: whether a logged move left the zone it names as its origin. A move
--- between two zones did. One whose two ends are the same zone did only between
--- two players' piles (CR 400.1: each has their own library, hand and graveyard;
--- Parun.Engine.Event.Entry.alreadyIn logs nothing within one pile). CR 400.8 and CR
--- 400.10's object "doesn't change zones" though it is a new one, and a token
--- created onto the battlefield (CR 701.7a, Parun.Engine.Event.Record.recordMintedArrival)
--- left nothing.
+-- CR 400.7: whether a logged move left the zone it names as its origin. One
+-- whose two ends are the same zone did only between two players' piles (CR
+-- 400.1; Parun.Engine.Event.Entry.alreadyIn logs nothing within one pile). CR
+-- 400.8 and CR 400.10's object doesn't change zones though it is a new one, and
+-- a token created onto the battlefield (CR 701.7a,
+-- Parun.Engine.Event.Record.recordMintedArrival) left nothing.
 leftOrigin :: ZoneChange.ZoneChange -> Bool
 leftOrigin zc
   | ZoneChange.from zc /= ZoneChange.to zc = True
@@ -996,9 +942,8 @@ leftOrigin zc
       Zone.Command -> False
       Zone.Ante -> False
 
--- The objects in a zone that `owner` owns, or every owner's for Nothing: that
--- player's pile of a per-player zone (CR 400.1) or every pile, and every
--- stack's for the stack.
+-- The objects in a zone that `owner` owns, or every owner's for Nothing (CR
+-- 400.1), and every stack's for the stack.
 ownedMembers :: Zone.Zone -> Maybe PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 ownedMembers zone owner gs =
   let piles m = foldMap (Foldable.foldr (:) []) (maybe (Map.elems m) (\pid -> Maybe.maybeToList (Map.lookup pid m)) owner)
@@ -1016,13 +961,11 @@ ownedMembers zone owner gs =
         Zone.Ante -> shared (Set.toList (GameState.ante gs))
         Zone.Stack -> shared (allStacks gs)
 
--- `ownedMembers` of one owner.
 zoneMembers :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 zoneMembers zone pid = ownedMembers zone (Just pid)
 
 -- The objects among every permanent and, beside them, a
--- Parun.Types.PermanentPartner: exile's cards for Rift Elemental's suspended
--- card. A player is no object, so Players adds none.
+-- Parun.Types.PermanentPartner. A player is no object, so Players adds none.
 permanentsAnd :: Maybe PermanentPartner.PermanentPartner -> GameState.GameState -> [ObjectId.ObjectId]
 permanentsAnd partner gs =
   ownedMembers Zone.Battlefield Nothing gs <> case partner of
@@ -1030,26 +973,19 @@ permanentsAnd partner gs =
     Just PermanentPartner.ExiledCards -> ownedMembers Zone.Exile Nothing gs
     Just PermanentPartner.Players -> []
 
--- CR 602.2's off-battlefield candidates: this player's own cards in a hand, a
--- graveyard, the command zone or exile, whose owner activates them (CR 108.4a).
--- Parun.Engine.Activatable.activationSourcesGiven and
--- Parun.Engine.Mana.manaSourcesGiven both sweep it.
+-- CR 602.2's off-battlefield candidates, whose owner activates them (CR 108.4a).
 activationZoneMembers :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 activationZoneMembers pid gs = foldMap (\zone -> zoneMembers zone pid gs) [Zone.Hand, Zone.Graveyard, Zone.Command, Zone.Exile]
 
--- CR 404.1: the top card of a player's graveyard, its NEWEST arrival and so its
--- LAST member (insertIntoZone appends one). Parun.Types.ObjectRef.TopOfGraveyard
--- and Parun.Types.Scope.InPosition both read topDown, so the card a Condition tests
--- is the card the effect then moves.
+-- CR 404.1.
 topOfGraveyard :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 topOfGraveyard = topOf Zone.Graveyard
 
 -- CR 401.2 / 404.1: a player's library or graveyard from the top down: a library's
--- top is its FIRST member, a graveyard's its LAST (topOfGraveyard). Empty for every
--- other zone: no rule orders a hand or a shared zone's cards by player. A token
--- is no card in either (CR 108.2b), which
--- vampire-nocturnus-keeps-its-bonus-while-a-token-lies-over-a-black-top-card
--- proves of a library.
+-- top is its FIRST member, a graveyard's its LAST (insertIntoZone appends). Empty
+-- for every other zone: no rule orders a hand or a shared zone's cards by player.
+-- A token is no card in either (CR 108.2b;
+-- vampire-nocturnus-keeps-its-bonus-while-a-token-lies-over-a-black-top-card).
 topDown :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 topDown zone pid gs = case zone of
   Zone.Library -> cardsIn Zone.Library pid gs
@@ -1061,7 +997,7 @@ topDown zone pid gs = case zone of
   Zone.Command -> []
   Zone.Ante -> []
 
--- CR 401.2 / 404.1: the top card of a player's library or graveyard.
+-- CR 401.2 / 404.1.
 topOf :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 topOf zone pid gs = Maybe.listToMaybe (topDown zone pid gs)
 
@@ -1095,24 +1031,20 @@ libraryTops gs =
 
 -- | CR 401.5: the top card of a player's library, unless it became the top while
 -- a spell is being cast or an ability activated (Scratch.announcedTops) or
--- while a special action is taken (Scratch.actionTops), when it isn't
--- revealed and can't be looked at until that ends.
+-- while a special action is taken (Scratch.actionTops).
 shownTop :: PlayerId.PlayerId -> GameState.GameState -> Maybe ObjectId.ObjectId
 shownTop pid gs = case topOf Zone.Library pid gs of
   Just top | Foldable.any (Foldable.any (\tops -> Map.lookup pid tops /= Just top)) [Scratch.announcedTops (GameState.scratch gs), Scratch.actionTops (GameState.scratch gs)] -> Nothing
   top -> top
 
--- CR 404.3: set a player's standing graveyard-order setting
--- (Parun.Types.GraveyardOrder). The player's to change, not the rules': a client
--- writes it at setup or between engine calls on that player's word. No game
--- action changes it, and the engine never calls it.
+-- CR 404.3: set a player's standing graveyard-order setting. The player's to
+-- change, not the rules': a client writes it at setup or between engine calls,
+-- and no game action changes it.
 setGraveyardOrder :: PlayerId.PlayerId -> GraveyardOrder.GraveyardOrder -> GameState.GameState -> GameState.GameState
 setGraveyardOrder pid order gs =
   gs {GameState.players = Map.adjust (\p -> p {Player.graveyardOrder = order}) pid (GameState.players gs)}
 
--- CR 506.4: remove a permanent from combat. The one performer, in this lowest
--- layer because Parun.Engine.Replacement needs it and must never import
--- Parun.Engine.Event.Core.
+-- CR 506.4: remove a permanent from combat.
 --
 -- `joinedUnder` loses its entry too: that map is CR 506.4's comparand for the
 -- creatures currently in combat.
@@ -1127,8 +1059,8 @@ setGraveyardOrder pid order gs =
 --   filtering emptied entries away would let the attacker's damage through.
 --
 -- A blocker left blocking no attacker still in combat goes on blocking (CR
--- 509.1g) and moves to Combat.blockingNothing. The combat-effect scenario
--- cr-509-1g-a-blocker-stays-blocking-once-its-attacker-is-removed proves it.
+-- 509.1g) and moves to Combat.blockingNothing
+-- (data/scenarios/combat-effect/cr-509-1g-a-blocker-stays-blocking-once-its-attacker-is-removed.json).
 removeFromCombat :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 removeFromCombat oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
@@ -1141,22 +1073,12 @@ removeFromCombat oid gs =
             Combat.blockers = blockers,
             Combat.blockingNothing = Set.delete oid (Set.union orphaned (Combat.blockingNothing c)),
             Combat.joinedUnder = Map.delete oid (Combat.joinedUnder c),
-            -- CR 506.4c is about a creature that is STILL attacking.
-            -- CLEANLINESS rather than a proven behavior: every reader looks the
-            -- attacker up in Combat.attackers first, and an object id is never
-            -- reused.
+            -- This and the three below are CLEANLINESS rather than a proven
+            -- behavior: every reader looks the attacker up in Combat.attackers
+            -- first, and an object id is never reused.
             Combat.attackingNothing = Set.delete oid (Combat.attackingNothing c),
-            -- CR 802.2a's seat belongs to an attack, so a creature that has left
-            -- combat has no place in that record either. Cleanliness rather than
-            -- a proven behavior, for the reason above: its one reader looks the
-            -- attacker up in Combat.attackers first.
             Combat.attackedUnder = Map.delete oid (Combat.attackedUnder c),
-            -- CR 506.4's battle comparand belongs to an attack for the same
-            -- reason, and is cleanliness on the same terms: its one reader
-            -- (Parun.Engine.Combat.noteAttackingNothing) folds over
-            -- Combat.attackers, which this call has just emptied of the entry.
             Combat.attackedControlledBy = Map.delete oid (Combat.attackedControlledBy c),
-            -- Its protector twin, on the same terms.
             Combat.attackedProtectedBy = Map.delete oid (Combat.attackedProtectedBy c)
           }
    in gs
@@ -1212,19 +1134,12 @@ recordDefending oid c =
         Nothing -> Nothing
    in maybe c (\pid -> c {Combat.removedDefending = Map.insert oid pid (Combat.removedDefending c)}) defending
 
--- CR 508.1k: is this creature attacking? A key lookup in Combat.attackers, which
--- the declaration keys by ATTACKER -- the line isBlocking below is careful not to
--- be.
---
--- The ONE lookup, for isBlocking's reason: Parun.Engine.Projection's live
--- Filter.attacking and the CR 608.2h record Parun.Types.LastKnown.attacking keeps
--- must not answer it differently.
+-- CR 508.1k. A key lookup: the map is keyed by ATTACKER.
 isAttacking :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isAttacking oid gs = Map.member oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))
 
 -- CR 506.5 / 506.6: the AloneAmong groups among which this creature is attacking
--- alone; empty for a creature that is not attacking. The one reading behind the
--- live Filter.attackingAlone and CR 608.2h's LastKnown.attackingAlone.
+-- alone; empty for a creature that is not attacking.
 attackingAloneAmong :: ObjectId.ObjectId -> GameState.GameState -> Set.Set AloneAmong.AloneAmong
 attackingAloneAmong oid gs =
   let attackers = Combat.attackers (TurnRegisters.combat (GameState.turn gs))
@@ -1240,24 +1155,22 @@ attackingAloneAmong oid gs =
            in Set.fromList (filter alone [minBound .. maxBound])
 
 -- CR 508.1b: what this creature is attacking. Nothing for a creature CR 506.4c
--- has left attacking nothing, whose Combat.attackers entry stands but which "is
--- not attacking any player, planeswalker, or battle" -- Combat.attackingNothing
--- is the record of that.
+-- has left attacking nothing (Combat.attackingNothing), whose Combat.attackers
+-- entry stands.
 attackTargetOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe AttackTarget.AttackTarget
 attackTargetOf oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
    in if Set.member oid (Combat.attackingNothing c) then Nothing else Map.lookup oid (Combat.attackers c)
 
--- attackTargetOf through CR 608.2h: for an object that has left, what it was
--- attacking as it left (Parun.Types.LastKnown.attacking).
+-- attackTargetOf through CR 608.2h: for an object that has left, as it left.
 attackTargetWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe AttackTarget.AttackTarget
 attackTargetWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (attackTargetOf oid gs)) LastKnown.attackTarget oid gs)
 
 -- | CR 607.5 / 608.2h: the choice `field` holds for the abilities acquired as
 -- `acquisition` -- the live object's, else the ones its last known information
--- kept as it left. Nothing for a choice those abilities never made (CR 607.5a).
--- The fallback is proved by the Kindred Boon scenario in data/scenarios/activate
--- and Conundrum Sphinx's CR 608.2h scenario under data/scenarios.
+-- kept as it left
+-- (data/scenarios/activate/cr-608-2h-kindred-boon-destroyed-in-response-still-reads-the-chosen-type.json).
+-- Nothing for a choice those abilities never made (CR 607.5a).
 choiceWithLastKnown :: Chosen.Chosen a -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe a
 choiceWithLastKnown field acquisition oid gs = Map.lookup acquisition =<< liveOrLastKnown (choicesIn field . Object.chosen) (choicesIn field . LastKnown.chosen) oid gs
 
@@ -1274,9 +1187,8 @@ targetedBy ability target acquisition oid =
 -- | CR 607.1: every player each slot of each named triggered ability targets,
 -- keyed by its source, then acquisition and ability: all targetedBy reads,
 -- live and archived alike. Only the slots the ability declares as targets,
--- and only those naming a player: the rest targetedBy reads as no one, so a
--- trigger that targeted no player, Kira, Great Glass-Spinner's grant, does
--- not tell its source apart (Interchangeable's loneTargeted).
+-- and only those naming a player, so a trigger that targeted no player does not
+-- tell its source apart (Interchangeable's loneTargeted).
 playersTargeted :: GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (Acquisition.Acquisition, AbilityName.AbilityName) (Map.Map SlotName.SlotName (Set.Set PlayerId.PlayerId)))
 playersTargeted gs =
   let instanceOf obj = case Object.source obj of
@@ -1291,31 +1203,26 @@ playersTargeted gs =
    in Map.fromListWith (Map.unionWith (Map.unionWith Set.union)) (Maybe.mapMaybe instanceOf (Map.elems (GameState.objects gs) <> Map.elems (Snapshots.stackArchive (GameState.snapshots gs))))
 
 -- | CR 607.5: the choice `field` holds for the abilities the LIVE object has
--- now (acquisitionOf), for a static ability or a restriction read off its
--- source. Nothing for an id naming no object, and for a choice those abilities
--- never made (CR 607.5a).
+-- now (acquisitionOf). Nothing for an id naming no object, and for a choice
+-- those abilities never made (CR 607.5a).
 currentChoice :: Chosen.Chosen a -> ObjectId.ObjectId -> GameState.GameState -> Maybe a
 currentChoice field oid gs = Map.lookup (acquisitionOf oid gs) . choicesIn field . Object.chosen =<< lookupObject oid gs
 
--- | CR 607.2d: "the chosen player" of this object's current abilities
--- (PlayerChoice.ChosenPlayer), its first, Nothing where it chose nobody.
+-- | CR 607.2d: the first "chosen player" of this object's current abilities,
+-- Nothing where it chose nobody.
 chosenPlayerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 chosenPlayerOf oid gs = firstChosenPlayer =<< currentChoice Chosen.Players oid gs
 
--- | CR 607.2d: the first player a record of choices holds as "the chosen
--- player".
 firstChosenPlayer :: Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId -> Maybe PlayerId.PlayerId
 firstChosenPlayer = Map.lookup (PlayerChoice.ChosenPlayer ChoiceOrdinal.First)
 
--- | CR 607.2d: every player a record of choices holds as "the chosen player",
--- one per ordinal (Sower of Discord's two).
+-- | CR 607.2d, one per ordinal.
 chosenPlayersAmong :: Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId -> Set.Set PlayerId.PlayerId
 chosenPlayersAmong choices = Set.fromList (Maybe.mapMaybe (\ordinal -> Map.lookup (PlayerChoice.ChosenPlayer ordinal) choices) [minBound .. maxBound])
 
 -- | CR 607.5: `change` the choice `field` holds for the abilities acquired as
 -- `acquisition`, on the live object, else on its last known information (CR
--- 608.2h) -- choiceWithLastKnown's two halves, so a choice written is the one
--- read back.
+-- 608.2h).
 recordChoice :: Chosen.Chosen a -> Acquisition.Acquisition -> (Maybe a -> Maybe a) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 recordChoice field acquisition change =
   let changed = overChoicesIn field (Map.alter change acquisition)
@@ -1329,8 +1236,7 @@ restoreChoice field acquisition oid before = recordChoice field acquisition (con
 
 -- | CR 607.2d: the choices `from`'s abilities acquired as `acquisition` have
 -- made, handed to `to`, an object those abilities made whose own text reads
--- them, under the acquisition `to` reads its choices by. A choice `from`
--- never made stays unmade on `to`.
+-- them, under the acquisition `to` reads its choices by.
 handChoices :: Acquisition.Acquisition -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 handChoices acquisition from to gs =
   let hand :: Chosen.Chosen a -> GameState.GameState -> GameState.GameState
@@ -1345,11 +1251,9 @@ rekeyChoices from to =
       rekey field = overChoicesIn field (maybe Map.empty (Map.singleton to) . Map.lookup from)
    in \o -> o {Object.chosen = everyChoice rekey (Object.chosen o)}
 
--- | `f` applied for every Chosen field in turn.
 everyChoice :: (forall a. Chosen.Chosen a -> b -> b) -> b -> b
 everyChoice f = f Chosen.Colors . f Chosen.Colorless . f Chosen.Subtype . f Chosen.CardType . f Chosen.Names . f Chosen.Players . f Chosen.Number . f Chosen.NumberBy . f Chosen.Objects
 
--- | The ObjectChoices field `field` names.
 choicesIn :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> Map.Map Acquisition.Acquisition a
 choicesIn field = case field of
   Chosen.Colors -> ObjectChoices.colors
@@ -1362,7 +1266,6 @@ choicesIn field = case field of
   Chosen.NumberBy -> ObjectChoices.numberBy
   Chosen.Objects -> ObjectChoices.objects
 
--- | choicesIn's field, rewritten.
 overChoicesIn :: Chosen.Chosen a -> (Map.Map Acquisition.Acquisition a -> Map.Map Acquisition.Acquisition a) -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
 overChoicesIn field f o = case field of
   Chosen.Colors -> o {ObjectChoices.colors = f (ObjectChoices.colors o)}
@@ -1375,28 +1278,20 @@ overChoicesIn field f o = case field of
   Chosen.NumberBy -> o {ObjectChoices.numberBy = f (ObjectChoices.numberBy o)}
   Chosen.Objects -> o {ObjectChoices.objects = f (ObjectChoices.objects o)}
 
--- CR 509.1g: is this creature blocking? Combat.blockers is keyed by ATTACKER, so
--- the answer is membership in some attacker's set rather than a key lookup, or
--- in Combat.blockingNothing once every attacker it blocked has left combat.
---
--- Built on blockingOf, so Parun.Engine.Projection's live Filter.blocking and the
--- CR 608.2h record Parun.Types.LastKnown.blocking keeps cannot answer it
--- differently -- sourceIsToken's posture one field over.
+-- CR 509.1g.
 isBlocking :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isBlocking oid = Maybe.isJust . blockingOf oid
 
--- CR 506.5: is this creature blocking, and no other creature? A creature left
--- blocking nothing (Combat.blockingNothing) still counts, as itself or as the
--- other. The one reading behind the live Filter.blockingAlone and CR 608.2h's
--- LastKnown.blockingAlone.
+-- CR 506.5. A creature left blocking nothing (Combat.blockingNothing) still
+-- counts, as itself or as the other.
 isBlockingAlone :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isBlockingAlone oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
    in Set.unions (Combat.blockingNothing c : Map.elems (Combat.blockers c)) == Set.singleton oid
 
 -- CR 509.1g: WHICH attackers this creature is blocking, Nothing where it is not
--- blocking. The ONE fold: an empty set is a creature in Combat.blockingNothing,
--- still blocking once every attacker it blocked has left combat.
+-- blocking. An empty set is a creature in Combat.blockingNothing, still
+-- blocking once every attacker it blocked has left combat.
 blockingOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Set.Set ObjectId.ObjectId)
 blockingOf oid gs =
   let c = TurnRegisters.combat (GameState.turn gs)
@@ -1408,23 +1303,19 @@ standingBands :: Combat.Combat -> [Set.Set ObjectId.ObjectId]
 standingBands c = fmap (Set.intersection (Map.keysSet (Combat.attackers c))) (Combat.bands c)
 
 -- CR 702.22c / 702.22f: the other creatures in this attacker's band that are
--- still attacking; empty when it is in none. Parun.Engine.Combat's blocks,
--- Filter.View's `bandmates` and LastKnown.bandmates all read it.
+-- still attacking; empty when it is in none.
 bandmatesOf :: ObjectId.ObjectId -> Combat.Combat -> Set.Set ObjectId.ObjectId
 bandmatesOf oid c =
   Set.delete oid (Set.unions (filter (Set.member oid) (standingBands c)))
 
--- CR 303.4b: WHICH object this one is attached to -- what an Aura "enchants".
--- Nothing where it is attached to nothing, and where it is attached to a PLAYER
--- (CR 303.4's other destination), which is why Affected.Attached and
--- Affected.AttachedPlayerControls are two arms. No projection at all, so a
--- caller inside the layer fold may ask it.
+-- CR 303.4b: WHICH object this one is attached to. Nothing also where it is
+-- attached to a PLAYER (enchantedPlayerOf). No projection at all, so a caller
+-- inside the layer fold may ask it.
 hostOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 hostOf oid gs = lookupObject oid gs >>= Object.attachedTo >>= Recipient.objectOf
 
--- CR 303.4b's other destination: WHICH PLAYER this object is attached to --
--- what an enchant-player Aura "enchants". hostOf's twin, Nothing where the
--- object is attached to nothing or to an object, and likewise no projection.
+-- CR 303.4b: WHICH PLAYER this object is attached to, likewise with no
+-- projection.
 enchantedPlayerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 enchantedPlayerOf oid gs = lookupObject oid gs >>= Object.attachedTo >>= Recipient.playerOf
 
@@ -1432,21 +1323,18 @@ enchantedPlayerOf oid gs = lookupObject oid gs >>= Object.attachedTo >>= Recipie
 lastChoseWord :: Natural.Type.Natural -> Maybe (Map.Map PlayerId.PlayerId Natural.Type.Natural) -> Set.Set PlayerId.PlayerId
 lastChoseWord n = foldMap (Map.keysSet . Map.filter (== n))
 
--- hostOf through CR 608.2h: for an object that has left, what it was attached
--- to as it left (Parun.Types.LastKnown.host).
+-- hostOf through CR 608.2h: for an object that has left, as it left.
 hostWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 hostWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (hostOf oid gs)) (Recipient.objectOf <=< LastKnown.host) oid gs)
 
--- enchantedPlayerOf through CR 608.2h: for an Aura that has left, the player it
--- enchanted as it left (Parun.Types.LastKnown.host), which CR 603.10a's
--- look-back asks of a curse that died beside the creature.
+-- enchantedPlayerOf through CR 608.2h: for an Aura that has left, as it left
+-- (CR 603.10a).
 enchantedPlayerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 enchantedPlayerWithLastKnown oid gs = Monad.join (liveOrLastKnown (const (enchantedPlayerOf oid gs)) (Recipient.playerOf <=< LastKnown.host) oid gs)
 
--- CR 303.4b / 301.5a with the arrow turned round: the permanents attached to
--- this one, by a sweep of the battlefield, since the link is kept on the
--- ATTACHED permanent. Compared through Recipient.objectOf: a host is the same
--- host whichever tag Object.attachedTo carries.
+-- CR 303.4b / 301.5a: the permanents attached to this one. Compared through
+-- Recipient.objectOf: a host is the same host whichever tag Object.attachedTo
+-- carries.
 attachments :: ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 attachments oid gs =
   Set.filter
@@ -1467,8 +1355,7 @@ pileHolderOf oid gs = case lookupObject oid gs of
     _ -> Nothing
   Nothing -> Foldable.asum (fmap (pileHolderIn Nothing oid) [GameState.library gs, GameState.hand gs, GameState.graveyard gs])
 
--- The player whose pile in one per-player zone holds the id: the hinted
--- player's pile first, then every pile.
+-- The hinted player's pile first, then every pile.
 pileHolderIn :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId) -> Maybe PlayerId.PlayerId
 pileHolderIn hint oid piles = case hint of
   Just pid | maybe False (Foldable.elem oid) (Map.lookup pid piles) -> Just pid
@@ -1479,20 +1366,18 @@ pileHolderIn hint oid piles = case hint of
 mintIdentity :: ObjectId.ObjectId -> PlayerId.PlayerId -> CardIdentity.CardIdentity
 mintIdentity oid pid = CardIdentity.MkCardIdentity {CardIdentity.serial = Word64.toNatural (ObjectId.unwrap oid), CardIdentity.startingOwner = pid}
 
--- | A card's object as it first exists under `oid`, owned by `pid`, before
--- anything has happened to it: Object.new with the card's identity minted.
+-- | Object.new with the card's identity minted.
 cardObject :: ObjectId.ObjectId -> PlayerId.PlayerId -> PrintingId.PrintingId -> Zone.Zone -> Timestamp.Timestamp -> Object.Object
 cardObject oid pid printingId zone ts =
   (Object.new pid (Source.OfCard printingId) zone ts) {Object.identity = Just (mintIdentity oid pid)}
 
 -- CR 108.3 / 407.3: this player now owns the object. A write on the object as
--- it stands and not a zone change, so CR 400.7 mints nothing; CR 400.3 reads
--- the new owner at its next move. Unknown ids are left alone.
+-- it stands and not a zone change, so CR 400.7 mints nothing.
 --
 -- CR 110.2: control does not follow. A permanent or spell whose default
 -- controller is the owner fallback (Object.enteredUnder Nothing) has that
--- controller pinned first. Proved by
--- data/scenarios/ante/ante-timmerian-fiends-the-artifact-dies-under-its-old-owners-control.json.
+-- controller pinned first
+-- (data/scenarios/ante/ante-timmerian-fiends-the-artifact-dies-under-its-old-owners-control.json).
 setOwner :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 setOwner oid pid gs =
   let pinned obj
@@ -1500,11 +1385,9 @@ setOwner oid pid gs =
         | otherwise = obj
    in gs {GameState.objects = Map.adjust (\obj -> (pinned obj) {Object.owner = pid}) oid (GameState.objects gs)}
 
--- Remove an object from the game: out of its zone AND the object table, so
--- nothing can look it up afterwards. No zone change happens, so nothing arrives
--- and CR 400.7 mints no new incarnation; what the object leaves behind (its CR
--- 608.2h record, its combat entries, its side tables) is the caller's. Unknown
--- ids are left alone.
+-- Remove an object from the game: out of its zone AND the object table. No zone
+-- change happens; what the object leaves behind (its CR 608.2h record, its
+-- combat entries, its side tables) is the caller's.
 deleteObject :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 deleteObject oid gs = case lookupObject oid gs of
   Nothing -> gs
@@ -1526,12 +1409,10 @@ arrivingUnder under oid gs = case lookupObject oid gs of
 -- CR 608.2f / 614.4 / 614.17a: the live board with the permanents an earlier
 -- instruction of the event under way took off the battlefield
 -- (EnclosingEvent.departed) put back: their effects existed before the event,
--- so an entry or damage it contains is subject to them. Nothing where there are
--- none. What an entry of the event itself takes (devour) is
--- withEntryDeparted's. The scenarios
--- goblin-welder-sacrificing-orb-of-dreams-returns-an-artifact-tapped and
--- goblin-welder-sacrificing-an-animated-worms-of-the-earth-returns-no-artifact-land
--- prove it.
+-- so an entry or damage it contains is subject to them
+-- (goblin-welder-sacrificing-orb-of-dreams-returns-an-artifact-tapped). Nothing
+-- where there are none. What an entry of the event itself takes (devour) is
+-- withEntryDeparted's.
 withDeparted :: GameState.GameState -> Maybe GameState.GameState
 withDeparted gs = do
   enclosing <- Snapshots.enclosingEvent (GameState.snapshots gs)
@@ -1539,7 +1420,6 @@ withDeparted gs = do
   Monad.guard (not (Set.null departed))
   pure (putBack departed (EnclosingEvent.board enclosing) gs)
 
--- `gs` with these permanents of an earlier board back on the battlefield.
 putBack :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState -> GameState.GameState
 putBack departed board gs =
   gs
@@ -1551,9 +1431,8 @@ putBack departed board gs =
 -- under way have themselves taken off the battlefield back as well, for
 -- everything entering in that event. Nothing where they took nothing. One
 -- turned face down before it was taken stays gone, having had no text to
--- outlast it (CR 708.2a); the scenario
--- cr-614-4-bears-beside-an-elder-devouring-a-face-down-imposing-sovereign-enter-untapped
--- proves it.
+-- outlast it (CR 708.2a;
+-- cr-614-4-bears-beside-an-elder-devouring-a-face-down-imposing-sovereign-enter-untapped).
 -- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
 withEntryDeparted :: GameState.GameState -> Maybe GameState.GameState
 withEntryDeparted gs = do
@@ -1583,11 +1462,11 @@ endEntryEvent gs =
 
 -- CR 614.12: `gs` with the life totals, and the life changes on record, of
 -- the board the event's first entry began on, which is what an entry's
--- condition reads: Lakeside Shack's ruling (2024-09-20) uses the totals from
--- before a shock land beside it is paid for. An amount reads them live.
--- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md.
--- Proved by the cr-614-12-lakeside-shack-* and -mounted-dreadknight-* scenarios
--- in data/scenarios/entry-replacement.
+-- condition reads (Lakeside Shack's ruling, 2024-09-20). An amount reads them
+-- live.
+-- docs/decisions/whether-an-entry-s-effects-outlast-what-the-same-event-removes.md
+-- (the cr-614-12-lakeside-shack-* and -mounted-dreadknight-* scenarios in
+-- data/scenarios/entry-replacement).
 lifeAsEntryBegan :: GameState.GameState -> GameState.GameState
 lifeAsEntryBegan gs = case Snapshots.boardAsEntryBegan (GameState.snapshots gs) of
   Just began
@@ -1602,23 +1481,20 @@ lifeAsEntryBegan gs = case Snapshots.boardAsEntryBegan (GameState.snapshots gs) 
   _ -> gs
 
 -- CR 614.12a / 614.17a: the board what an entry asks is judged on while its
--- loop runs: withEntryDeparted's or withDeparted's, the live one where nothing
--- departed or nothing is entering. The cr-614-17a-goblin-welder-* scenarios prove it.
+-- loop runs, the live one where nothing departed or nothing is entering (the
+-- cr-614-17a-goblin-welder-* scenarios).
 entryBoard :: GameState.GameState -> GameState.GameState
 entryBoard gs
   | Map.null (Scratch.enteringSubjects (GameState.scratch gs)) = gs
   | otherwise = Maybe.fromMaybe (eventBoard gs) (withEntryDeparted gs)
 
--- CR 614.4 / 615.12: the board what damage asks is judged on: withDeparted's,
--- the live one where nothing departed.
+-- CR 614.4 / 615.12: the board what damage asks is judged on.
 eventBoard :: GameState.GameState -> GameState.GameState
 eventBoard gs = Maybe.fromMaybe gs (withDeparted gs)
 
 -- CR 608.2f / 614.12: what enters beside `oid`: the `given` siblings, and
 -- inside one action (Parun.Engine.Event.Record.together) what an EARLIER call
--- put onto the battlefield -- Ornate Imitations' later numbers and Mirror
--- Match's later tokens. data/scenarios/restamp's cr-614-12-608-2f-* scenarios
--- prove both.
+-- put onto the battlefield (data/scenarios/restamp's cr-614-12-608-2f-*).
 entryBatch :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 entryBatch given oid gs =
   Set.delete oid (given <> foldMap (Set.fromList . Foldable.toList . EnteringTogether.arrivals) (Scratch.enteringTogether (GameState.scratch gs)))
@@ -1637,8 +1513,6 @@ removeFromZones :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameSta
 removeFromZones oid gs =
   let found = lookupObject oid gs
       owner = fmap Object.owner found
-      -- Only the zone the object says it is in is searched; an unknown id
-      -- searches every pile.
       searched zone = maybe True ((== zone) . Object.zone) found
       -- CR 400.1: out of the pile that holds it, never Object.owner's, which an
       -- ownership change can have moved first. The owner's pile is only probed
@@ -1653,13 +1527,8 @@ removeFromZones oid gs =
           GameState.hand = fromPile Zone.Hand (GameState.hand gs),
           GameState.graveyard = fromPile Zone.Graveyard (GameState.graveyard gs),
           GameState.battlefield = Set.delete oid (GameState.battlefield gs),
-          -- CR 702.26k: "phased-out permanents owned by a player who leaves the game
-          -- also leave the game", one of the three rules on the far side of CR 702.26b's
-          -- "except for rules and effects that specifically mention phased-out
-          -- permanents" -- so the battlefield line above does not reach them and this
-          -- one has to. Rule 702.26k's second sentence ("this doesn't cause zone-change
-          -- abilities to trigger") is free: nothing here funnels through
-          -- Parun.Engine.Event.Core.
+          -- CR 702.26k: a phased-out permanent leaves with its owner too, and the
+          -- battlefield line above does not reach it.
           GameState.phasedOut = Map.delete oid (GameState.phasedOut gs),
           GameState.exile = Set.delete oid (GameState.exile gs),
           GameState.command = Set.delete oid (GameState.command gs),
@@ -1714,8 +1583,7 @@ returnToOrigin oid origin gs =
         Zone.Stack -> gs
 
 -- CR 401.2: a library is an ORDERED pile, so an arrival needs the END it
--- arrives at. The Seq's HEAD is the top (CR 121.1), so Top prepends and Bottom
--- appends.
+-- arrives at. The Seq's HEAD is the top (CR 121.1).
 --
 -- Every other zone ignores the position: the shared zones here are unordered
 -- Sets, a hand's order is its player's (CR 402.3), and the graveyard and the
@@ -1742,11 +1610,10 @@ allStacks :: GameState.GameState -> [ObjectId.ObjectId]
 allStacks gs = TurnRegisters.stack (GameState.turn gs) <> foldMap TurnRegisters.stack (GameState.parkedTurns gs)
 
 -- CR 405.2: put an object on top of the stack, noting `since`, the first event
--- group that counts as after it (TurnRegisters.stackedIn): CR 610.3a's "after that
--- spell or ability was put onto the stack", the group current as it arrives,
--- or CR 610.3b's "after that ability triggered", the one after its trigger
--- event's (Engine.placeOne). Every arrival goes through here, so CR 104.4b's
--- chains are counted here.
+-- group that counts as after it (TurnRegisters.stackedIn): for CR 610.3a the
+-- group current as it arrives, for CR 610.3b the one after its trigger event's
+-- (Engine.placeOne). Every arrival goes through here, so CR 104.4b's chains are
+-- counted here.
 putOnStack :: EventGroup.EventGroup -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 putOnStack since oid gs =
   gs
@@ -1760,24 +1627,20 @@ putOnStack since oid gs =
 
 -- Move a card already in a library to this many cards down from its top, 0
 -- being the top; a depth past the bottom lands on the bottom (Seq.insertAt's
--- clamp, which is CR 401.7). The placement insertIntoZone's two ends cannot
--- say: Parun.Types.LibraryDepth's and Parun.Types.LibraryPlacement.Beneath's.
+-- clamp, which is CR 401.7).
 sinkInLibrary :: Int -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 sinkInLibrary depth pid oid gs = gs {GameState.library = Map.adjust (Seq.insertAt depth oid . Seq.filter (/= oid)) pid (GameState.library gs)}
 
 -- CR 608.2n: an ability leaves the stack and CEASES TO EXIST. NOT a zone
 -- change, so it never goes through Parun.Engine.Event.Core.changeZone: nothing
 -- arrives, so CR 400.7 mints no new incarnation and CR 614 has no destination
--- to replace.
---
--- The one way a stack object not represented by a card ceases to exist, and in
--- this layer because Parun.Engine.Event.Counterspell.counter cannot import
--- Parun.Engine.Resolve.
+-- to replace. The one way a stack object not represented by a card ceases to
+-- exist.
 --
 -- An ability is filed in Snapshots.stackArchive as it ceases, CR 608.2h's last
--- known information for an effect that names it afterwards.
--- data/scenarios/event-trigger's "CR 608.2h Rings of Brighthearth copies an
--- ability countered while its trigger waits" proves it.
+-- known information for an effect that names it afterwards
+-- (data/scenarios/event-trigger's "CR 608.2h Rings of Brighthearth copies an
+-- ability countered while its trigger waits").
 cease :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 cease oid gs =
   let archived = case lookupObject oid gs of
@@ -1785,55 +1648,40 @@ cease oid gs =
         _ -> gs
    in deleteObject oid archived
 
--- The card an object is a copy of. Nothing when the id is unknown.
 cardOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Card.Type.Card
 cardOf oid gs = cardOfSource gs (fmap Object.source (lookupObject oid gs))
 
--- CR 608.2h: `cardOf` for an object that may already be gone, the live object
--- first, then the record filed under its old id. For the printed card, whose CR
--- 603.7 delayed-ability declarations are never projected;
--- Projection.viewWithLastKnown is the same fallback for CHARACTERISTICS.
+-- CR 608.2h: `cardOf` for an object that may already be gone. For the printed
+-- card, whose CR 603.7 delayed-ability declarations are never projected.
 --
--- A separate name rather than widening `cardOf`, which would quietly resurrect
--- a departed permanent for every projection and quantity read through it.
+-- Not a widening of `cardOf`, which would quietly resurrect a departed permanent
+-- for every projection and quantity read through it.
 cardOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe Card.Type.Card
 cardOfWithLastKnown oid gs = cardOfSource gs (sourceOfWithLastKnown oid gs)
 
--- The card behind a Source, if it has one. An ability on the stack does not: it
--- is an object in its own right (CR 113.1c), and the card is its SOURCE's.
---
--- Takes the GameState because the three card-shaped constructors name their
--- printing rather than carrying it (#1592). Both callers above already held it.
+-- An ability on the stack has none: it is an object in its own right (CR 113.1c),
+-- and the card is its SOURCE's.
 cardOfSource :: GameState.GameState -> Maybe Source.Source -> Maybe Card.Type.Card
 cardOfSource gs mSource = case mSource of
   Nothing -> Nothing
   Just source -> case source of
     Source.OfCard pid -> cardOfPrinting pid gs
-    -- CR 713.5c: "the object represented by those cards has only the
-    -- characteristics of the combined back face", so the result printing answers
-    -- and every reader past this point needs to know nothing about melding. The
-    -- components are read by `componentsOf` below and by nothing else.
+    -- CR 713.5c: the combined back face.
     Source.OfMeld meld -> cardOfPrinting (MeldSource.result meld) gs
-    -- CR 731.2a: the topmost component, which is the head of the list, and every
-    -- reader past this point needs to know nothing about merging. The rest are
-    -- read by `componentsOf` below and -- for CR 702.140e's added abilities --
-    -- by Parun.Engine.Projection.View.withMergedAbilities.
+    -- CR 731.2a: the topmost component, which is the head of the list. CR
+    -- 702.140e's added abilities are
+    -- Parun.Engine.Projection.View.withMergedAbilities's.
     Source.OfMerge components -> cardOfPrinting (printingOfComponent (ShownComponent.component (NonEmpty.head components))) gs
     Source.OfToken pid -> cardOfPrinting pid gs
     Source.OfAbility _ -> Nothing
     Source.OfTrigger _ -> Nothing
     Source.OfEmblem pid -> cardOfPrinting pid gs
-    -- CR 707.10 / 707.2: the copied spell's printing, so every characteristic
-    -- read resolves as the original's does. What the copy is a copy OF is the
-    -- snapshot at Binding.copyOf, layer 1 (CR 613.1a); this is only where the
-    -- text a reader past the projection sees comes from -- CreateCopy's token
-    -- takes the same posture, and its comment says why the pair must move
-    -- together.
+    -- CR 707.10 / 707.2: the copied spell's printing. What the copy is a copy OF
+    -- is the snapshot at Binding.copyOf, layer 1 (CR 613.1a).
     Source.OfSpellCopy pid -> cardOfPrinting pid gs
-    -- CR 723.3c's "those characteristics become the copy's normal
-    -- characteristics": the interned one-faced printing IS that copy's card. CR
-    -- 707.12's copy names the copied card's printing instead, and carries a
-    -- snapshot only where the card it copied had one.
+    -- CR 723.3c: the interned one-faced printing IS that copy's card. CR 707.12's
+    -- copy names the copied card's printing instead, and carries a snapshot only
+    -- where the card it copied had one.
     Source.OfCardCopy pid -> cardOfPrinting pid gs
     Source.OfInherentTrigger _ -> Nothing
 
@@ -1842,9 +1690,8 @@ cardOfPrinting pid gs = case printingOf pid gs of
   Nothing -> Nothing
   Just printing -> Just $! Printing.card printing
 
--- `cardOfSource` above as an ID, to hand the same printing to a NEW object: CR
--- 707.12's copy of a card. Nothing for a source with no card and no interned
--- characteristics behind it.
+-- `cardOfSource` above as an ID, to hand the same printing to a NEW object (CR
+-- 707.12).
 printingIdOfSource :: Source.Source -> Maybe PrintingId.PrintingId
 printingIdOfSource source = case source of
   Source.OfCard pid -> Just pid
@@ -1865,22 +1712,17 @@ printingIdOfSource source = case source of
 -- merge recorded them.
 --
 -- EMPTY rather than a singleton for OfCard: a one-card object has nothing for
--- CR 713.8's split to do. A reader wanting the ordinary card asks
--- `cardOfSource`.
---
--- COMPONENTS rather than bare printings, since CR 731.2d and 731.3 ask which of
--- them is a token.
+-- CR 713.8's split to do. COMPONENTS rather than bare printings, since CR 731.2d
+-- and 731.3 ask which of them is a token.
 --
 -- FLATTENED past a melded component (CR 731.2's mutate onto a melded
--- permanent): CR 731.3 moves each individual component and CR 713.8 says a
--- melded permanent is two cards. The unflattened list, which CR 731.2a's
--- topmost read wants, is `mergeComponentsOf` below.
+-- permanent), CR 731.3 moving each individual component; `mergeComponentsOf`
+-- below is the unflattened list.
 componentsOf :: Source.Source -> Seq.Seq MergeComponent.MergeComponent
 componentsOf source = case source of
   -- CR 701.42b keeps a token out of a meld pair, so both components are cards.
   Source.OfMeld meld -> meldCardComponents meld
-  -- CR 731.2, in top-to-bottom order, which is the order CR 731.3a's arrangement
-  -- prompt offers and CR 702.140e's ability fold reads.
+  -- CR 731.2, in top-to-bottom order.
   Source.OfMerge components -> foldMap (cardComponentsOf . ShownComponent.component) (Seq.fromList (NonEmpty.toList components))
   Source.OfCard _ -> Seq.empty
   Source.OfToken _ -> Seq.empty
@@ -1891,9 +1733,8 @@ componentsOf source = case source of
   Source.OfCardCopy _ -> Seq.empty
   Source.OfInherentTrigger _ -> Seq.empty
 
--- One component's cards, which is `componentsOf`'s flattening one component at a
--- time: a melded component is CR 713.8's two cards, and every other component
--- is itself.
+-- `componentsOf`'s flattening one component at a time: a melded component is CR
+-- 713.8's two cards.
 cardComponentsOf :: MergeComponent.MergeComponent -> Seq.Seq MergeComponent.MergeComponent
 cardComponentsOf component = case component of
   MergeComponent.OfMeld meld -> meldCardComponents meld
@@ -1916,12 +1757,10 @@ printingOfComponent component = case component of
   MergeComponent.OfToken pid -> pid
   MergeComponent.OfMeld meld -> MeldSource.result meld
 
--- `cardOf` for a member of a HAND. An emblem answers Nothing where `cardOf`
--- answers a card: CR 114.5 keeps an emblem off the battlefield, and CR 114.1
--- puts it in the command zone, so the arm states what a hand can hold rather
--- than covering a case a hand can reach.
+-- `cardOf` for a member of a HAND. An emblem answers Nothing (CR 114.1, 114.5),
+-- a case no hand can reach.
 --
--- The PRINTED card: an effect that changes a card in hand (#160) is read off the
+-- The PRINTED card: an effect that changes a card in hand is read off the
 -- projection by the caller.
 cardOfHandMember :: ObjectId.ObjectId -> GameState.GameState -> Maybe Card.Type.Card
 cardOfHandMember oid gs = do
@@ -1930,13 +1769,9 @@ cardOfHandMember oid gs = do
     Source.OfEmblem _ -> Nothing
     source -> cardOfSource gs (Just source)
 
--- Narrow a card down to the face a (possibly absent) chosen name picks out: CR
--- 709.3b's half of resolveFaceFor below.
---
--- Nothing answers with the layout's own view (CR 709.4 / 712.6a): a split
--- card's two halves combined. Just n answers with only that named half's
--- characteristics, looked up against the object's own STORED card, never a
--- projected one.
+-- Narrow a card down to the face a (possibly absent) chosen name picks out (CR
+-- 709.3b), looked up against the object's own STORED card, never a projected
+-- one. Nothing answers with the layout's own view (CR 709.4 / 712.6a).
 resolveFace :: Maybe CardName.CardName -> Card.Type.Card -> Face.Face Card.Type.Card
 resolveFace mName card = case mName of
   Nothing -> Card.combined card
@@ -1947,27 +1782,25 @@ resolveFace mName card = case mName of
   -- stamp's half, which resolveFaceFor answers before asking this.
   Just n -> case Card.faceNamed n card of
     Just face -> face
-    -- CR 702.102b: the one name that resolves to no half and is not a bug is a
-    -- FUSED split spell's, whose combined name (CR 709.4a) is none of the
-    -- card's own faces. It resolves to the combined characteristics plus both
-    -- halves' payload (CR 702.102d). Asked of the name alone and never of fuse,
-    -- which an effect may have granted only while the card lay in a hand.
+    -- CR 702.102b: a FUSED split spell's combined name (CR 709.4a) is none of
+    -- the card's own faces. It resolves to the combined characteristics plus
+    -- both halves' payload (CR 702.102d). Asked of the name alone and never of
+    -- fuse, which an effect may have granted only while the card lay in a hand.
     Nothing -> case Card.fusedFace card of
       Just fused | Face.name fused == n -> fused
       _ -> Card.combined card
 
 -- resolveFace for a reader that has the OBJECT and not just its chosen half. A
 -- Room on the battlefield has its halves combined MINUS every locked one's name,
--- mana cost and rules text (CR 709.5, Card.roomFace), read off its unlocked
--- designations. Gated on the BATTLEFIELD, CR 709.5c's own scope: elsewhere a Room
--- has none, and reading that as no unlocked halves would leave it no name and no
--- text.
+-- mana cost and rules text (CR 709.5, Card.roomFace). Gated on the BATTLEFIELD,
+-- CR 709.5c's own scope: elsewhere a Room has no unlocked designations, and
+-- reading that as no unlocked halves would leave it no name and no text.
 resolveFaceFor :: Maybe Object.Object -> Card.Type.Card -> Face.Face Card.Type.Card
 resolveFaceFor mObj card = case mObj of
   -- CR 707.3 / 110.5c: ahead of the flip arm below, because a flipped permanent
-  -- that became a copy of a Room has the copied halves, and its status has no
-  -- effect on them. data/scenarios/flip's "CR 110.5c a flipped Tok-Tok Mirrorweave
-  -- makes a copy of an animated Room is that Room" proves the order.
+  -- that became a copy of a Room has the copied halves (data/scenarios/flip's "CR
+  -- 110.5c a flipped Tok-Tok Mirrorweave makes a copy of an animated Room is that
+  -- Room").
   Just obj
     | Just halves <- halvesCardOf obj card,
       Object.zone obj == Zone.Battlefield ->
@@ -1994,16 +1827,15 @@ resolveFaceFor mObj card = case mObj of
 
 -- CR 709.4a: the NAMES the object shows, one arm for each of resolveFaceFor's, in
 -- the same order: the two must not disagree about which halves are showing.
--- Separate because Face.name is the halves' names joined for rendering
--- (Parun.Engine.Card.merge2), which is not a name the object has.
+-- Face.name is the halves' names joined for rendering, which is not a name the
+-- object has.
 namesFor :: Maybe Object.Object -> Card.Type.Card -> Set.Set CardName.CardName
 namesFor mObj card = case mObj of
   Just obj
     | Just halves <- halvesCardOf obj card,
       Object.zone obj == Zone.Battlefield ->
         Card.roomNames (Object.unlockedHalves obj) halves
-  -- CR 710.2: a flipped permanent has the alternative half's name and not the
-  -- normal one. CR 710.5's CHOICE of that name off an unflipped card is
+  -- CR 710.2. CR 710.5's CHOICE of that name off an unflipped card is
   -- Prompt.ChooseCardName's, which offers no candidate list.
   Just obj
     | Object.flipped obj,
@@ -2013,35 +1845,28 @@ namesFor mObj card = case mObj of
     | Just half <- copiedHalfOf obj ->
         Set.singleton (Face.name half)
   _ -> case mObj >>= shownFace of
-    -- CR 709.4 / 712.6a / 716.4: the layout's own view, whose names are its
-    -- contributing halves'.
+    -- CR 709.4 / 712.6a / 716.4: the layout's own view.
     Nothing -> Card.combinedNames card
-    -- CR 709.3b: a spell on the stack has only the named half's
-    -- characteristics, so only that half's name -- with resolveFace's fallback
-    -- to the combined view for a name that resolves to no face.
+    -- CR 709.3b, with resolveFace's fallback for a name that resolves to no face.
     Just n -> maybe (Card.combinedNames card) (Set.singleton . Face.name) (Card.faceNamed n card)
 
 -- CR 709.5 / 709.5b: the card whose HALVES this object has, a copiable value: the
 -- copy snapshot's when it is copying something, its own printed card's otherwise.
--- A snapshot that carries no halves ends the question (CR 707.2). The unlocked
--- designations are not copied (CR 709.5d): data/scenarios/room's "CR 709.5 a permanent
--- that copied a Room enters with neither door unlocked" proves it.
+-- The unlocked designations are not copied (CR 709.5d; data/scenarios/room's "CR
+-- 709.5 a permanent that copied a Room enters with neither door unlocked").
 halvesCardOf :: Object.Object -> Card.Type.Card -> Maybe Card.Type.Card
 halvesCardOf = copiableOf PC.halves (\card -> if Card.hasSharedTypeLine card then Just card else Nothing)
 
 -- CR 707.2: an alternative characteristic this object has -- its copy stamp's
 -- (`fromStamp`) when it has one, its printed card's (`fromCard`) otherwise. A
 -- stamp lacking it ends the question rather than falling back to the printed
--- card, since a copy has only the copied object's values. The one shape
--- halvesCardOf above, prepareSpellOf and alternativeSpellOf below share.
+-- card.
 copiableOf :: (PC.ProjectedCharacteristics -> Maybe a) -> (Card.Type.Card -> Maybe a) -> Object.Object -> Card.Type.Card -> Maybe a
 copiableOf fromStamp fromCard obj card = maybe (fromCard card) fromStamp (copyStampOf obj)
 
 -- `value` for a caller that holds only the id, asked of the object as layer 1a
--- leaves it (`lookupLayerOne`). FACE UP only, which is CR 708.2: a face-down
--- object has only the characteristics its allower listed, so none of these
--- however its card is printed; data/scenarios/room's "CR 708.2 a manifested Room
--- has no doors to unlock" proves it.
+-- leaves it (`lookupLayerOne`). FACE UP only (CR 708.2; data/scenarios/room's "CR
+-- 708.2 a manifested Room has no doors to unlock").
 faceUpCopiable :: (Object.Object -> Card.Type.Card -> Maybe a) -> ObjectId.ObjectId -> GameState.GameState -> Maybe a
 faceUpCopiable value oid gs = do
   obj <- lookupLayerOne oid gs
@@ -2060,20 +1885,17 @@ copyStampOf obj = case Binding.copyOf (Object.bindings obj) of
 
 -- CR 707.2 / 601.2a-f / 601.3: `face` with the cast-time values its copy stamp
 -- carries laid over it, so a card carrying copiable values other than its
--- printing's is cast at the copied card's price, under its rules and as it.
--- data/scenarios/conjure's "a duplicate of a Clone costs / owes / offers /
--- takes / has" cases prove every field but the cost choices. A stored copy
--- row's stamp is laid in by `lookupLayerOne`, so a card that is a Missile drops
--- its printed ones: the bombardment scenarios on Serra Avenger and Dragon's
--- Prey prove it.
+-- printing's is cast at the copied card's price, under its rules and as it
+-- (data/scenarios/conjure's "a duplicate of a Clone costs / owes / offers /
+-- takes / has" cases). A stored copy row's stamp is laid in by `lookupLayerOne`,
+-- so a card that is a Missile drops its printed ones
+-- (bombardment-lifts-serra-avengers-casting-restriction).
 --
 -- The stamp describes the card's NORMAL characteristics, so it is laid over the
 -- front face alone: an Adventure (CR 716.3a) and a face-down spell (CR 708.4)
--- are cast with only their own. data/scenarios/conjure's "CR 716.3a a duplicate
--- of Flaxen Intruder" proves the first.
---
--- A stamp's halves and Adventure or Omen half are already the copied card's own
--- faces, so this leaves them alone.
+-- are cast with only their own (data/scenarios/conjure's "CR 716.3a a duplicate
+-- of Flaxen Intruder"). A stamp's halves and Adventure or Omen half are already
+-- the copied card's own faces.
 castingFaceOf :: Object.Object -> Card.Type.Card -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
 castingFaceOf obj card face = case copyStampOf obj of
   Just stamp
@@ -2090,10 +1912,10 @@ castingFaceOf obj card face = case copyStampOf obj of
 
 -- CR 707.2 / 709.3 / 716.3 / 721.3: the faces this object may be cast as. Off
 -- its copy stamp when it has one, since the halves (CR 709.5b) and the
--- Adventure or Omen half (CR 716.2b, 721.2b) are copiable values.
--- data/scenarios/conjure's "CR 707.2/709.5b a duplicate of a copied Room is
+-- Adventure or Omen half (CR 716.2b, 721.2b) are copiable values
+-- (data/scenarios/conjure's "CR 707.2/709.5b a duplicate of a copied Room is
 -- cast as a door" and "CR 707.2/716.2b a duplicate of a Clone of Flaxen
--- Intruder is cast as Welcome Home" prove the two stamped arms.
+-- Intruder is cast as Welcome Home").
 castableFacesOf :: Object.Object -> Card.Type.Card -> [Face.Face Card.Type.Card]
 castableFacesOf obj card = case copyStampOf obj of
   Nothing -> Card.castableFaces card
@@ -2103,11 +1925,10 @@ castableFacesOf obj card = case copyStampOf obj of
 
 -- CR 305.1 / 707.2: the faces this object may be PLAYED as a land. A copy
 -- stamp's card types decide: a card carrying a land's copiable values plays as
--- that land, and one carrying anything else offers no land face, the printed
--- card's back face included (CR 707.8). data/scenarios/conjure's "CR
--- 707.2/305.1 a duplicate of a Clone of Dryad Arbor" proves the first, and
--- bombardment-leaves-a-forest-no-land-to-play the second for a stored copy row,
--- which callers lay in through `lookupLayerOne`.
+-- that land (data/scenarios/conjure's "CR 707.2/305.1 a duplicate of a Clone of
+-- Dryad Arbor"), and one carrying anything else offers no land face, the printed
+-- card's back face included (CR 707.8;
+-- bombardment-leaves-a-forest-no-land-to-play).
 landFacesOf :: Object.Object -> Card.Type.Card -> [(Maybe CardName.CardName, Face.Face Card.Type.Card)]
 landFacesOf obj card = case copyStampOf obj of
   Nothing -> Card.landFaces card
@@ -2115,9 +1936,8 @@ landFacesOf obj card = case copyStampOf obj of
     | Set.member CardType.Land (PC.cardTypes stamp) -> [(Nothing, castingFaceOf obj card (Card.frontFace card))]
     | otherwise -> []
 
--- castableFacesOf above for a caller that holds only the id, asked of the
--- object as layer 1a leaves it (`lookupLayerOne`): the scenario
--- bombardment-leaves-a-split-card-no-half-to-cast-for-its-own-cost proves it.
+-- castableFacesOf of the object as layer 1a leaves it
+-- (bombardment-leaves-a-split-card-no-half-to-cast-for-its-own-cost).
 castableFacesOfId :: ObjectId.ObjectId -> GameState.GameState -> [Face.Face Card.Type.Card]
 castableFacesOfId oid gs = case (lookupLayerOne oid gs, cardOf oid gs) of
   (Just obj, Just card) -> castableFacesOf obj card
@@ -2130,8 +1950,6 @@ castingFaceNamed obj card name = case copyStampOf obj >>= stampHalfNamed name of
   Just half -> half
   Nothing -> castingFaceOf obj card (resolveFace (Just name) card)
 
--- The one of a copy stamp's halves, or its Adventure or Omen half, that `name`
--- names.
 stampHalfNamed :: CardName.CardName -> PC.ProjectedCharacteristics -> Maybe (Face.Face Card.Type.Card)
 stampHalfNamed name stamp =
   Foldable.asum
@@ -2140,7 +1958,7 @@ stampHalfNamed name stamp =
     ]
 
 -- CR 709.3b / 716.3b / 721.3b: the stamp's half this object's chosen name
--- (Object.face) singles out, the one a spell cast off castableFacesOf above has.
+-- (Object.face) singles out.
 copiedHalfOf :: Object.Object -> Maybe (Face.Face Card.Type.Card)
 copiedHalfOf obj = do
   name <- shownFace obj
@@ -2148,27 +1966,20 @@ copiedHalfOf obj = do
   stampHalfNamed name stamp
 
 -- CR 716.2b / 721.2b: the Adventure or Omen half this object has, a copiable
--- value -- and the value Parun.Engine.Projection.View.baseCharacteristics seeds
--- ProjectedCharacteristics.alternativeSpell from.
+-- value.
 alternativeSpellOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 alternativeSpellOf = faceUpCopiable (copiableOf PC.alternativeSpell Card.alternativeSpellFace)
 
--- CR 723.2a / 723.2b: the PREPARE SPELL this object has, a copiable value
--- (copiableOf), in every zone. CR 723.3c's "ignoring other exceptions" is about
--- CR 707.9's riders and does not license reading the printed card:
--- data/scenarios/preparation's "CR 723.2b a Clone of the Aviator becomes prepared and
--- mints a Jump copy" proves the difference.
+-- CR 723.2a / 723.2b: the PREPARE SPELL this object has, a copiable value, in
+-- every zone. CR 723.3c's "ignoring other exceptions" is about CR 707.9's riders
+-- and does not license reading the printed card (data/scenarios/preparation's "CR
+-- 723.2b a Clone of the Aviator becomes prepared and mints a Jump copy").
 prepareSpellOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 prepareSpellOf = faceUpCopiable (copiableOf PC.prepare Card.prepareFace)
 
--- halvesCardOf above by id, and what
--- Parun.Engine.Projection.View.baseCharacteristics seeds
--- ProjectedCharacteristics.halves from, so a copy of a copy of a Room goes on
--- carrying the doors.
---
--- Every zone, unlike resolveFaceFor's own gate: CR 709.5b makes the halves
--- copiable on the stack too, where CR 709.5c's designations are the
--- battlefield's alone.
+-- halvesCardOf by id. Every zone, unlike resolveFaceFor's own gate: CR 709.5b
+-- makes the halves copiable on the stack too, where CR 709.5c's designations are
+-- the battlefield's alone.
 halvesOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Card.Type.Card
 halvesOf = faceUpCopiable halvesCardOf
 
@@ -2196,47 +2007,36 @@ derivesFromCopiedHalves obj snapshot =
 --
 -- The seam every characteristic read goes through, so CR 708.2's substitution is
 -- HERE and nowhere else: a face-down object's listed values are its COPIABLE
--- values (CR 613.2b's layer 1b), not a continuous effect (Card.faceDownFace). The
--- object still HAS its card (faceUpFaceOf below).
+-- values (CR 613.2b's layer 1b), not a continuous effect.
 faceOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 faceOf oid gs = faceOfObject gs =<< lookupLayerOne oid gs
 
 -- `faceOf` for a caller that already holds the object: ONE lookup, since the
--- projection's CR 113.6 walks read a face per card in every hand and library; see
--- #1935.
+-- projection's CR 113.6 walks read a face per card in every hand and library.
 faceOfObject :: GameState.GameState -> Object.Object -> Maybe (Face.Face Card.Type.Card)
 faceOfObject gs obj = case Object.facing obj of
   Facing.FaceDown state -> Just (Card.faceDownFace (FaceDownState.listed state))
-  -- The face forced, as every caller reads it.
   Facing.FaceUp -> case cardOfSource gs (Just (Object.source obj)) of
     Nothing -> Nothing
     Just card -> Just $! resolveFaceFor (Just obj) card
 
--- CR 201.1 / 709.4a: the names of the object an id names -- `faceOf`'s plural
--- companion, and the value Parun.Engine.Projection.View.baseCharacteristics seeds
--- ProjectedCharacteristics.names from.
---
--- EMPTY for a face-down object (CR 708.2a) and for an id with no card behind it
--- (CR 405.1).
+-- CR 201.1 / 709.4a. EMPTY for a face-down object (CR 708.2a) and for an id with
+-- no card behind it (CR 405.1).
 namesOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set CardName.CardName
 namesOf oid gs = case fmap Object.facing (lookupObject oid gs) of
   Just (Facing.FaceDown _) -> Set.empty
   _ -> maybe Set.empty (namesFor (lookupLayerOne oid gs) . Printing.card) (printingOfObject oid gs)
 
--- CR 207.5: the colours circled on the printing behind an object, printed
--- rules text (CR 613.1) that baseCharacteristics seeds. None for a face-down
--- object, as `namesOf` above has no name for one (CR 708.2a).
+-- CR 207.5: the colours circled on the printing behind an object. None for a
+-- face-down object (CR 708.2a).
 circledOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set Color.Color
 circledOf oid gs = case fmap Object.facing (lookupObject oid gs) of
   Just (Facing.FaceDown _) -> Set.empty
   _ -> foldMap Printing.circled (printingOfObject oid gs)
 
--- `faceOf` IGNORING CR 708.2's substitution: what the object's own card shows,
--- whichever way up the object is, but never Card.faceDownFace.
---
--- For the morph and disguise costs a face-down permanent would have face up (CR
--- 702.37e, 702.168d), which a projected read cannot find, and for CR 708.8's
--- turning face up. Any other characteristic read wants faceOf.
+-- `faceOf` IGNORING CR 708.2's substitution, for the morph and disguise costs a
+-- face-down permanent would have face up (CR 702.37e, 702.168d) and for CR
+-- 708.8's turning face up. Any other characteristic read wants faceOf.
 faceUpFaceOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 faceUpFaceOf oid gs = do
   printing <- printingOfObject oid gs
@@ -2244,22 +2044,16 @@ faceUpFaceOf oid gs = do
 
 -- The faces a mana value is read off, which the caller adds up. Every mana
 -- value read goes through here rather than faceOf: CR 712.6d takes a
--- transformed permanent's from its FRONT face, while its every other
--- characteristic is its back face's.
+-- transformed permanent's from its FRONT face.
 --
 -- SEVERAL faces because a melded permanent sums its cards' front faces (CR
--- 202.3c, 713.5c); every other object answers with one, and an object with no
--- card behind it with none.
+-- 202.3c, 713.5c); an object with no card behind it answers none.
 --
 -- CR 708.2a's "no mana cost" is asked FIRST, ahead of the meld read and of CR
--- 712.6d: a face-down permanent has the listed characteristics and nothing
--- else, however many cards represent it.
---
--- CR 707.2 / 709.5: an object rebuilt from copied halves has the mana costs
--- those halves leave showing and none of its own card's, so it too is asked
--- ahead of the meld read and the front face. data/scenarios/room's "CR 709.5,
--- 202.3a" and "CR 709.5, 202.3c" and data/scenarios/conjure's "CR 709.3b,
--- 202.3d" prove it.
+-- 712.6d. An object rebuilt from copied halves (CR 707.2 / 709.5) has the mana
+-- costs those halves leave showing and none of its own card's, so it too is
+-- asked ahead of them (data/scenarios/room's "CR 709.5, 202.3a" and "CR 709.5,
+-- 202.3c", data/scenarios/conjure's "CR 709.3b, 202.3d").
 manaCostFacesOf :: ObjectId.ObjectId -> GameState.GameState -> Seq.Seq (Face.Face Card.Type.Card)
 manaCostFacesOf oid gs =
   let copiedHalvesFace = do
@@ -2272,10 +2066,8 @@ manaCostFacesOf oid gs =
         Just (Facing.FaceDown state) -> Seq.singleton (Card.faceDownFace (FaceDownState.listed state))
         _ | Just face <- copiedHalvesFace -> Seq.singleton face
         _ -> case fmap (meldComponentsOf . Object.source) (lookupObject oid gs) of
-          -- CR 202.3c: each COMPONENT's front face, and never the combined face the
-          -- rest of the object's characteristics come off (CR 713.5c) -- that face
-          -- prints no mana cost of its own, and CR 202.3a's exception for a melded
-          -- permanent is what keeps the 0 it would otherwise have off the answer.
+          -- CR 202.3c: each COMPONENT's front face, and never the combined face
+          -- (CR 713.5c), which prints no mana cost.
           Just components | not (Seq.null components) -> foldMap (frontFaceOfPrinting gs) components
           _ -> Seq.fromList . Maybe.maybeToList $ do
             printing <- printingOfObject oid gs
@@ -2283,18 +2075,14 @@ manaCostFacesOf oid gs =
             Just (Card.manaCostFace card (resolveFaceFor (lookupLayerOne oid gs) card))
 
 -- `componentsOf` NARROWED to a merged permanent (CR 731.2), TOP TO BOTTOM, for
--- CR 702.140e's abilities.
---
--- UNFLATTENED where `componentsOf` expands a melded component into its two
--- cards: CR 713.5c gives a melded one only its combined back face's abilities,
--- which is what `printingOfComponent` answers with. For the same reason a
--- melded permanent itself answers empty.
+-- CR 702.140e's abilities. UNFLATTENED: CR 713.5c gives a melded component only
+-- its combined back face's abilities, and for the same reason a melded permanent
+-- itself answers empty.
 mergeComponentsOf :: Source.Source -> Seq.Seq PrintingId.PrintingId
 mergeComponentsOf source = case source of
   Source.OfMerge components -> fmap (printingOfComponent . ShownComponent.component) (Seq.fromList (NonEmpty.toList components))
   Source.OfMeld _ -> Seq.empty
-  -- No copy of a card parun mints is on the battlefield to be merged INTO, as
-  -- Parun.Engine.Event.Merge.mergeComponents' own arm for it says.
+  -- No copy of a card is on the battlefield to be merged INTO.
   Source.OfCardCopy _ -> Seq.empty
   Source.OfCard _ -> Seq.empty
   Source.OfToken _ -> Seq.empty
@@ -2304,16 +2092,13 @@ mergeComponentsOf source = case source of
   Source.OfSpellCopy _ -> Seq.empty
   Source.OfInherentTrigger _ -> Seq.empty
 
--- `componentsOf` NARROWED to a melded permanent, CR 202.3c's own subject: a
--- merged permanent's mana value is its topmost component's like its every other
--- characteristic (CR 731.2a).
+-- `componentsOf` NARROWED to a melded permanent (CR 202.3c).
 meldComponentsOf :: Source.Source -> Seq.Seq PrintingId.PrintingId
 meldComponentsOf source = case source of
   Source.OfMeld meld -> Seq.fromList (fmap ComponentCard.printing (NonEmpty.toList (MeldSource.components meld)))
-  -- A merged permanent answers nothing here even when its topmost component is
-  -- a MELDED one: CR 731.2a's copiable effect carries that component's mana
-  -- value onto the permanent at the merge (Parun.Engine.Binding.setMergeCopy), so
-  -- rule 202.3c is read where the meld itself was and not again here.
+  -- Empty even when the topmost component is a MELDED one: CR 731.2a's copiable
+  -- effect carries that component's mana value onto the permanent at the merge
+  -- (Parun.Engine.Binding.setMergeCopy).
   Source.OfMerge _ -> Seq.empty
   Source.OfCard _ -> Seq.empty
   Source.OfToken _ -> Seq.empty
@@ -2358,11 +2143,7 @@ referenceFaces gs =
           ]
    in Map.fromList (foldMap (\pid -> foldMap Card.referenceViews (cardOfPrinting pid gs)) (Set.toList pids))
 
--- CR 202.3c's "the front faces of each card that represents it", one card at a
--- time. Empty rather than an error for a printing the game does not know, the
--- answer every other lookup here gives; a component the meld recorded is interned
--- by construction (Parun.Engine.Event.Meld.meld), so the empty case is unreachable and
--- is not the rule speaking.
+-- CR 202.3c. Empty for a printing the game does not know.
 frontFaceOfPrinting :: GameState.GameState -> PrintingId.PrintingId -> Seq.Seq (Face.Face Card.Type.Card)
 frontFaceOfPrinting gs pid = maybe Seq.empty (Seq.singleton . Card.frontFace . Printing.card) (printingOf pid gs)
 
@@ -2383,9 +2164,8 @@ splicedModes obj gs =
    in Foldable.concat (zipWith spliceOf [1 ..] (Foldable.concatMap (Foldable.toList . frontFaceOfPrinting gs) (Object.spliced obj)))
 
 -- CR 702.47a / 608.2h: the names of the cards spliced onto the spell this id
--- names, live or as it last existed (LastKnown.spliced), so a countered spell
--- still answers: Minamo's Meddling's "a card spliced onto that spell", read after
--- its Counter. Each card's names as it is in the hand it stayed in (CR 709.4a).
+-- names, live or as it last existed, so a countered spell still answers. Each
+-- card's names as it is in the hand it stayed in (CR 709.4a).
 splicedNamesOf :: ObjectId.ObjectId -> GameState.GameState -> Set.Set CardName.CardName
 splicedNamesOf oid gs =
   let printings = Maybe.fromMaybe Seq.empty (liveOrLastKnown Object.spliced LastKnown.spliced oid gs)
@@ -2398,9 +2178,8 @@ splicedTargetSlots obj gs = Map.unions (fmap (uncurry Modal.modeInstanceTargetSl
 
 -- `faceOf` for an object that may already be gone (CR 608.2h). A live object
 -- answers as faceOf does, CR 708.2's substitution included; a departed one
--- falls back to the combined view, because LastKnown carries no face or facing
--- (#654). A departed face-down permanent was revealed as it left anyway (CR
--- 708.9).
+-- falls back to the combined view, LastKnown.face not being asked (#654). A
+-- departed face-down permanent was revealed as it left anyway (CR 708.9).
 faceOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 faceOfWithLastKnown oid gs = case fmap Object.facing (lookupObject oid gs) of
   Just (Facing.FaceDown state) -> Just (Card.faceDownFace (FaceDownState.listed state))
@@ -2409,9 +2188,8 @@ faceOfWithLastKnown oid gs = case fmap Object.facing (lookupObject oid gs) of
     Just (resolveFaceFor (lookupLayerOne oid gs) card)
 
 -- CR 603.7: the delayed triggered abilities declared on the PRINTED face `oid`
--- is showing, empty for an id with no face to read. A copy's are its copiable
--- values' instead (CR 707.2), which PC.delayedAbilities carries. Through
--- faceOfWithLastKnown, so a departed permanent's are read too (CR 608.2h).
+-- is showing, departed or not (CR 608.2h). A copy's are its copiable values'
+-- instead (CR 707.2), which PC.delayedAbilities carries.
 --
 -- The face-up face only, unlike declaredDelayedAbility: a zone-functioning
 -- question is asked of the face the ability was read off.
@@ -2429,12 +2207,9 @@ delayedAbilitiesOf oid gs = Map.unions (fmap Face.delayedAbilities (facesOfWithL
 --
 -- The face that is up first, then the card's other faces: Ratchet, Field Medic
 -- converts and arms its reflexive in ONE clause, so by the time the arm runs
--- the face that declared the ability is no longer the one up. The RESOLVING
--- ability creates the delayed one (CR 603.7a), so the face showing doesn't
--- decide whether the text exists. Parun.CardSpec's per-FACE D4 dataflow lint
--- keeps the fallback from picking up another face's ability.
---
--- Both arms quantify over EVERY card representing the source (CR 702.140e).
+-- the face that declared the ability is no longer the one up. Parun.CardSpec's
+-- per-FACE D4 dataflow lint keeps the fallback from picking up another face's
+-- ability.
 declaredDelayedAbility :: ObjectId.ObjectId -> AbilityName.AbilityName -> GameState.GameState -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 declaredDelayedAbility source name gs =
   let onFace = Map.lookup name (delayedAbilitiesOf source gs)
@@ -2446,37 +2221,28 @@ declaredDelayedAbility source name gs =
           )
    in Foldable.asum [onFace, onCard]
 
--- CR 603.7a: the delayed ability an arm CARRIES (ArmDelayedTrigger.ability),
--- which a quoted ability's arm does so the text travels with every grant and
--- copy of the quotation (CR 613.1f, CR 707.9a). Nothing for an arm that only
--- names one, and for a carried ability of any other kind, which
--- Parun.AbilitySlotLintSpec rejects.
+-- CR 603.7a: the delayed ability an arm CARRIES, which a quoted ability's arm
+-- does so the text travels with every grant and copy of the quotation (CR
+-- 613.1f, CR 707.9a). Nothing for an arm that only names one, and for a carried
+-- ability of any other kind, which Parun.AbilitySlotLintSpec rejects.
 carriedDelayedAbility :: ArmDelayedTrigger.ArmDelayedTrigger (GrantedAbility.GrantedAbility card) -> Maybe (TriggeredAbility.TriggeredAbility card (GrantedAbility.GrantedAbility card))
 carriedDelayedAbility arm = case ArmDelayedTrigger.ability arm of
   Just (GrantedAbility.Triggered ability) -> Just ability
   _ -> Nothing
 
--- CR 702.140e: the faces of every card representing `oid`, topmost first -- one
--- face for an ordinary object, and a merged permanent's whole stack. The one
--- read that looks past CR 731.2a's topmost component WITHOUT going through the
--- copy snapshot, and CR 603.7 is why: a delayed ability's declaration is card
--- data rather than a characteristic, so no projection carries it and there is
--- nothing but the printings to walk; see #3373.
+-- CR 702.140e: the faces of every card representing `oid`, topmost first. For CR
+-- 603.7, whose declarations are card data rather than a characteristic.
 facesOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> [Face.Face Card.Type.Card]
 facesOfWithLastKnown oid gs =
   Maybe.maybeToList (faceOfWithLastKnown oid gs)
     <> Maybe.mapMaybe
       (fmap (resolveFaceFor (lookupObject oid gs)) . flip cardOfPrinting gs)
       -- The head is the topmost component, which faceOfWithLastKnown already
-      -- answered with -- and answered with CR 708.2's substitution applied,
-      -- which this arm does not repeat.
+      -- answered with, CR 708.2's substitution applied.
       (drop 1 (Foldable.toList (foldMap mergeComponentsOf (sourceOfWithLastKnown oid gs))))
 
--- CR 702.140e: every card representing `oid`, topmost first -- what
--- `cardOfWithLastKnown` answers with, widened past CR 731.2a's topmost
--- component for facesOfWithLastKnown's reason. Its reader is
--- declaredDelayedAbility's fallback, which asks the
--- card rather than the face that is up.
+-- CR 702.140e: `cardOfWithLastKnown` over every card representing `oid`, topmost
+-- first.
 cardsOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> [Card.Type.Card]
 cardsOfWithLastKnown oid gs =
   Maybe.maybeToList (cardOfWithLastKnown oid gs)
@@ -2484,40 +2250,32 @@ cardsOfWithLastKnown oid gs =
       (\x -> cardOfPrinting x gs)
       (drop 1 (Foldable.toList (foldMap mergeComponentsOf (sourceOfWithLastKnown oid gs))))
 
--- `cardOfWithLastKnown`'s own lookup, stopping at the Source: the live object's
--- first, then the record filed under the id it had while it existed (CR 608.2h).
 sourceOfWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe Source.Source
 sourceOfWithLastKnown = liveOrLastKnown Object.source LastKnown.source
 
--- CR 108.3's owner through CR 608.2h: the live object's, else the one its
--- record kept. Read off the object rather than a projected view, since nothing
--- moves ownership. data/scenarios/count's cr-108-3-* scenarios drive both arms;
--- PlayerRef.HolderOfBound (The Deck of Many Things' 20 band) is another reader.
+-- CR 108.3 / 608.2h (data/scenarios/count's cr-108-3-* scenarios). Read off the
+-- object rather than a projected view, since nothing moves ownership.
 ownerWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 ownerWithLastKnown = liveOrLastKnown Object.owner LastKnown.owner
 
 -- CR 113.7a / 608.2h: `live` of the object while the id names one, else
--- `remembered` of the record filed under it as it left, else Nothing. THE
--- liveness test every last-known reader shares, so the rule cannot mean one
--- thing for keywords and another for control. Parun.DamageSpec's "CR 608.2h a
--- live source reads LIVE, even with a last-known entry filed under its id"
--- proves the guard, and the Ownership Ledger scenario in data/scenarios/count
--- the fallback.
+-- `remembered` of the record filed under it as it left. THE liveness test every
+-- last-known reader shares (Parun.DamageSpec's "CR 608.2h a live source reads
+-- LIVE, even with a last-known entry filed under its id").
 liveOrLastKnown :: (Object.Object -> a) -> (LastKnown.LastKnown -> a) -> ObjectId.ObjectId -> GameState.GameState -> Maybe a
 liveOrLastKnown live remembered oid gs = case lookupObject oid gs of
   Just obj -> Just (live obj)
   Nothing -> fmap remembered (Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)))
 
--- CR 113.7a / 608.2h: liveOrLastKnown's writer -- `live` over the object while
--- the id names one, else `remembered` over the record filed as it left, so what
--- is written is what is read back.
+-- CR 113.7a / 608.2h: liveOrLastKnown's writer, so what is written is what is
+-- read back.
 overLiveOrLastKnown :: (Object.Object -> Object.Object) -> (LastKnown.LastKnown -> LastKnown.LastKnown) -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 overLiveOrLastKnown live remembered oid gs = case lookupObject oid gs of
   Just _ -> gs {GameState.objects = Map.adjust live oid (GameState.objects gs)}
   Nothing -> gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.lastKnown = Map.adjust remembered oid (Snapshots.lastKnown (GameState.snapshots gs))}}
 
--- CR 608.2h: this object's last known information, and only when the id names
--- nothing, so a caller falls through to its live reader (liveOrLastKnown).
+-- CR 608.2h: only when the id names nothing, so a caller falls through to its
+-- live reader.
 lastKnownOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe LastKnown.LastKnown
 lastKnownOf oid gs = Monad.join (liveOrLastKnown (const Nothing) Just oid gs)
 
@@ -2525,25 +2283,22 @@ lastKnownOf oid gs = Monad.join (liveOrLastKnown (const Nothing) Just oid gs)
 -- and 0 for every object no such spell stands behind. Read off the OBJECT, not
 -- the projection: an announcement is not a characteristic, and CR 707.2 copies
 -- X only for an object on the stack, so an entry copy clears it (CR 107.3j). A
--- source already gone answers from its last known information (CR 113.7a); the
--- cr-107-3m-a-gadwick-lost-to-the-legend-rule-still-draws-its-x scenario proves
--- it.
+-- source already gone answers from its last known information (CR 113.7a;
+-- cr-107-3m-a-gadwick-lost-to-the-legend-rule-still-draws-its-x).
 announcedXOf :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
 announcedXOf oid gs = Maybe.fromMaybe 0 (Monad.join (liveOrLastKnown Object.announcedX LastKnown.announcedX oid gs))
 
 -- CR 708.2 / 708.8 over ONE object: write which face it is showing, and give it
--- CR 613.7f's new timestamp. The primitive both turning-over roads share, so
--- neither can write the facing without the stamp.
+-- CR 613.7f's new timestamp.
 --
 -- The STAMP is written on the battlefield (CR 110.1) and, for CR 613.7j, on a
--- command-zone card turning face up (CR 702.106c). The gate keeps any other
--- road from silently restamping a face-down card in exile, whose stamp names
--- its Parun.Types.Pile. The cr-613-7j scenario in data/scenarios/conspiracy/
--- proves the command-zone stamp.
+-- command-zone card turning face up (CR 702.106c;
+-- data/scenarios/conspiracy's cr-613-7j). The gate keeps any other road from
+-- silently restamping a face-down card in exile, whose stamp names its
+-- Parun.Types.Pile.
 --
--- CR 613.7k: the stickers on it take new timestamps right after its own.
--- data/scenarios/sticker/cr-613-7k-a-turned-up-permanent-s-name-sticker-restamps-after-an-earlier-witness-protection.json
--- proves it.
+-- CR 613.7k: the stickers on it take new timestamps right after its own
+-- (data/scenarios/sticker/cr-613-7k-a-turned-up-permanent-s-name-sticker-restamps-after-an-earlier-witness-protection.json).
 turnFacing :: Facing.Facing -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 turnFacing facing oid gs =
   let (ts, stamped) = freshTimestamp gs
@@ -2554,13 +2309,12 @@ turnFacing facing oid gs =
    in if restamps then restampStickers oid turned else turned
 
 -- CR 731.2f: `object` showing `facing`, and for a merged permanent every
--- component with it. Parun.MutateSpec's "CR 731.2i a merged permanent that was
--- face down transforms once turned face up" proves the face-up half.
+-- component with it (Parun.MutateSpec's "CR 731.2i a merged permanent that was
+-- face down transforms once turned face up").
 --
 -- A component turned face up gives the pile its abilities from then on
--- (Binding.unstashMergeCopy). data/scenarios/mutate's "CR 708.2 a face-down
--- component gives its face-up pile none of its card's abilities" proves it,
--- turning its pile down and back up.
+-- (Binding.unstashMergeCopy; data/scenarios/mutate's "CR 708.2 a face-down
+-- component gives its face-up pile none of its card's abilities").
 withFacing :: Facing.Facing -> Object.Object -> Object.Object
 withFacing facing object = case Object.source object of
   Source.OfMerge components ->
@@ -2571,11 +2325,9 @@ withFacing facing object = case Object.source object of
       }
   _ -> object {Object.facing = facing}
 
--- CR 712.13 / 713.7 / 731.2j: the permanent is represented by a double-faced
--- card or token or by meld cards, or is merged with such a component, so it
--- can't be turned face down. Read off the cards (cardOf, componentsOf), never the
--- projection -- turnsTo's footing, and CR 701.27d's Example is why: a Clone
--- copying a double-faced permanent is one-faced.
+-- CR 712.13 / 713.7 / 731.2j: may this permanent not be turned face down? Read
+-- off the cards (cardOf, componentsOf), never the projection: a Clone copying a
+-- double-faced permanent is one-faced (CR 701.27d).
 isDoubleFacedPermanent :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isDoubleFacedPermanent oid gs = case lookupObject oid gs of
   Nothing -> False
@@ -2588,24 +2340,19 @@ isDoubleFacedPermanent oid gs = case lookupObject oid gs of
      in Foldable.any Card.refusesFaceDown cards
 
 -- CR 701.27a over ONE object: turn it over, or leave the map as it was. The
--- primitive the CR 701.27a opcode (which adds CR 701.27g's already-turned gate)
--- and Parun.Engine.Daytime's sweep share.
+-- opcode adds CR 701.27g's already-turned gate.
 --
--- In place, because the permanent is not a new object (CR 712.15). TWO stamps:
--- Object.turnedOverAt takes the caller's `now`, one for every permanent turned at
--- once (CR 608.2f), so CR 701.27g cannot tell simultaneous victims apart;
--- Object.timestamp takes a fresh one PER PERMANENT (CR 613.7g), because
--- Projection's abilityRemovalAfter rests on two objects never sharing one. The
--- callers order the ids first (CR 613.7m, Parun.Engine.Restamp.order).
---
--- Reads the object's OWN card (cardOf), never a projected one: a Clone is a
--- one-faced card whatever it copied (CR 701.27d).
+-- TWO stamps: Object.turnedOverAt takes the caller's `now`, one for every
+-- permanent turned at once (CR 608.2f), so CR 701.27g cannot tell simultaneous
+-- victims apart; Object.timestamp takes a fresh one PER PERMANENT (CR 613.7g),
+-- because Projection's abilityRemovalAfter rests on two objects never sharing
+-- one. The callers order the ids first (CR 613.7m, Parun.Engine.Restamp.order).
 --
 -- CR 613.7k: the stickers on it take new timestamps right after its own. A
 -- regression fence: no test transforms a stickered permanent.
 --
--- A MERGED permanent takes neither: CR 613.7g stamps a double-faced permanent,
--- and CR 731.2i says a merged permanent is not one (`takesTurnStamp`).
+-- A MERGED permanent takes Object.turnedOverAt alone, and no sticker restamp
+-- (CR 731.2i, `takesTurnStamp`).
 turnFaceOver :: Timestamp.Timestamp -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 turnFaceOver now oid gs = case turnsTo oid gs of
   Just turned
@@ -2615,26 +2362,23 @@ turnFaceOver now oid gs = case turnsTo oid gs of
     | otherwise -> (turnStoredCopies oid gs) {GameState.objects = Map.insert oid turned {Object.turnedOverAt = Just now} (GameState.objects gs)}
   Nothing -> gs
 
--- CR 613.7g: does turning this permanent over give it a new timestamp? Every
--- double-faced permanent's does, and a merged permanent's does not, CR 731.2i
--- saying it is not one. Parun.MutateSpec's "CR 731.2i each double-faced
--- component of a merged permanent turns over on its own" proves it.
+-- CR 613.7g: a merged permanent takes no new timestamp, CR 731.2i saying it is
+-- not double-faced (Parun.MutateSpec's "CR 731.2i each double-faced component
+-- of a merged permanent turns over on its own").
 takesTurnStamp :: ObjectId.ObjectId -> GameState.GameState -> Bool
 takesTurnStamp oid gs = case fmap Object.source (lookupObject oid gs) of
   Just (Source.OfMerge _) -> False
   _ -> True
 
 -- `turnFaceOver`'s write as a counterfactual board, with no battlefield gate
--- and no stamp: this object with its double-faced card turned over, or the
--- board unchanged. For CR 731.2i.
+-- and no stamp. For CR 731.2i.
 --
--- Asked of the object FACE UP, the posture of the layer-1a read it feeds
--- (Parun.Engine.Projection.View.copiableCharacteristicsFaceUp): a face-down
--- merge target turns face up, every component with it, before it can transform
--- (CR 731.2f), so CR 712.12a's refusal in `turnedObject` is not this reading's.
--- Parun.MutateSpec's "CR 731.2i a merged permanent that was face down
--- transforms once turned face up" proves it. A face-up pile's face-down
--- component stays face down here and does not turn (`componentTurnsTo`).
+-- Asked of the object FACE UP: a face-down merge target turns face up, every
+-- component with it, before it can transform (CR 731.2f), so CR 712.12a's
+-- refusal in `turnedObject` is not this reading's (Parun.MutateSpec's "CR 731.2i
+-- a merged permanent that was face down transforms once turned face up"). A
+-- face-up pile's face-down component stays face down here and does not turn
+-- (`componentTurnsTo`).
 withFaceTurned :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withFaceTurned oid gs =
   let up = gs {GameState.objects = Map.adjust (\o -> if Facing.isFaceDown (Object.facing o) then withFacing Facing.FaceUp o else o) oid (GameState.objects gs)}
@@ -2644,9 +2388,9 @@ withFaceTurned oid gs =
 
 -- CR 731.2i under a stored copy row: a merge applied over the row turns with
 -- the permanent, so each row covering `oid` that carries a turned reading
--- swaps it in, `Binding.turnCopy`'s swap one carrier over. Only a merge
--- writes that reading (Parun.Engine.Event.Merge.merge), on a row carved out for its
--- permanent alone, so no other object's row is touched.
+-- swaps it in. Only a merge writes that reading
+-- (Parun.Engine.Event.Merge.merge), on a row carved out for its permanent alone,
+-- so no other object's row is touched.
 turnStoredCopies :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 turnStoredCopies oid gs =
   let turn row = case ActiveCopy.turned row of
@@ -2656,11 +2400,10 @@ turnStoredCopies oid gs =
 
 -- CR 731.2f under a stored copy row: a merge applied over the row turns its
 -- face-down components up with the permanent, so each row covering `oid` that
--- carries a face-up reading swaps it in, as `Binding.unstashMergeCopy` does for
--- a stamp. Only a merge writes that reading, on a row carved out for its
--- permanent alone. data/scenarios/mutate's "CR 731.2f a pile under
--- Mirrorweave's copy gains its face-down component's abilities on its turn"
--- proves it.
+-- carries a face-up reading swaps it in. Only a merge writes that reading, on a
+-- row carved out for its permanent alone (data/scenarios/mutate's "CR 731.2f a
+-- pile under Mirrorweave's copy gains its face-down component's abilities on its
+-- turn").
 unstashStoredCopies :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 unstashStoredCopies oid gs =
   let unstash row = case ActiveCopy.up row of
@@ -2668,57 +2411,45 @@ unstashStoredCopies oid gs =
         _ -> row
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.copyEffects = fmap unstash (StoredEffects.copyEffects (GameState.stored gs))}}
 
--- CR 710.2 over ONE object: set its flipped status, or leave the map exactly as
--- it was where `flipsOver` below says no.
---
--- No timestamp, unlike `turnFaceOver` above: CR 613.7 grants one for turning
--- face up or down (613.7f) and for transforming or converting (613.7g), and
--- names no rule for flipping. Idempotent, which is CR 710.4's one-way process.
+-- CR 710.2 over ONE object. No timestamp, unlike `turnFaceOver` above: CR 613.7
+-- names no rule for flipping. Idempotent (CR 710.4).
 flipPermanent :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 flipPermanent oid gs
   | flipsOver oid gs = withFlipped True oid gs
   | otherwise = gs
 
 -- | CR 710.2 asked rather than performed: may this permanent flip? Not off the
--- battlefield (CR 710.1b, 110.5d), nor where its copiable values include no
--- flip card's alternative half (`hasFlipHalf` below).
+-- battlefield (CR 710.1b, 110.5d).
 --
--- Off the COPIABLE values and not the printed card (CR 707.3). The flip
--- scenario "CR 707.3 a Clone of Akki Lavarunner flips into Tok-Tok, and a Clone
--- of that is Akki" proves it. A flip card merged UNDER another component counts
--- too (CR 731.2h), proved by the mutate scenario "CR 731.2h a merged permanent
--- flips for a flip component that is not its topmost one".
+-- Off the COPIABLE values and not the printed card (CR 707.3; the flip scenario
+-- "CR 707.3 a Clone of Akki Lavarunner flips into Tok-Tok, and a Clone of that is
+-- Akki"). A flip card merged UNDER another component counts too (CR 731.2h; the
+-- mutate scenario "CR 731.2h a merged permanent flips for a flip component that
+-- is not its topmost one").
 flipsOver :: ObjectId.ObjectId -> GameState.GameState -> Bool
 flipsOver oid gs = Set.member oid (GameState.battlefield gs) && hasFlipHalf oid gs
 
--- | CR 613.1a / 611.2: the copiable values a STORED copy effect (Mirrorweave's
--- "until end of turn") is giving this object; Nothing where no row covers it.
--- The half of layer 1a a stamp cannot hold, since only a row carries an expiry;
--- the object reverts to the stamp underneath once the row is swept.
+-- | CR 613.1a / 611.2: the copiable values a STORED copy effect is giving this
+-- object; Nothing where no row covers it. The object reverts to the stamp
+-- underneath once the row is swept.
 --
 -- The LATEST row wins (CR 613.7), because a copy effect REPLACES copiable
 -- values, and a row that ends first reveals an older one still running. A row
 -- still covering an object always outranks its stamp: `supersedeStoredCopies`
 -- below takes the object out of every row as a later stamp is written, and a
 -- merge re-reads each row it keeps.
---
--- A reader of Binding.copyOf holding an Object and no GameState reaches this
--- through `lookupLayerOne` below.
 storedCopyOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
 storedCopyOf oid = fmap ActiveCopy.snapshot . latestStoredCopy oid
 
 -- CR 707.2: `face` with the spell abilities and type line of the stored copy
--- row covering the spell `oid` laid over it, and `face` itself where no row
--- covers it. The face a card that is a Missile is cast as
--- (Parun.Engine.Cast.proposedFace) and, once Parun.Engine.Cast.followCopyIntoSpell
--- has carried the row onto the spell, resolved as.
+-- row covering the spell `oid` laid over it. The face a card that is a Missile
+-- is cast as and, once Parun.Engine.Cast.followCopyIntoSpell has carried the row
+-- onto the spell, resolved as.
 storedCopyFace :: ObjectId.ObjectId -> GameState.GameState -> Face.Face Card.Type.Card -> Face.Face Card.Type.Card
 storedCopyFace oid gs face = case storedCopyOf oid gs of
   Nothing -> face
   Just copied -> face {Face.spell = PC.spell copied, Face.typeLine = TypeLine.MkTypeLine (PC.supertypes copied) (PC.cardTypes copied) (Subtype.Engine.inPrintedOrder copied)}
 
--- The row `storedCopyOf` reads: the latest stored copy effect covering the
--- object (CR 613.7).
 latestStoredCopy :: ObjectId.ObjectId -> GameState.GameState -> Maybe ActiveCopy.ActiveCopy
 latestStoredCopy oid gs = case StoredEffects.copyEffects (GameState.stored gs) of
   -- Nearly every state, on a read every walk makes of every object.
@@ -2763,14 +2494,13 @@ copyRowTimestamp gs row = case ActiveCopy.covers row of
 -- last known information. Own for an id naming neither.
 --
 -- Another object's text box on it (CR 612.5) came with the exchange, by its
--- timestamp;
--- data/scenarios/projection/cr-607-5-a-kicked-ardent-soldier-with-skizzik-s-text-is-sacrificed.json
--- proves it. One an exchange gave back keeps the acquisition it was taken with,
--- whatever copy effect lies under it (CR 613.1);
--- data/scenarios/projection/cr-607-5-a-kicked-skizzik-given-its-own-text-back-under-cytoshape-is-still-kicked.json
--- proves it.
--- cr-607-5-a-dead-hoarding-dragon-given-its-own-text-back-under-cytoshape-returns-its-artifact
--- beside it proves the departed case.
+-- timestamp
+-- (data/scenarios/projection/cr-607-5-a-kicked-ardent-soldier-with-skizzik-s-text-is-sacrificed.json).
+-- One an exchange gave back keeps the acquisition it was taken with, whatever
+-- copy effect lies under it (CR 613.1;
+-- data/scenarios/projection/cr-607-5-a-kicked-skizzik-given-its-own-text-back-under-cytoshape-is-still-kicked.json,
+-- and departed,
+-- cr-607-5-a-dead-hoarding-dragon-given-its-own-text-back-under-cytoshape-returns-its-artifact).
 acquisitionOf :: ObjectId.ObjectId -> GameState.GameState -> Acquisition.Acquisition
 acquisitionOf oid gs = case lookupObject oid gs of
   Nothing -> maybe Acquisition.Own LastKnown.acquisition (lastKnownOf oid gs)
@@ -2781,10 +2511,9 @@ acquisitionOf oid gs = case lookupObject oid gs of
     Nothing -> maybe (Object.acquisition obj) (Acquisition.Copied . copyRowTimestamp gs) (latestStoredCopy oid gs)
 
 -- CR 612.5: the text box the latest exchange put on `oid` (CR 613.7), as that
--- exchange took it, with the exchange's timestamp; Nothing where none did.
--- Stored effects alone, which keeps this PROJECTION-FREE for
--- Parun.Engine.Projection.View's ability-list readers, whose lists are gathered
--- from the copiable characteristics rather than read off the layer-3 fold.
+-- exchange took it, with the exchange's timestamp. Stored effects alone, which
+-- keeps this PROJECTION-FREE for Parun.Engine.Projection.View's ability-list
+-- readers.
 textBoxOn :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Timestamp.Timestamp, TextBox.TextBox)
 textBoxOn oid gs =
   let putOn eff = case ContinuousEffect.affected eff of
@@ -2795,8 +2524,7 @@ textBoxOn oid gs =
         [] -> Nothing
         first : rest -> Just (Foldable.foldl' later first rest)
 
--- CR 612.5: the timestamp of the latest exchange that put another object's text
--- box on `oid`, and Nothing where it carries its own.
+-- CR 612.5: Nothing where `oid` carries its own text box.
 textBoxMovedAt :: ObjectId.ObjectId -> GameState.GameState -> Maybe Timestamp.Timestamp
 textBoxMovedAt oid gs = case textBoxOn oid gs of
   Just (moved, box) | TextBox.holder box /= oid -> Just moved
@@ -2825,41 +2553,35 @@ rememberedUnder reader acquired = maybe acquired Acquisition.Lent (NonEmpty.nonE
 -- object resolving as `resolving`, a spell or an ability of `source`, reads off
 -- `oid`. An ability reading its own source uses the one it froze as it went on
 -- the stack, since it stays linked to the abilities it came with whatever that
--- source has since become. A replacement's effects run as their source
--- (Scratch.replacementAcquisitions) use the one it had as they began, for the
--- same reason. Otherwise the one `oid` has now (acquisitionOf).
+-- source has since become, and a replacement's effects, which run as their
+-- source (Scratch.replacementAcquisitions), the one it had as they began.
 readingAcquisition :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Acquisition.Acquisition
 readingAcquisition resolving source gs oid
   | oid == source, Just frozen <- frozenAcquisition . Object.source =<< lookupObject resolving gs = frozen
   | oid == source, resolving == source, Just applying <- Map.lookup source (Scratch.replacementAcquisitions (GameState.scratch gs)) = applying
   | otherwise = acquisitionOf oid gs
 
--- | CR 607.5: the acquisition an ability on the stack froze as it went there,
--- off its Parun.Types.Source; Nothing for a spell or an inherent trigger, which
--- no acquisition of an object's abilities carries.
+-- | CR 607.5: the acquisition an ability on the stack froze as it went there;
+-- Nothing for a spell or an inherent trigger.
 frozenAcquisition :: Source.Source -> Maybe Acquisition.Acquisition
 frozenAcquisition source = case source of
   Source.OfTrigger triggered -> Just (TriggeredAbilitySource.acquisition triggered)
   Source.OfAbility activated -> Just (ActivatedAbilitySource.acquisition activated)
   _ -> Nothing
 
--- | CR 607.5: the results stored on this object for the abilities acquired as
--- `acquisition` (Object.storedResults).
+-- | CR 607.5.
 storedResultsUnder :: Acquisition.Acquisition -> Object.Object -> Map.Map StoredResult.StoredResult Natural.Type.Natural
 storedResultsUnder acquisition = Map.findWithDefault Map.empty acquisition . Object.storedResults
 
--- | CR 607.2e / 607.5: what this object's abilities acquired as `acquisition`
--- noted (Links.notes), Nothing where they noted nothing (CR 607.5a).
+-- | CR 607.2e / 607.5.
 noteUnder :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe Noted.Noted
 noteUnder acquisition oid gs = Map.lookup acquisition =<< Map.lookup oid (Links.notes (GameState.links gs))
 
 -- CR 613.1a: the object as layer 1a leaves it -- `storedCopyOf`'s row laid into
--- its copy binding, and the object itself where no row covers it. For the
--- readers that hold an Object and no GameState, so a creature Mirrorweave made a
--- copy of a Room has that Room's halves (CR 709.5b) rather than its own card's.
--- A read only, never written back: Parun.Engine.Expiry ends the copy by sweeping
--- the row. data/scenarios/room's "CR 709.5b a creature Mirrorweave makes a copy of an
--- animated Room has its halves" proves it.
+-- its copy binding, and the object itself where no row covers it
+-- (data/scenarios/room's "CR 709.5b a creature Mirrorweave makes a copy of an
+-- animated Room has its halves"). A read only, never written back:
+-- Parun.Engine.Expiry ends the copy by sweeping the row.
 lookupLayerOne :: ObjectId.ObjectId -> GameState.GameState -> Maybe Object.Object
 lookupLayerOne oid gs = (\obj -> Maybe.fromMaybe obj (storedLayerOneOf oid gs obj)) <$> lookupObject oid gs
 
@@ -2878,8 +2600,8 @@ storedLayerOneOf oid gs obj = fmap (\stored -> obj {Object.bindings = Binding.se
 -- A row following its source's host notes the source's timestamp beside the
 -- object, so the row covers it again once a re-attachment restamps the source
 -- (CR 613.7e). A row covering one attachment is dropped, its timestamp being
--- fixed: data/scenarios/mutate's "a copy effect made after a merge onto
--- Metamorphic Alteration's copy outranks both" proves it.
+-- fixed (data/scenarios/mutate's "a copy effect made after a merge onto
+-- Metamorphic Alteration's copy outranks both").
 supersedeStoredCopies :: Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 supersedeStoredCopies oids gs =
   let overtake row = case ActiveCopy.covers row of
@@ -2891,12 +2613,10 @@ supersedeStoredCopies oids gs =
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.copyEffects = Maybe.mapMaybe overtake (StoredEffects.copyEffects (GameState.stored gs))}}
 
 -- | CR 710.1b / 707.3: do this object's COPIABLE values include a flip card's
--- alternative half? Its copy snapshot's answer when it has one (PC.flipped),
--- and its printed card's otherwise. A copy of anything else has none whatever
--- card is printed underneath it, and a stored copy effect's row replaces the
--- merge's stamp, flipped reading and all.
--- data/scenarios/mutate/cr-707-3-mirrorweave-makes-a-flipped-merged-permanent-a-copy-of-a-creature-with-.json
--- proves it.
+-- alternative half? A copy of anything else has none whatever card is printed
+-- underneath it, and a stored copy effect's row replaces the merge's stamp,
+-- flipped reading and all
+-- (data/scenarios/mutate/cr-707-3-mirrorweave-makes-a-flipped-merged-permanent-a-copy-of-a-creature-with-.json).
 --
 -- Every zone, since a copy effect may read a card in a graveyard.
 hasFlipHalf :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -2904,10 +2624,7 @@ hasFlipHalf oid gs =
   let flipHalf = copiableOf (Monad.void . PC.flipped) (Monad.void . Card.flippedFace)
    in Maybe.isJust (faceUpCopiable flipHalf oid gs)
 
--- CR 110.5: this board with `oid`'s flipped status set to `status`, and no other
--- change. `flipPermanent`'s write, and the counterfactual board
--- Parun.Engine.Event.Copy.copiedSnapshot and
--- Parun.Engine.Projection.View.copiableCharacteristicsFlipped read off.
+-- CR 110.5: `flipPermanent`'s write, and a counterfactual board copy readers ask.
 withFlipped :: Bool -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withFlipped status oid gs = gs {GameState.objects = Map.adjust (\o -> o {Object.flipped = status}) oid (GameState.objects gs)}
 
@@ -2924,36 +2641,26 @@ turnsTo oid gs
   | not (Set.member oid (GameState.battlefield gs)) = Nothing
   | otherwise = lookupObject oid gs >>= \object -> turnedObject object gs
 
--- `turnsTo` without its battlefield gate: this object with its double-faced
--- card turned over, its Object.face naming the face it would show.
+-- `turnsTo` without its battlefield gate.
 --
 -- CR 731.2i for a merged permanent: each component turns from the face IT
 -- shows, the pile turns if any component does, and the merge's turned reading
--- becomes the current one (Binding.turnCopy). Parun.MutateSpec's "CR 731.2i
--- each double-faced component of a merged permanent turns over on its own"
--- proves it.
+-- becomes the current one (Binding.turnCopy; Parun.MutateSpec's "CR 731.2i each
+-- double-faced component of a merged permanent turns over on its own").
 --
 -- CR 707.8a / 707.10g for a double-faced token copy or a copy of a double-faced
 -- spell: its other face's values, stamped as it was created, become the current
--- ones the same way. data/scenarios'
--- reflection-of-kiki-jiki-copy-of-enduring-angel-transforms-into-angelic-enforcer
--- proves it.
+-- ones the same way
+-- (reflection-of-kiki-jiki-copy-of-enduring-angel-transforms-into-angelic-enforcer).
 turnedObject :: Object.Object -> GameState.GameState -> Maybe Object.Object
 turnedObject object gs
   -- CR 713.1c / 712.7: a melded permanent doesn't turn. Asked of the OBJECT:
   -- its own card is the interned combined face (CR 713.5c), whose layout says
-  -- nothing about the pair it came from. Here so that every road reaches it, CR
-  -- 702.145c/f's daytime sweep and CR 701.28a's convert included.
-  --
-  -- No printed meld pair combines into a double-faced card, so Card.turnedOver
-  -- would decline anyway. Parun.MeldSpec's "CR 713.1c a melded permanent
-  -- refuses the turn its own card would allow" is where only this guard
-  -- refuses.
+  -- nothing about the pair it came from (Parun.MeldSpec's "CR 713.1c a melded
+  -- permanent refuses the turn its own card would allow").
   | not (Seq.null (meldComponentsOf (Object.source object))) = Nothing
-  -- CR 712.12a: "while face down, a double-faced permanent can't transform or
-  -- convert", and a face-down merged permanent's components are face down with
-  -- it (CR 731.2f). data/scenarios/transform/cr-712-12a-moonmist-does-not-transform-a-face-down-thallid-that-maskwood-nexus-made-a-human.json
-  -- proves it.
+  -- CR 712.12a, and CR 731.2f for a merged permanent
+  -- (data/scenarios/transform/cr-712-12a-moonmist-does-not-transform-a-face-down-thallid-that-maskwood-nexus-made-a-human.json).
   | Facing.isFaceDown (Object.facing object) = Nothing
   | otherwise = case Object.source object of
       Source.OfMerge components ->
@@ -2966,28 +2673,23 @@ turnedObject object gs
 
 -- The face one component of a merged permanent would turn to (CR 731.2i), off
 -- its printed card. Nothing for a melded component (CR 713.1c) -- a regression
--- fence, since no printed combined face is double-faced.
---
--- Nothing for a face-down component, which CR 712.12a keeps from turning under
--- a face-up topmost one (CR 731.2e).
--- data/scenarios/mutate/cr-712-12a-moonmist-does-not-turn-a-face-down-component-of-a-face-up-pile-cr-701.json
--- proves it.
+-- fence, since no printed combined face is double-faced -- and for a face-down
+-- one under a face-up topmost one (CR 712.12a, 731.2e;
+-- data/scenarios/mutate/cr-712-12a-moonmist-does-not-turn-a-face-down-component-of-a-face-up-pile-cr-701.json).
 componentTurnsTo :: ShownComponent.ShownComponent -> GameState.GameState -> Maybe CardName.CardName
 componentTurnsTo shown gs = case ShownComponent.component shown of
   _ | Facing.isFaceDown (ShownComponent.facing shown) -> Nothing
   MergeComponent.OfMeld _ -> Nothing
   component -> cardOfSource gs (Just (sourceOfComponent component)) >>= Card.turnedOver (ShownComponent.face shown)
 
--- The face this object shows, by name: Object.face, and for a merged permanent
--- its topmost component's (CR 731.2a), each component keeping its own (CR
--- 731.2i).
+-- The face this object shows, by name, for a merged permanent its topmost
+-- component's (CR 731.2a, 731.2i).
 shownFace :: Object.Object -> Maybe CardName.CardName
 shownFace object = case Object.source object of
   Source.OfMerge components -> ShownComponent.face (NonEmpty.head components)
   _ -> Object.face object
 
--- Every face this object shows, top to bottom: `shownFace`'s one, or a merged
--- permanent's one per component.
+-- Top to bottom.
 shownFaces :: Object.Object -> [Maybe CardName.CardName]
 shownFaces object = case Object.source object of
   Source.OfMerge components -> fmap ShownComponent.face (NonEmpty.toList components)
@@ -3005,28 +2707,23 @@ frontFaceQuestion object gs = case Object.source object of
      in Maybe.listToMaybe (Maybe.mapMaybe doubleFaced (NonEmpty.toList components))
   source -> fmap ((,) (Object.face object)) (cardOfSource gs (Just source))
 
--- CR 701.27a over a swept set, from the other side: which of these ids ACTUALLY
--- turned over. A turn that did not happen is not an event, so the answer is
--- read off the write rather than off a second list of the ways one is declined.
--- The faces shown are the whole comparison because they are the whole write
--- (`shownFaces`).
+-- CR 701.27a: which of these ids ACTUALLY turned over, read off the write rather
+-- than off a second list of the ways a turn is declined. The faces shown are
+-- the whole comparison because they are the whole write (`shownFaces`).
 facesTurned :: Map.Map ObjectId.ObjectId Object.Object -> Map.Map ObjectId.ObjectId Object.Object -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 facesTurned before after =
   let faceIn objects oid = fmap shownFaces (Map.lookup oid objects)
    in filter (\oid -> faceIn before oid /= faceIn after oid)
 
 -- CR 712.8: is this object showing the FRONT face of its card? For CR 702.145c,
--- 702.145f and 701.27h.
+-- 702.145f and 701.27h. Nothing in Object.face IS the front face, not an unknown
+-- one.
 --
--- Nothing in Object.face IS the front face, not an unknown one: a permanent
--- nothing has singled a face out for is showing its front. An object with no
--- card behind it (CR 405.1) answers True, as nothing has turned it over.
---
--- The face is `frontFaceQuestion`'s, so a merged permanent answers for its
--- topmost double-faced component and not its topmost one
--- (docs/decisions/which-component-of-a-merged-permanent-answers-for-day-and-night.md).
--- The mutate scenario "CR 731.2i/702.145c a Cubwarden over a nightbound
--- Werewolf turns with the day and back with the night" proves it.
+-- A merged permanent answers for its topmost double-faced component and not its
+-- topmost one
+-- (docs/decisions/which-component-of-a-merged-permanent-answers-for-day-and-night.md;
+-- the mutate scenario "CR 731.2i/702.145c a Cubwarden over a nightbound Werewolf
+-- turns with the day and back with the night").
 --
 -- Unprinted: a pile whose double-faced components show different faces; the
 -- topmost double-faced one decides.
@@ -3048,53 +2745,36 @@ isTransformedPermanent oid gs =
 
 -- CR 712.11a: did this permanent, just arrived, "enter transformed"? `chosen` is
 -- the face it brought without being told to enter transformed: a modal
--- double-faced card showing that one did not (CR 712.9, 712.10).
--- docs/decisions/which-permanents-enter-transformed.md. The scenarios
--- corruption-of-towashi-ignores-a-modal-double-faced-permanent-played-or-cast-back-face-up
--- and corruption-of-towashi-draws-for-a-modal-double-faced-card-returned-transformed
--- prove both ways.
+-- double-faced card showing that one did not (CR 712.9, 712.10;
+-- corruption-of-towashi-ignores-a-modal-double-faced-permanent-played-or-cast-back-face-up).
+-- docs/decisions/which-permanents-enter-transformed.md.
 entersTransformed :: Maybe CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> Bool
 entersTransformed chosen oid gs =
   let modal = fmap Card.Type.layout (cardOf oid gs) == Just Layout.ModalDoubleFaced
       showing = Object.face =<< lookupObject oid gs
    in isTransformedPermanent oid gs && not (modal && showing == chosen)
 
--- CR 112.1: a spell is a card on the stack. Asks the object's zone AND its KIND
--- (its Source) -- a classification, never the card's identity.
+-- CR 112.1.
 isSpell :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isSpell oid gs = case lookupObject oid gs of
   Nothing -> False
   Just obj ->
     Object.zone obj == Zone.Stack && case Object.source obj of
       Source.OfCard _ -> True
-      -- CR 701.42a puts a melded permanent onto the BATTLEFIELD, so it is never a
-      -- card on the stack; the zone conjunct above already answers False for it.
       Source.OfMeld _ -> False
-      -- CR 731.2 merges an object INTO a permanent, so a merged permanent is
-      -- never on the stack either; the zone conjunct answers False for it too.
       Source.OfMerge _ -> False
       Source.OfToken _ -> False
       Source.OfAbility _ -> False
       Source.OfTrigger _ -> False
       Source.OfEmblem _ -> False
-      -- CR 112.1a: "a copy of a spell is also a spell, even if it has no card
-      -- associated with it" -- the sentence rule 112.1's card-on-the-stack
-      -- definition would otherwise exclude. What makes a Counterspell able to
-      -- counter one, and a Twincast able to copy it again.
+      -- CR 112.1a.
       Source.OfSpellCopy _ -> True
-      -- CR 723.3c calls it one: "that permanent loses the prepared designation at
-      -- the time the SPELL becomes cast". So a cast prepare copy is a spell for
-      -- the same reason CR 112.1a's copy of a spell is -- rule 112.1's
-      -- card-on-the-stack definition would exclude both -- and a Counterspell
-      -- reaches it.
+      -- CR 723.3c calls it one.
       Source.OfCardCopy _ -> True
       Source.OfInherentTrigger _ -> False
 
--- CR 113.9: is this object an activated or triggered ability on the stack? The
--- SIBLING of isSpell above and never its complement. CR 726.2's sourceless
--- inherent monarch triggers are triggered abilities all the same. An emblem or
--- a token answers False whatever zone it is found in, and CR 112.1a's copy of a
--- spell is a SPELL.
+-- CR 113.9. The SIBLING of isSpell above and never its complement. CR 726.2's
+-- sourceless inherent monarch triggers are triggered abilities all the same.
 isAbility :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isAbility oid gs = case lookupObject oid gs of
   Nothing -> False
@@ -3107,17 +2787,12 @@ isAbility oid gs = case lookupObject oid gs of
       Source.OfAbility _ -> True
       Source.OfTrigger _ -> True
       Source.OfEmblem _ -> False
-      -- CR 112.1a puts it with the spells above, which is where isSpell answers
-      -- for it: the two are not complements, and a copy of a spell is no more an
-      -- ability than the spell it copies.
       Source.OfSpellCopy _ -> False
       Source.OfCardCopy _ -> False
       Source.OfInherentTrigger _ -> True
 
--- CR 113.3b: isAbility above narrowed to an ACTIVATED ability on the stack,
--- answered as the facts of the ability the stack object was put there under. CR
--- 605.3b keeps a mana ability off the stack, so none is ever a candidate and
--- the facts say non-mana.
+-- CR 113.3b: isAbility above narrowed to an ACTIVATED ability on the stack. CR
+-- 605.3b keeps a mana ability off the stack, so the facts say non-mana.
 activatedAbilityFacts :: ObjectId.ObjectId -> GameState.GameState -> Maybe AbilityFacts.AbilityFacts
 activatedAbilityFacts oid gs = case lookupObject oid gs of
   Nothing -> Nothing
@@ -3125,9 +2800,6 @@ activatedAbilityFacts oid gs = case lookupObject oid gs of
     | Object.zone obj /= Zone.Stack -> Nothing
     | otherwise -> case Object.source obj of
         Source.OfAbility activated -> Just (abilityFacts AbilityKind.NonManaAbility (Just (ActivatedAbilitySource.ability activated)))
-        -- CR 113.3c's kind, which isAbility above keeps and this one does not. The
-        -- inherent one is a triggered ability all the same (CR 726.2), sourceless or
-        -- not.
         Source.OfTrigger _ -> Nothing
         Source.OfInherentTrigger _ -> Nothing
         Source.OfCard _ -> Nothing
@@ -3138,11 +2810,10 @@ activatedAbilityFacts oid gs = case lookupObject oid gs of
         Source.OfSpellCopy _ -> Nothing
         Source.OfCardCopy _ -> Nothing
 
--- What Parun.Types.ActivationCriteria asks of an activated ability, given CR
--- 605.1a's side of it: its stamp, its name, and CR 606.2's side read off its
--- PRINTED cost for Parun.Engine.Loyalty.loyaltyKindOf's reason. Nothing is CR
--- 305.6's intrinsic mana route, no printed ability: unstamped, unnamed, no
--- loyalty ability, and {T} in its cost.
+-- What Parun.Types.ActivationCriteria asks of an activated ability, CR 606.2's
+-- side read off its PRINTED cost for Parun.Engine.Loyalty.loyaltyKindOf's
+-- reason. Nothing is CR 305.6's intrinsic mana route, no printed ability, with
+-- {T} in its cost.
 abilityFacts :: AbilityKind.AbilityKind -> Maybe (ActivatedAbility.ActivatedAbility card ability) -> AbilityFacts.AbilityFacts
 abilityFacts kind ability =
   AbilityFacts.MkAbilityFacts
@@ -3167,8 +2838,7 @@ activationBy kind pid onStack srcId ability =
       AbilityWasActivated.sacrificed = Set.empty
     }
 
--- CR 601.2h via 602.2b: the activation with what its payment bound: the life
--- (CR 119.4) and every permanent sacrificed.
+-- CR 601.2h via 602.2b: the activation with what its payment bound.
 activationPaidFor :: Map.Map SlotName.SlotName Binding.Type.Binding -> AbilityWasActivated.AbilityWasActivated -> AbilityWasActivated.AbilityWasActivated
 activationPaidFor paid activation =
   let taken slot = foldMap (Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.lookup slot (Binding.targetsOf paid))
@@ -3182,9 +2852,8 @@ activationPaidFor paid activation =
 costsReaching :: Bool -> Set.Set ProhibitedCost.ProhibitedCost
 costsReaching tapping = Set.fromList (filter (\reach -> Filter.reachesTapping reach tapping) [minBound .. maxBound])
 
--- CR 602.2b: the mana in the activation cost of the activated ability on the
--- stack `oid` names, read off its Source as activatedAbilityFacts reads its facts.
--- Nothing for every other object, and for a cost with no mana.
+-- CR 602.2b. Nothing for every object but an activated ability on the stack, and
+-- for a cost with no mana.
 activationCost :: ObjectId.ObjectId -> GameState.GameState -> Maybe ManaCost.ManaCost
 activationCost oid gs = do
   obj <- lookupObject oid gs
@@ -3212,10 +2881,7 @@ instructionCause gs = Foldable.asum [Scratch.causing (GameState.scratch gs), Scr
 
 -- CR 609.1 / 614.1a: the cause of a life gain, loss or draw being made:
 -- instructionCause's, or for one a replacement's queued effects make, the cause
--- of the event they substitute for (Scratch.substituting), so The Darkness
--- Crystal's gain in place of a death Wrath of God causes is Wrath of God's, and
--- Phial of Galadriel's draws in place of a cycling draw the cycling ability's.
--- See
+-- of the event they substitute for (Scratch.substituting).
 -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 gainOrDrawCause :: GameState.GameState -> Maybe Cause.Cause
 gainOrDrawCause gs =
@@ -3225,10 +2891,8 @@ gainOrDrawCause gs =
    in Foldable.asum [substituted, instructionCause gs]
 
 -- CR 112.1 / 113.3b / 113.3c: which of CR 115.1's three kinds a spell or ability
--- is, off its KIND (its Source) alone, isSpell's and isAbility's reading
--- without their zone conjunct: CR 608.2h's last-known original
--- (Parun.Engine.Resolve.Slots.lastKnownOriginal) is asked too. Nothing for an
--- object that is neither, and for an unknown id.
+-- is, isSpell's and isAbility's reading without their zone conjunct: CR 608.2h's
+-- last-known original (Parun.Engine.Resolve.Slots.lastKnownOriginal) is asked too.
 stackObjectKind :: ObjectId.ObjectId -> GameState.GameState -> Maybe StackObjectKind.StackObjectKind
 stackObjectKind oid gs = case fmap Object.source (lookupObject oid gs) of
   Nothing -> Nothing
@@ -3244,10 +2908,7 @@ stackObjectKind oid gs = case fmap Object.source (lookupObject oid gs) of
     Source.OfToken _ -> Nothing
     Source.OfEmblem _ -> Nothing
 
--- CR 114.5: is this object an emblem -- "neither a card nor a permanent"? Asks
--- the object's KIND off Object.source, isToken's posture, and never its zone:
--- CR 114.2 puts an emblem in the command zone and nothing moves it, so a zone
--- conjunct would be a second reading of the same fact. False for an unknown id.
+-- CR 114.5.
 isEmblem :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isEmblem oid gs = case lookupObject oid gs of
   Nothing -> False
@@ -3263,11 +2924,9 @@ isEmblem oid gs = case lookupObject oid gs of
     Source.OfCardCopy _ -> False
     Source.OfInherentTrigger _ -> False
 
--- CR 113.7: the object an ability on the stack came from -- the one whose
--- ability was activated or triggered. Nothing for anything that is not an
--- ability on the stack, and for CR 726.2's inherent trigger, which has no
--- source. The id alone: once the source has left, CR 113.7a's last known
--- information is filed under it (Parun.Engine.Count.lastKnownView).
+-- CR 113.7. Nothing for CR 726.2's inherent trigger, which has no source. The id
+-- alone: once the source has left, CR 113.7a's last known information is filed
+-- under it.
 abilitySourceOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 abilitySourceOf oid gs = case lookupObject oid gs of
   Nothing -> Nothing
@@ -3285,63 +2944,49 @@ abilitySourceOf oid gs = case lookupObject oid gs of
         Source.OfSpellCopy _ -> Nothing
         Source.OfCardCopy _ -> Nothing
 
--- CR 110.5: a permanent's tapped/untapped status. CR 110.5d gives status only
--- to a permanent, so an unknown id -- and a card outside the battlefield -- is
--- reported untapped, which is the answer every other status arm gives for a
--- nonexistent object too.
+-- CR 110.5. Untapped for an unknown id and off the battlefield (CR 110.5d).
 isTapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isTapped oid gs = case lookupObject oid gs of
   Nothing -> False
   Just obj -> Object.tapped obj == TapState.Tapped
 
--- CR 110.5d / 708.2: is this a face-down permanent? Status only a permanent
--- has, so False off the battlefield -- a face-down spell on the stack (CR
--- 708.4) included -- and for an unknown id. Read off Object.facing, never the
--- projection (CR 110.5a), and never Object.exiledFaceDown (CR 110.5d).
+-- CR 110.5d / 708.2: is this a face-down permanent? False for a face-down spell
+-- (CR 708.4). Read off Object.facing, never the projection (CR 110.5a), and
+-- never Object.exiledFaceDown (CR 110.5d).
 isFaceDownPermanent :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isFaceDownPermanent oid gs = Set.member oid (GameState.battlefield gs) && maybe False (Facing.isFaceDown . Object.facing) (lookupObject oid gs)
 
--- CR 111.1 / 111.6: is this object a token rather than a card? Asks the
--- object's KIND, a classification in the same standing as isSpell, never the
--- card's identity. False for an unknown id and for every non-token kind.
+-- CR 111.1 / 111.6.
 isToken :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isToken oid gs = maybe False (sourceIsToken . Object.source) (lookupObject oid gs)
 
 -- CR 108.2: is this object a card? A token (CR 108.2b), a copy of a spell or of
 -- a card and an ability on the stack are not; both cards a melded permanent is
 -- represented by are, and a merged permanent is one whose topmost component is
--- not a token (CR 731.2d). A classification of the object's KIND, isToken's
--- standing.
+-- not a token (CR 731.2d).
 isCardObject :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isCardObject oid gs = maybe False (sourceIsCard . Object.source) (lookupObject oid gs)
 
 -- CR 712.1: is this object represented by a double-faced card or token (CR
 -- 111.10i, 707.8a)? Read off the card behind Object.source (cardOf), never the
--- projection: CR 701.27d's first Example leaves a Clone copying a double-faced
--- permanent one-faced. False for an unknown id.
+-- projection (CR 701.27d's first Example).
 --
 -- Implementation-defined: a merged permanent answers by its topmost component
 -- (CR 731.2a), and a copy of a spell or card by the printing it names.
 isDoubleFacedCard :: ObjectId.ObjectId -> GameState.GameState -> Bool
 isDoubleFacedCard oid gs = maybe False Card.isDoubleFaced (cardOf oid gs)
 
--- CR 108.2: the cards among a player's zone's members, where "card" is what the
--- text says: a token awaiting CR 704.5d sits in the zone without being one.
--- data/scenarios' deadly-brew-offers-no-token-a-thief-sacrificed,
--- sutured-ghoul-exiles-no-token-polymorph-destroyed,
--- superior-spider-man-copies-no-token-polymorph-destroyed,
--- recoil-discards-no-token-it-returned and
--- worldpurge-offers-no-token-it-returned-as-a-card-to-keep prove it.
+-- CR 108.2: the cards among a player's zone's members: a token awaiting CR
+-- 704.5d sits in the zone without being one
+-- (data/scenarios/deadly-brew-offers-no-token-a-thief-sacrificed.json).
 cardsIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 cardsIn zone pid gs = filter (\x -> isCardObject x gs) (zoneMembers zone pid gs)
 
--- cardsIn over the whole of exile, a zone every player shares (CR 400.1),
--- ascending. data/scenarios' cr-108-2b-processor-assault and
--- cr-108-2b-pull-from-eternity prove it.
+-- cardsIn over the whole of exile (CR 400.1), ascending
+-- (cr-108-2b-processor-assault-is-not-cast-with-only-a-token-in-exile).
 cardsInExile :: GameState.GameState -> [ObjectId.ObjectId]
 cardsInExile gs = filter (\x -> isCardObject x gs) (Set.toAscList (GameState.exile gs))
 
--- isCardObject's question of a bare Source.
 sourceIsCard :: Source.Source -> Bool
 sourceIsCard source = case source of
   Source.OfMerge _ -> not (sourceIsToken source)
@@ -3361,15 +3006,13 @@ setSource source object =
       Object.identity = if sourceIsCard source then Object.identity object else Nothing
     }
 
--- The same question of a bare Source, which is what CR 608.2h's record keeps of
--- an object that has ceased (LastKnown.source). One classification, so a live
--- object and a departed one cannot answer it differently.
+-- The same question of a bare Source, live or in CR 608.2h's record
+-- (LastKnown.source).
 sourceIsToken :: Source.Source -> Bool
 sourceIsToken source = case source of
   Source.OfToken _ -> True
   Source.OfCard _ -> False
-  -- CR 108.2 / 108.2b: both cards representing a melded permanent are Magic
-  -- cards, and CR 701.42b keeps a token out of a meld pair in the first place.
+  -- CR 108.2 / 108.2b / 701.42b.
   Source.OfMeld _ -> False
   -- CR 731.2d: the topmost component alone decides (CR 731.2a). Object.source
   -- and not the merge's copiable record: token-ness is no copiable value (CR
@@ -3378,60 +3021,44 @@ sourceIsToken source = case source of
   Source.OfAbility _ -> False
   Source.OfTrigger _ -> False
   Source.OfEmblem _ -> False
-  -- CR 707.10f: a copy of a permanent spell becomes a token as it RESOLVES --
-  -- Parun.Engine.Event's zone-change funnel rewrites its Source as it arrives on
-  -- the battlefield -- and until then it is a spell.
+  -- CR 707.10f: a copy of a permanent spell becomes a token as it RESOLVES, and
+  -- until then it is a spell.
   Source.OfSpellCopy _ -> False
-  -- CR 111.3 is about an effect that CREATES a token; CR 723.3c creates a copy
-  -- of a card instead, and says so. Nothing rewrites it into a token either --
-  -- CR 707.10f is written about a copy of a permanent SPELL.
+  -- CR 723.3c creates a copy of a card, not a token (CR 111.3).
   Source.OfCardCopy _ -> False
   Source.OfInherentTrigger _ -> False
 
--- CR 731.2d / 111.1: is this component of a merged permanent a token rather than
--- a card? The same classification as `sourceIsToken` one type over, and the read
--- CR 731.3's departure takes to put each component into the zone its own kind
--- calls for. Every component is one or the other, so its negation is CR 108.2's
--- card, which CR 903.9c's split reads.
+-- CR 731.2d / 111.1.
 componentIsToken :: MergeComponent.MergeComponent -> Bool
 componentIsToken component = case component of
   MergeComponent.OfToken _ -> True
   MergeComponent.OfCard _ -> False
-  -- CR 108.2b / 701.42b: both cards of a meld pair are Magic cards, and a token
-  -- cannot be one of them. `sourceIsToken`'s OfMeld arm answers the same.
+  -- CR 108.2b / 701.42b.
   MergeComponent.OfMeld _ -> False
 
--- CR 108.2: the card one component of `componentsOf` is, which carries what that
--- card keeps (Parun.Types.ComponentCard). Nothing for a token, and for
--- a melded component, which `componentsOf` has already expanded into its cards.
+-- CR 108.2: the card one component of `componentsOf` is. Nothing for a token, and
+-- for a melded component, which `componentsOf` has already expanded into its
+-- cards.
 cardOfComponent :: MergeComponent.MergeComponent -> Maybe ComponentCard.ComponentCard
 cardOfComponent component = case component of
   MergeComponent.OfCard card -> Just card
   MergeComponent.OfMeld _ -> Nothing
   MergeComponent.OfToken _ -> Nothing
 
--- CR 731.2/731.3: what a component of a merged permanent represents once it is
--- an object of its own again -- the card representing itself (CR 108.2), or the
--- token it always was (CR 111.3). `representComponent` below writes it for
--- Parun.Engine.Event's CR 713.8/731.3 split and Parun.Engine.Setup's rebuild.
+-- CR 731.2 / 731.3: what a component of a merged permanent represents once it is
+-- an object of its own again (CR 108.2, 111.3).
 sourceOfComponent :: MergeComponent.MergeComponent -> Source.Source
 sourceOfComponent component = case component of
   MergeComponent.OfCard card -> Source.OfCard (ComponentCard.printing card)
   MergeComponent.OfToken pid -> Source.OfToken pid
-  -- The melded permanent it still is (CR 731.2c). Neither reader can be handed
-  -- one: both take `componentsOf`, which has already expanded a melded component
-  -- into CR 713.8's two cards, so this arm is the type's answer rather than a
-  -- road the engine drives.
+  -- The melded permanent it still is (CR 731.2c).
   MergeComponent.OfMeld meld -> Source.OfMeld meld
 
 -- CR 731.3 / 400.7: `object` made to represent this component alone: its
 -- Source, and for a card the card-level facts the component kept
--- (Parun.Types.ComponentCard), its own identity (CR 108.3) and a conjured
--- duplicate's copiable values, which no other component shares. The one write
--- the CR 713.8 / 731.3 split, the CR 730.4a bring-in and the CR 728.2 rebuild
--- all take.
--- data/scenarios/ante/ante-a-merged-permanents-cards-come-apart-each-with-its-own-identity.json
--- proves the identity.
+-- (Parun.Types.ComponentCard), its own identity (CR 108.3;
+-- data/scenarios/ante/ante-a-merged-permanents-cards-come-apart-each-with-its-own-identity.json)
+-- and a conjured duplicate's copiable values, which no other component shares.
 representComponent :: MergeComponent.MergeComponent -> Object.Object -> Object.Object
 representComponent component object =
   let represented = setSource (sourceOfComponent component) object
@@ -3442,9 +3069,7 @@ representComponent component object =
 
 -- CR 731.2 / 701.42a: the card a CARD object is as it becomes one of a merged
 -- or melded permanent's components -- its printing with the card-level facts
--- Object.newIncarnation keeps (CR 108.3's identity, a conjured duplicate's
--- values). Read by Parun.Engine.Event's `mergeComponents`, `mergingComponent`
--- and `meld`, and by Parun.Engine.Setup's CR 730.4 outside entries.
+-- Object.newIncarnation keeps.
 componentCardOf :: Object.Object -> PrintingId.PrintingId -> ComponentCard.ComponentCard
 componentCardOf object pid =
   ComponentCard.MkComponentCard
@@ -3453,27 +3078,21 @@ componentCardOf object pid =
       ComponentCard.duplicate = Object.duplicate object
     }
 
--- CR 111.8: a token that has LEFT the battlefield. One predicate for
--- Parun.Engine.Sba, which removes such a token (CR 704.5d), and the zone-change
--- funnel, which refuses to move it, so the two agree.
+-- CR 111.8 / 704.5d: a token that has LEFT the battlefield.
 --
--- Object.zone and NOT GameState.battlefield: a phased-out token continues to
--- exist on the battlefield (CR 702.26d) yet is absent from that set (CR
--- 702.26b), so reading the set would make it cease to exist as it phased out.
+-- Object.zone and NOT GameState.battlefield: a phased-out token is absent from
+-- that set (CR 702.26b, 702.26d), so reading the set would make it cease to
+-- exist as it phased out.
 tokenHasLeftTheBattlefield :: Object.Object -> Bool
 tokenHasLeftTheBattlefield obj = sourceIsToken (Object.source obj) && Object.zone obj /= Zone.Battlefield
 
--- CR 104.2a: who is still in the game. Here rather than in
--- Parun.Engine.Departure because Departure imports the event pipeline
--- (Parun.Engine.Event.*), so that pipeline (Event.createTokens, for CR
--- 800.4b) could not ask the question through Departure without an import cycle.
+-- CR 104.2a. In PlayerId order.
 stillPlaying :: GameState.GameState -> [PlayerId.PlayerId]
 stillPlaying gs =
   let isPlaying entry = Player.status (snd entry) == Status.Playing
    in fmap fst (filter isPlaying (Map.toList (GameState.players gs)))
 
--- CR 104.3: has this player lost the game? One who conceded has (CR 104.3a),
--- and one for whom the game was a draw left without losing it (CR 104.5).
+-- CR 104.3, 104.3a and 104.5.
 hasLost :: PlayerId.PlayerId -> GameState.GameState -> Bool
 hasLost pid gs = case fmap Player.status (Map.lookup pid (GameState.players gs)) of
   Just (Status.Departed why) -> case why of
@@ -3483,54 +3102,42 @@ hasLost pid gs = case fmap Player.status (Map.lookup pid (GameState.players gs))
   Just Status.Playing -> False
   Nothing -> False
 
--- Who is still in the game, in SEATING order. stillPlaying reads the players
--- map, so it comes back in PlayerId order; GameState.seating is the permanent
--- seating roster (CR 800.5, CR 806.3). The order is load-bearing: CR 103.5 has
--- the starting player declare their mulligan first, then each other player in
--- turn order, and CR 728.1a / CR 730.2 rotate the rebuilt order to begin with
--- them.
+-- Who is still in the game, in SEATING order (CR 800.5, CR 806.3), where
+-- stillPlaying comes back in PlayerId order. The order is load-bearing: CR 103.5
+-- declares mulligans in it, and CR 728.1a / CR 730.2 rotate it.
 stillPlayingInOrder :: GameState.GameState -> [PlayerId.PlayerId]
 stillPlayingInOrder gs =
   let playing = stillPlaying gs
    in filter (\pid -> Foldable.elem pid playing) (GameState.seating gs)
 
 -- CR 808.1: which team each player in this game is on, or CR 102.4's empty map
--- for a game not played between teams. MatchScope.settings is where the option
--- lives (CR 800.2), and this is the spelling every caller uses so that a reader
--- asking about teams cannot reach past the settings for them.
+-- for a game not played between teams.
 teams :: GameState.GameState -> Teams.Teams
 teams = GameSettings.teams . MatchScope.settings . GameState.match
 
--- CR 102.3: are these two players opponents -- on different teams, or in a game
--- with no teams simply not the same player?
---
--- The engine's spelling of Parun.Types.Teams.areOpponents, which is the ONE
--- definition. Every site that used to read `pid /= you` reads this instead: that
--- comparison is CR 806.1's free-for-all, exact only while nobody has a teammate.
+-- CR 102.3. Never `pid /= you`, which is exact only while nobody has a teammate
+-- (CR 806.1).
 areOpponents :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
 areOpponents gs = Teams.areOpponents (teams gs)
 
--- CR 810.4 / 904.13b: the players whose life total is this player's -- the
--- player, and every teammate (CR 102.3) when GameSettings.sharedTeamLife is
--- on. A departed teammate is still one: CR 810.9 shares the TEAM's total, and
--- keeping their row equal keeps every member's Player.life the team's.
+-- CR 810.4 / 904.13b: the players whose life total is this player's. A departed
+-- teammate is still one: CR 810.9 shares the TEAM's total, and keeping their row
+-- equal keeps every member's Player.life the team's.
 lifeSharers :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 lifeSharers pid gs =
   pid : filter (\other -> GameSettings.sharedTeamLife (MatchScope.settings (GameState.match gs)) && Teams.sameTeam (teams gs) pid other) (Map.keys (GameState.players gs))
 
--- CR 810.10: the players whose counters of this kind are this player's -- the
--- player, and in Two-Headed Giant every teammate (CR 102.3) for poison, which the
--- team shares. Every sharer's Player.counters holds the team's count, lifeSharers'
--- posture, so a read of any member's poison is CR 810.10a's read of the team's
--- and CR 810.10d's "poisoned" with no reader rerouted. Never CR 904.13c's
--- Archenemy Commander, whose teams share life but not poison.
+-- CR 810.10: the players whose counters of this kind are this player's. Every
+-- sharer's Player.counters holds the team's count, so a read of any member's
+-- poison is CR 810.10a's read of the team's and CR 810.10d's "poisoned" with no
+-- reader rerouted. Never CR 904.13c's Archenemy Commander, whose teams share life
+-- but not poison.
 counterSharers :: PlayerCounterKind.PlayerCounterKind -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 counterSharers kind pid gs =
   pid : filter (\other -> (kind == PlayerCounterKind.Poison) && GameSettings.twoHeadedGiant (MatchScope.settings (GameState.match gs)) && Teams.sameTeam (teams gs) pid other) (Map.keys (GameState.players gs))
 
--- CR 119.3 / 810.9: move this player's life total by this much. The life
--- event happens to the player and its result to their team's shared total,
--- which is every sharer's Player.life (lifeSharers), so a read of any member's
+-- CR 119.3 / 810.9: move this player's life total by this much. The result
+-- happens to every sharer's Player.life (lifeSharers), so a read of any member's
 -- total is CR 810.9a's read of the team's with no reader rerouted. Every write
 -- of a life total in play goes through here.
 adjustLife :: PlayerId.PlayerId -> Integer -> GameState.GameState -> GameState.GameState
@@ -3556,25 +3163,23 @@ wasInRangeOf :: PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState ->
 wasInRangeOf you candidate gs =
   inRangeSeated (Foldable.elem candidate (stillPlaying gs) || Set.member candidate (GameState.departedThisTurn gs)) you candidate gs
 
--- CR 801.2d: is this object within @you@'s range of influence -- controlled by
--- a player within range, or a battle protected by one -- with the seat check
--- (inRangeOf, wasInRangeOf) and the controllers supplied. Nothing is asked
+-- CR 801.2d: is this object within @you@'s range of influence, with the seat
+-- check (inRangeOf, wasInRangeOf) and the controllers supplied. Nothing is asked
 -- under an unlimited range, so `ctrl` is never forced there. `protector`
 -- answers a battle's protector: Battle.protectorOf for a live object, the
 -- record's for a departed one (CR 113.7a).
 objectInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 objectInRangeBy seated ctrl protector you oid = anyInRangeBy seated [ctrl oid, protector oid] you
 
--- | CR 801.2d: is one of these players, an object's controller and protector,
--- within @you@'s range by the seat check supplied? Always under an unlimited
--- range, which looks at none of them.
+-- | CR 801.2d, over an object's controller and protector. An unlimited range
+-- looks at none of them.
 anyInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> [Maybe PlayerId.PlayerId] -> PlayerId.PlayerId -> GameState.GameState -> Bool
 anyInRangeBy seated holders you gs = case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
   Nothing -> True
   Just _ -> Foldable.any (\pid -> seated you pid gs) (Maybe.catMaybes holders)
 
--- inRangeOf's seat count, with whether the candidate still counts as seated
--- answered by the caller.
+-- inRangeOf's seat count, the caller answering whether the candidate still
+-- counts as seated.
 inRangeSeated :: Bool -> PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool
 inRangeSeated seated you candidate gs =
   candidate == you || case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
@@ -3588,18 +3193,15 @@ inRangeSeated seated you candidate gs =
                    in toInteger (min apart (Foldable.length seats - apart)) <= toInteger range
             _ -> False
 
--- CR 801.2c: the seats as this turn began -- the players still in the game and
--- those who left during it, in seating order.
+-- CR 801.2c: the seats as this turn began, in seating order.
 seatsThisTurn :: GameState.GameState -> [PlayerId.PlayerId]
 seatsThisTurn gs =
   let playing = stillPlaying gs
    in filter (\pid -> Foldable.elem pid playing || Set.member pid (GameState.departedThisTurn gs)) (GameState.seating gs)
 
 -- CR 809.3c: the players seated immediately next to @you@, either side, over
--- seatsThisTurn -- the Emperor variant always uses CR 801's option, whose CR
--- 801.2c closes an emptied seat as the next turn begins. A departed neighbour
--- is still named; a caller filters with stillPlaying. Nobody for a player not
--- seated.
+-- seatsThisTurn (CR 801.2c). A departed neighbour is still named; a caller
+-- filters with stillPlaying. Nobody for a player not seated.
 neighbours :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 neighbours you gs = case List.break (== you) (seatsThisTurn gs) of
   (before, _ : after) ->
@@ -3607,10 +3209,8 @@ neighbours you gs = case List.break (== you) (seatsThisTurn gs) of
      in Set.toList (Set.fromList (Maybe.maybeToList (Maybe.listToMaybe others) <> Maybe.maybeToList (Maybe.listToMaybe (reverse others))))
   (_, []) -> []
 
--- CR 102.3 with CR 104.2a: this player's opponents who are still in the game, in
--- stillPlaying's PlayerId order -- which is the order the offers built from it
--- were already in. A caller wanting the seating order filters turnOrderFrom
--- through areOpponents instead, as Parun.Engine.Combat.attackableOpponents does.
+-- CR 102.3 with CR 104.2a, in PlayerId order. A caller wanting the seating order
+-- filters turnOrderFrom through areOpponents instead.
 opponentsOf :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 opponentsOf you gs = filter (areOpponents gs you) (stillPlaying gs)
 
@@ -3641,11 +3241,10 @@ apnapOrder gs =
 -- CR 805.2: the primary player of this player's team: the still-playing
 -- teammate in the team's rightmost seat, the one whose previous seat in
 -- GameState.seating is off the team. A seat, so a reversed turn order
--- (Turn.turnOrder) does not move it. Without the shared team turns option every
--- player is their own.
+-- (Turn.turnOrder) does not move it.
 --
 -- A departed opponent's seat still bounds the team, so the rightmost seat is
--- found once every opponent has left too (Parun.Engine.Ante.payOut).
+-- found once every opponent has left too.
 primaryOf :: GameState.GameState -> PlayerId.PlayerId -> PlayerId.PlayerId
 primaryOf gs pid =
   let seats = filter (\p -> Foldable.elem p (stillPlaying gs) || not (mate p)) (GameState.seating gs)
@@ -3665,15 +3264,15 @@ primaryOf gs pid =
 -- who may take it. Called with the holder ALREADY marked departed.
 --
 -- Under shared team turns the active team decides, and CR 805.2 gives its
--- unsettled choice to its primary player. The team scenario "CR 726.4 the
--- active team's primary player names the new monarch" proves it.
+-- unsettled choice to its primary player (the team scenario "CR 726.4 the
+-- active team's primary player names the new monarch").
 -- docs/decisions/which-active-player-takes-the-monarch-or-initiative-under-shared-team-turns.md.
 --
 -- No range cut: the choosing team holds every candidate, each in their own
--- range (CR 801.2b).
+-- range (CR 801.2b;
 -- docs/decisions/whose-range-of-influence-cuts-a-teams-choice.md; the range
 -- scenario "CR 801.5a / 805.2 the primary player crowns a teammate outside
--- their own range" proves it.
+-- their own range").
 --
 -- The walk anchors on the ACTIVE seat and excludes it, unlike
 -- Engine.nextStillPlaying's CR 800.4a walk, which anchors on the departing
@@ -3691,8 +3290,7 @@ heirOnDeparture eligible = do
     [] -> pure (Foldable.find eligible walk)
     _ -> chooseAmong Prompt.ChooseActivePlayer (primaryOf gs active) live
 
--- The turn order (Turn.turnOrder) rotated to start with the player NAMED, for
--- CR 701.38a's vote and for apnapOrder.
+-- The turn order (Turn.turnOrder) rotated to start with the player NAMED.
 --
 -- SEATS, not survival: a caller that must not name a departed seat filters with
 -- stillPlaying. A player absent from the roster degrades to the roster itself
@@ -3701,30 +3299,24 @@ turnOrderFrom :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 turnOrderFrom start = rotateTo start . Turn.turnOrder
 
 -- CR 801.5c / 803.1a: the seating roster rotated to start with this player,
--- then each seat to the side named in turn. Leftward is turnOrderFrom's walk
--- while the turn order is not reversed; a left or a right is a seat, so this
--- ignores a reversal. A player absent from the roster degrades to the roster
--- itself.
+-- then each seat to the side named in turn. A left or a right is a seat, so this
+-- ignores a turn order reversal, unlike turnOrderFrom. A player absent from the
+-- roster degrades to the roster itself.
 seatsFrom :: SeatSide.SeatSide -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 seatsFrom side start gs = rotateTo start $ case side of
   SeatSide.Leftward -> GameState.seating gs
   SeatSide.Rightward -> reverse (GameState.seating gs)
 
--- The walk LoopOrder.StartingWith names: turnOrderFrom, or seatsFrom toward the
--- side it states.
 walkFrom :: Maybe SeatSide.SeatSide -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 walkFrom = maybe turnOrderFrom seatsFrom
 
--- CR 103 / 728.1a: put `starter` at the head of the order, preserving the
--- cyclic order. Total: a `starter` not in the order leaves it as-is.
+-- CR 103 / 728.1a. Total: a `starter` not in the order leaves it as-is.
 rotateTo :: PlayerId.PlayerId -> [PlayerId.PlayerId] -> [PlayerId.PlayerId]
 rotateTo starter order = case break (== starter) order of
   (before, after) -> after <> before
 
--- CR 800.4h: if a rule requires a player who has left the game to make a
--- choice, the next player in turn order makes it. A player still in the game is
--- their own chooser, so a site where a RULE asks somebody funnels through this
--- rather than testing survival itself.
+-- CR 800.4h. A site where a RULE asks somebody funnels through this rather than
+-- testing survival itself.
 --
 -- Nothing when no seat is left, CR 104.2a having ended the game by then: a
 -- caller asks nobody rather than making the choice itself.
@@ -3738,17 +3330,15 @@ ruleChooser gs pid =
   let playing = stillPlaying gs
    in Foldable.find (\p -> Foldable.elem p playing) (turnOrderFrom pid gs)
 
--- CR 701.24a: shuffling is a permutation. FILTERED, NOT TRUSTED: a shuffle
--- answer BECOMES the zone, so an unchecked one could invent or destroy objects
--- (#222). A change of CONTENTS is refused and keeps the existing order: reject,
--- not repair.
+-- CR 701.24a. FILTERED, NOT TRUSTED: a shuffle answer BECOMES the zone, so an
+-- unchecked one could invent or destroy objects. Reject, not repair.
 honourShuffle :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 honourShuffle offered answer =
   if List.sort answer == List.sort offered
     then answer
     else offered
 
--- The cast an event describes, if it is one (CR 601.2i).
+-- CR 601.2i.
 castOf :: GameEvent.GameEvent -> Maybe SpellWasCast.SpellWasCast
 castOf event = case event of
   GameEvent.SpellCast cast -> Just cast
@@ -3846,10 +3436,7 @@ castOf event = case event of
 -- CR 601.2i: the casts this turn's log holds before `spell`'s own, earliest
 -- first. POSITIONAL, so a spell cast after it -- in response to its storm
 -- trigger, or later in one CR 117.5 window -- is not counted. Nothing where the
--- log holds no cast of `spell`: a spell that was never cast (CR 707.10's copy)
--- has no place among the turn's casts. Storm's count (CR 702.40a,
--- CastWindow.BeforeEvaluated) and Clarion Spirit's ordinal
--- (Event.Match.castOrdinal) read it.
+-- log holds no cast of `spell`, a spell that was never cast (CR 707.10's copy).
 castsBefore :: ObjectId.ObjectId -> GameState.GameState -> Maybe [SpellWasCast.SpellWasCast]
 castsBefore spell gs =
   case break ((== spell) . SpellWasCast.spell) (Maybe.mapMaybe (castOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))) of
@@ -3857,7 +3444,7 @@ castsBefore spell gs =
     (before, _) -> Just before
 
 -- CR 601.2i: `spell`'s place among every spell cast this turn, itself
--- included; Nothing where castsBefore is. Measure.CastOrdinal's reading.
+-- included; Nothing where castsBefore is.
 castOrdinalOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Natural.Type.Natural
 castOrdinalOf spell = fmap ((1 +) . Natural.length) . castsBefore spell
 
@@ -3878,12 +3465,8 @@ casterOf spell gs =
           $ Turn.eventsThisTurn gs
    in Foldable.asum [Object.castBy =<< lookupObject spell gs, logged]
 
--- CR 601.2i: how many spells each player cast during the turn this log holds
--- (turnLog's). Parun.Engine.Quantity's SpellsCast arm and spellsCastLastTurn
--- read seats out of it, so the readers cannot disagree.
---
--- SPARSE: a player who cast nothing has no entry, and every reader takes 0 for an
--- absent one.
+-- CR 601.2i: how many spells each player cast during the turn this log holds.
+-- SPARSE: a player who cast nothing has no entry.
 castsPerPlayer :: Seq.Seq LoggedEvent.LoggedEvent -> Map.Map PlayerId.PlayerId Natural.Type.Natural
 castsPerPlayer events =
   Map.fromListWith
@@ -3914,15 +3497,15 @@ turnLog which perspective gs =
         WhichTurn.ThisGame -> foldMap PastTurn.events past <> live
 
 -- | CR 608.2i: the newest of History.pastTurns' log whole, the first turn's
--- with what came before it; empty on the game's first turn.
+-- with what came before it.
 newestFinishedLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 newestFinishedLog gs = case Seq.viewr (History.pastTurns (GameState.history gs)) of
   _ :> newest -> PastTurn.events newest
   Seq.EmptyR -> Seq.empty
 
--- CR 500.1: this player's own most recent finished turn (ownLastTurn), none
--- before it has ended or once a departed player's next turn would have begun
--- (CR 800.4i, History.expiredLastTurns).
+-- CR 500.1: this player's own most recent finished turn, none before it has
+-- ended or once a departed player's next turn would have begun (CR 800.4i,
+-- History.expiredLastTurns).
 lastTurnOf :: PlayerId.PlayerId -> GameState.GameState -> Maybe PastTurn.PastTurn
 lastTurnOf pid gs =
   let history = GameState.history gs
@@ -3930,9 +3513,7 @@ lastTurnOf pid gs =
         then Nothing
         else fmap (Seq.index (History.pastTurns history)) (ownLastTurn pid gs)
 
--- | CR 121.1: how many cards the player drew during the turn named, turnLog's
--- turns: the live one off Turn.drawsThisTurn, a finished one off its
--- PastTurn.draws.
+-- | CR 121.1: how many cards the player drew during the turn named.
 --
 -- Unprinted: a draw tally reading WhichTurn.SinceOwnLastTurn, TheirLastTurn or
 -- ThisGame; Parun.EffectLintSpec's "no card writes a tally window nothing
@@ -3954,16 +3535,14 @@ drawsDuring which perspective pid gs =
         WhichTurn.ThisGame -> Foldable.sum (fmap drawn past) + live
 
 -- CR 102.1 / 805.4: the player's own most recent finished turn, as its index
--- in History.pastTurns: the newest whose active players hold them. Nothing
--- before their first turn has ended. The one answer to "your last turn".
+-- in History.pastTurns. The one answer to "your last turn".
 ownLastTurn :: PlayerId.PlayerId -> GameState.GameState -> Maybe Int
 ownLastTurn pid gs = Seq.findIndexR (Foldable.elem pid . PastTurn.activePlayers) (History.pastTurns (GameState.history gs))
 
 -- CR 502.2 / 732.2: how many spells the previous turn's active player cast
--- during it, off the newest of History.pastTurns; 0 on the game's first turn.
--- CR 502.2a / 732.2a-b: under the shared team turns option the rule asks whether
--- NO player on the previous active team cast a spell and whether ANY cast two
--- or more, and the most any one of them cast answers both.
+-- during it. CR 502.2a / 732.2a-b: under the shared team turns option the rule
+-- asks whether NO player on the previous active team cast a spell and whether ANY
+-- cast two or more, and the most any one of them cast answers both.
 spellsCastLastTurn :: GameState.GameState -> Natural.Type.Natural
 spellsCastLastTurn gs = case Seq.viewr (History.pastTurns (GameState.history gs)) of
   _ :> newest ->
@@ -3971,15 +3550,12 @@ spellsCastLastTurn gs = case Seq.viewr (History.pastTurns (GameState.history gs)
      in Foldable.foldl' max 0 (fmap (\p -> Map.findWithDefault 0 p casts) (PastTurn.activePlayers newest))
   Seq.EmptyR -> 0
 
--- CR 601.2i: the casts a log holds, in the order they became cast.
+-- CR 601.2i.
 castsInLog :: Seq.Seq LoggedEvent.LoggedEvent -> Seq.Seq SpellWasCast.SpellWasCast
 castsInLog = Seq.fromList . Maybe.mapMaybe (castOf . LoggedEvent.event) . Foldable.toList
 
--- CR 601.2i / 608.2i: every spell cast this game, oldest first: each finished
--- turn's casts (History.pastTurns), then the live log's.
--- cr-104-2b-the-second-cast-from-hand-on-a-later-turn-wins proves the past
--- turns are read, and cr-104-2b-the-second-cast-from-hand-the-same-turn-wins
--- that the live log's earlier casts are.
+-- CR 601.2i / 608.2i: every spell cast this game, oldest first
+-- (cr-104-2b-the-second-cast-from-hand-on-a-later-turn-wins).
 castsThisGame :: GameState.GameState -> Seq.Seq SpellWasCast.SpellWasCast
 castsThisGame gs =
   foldMap (castsInLog . PastTurn.events) (History.pastTurns (GameState.history gs))
@@ -3995,11 +3571,9 @@ damageInLog =
    in Seq.fromList . Maybe.mapMaybe (dealt . LoggedEvent.event) . Foldable.toList
 
 -- CR 120.1 / 608.2i: every damage event dealt this game BEFORE the turn in
--- progress, oldest first: each finished turn's (History.pastTurns). The live
--- log's is the caller's to join, since the Lookback.ThisTurn of
--- Filter.DealtDamageTo and Filter.DealtDamageThisTurn reads that half alone.
--- palladia-mors-loses-hexproof-for-good-once-it-deals-damage proves the past
--- turns are read.
+-- progress, oldest first
+-- (palladia-mors-loses-hexproof-for-good-once-it-deals-damage). The live log's
+-- is the caller's to join.
 damageBeforeThisTurn :: GameState.GameState -> Seq.Seq DamageEvent.DamageEvent
 damageBeforeThisTurn gs = foldMap (damageInLog . PastTurn.events) (History.pastTurns (GameState.history gs))
 
@@ -4011,10 +3585,9 @@ damageBeforeThisTurn gs = foldMap (damageInLog . PastTurn.events) (History.pastT
 -- (docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md).
 -- Not the frozen `delayed` declarations, which another object's text can change
 -- on an object lent abilities. The ability's name keeps two granters' grants
--- apart (Binding.acquiredFrom, CR 113.2c). False where either is no ability.
--- data/scenarios'
--- necrotic-ooze-counts-ashling-s-third-resolution-after-an-unrelated-creature-dies
--- and harvestrite-host-* text-change scenarios prove it.
+-- apart (Binding.acquiredFrom, CR 113.2c;
+-- necrotic-ooze-counts-ashling-s-third-resolution-after-an-unrelated-creature-dies).
+-- False where either is no ability.
 --
 -- Unprinted: an activated ability reading its own history whose text a text
 -- change could rewrite, which would need its printed form frozen here and in
@@ -4031,11 +3604,7 @@ sameAbility x y =
    in Maybe.isJust (key x) && key x == key y
 
 -- CR 608.2n: the ABILITY an event describes RESOLVING, if it describes one, as
--- the Source its object on the stack carried, which `sameAbility` above compares
--- as CR 707.10b counts. castOf above's shape and
--- placement, and its fold's twin: Parun.Engine.Quantity's TimesHappened
--- arm counts the entries this returns against the Source of the ability being
--- asked about.
+-- the Source its object on the stack carried, which `sameAbility` above compares.
 abilityResolved :: GameEvent.GameEvent -> Maybe Source.Source
 abilityResolved event = case event of
   GameEvent.SpellCast {} -> Nothing
@@ -4137,8 +3706,6 @@ abilityResolved event = case event of
 discardOf :: GameEvent.GameEvent -> Maybe Discarded.Discarded
 discardOf event = case event of
   GameEvent.Discarded discarded -> Just discarded
-  -- CR 701.9a's discard moves a card OUT of a hand; CR 121.1's draw moves one
-  -- in. Opposite directions, and neither event stands in for the other.
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing
   GameEvent.SpellCopied _ -> Nothing
@@ -4230,35 +3797,30 @@ discardOf event = case event of
   GameEvent.CardArrived _ -> Nothing
 
 -- | CR 701.9a: does the discard happen the way named? CR 702.29a makes cycling
--- a discard, so AnyDiscard admits a cycle; Cycled is rule 702.29c's "to pay an
--- activation cost of a cycling ability"; ExiledForMadness is rule 702.35a's
--- "this way", read off Discarded.madness rather than the destination, since
--- Rest in Peace's row chosen over madness's under CR 616.1 exiles the card just
--- the same. A discard trigger's and a discard tally's one reading.
+-- a discard, so AnyDiscard admits a cycle; Cycled is CR 702.29c's.
+-- ExiledForMadness is CR 702.35a's "this way", read off Discarded.madness rather
+-- than the destination, since another replacement chosen over madness's under CR
+-- 616.1 can exile the card just the same.
 discardAdmits :: DiscardWay.DiscardWay -> Discarded.Discarded -> Bool
 discardAdmits way discarded = case way of
   DiscardWay.AnyDiscard -> True
   DiscardWay.Cycled -> Discarded.cause discarded == DiscardCause.ToPayCyclingCost
   DiscardWay.ExiledForMadness -> Maybe.isJust (Discarded.madness discarded)
 
--- CR 400.7 / 608.2i: did this object enter the battlefield this turn?
--- arrivalThisTurn below, asked of the battlefield. Parun.Engine.Quantity's
--- EnteredThisTurn and Parun.Engine.Saga's read ahead ask here.
+-- CR 400.7 / 608.2i.
 enteredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
 enteredThisTurn oid gs = fmap MovedBetween.to (arrivalThisTurn oid gs) == Just Zone.Battlefield
 
 -- CR 614.1a: would this player have created one or more tokens in an earlier
 -- action this turn, whether or not a token came of it
--- (TurnRegisters.wouldCreateTokens)? Never asked of the tokens: one may since
--- have stopped being a token (CR 731.2d), ceased to exist (CR 111.7), gone
--- elsewhere (CR 701.7b) or never been created (CR 111.5). The
--- mirrormind-crown-stays-spent-* scenarios and
--- mirrormind-crown-is-spent-by-tokens-hallowed-moonlight-exiles prove it.
+-- (mirrormind-crown-is-spent-by-tokens-hallowed-moonlight-exiles)? Never asked of
+-- the tokens: one may since have stopped being a token (CR 731.2d), ceased to
+-- exist (CR 111.7), gone elsewhere (CR 701.7b) or never been created (CR 111.5).
 wouldCreateTokensThisTurn :: PlayerId.PlayerId -> GameState.GameState -> Bool
 wouldCreateTokensThisTurn pid gs = Set.member pid (Turn.tallyThisTurn TurnRegisters.wouldCreateTokens gs)
 
 -- CR 121.2 / 614.1a: which draws this player would have made this turn, whether
--- or not a card came of them (TurnRegisters.wouldDraw).
+-- or not a card came of them.
 wouldDrawThisTurn :: PlayerId.PlayerId -> GameState.GameState -> Set.Set DrawKind.DrawKind
 wouldDrawThisTurn pid gs = Set.map snd (Set.filter ((== pid) . fst) (Turn.tallyThisTurn TurnRegisters.wouldDraw gs))
 
@@ -4279,7 +3841,7 @@ firstControllerThisTurn :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> GameS
 firstControllerThisTurn oid current gs = maybe current (Just . ControlChanged.before) (Maybe.listToMaybe (controlChangesThisTurn oid gs))
 
 -- CR 110.2 / 608.2i: the player this object entered the battlefield under, if
--- it entered this turn. Filter.EnteredThisTurn's `under` reads it.
+-- it entered this turn.
 enteredUnderThisTurn :: ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> GameState.GameState -> Maybe PlayerId.PlayerId
 enteredUnderThisTurn oid current gs
   | enteredThisTurn oid gs = firstControllerThisTurn oid current gs
@@ -4291,9 +3853,6 @@ enteredUnderThisTurn oid current gs
 -- whose declined trigger moved it here. That move is the trigger's own, its
 -- cause's source the exiled card (see
 -- docs/decisions/what-moved-a-madness-card.md).
---
--- `discarder` narrows it to one player's discards (CR 702.187b); Nothing is any
--- player's.
 discardedThisTurn :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 discardedThisTurn discarder oid gs =
   let events = fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))
@@ -4321,8 +3880,7 @@ discardedThisTurn discarder oid gs =
 -- CR 400.7 / 608.2i: the zone change this turn that made this object the object
 -- it is now, keyed on the ARRIVAL's id. Every arrival counts: a move's leading
 -- one, and each further card a melded permanent's departure put into a zone (CR
--- 713.8), which GameEvent.CardArrived names. Filter.EnteredThisTurn's view
--- field reads it.
+-- 713.8), which GameEvent.CardArrived names.
 arrivalThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Maybe MovedBetween.MovedBetween
 arrivalThisTurn oid gs = fmap movedBetween (arrivalIn (Turn.eventsThisTurn gs) oid)
 
@@ -4330,8 +3888,7 @@ arrivalThisTurn oid gs = fmap movedBetween (arrivalIn (Turn.eventsThisTurn gs) o
 departedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 departedThisTurn oid gs = fmap ZoneChange.departed (arrivalIn (Turn.eventsThisTurn gs) oid)
 
--- The same entry, over the combat phase in progress alone (Turn.eventsThisCombat).
--- Filter.EnteredThisTurn's ThisCombat window reads it.
+-- The same entry, over the combat phase in progress alone.
 arrivalThisCombat :: ObjectId.ObjectId -> GameState.GameState -> Maybe MovedBetween.MovedBetween
 arrivalThisCombat oid gs = fmap movedBetween (arrivalIn (Turn.eventsThisCombat gs) oid)
 
@@ -4349,8 +3906,6 @@ arrivalSinceOwnLastTurn oid gs =
   let past = History.pastTurns (GameState.history gs)
       lastTurns = Map.fromList (fmap (\p -> (p, ownLastTurn p gs)) (stillPlaying gs))
       opens = Foldable.foldl' min (Seq.length past) (fmap (maybe 0 (+ 1)) (Map.elems lastTurns))
-      -- Each turn the search may reach, by its index; the live turn's is
-      -- one past the newest finished turn's.
       turns = (Seq.length past, Turn.runningLog gs) : reverse (zip [opens ..] (fmap PastTurn.events (Foldable.toList (Seq.drop opens past))))
       found = Maybe.listToMaybe (Maybe.mapMaybe (\(i, events) -> fmap ((,) i . movedBetween) (arrivalIn events oid)) turns)
       within i = maybe True (< i)
@@ -4358,7 +3913,6 @@ arrivalSinceOwnLastTurn oid gs =
         Just (i, moved) -> Map.mapMaybe (\lastTurn -> if within i lastTurn then Just moved else Nothing) lastTurns
         Nothing -> Map.empty
 
--- The newest arrival in a log keyed on this id, arrivalThisTurn's fold.
 arrivalIn :: Seq.Seq LoggedEvent.LoggedEvent -> ObjectId.ObjectId -> Maybe ZoneChange.ZoneChange
 arrivalIn events oid =
   let arrival event = case event of
@@ -4367,14 +3921,13 @@ arrivalIn events oid =
       mine = filter ((== oid) . ZoneChange.object) (Maybe.mapMaybe (arrival . LoggedEvent.event) (Foldable.toList events))
    in Maybe.listToMaybe (reverse mine)
 
--- An arrival's two zones, what Filter.EnteredThisTurn's view fields keep.
 movedBetween :: ZoneChange.ZoneChange -> MovedBetween.MovedBetween
 movedBetween change = MovedBetween.MkMovedBetween {MovedBetween.from = ZoneChange.from change, MovedBetween.to = ZoneChange.to change}
 
 -- CR 601.2a / 400.7: the card a spell was before casting it moved it to the
--- stack this turn, read off that arrival's ZoneChange.departed; the object
--- itself when no cast made it (a permanent, a copy, CR 707.10). The departed id
--- names nothing live, so its reader takes the CR 608.2h record the move filed.
+-- stack this turn; the object itself when no cast made it (a permanent, a copy,
+-- CR 707.10). The departed id names nothing live, so its reader takes the CR
+-- 608.2h record the move filed.
 castCardOf :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
 castCardOf oid gs = case arrivalIn (Turn.eventsThisTurn gs) oid of
   Just change | ZoneChange.to change == Zone.Stack -> ZoneChange.departed change
@@ -4382,43 +3935,37 @@ castCardOf oid gs = case arrivalIn (Turn.eventsThisTurn gs) oid of
 
 -- The zone change of a permanent ENTERING THE BATTLEFIELD, if the event is one.
 -- The entrant is ZoneChange.object, CR 400.7's NEW object, and not
--- ZoneChange.departed; Parun.Engine.Event.Match.enters takes the same one, so a
--- trigger and this reader agree on what entered.
+-- ZoneChange.departed.
 enteredBattlefieldChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 enteredBattlefieldChange event = do
   change <- movedChange event
   if ZoneChange.to change == Zone.Battlefield then Just change else Nothing
 
--- The event group of the log entry that put `oid` onto the battlefield.
 entryGroup :: ObjectId.ObjectId -> GameState.GameState -> Maybe EventGroup.EventGroup
 entryGroup oid gs =
   let entered logged = maybe False ((== oid) . ZoneChange.object) (enteredBattlefieldChange (LoggedEvent.event logged))
    in fmap (LoggedEvent.group . Seq.index (Turn.runningLog gs)) (Seq.findIndexR entered (Turn.runningLog gs))
 
--- CR 700.4's "is put into a graveyard from the battlefield".
---
--- ONE per departure even where CR 713.8 put two cards into the graveyard: CR
--- 702.69a counts PERMANENTS, and a melded permanent leaving is one departure,
--- which is what GameEvent.Moved carries and GameEvent.CardArrived does not.
+-- CR 700.4. ONE per departure even where CR 713.8 put two cards into the
+-- graveyard: CR 702.69a counts PERMANENTS, which GameEvent.Moved carries and
+-- GameEvent.CardArrived does not.
 diedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 diedChange = Monad.mfilter dies . movedChange
 
--- CR 700.4: is this zone change one into a graveyard from the battlefield? A
--- GameEvent.CardArrived's can be (CR 713.8, 731.3), though diedChange reads
--- only the Moved event's.
+-- CR 700.4. A GameEvent.CardArrived's can be (CR 713.8, 731.3), though diedChange
+-- reads only the Moved event's.
 dies :: ZoneChange.ZoneChange -> Bool
 dies change = ZoneChange.from change == Zone.Battlefield && ZoneChange.to change == Zone.Graveyard
 
--- CR 400.7j's finding, read back for a card that says "from anywhere" (Tempest
--- Efreet, Timmerian Fiends): the objects this id is now, following each logged
--- zone change from the id that left to every id that arrived -- several where a
--- merged or melded permanent came apart (CR 731.3c, 713.8c). None once every
--- trail reaches an id that is gone with no successor. A library card re-minted
--- where it lay (CR 701.24a) is followed too, through LastKnown.remintedAs: the
--- scenario
--- ante-tempest-efreet-shuffled-into-a-library-in-response-is-still-traded
--- proves it. The log is the whole game's: a delayed ability can read a slot
--- bound on an earlier turn (CR 603.7c).
+-- CR 400.7j's finding, read back for a card that says "from anywhere": the
+-- objects this id is now, following each logged zone change from the id that
+-- left to every id that arrived -- several where a merged or melded permanent
+-- came apart (CR 731.3c, 713.8c). None once every trail reaches an id that is
+-- gone with no successor. A library card re-minted where it lay (CR 701.24a) is
+-- followed too, through LastKnown.remintedAs
+-- (ante-tempest-efreet-shuffled-into-a-library-in-response-is-still-traded).
+-- The log is the whole game's: a delayed ability can read a slot bound on an
+-- earlier turn (CR 603.7c).
 currentIncarnations :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 currentIncarnations oid gs
   | Map.member oid (GameState.objects gs) = [oid]
@@ -4427,9 +3974,9 @@ currentIncarnations oid gs
        in Foldable.concatMap (\x -> currentIncarnations x gs) (arrivalsOf WhichTurn.ThisGame oid gs <> Foldable.toList reminted)
 
 -- CR 400.7j with no "from anywhere": the object this id is, or what its one
--- logged zone change made of it where that change put it into a public zone
--- (CR 400.2). One change and no further, since a second makes another new
--- object (CR 400.7) that neither sentence of the rule reaches.
+-- logged zone change made of it in a public zone (CR 400.2). One change and no
+-- further, since a second makes another new object (CR 400.7) that neither
+-- sentence of the rule reaches.
 publicIncarnations :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 publicIncarnations oid gs
   | Map.member oid (GameState.objects gs) = [oid]
@@ -4437,8 +3984,8 @@ publicIncarnations oid gs
 
 -- CR 400.7 / 400.2: the ids this one's logged zone change made of it in a
 -- public zone; none while it has not moved. Over the whole game's log, as
--- currentIncarnations: Rescue from the Underworld's upkeep return of the card
--- its cast sacrificed, proved by its scenario.
+-- currentIncarnations
+-- (rescue-from-the-underworld-returns-the-target-and-the-sacrificed-card-at-your-next-upkeep).
 publicArrivalsOf :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 publicArrivalsOf oid gs =
   let public arrival = case zoneOf arrival gs of
@@ -4448,7 +3995,7 @@ publicArrivalsOf oid gs =
 
 -- CR 400.7: the ids a logged Moved entry naming this one as its DEPARTURE
 -- arrived as -- none for CR 111.7's token, several for a melded or merged
--- permanent's split. Searched over turnLog's span.
+-- permanent's split.
 arrivalsOf :: WhichTurn.WhichTurn -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 arrivalsOf which oid gs =
   let arrivedFrom event = case event of
@@ -4456,8 +4003,8 @@ arrivalsOf which oid gs =
         _ -> []
    in Foldable.concatMap (arrivedFrom . LoggedEvent.event) (turnLog which Nothing gs)
 
--- CR 110.2a / 713.8e: who put this arrival onto the battlefield, off the move
--- announcing it (Moved.arrivals), a melded permanent's later cards included.
+-- CR 110.2a / 713.8e: who put this arrival onto the battlefield, a melded
+-- permanent's later cards included.
 putterOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 putterOf oid gs =
   let putter event = case event of
@@ -4466,7 +4013,7 @@ putterOf oid gs =
    in Foldable.asum (fmap (putter . LoggedEvent.event) (Foldable.toList (turnLog WhichTurn.ThisGame Nothing gs)))
 
 -- CR 400.7: arrivalsOf read from the other end, each logged arrival keyed to
--- the id it departed as, over turnLog's span.
+-- the id it departed as.
 departures :: WhichTurn.WhichTurn -> GameState.GameState -> Map.Map ObjectId.ObjectId ObjectId.ObjectId
 departures which gs =
   let departed event = case event of
@@ -4475,7 +4022,7 @@ departures which gs =
    in Map.fromList (Foldable.concatMap (departed . LoggedEvent.event) (turnLog which Nothing gs))
 
 -- CR 701.24a: each library card re-minted where it lay, keyed to the id it had
--- before (LastKnown.remintedAs), beside the moves `departures` reads.
+-- before.
 remintedFrom :: GameState.GameState -> Map.Map ObjectId.ObjectId ObjectId.ObjectId
 remintedFrom gs =
   Map.fromList
@@ -4488,9 +4035,9 @@ remintedFrom gs =
 -- CR 603.6c / 730.4a: whether an object leaving the game left its zone as a
 -- zone-change trigger event, and so as a count of such departures reads it.
 -- Only a phased-in permanent does when its owner leaves (CR 603.6c); a card
--- that left another zone with its owner did not, Erebos's Titan's ruling
--- (2015-06-22), proved by its scenario
--- ereboss-titan-does-not-return-when-an-opponent-leaves-with-a-creature-card-in-their-graveyard.
+-- that left another zone with its owner did not (Erebos's Titan's ruling,
+-- 2015-06-22;
+-- ereboss-titan-does-not-return-when-an-opponent-leaves-with-a-creature-card-in-their-graveyard).
 -- A card an effect brought into a subgame always did (CR 730.4a).
 leftItsZone :: LeftTheGame.LeftTheGame -> Bool
 leftItsZone l = case LeftTheGame.cause l of
@@ -4499,11 +4046,9 @@ leftItsZone l = case LeftTheGame.cause l of
 
 -- CR 400.7: the event group this turn in which this id stopped existing: the
 -- first logged GameEvent.Moved naming it among Moved.departures, or CR 800.4a's
--- GameEvent.LeftTheGame; Nothing while it has not left. A move naming it among
--- its own arrivals is Event.Record.recordMintedArrival's pseudo-move minting
--- it, not a departure. The scenario
--- banisher-priest-token-copy-and-its-card-return-their-prisoners-together
--- proves it of a token's.
+-- GameEvent.LeftTheGame. A move naming it among its own arrivals is
+-- Event.Record.recordMintedArrival's pseudo-move minting it, not a departure
+-- (banisher-priest-token-copy-and-its-card-return-their-prisoners-together).
 departedIn :: ObjectId.ObjectId -> GameState.GameState -> Maybe EventGroup.EventGroup
 departedIn oid gs =
   let left event = case event of
@@ -4514,15 +4059,11 @@ departedIn oid gs =
 
 -- CR 608.2h / 303.4b: hostWithLastKnown, kept only while the host was still
 -- that object as the bearer last existed. A host that left before its bearer
--- did left it attached to nothing (CR 400.7, 704.5m), Spellweaver Volute's
--- ruling (2007-05-01); one that left with it or after it did not. Both leave
--- after the ability triggers, so departedIn's turn holds both departures. The
--- scenario
--- spellweaver-volute-copies-nothing-when-its-card-is-exiled-in-response proves
--- the first, and
--- spellweaver-volute-token-copies-nothing-when-its-card-is-exiled-in-response a
--- token's. The three Spellweaver Volute scenarios whose card's owner concedes
--- prove a host leaving with its owner (CR 800.4a).
+-- did left it attached to nothing (CR 400.7, 704.5m; Spellweaver Volute's
+-- ruling, 2007-05-01;
+-- spellweaver-volute-copies-nothing-when-its-card-is-exiled-in-response); one
+-- that left with it or after it did not. Both leave after the ability triggers,
+-- so departedIn's turn holds both departures.
 hostAsLastExisted :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 hostAsLastExisted bearer gs = do
   host <- hostWithLastKnown bearer gs
@@ -4533,9 +4074,7 @@ hostAsLastExisted bearer gs = do
   Monad.guard (present || leftNoEarlier)
   pure host
 
--- CR 400.7's zone change itself, whatever its ends -- the exhaustive case its
--- readers share (arrivalIn, enteredBattlefieldChange, diedChange), so a
--- new GameEvent constructor is classified once rather than in each of them.
+-- CR 400.7's zone change itself, whatever its ends.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
   GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _ _ _) -> Just change
@@ -4629,8 +4168,7 @@ movedChange event = case event of
   GameEvent.TriggeredAbilityFinished _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
--- The RECIPIENT an event describes damage being dealt to, CR 120.1's four
--- undivided; damagedPlayer and damagedObject below split it.
+-- The RECIPIENT an event describes damage being dealt to (CR 120.1).
 --
 -- The `amount > 0` test below is CR 120.8, a regression fence: every producer
 -- already drops a 0 (CR 510.1a, 615.6).
@@ -4641,19 +4179,15 @@ movedChange event = case event of
 damageRecipient :: GameEvent.GameEvent -> Maybe Recipient.Recipient
 damageRecipient = fmap fst . damageDealt
 
--- The same answer with the AMOUNT alongside it, which is what a total rather
--- than a tally wants -- lifeChangeOf's shape below, and the one exhaustive
--- GameEvent case both readings share.
+-- damageRecipient's answer with the AMOUNT alongside it.
 damageDealt :: GameEvent.GameEvent -> Maybe (Recipient.Recipient, Natural.Type.Natural)
 damageDealt event = case event of
   GameEvent.DamageDealt ev ->
     if DamageEvent.amount ev > 0
       then Just (DamageEvent.target ev, DamageEvent.amount ev)
       else Nothing
-  -- CR 615.13's record of damage that did NOT happen, which is the opposite fact.
   GameEvent.DamagePrevented {} -> Nothing
   GameEvent.Regenerated {} -> Nothing
-  -- CR 120.3a's result, not the damage; see the haddock above.
   GameEvent.LifeLost {} -> Nothing
   GameEvent.LifeGained {} -> Nothing
   GameEvent.Discarded {} -> Nothing
@@ -4742,18 +4276,13 @@ damageDealt event = case event of
   GameEvent.TriggeredAbilityFinished _ -> Nothing
   GameEvent.CardArrived _ -> Nothing
 
--- The PLAYER an event describes being dealt damage, if it describes one. CR
--- 120.1's damage with a Recipient.ToPlayer, which is the only recipient CR 120.3a
--- calls a player: damage to a permanent a player controls -- their creature, their
--- planeswalker, a battle they protect -- is not damage to them, and CR 120.3c and
--- CR 120.3h are what it is instead.
+-- Damage to a permanent a player controls is not damage to them (CR 120.3c, CR
+-- 120.3h).
 damagedPlayer :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
 damagedPlayer event = damageRecipient event >>= Recipient.playerOf
 
--- The OBJECT an event describes being dealt damage, damagedPlayer's twin over
--- CR 120.1's other three recipients. Recipient.objectOf rather than a
--- ToCreature-only case: the question is whether the object was dealt damage,
--- not which card type it had when it was.
+-- Recipient.objectOf rather than a ToCreature-only case: the question is whether
+-- the object was dealt damage, not which card type it had when it was.
 damagedObject :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 damagedObject event = damageRecipient event >>= Recipient.objectOf
 
@@ -4769,19 +4298,15 @@ yourTeamCastASpellThisTurn pid gs =
 
 -- CR 702.137a / 608.2i: did an opponent of this player lose life this turn? CR
 -- 119.3's loss and not a negative total: life back where it started leaves the
--- loss on the log. Damage to a player files its own GameEvent.LifeLost (CR
--- 120.3a), so no damage arm is needed.
+-- loss on the log. Damage files its own GameEvent.LifeLost (CR 120.3a).
 opponentLostLifeThisTurn :: PlayerId.PlayerId -> GameState.GameState -> Bool
 opponentLostLifeThisTurn pid gs =
   lifeChangedAmong LifeDirection.Lost (Turn.eventsThisTurn gs) (areOpponents gs pid) > 0
 
--- CR 702.76a / 608.2i: was a player dealt combat damage this turn by a source
--- that was then under this player's control and had any of these creature
--- types? The caller passes the SPELL's creature types.
+-- CR 702.76a / 608.2i. The caller passes the SPELL's creature types.
 --
 -- Every clause is read off the DamageEvent's deal-time riders, not the board
--- now. `pid` exactly and not the team, unlike CR 702.117a. The recipient is
--- read through damagedPlayer, so CR 120.8's zero is already dropped.
+-- now. `pid` exactly and not the team, unlike CR 702.117a.
 prowlDamageThisTurn :: PlayerId.PlayerId -> Set.Set Subtype.Subtype -> GameState.GameState -> Bool
 prowlDamageThisTurn pid types gs =
   let prowled logged = case LoggedEvent.event logged of
@@ -4793,12 +4318,9 @@ prowlDamageThisTurn pid types gs =
         _ -> False
    in Foldable.any prowled (Turn.eventsThisTurn gs)
 
--- CR 702.173a / 608.2i: prowlDamageThisTurn's twin, asking for an Assassin or a
--- commander. "Under your control" governs BOTH halves, so the controller test
--- sits ahead of the disjunction.
---
--- "By a CREATURE" is not re-asked: only creatures assign combat damage (CR
--- 510.1a).
+-- CR 702.173a / 608.2i. "Under your control" governs BOTH halves, so the
+-- controller test sits ahead of the disjunction. "By a CREATURE" is not
+-- re-asked: only creatures assign combat damage (CR 510.1a).
 freerunningDamageThisTurn :: PlayerId.PlayerId -> GameState.GameState -> Bool
 freerunningDamageThisTurn pid gs =
   let freeran logged = case LoggedEvent.event logged of
@@ -4810,34 +4332,25 @@ freerunningDamageThisTurn pid gs =
         _ -> False
    in Foldable.any freeran (Turn.eventsThisTurn gs)
 
--- CR 120.1 / 608.2i: was this PLAYER dealt damage during the turn named? The
--- log fold damagedPlayer exists for, read by Parun.Engine.Quantity's
--- PlayersDealtDamage arm, which counts the seats it answers True for. The turn's extent is
--- turnLog's: Parun.Engine.Engine.beginTurnOf moves the log aside at the handoff.
--- A kind narrows the question to that damage alone (CR 510.2's combat damage),
--- and a card type to a permanent's of it. The perspective is turnLog's.
+-- CR 120.1 / 608.2i: was this PLAYER dealt damage during the turn named?
 wasDealtDamage :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameState.GameState -> PlayerId.PlayerId -> Bool
 wasDealtDamage which perspective kind by gs pid =
   let counts event = damagedPlayer event == Just pid && eventCounts kind by event
    in Foldable.any (counts . LoggedEvent.event) (turnLog which perspective gs)
 
--- Parun.Types.DealtDamage's "which damage counts", the one reading of its `kind`
--- and `by`, a permanent's card type (CR 109.2) and so never a cycled card's.
--- Nothing admits every event.
+-- Parun.Types.DealtDamage's "which damage counts": `by` is a permanent's card
+-- type (CR 109.2) and so never a cycled card's. Nothing admits every event.
 damageCounts :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> DamageEvent.DamageEvent -> Bool
 damageCounts kind by ev =
   Foldable.all (== DamageEvent.kind ev) kind
     && Foldable.all (\x -> Set.member x (DamageEvent.dealtByCardTypes ev) && DamageEvent.dealtFromZone ev == Just Zone.Battlefield) by
 
--- damageCounts over the log, where only a damage event has a kind or a source.
 eventCounts :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameEvent.GameEvent -> Bool
 eventCounts kind by event = case event of
   GameEvent.DamageDealt ev -> damageCounts kind by ev
   _ -> Maybe.isNothing kind && Maybe.isNothing by
 
--- CR 120.1 / 608.2i: how much damage was dealt to this PLAYER this turn (CR
--- 702.54b). damageDealt drops CR 120.8's zero. A kind and a card type narrow
--- the total as they narrow wasDealtDamage's yes or no.
+-- CR 120.1 / 608.2i.
 damageDealtToPlayerThisTurn :: Maybe DamageKind.DamageKind -> Maybe CardType.CardType -> GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
 damageDealtToPlayerThisTurn kind by gs pid =
   Foldable.sum
@@ -4855,10 +4368,8 @@ damageDealtToPlayerThisTurn kind by gs pid =
 --
 -- The LOG and not Object.damage: regeneration removes every mark (CR 120.6) and
 -- wither and infect leave none (CR 120.3d), yet the creature was dealt the
--- damage. The log also outlives the id CR 400.7 deletes as the creature dies
--- (Burning-Eye Zubera). `admits` keeps only the events whose source passes the
--- caller's ObjectDamage.by, and `measure` is what each adds: its amount, or its
--- CR 120.10 excess.
+-- damage. The log also outlives the id CR 400.7 deletes as the creature dies.
+-- `measure` is what each event adds: its amount, or its CR 120.10 excess.
 damageDealtThisTurn :: DamageDirection.DamageDirection -> (DamageEvent.DamageEvent -> Natural.Type.Natural) -> (DamageEvent.DamageEvent -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Type.Natural
 damageDealtThisTurn direction measure admits gs oid =
   let source ev = Recipient.ToObject (DamageEvent.source ev)
@@ -4878,16 +4389,14 @@ damageDealtThisTurn direction measure admits gs oid =
 
 -- The player an event describes gaining or losing life, as the direction asks,
 -- and how much (CR 119.3). The AMOUNT, because CR 702.15e keeps two
--- simultaneous lifelink gains separate EVENTS, the wrong unit for a total. CR
--- 119.9's zero is not fenced here, because nothing files one.
+-- simultaneous lifelink gains separate EVENTS, the wrong unit for a total.
 lifeChangeOf :: LifeDirection.LifeDirection -> GameEvent.GameEvent -> Maybe (PlayerId.PlayerId, Natural.Type.Natural)
 lifeChangeOf direction event =
   let toward side (LifeChange.MkLifeChange pid amount _ _ _) = if side == direction then Just (pid, amount) else Nothing
    in case event of
         GameEvent.LifeGained change -> toward LifeDirection.Gained change
-        -- CR 119.3's other sign. A loss is not a negative gain: "the amount of life you
-        -- gained this turn" is not reduced by life lost since, and a loss stays a loss
-        -- whatever is gained after it (First Response's ruling, 2020-11-10).
+        -- A loss is not a negative gain, and stays a loss whatever is gained after
+        -- it (First Response's ruling, 2020-11-10).
         GameEvent.LifeLost change -> toward LifeDirection.Lost change
         GameEvent.Moved {} -> Nothing
         GameEvent.Discarded {} -> Nothing
@@ -4978,18 +4487,11 @@ lifeChangeOf direction event =
         GameEvent.TriggeredAbilityFinished _ -> Nothing
         GameEvent.CardArrived _ -> Nothing
 
--- CR 119.3 / 608.2i: how much life this player gained or lost during the turn
--- this log holds (turnLog). The log fold lifeChangeOf exists for.
---
--- SUMMED over the amounts rather than counted over the events, which is the whole
--- difference between this and the discard tally beside it.
+-- CR 119.3 / 608.2i. SUMMED over the amounts rather than counted over the
+-- events.
 lifeChangedIn :: LifeDirection.LifeDirection -> Seq.Seq LoggedEvent.LoggedEvent -> PlayerId.PlayerId -> Natural.Type.Natural
 lifeChangedIn direction events pid = lifeChangedAmong direction events (== pid)
 
--- lifeChangedIn summed over every player the predicate admits -- the one fold
--- Parun.Engine.Quantity's LifeChanged arm and spectacle's
--- opponentLostLifeThisTurn share, so the two cannot answer "an opponent lost
--- life" differently.
 lifeChangedAmong :: LifeDirection.LifeDirection -> Seq.Seq LoggedEvent.LoggedEvent -> (PlayerId.PlayerId -> Bool) -> Natural.Type.Natural
 lifeChangedAmong direction events admits =
   Foldable.sum (fmap snd (filter (admits . fst) (Maybe.mapMaybe (lifeChangeOf direction . LoggedEvent.event) (Foldable.toList events))))
@@ -5001,18 +4503,14 @@ lifeChangedAmong direction events admits =
 countedActions :: Set.Set PlayerAction.PlayerAction
 countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Discover, PlayerAction.Scry, PlayerAction.ScryToBottom]
 
--- | CR 603.2: the Parun.Types.PlayerAction an event records, and who did it --
--- GameEvent.PlayerActed's own, and a GameEvent.CountedAct's, which carries a
--- count beside the act.
+-- | CR 603.2.
 actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed () PlayerId.PlayerId)
 actOf event = case event of
   GameEvent.PlayerActed acted -> Just acted {PlayerActed.causedBy = ()}
   GameEvent.CountedAct counted -> Just PlayerActed.MkPlayerActed {PlayerActed.action = CountedAct.action counted, PlayerActed.player = CountedAct.player counted, PlayerActed.causedBy = ()}
   _ -> Nothing
 
--- | CR 603.2: the Parun.Types.PermanentAction an event records, and which
--- permanent did it -- GameEvent.PermanentActed's own, and a
--- GameEvent.TurnedFaceUp's (CR 708.7), which carries its turner and X.
+-- | CR 603.2 / 708.7.
 permanentActOf :: GameEvent.GameEvent -> Maybe (PermanentAction.PermanentAction, ObjectId.ObjectId)
 permanentActOf event = case event of
   GameEvent.PermanentActed acted -> Just (PermanentActed.action acted, PermanentActed.permanent acted)
@@ -5020,8 +4518,7 @@ permanentActOf event = case event of
   _ -> Nothing
 
 -- CR 603.1b / 608.2i: how many DISTINCT acts of these this player has done this
--- turn -- Avatar Aang's four bendings, Surveillance Phantasm's scry or surveil.
--- lifeChangedIn's footing.
+-- turn.
 actionsDoneThisTurn :: Set.Set PlayerAction.PlayerAction -> GameState.GameState -> PlayerId.PlayerId -> Int
 actionsDoneThisTurn acts gs pid =
   let actionOf event = case actOf event of
@@ -5029,46 +4526,42 @@ actionsDoneThisTurn acts gs pid =
         _ -> Nothing
    in Set.size (Set.intersection acts (Set.fromList (Maybe.mapMaybe (actionOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
 
--- | How many of this turn's events the player is the one doing, off
--- actionsDoneThisTurn's log: CR 700.17's dilemmas faced (one
--- GameEvent.Instructed per spell or ability modes were chosen for) and CR
--- 700.13's crimes (one GameEvent.CommittedCrime per spell or ability).
+-- | How many of this turn's events the player is the one doing (CR 700.13,
+-- 700.17).
 doneThisTurn :: (GameEvent.GameEvent -> Maybe PlayerId.PlayerId) -> GameState.GameState -> PlayerId.PlayerId -> Int
 doneThisTurn doer gs pid =
   Foldable.length (filter ((== Just pid) . doer . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
--- | CR 700.17: who faced this dilemma, for doneThisTurn.
+-- | CR 700.17.
 dilemmaFacer :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
 dilemmaFacer event = case event of
   GameEvent.Instructed faced | Instructed.act faced == InstructedAct.FaceDilemma -> Instructed.player faced
   _ -> Nothing
 
 -- | CR 608.2i: how many spells and abilities had a player do any of these this
--- turn, one that had several players or several of them done counting once.
+-- turn, one that had several done counting once.
 instructedThisTurn :: Set.Set InstructedAct.InstructedAct -> GameState.GameState -> Int
 instructedThisTurn acts gs =
   Set.size (Set.fromList (fmap Instructed.object (Maybe.mapMaybe (instructedAmong acts . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
 
--- | This event's record of a spell or ability having a player do any of these.
 instructedAmong :: Set.Set InstructedAct.InstructedAct -> GameEvent.GameEvent -> Maybe Instructed.Instructed
 instructedAmong acts event = case event of
   GameEvent.Instructed instructed | Set.member (Instructed.act instructed) acts -> Just instructed
   _ -> Nothing
 
--- | CR 700.13: who committed this crime, for doneThisTurn.
+-- | CR 700.13.
 criminal :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
 criminal event = case event of
   GameEvent.CommittedCrime crime -> Just (CommittedCrime.player crime)
   _ -> Nothing
 
--- | CR 901.9: who rolled the planar die, for doneThisTurn.
+-- | CR 901.9.
 planarRoller :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
 planarRoller event = case event of
   GameEvent.PlanarDieRolled rolled -> Just (PlanarDieRolled.roller rolled)
   _ -> Nothing
 
--- | CR 700.14: the mana this player has spent this turn to cast spells, the
--- `after` of their latest GameEvent.Expended on the turn's log, or 0.
+-- | CR 700.14: off the player's latest GameEvent.Expended.
 manaExpendedThisTurn :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
 manaExpendedThisTurn gs pid =
   let reached event = case event of
@@ -5076,9 +4569,8 @@ manaExpendedThisTurn gs pid =
         _ -> Nothing
    in Maybe.fromMaybe 0 (Foldable.foldl' (\latest logged -> Foldable.asum [reached (LoggedEvent.event logged), latest]) Nothing (Turn.eventsThisTurn gs))
 
--- | CR 702.132a: the player other than `caster` who spent mana this turn to cast
--- `spell`, if any, off its GameEvent.Expended: a player chosen to assist who
--- paid nothing has none.
+-- | CR 702.132a: a player chosen to assist who paid nothing has no
+-- GameEvent.Expended and so is none.
 assistantOf :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe PlayerId.PlayerId
 assistantOf spell caster gs =
   let helped event = case event of
@@ -5091,8 +4583,7 @@ assistantOf spell caster gs =
 -- Heights' ruling, 2007-10-01).
 --
 -- The ATTACKING PLAYER is read off the event rather than resolved through CR
--- 506.2: under the shared team turns option each player on the active team is
--- one (CR 805.10a, 805.10c). CR 508.4's creature put onto the battlefield
+-- 506.2 (CR 805.10a, 805.10c). CR 508.4's creature put onto the battlefield
 -- attacking stays out, only Parun.Engine.Combat.declareAttackers appending the
 -- event.
 attackersDeclaredThisTurn :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
@@ -5104,16 +4595,14 @@ attackersDeclaredThisTurn gs pid =
         )
     )
 
--- CR 508.1b / 508.3b: what that player declared creatures attacking this turn,
--- attackersDeclaredThisTurn's log and scope -- a target attacked in an earlier
--- combat phase (CR 500.8) stays, where Combat.declaredAttackedBy is cleared by CR
--- 511.3.
+-- CR 508.1b / 508.3b: a target attacked in an earlier combat phase (CR 500.8)
+-- stays, where Combat.declaredAttackedBy is cleared by CR 511.3.
 attackedThisTurnBy :: GameState.GameState -> PlayerId.PlayerId -> Set.Set AttackTarget.AttackTarget
 attackedThisTurnBy gs pid =
   Set.fromList
     (fmap AttackerDeclared.target (filter (\declared -> AttackerDeclared.attackingPlayer declared == pid) (Foldable.toList (attacksInLog (Turn.eventsThisTurn gs)))))
 
--- CR 508.1a: a log's attacker declarations, in order.
+-- CR 508.1a.
 attacksInLog :: Seq.Seq LoggedEvent.LoggedEvent -> Seq.Seq AttackerDeclared.AttackerDeclared
 attacksInLog events =
   let attackOf event = case event of
@@ -5121,15 +4610,12 @@ attacksInLog events =
         _ -> Nothing
    in Seq.fromList (Maybe.mapMaybe (attackOf . LoggedEvent.event) (Foldable.toList events))
 
--- CR 508.1a / 800.4i: the attacker declarations of this player's own most
--- recent turn (ownLastTurn), every attacking player's on it (CR 805.4). None
--- before their first turn has ended, nor once a departed player's next turn
--- would have begun (History.expiredLastTurns).
+-- CR 508.1a / 800.4i: every attacking player's declarations on this player's
+-- own most recent turn (CR 805.4).
 attacksInOwnLastTurn :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq AttackerDeclared.AttackerDeclared
 attacksInOwnLastTurn gs = attacksInLog . declarationWindow gs AttackedDuring.TheirLastTurn
 
 -- CR 508.1a / 509.1a: the log a window relative to this player spans.
--- TheirLastTurn is their own most recent turn's (lastTurnOf).
 --
 -- Unprinted: PlayerScope.AttackedYou since an upkeep or during a last combat,
 -- and Quantity.DeclaredDuring during a last combat, this turn or over no parts;
@@ -5166,16 +4652,15 @@ sinceLastUpkeep gs pid =
           _ -> scan later (entry : kept) older
    in Seq.fromList (scan Set.empty [] (Foldable.toList (Seq.reverse logs)))
 
--- CR 608.2i: every finished turn's log, then this turn's, oldest first.
+-- CR 608.2i: oldest first.
 gameLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 gameLog gs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> Turn.runningLog gs
 
 -- CR 506.1 / 500.8 / 608.2i: the log of this player's most recent combat phase
--- that has ended, none before their first. One in progress is not their "last",
--- sinceLastUpkeep's reading; one with no attack declared is, Territorial
--- Hellkite's ruling. A combat phase is theirs when its turn is (CR 805.4), and
--- another player's between is no part of it. Proved by the
--- territorial-hellkite scenarios.
+-- that has ended, none before their first. One in progress is not their "last";
+-- one with no attack declared is, Territorial Hellkite's ruling (the
+-- territorial-hellkite scenarios). A combat phase is theirs when its turn is (CR
+-- 805.4), and another player's between is no part of it.
 lastCombat :: GameState.GameState -> PlayerId.PlayerId -> Seq.Seq LoggedEvent.LoggedEvent
 lastCombat gs pid =
   -- Newest first: `ended` once a step after the combat being read is seen,
@@ -5193,12 +4678,9 @@ lastCombat gs pid =
    in Seq.fromList (scan False [] (Foldable.toList (Seq.reverse (gameLog gs))))
 
 -- CR 508.1a / 509.1a / 509.1h: did this object play one of these parts in
--- combat in this player's window? Giant Turtle's "if it attacked during your
--- last turn", Shape of the Wiitigo's "if it attacked or blocked since your last
--- upkeep", Wiitigo's "if it has blocked or been blocked". Attacking and blocking
--- are declarations only, Filter.DeclaredThisTurn's footing: CR 508.4's creature
--- put onto the battlefield attacking, or CR 509.4's blocking, never did.
--- Becoming blocked is any road onto the status, wasBlockedThisTurn's reader.
+-- combat in this player's window? Attacking and blocking are declarations only:
+-- CR 508.4's creature put onto the battlefield attacking, or CR 509.4's
+-- blocking, never did. Becoming blocked is any road onto the status.
 declaredDuring :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set CombatPart.CombatPart -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
 declaredDuring gs during parts pid oid =
   let playedAs event = case event of
@@ -5209,16 +4691,13 @@ declaredDuring gs during parts pid oid =
    in Foldable.any (maybe False (\part -> Set.member part parts) . playedAs . LoggedEvent.event) (declarationWindow gs during pid)
 
 -- CR 508.1a: the players during whose own most recent turn this object was
--- declared as an attacker, the Filter.View field
--- Filter.AttackedInControllersLastTurn reads.
+-- declared as an attacker.
 attackedInOwnLastTurns :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 attackedInOwnLastTurns oid gs = Set.fromList (filter (\pid -> declaredDuring gs AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) pid oid) (GameState.seating gs))
 
 -- CR 508.1b / 800.4i: how many of these players attacked this player during
--- their OWN most recent turn -- Avenge's "a player attacked you during their
--- last turn", O-Kagachi, Vengeful Kami's "if that player attacked you during
--- their last turn". A departed player among them counts (CR 800.4i) until
--- attacksInOwnLastTurn expires it.
+-- their OWN most recent turn. A departed player among them counts until
+-- lastTurnOf expires it.
 attackersInTheirLastTurn :: GameState.GameState -> [PlayerId.PlayerId] -> PlayerId.PlayerId -> Natural.Type.Natural
 attackersInTheirLastTurn gs attackers victim = Natural.length (filter (\attacking -> attacked gs AttackedDuring.TheirLastTurn (Set.singleton AttackTargetKind.OfPlayer) attacking victim) attackers)
 
@@ -5226,9 +4705,8 @@ attackersInTheirLastTurn gs attackers victim = Natural.length (filter (\attackin
 -- @victim@ or at a permanent of one of these kinds @victim@ defended? The
 -- defender is the one the declaration recorded, so "you control" is read as the
 -- attack was declared
--- (docs/decisions/whose-planeswalker-an-opponent-attacked-this-turn.md), proved
--- by
--- data/scenarios/sandswirl-wanderglyph/cr-508-5-sandswirl-wanderglyph-stops-an-opponent-who-took-the-planeswalker-they-attacked.json.
+-- (docs/decisions/whose-planeswalker-an-opponent-attacked-this-turn.md;
+-- data/scenarios/sandswirl-wanderglyph/cr-508-5-sandswirl-wanderglyph-stops-an-opponent-who-took-the-planeswalker-they-attacked.json).
 -- Declarations only: CR 508.4's creature put onto the battlefield attacking
 -- never "attacked".
 attacked :: GameState.GameState -> AttackedDuring.AttackedDuring -> Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
@@ -5238,10 +4716,7 @@ attacked gs during kinds attacking victim =
         (\row -> AttackerDeclared.attackingPlayer row == attacking && AttackerDeclared.defender row == victim && Set.member (attackTargetKind (AttackerDeclared.target row)) kinds)
         rows
 
--- CR 506.3: which of the three attackable things an announcement names, the
--- thing itself dropped. The mapping Parun.Types.AttackTargetKind's arms are named
--- for, and the reason a restriction can say "or planeswalkers you control"
--- without naming a planeswalker.
+-- CR 506.3.
 attackTargetKind :: AttackTarget.AttackTarget -> AttackTargetKind.AttackTargetKind
 attackTargetKind target = case target of
   AttackTarget.OfPlayer {} -> AttackTargetKind.OfPlayer
@@ -5251,53 +4726,47 @@ attackTargetKind target = case target of
 -- CR 509.1h / 608.2i: did this OBJECT become a blocked creature this turn?
 --
 -- The LOG and not Combat.blockers: that record is emptied at the end of combat,
--- and the log also outlives the id CR 400.7 deletes as the creature dies
--- (Fyndhorn Druid). Every road onto the blocked status records the event, so an
--- `any` is the whole question.
+-- and the log also outlives the id CR 400.7 deletes as the creature dies. Every
+-- road onto the blocked status records the event.
 wasBlockedThisTurn :: GameState.GameState -> ObjectId.ObjectId -> Bool
 wasBlockedThisTurn gs oid = Foldable.any ((== Just oid) . blockedAttacker . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
--- CR 608.2i: how many events of a log (turnLog) the reader says happened to
--- this object.
+-- CR 608.2i.
 timesIn :: Seq.Seq LoggedEvent.LoggedEvent -> (GameEvent.GameEvent -> Maybe ObjectId.ObjectId) -> ObjectId.ObjectId -> Integer
 timesIn events happenedTo oid = toInteger (Foldable.length (Seq.filter ((== Just oid) . happenedTo . LoggedEvent.event) events))
 
--- The permanent an event records becoming tapped (CR 701.26a).
+-- CR 701.26a.
 tappedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 tappedOf event = case event of
   GameEvent.BecameTapped t -> Just (BecameTapped.permanent t)
   _ -> Nothing
 
--- The permanent an event records a mutating creature spell merging with (CR
--- 702.140d).
+-- CR 702.140d.
 mutatedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 mutatedOf event = case event of
   GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate oid _ _ _ _) -> Just oid
   _ -> Nothing
 
--- The permanent an event records regenerating (CR 701.19a).
+-- CR 701.19a.
 regeneratedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 regeneratedOf event = case event of
   GameEvent.Regenerated r -> Just (Regenerated.permanent r)
   _ -> Nothing
 
--- The creature an event records being declared as an attacker (CR 508.1a).
+-- CR 508.1a.
 declaredAttackerOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 declaredAttackerOf event = case event of
   GameEvent.AttackerDeclared x -> Just (AttackerDeclared.attacker x)
   _ -> Nothing
 
--- The tap for mana an event records (CR 106.12a).
+-- CR 106.12a.
 tappedForManaOf :: GameEvent.GameEvent -> Maybe TappedForMana.TappedForMana
 tappedForManaOf event = case event of
   GameEvent.TappedForMana tapped -> Just tapped
   _ -> Nothing
 
--- The attacker an event records BECOMING blocked (CR 509.1h).
---
--- GameEvent.BecameBlocking is not a second arm: it names the creature that became
--- BLOCKING (CR 509.1g), which is the other side of the same declaration and a
--- different object.
+-- CR 509.1h. GameEvent.BecameBlocking names the creature that became BLOCKING
+-- (CR 509.1g), a different object.
 blockedAttacker :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 blockedAttacker event = case event of
   GameEvent.AttackerBlocked x -> Just (AttackerBlocked.attacker x)
@@ -5325,9 +4794,8 @@ chooseUpTo member ceiling_ candidates prompt =
 
 -- | Picks one at a time, each ask through `pickOne` over the candidates
 -- `admitted` lets join the picks so far, until it declines, nothing fits, or
--- `left` runs out: Parun.Types.TotalCap's posture, where no answer can break
--- the bound and every set within it is reachable. The picks in the order
--- made.
+-- `left` runs out, so that no answer can break the bound and every set within
+-- it is reachable. The picks in the order made.
 pickWithin ::
   ([ObjectId.ObjectId] -> Game.Game [ObjectId.ObjectId]) ->
   ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) ->
@@ -5347,10 +4815,10 @@ pickWithin pickOne admitted =
    in go []
 
 -- | CR 608.2d's choice of objects out of candidates, at a count read through
--- `amount`: the one place a HowMany is asked. A chooser ref naming no seat, or
--- several, picks nothing (CR 101.3) whatever the count; one naming a seat is
--- asked through `chooser` only where a real choice remains, so CR 800.4g's
--- reassignment is never asked for a choice with one answer.
+-- `amount`. A chooser ref naming no seat, or several, picks nothing (CR 101.3)
+-- whatever the count; one naming a seat is asked through `chooser` only where a
+-- real choice remains, so CR 800.4g's reassignment is never asked for a choice
+-- with one answer.
 --
 -- Exactly: every candidate where there are as many as the count or fewer (CR
 -- 608.2d, 609.3), and otherwise ONE ask per pick, each over the candidates the
@@ -5363,18 +4831,16 @@ pickWithin pickOne admitted =
 -- Exactly under `admits` (the picks so far, and whether a candidate may join
 -- them): each ask offers only the candidates the earlier picks admit, the rest
 -- are taken unasked once they all fit together, and the picks stop short of the
--- count where none is left (CR 609.3). A bound under which an early pick could
--- strand the count is kept out of card data by Parun.EffectLintSpec's "no
--- chosen card states a total its pick cannot read". Proved by the scenario
--- "Celestial Judgment offers no second creature of a power already spared".
+-- count where none is left (CR 609.3; the scenario "Celestial Judgment offers no
+-- second creature of a power already spared"). A bound under which an early pick
+-- could strand the count is kept out of card data by Parun.EffectLintSpec's "no
+-- chosen card states a total its pick cannot read".
 --
 -- UpTo under `admits`: one ask PER PICK through pickWithin, each declinable, so
 -- no answer can break the bound and every set within it is reachable, in any
 -- order, but that a pick weighing less than nothing (CR 107.1b) comes before
--- the one it makes room for. Proved by the scenarios "Michelangelo's Technique
--- offers a second card only within the mana value left", "Sanar, Innovative
--- First-Year offers no second card of a color already answered for" and "Rip,
--- Spawn Hunter offers no second card of a power already taken".
+-- the one it makes room for (the scenario "Michelangelo's Technique offers a
+-- second card only within the mana value left").
 --
 -- Beside the picks, the seat that was asked: Nothing where nobody was.
 pickCounted ::
@@ -5421,8 +4887,7 @@ pickCounted named chooser one_ several amount count admits candidates =
                   Just admitted -> pickWithin (upTo who (Just 1)) admitted ceiling_ candidates
 
 -- CR 702.103b: the bestowed designation the projection mints its modifications
--- from (Projection.bestowGathered), stamped as the announcement CR 601.2b
--- settles on the bestow candidate. Parun.Engine.Cast.proposedUnder and
+-- from (Projection.bestowGathered). Parun.Engine.Cast.proposedUnder and
 -- Parun.Engine.Cost.withOptionalAdditions stamp a board they only read.
 --
 -- The rule stamps one step earlier, as the spell is put onto the stack (CR
@@ -5436,8 +4901,8 @@ stampBestowed sid gs =
         Map.adjust (\o -> o {Object.bestowed = True}) sid (GameState.objects gs)
     }
 
--- | The player a row stores: who controlled the permanent when it phased out
--- (CR 702.26a), whichever schedule the row is on.
+-- | Who controlled the permanent when it phased out (CR 702.26a), whichever
+-- schedule the row is on.
 storedPlayer :: PhasedOut.PhasedOut -> PlayerId.PlayerId
 storedPlayer row = case row of
   PhasedOut.Directly pid -> pid
