@@ -22,7 +22,7 @@ import qualified Parun.Legality as Legality
 import qualified Parun.Play.Limited as Limited
 import qualified Parun.Play.Match as Match
 import qualified Parun.Play.Sealed as Sealed
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Tournament as Tournament
 import qualified Parun.Registry as Registry
@@ -88,7 +88,7 @@ playing s registry poolOf builds =
                 Spec.assertEqWith s "the match's own" (Foldable.toList (Series.began (Tournament.series yours))) [mine, theirs]
               now <- if game == 2 then boarded mine else pure mine
               decks <- (NonEmpty.:|) <$> deckOf s registry now <*> fmap pure (deckOf s registry theirs)
-              (outcome, _) <- Match.game registry Nothing Map.empty Search.known deal 0 [] decks
+              (outcome, _) <- Match.game registry Nothing Map.empty Sample.known deal 0 [] decks
               result <- case outcome of
                 Right (Result.Won winner, _) -> pure (Series.MkWonBy winner)
                 Right _ -> pure Series.MkDrawn

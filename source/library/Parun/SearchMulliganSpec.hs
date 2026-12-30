@@ -19,6 +19,9 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Mulligan as Mulligan
 import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Aim as Aim
+import qualified Parun.Play.Search.Contest as Contest
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
@@ -107,7 +110,7 @@ spec s registry = Spec.describe s "Search mulligan" $ do
     matchup <- BotSpec.sevens s registry
     let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
         seats :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play Identity.Identity))
-        seats = Map.fromList [(S.alice, Search.search (S.fixtureRegistry []) budget Weights.neutral Search.known (pure []) (pure Search.blank) Search.unkept (pure ()) Search.unhurried), (S.bob, Game.goldfish (S.fixtureRegistry []))]
+        seats = Map.fromList [(S.alice, Search.search (S.fixtureRegistry []) budget Weights.neutral Sample.known (pure []) (pure Sample.blank) Aim.unkept (pure ()) Contest.unhurried), (S.bob, Game.goldfish (S.fixtureRegistry []))]
         declared seed = case Identity.runIdentity (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] seats (S.seeded seed) Map.empty Nothing matchup) of
           Right (_, gs) -> pure (declarations S.alice gs)
           Left reason -> Spec.assertFailure s ("finished: " <> Text.unpack reason)

@@ -28,7 +28,8 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Game as Game
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Aim as Aim
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
@@ -90,7 +91,7 @@ spec s registry = Spec.describe s "Parun.Scenario.Puzzle" $ do
     puzzle <- decoded s attackFirst
     cards <- traverse (S.cardOf s registry) ["Goblin Piker", "Mountain"]
     let options = PlayOptions.none {PlayOptions.goldfish = Set.fromList [1, 2]}
-        ended goal = fmap (fmap (\(result, gs) -> (result, TurnRegisters.turnNumber (GameState.turn gs)))) (Command.branch (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Search.known (S.fixtureRegistry cards) goal (Puzzle.played puzzle) 0 (Generator.key (S.seeded 7)))
+        ended goal = fmap (fmap (\(result, gs) -> (result, TurnRegisters.turnNumber (GameState.turn gs)))) (Command.branch (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known (S.fixtureRegistry cards) goal (Puzzle.played puzzle) 0 (Generator.key (S.seeded 7)))
     stopped <- ended (Just (Goal.WinBy 1))
     survived <- ended (Just (Goal.SurviveTo 3))
     onward <- ended Nothing
@@ -146,8 +147,8 @@ scripted registry puzzle script = do
   memories <- IORef.newIORef Map.empty
   aims <- IORef.newIORef Map.empty
   let options = PlayOptions.none {PlayOptions.bots = Map.singleton 2 PlayOptions.bot, PlayOptions.thinkLimit = 0}
-      aim = Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) S.bob
-      bot = Command.answerer registry (const (pure Nothing)) (pure Nothing) (const (pure ())) (IORef.readIORef memories) aim (pure ()) (Command.timed 0) (pure options) Search.known 2
+      aim = Aim.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) S.bob
+      bot = Command.answerer registry (const (pure Nothing)) (pure Nothing) (const (pure ())) (IORef.readIORef memories) aim (pure ()) (Command.timed 0) (pure options) Sample.known 2
       seats = Map.fromList [(Puzzle.solver, Answerer.MkAnswerer (pure . script . Asked.prompt)), (S.bob, bot)]
       decided = (/= Nothing) . Puzzle.judge (Puzzle.Type.goal puzzle) Puzzle.solver
   ended <- Game.playing (S.seeded 7) (Scenario.branch (Game.reference registry) 0 decided (Game.consulting registry seats) (Puzzle.played puzzle))

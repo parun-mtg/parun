@@ -34,6 +34,10 @@ import qualified Parun.Play.Match.Flag as Flag
 import qualified Parun.Play.Opponent as Opponent
 import qualified Parun.Play.Record as Record
 import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Aim as Aim
+import qualified Parun.Play.Search.Contest as Contest
+import qualified Parun.Play.Search.Evaluation as Evaluation
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
 import qualified Parun.Trustworthy.Directory as Directory
@@ -94,13 +98,13 @@ searchersOf options =
       (MatchOptions.searching options)
 
 -- | How the search bot deals what it cannot see: as Command.inferring says,
--- else from the known lists (Search.known).
-priorOf :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> MatchOptions.MatchOptions -> IO Search.Prior
-priorOf dataRoot registry options = Maybe.fromMaybe (pure Search.known) (Command.inferring dataRoot registry (MatchOptions.meta options) (MatchOptions.pool options))
+-- else from the known lists (Sample.known).
+priorOf :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> MatchOptions.MatchOptions -> IO Sample.Prior
+priorOf dataRoot registry options = Maybe.fromMaybe (pure Sample.known) (Command.inferring dataRoot registry (MatchOptions.meta options) (MatchOptions.pool options))
 
 -- | Plays the games one after another under `format`, saying how each ended
 -- on standard error, then the tally on standard output.
-match :: (Stack.HasCallStack) => MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> (Deck.Deck, Deck.Deck) -> IO ()
+match :: (Stack.HasCallStack) => MatchOptions.MatchOptions -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Sample.Prior -> Registry.Registry Identity.Identity -> Maybe Format.Format -> (Deck.Deck, Deck.Deck) -> IO ()
 match options searchers prior registry format decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (MatchOptions.seed options)
@@ -140,14 +144,14 @@ match options searchers prior registry format decks = do
 -- random bot in every other; with the entry each answer replays as
 -- (Record.recording), and whatever the `observers` keep. The search deals
 -- what it cannot see by `prior` and never runs out of time
--- (Search.unhurried). With every seat searching at PlayOptions.none's budget
--- and weights and Search.known it is the game `parun play --bot 1 --bot 2
+-- (Contest.unhurried). With every seat searching at PlayOptions.none's budget
+-- and weights and Sample.known it is the game `parun play --bot 1 --bot 2
 -- --think-limit 0` plays at that seed and `--first`.
-game :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Search.Prior -> Key.Type.Key -> Natural.Type.Natural -> [Observer.Observer (Game.Play (State.StateT Played m))] -> NonEmpty.NonEmpty Deck.Deck -> m (Either Text.Text (Result.Result, GameState.GameState), Played)
+game :: (Monad m) => Registry.Registry m -> Maybe Format.Format -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Type.Weights) -> Sample.Prior -> Key.Type.Key -> Natural.Type.Natural -> [Observer.Observer (Game.Play (State.StateT Played m))] -> NonEmpty.NonEmpty Deck.Deck -> m (Either Text.Text (Result.Result, GameState.GameState), Played)
 game registry format searchers prior seed index observers decks =
   let count = Natural.length decks
-      seat n = maybe (Game.bot (lifted registry)) (\(budget, weights) -> Game.remembered (pure Nothing) (const (pure ())) (Search.search (lifted registry) budget weights prior (Game.underneath (State.gets plays)) (Game.underneath (State.gets (Map.findWithDefault Search.blank (Command.idOf n) . memories))) (Search.keptBy (State.gets aims) (\f -> State.modify' (\played -> played {aims = f (aims played)})) (Command.idOf n)) (pure ()) Search.unhurried)) (Map.lookup n searchers)
-   in State.runStateT (Game.run Program.foldProgramM (lifted registry) GameSettings.plain {GameSettings.format = format} Limits.standard ([Record.recording (Command.labels count) sink, Search.watching (\f -> State.modify' (\played -> let kept = f (plays played) in seq kept played {plays = kept})), Search.remembering (\f -> State.modify' (\played -> let kept = f (memories played) in seq kept played {memories = kept}))] <> observers) (Map.fromList (fmap (\n -> (Command.idOf n, seat n)) [1 .. count])) (Generator.fromKey (seedAt seed index)) Map.empty Nothing (Command.seated (firstAt index) decks)) unplayed
+      seat n = maybe (Game.bot (lifted registry)) (\(budget, weights) -> Game.remembered (pure Nothing) (const (pure ())) (Search.search (lifted registry) budget weights prior (Game.underneath (State.gets plays)) (Game.underneath (State.gets (Map.findWithDefault Sample.blank (Command.idOf n) . memories))) (Aim.keptBy (State.gets aims) (\f -> State.modify' (\played -> played {aims = f (aims played)})) (Command.idOf n)) (pure ()) Contest.unhurried)) (Map.lookup n searchers)
+   in State.runStateT (Game.run Program.foldProgramM (lifted registry) GameSettings.plain {GameSettings.format = format} Limits.standard ([Record.recording (Command.labels count) sink, Search.watching (\f -> State.modify' (\played -> let kept = f (plays played) in seq kept played {plays = kept})), Sample.remembering (\f -> State.modify' (\played -> let kept = f (memories played) in seq kept played {memories = kept}))] <> observers) (Map.fromList (fmap (\n -> (Command.idOf n, seat n)) [1 .. count])) (Generator.fromKey (seedAt seed index)) Map.empty Nothing (Command.seated (firstAt index) decks)) unplayed
 
 -- | A game's positions as `parun fit` reads them (Fit.row), keyed by the
 -- game's seed; none for a game no seat won.
@@ -169,7 +173,7 @@ sink :: (Monad m) => Timed.Timed -> Game.Play (State.StateT Played m) ()
 sink entry = Game.underneath (State.modify' (\played -> played {timeline = timeline played |> entry}))
 
 -- | Keeps the position of each decision at priority in the main game
--- (Search.featuresOfAll), after those before it.
+-- (Evaluation.featuresOfAll), after those before it.
 positioning :: (Monad m) => Observer.Observer (Game.Play (State.StateT Played m))
 positioning =
   Observer.MkObserver
@@ -177,7 +181,7 @@ positioning =
         Prompt.ChooseAction {}
           | Foldable.null (Asked.enclosing asked) ->
               let gs = Asked.game asked
-                  position = Position.MkPosition {Position.turn = TurnRegisters.turnNumber (GameState.turn gs), Position.features = Search.featuresOfAll gs}
+                  position = Position.MkPosition {Position.turn = TurnRegisters.turnNumber (GameState.turn gs), Position.features = Evaluation.featuresOfAll gs}
                in seq position (Game.underneath (State.modify' (\played -> played {positions = positions played |> position})))
         _ -> pure (),
       Observer.after = \_ _ -> pure ()
@@ -189,10 +193,10 @@ data Played = MkPlayed
     timeline :: Seq.Seq Timed.Timed,
     -- | The plays kept (Search.watching).
     plays :: [Search.Watched],
-    -- | The memories kept (Search.remembering).
-    memories :: Map.Map PlayerId.PlayerId Search.Memory,
-    -- | What each search bot keeps (Search.keptBy).
-    aims :: Map.Map PlayerId.PlayerId Search.Kept,
+    -- | The memories kept (Sample.remembering).
+    memories :: Map.Map PlayerId.PlayerId Sample.Memory,
+    -- | What each search bot keeps (Aim.keptBy).
+    aims :: Map.Map PlayerId.PlayerId Aim.Kept,
     -- | The positions kept ('positioning').
     positions :: Seq.Seq Position.Position
   }

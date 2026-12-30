@@ -27,7 +27,7 @@ import qualified Parun.Play.Match as Match
 import qualified Parun.Play.Match.Config as Config
 import qualified Parun.Play.Match.Flag as Flag
 import qualified Parun.Play.Opponent as Opponent
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Spec as Spec
@@ -65,13 +65,13 @@ spec s registry = Spec.describe s "Match" $ do
 
   Spec.it s "the decks take turns playing first, game by game" $ do
     decks <- pair <$> BotSpec.sevens s registry
-    starts <- traverse (\index -> firstToAct . Match.timeline . snd <$> Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) index [] (Match.both decks)) [0, 1, 2, 3]
+    starts <- traverse (\index -> firstToAct . Match.timeline . snd <$> Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 7) index [] (Match.both decks)) [0, 1, 2, 3]
     Spec.assertEqWith s "first to act on turn 1" starts (fmap (Just . Label.MkLabel . Text.pack) ["player1", "player2", "player1", "player2"])
 
   Spec.it s "each game of a match replays clean to its result" $ do
     decks <- pair <$> BotSpec.sevens s registry
     Foldable.for_ [0, 1, 2, 3] $ \index -> do
-      (outcome, Match.MkPlayed {Match.timeline = timeline}) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) index [] (Match.both decks)
+      (outcome, Match.MkPlayed {Match.timeline = timeline}) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 7) index [] (Match.both decks)
       let matchup = Command.seated (Match.firstAt index) (Match.both decks)
       replayed <- Scenario.run registry (saved matchup timeline)
       case (outcome, replayed) of
@@ -84,7 +84,7 @@ spec s registry = Spec.describe s "Match" $ do
     let decks = one :| [one, one]
         matchup = Command.seated 2 decks
     Spec.assertEqWith s "turn order" (fmap fst matchup) (fmap PlayerId.MkPlayerId (1 :| [2, 0]))
-    (outcome, Match.MkPlayed {Match.timeline = timeline}) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 1 [] decks
+    (outcome, Match.MkPlayed {Match.timeline = timeline}) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 7) 1 [] decks
     Spec.assertEqWith s "every seat answers" (Set.fromList (Foldable.toList (fmap (When.player . Timed.when) timeline))) (Set.fromList (fmap (Label.MkLabel . Text.pack) ["player1", "player2", "player3"]))
     replayed <- Scenario.run registry (saved matchup timeline)
     case (outcome, replayed) of
@@ -94,16 +94,16 @@ spec s registry = Spec.describe s "Match" $ do
 
   Spec.it s "a game's key is derived from the match's and its index" $ do
     decks <- pair <$> BotSpec.sevens s registry
-    once <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 2 [] (Match.both decks)
-    early <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 0 [] (Match.both decks)
-    other <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 9) 2 [] (Match.both decks)
+    once <- Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 7) 2 [] (Match.both decks)
+    early <- Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 7) 0 [] (Match.both decks)
+    other <- Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 9) 2 [] (Match.both decks)
     Spec.assertBool s (Match.timeline (snd once) /= Match.timeline (snd early)) "another index, another game"
     Spec.assertBool s (Match.timeline (snd once) /= Match.timeline (snd other)) "another match, another game"
     Spec.assertBool s (Match.seedAt (key 7) 2 /= key 7) "not the match's own key"
 
   Spec.it s "--positions keeps both seats' features at each decision at priority, and writes a won game's as parun fit reads them" $ do
     decks <- pair <$> BotSpec.sevens s registry
-    (outcome, played) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 0 [Match.positioning] (Match.both decks)
+    (outcome, played) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 7) 0 [Match.positioning] (Match.both decks)
     let kept = Foldable.toList (Match.positions played)
         turns = fmap Position.turn kept
     case kept of
@@ -116,7 +116,7 @@ spec s registry = Spec.describe s "Match" $ do
       Right (Result.Won winner, _) -> Spec.assertEqWith s "read back" (Fit.rowsOf (Text.unlines (Fit.header : Match.rows (key 7) outcome (Match.positions played)))) (Right (fmap (\position -> (Key.Hex.toHex (key 7), winner, position)) kept))
       _ -> Spec.assertFailure s "game 0 not won"
     Spec.assertEqWith s "a drawn game's rows" (Match.rows (key 7) (Right (Result.Drawn, S.threePlayerGame)) (Match.positions played)) []
-    (_, unwatched) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 0 [] (Match.both decks)
+    (_, unwatched) <- Match.game (S.fixtureRegistry []) Nothing Map.empty Sample.known (key 7) 0 [] (Match.both decks)
     Spec.assertEqWith s "none kept unasked" (Match.positions unwatched) Seq.empty
 
   Spec.it s "tallies each result, the stops, and the turns of a game with a result" $ do

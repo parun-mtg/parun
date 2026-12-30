@@ -2835,6 +2835,16 @@ library
     Parun.Play.Record
     Parun.Play.Sealed
     Parun.Play.Search
+    Parun.Play.Search.Aim
+    Parun.Play.Search.Choices
+    Parun.Play.Search.Contest
+    Parun.Play.Search.Evaluation
+    Parun.Play.Search.Payment
+    Parun.Play.Search.Policy
+    Parun.Play.Search.Rollout
+    Parun.Play.Search.Sample
+    Parun.Play.Search.Step
+    Parun.Play.Search.Tree
     Parun.Play.Series
     Parun.Play.SeriesSpec
     Parun.Play.Sideboarding
@@ -2884,7 +2894,13 @@ library
     Parun.Scenario.Reply
     Parun.ScenarioSpec
     Parun.SealedSpec
+    Parun.SearchAimSpec
+    Parun.SearchChoicesSpec
+    Parun.SearchContestSpec
     Parun.SearchMulliganSpec
+    Parun.SearchPolicySpec
+    Parun.SearchRolloutSpec
+    Parun.SearchSampleSpec
     Parun.SearchSpec
     Parun.SeatingSpec
     Parun.SetupSpec

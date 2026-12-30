@@ -1,0 +1,336 @@
+{-# LANGUAGE RankNTypes #-}
+{-# LANGUAGE Safe #-}
+{-# LANGUAGE ScopedTypeVariables #-}
+
+-- | What the search bot (Parun.Play.Search) deals for the cards its seat cannot
+-- see: the priors over them, what a seat remembers of the cards it has seen,
+-- and a world sampled from both.
+module Parun.Play.Search.Sample where
+
+import qualified Control.Monad as Monad
+import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
+import qualified Numeric.Natural as Natural.Type
+import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Game as Engine.Game
+import qualified Parun.Engine.Limit as Limit
+import qualified Parun.Engine.Visibility as Visibility
+import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Play.Game as Game
+import qualified Parun.Play.Generator as Generator
+import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.CardIdentity as CardIdentity
+import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.GameEvent as GameEvent
+import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Generator as Generator.Type
+import qualified Parun.Types.History as History
+import qualified Parun.Types.Limits as Limits
+import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Moved as Moved
+import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.Observer as Observer
+import qualified Parun.Types.PastTurn as PastTurn
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
+import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Source as Source
+import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
+import qualified Parun.Types.Visibility as Visibility.Type
+import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChange as ZoneChange
+
+-- | How a viewer deals an owner's unseen cards in a world it samples: given
+-- what the viewer remembers, the viewer, the world so far and the owner, the
+-- world with every printing the deal names interned and the contents to deal
+-- onto that owner's 'unseen' objects, in their order, any object past the
+-- last keeping its own.
+newtype Prior = MkPrior (forall m. (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents]))
+
+-- | What a card object is, apart from where it sits: the card behind it and
+-- its identity (CR 108.3).
+type Contents = (Source.Source, Maybe CardIdentity.CardIdentity)
+
+-- | The known deck list: an owner's unseen objects hold exactly their list
+-- less every card the viewer has seen, so dealing their own contents anew,
+-- shuffled, is dealing from that remainder. It assumes each list is known.
+known :: Prior
+known = MkPrior $ \memory viewer gs owner ->
+  fmap ((,) gs) . Generator.shuffle $
+    do
+      oid <- unseen memory viewer gs owner
+      object <- Foldable.toList (Engine.Game.lookupObject oid gs)
+      pure (Object.source object, Object.identity object)
+
+-- | A meta's decks, each with its share, for lists not known: the viewer's
+-- own cards dealt as 'known' deals them, and each other owner's from one deck
+-- drawn by its 'posterior' given what the viewer 'seen' of theirs, less those
+-- cards, with the 'loose' ones, shuffled, and once that runs short from
+-- the whole deck shuffled.
+inferred :: NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck) -> Prior
+inferred meta = MkPrior $ \memory viewer gs owner ->
+  let MkPrior ownList = known
+      shown = seen memory viewer gs owner
+      dealtOnto = unseen memory viewer gs owner
+      loosened = Map.findWithDefault Map.empty owner (loose memory)
+   in if owner == viewer
+        then ownList memory viewer gs owner
+        else do
+          deck <- Generator.weighted (posterior meta shown)
+          rest <- Generator.shuffle (spread (remainder (Deck.cards deck) shown) <> spread loosened)
+          whole <- Generator.shuffle (spread (Deck.cards deck))
+          pure (dealtAs gs (zip dealtOnto (rest <> foldMap (NonEmpty.toList . NonEmpty.cycle) (NonEmpty.nonEmpty whole))))
+
+-- | A format's pool, for lists not known and no meta to infer them from, each
+-- candidate a printing in it or Nothing for one not: the viewer's own cards
+-- dealt as 'known' deals them, and each other owner's the 'loose' ones,
+-- shuffled, then each a printing of the pool drawn evenly and independently,
+-- blind to what they showed and to any copy limit. A candidate drawn that is
+-- not one is drawn again, so a candidate is read only once drawn. Nothing
+-- when no candidate is a printing.
+pooled :: Seq.Seq (Maybe Printing.Printing) -> Maybe Prior
+pooled candidates =
+  let draw :: (Monad m) => State.StateT Generator.Type.Generator m Printing.Printing
+      draw = Generator.between 0 (Natural.length candidates - 1) >>= maybe draw pure . Seq.index candidates . Natural.toIntSaturating
+      deal :: (Monad m) => Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> State.StateT Generator.Type.Generator m (GameState.GameState, [Contents])
+      deal memory viewer gs owner =
+        let MkPrior ownList = known
+            dealtOnto = unseen memory viewer gs owner
+         in if owner == viewer
+              then ownList memory viewer gs owner
+              else do
+                rest <- Generator.shuffle (spread (Map.findWithDefault Map.empty owner (loose memory)))
+                drawn <- Monad.replicateM (Foldable.length dealtOnto - Foldable.length rest) draw
+                pure (dealtAs gs (zip dealtOnto (rest <> drawn)))
+   in if Foldable.any Maybe.isJust candidates then Just (MkPrior deal) else Nothing
+
+-- | The world with each printing dealt interned, and the contents to deal
+-- onto each object, its identity kept.
+dealtAs :: GameState.GameState -> [(ObjectId.ObjectId, Printing.Printing)] -> (GameState.GameState, [Contents])
+dealtAs gs dealt =
+  let (world, ids) = Foldable.foldl' (\(w, acc) printing -> let (pid, w') = Engine.Game.intern printing w in (w', Map.insert printing pid acc)) (gs, Map.empty) (ListUtils.nubOrd (fmap snd dealt))
+      identityOf oid = Object.identity =<< Engine.Game.lookupObject oid gs
+   in ( world,
+        do
+          (oid, printing) <- dealt
+          pid <- Foldable.toList (Map.lookup printing ids)
+          pure (Source.OfCard pid, identityOf oid)
+      )
+
+-- | Each printing as many times as its count.
+spread :: Map.Map Printing.Printing Natural.Type.Natural -> [Printing.Printing]
+spread = foldMap (\(printing, n) -> List.genericReplicate n printing) . Map.toList
+
+-- | The cards of `owner`'s that `viewer` sees now, by printing, with those it
+-- remembers in their hand or library: the cards in the game outside the
+-- command zone (CR 408.1), which holds what a player brings beside their
+-- deck's cards (Deck).
+seen :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Map.Map Printing.Printing Natural.Type.Natural
+seen memory viewer gs owner =
+  Map.unionsWith
+    (+)
+    [ Map.fromListWith
+        (+)
+        ( do
+            (oid, object) <- Map.toList (GameState.objects gs)
+            Monad.guard (Object.owner object == owner)
+            Monad.guard (maybe False (/= Zone.Command) (Engine.Game.zoneOf oid gs))
+            Monad.guard (Visibility.sees (Viewpoint.Seat viewer) oid gs == Visibility.Type.Visible)
+            printing <- Foldable.toList (printingOf object gs)
+            pure (printing, 1)
+        ),
+      Map.fromListWith
+        (+)
+        ( do
+            oid <- pinned memory viewer gs owner
+            (_, _, printing) <- Foldable.toList (Map.lookup oid (remembered memory))
+            pure (printing, 1)
+        ),
+      Map.findWithDefault Map.empty owner (loose memory)
+    ]
+
+-- | These cards by which card they are, whichever printing of it each is: a
+-- deck the viewer imagines need not name the printings it met.
+byCard :: Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural
+byCard = Map.mapKeysWith (+) (\printing -> printing {Printing.identity = Nothing})
+
+-- | A deck's cards less those shown, each the very printing where the deck
+-- has it, else another of the same card.
+remainder :: Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural
+remainder cards shown =
+  let minus :: Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural -> Map.Map Printing.Printing Natural.Type.Natural
+      minus = Map.differenceWith (\k s -> if k > s then Just (k - s) else Nothing)
+      take' (left, owed) printing n =
+        let key = printing {Printing.identity = Nothing}
+            taken = min n (Map.findWithDefault 0 key owed)
+         in (minus left (Map.singleton printing taken), Map.adjust (\n' -> Natural.minusSaturating n' taken) key owed)
+      rest = minus cards shown
+   in fst (Map.foldlWithKey' take' (rest, byCard (minus shown cards)) rest)
+
+-- | The printing behind a card object.
+printingOf :: Object.Object -> GameState.GameState -> Maybe Printing.Printing
+printingOf object gs = case Object.source object of
+  Source.OfCard pid -> Engine.Game.printingOf pid gs
+  _ -> Nothing
+
+-- | Each deck of a meta weighed by its share times the chance a hand of its
+-- cards the size of those seen is exactly them (multivariate hypergeometric),
+-- normalised; by its share alone when no deck holds them all, and evenly when
+-- no share is positive.
+posterior :: NonEmpty.NonEmpty (Natural.Type.Natural, Deck.Deck) -> Map.Map Printing.Printing Natural.Type.Natural -> NonEmpty.NonEmpty (Rational, Deck.Deck)
+posterior meta shown =
+  let choose :: Natural.Type.Natural -> Natural.Type.Natural -> Rational
+      choose n k = if k > n then 0 else toRational (div (Foldable.product [n - k + 1 .. n]) (Foldable.product [1 .. k]))
+      likelihood deck =
+        let ways = choose (Foldable.sum (Deck.cards deck)) (Foldable.sum shown)
+            listed = byCard (Deck.cards deck)
+         in if ways == 0 then 0 else Foldable.product (fmap (\(printing, k) -> choose (Map.findWithDefault 0 printing listed) k) (Map.toList (byCard shown))) / ways
+      normalised weights =
+        let total = Foldable.sum (fmap fst weights)
+         in if total == 0 then Nothing else Just (fmap (Bifunctor.first (/ total)) weights)
+      evenly = fmap (\(_, deck) -> (1 / toRational (Foldable.length meta), deck)) meta
+   in Maybe.fromMaybe evenly (Foldable.asum [normalised (fmap (\(share, deck) -> (toRational share * likelihood deck, deck)) meta), normalised (fmap (Bifunctor.first toRational) meta)])
+
+-- | CR 400.2: the objects in `owner`'s hand and library `viewer` may not see,
+-- in hand-then-library order.
+hidden :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+hidden viewer gs owner =
+  let unseeable oid = Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible
+   in filter unseeable (Foldable.toList (Map.findWithDefault mempty owner (GameState.hand gs)) <> Foldable.toList (Map.findWithDefault mempty owner (GameState.library gs)))
+
+-- | The 'hidden' objects of `owner`'s that `viewer` does not remember, which
+-- a world deals anew.
+unseen :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+unseen memory viewer gs owner = filter (\x -> Map.notMember x (remembered memory)) (hidden viewer gs owner)
+
+-- | The 'hidden' objects of `owner`'s that `viewer` remembers, which keep
+-- what they hold in every world.
+pinned :: Memory -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
+pinned memory viewer gs owner = filter (\x -> Map.member x (remembered memory)) (hidden viewer gs owner)
+
+-- | What a viewer remembers of the cards it has seen, as of the first
+-- `logged` entries of the game's whole log ('logOf').
+data Memory = MkMemory
+  { -- | Each card object it knows, with its owner, its zone and its printing.
+    remembered :: Map.Map ObjectId.ObjectId (PlayerId.PlayerId, Zone.Zone, Printing.Printing),
+    -- | By owner, the printings it knows among that owner's hand and library
+    -- without knowing which object holds them (CR 701.24a).
+    loose :: Map.Map PlayerId.PlayerId (Map.Map Printing.Printing Natural.Type.Natural),
+    -- | How many entries of the whole log it has read.
+    logged :: Int,
+    -- | The last of them.
+    lastRead :: Maybe LoggedEvent.LoggedEvent
+  }
+  deriving (Eq, Show)
+
+-- | Remembering nothing, the log unread.
+blank :: Memory
+blank = MkMemory {remembered = Map.empty, loose = Map.empty, logged = 0, lastRead = Nothing}
+
+-- | The game's whole log, oldest first: every finished turn's
+-- (History.pastTurns), then this one's.
+logOf :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
+logOf gs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> TurnRegisters.events (GameState.turn gs)
+
+-- | `memory` brought up to `gs` for `viewer`, reading the log past what it
+-- read, or all of it from 'blank' once the log no longer extends what it read
+-- (a restart, a subgame, a rollback). Each move of a card remembered, or seen
+-- (Visibility.witnessed), remembers the object it became; each shuffle
+-- loosens the cards remembered in the shuffled library; then every card
+-- `viewer` sees is remembered, and a card remembered last in a hand or
+-- library that is gone is loosened. A card newly seen in a hand or library,
+-- or leaving one, takes one of its printing off its owner's loose ones, as it
+-- may be that one, so none counts twice. Parun.SearchSampleSpec's bounce and
+-- shuffle cases are the proof.
+remember :: PlayerId.PlayerId -> GameState.GameState -> Memory -> Memory
+remember viewer gs memory =
+  let whole = logOf gs
+   in if logged memory > 0 && Seq.lookup (logged memory - 1) whole /= lastRead memory
+        then remember viewer gs blank
+        else
+          let unread = Seq.drop (logged memory) whole
+              witnessed entry = Visibility.witnessed (Viewpoint.Seat viewer) entry == Visibility.Type.Visible
+              reading m entry = case LoggedEvent.event entry of
+                GameEvent.Moved moved -> follow (witnessed entry) (Moved.change moved) m
+                GameEvent.PlayerActed acted | PlayerActed.action acted == PlayerAction.Shuffle -> shuffled (PlayerActed.player acted) m
+                event
+                  | witnessed entry,
+                    Just oid <- Event.shownCard event,
+                    Map.notMember oid (remembered m),
+                    Just object <- Engine.Game.lookupObject oid gs,
+                    Just printing <- printingOf object gs ->
+                      (if Engine.Game.isHiddenZone (Object.zone object) then unloose (Object.owner object) printing else id)
+                        m {remembered = Map.insert oid (Object.owner object, Object.zone object, printing) (remembered m)}
+                _ -> m
+              follow sawIt change m =
+                let arrived = ZoneChange.object change
+                    to = ZoneChange.to change
+                 in case Map.lookup (ZoneChange.departed change) (remembered m) of
+                      Just (owner, _, printing) -> m {remembered = Map.insert arrived (owner, to, printing) (Map.delete (ZoneChange.departed change) (remembered m))}
+                      Nothing
+                        | sawIt,
+                          Just object <- Engine.Game.lookupObject arrived gs,
+                          Just printing <- printingOf object gs ->
+                            (if Engine.Game.isHiddenZone (ZoneChange.from change) then unloose (Object.owner object) printing else id)
+                              m {remembered = Map.insert arrived (Object.owner object, to, printing) (remembered m)}
+                      Nothing -> m
+              shuffled pid m =
+                let (mixed, kept) = Map.partition (\(owner, zone, _) -> owner == pid && zone == Zone.Library) (remembered m)
+                 in Foldable.foldl' (\m' (owner, _, printing) -> loosen owner printing m') m {remembered = kept} mixed
+              loosen owner printing m = m {loose = Map.insertWith (Map.unionWith (+)) owner (Map.singleton printing 1) (loose m)}
+              unloose owner printing m = m {loose = Map.update (\counts -> let less = Map.update (\n -> if n > 1 then Just (n - 1) else Nothing) printing counts in if Map.null less then Nothing else Just less) owner (loose m)}
+              followed = Foldable.foldl' reading memory unread
+              (present, gone) = Map.partitionWithKey (\oid _ -> Map.member oid (GameState.objects gs)) (remembered followed)
+              loosened = Foldable.foldl' (\m (owner, zone, printing) -> if Engine.Game.isHiddenZone zone then loosen owner printing m else m) followed {remembered = present} gone
+              sighted =
+                do
+                  (oid, object) <- Map.toList (GameState.objects gs)
+                  Monad.guard (Maybe.isJust (Engine.Game.zoneOf oid gs))
+                  Monad.guard (Visibility.sees (Viewpoint.Seat viewer) oid gs == Visibility.Type.Visible)
+                  printing <- Foldable.toList (printingOf object gs)
+                  pure (oid, (Object.owner object, Object.zone object, printing))
+              newly = do
+                (oid, (owner, zone, printing)) <- sighted
+                Monad.guard (Map.notMember oid present)
+                Monad.guard (Engine.Game.isHiddenZone zone)
+                pure (owner, printing)
+              unloosened = Foldable.foldl' (\m (owner, printing) -> unloose owner printing m) loosened newly
+           in unloosened {remembered = Map.union (Map.fromList sighted) present, logged = Seq.length whole, lastRead = Seq.lookup (Seq.length whole - 1) whole}
+
+-- | Brings each player's memory up to the game as each prompt is asked
+-- ('remember'), through `keep`, which is given the memories before, a player
+-- with none starting 'blank'.
+remembering :: (Monad m) => ((Map.Map PlayerId.PlayerId Memory -> Map.Map PlayerId.PlayerId Memory) -> m ()) -> Observer.Observer (Game.Play m)
+remembering keep =
+  Observer.MkObserver
+    { Observer.before = \asked ->
+        let gs = Asked.game asked
+         in Game.underneath (keep (\memories -> let brought = Map.fromList (fmap (\pid -> (pid, remember pid gs (Map.findWithDefault blank pid memories))) (Map.keys (GameState.players gs))) in Foldable.foldr seq brought brought)),
+      Observer.after = \_ _ -> pure ()
+    }
+
+-- | A world `viewer` cannot tell from `gs`: each owner's unseen objects dealt
+-- the prior's contents, one each, every id staying where it is. Following
+-- Magarena's showRandomizedHiddenCards (docs/prior-art-lessons.md, 10.3).
+-- Parun.SearchSampleSpec proves the viewer's view is unchanged.
+sample :: (Monad m) => Prior -> Memory -> PlayerId.PlayerId -> GameState.GameState -> State.StateT Generator.Type.Generator m GameState.GameState
+sample (MkPrior prior) memory viewer gs =
+  Foldable.foldlM
+    ( \world owner -> do
+        (dealing, dealt) <- prior memory viewer world owner
+        pure dealing {GameState.objects = Foldable.foldl' (\objects (oid, contents) -> Map.adjust (\target -> target {Object.source = fst contents, Object.identity = snd contents}) oid objects) (GameState.objects dealing) (zip (unseen memory viewer world owner) dealt)}
+    )
+    -- CR 733.2a: a playout proposes no shortcut, so none is looked for.
+    (Limit.under ((MatchScope.limits (GameState.match gs)) {Limits.repeats = 0}) gs)
+    (Map.keys (GameState.players gs))

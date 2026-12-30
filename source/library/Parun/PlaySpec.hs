@@ -45,7 +45,7 @@ import qualified Parun.Play.Command as Command
 import qualified Parun.Play.Command.Config as Config
 import qualified Parun.Play.Game as Game
 import qualified Parun.Play.Key as Key
-import qualified Parun.Play.Search as Search
+import qualified Parun.Play.Search.Sample as Sample
 import qualified Parun.Play.Series as Series
 import qualified Parun.Play.Sideboarding as Sideboarding
 import qualified Parun.Play.Wording as Wording
@@ -645,7 +645,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     let seed = Generator.key (S.seeded 7)
         deck = Deck.fromCards Map.empty
     (report, reported) <- capturing
-    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Search.known (S.fixtureRegistry []) GameSettings.plain (deck :| [deck]) seed
+    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (deck :| [deck]) seed
     Spec.assertEqWith s "description" (Scenario.description recorded) (Text.pack "Played with the web client, seed " <> Key.toHex seed <> Text.pack ".")
     reports <- reported
     Spec.assertEqWith s "only the seat picked to choose is told, none choosing" (Foldable.length (pickedIn reports), Foldable.length reports) (1, 1)
@@ -662,7 +662,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
             IORef.writeIORef shownRef (Just shown)
             Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (Question.seat (Request.question request))))
     (report, reported) <- capturing
-    (_, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (_, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     reports <- reported
     shown <- IORef.readIORef shownRef
     case (pickedIn reports, shown) of
@@ -690,7 +690,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
         goldfish = PlayOptions.none {PlayOptions.goldfish = Set.fromList [1, 2]}
         played exchange playing = do
           (report, reported) <- capturing
-          (outcome, _) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) playing Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+          (outcome, _) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) playing Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
           reports <- reported
           pure (fmap fst outcome, reports)
     askedRef <- IORef.newIORef []
@@ -724,7 +724,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
             IORef.writeIORef askedRef (Just seat)
             Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (other seat)))
     (report, _) <- capturing
-    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     asked <- IORef.readIORef askedRef
     let timeline = Scenario.timeline recorded
         final = Seq.lookup (Seq.length timeline - 1) timeline
@@ -764,7 +764,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
                     Exception.Extra.throw (Leaving.MkLeaving (PlayerId.unwrap S.bob))
               _ -> pure (Just (Right (RemoteSeatSpec.answer request)))
     (report, _) <- capturing
-    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Search.known (S.fixtureRegistry []) GameSettings.plain decks seed
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none) Sample.known (S.fixtureRegistry []) GameSettings.plain decks seed
     left <- IORef.readIORef leftRef
     case outcome of
       Right (Result.Won winner, gs) -> do
@@ -787,8 +787,8 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     askedRef <- IORef.newIORef (0 :: Int)
     let exchange _ = Nothing <$ IORef.modifyIORef' askedRef (+ 1)
     (report, _) <- capturing
-    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
-    branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Search.known reference Nothing recorded 0 seed
+    (outcome, recorded) <- Command.game report (Text.pack "the web client") exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known reference Nothing recorded 0 seed
     asked <- IORef.readIORef askedRef
     Spec.assertEqWith s "the exchange asked" asked 0
     Spec.assertBool s (Either.isRight outcome) ("the game has a result: " <> show (fmap fst outcome))
@@ -800,10 +800,10 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
     let seed = Generator.key (S.seeded 7)
         options = PlayOptions.none {PlayOptions.first = FirstTurn.Taken 1, PlayOptions.goldfish = Set.fromList [1, 2]}
     (report, _) <- capturing
-    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Search.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
+    (_, recorded) <- Command.game report (Text.pack "the web client") (const (pure Nothing)) (pure Nothing) (const (pure ())) [] (pure ()) (pure options) Sample.known (S.fixtureRegistry []) GameSettings.plain (fmap snd matchup) seed
     let exchange :: (Stack.HasCallStack) => Request.Request -> IO a
         exchange request = Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap (Question.seat (Request.question request))))
-    branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none {PlayOptions.goldfish = Set.singleton 1}) Search.known reference Nothing recorded 0 seed
+    branched <- Command.branch exchange (pure Nothing) (const (pure ())) [] (pure ()) (pure PlayOptions.none {PlayOptions.goldfish = Set.singleton 1}) Sample.known reference Nothing recorded 0 seed
     Spec.assertEqWith s "the game stops" (fmap fst branched) (Left (Text.pack "conceded"))
 
   Spec.it s "a bot's decision clock runs out once its think limit has passed, and never at 0" $ do
