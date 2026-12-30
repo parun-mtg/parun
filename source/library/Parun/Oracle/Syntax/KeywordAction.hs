@@ -51,6 +51,8 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PhaseOut as PhaseOut
+import qualified Parun.Types.Planeswalk as Planeswalk
+import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutCounters as PutCounters
@@ -137,6 +139,9 @@ special =
           Grammar.exactly "forage" Effect.Forage,
           Grammar.exactly "time travel" Effect.TimeTravel,
           Grammar.exactly "recruit" Effect.Recruit,
+          -- CR 701.31b, CR 311.7.
+          Grammar.exactly "planeswalk" (Effect.Planeswalk Planeswalk.MkPlaneswalk {Planeswalk.to = Nothing, Planeswalk.away = PlaneswalkAway.FromEveryCard}),
+          Grammar.exactly "chaos ensues" (Effect.ChaosEnsues Nothing),
           Grammar.exactly "venture into the dungeon" (Effect.Venture Nothing),
           Grammar.exactly "open an Attraction" Effect.OpenAttraction,
           Grammar.exactly "roll to visit your Attractions" Effect.RollToVisit,

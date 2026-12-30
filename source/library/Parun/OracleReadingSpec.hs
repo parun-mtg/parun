@@ -240,6 +240,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.VotesReceived as VotesReceived
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.WithCounters as WithCounters
@@ -2587,6 +2588,74 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       [counted (Quantity.Count (Count.members Zone.Battlefield Count.anyone Filter.IsSource) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})]
     -- Even where the source was "it" before.
     Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
+
+  -- CR 701.38, CR 701.55, CR 612.2, and what each player does in turn from you.
+  Spec.it s "reads votes, turns taken from you, villainous choices and changed text" $ do
+    let creature = Filter.HasCardType CardType.Creature
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
+        spell = Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType CardType.Sorcery)}
+    Foldable.traverse_
+      (inWording permanent)
+      [ "While voting, you may vote an additional time.",
+        "While voting, you get an additional vote.",
+        "Whenever players finish voting, each opponent who voted for a choice you voted for creates a Treasure token.",
+        "Whenever players finish voting, each opponent who voted for a choice you didn't vote for loses 2 life.",
+        "Whenever players finish voting, you and each opponent who voted for a choice you voted for may scry 2.",
+        "Whenever players finish voting, you scry X, where X is the number of opponents who voted for a choice you didn't vote for.",
+        "Whenever players finish voting, you gain 1 life for each opponent who voted for a choice you voted for.",
+        "When ~ enters, starting with you, each player votes for an artifact, creature, or enchantment card in your graveyard. Return each card with the most votes or tied for most votes to your hand.",
+        "When ~ enters, starting with you, each player may choose an artifact or enchantment you don't control. Destroy each permanent chosen this way.",
+        "Whenever ~ attacks, each opponent faces a villainous choice \8212 That player sacrifices a creature of their choice, or you draw a card.",
+        "Whenever ~ deals combat damage to a player, that player faces a villainous choice \8212 They sacrifice a nontoken creature of their choice, or they lose 2 life and you draw two cards.",
+        "At the beginning of your end step, draw a card. Then each opponent faces a villainous choice \8212 That player discards a card, or you may put a creature card from your hand onto the battlefield.",
+        "When ~ enters, chaos ensues.",
+        "When ~ enters, each player may scry 1.",
+        "When ~ enters, you may have target opponent sacrifice a creature of their choice.",
+        "Whenever ~ attacks, planeswalk."
+      ]
+    Foldable.traverse_
+      (inWording spell)
+      [ "Starting with you, each player votes for a nonland permanent you don't control. Exile each permanent with the most votes or tied for most votes.",
+        "Starting with you, each player votes for blue, black, red, or green. Draw a card for each blue vote.",
+        "Each player secretly votes for truth or lies, then those votes are revealed. You draw cards equal to the number of truth votes.",
+        "Each player secretly votes for a player, then those votes are revealed. Each player draws a card for each vote they received.",
+        "Each player secretly votes for another player, then those votes are revealed. For each vote you received, draw a card.",
+        "Each player secretly votes for up to one creature, then those votes are revealed. If no creature got votes, each player draws a card. Otherwise, destroy each creature with the most votes or tied for most votes.",
+        "Starting with you, each player may pay any amount of mana. Each player draws X cards, where X is the total amount of mana paid this way.",
+        "Starting with you, each player may put a permanent card from their hand onto the battlefield. Repeat this process until no one puts a card onto the battlefield.",
+        "Starting with you, each player chooses a creature. Destroy each creature chosen this way.",
+        "Target opponent faces a villainous choice \8212 They discard three cards, or you may cast a spell from your hand without paying its mana cost.",
+        "Change the text of target spell or permanent by replacing all instances of one color word with another.",
+        "Change the text of target spell or permanent by replacing all instances of one basic land type with another.",
+        "Change the text of target spell or permanent by replacing all instances of one creature type with another. The new creature type can't be Wall.",
+        "Change the text of target permanent by replacing all instances of one color word with another or one basic land type with another until end of turn.",
+        "Gain control of target creature. Change the text of that creature by replacing all instances of one creature type with Vampire."
+      ]
+    let read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+    Spec.assertEqWith s "starting with you, said after" (read_ permanent "Whenever ~ attacks, each player starting with you may pay any amount of mana. ~ gets +X/+0 until end of turn, where X is the total amount of mana paid this way.") (read_ permanent "Whenever ~ attacks, starting with you, each player may pay any amount of mana. ~ gets +X/+0 until end of turn, where X is the total amount of mana paid this way.")
+    Spec.assertEqWith s "read at all" (Foldable.length (read_ permanent "Whenever ~ attacks, each player starting with you may pay any amount of mana. ~ gets +X/+0 until end of turn, where X is the total amount of mana paid this way.")) 1
+    -- Whose turn it is to choose first is not said, so it is the active player's.
+    Spec.assertBool s (read_ spell "Each player chooses a creature. Destroy each creature chosen this way." /= read_ spell "Starting with you, each player chooses a creature. Destroy each creature chosen this way.") "in turn order from you: read as from the active player"
+    -- Each of them their own votes.
+    let drawn text = do
+          Ability.Spell m <- read_ spell text
+          x <- Foldable.toList (Modal.modes m)
+          Effect.Draw d <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses x)
+          [Draw.quantity d]
+        received who = Quantity.VotesReceived VotesReceived.MkVotesReceived {VotesReceived.slot = SlotName.MkSlotName (Text.pack "votes"), VotesReceived.player = who}
+    Spec.assertEqWith s "votes they received" (drawn "Each player secretly votes for a player, then those votes are revealed. Each player draws a card for each vote they received.") [received PlayerRef.Candidate]
+    Spec.assertEqWith s "votes you received" (drawn "Each player secretly votes for a player, then those votes are revealed. For each vote you received, draw a card.") [received Reference.you]
+    -- Of a vote and of its kind alone.
+    Foldable.for_
+      [ (permanent, "Whenever ~ attacks, each opponent who voted for a choice you voted for loses 2 life."),
+        (spell, "Exile each permanent with the most votes or tied for most votes."),
+        (spell, "Starting with you, each player votes for time or money. Exile each permanent with the most votes or tied for most votes."),
+        (spell, "Starting with you, each player votes for time or money. For each vote you received, draw a card."),
+        (spell, "Starting with you, each player votes for a creature. Return each creature with the most votes or tied for most votes to your hand."),
+        (spell, "You face a villainous choice \8212 Draw a card, or you lose 2 life."),
+        (spell, "Each player draws X cards, where X is the total amount of mana paid this way.")
+      ]
+      (\(scope, text) -> Spec.assertEqWith s text (read_ scope text) [])
 
   -- CR 701.53, CR 701.63, CR 701.65, CR 701.67, CR 701.72, CR 702.22b, CR
   -- 702.113.

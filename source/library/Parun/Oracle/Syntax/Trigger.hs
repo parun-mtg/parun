@@ -2125,7 +2125,7 @@ happening =
                Grammar.exactly "you win a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Won)),
                Grammar.exactly "you lose a coin flip" (TriggerCondition.FlipsCoin (CoinFlipTrigger.MkCoinFlipTrigger PlayerRelation.You FlipOutcome.Lost)),
                Grammar.exactly "day becomes night or night becomes day" TriggerCondition.DaytimeChanges,
-               Grammar.exactly "players finish voting" TriggerCondition.PlayersFinishVoting,
+               Befalling.noting (\s -> s {Scope.poll = Just Scope.Finished}) (Grammar.exactly "players finish voting" TriggerCondition.PlayersFinishVoting),
                Grammar.exactly "you activate an exhaust ability" (TriggerCondition.AbilityActivated exhausting),
                activated "you activate " PlayerRelation.You,
                Befalling.befalling (activated "an opponent activates " PlayerRelation.Opponent),

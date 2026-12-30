@@ -38,6 +38,7 @@ import qualified Parun.Oracle.Syntax.Doing as Doing
 import qualified Parun.Oracle.Syntax.Doubling as Doubling
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Hand as Hand
+import qualified Parun.Oracle.Syntax.InTurn as InTurn
 import qualified Parun.Oracle.Syntax.KeywordAction as KeywordAction
 import qualified Parun.Oracle.Syntax.Lending as Lending
 import qualified Parun.Oracle.Syntax.Library as Library
@@ -61,8 +62,8 @@ import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Restricting as Restricting
 import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Return as Return
+import qualified Parun.Oracle.Syntax.Rewording as Rewording
 import qualified Parun.Oracle.Syntax.Scope as Scope
-import qualified Parun.Oracle.Syntax.Searching as Searching
 import qualified Parun.Oracle.Syntax.Selecting as Selecting
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -70,6 +71,7 @@ import qualified Parun.Oracle.Syntax.Status as Status
 import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Syntax.Turn as Turn
+import qualified Parun.Oracle.Syntax.Villainy as Villainy
 import qualified Parun.Oracle.Syntax.Voting as Voting
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Anchor as Anchor
@@ -188,6 +190,8 @@ stated =
     Grammar.exactly "it becomes day" [Effect.ItBecomes Daytime.Day],
     Grammar.exactly "it becomes night" [Effect.ItBecomes Daytime.Night],
     Grammar.only Voting.vote,
+    Grammar.only InTurn.paying,
+    Grammar.only InTurn.putting,
     Selecting.selecting (Grammar.choice [Move.move, Status.status, Counters.counters]),
     Selecting.evening,
     Grammar.only Apiece.siding,
@@ -256,6 +260,7 @@ commands mood =
     Grammar.only Attaching.unattaching,
     Grammar.only KeywordAction.stack,
     Grammar.only Retargeting.changing,
+    Grammar.only Rewording.rewording,
     Grammar.only Combat.removed,
     Grammar.only KeywordAction.special,
     Grammar.only KeywordAction.again,
@@ -477,7 +482,7 @@ permitted =
   let granted who = case who of
         PlayerRef.InSlot _ -> Player.performed quotation Mood.Bare who
         PlayerRef.HolderOfBound {} -> Player.performed quotation Mood.Bare who
-        _ -> Grammar.only (Searching.searched Mood.Bare (PlayerRef.EachInSlot Target.mayersSlot))
+        _ -> Player.performed quotation Mood.Bare (PlayerRef.EachInSlot Target.mayersSlot)
       optionally who = Optionality.Optional who MayPass.AllSeatsFirst
    in Grammar.partial
         (\(who, es) -> Just (Sentence.clause (optionally who) Nothing es))
@@ -520,6 +525,7 @@ units place =
         spanning 2 (settled (Status.turning place)),
         spanning 2 (settled (Status.elected place 2)),
         spanning 3 (settled (Status.elected place 3)),
+        spanning 2 (settled (Villainy.facing place together (instruction Mood.Offered))),
         spanning 4 (settled (Status.elected place 4)),
         spanning 5 (settled (Status.elected place 5)),
         (spanning 2 (accepted place)) {branched = True},
