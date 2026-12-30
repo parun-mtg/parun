@@ -494,6 +494,8 @@ losing =
     [ Grammar.exactly "all abilities" [Modification.LoseAllAbilities Nothing],
       Grammar.exactly "all other abilities" [Modification.LoseAllAbilities Nothing],
       Grammar.exactly "all creature types" [Modification.LoseEverySubtype CardType.Creature],
+      Grammar.exactly "all \"bands with other\" abilities" [Modification.LoseKeywordFamily KeywordFamily.BandsWithOther],
+      Grammar.exactly "banding and all \"bands with other\" abilities" [Modification.LoseKeyword Keyword.Banding, Modification.LoseKeywordFamily KeywordFamily.BandsWithOther],
       Grammar.partial (Just . fmap lost) (traverse losable) (Syntax.Keyword.several "and")
     ]
 
@@ -608,6 +610,7 @@ isSayable m = case m of
   Modification.LoseAllAbilities Nothing -> True
   Modification.LoseKeyword _ -> True
   Modification.LoseKeywordFamily KeywordFamily.Hexproof -> True
+  Modification.LoseKeywordFamily KeywordFamily.BandsWithOther -> True
   Modification.LoseEverySubtype CardType.Creature -> True
   Modification.AddSupertype _ -> True
   Modification.CardType _ _ -> True

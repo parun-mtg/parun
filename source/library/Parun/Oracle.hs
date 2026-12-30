@@ -497,7 +497,13 @@ describedBy heard named =
       rest = face {Face.loyalty = Nothing, Face.defense = Nothing, Face.canBeYourCommander = False, Face.startingIntensity = Nothing, Face.openingHandActions = [], Face.vanguard = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.staticAbilities = [], Face.replacementEffects = [], Face.combatRestrictions = [], Face.attackCosts = [], Face.blockCosts = [], Face.attachRestrictions = [], Face.counterRestrictions = [], Face.keywordCostRestrictions = [], Face.attackRequirements = [], Face.blockRequirements = [], Face.blockPermissions = [], Face.rulePermissions = [], Face.untapRestrictions = [], Face.activationProhibitions = [], Face.targetRestrictions = [], Face.objectRestrictions = [], Face.counterability = Counterability.Counterable, Face.playerAbilities = [], Face.enchant = [], Face.characteristicPT = Nothing, Face.characteristicColors = Nothing, Face.deckLimit = Nothing, Face.countsAsNamedFor = Set.empty, Face.castingRestrictions = [], Face.castingPermissions = [], Face.delayedAbilities = Map.differenceWith (\a b -> if a == b then Nothing else Just a) (Face.delayedAbilities face) (foldMap Casting.penalties (Face.castingPermissions face)), Face.castingCosts = (Face.castingCosts face) {CastingCosts.costReductions = [], CastingCosts.alternativeCosts = [], CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}}
       unread = rest /= Face.Oracle.bare (Face.name face) (Face.oracleText face) (Face.manaCost face) (Face.colorIndicator face) (Face.typeLine face) (Face.power face) (Face.toughness face) Map.empty
       -- Free for fathomless descent on a spell: printed (Terror Tide).
-      spell = Monad.guard (Face.spell face /= Face.defaultSpell) *> [spellText]
+      spell = Monad.guard (Face.spell face /= Face.defaultSpell && Foldable.null awakened) *> [spellText]
+      -- Awaken adds to what the spell does, so the two are worded as one (CR
+      -- 702.113a).
+      awakened = do
+        k@(Keyword.Type.Awaken _) <- Map.keys (Face.keywords face)
+        let words_ = Foldable.concatMap broken (worded (Ability.Joined [Ability.Keywords [k], Ability.Spell (Face.spell face)]))
+        Monad.guard (not (Foldable.null words_)) *> [(k, words_)]
       -- What 'Parun.Oracle.Syntax' says, which adds to the wordings written
       -- here until it says them all, of a face it reads: how it words another's
       -- abilities is no claim about that face's text.
@@ -642,7 +648,7 @@ describedBy heard named =
       (linked, triggers) = case List.partition ((== Syntax.Trigger.exerted) . TriggeredAbility.condition) (Face.triggeredAbilities face) of
         (ts, others) | Map.lookup exert (Face.keywords face) == Just (List.genericLength ts) -> (ts, others)
         _ -> ([], Face.triggeredAbilities face)
-      keywords = Map.delete exert (Face.keywords face)
+      keywords = Map.withoutKeys (Face.keywords face) (Set.fromList (exert : fmap fst awakened))
       -- Those only the grammar words: "bushido X, where X is ...".
       beyond = Foldable.concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList (Map.withoutKeys keywords (Map.keysSet spelled)))
       spelled = Map.filterWithKey (\k _ -> not (Foldable.all Foldable.null (Keyword.abilities self (Map.singleton k 1))) || Foldable.null (worded (Ability.Keywords [k]))) keywords
@@ -692,7 +698,7 @@ describedBy heard named =
           <> rows Static (NonEmpty.groupAllWith (\r -> (TargetRestriction.affected r, TargetRestriction.aimers r)) . Face.targetRestrictions) (\rs -> mempty {RuleAbilities.targetRestrictions = Foldable.toList rs})
           <> each Static (worded . Ability.Uncounterable) (case Face.counterability face of Counterability.CantBeCountered c -> [c]; Counterability.Counterable -> [])
           <> fmap (\c -> MkDescribed Static (show c) (worded (Ability.Additional c))) (filter (\c -> Foldable.notElem c (fmap fst counting)) (additionalCosts face))
-          <> grouped Spell (Face.spell face) spell
+          <> grouped Spell (Face.spell face) (spell <> fmap snd awakened)
           <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
           <> each CastingRestriction (headed . worded . Ability.Restricted) (filter (not . Foldable.null) [Face.castingRestrictions face])
           <> each Static (headed . worded . Ability.Alternative) (CastingCosts.alternativeCosts (Face.castingCosts face))

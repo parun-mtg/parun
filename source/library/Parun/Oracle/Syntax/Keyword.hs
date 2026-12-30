@@ -308,10 +308,22 @@ quoted =
         Keyword.Type.CumulativeUpkeep _ -> True
         _ -> False
    in Grammar.choice
-        [ Grammar.after (Grammar.admitting (const upkeep) keyword) ".",
+        [ Grammar.after (Grammar.choice [Grammar.admitting (const upkeep) keyword, banding]) ".",
           -- One with more than mana to pay ends in a period anyway.
           keyword {Grammar.render = \s k -> filter (Text.isSuffixOf (Text.pack ".") . fst) (Grammar.render keyword s k)}
         ]
+
+-- | "Bands with other legendary creatures" (CR 702.22b).
+banding :: Grammar Keyword.Type.Keyword
+banding =
+  let creature = Filter.HasCardType CardType.Creature
+      others f = case List.partition (== creature) (Noun.conjuncts f) of
+        ([_], fs@(_ : _)) -> Just (Keyword.Type.BandsWithOther (Noun.conjunction fs))
+        _ -> Nothing
+      described_ k = case k of
+        Keyword.Type.BandsWithOther f -> Just (Noun.conjunction (creature : Noun.conjuncts f))
+        _ -> Nothing
+   in Grammar.partial others described_ (Grammar.before "bands with other " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))
 
 -- | "Cumulative upkeep {R} or {G}", a choice for each age counter (CR 702.24a).
 upkept :: Grammar Keyword.Type.Keyword

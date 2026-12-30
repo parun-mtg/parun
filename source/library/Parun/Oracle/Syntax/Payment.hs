@@ -11,27 +11,41 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Minting as Minting
+import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Sentence as Sentence
+import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostBasis as CostBasis
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.CountersOnThis as CountersOnThis
+import qualified Parun.Types.Create as Create
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.Face as Face
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -45,8 +59,10 @@ import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Plus as Plus
+import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.Subtype as Subtype
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
 
@@ -106,6 +122,26 @@ paying branch (payer, cs) es = (Sentence.clause Optionality.Mandatory Nothing es
 paid :: Clause.Clause Card.Card Ability -> Maybe (Bill, [Effect])
 paid c = fmap (\g -> ((PayGate.payer g, CostChoice.unwrap (PayGate.cost g)), Sentence.effects c)) (Clause.payGate c)
 
+-- | "It endures 2" (CR 701.63a): counters its controller may put on it, or else a
+-- token. Enduring 0 is nothing (CR 701.63b).
+enduring :: Grammar (Clause.Clause Card.Card Ability)
+enduring =
+  let endured (slot, n) =
+        let payer = PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot
+            (count, x, some) = case n of
+              Quantity.Literal k -> (CostAmount.Fixed (Integer.toNaturalSaturating k), Nothing, Nothing)
+              Quantity.InSlot named | named == Target.xSlot -> (CostAmount.Announced named, Nothing, Just (Comparing.least 1 n))
+              _ -> (CostAmount.Announced Target.xSlot, Just (GateX.Defined n), Just (Comparing.least 1 n))
+            counters = CostComponent.PutCountersOnThis CountersOnThis.MkCountersOnThis {CountersOnThis.kind = CounterKind.PlusOnePlusOne, CountersOnThis.count = count, CountersOnThis.holder = Monad.guard (slot /= Target.selfSlot) *> Just slot}
+            spirit = Effect.Create (Minting.creating payer EntryRiders.defaultValue (Quantity.Literal 1) (Token.created (n, n) [Color.White] [Subtype.Spirit] [CardType.Creature] []))
+            c = paying PayBranch.IfNotPaid (payer, Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = [counters]} :| []) [spirit]
+         in c {Clause.condition = some, Clause.payGate = fmap (\p -> p {PayGate.x = x}) (Clause.payGate c)}
+      said c = case (fmap PayGate.payer (Clause.payGate c), Sentence.effects c) of
+        (Just (PlayerRef.HolderOfBound _ _ slot), [Effect.Create e]) -> fmap ((,) slot . Power.unwrap) (Face.power (NonEmpty.head (Card.faces (Create.card e))))
+        _ -> Nothing
+   in Count.defining (const id) (const Nothing) $
+        Grammar.embed endured said (Grammar.both (Grammar.after (Reference.again Reference.source (Reference.pronoun "it")) " endures ") Number.amount)
+
 -- | A cost you pay.
 yours :: Grammar (NonEmpty (Cost.Type.Cost Keyword.Keyword)) -> Grammar Bill
 yours =
@@ -125,6 +161,10 @@ instructed c = case c of
 -- | "You may pay {2}".
 payable :: Grammar Bill
 payable = Reference.noting (spending . snd) . yours . Grammar.before "you may " . Grammar.admitting (const (not . Foldable.any (Foldable.any instructed . Cost.Type.components))) $ Syntax.Cost.options Syntax.Cost.Base
+
+-- | "You may pay {2}", which a clause after asks about.
+offered :: Grammar (Clause.Clause Card.Card Ability)
+offered = Grammar.embed (\bill -> paying (PayBranch.IfPaid Nothing) bill []) (fmap fst . paid) payable
 
 -- | "You may pay {2}", and what is done where you do.
 whenPaid :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)

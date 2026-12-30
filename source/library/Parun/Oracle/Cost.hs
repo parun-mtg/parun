@@ -124,7 +124,11 @@ color c = Text.pack $ case c of
 -- nothing.
 cost :: Text.Text -> (k -> [Text.Text]) -> Cost.Cost k -> [Text.Text]
 cost self named written = do
-  let c = ungrouped written
+  let c = case (Cost.mana whole, Cost.components whole) of
+        -- Its mana is said in the component (CR 701.67a).
+        (Just _, CostComponent.Waterbend _ : _) -> whole {Cost.mana = Just (ManaCost.MkManaCost [])}
+        _ -> whole
+      whole = ungrouped written
   mana <- case Cost.mana c of
     Nothing -> []
     Just m
@@ -267,6 +271,8 @@ component self named c =
           word <- counterWord named kind
           placed <- counted (word <> Text.pack " ") (toInteger n)
           [Text.pack "Put " <> placed <> Text.pack " on " <> self]
+        CostComponent.Waterbend (CostAmount.Fixed n) -> [Text.pack ("Waterbend {" <> show n <> "}")]
+        CostComponent.Waterbend _ -> [Text.pack "Waterbend {X}"]
         CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) Nothing) -> [Text.pack ("Blight " <> show n)]
         CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Fixed n) (Just (ChosenCounters.MkChosenCounters kind f))) -> do
           word <- counterWord named kind

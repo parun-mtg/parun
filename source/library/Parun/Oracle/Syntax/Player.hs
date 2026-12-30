@@ -181,9 +181,9 @@ action person who =
       -- CR 701.53a.
       incubates =
         Grammar.embed
-          (\n -> Effect.Create (Minting.creating who EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.unconditional CounterKind.PlusOnePlusOne) n} (Quantity.Literal 1) Predefined.incubator))
-          (\e -> case e of Effect.Create c | [n] <- Map.elems (EntryRiders.counters (Create.riders c)) -> Just n; _ -> Nothing)
-          (Grammar.before (verb "incubate" "incubates") Number.amount)
+          (\(n, times) -> Effect.Create (Minting.creating who EntryRiders.defaultValue {EntryRiders.counters = Map.singleton (EntryCounter.unconditional CounterKind.PlusOnePlusOne) n} times Predefined.incubator) {Create.individually = times /= Quantity.Literal 1})
+          (\e -> case e of Effect.Create c | [n] <- Map.elems (EntryRiders.counters (Create.riders c)) -> Just (n, Create.quantity c); _ -> Nothing)
+          (Grammar.before (verb "incubate" "incubates") (Grammar.both Number.amount (Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.before " " (Number.literal Number.times), Grammar.before " " (Grammar.after Number.x " times")])))
       -- CR 701.47a.
       amasses =
         Grammar.embed
