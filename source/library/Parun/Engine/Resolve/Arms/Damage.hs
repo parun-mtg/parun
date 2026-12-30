@@ -210,7 +210,8 @@ dealDamage runPreventionRiders settleWith runSubgame resolution (DealDamage.MkDe
     -- recipient, and so does a zero (CR 120.8).
     --
     -- CR 601.2d: a divided part (Quantity.Share) whose target is illegal is
-    -- dealt to nobody rather than reassigned (data/scenarios/divide)
+    -- dealt to nobody rather than reassigned (data/scenarios/divide's Forked
+    -- Lightning case)
     let amountFor context quantity recipient =
           let sharing = context {Filter.shares = Binding.sharesOf recipient (Slots.slotBindings (Resolution.resolving resolution) gs)}
            in case Common.recipientSeat (Resolution.source resolution) gs recipient of
@@ -467,7 +468,8 @@ changeText resolution (ChangeText.MkChangeText families newWord slot duration) =
           question = Prompt.ChooseWordSwap decider (Resolution.controller resolution) (Resolution.resolving resolution) slot families newWord
       answer <- Game.choose question
       -- CR 612.2: an unswappable answer is filtered, not trusted, and a card
-      -- leaving no legal swap changes nothing (Parun.CounterspellSpec)
+      -- leaving no legal swap changes nothing (Parun.CounterspellSpec's
+      -- TextSwapLegality group)
       Foldable.for_ (if TextWord.swappable families newWord answer then Just answer else TextWord.firstSwap families newWord) $ \(from, to) -> State.modify' $ \gs ->
         -- CR 611.2a: Nothing when the duration has already passed.
         case Expiry.arm (Just (Resolution.resolving resolution)) (Resolution.legal resolution) (Resolution.controller resolution) (Resolution.source resolution) duration gs of
@@ -495,7 +497,8 @@ changeText resolution (ChangeText.MkChangeText families newWord slot duration) =
 --
 -- The addition is recorded here, one event per recipient, as
 -- ManaAddedCause.Resolution, so a trigger watching it uses the stack
--- (CR 605.5a; data/scenarios/mana), a triggered mana ability's included.
+-- (CR 605.5a; data/scenarios/mana's CR 605.5a scenarios), a triggered mana
+-- ability's included.
 --
 -- The type and the tags come from the ability's SOURCE (CR 106.3); the
 -- retention (CR 106.4), restriction and rider (CR 106.6) come off the
@@ -621,9 +624,9 @@ addMana resolution (ManaAddition.MkManaAddition ref production count retention r
 -- turn offers nothing.
 --
 -- The ORDER within one actor's batch is the ACTOR's, observable where one
--- land's mana pays for another's ability (data/scenarios/mana). Asked at two or
--- more, ON THE COUNT ALONE: whether two orders are distinguishable turns on
--- choices this actor has not made yet.
+-- land's mana pays for another's ability (data/scenarios/mana's "the order the
+-- batch is activated in"). Asked at two or more, ON THE COUNT ALONE: whether
+-- two orders are distinguishable turns on choices this actor has not made yet.
 activateManaAbilities :: (Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer) -> Game.Type.Game Result.Result -> Resolution.Resolution -> ActivateManaAbilities.ActivateManaAbilities -> Game.Type.Game ()
 activateManaAbilities performManaAbility runSubgame resolution (ActivateManaAbilities.MkActivateManaAbilities ref filter_) = do
   gs0 <- State.get
@@ -657,9 +660,9 @@ search :: Settle.Settle -> (Game.Type.Game Result.Result -> ManaAbilityPerformer
 search settle performManaAbility runSubgame resolution (Search.MkSearch searcherRef ownerRef zones outside quantity filter_ descriptions upTo destination counters underRef subject foundSlot handSlot librarySlot differentIn exactly andOr printedPortion selection total sharing) =
   -- CR 701.23a: each candidate is matched through its own CR 613 projection,
   -- under effectContext rather than Filter.contextFor so a filter naming a slot
-  -- or CR 201.4's chosen names is answerable (data/scenarios/resolve). A
-  -- FUNCTION of the board, so a slot an earlier clause bound is read
-  -- (CR 608.2c).
+  -- or CR 201.4's chosen names is answerable (data/scenarios/resolve's
+  -- Bifurcate scenarios). A FUNCTION of the board, so a slot an earlier clause
+  -- bound is read (CR 608.2c).
   --
   -- CR 701.3a: the VIEW also carries whether the candidate could be attached to
   -- what Search.subject names, or to the ability's SOURCE.
@@ -917,7 +920,7 @@ search settle performManaAbility runSubgame resolution (Search.MkSearch searcher
                       -- halves, so a card out there is held to
                       -- Search.differentIn and Search.descriptions beside the
                       -- zones' finds (Left), one candidate per copy (Right;
-                      -- Parun.OutsideTheGameSpec).
+                      -- Parun.OutsideTheGameSpec's Turtles Forever cases).
                       outsideCandidates = fmap Right (Foldable.concatMap (\(card, n) -> List.genericReplicate n card) (Map.toAscList outsideAvailable))
                       valuesOf = either (Target.objectDiffering differentIn gs) (\card -> Event.outsideDiffering differentIn card gs)
                       fitsEither = either (fits searcher gs) (\card d -> Map.member card (Event.outsideOffer d (Resolution.source resolution) searcher gs))
@@ -1044,8 +1047,9 @@ search settle performManaAbility runSubgame resolution (Search.MkSearch searcher
         --
         -- A card an earlier find has already moved is skipped: two searchers of
         -- one library may find the same card (CR 701.23i), and the first in
-        -- APNAP order sends it (Parun.ResolveSpec). The skip is a REGRESSION
-        -- FENCE.
+        -- APNAP order sends it
+        -- (data/scenarios/resolve/cr-701-23i-whole-card-several-searchers-of-one-library-look-at-the-same-cards.json).
+        -- The skip is a REGRESSION FENCE.
         --
         -- Every card found moves as ONE event (CR 608.2f) on the board the
         -- event began on, so the cards entering together see each other
@@ -1140,7 +1144,8 @@ search settle performManaAbility runSubgame resolution (Search.MkSearch searcher
             -- CR 401.7: "third from the top", sunk from the top;
             -- Game.sinkInLibrary's clamp is the rule's "fewer than N cards".
             -- One card only: Parun.Codec.Search refuses a depth beside any
-            -- other quantity (data/scenarios/resolve).
+            -- other quantity (data/scenarios/resolve's Long-Term Plans
+            -- scenarios).
             let sink oid = do
                   landed <- State.gets (Game.lookupObject oid)
                   Foldable.for_ landed $ \obj -> State.modify' (Game.sinkInLibrary (Natural.toIntSaturating beneath) (Object.owner obj) oid)
@@ -1312,7 +1317,8 @@ choosePlayer resolution choice = do
 -- Decider.
 --
 -- The players `excluding` names are left out, read as the pick is made and
--- without CR 801.10's cut (data/scenarios/territorial-hellkite).
+-- without CR 801.10's cut
+-- (data/scenarios/territorial-hellkite/cr-508-6-only-an-opponent-it-did-not-attack-in-your-last-combat-is-chosen.json).
 choosePlayerAtRandom :: Resolution.Resolution -> ChoosePlayerAtRandom.ChoosePlayerAtRandom -> Game.Type.Game ()
 choosePlayerAtRandom resolution choice = do
   gs <- State.get
@@ -1355,19 +1361,21 @@ chooseCastSpell resolution (ChooseCastSpell.MkChooseCastSpell filter_ playerSlot
 -- CR 608.2d: the seat the payload names picks any number of the matching
 -- permanents, bound as a group for a later instruction, through Filter.IsBound
 -- ("the rest") or InSlot. A ref naming nobody binds nothing (CR 101.3;
--- Parun.BoardEffectSpec).
+-- Parun.BoardEffectSpec's "that player chooses the two they keep").
 --
 -- CR 700.3 where a pile chooser is named: the pick is one pile and the rest the
 -- other, and the pile chooser's pile is what is bound
--- (data/scenarios/combat-effect).
+-- (data/scenarios/combat-effect's "Stand or Fall").
 --
 -- CR 700.3 where a rest slot is named: the pick is one pile, asked as a
--- division, and the rest the other, each bound (data/scenarios/raging-river).
+-- division, and the rest the other, each bound
+-- (data/scenarios/raging-river/cr-700-3-509-1b-raging-river-each-attacker-is-blocked-only-by-flyers-and-its-chosen-pile.json).
 --
 -- CR 101.4b: inside a loop, the pick joins Scratch.loopPicks beside its chooser
 -- (the seat asked, or the one seat the chooser ref names) so a later pick's
--- prompt carries it (Parun.BoardEffectSpec). A pick from a hand is recorded
--- unnamed (CR 101.4a). A pile chooser's take is Common.takePile's to record.
+-- prompt carries it (Parun.BoardEffectSpec's "the later opponent is told the
+-- earlier one's pick"). A pick from a hand is recorded unnamed (CR 101.4a). A
+-- pile chooser's take is Common.takePile's to record.
 --
 -- A secret pick is shown to its chooser and whoever controls them (CR 724.4)
 -- alone, until the loop ends (data/scenarios/call-to-the-void-*.json).
@@ -1420,12 +1428,14 @@ choosePermanents resolution (ChoosePermanents.MkChoosePermanents choice slot pil
 --
 -- CR 700.3: "left" or "right" over the piles an earlier instruction bound.
 -- Piles alike are one candidate, which is not asked: the label is read only
--- through its pile (data/scenarios/raging-river,
+-- through its pile
+-- (data/scenarios/raging-river/cr-700-3-509-1b-raging-river-each-attacker-is-blocked-only-by-flyers-and-its-chosen-pile.json,
 -- cr-700-3-hostile-negotiations-*).
 --
 -- At random, Prompt.RandomNumber draws a pile's position, so piles alike are
 -- each as likely as any other (Whims of the Fates' ruling, 2014-02-01); not
--- asked where every pile is alike (data/scenarios/whims-of-the-fates).
+-- asked where every pile is alike
+-- (data/scenarios/whims-of-the-fates/cr-700-3-whims-of-the-fates-both-players-separate-before-either-pile-is-drawn.json).
 --
 -- Unprinted: a random sector, which binds nothing here;
 -- Parun.Types.ChooseGroup's selection names the lint keeping it out.
@@ -1913,7 +1923,7 @@ sacrifice settle resolution chosen (SacrificeEffect.MkSacrificeEffect ref sacrif
   --
   -- ONE event over the whole sweep, not one call per victim (CR 608.2f): every
   -- member's CR 616.1 loop reads the board the batch began on
-  -- (Parun.EventSpec).
+  -- (data/scenarios/event's "All Is Dust sacrifices as one event").
   --
   -- CR 608.2d: a pick is offered only what this resolution can cause to be
   -- sacrificed, judged where the funnel judges it (Common.actionBoard).
@@ -1944,9 +1954,10 @@ turnFaceDown resolution (TurnFaceDown.MkTurnFaceDown ref listed) = do
   --
   -- CR 708.2b is the guard below: an effect that LISTS its own values would
   -- otherwise overwrite the list already there, and a permanent it spares
-  -- records no PermanentAction.TurnFaceDown either (Parun.FaceDownSpec). One
-  -- CR 712.13 / 731.2j forbids is not turned either. Both are read off the
-  -- gather's board rather than the fold's.
+  -- records no PermanentAction.TurnFaceDown either (Parun.FaceDownSpec's
+  -- "Synthetic Veiled Witness draws nothing"). One CR 712.13 / 731.2j forbids
+  -- is not turned either. Both are read off the gather's board rather than the
+  -- fold's.
   --
   -- LEFT fold: it hands out timestamps, so it must run `ordered` forwards for
   -- the earlier stamp to go to the permanent CR 613.7m put first.
@@ -1974,7 +1985,7 @@ turnFaceDown resolution (TurnFaceDown.MkTurnFaceDown ref listed) = do
 -- effect's controller is who turns it, whoever controls the permanent.
 --
 -- CR 406.3: a card exiled face down is turned face up in exile, after which any
--- player may examine it (Parun.BoardEffectSpec).
+-- player may examine it (Parun.BoardEffectSpec's HostileNegotiations group).
 turnFaceUp :: Resolution.Resolution -> ObjectRef.ObjectRef -> Game.Type.Game ()
 turnFaceUp resolution ref = do
   gs <- State.get

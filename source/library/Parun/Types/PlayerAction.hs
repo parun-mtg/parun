@@ -15,8 +15,9 @@ data PlayerAction
   | -- | CR 706.1 / 901.9d: once per instruction, however many dice it rolls, planar die included.
     --
     -- A reroll (CR 706.2b) is a roll of its own, under the player who throws it
-    -- (Parun.DiceSpec). An ignored die (CR 706.6) still leaves its instruction
-    -- a roll of one or more dice.
+    -- (data/scenarios/dice/cr-706-2b-a-reroll-is-a-roll-by-the-player-who-throws-it.json).
+    -- An ignored die (CR 706.6) still leaves its instruction a roll of one or
+    -- more dice.
     RollDice
   | -- | CR 701.51c.
     OpenAttraction
@@ -36,11 +37,12 @@ data PlayerAction
     GiveGift
   | -- | CR 701.66b: as CR 701.66a's delayed triggered ability is created, not as it triggers.
     --
-    -- (data/scenarios/event-trigger)
+    -- (data/scenarios/event-trigger's "Aang triggers as rule 701.66a's delayed
+    -- ability")
     Earthbend
   | -- | CR 701.67c: on paying a waterbend cost, however it was paid.
     --
-    -- (data/scenarios/event-trigger)
+    -- (data/scenarios/event-trigger's "the same cost paid entirely in mana")
     Waterbend
   | -- | CR 701.65b: only when the airbend exiled one or more objects.
     Airbend

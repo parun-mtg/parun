@@ -97,7 +97,7 @@ data PlayerRef
     ChosenPlayerOfBound SlotName.SlotName PlayerChoice.PlayerChoice
   | -- | CR 508.6: the players attacking the player a slot names, narrowed by relation.
     --
-    -- (Parun.CountSpec)
+    -- (data/scenarios/count/cr-508-6-two-creatures-from-one-attacker-count-as-one-player-attacking.json)
     Attacking AttackingPlayers.AttackingPlayers
   | -- | CR 110.1 / 119.1 / 122.1: the players leading or trailing the table on a measure.
     Superlative Superlative.Superlative

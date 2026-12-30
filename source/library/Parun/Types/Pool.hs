@@ -31,7 +31,7 @@ data Pool
     SpellsAndAbilities
   | -- | CR 115.2: planeswalkers (ToPlaneswalker) and players (ToPlayer) in one slot.
     --
-    -- (data/scenarios/planeswalker)
+    -- (data/scenarios/planeswalker's "spell offers neither Goblin")
     PlayersAndPlaneswalkers
   | -- | CR 115.2 clause (a): Permanents and the PermanentPartner's in one slot (CR 601.2c).
     PermanentsAnd PermanentPartner.PermanentPartner

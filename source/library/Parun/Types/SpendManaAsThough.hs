@@ -19,7 +19,7 @@ data SpendManaAsThough = MkSpendManaAsThough
     asThough :: Set.Set ManaType.ManaType,
     -- | Whether the mana loses its own type too, "only as though"; if not, the types are added.
     --
-    -- (data/scenarios/mana-symbol)
+    -- (data/scenarios/mana-symbol's "under Sunglasses of Urza")
     only :: Bool,
     -- | The payments this clause speaks about, matched against each one's subject (CR 118.14).
     scope :: SpendScope.SpendScope,

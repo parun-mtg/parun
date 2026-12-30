@@ -35,7 +35,8 @@ data ObjectChoices = MkObjectChoices
     -- | CR 201.4: the card names chosen, keyed by who chose each; none matches no card (CR 201.2a).
     --
     -- A choice replaces the chooser's earlier one unless ChooseCardName.earlier
-    -- keeps it (Parun.ResolveSpec).
+    -- keeps it
+    -- (data/scenarios/resolve/cr-201-4-608-2c-a-second-activation-of-petra-sphinx-forgets-the-name-the-first-o.json).
     names :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId (Set.Set CardName.CardName))),
     -- | CR 614.1c / 701.27i / 702.174a: the players chosen, keyed by which choice, gifts included.
     players :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId)),

@@ -56,7 +56,8 @@ foldProgramM answer program = case program of
 -- it, while only keyed instructions follow; an answer that `catching` gives up
 -- with a key kept suspends on that key's instruction again, those kept after it
 -- forgotten, and one with a key not kept goes to `lost`. Nothing is undone but
--- what `catching` restores of the base monad. (Parun.RemoteSeatSpec)
+-- what `catching` restores of the base monad. (Parun.RemoteSeatSpec's game of
+-- three on the clocks)
 foldProgramResuming :: (Monad m, Eq k) => (forall b. instr b -> Maybe k) -> (forall b. m b -> (k -> m b) -> m b) -> (forall b. k -> m b) -> (forall b. instr b -> m b) -> Program instr a -> m a
 foldProgramResuming keyOf catching lost answer =
   let go kept program = case program of

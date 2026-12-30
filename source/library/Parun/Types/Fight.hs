@@ -15,7 +15,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- either gone, neither fights (CR 701.14b;
 -- data/scenarios/rivals-duel-fights-an-elf-and-a-goblin.json,
 -- data/scenarios/rivals-duel-deals-no-damage-to-or-by-a-lone-survivor.json).
--- Parun.EffectLintSpec keeps the shape on a target slot.
+-- Parun.EffectLintSpec's "no card fights one slot" keeps the shape on a target
+-- slot.
 data Fight = MkFight
   { first :: SlotName.SlotName,
     second :: SlotName.SlotName,

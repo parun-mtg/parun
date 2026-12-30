@@ -46,7 +46,7 @@ data Measure
     CastOrdinal
   deriving (Eq, Ord, Show)
 
--- | Every value (Parun.Codec.MeasureSpec).
+-- | Every value (Parun.Codec.MeasureSpec's "lists every constructor").
 every :: [Measure]
 every =
   [ Power,
