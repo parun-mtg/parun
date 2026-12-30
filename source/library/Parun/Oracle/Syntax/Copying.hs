@@ -31,6 +31,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ColorScope as ColorScope
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
@@ -50,7 +51,10 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HostOfBound as HostOfBound
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -62,6 +66,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -356,7 +361,36 @@ duplicate quotation who =
             assailing = (TapState.Tapped, Just EntryAttack.Chosen)
             turned from to ((n, how), rest) = Monad.guard (how == from) *> Just ((n, to), rest)
          in Scope.rarely (Grammar.partial (turned plain assailing) (turned assailing plain) (Grammar.closed (minted Oracle.Filter.Singular single) ". the token enters tapped and attacking"))
-   in Grammar.admitting (\s _ -> not (Scope.tokened s)) $ Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several, entering])
+   in Grammar.admitting (\s _ -> not (Scope.tokened s)) . linking $ Grammar.embed make match (Grammar.choice [minted Oracle.Filter.Singular single, minted Oracle.Filter.Plural several, entering])
+
+-- | A copy given an ability that speaks of "the exiled card", which is the one
+-- exiled just before the copy was created (CR 607.1d).
+linking :: Grammar Effect -> Grammar Effect
+linking g =
+  let speaks e = case e of
+        Effect.CreateCopy c -> Foldable.any (\x -> case x of CopyException.GainAbility (GrantedAbility.Triggered t) -> Foldable.any ofCreator (acts t); _ -> False) (CreateCopy.exceptions c)
+        _ -> False
+      acts = foldMap (foldMap (Foldable.toList . Clause.effects) . Mode.clauses) . Modal.modes . TriggeredAbility.modal
+      ofCreator e = case e of
+        Effect.MoveToZone m | ObjectRef.EachCardInExiledPile p <- MoveToZone.ref m -> EachCardInExiledPile.pile p == ExiledPile.OfCreator
+        _ -> False
+      link slot e = case e of
+        Effect.CreateCopy c -> Effect.CreateCopy c {CreateCopy.linkExiled = slot}
+        _ -> e
+      linkOf e = case e of
+        Effect.CreateCopy c -> CreateCopy.linkExiled c
+        _ -> Nothing
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            (e, after, rest) <- Grammar.parse g s t
+            if speaks e
+              then foldMap (\(slot, _) -> pure (link (Just slot) e, Reference.reading slot after, rest)) (Scope.exiled s)
+              else pure (e, after, rest),
+          Grammar.render = \s e -> case linkOf e of
+            Just slot -> Monad.guard (speaks e && fmap fst (Scope.exiled s) == Just slot) *> fmap (fmap (Reference.reading slot)) (Grammar.render g s (link Nothing e))
+            Nothing -> Monad.guard (not (speaks e)) *> Grammar.render g s e
+        }
 
 -- | "For each creature you control, create a token that's a copy of that
 -- creature": a copy of every one of them.

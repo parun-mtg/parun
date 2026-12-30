@@ -14,6 +14,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Exiled as Exiled
@@ -27,7 +28,9 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.Chooser as Chooser
+import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
@@ -35,11 +38,13 @@ import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.EntryWindow as EntryWindow
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -350,10 +355,14 @@ move manner =
             Grammar.before "put " (from fromExile restored),
             Grammar.before "exile " (from (Grammar.choice [fromGraveyards, whole]) exiled),
             Scope.rarely foremost,
+            -- Said no other way.
+            Reference.forgetting . Grammar.choice $ fmap (first "return to your hand " Zone.Hand . fallen " in your graveyard that you cycled or discarded this turn" (interredThisTurn Set.empty True)) numbers,
             -- A card chosen in your graveyard, or the source where its ability
             -- functions there.
             Grammar.before "return " (from chosen returned),
             Scope.rarely (Grammar.before "put " (from chosen put)),
+            Grammar.before "return " (from remaining returned),
+            Grammar.before "put " (from remaining (Grammar.choice . library)),
             Grammar.exactly "put your commander into your hand from the command zone" (moving commander Zone.Hand LibraryPlacement.defaultValue EntryRiders.defaultValue),
             Grammar.exactly "exile all graveyards" Effect.ExileAllGraveyards,
             Grammar.exactly "exile all cards from all graveyards" Effect.ExileAllGraveyards
@@ -374,7 +383,10 @@ move manner =
         Reference.forgetting . Grammar.choice $
           foldMap (\n -> [first "return to your hand " Zone.Hand (mine n), first "return to the battlefield " Zone.Battlefield (mine n), first "put onto the battlefield under your control " Zone.Battlefield (anyones n)]) numbers
       first literal zone r = Grammar.embed (\x -> moving (MkTaken Oracle.Filter.Plural True Nothing x) zone LibraryPlacement.defaultValue EntryRiders.defaultValue) (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.ref m); _ -> Nothing) (Grammar.before literal r)
-      mine n = Grammar.choice [all_ (related PlayerRelation.You) " in your graveyard" n, Reference.inSlot (Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" n)]
+      mine n = Grammar.choice [fallen (verb n <> " put into your graveyard from the battlefield this turn") (interredThisTurn (Set.singleton Zone.Battlefield) False) n, all_ (related PlayerRelation.You) " in your graveyard" n, Reference.inSlot (Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" n)]
+      verb n = case n of
+        Oracle.Filter.Singular -> " that was"
+        Oracle.Filter.Plural -> " that were"
       anyones n = Grammar.choice [all_ (related PlayerRelation.AnyPlayer) " in all graveyards" n, all_ (related PlayerRelation.Opponent) " in your opponents' graveyards" n]
       -- "You may put up to two" is a choice of how many.
       counted wanted = Grammar.admitting (const ((== wanted) . bounded)) moves
@@ -382,6 +394,52 @@ move manner =
         Pile.Told -> moves
         Pile.Offered -> counted False
         Pile.Allowed -> Grammar.choice [Grammar.before "you may " (Grammar.choice [counted True, Reference.laxly (Grammar.partial loosen (const Nothing) (counted False))]), gleaned]
+
+-- | It came to be in a graveyard this turn, from there or discarded (CR 701.9a).
+interredThisTurn :: Set.Set Zone.Zone -> Bool -> Noun.Conjunct
+interredThisTurn from discarded = Filter.EnteredThisTurn EnteredZone.MkEnteredZone {EnteredZone.from = from, EnteredZone.to = Zone.Graveyard, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = discarded}
+
+-- | Every card of a description in your graveyard, with what the words after it
+-- say of when it was put there.
+fallen :: String -> Noun.Conjunct -> Oracle.Filter.Number -> Grammar ObjectRef.ObjectRef
+fallen literal arrival number_ =
+  let determiner = case number_ of
+        Oracle.Filter.Singular -> "each "
+        Oracle.Filter.Plural -> "all "
+      yours_ fs = buried (related PlayerRelation.You) (Noun.conjunction (fs <> [arrival]))
+      match r = case r of
+        ObjectRef.EachCardInGraveyard e | fs <- Noun.conjuncts (EachCardInGraveyard.filter e), Foldable.elem arrival fs -> Just (filter (/= arrival) fs)
+        _ -> Nothing
+   in Grammar.embed yours_ match (Grammar.before determiner (Grammar.after (Noun.phrase Noun.Card number_) literal))
+
+-- | "Return two of them at random to the battlefield", "an opponent chooses one
+-- of them. Return that card to your hand", of cards targeted in your graveyard,
+-- those not taken being "the other" after; or "an opponent chooses two of them.
+-- Leave the chosen cards in your graveyard and put the rest into your hand" (CR
+-- 608.2d).
+divided :: Grammar Effect
+divided =
+  let them = Grammar.admitting (\s slot -> Scope.interred s == Just (slot, True) && Scope.adrift s /= Just slot && Maybe.isNothing (Scope.exiled s)) (Reference.pronouns "them")
+      count = Grammar.choice [Grammar.exactly "one" 1, Number.several]
+      some = Grammar.both (Grammar.after count " of ") them
+      take_ zone change (n, slot) = moving (MkTaken Oracle.Filter.Plural True Nothing (ObjectRef.ChosenCardFromAmong (change (Pile.amongst slot (HowMany.Exactly (Quantity.Literal n)) (Filter.And []))))) zone LibraryPlacement.defaultValue EntryRiders.defaultValue
+      match e = case e of
+        Effect.MoveToZone m | ObjectRef.ChosenCardFromAmong c <- MoveToZone.ref m, HowMany.Exactly (Quantity.Literal n) <- ChosenCardFromAmong.count c -> Just (n, ChosenCardFromAmong.slot c)
+        _ -> Nothing
+      opposed c = c {ChosenCardFromAmong.chooser = PlayerRef.Relative PlayerRelation.Opponent}
+      parted = Reference.noting (\e s -> maybe s (\(_, slot) -> s {Scope.worded = [([Text.pack "the other"], slot)], Scope.antecedent = [], Scope.called = []}) (match e))
+   in Grammar.choice
+        [ parted (Grammar.embed (take_ Zone.Battlefield (\c -> c {ChosenCardFromAmong.selection = CardSelection.AtRandom})) match (Grammar.before "return " (Grammar.after some " at random to the battlefield"))),
+          parted (Grammar.embed (take_ Zone.Hand opposed) match (Grammar.before "an opponent chooses " (Grammar.after (Grammar.admitting (const ((== 1) . fst)) some) ". return that card to your hand"))),
+          Reference.forgetting (Grammar.embed (take_ Zone.Hand (\c -> (opposed c) {ChosenCardFromAmong.rest = True})) match (Grammar.before "an opponent chooses " (Grammar.after (Grammar.admitting (const ((> 1) . fst)) some) ". leave the chosen cards in your graveyard and put the rest into your hand")))
+        ]
+
+-- | "The other", of two parts of the cards in your graveyard 'divided' took one
+-- of: the one still there.
+remaining :: Grammar Taken
+remaining =
+  let there s = Foldable.any (Foldable.elem (Text.pack "the other") . fst) (Scope.worded s) && Foldable.any snd (Scope.interred s)
+   in taking Oracle.Filter.Singular True (Just Zone.Graveyard) (Reference.inSlot (Grammar.admitting (\s _ -> there s) Reference.asWorded))
 
 -- | "Target creature card and all other cards with the same name as that card
 -- from your graveyard" (CR 201.2a).

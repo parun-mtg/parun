@@ -137,8 +137,9 @@ quotation costed payload =
                 followed n = Text.length quoted - min (Text.length body) (Text.length said + 1 - n)
             Monad.guard (not (Text.null end))
             -- "The exiled card", where the words around it exiled one, is not
-            -- implemented (#16251): only that of the source's own abilities is.
-            Monad.guard (not (Maybe.isJust (Scope.exiled s) || Foldable.any (Foldable.elem (Text.pack "exiled") . Scope.participles) (Scope.deeds s)) || not (Text.isInfixOf (Text.pack "the exiled card") said))
+            -- implemented (#16251): only that of the source's own abilities is, and
+            -- that of a token a copy is created as ('Parun.Oracle.Syntax.Copying.linking').
+            Monad.guard (Set.member Filter.IsToken (Scope.bearer s) || not (Maybe.isJust (Scope.exiled s) || Foldable.any (Foldable.elem (Text.pack "exiled") . Scope.participles) (Scope.deeds s)) || not (Text.isInfixOf (Text.pack "the exiled card") said))
             a <- Attempt.measured followed tried
             pure (a, s, punctuation <> Text.drop 1 end),
           Grammar.render = \s a -> do

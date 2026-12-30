@@ -246,8 +246,10 @@ scopeOf face =
           Scope.announced = announced,
           Scope.tokened = tells ["created with"],
           Scope.veil = veil,
-          -- An X in a cycling cost is that of what cycling triggers too.
-          Scope.known = if announced || Text.isInfixOf (Text.pack "cycling {x}") reminding then Scope.Announced else Scope.Unknown,
+          -- An X in a cycling cost is that of what cycling triggers too, and one in a
+          -- morph or disguise cost that of what turning it up does (CR 702.37f, CR
+          -- 702.168e).
+          Scope.known = if announced || Foldable.any (\w -> Text.isInfixOf (Text.pack w) reminding) ["cycling {x}", "morph {x}", "disguise {x}"] then Scope.Announced else Scope.Unknown,
           Scope.host = ListUtils.nubOrd (fmap Text.toLower (attachedTo face) <> named),
           Scope.kinds = Set.map Filter.HasCardType (TypeLine.types (Face.typeLine face)) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes (Face.typeLine face)))
         }
