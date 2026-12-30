@@ -327,16 +327,13 @@ legalMenuGiven snapshot@(Snapshot.MkSnapshot {Snapshot.state = gs}) pid =
       -- the demand-carrying options Mana.payableResolutionsGiven weighs and
       -- count a source its own payment could not reach.
       --
-      -- Both sweeps measure every source under one capacity, which takes the
-      -- player rows and the CR 602.5 prohibition rows out of `pools` rather
-      -- than walking the board per source. It also carries what CR 118.3's read
-      -- of a mana-eating route pays from.
-      capacity = Cost.manaActivationsFor grants (Target.activationProhibitionRows pools) rows pcs offBoard pid gs
-      manaSources = Cost.activationManaSourcesGiven capacity grants pcs offBoard rows pid gs
-      supplySources = Cost.supplyManaSourcesGiven capacity grants pcs offBoard pid gs
+      -- Both read the player rows and the CR 602.5 prohibition rows off the
+      -- snapshot rather than walking the board per source.
+      manaSources = Cost.activationManaSourcesGiven snapshot pid
+      supplySources = Cost.supplyManaSourcesGiven snapshot pid
       -- The same supply list is each cast's own wherever CR 601.2a's move
       -- leaves it as it is (Cast.castableUnderHeld).
-      castSupply = if Cost.castMoveQuiet rows grants pcs offBoard pid gs then Just supplySources else Nothing
+      castSupply = if Cost.castMoveQuiet snapshot pid then Just supplySources else Nothing
       -- One set of base target pools for the whole enumeration: CR 115's
       -- candidate set for a Pool is a function of `gs` alone. Lazy per pool, so
       -- an enumeration that targets only creatures pays for the creature walk

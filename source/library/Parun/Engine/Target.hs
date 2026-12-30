@@ -16,7 +16,6 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural.Type
-import qualified Parun.Engine.ActivationProhibition as ActivationProhibition
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Card as Card
@@ -43,7 +42,6 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
-import qualified Parun.Types.ActivationProhibition as ActivationProhibition.Type
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Binding as Binding.Type
@@ -99,7 +97,6 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
-import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Together as Together
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -748,10 +745,6 @@ data Pools = MkPools
     -- CR 601.2c requirements it passes over. Lazy, so a
     -- slot that asks none gathers nothing.
     targetRestrictionRows :: [TargetRestriction.Row],
-    -- Not a pool of recipients either: the CR 602.5 activation prohibitions in
-    -- force (ActivationProhibition.gathered), which the activation gate asks of
-    -- every ability. Lazy for targetRestrictionRows' reason.
-    activationProhibitionRows :: [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)],
     -- The players an effect keeps from committing crimes (CR 700.13), none
     -- where CR 608.2b judges a target already chosen: a crime is committed as
     -- one is chosen. Lazy likewise.
@@ -786,7 +779,6 @@ poolsOf b@(Snapshot.MkSnapshot {Snapshot.state = gs}) =
           exilePool = exileRecipients gs,
           antePool = anteRecipients gs,
           targetRestrictionRows = TargetRestriction.rows gs,
-          activationProhibitionRows = ActivationProhibition.gathered gs,
           crimeless = Set.fromList (filter (\pid -> PlayerEffect.prohibitsCrimes pid gs) (Game.stillPlaying gs))
         }
 

@@ -282,7 +282,7 @@ unspent limit srcId this spent gs = case Map.findWithDefault 0 (Projection.activ
 
 -- CR 602.5b: how many more times the counted riders let `ability` of `srcId` be
 -- activated, relaxed as `riderOk` does, or Nothing where no counted rider
--- stands. Parun.Engine.Cost.manaActivationsOn caps a mana ability's repeats
+-- stands. Parun.Engine.Cost.manaActivations caps a mana ability's repeats
 -- with it, which
 -- data/scenarios/ronin-shadow-stalker-makes-mana-once-so-offers-no-three-mana-equipment.json
 -- proves. No relaxation adds a counted rider, so `grants` is forced only where

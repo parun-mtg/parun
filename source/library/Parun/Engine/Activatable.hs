@@ -409,16 +409,15 @@ unspentLoyalty pid srcId grants gs =
 payableCostAt :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostAt aimable x facts spendable pid srcId gs =
   let board = Snapshot.whole gs
-   in payableCostAtGiven (PlayerEffect.applying pid gs) aimable (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) board x facts spendable pid srcId
+   in payableCostAtGiven aimable (Cost.supplyManaSourcesGiven board pid) board x facts spendable pid srcId
 
 -- The same predicate on a board the caller already walked -- see
--- Cost.canPaySomeCompletionGiven. `effects` MUST be `PlayerEffect.applying pid
--- gs`'s own answer, which a per-ability loop takes once.
-payableCostAtGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCostAtGiven effects aimable sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) x facts spendable pid srcId cost =
+-- Cost.canPaySomeCompletionGiven.
+payableCostAtGiven :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> Mana.Sources -> Snapshot.Snapshot -> Natural.Type.Natural -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
+payableCostAtGiven aimable sources board@(Snapshot.MkSnapshot {Snapshot.state = gs}) x facts spendable pid srcId cost =
   let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility (AbilityFacts.name facts) (AbilityFacts.keyword facts) (Cost.announcing cost spendable)
       costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
-   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable facts pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (fmap (fmap snd) (Cost.resolvedTotals (ManaNarrowing.onX spendable) x adjustments)) (const (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs)) totalled)
+   in aimingSomewhere (Snapshot.playerRowsOf board pid) (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable facts pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (fmap (fmap snd) (Cost.resolvedTotals (ManaNarrowing.onX spendable) x adjustments)) (const (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs)) totalled)
 
 -- CR 601.2f's totalling asked before CR 601.2c's targets exist: the predicate
 -- holds if some aiming this activation could still take leaves the cost payable
@@ -724,10 +723,10 @@ activatableGiven pools sources pid srcId ability gs =
         -- Asked as NonManaAbility, which the mana conjunct has already settled
         -- (CR 605.3b), so a row exempting mana abilities (Realmbreaker's Grasp)
         -- still refuses here.
-        && not (ActivationProhibition.prohibitedGiven pcs grants (Target.activationProhibitionRows pools) (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) srcId gs)
+        && not (ActivationProhibition.prohibitedGiven pcs grants (Snapshot.activationProhibitions (Target.board pools)) (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) srcId gs)
         -- CR 602.5's player-axis prohibition (Sen Triplets), beside detain for
         -- its reason: rule 701.35a stamps one object and this names a player, and
-        -- Sen Triplets carves no mana ability out -- so Cost.manaActivationsGiven
+        -- Sen Triplets carves no mana ability out -- so Cost.manaActivations
         -- carries this conjunct too, for the CR 605.3a windows that never reach
         -- this function. Asked as NonManaAbility for the prohibition above's
         -- reason.
@@ -763,7 +762,7 @@ announceableGiven pools sources pid srcId ability gs =
       selectable fillableUnder = Modal.selectionPossible (Set.difference fillableUnder remembered) (Modal.Type.selection modal)
       mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
       floorX = leastX pid srcId ability gs
-      payableAt aimableUnder x = payableCostAtGiven rows aimableUnder sources (Target.board pools) x (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs) pid srcId
+      payableAt aimableUnder x = payableCostAtGiven aimableUnder sources (Target.board pools) x (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs) pid srcId
       -- CR 602.2b / 601.2c: where a target reads the X (Sidisi, Regent of the
       -- Mire's "mana value X plus 1"; boundReadsX), the unseeded targets above
       -- admit every recipient some X could reach, and the cost some other X may
@@ -794,4 +793,4 @@ announceable pid srcId ability gs =
 freshPools :: PlayerId.PlayerId -> GameState.GameState -> (Target.Pools, Mana.Sources)
 freshPools pid gs =
   let board = Snapshot.each gs
-   in (Target.poolsOf board, Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs)
+   in (Target.poolsOf board, Cost.supplyManaSourcesGiven board pid)

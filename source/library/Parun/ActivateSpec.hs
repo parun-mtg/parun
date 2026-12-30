@@ -37,7 +37,6 @@ import qualified Parun.Engine.Event.Trigger as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
-import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Setup as Setup
@@ -1337,7 +1336,7 @@ hoistMixedBoard printings n =
 threadedGate :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> GameState.GameState -> Bool
 threadedGate pid oid ability gs =
   let board = Snapshot.whole gs
-   in Activatable.activatableGiven (Target.poolsOf board) (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) pid oid ability gs
+   in Activatable.activatableGiven (Target.poolsOf board) (Cost.supplyManaSourcesGiven board pid) pid oid ability gs
 
 -- Action.legalActions' two activation lists rebuilt from the plain per-call
 -- wrappers, which hoist nothing. Same candidates in the same order as the
