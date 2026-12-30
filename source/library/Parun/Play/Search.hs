@@ -554,18 +554,21 @@ debtsAt :: Prompt.Prompt r -> GameState.GameState -> [Debt] -> [Debt]
 debtsAt prompt gs before =
   let closing owed = case owed of
         _ : debt : outer
-          | Just (source, _) <- activating debt, not (untapped source gs) -> closing (debt {activating = Nothing} : outer)
+          | Just (source, _) <- activating debt, not (untapped source gs) -> closing (debt : outer)
         _ -> owed
       open = closing before
+      resting owed = case owed of
+        debt : outer -> debt {activating = Nothing} : outer
+        [] -> []
    in case prompt of
         Prompt.ChooseAction {} -> []
         Prompt.ChooseManaSource _ pid cost candidates _ -> case (dropWhile (\debt -> debtor debt /= pid || price debt /= cost) open, open) of
-          (debt : outer, _) -> debt {activating = Nothing, unitsSpent = []} : outer
+          (debt : outer, _) -> resting (debt {unitsSpent = []} : outer)
           -- A cost its source's list of ways states otherwise (CR 601.2f).
           (_, debt : outer@(_ : _)) | debtor debt == pid, Maybe.isNothing (activating debt) -> debt {price = cost} : outer
           (_, debt : _) | debtor debt == pid, Just (source, _) <- activating debt, untapped source gs && Foldable.notElem source candidates -> owe pid cost : open
           _ -> [owe pid cost]
-        _ -> open
+        _ -> resting open
 
 -- | The payments under way once `prompt`, asked in `gs`, is answered: the cost
 -- of the way chosen to tap a source, or of its one way, is paid next.
@@ -603,22 +606,18 @@ untapped oid gs = fmap Object.tapped (Engine.Game.lookupObject oid gs) == Just T
 paymentAnswer :: [Debt] -> Prompt.Prompt r -> GameState.GameState -> Maybe r
 paymentAnswer owed prompt gs =
   let pool pid = Mana.unwrap (Engine.Game.poolOf pid gs)
-      -- The sources whose own costs are being paid, and what they are to add.
-      (busy, promised) = promises owed
-      -- Whether this pool still pays for all but the innermost payment.
-      keeping pid = let pays = snd (payability pid gs) in \left -> pays (altogether (fmap price (drop 1 owed))) busy (left <> promised)
+      -- Whether each of these pools still pays for all but the innermost
+      -- payment.
+      keeping pid = covers (snd (payability pid gs)) (drop 1 owed) []
    in case prompt of
         Prompt.ChooseManaSource _ pid _ candidates _ -> fmap Just (paymentSource pid owed candidates gs)
         Prompt.ChooseExtraManaSource _ pid candidates -> case owed of
           debt : _ : _
             | not (Foldable.any (keeping pid) (poolsAfter (price debt) (pool pid))) -> Just (paymentSource pid owed candidates gs)
           _ -> Just Nothing
-        Prompt.ChooseManaYield _ pid source yields ->
-          let -- Its cost is yet to be paid while it is untapped.
-              costing option = if untapped source gs then Foldable.toList (Cost.mana (ManaOption.cost option)) else []
-              pays = snd (payability pid gs)
-              paid option = pays (altogether (fmap price owed <> costing option)) (source : busy) (pool pid <> Production.yieldUnits option <> promised)
-           in Monad.guard (not (Foldable.null owed)) *> Foldable.find paid (NonEmpty.toList yields)
+        Prompt.ChooseManaYield _ pid _ yields ->
+          let pays = snd (payability pid gs)
+           in Monad.guard (not (Foldable.null owed)) *> Foldable.find (\option -> covers pays (answeredTo prompt option gs owed) [] (pool pid)) (NonEmpty.toList yields)
         Prompt.ChooseManaToSpend _ pid units -> case owed of
           debt : _ : _ -> Foldable.find (\unit -> keeping pid (List.delete unit (pool pid List.\\ unitsSpent debt))) (NonEmpty.toList units)
           _ -> Nothing
@@ -633,20 +632,22 @@ paymentPayer prompt = case prompt of
   Prompt.ChooseManaToSpend _ pid _ -> Just pid
   _ -> Nothing
 
--- | These costs as one.
-altogether :: [ManaCost.ManaCost] -> ManaCost.ManaCost
-altogether = ManaCost.MkManaCost . foldMap ManaCost.unwrap
-
 -- | Every pool paying this cost out of `pool` could leave (CR 601.2h).
 poolsAfter :: ManaCost.ManaCost -> [ManaUnit.ManaUnit] -> [[ManaUnit.ManaUnit]]
 poolsAfter cost pool = case Engine.Mana.plan [] ManaSpending.AsProduced 0 cost (Mana.MkMana pool) of
   Just (steps, _) -> Set.toList (Engine.Mana.leftovers [] steps pool)
   Nothing -> []
 
--- | The sources whose own costs are being paid, among the payments under way
--- `owed`, and the mana they are to add.
-promises :: [Debt] -> ([ObjectId.ObjectId], [ManaUnit.ManaUnit])
-promises owed = Foldable.fold (Maybe.mapMaybe (fmap (Bifunctor.first pure) . activating) (drop 1 owed))
+-- | Whether this pool pays for every payment under way beside `pays`'s sources
+-- ('payability') less these and those being activated: each payment with those
+-- inside it, out of the pool and what is activated for any of them, since a
+-- mana ability's mana comes after its cost.
+covers :: (ManaCost.ManaCost -> [ObjectId.ObjectId] -> [ManaUnit.ManaUnit] -> Bool) -> [Debt] -> [ObjectId.ObjectId] -> [ManaUnit.ManaUnit] -> Bool
+covers pays owed without pool =
+  let busy = fmap fst (Maybe.mapMaybe activating owed)
+      together inner = ManaCost.MkManaCost (foldMap (ManaCost.unwrap . price) inner)
+      promised inner = foldMap snd (Maybe.mapMaybe activating inner)
+   in Foldable.all (\inner -> pays (together inner) (ListUtils.nubOrd (busy <> without)) (pool <> promised inner)) (drop 1 (List.inits owed))
 
 -- | What a choice of targets takes: each slot's targets (CR 601.2c).
 type Targets = Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
@@ -1509,19 +1510,18 @@ costly pid oid ability gs =
         && not (Foldable.null (Activatable.announceable pid oid floored gs))
 
 -- | A candidate among a fewest group of `pid`'s mana sources paying for every
--- payment under way beside the pool and what is promised ('promises'): the
--- sources are set aside one at a time while the rest still pays, those not
--- offered first (CR 601.2g). Setting a source aside claims it on the tapping
--- axis (CR 118.3), so one whose ability does not tap it is never needed;
--- Nothing where no candidate is.
+-- payment under way ('covers'): the sources are set aside one at a time while
+-- the rest still pays, those not offered first (CR 601.2g). Setting a source
+-- aside claims it on the tapping axis (CR 118.3), so one whose ability does
+-- not tap it is never needed; Nothing where no candidate is.
 paymentSource :: PlayerId.PlayerId -> [Debt] -> NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
 paymentSource pid owed candidates gs =
   let (sources, pays) = payability pid gs
-      (busy, promised) = promises owed
-      paysWithout without = pays (altogether (fmap price owed)) without (Mana.unwrap (Engine.Game.poolOf pid gs) <> promised)
+      paysWithout without = covers pays owed without (Mana.unwrap (Engine.Game.poolOf pid gs))
       offered = NonEmpty.toList candidates
-      aside = Foldable.foldl' (\kept source -> if paysWithout (source : kept) then source : kept else kept) busy (filter (\source -> Foldable.notElem source offered) sources <> reverse offered)
-   in Monad.guard (paysWithout busy) *> Foldable.find (\source -> Foldable.notElem source aside) offered
+      others = filter (\source -> Foldable.notElem source offered) sources
+      aside = Foldable.foldl' (\kept source -> if paysWithout (source : kept) then source : kept else kept) [] (others <> reverse offered)
+   in Monad.guard (paysWithout []) *> Foldable.find (\source -> Foldable.notElem source aside) offered
 
 -- | `pid`'s mana sources, and whether a pool of this mana pays a cost beside
 -- every source but these. One sweep of `gs`'s board answers every question

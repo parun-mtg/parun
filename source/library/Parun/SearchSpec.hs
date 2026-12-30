@@ -701,6 +701,8 @@ spec s registry =
         Spec.it s "CR 602.2b paying a mana ability's own cost, the search bot and a playout keep the mana the spell needs: Boulderfall beside Nykthos, Shrine to Nyx, Sprouting Thrinax beside Rakdos Signet"
           . Foldable.for_
             [ ("Boulderfall", ["Mountain", "Mountain", "Nykthos, Shrine to Nyx", "Forest", "Forest", "Forest", "Arbor Colossus", "Kalonian Tusker"]),
+              -- Nykthos adds more than its {2} and the spell's cost together.
+              ("Nessian Game Warden", ["Mountain", "Nykthos, Shrine to Nyx", "Forest", "Arbor Colossus", "Arbor Colossus", "Kalonian Tusker"]),
               ("Sprouting Thrinax", ["Forest", "Rakdos Signet", "Island"])
             ]
           $ \(card, permanents) -> do
