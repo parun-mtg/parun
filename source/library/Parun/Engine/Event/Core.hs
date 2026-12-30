@@ -45,6 +45,9 @@ import qualified Parun.Engine.Event.Flip as Flip
 import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Library as Library
 import qualified Parun.Engine.Event.Life as Life
+import qualified Parun.Engine.Event.LoopOutcome as LoopOutcome
+import qualified Parun.Engine.Event.LoopProgress as LoopProgress
+import qualified Parun.Engine.Event.LoopScope as LoopScope
 import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Outside as Outside
 import qualified Parun.Engine.Event.Record as Record
@@ -397,33 +400,28 @@ tap cause tapper oid = do
 -- (`offerCommandZone`), unless the loop already applied it
 -- (`offerCommandZoneFirst`).
 --
--- Also reports, for the caller to perform once the arriving incarnation has an
--- id:
---
--- - CR 607.2b's link: the object whose replacement effect made the destination
---   exile.
--- - CR 701.24's shuffle, and as whose effect (candidateCause; CR 609.1,
---   docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md).
--- - CR 122.1's arrival counters (`arrivingAfter`).
-resolveZoneChange :: Maybe GameState.GameState -> Maybe DiscardCause.DiscardCause -> LibraryPosition.LibraryPosition -> Bool -> ZoneChange.ZoneChange -> Game.Type.Game (Maybe ZoneChange.ZoneChange, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, LibraryPosition.LibraryPosition)
+-- Also answers CR 401.2's end as the loop left it, and the loop's side answers,
+-- for the caller to perform once the arriving incarnation has an id.
+resolveZoneChange :: Maybe GameState.GameState -> Maybe DiscardCause.DiscardCause -> LibraryPosition.LibraryPosition -> Bool -> ZoneChange.ZoneChange -> Game.Type.Game (Maybe ZoneChange.ZoneChange, LibraryPosition.LibraryPosition, LoopProgress.LoopProgress)
 resolveZoneChange asOf discarded requestedPosition resolving zc = do
-  (outcome, _, _, exiledBy, shuffling, arriving, splitEarly, _) <- applyReplacementsFully Settle.none asOf Set.empty Map.empty Set.empty (ProposedEvent.WouldChangeZone zc discarded requestedPosition resolving)
-  -- CR 401.2's end as the loop left it: a redirect into a library may state one.
-  let position = case outcome of
+  outcome <- applyReplacementsFully Settle.none asOf Set.empty Map.empty Set.empty (ProposedEvent.WouldChangeZone zc discarded requestedPosition resolving)
+  let progress = LoopOutcome.progress outcome
+      -- A redirect into a library may state an end.
+      position = case LoopOutcome.event outcome of
         Just (ProposedEvent.WouldChangeZone _ _ settledPosition _) -> settledPosition
         _ -> requestedPosition
-  case outcome >>= Replacement.asZoneChange of
-    Nothing -> pure (Nothing, exiledBy, shuffling, arriving, Map.empty, position)
+  case LoopOutcome.event outcome >>= Replacement.asZoneChange of
+    Nothing -> pure (Nothing, position, progress {LoopProgress.split = Map.empty})
     Just settled -> do
       gs <- State.get
-      if not (Map.null splitEarly)
+      if not (Map.null (LoopProgress.split progress))
         -- A split already taken inside the loop: CR 903.9c's has spoken for the
         -- commander card, and CR 731.3e's for every card, so neither leaves a
         -- commander in the rest to offer.
-        then pure (Just (CommandZone.toJunkyard gs settled), exiledBy, shuffling, arriving, splitEarly, position)
+        then pure (Just (CommandZone.toJunkyard gs settled), position, progress)
         else do
           (redirected, splitOff) <- CommandZone.offerCommandZone (CommandZone.toJunkyard gs settled)
-          pure (Just redirected, exiledBy, shuffling, arriving, CommandZone.commandSplit splitOff, position)
+          pure (Just redirected, position, progress {LoopProgress.split = CommandZone.commandSplit splitOff})
 
 -- CR 616.1's loop. `Nothing` means the event DOES NOT HAPPEN (CR 615.6, CR
 -- 701.19a). A rewrite that cancels an event has already performed its own
@@ -482,36 +480,20 @@ applyReplacements = applyReplacementsIn Settle.none Nothing Set.empty Set.empty
 -- it, and Settle.none from one whose event no row turns into a draw or a gain.
 applyReplacementsIn :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent)
 applyReplacementsIn settle asOf batch spent event = do
-  (outcome, _, _, _, _, _, _, _) <- applyReplacementsFully settle asOf batch Map.empty spent event
-  pure outcome
+  outcome <- applyReplacementsFully settle asOf batch Map.empty spent event
+  pure (LoopOutcome.event outcome)
 
--- The loop itself, with its side answers: CR 615.13's preventions, CR 607.2b's
--- exiling object, CR 701.24's shuffle and CR 122.1's arrival counters. Each is
--- empty for every event class but one.
---
--- The second component is the residue: the events a partial cover split off
--- this one (Replacement.partialCoverage), each settled through its own
--- continuation of the loop, and on the Left the threads handed back to the
--- batch (`DamageThread`). Each carries what applied to it, less the row whose
--- cover it was split from: that row took the other part, so it may still meet
--- this one (Deal.reopened). Empty for every class but damage.
---
--- The last component is CR 614.5's applied set where the event ended, `spent`
--- included, which drawInstruction hands to the instruction's draws.
---
--- `allowances` is CR 615.7's division of each contested countdown
--- (Replacement.orderBatch): it caps what a countdown covers here, and a share
--- of 0 keeps its row out of CR 616.1's offer, which proposeFlips uses.
-applyReplacementsFully :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
-applyReplacementsFully settle asOf batch allowances spent = loop settle asOf batch Nothing allowances spent mempty Nothing Nothing [] Map.empty
+-- The loop itself, with its side answers. `spent` is included in the applied set
+-- it ends on, which drawInstruction hands to the instruction's draws.
+applyReplacementsFully :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game LoopOutcome.LoopOutcome
+applyReplacementsFully settle asOf batch allowances spent = loop (LoopScope.MkLoopScope {LoopScope.settle = settle, LoopScope.asOf = asOf, LoopScope.batch = batch, LoopScope.diverting = Nothing, LoopScope.allowances = allowances}) (LoopProgress.starting spent)
 
--- The last accumulator is the component split: CR 903.9c's, taken when the
--- owner accepted CR 903.9b's offer for a melded or merged commander inside the
--- loop (`offerCommandZoneFirst`), and CR 731.3e's (`chooseAndApply`).
-loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
-loop settle asOf batch diverting allowances applied0 prevented exiledBy shuffling arriving split event = do
+loop :: LoopScope.LoopScope -> LoopProgress.LoopProgress -> ProposedEvent.ProposedEvent -> Game.Type.Game LoopOutcome.LoopOutcome
+loop scope progress0 event = do
   gs <- State.get
-  let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
+  let asOf = LoopScope.asOf scope
+      batch = LoopScope.batch scope
+      -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
       -- holds the entering permanent, with what left in the same event. So is
       -- damage dealt in an event that took something first
       -- (Resolve.Common.joinsPayments), and so are the counters it gives (CR
@@ -561,8 +543,8 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       -- source and recipient is not offered, and has had its one opportunity
       -- on this event, so a part moved off later carries it as applied
       -- (Step.freshCandidates).
-      (answered, fresh) = Step.freshCandidates here gathered judged batch allowances applied0 prevented split event
-      applied = applied0 <> Set.fromList (fmap ReplacementCandidate.identity answered)
+      (answered, fresh) = Step.freshCandidates here gathered judged batch (LoopScope.allowances scope) (LoopProgress.applied progress0) (LoopProgress.prevented progress0) (LoopProgress.split progress0) event
+      progress = progress0 {LoopProgress.applied = LoopProgress.applied progress0 <> Set.fromList (fmap ReplacementCandidate.identity answered)}
   case Replacement.highestBucket fresh of
     -- CR 616.1c / 614.12: an entering object (`diverting`, the zone it leaves)
     -- is offered to the battlefield-bound zone-change redirects once CR
@@ -575,15 +557,15 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
     -- 616.1f). Proved by the hallowed-moonlight-exiles-a-wood-elemental-*
     -- scenarios. A card's diverted entry keeps what applied first (unenter).
     bucket
-      | Just from <- diverting,
+      | Just from <- LoopScope.diverting scope,
         ProposedEvent.WouldEnter oid <- event,
         Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
           let redirects = snd (Step.freshCandidates here gathered gs batch Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
               isRedirect candidate = Foldable.any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
               continue (redirected, shuffles) = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
-                  | ZoneChange.to zc == Zone.Battlefield -> loop settle asOf batch Nothing allowances applied prevented exiledBy shuffling arriving split event
-                _ -> pure (redirected, [], prevented, exiledBy, Foldable.asum [shuffling, shuffles], arriving, split, applied)
+                  | ZoneChange.to zc == Zone.Battlefield -> loop scope {LoopScope.diverting = Nothing} progress event
+                _ -> pure (LoopOutcome.whole redirected progress {LoopProgress.shuffling = Foldable.asum [LoopProgress.shuffling progress, shuffles]})
           if Foldable.null bucket || Foldable.null redirects || not (Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) redirects)
             then continue =<< divertEntry gathered batch from oid
             else do
@@ -591,43 +573,45 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
               case picked of
                 Just candidate
                   | isRedirect candidate -> do
-                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered batch Nothing Map.empty Set.empty mempty Nothing Nothing [] Map.empty candidate (Mint.enteringFrom from oid)
-                      continue (redirected, shuffles)
-                  | otherwise -> applyPicked settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
+                      -- The redirect is an event of its own, so it starts fresh.
+                      let redirecting = LoopScope.MkLoopScope {LoopScope.settle = Settle.none, LoopScope.asOf = gathered, LoopScope.batch = batch, LoopScope.diverting = Nothing, LoopScope.allowances = Map.empty}
+                      outcome <- applyChosen redirecting (LoopProgress.starting Set.empty) candidate (Mint.enteringFrom from oid)
+                      continue (LoopOutcome.event outcome, LoopProgress.shuffling (LoopOutcome.progress outcome))
+                  | otherwise -> applyPicked scope progress gs event candidate
                 -- Unreachable: the offer is non-empty, so `choose` picks.
-                Nothing -> pure (Just event, [], prevented, exiledBy, shuffling, arriving, split, applied)
+                Nothing -> pure (LoopOutcome.whole (Just event) progress)
     -- CR 616.1f / 614.6: no candidate remains, so the surviving event happens.
-    [] -> pure (Just event, [], prevented, exiledBy, shuffling, arriving, split, applied)
+    [] -> pure (LoopOutcome.whole (Just event) progress)
     bucket -> do
-      first <- CommandZone.offerCommandZoneFirst gs event bucket split
+      first <- CommandZone.offerCommandZoneFirst gs event bucket (LoopProgress.split progress)
       case first of
-        Just (rewritten, split1) -> loop settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split1 rewritten
-        Nothing -> chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split judged event bucket
+        Just (rewritten, split1) -> loop scope progress {LoopProgress.split = split1} rewritten
+        Nothing -> chooseAndApply scope progress judged event bucket
 
 -- The CR 616.1 choice among the card-borne candidates of one bucket, and its
 -- application. Split out of `loop` so `offerCommandZoneFirst` can stand in front
 -- of it.
-chooseAndApply :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
-chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event bucket = do
+chooseAndApply :: LoopScope.LoopScope -> LoopProgress.LoopProgress -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Game.Type.Game LoopOutcome.LoopOutcome
+chooseAndApply scope progress gs event bucket = do
   picked <- Replacement.choose gs event (Step.inCreationOrder gs event bucket)
   case picked of
     -- Unreachable: highestBucket returns [] for an empty input, so `bucket`
     -- is non-empty and `choose` always picks. Total rather than partial.
-    Nothing -> pure (Just event, [], prevented, exiledBy, shuffling, arriving, split, applied)
+    Nothing -> pure (LoopOutcome.whole (Just event) progress)
     Just candidate -> do
       Step.noteCreationOrder event candidate
-      applyPicked settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
+      applyPicked scope progress gs event candidate
 
 -- The application of the candidate CR 616.1 picked, once its share of a
 -- spanning ceiling's surplus is settled (Replacement.claimSurplus).
-applyPicked :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
-applyPicked settle asOf batch diverting allowances0 applied prevented exiledBy shuffling arriving split gs event candidate = do
-  allowances <- Replacement.claimSurplus prevented allowances0 candidate event
-  applyClaimed settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
+applyPicked :: LoopScope.LoopScope -> LoopProgress.LoopProgress -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game LoopOutcome.LoopOutcome
+applyPicked scope progress gs event candidate = do
+  allowances <- Replacement.claimSurplus (LoopProgress.prevented progress) (LoopScope.allowances scope) candidate event
+  applyClaimed scope {LoopScope.allowances = allowances} progress gs event candidate
 
 -- `applyPicked`'s application, by the shape of what the candidate covers.
-applyClaimed :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
-applyClaimed settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
+applyClaimed :: LoopScope.LoopScope -> LoopProgress.LoopProgress -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game LoopOutcome.LoopOutcome
+applyClaimed scope progress gs event candidate
   -- CR 614.9 over a countdown (CR 615.7's shape): the chosen effect covers only
   -- part of this event, so the event is split, the candidate applied to the
   -- covered half, and the residue continues through the loop as an event of its
@@ -649,21 +633,28 @@ applyClaimed settle asOf batch diverting allowances applied prevented exiledBy s
   -- Halves that land together later, each moved there by its own row, are
   -- joined by settleThreads (Replacement.oneThreadPerRecipient), because a
   -- later iteration can still move either half.
-  | Just covered <- Replacement.partialCoverage gs allowances candidate event,
+  | Just covered <- Replacement.partialCoverage gs (LoopScope.allowances scope) candidate event,
     Just (front, rest) <- Replacement.splitDamage covered event = do
-      let applied1 = Set.insert (ReplacementCandidate.identity candidate) applied
-      stepped <- stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate front
+      let applied1 = Set.insert (ReplacementCandidate.identity candidate) (LoopProgress.applied progress)
+      stepped <- stepChosen scope progress candidate front
       case stepped of
-        Right (appliedFront, prevented1, exiledBy1, shuffling1, arriving1, rewritten)
-          | Just whole <- Step.rejoinUnmoved rewritten rest ->
-              loop settle asOf batch diverting allowances appliedFront prevented1 exiledBy1 shuffling1 arriving1 split whole
+        Right (progress1, rewritten)
+          | Just whole <- Step.rejoinUnmoved rewritten rest -> loop scope progress1 whole
         _ -> do
-          (survivor, residue1, prevented1, exiledBy1, shuffling1, arriving1, split1, appliedFront1) <- case stepped of
+          covering <- case stepped of
             Left done -> pure done
-            Right (appliedFront, prevented1, exiledBy1, shuffling1, arriving1, rewritten) -> loop settle asOf batch diverting allowances appliedFront prevented1 exiledBy1 shuffling1 arriving1 split rewritten
-          (leftover, residue2, prevented2, exiledBy2, shuffling2, arriving2, split2, applied2) <- loop settle asOf batch diverting allowances applied1 prevented1 exiledBy1 shuffling1 arriving1 split1 rest
-          let dealt = fmap (\de -> Right (de, Set.delete (ReplacementCandidate.identity candidate) applied2)) (Maybe.maybeToList (leftover >>= Replacement.asDamageEvent))
-          pure (survivor, residue1 <> dealt <> residue2, prevented2, exiledBy2, shuffling2, arriving2, split2, if Maybe.isJust survivor then appliedFront1 else applied2)
+            Right (progress1, rewritten) -> loop scope progress1 rewritten
+          -- What the covered half applied is its own (CR 614.5); every other
+          -- accumulator runs on into the residue.
+          remaining <- loop scope (LoopOutcome.progress covering) {LoopProgress.applied = applied1} rest
+          let applied2 = LoopProgress.applied (LoopOutcome.progress remaining)
+              dealt = fmap (\de -> Right (de, Set.delete (ReplacementCandidate.identity candidate) applied2)) (Maybe.maybeToList (LoopOutcome.event remaining >>= Replacement.asDamageEvent))
+          pure
+            LoopOutcome.MkLoopOutcome
+              { LoopOutcome.event = LoopOutcome.event covering,
+                LoopOutcome.residue = LoopOutcome.residue covering <> dealt <> LoopOutcome.residue remaining,
+                LoopOutcome.progress = (LoopOutcome.progress remaining) {LoopProgress.applied = if Maybe.isJust (LoopOutcome.event covering) then LoopProgress.applied (LoopOutcome.progress covering) else applied2}
+              }
   -- CR 614.5: Eye for an Eye's two damages are one modified event, so each
   -- thread carries what has applied so far, and what applies later may reach
   -- both. CR 615.7: the batch gets both back, since a shield may be asked to
@@ -671,8 +662,8 @@ applyClaimed settle asOf batch diverting allowances applied prevented exiledBy s
   | ProposedEvent.WouldDealDamage de <- event,
     Just also <- Damage.alsoDealt gs candidate de = do
       Replacement.consume (ReplacementCandidate.identity candidate)
-      let applied1 = Set.insert (ReplacementCandidate.identity candidate) applied
-      pure (Nothing, [Left (de, applied1), Left (also, applied1)], prevented, exiledBy, shuffling, arriving, split, applied1)
+      let applied1 = Set.insert (ReplacementCandidate.identity candidate) (LoopProgress.applied progress)
+      pure LoopOutcome.MkLoopOutcome {LoopOutcome.event = Nothing, LoopOutcome.residue = [Left (de, applied1), Left (also, applied1)], LoopOutcome.progress = progress {LoopProgress.applied = applied1}}
   -- CR 731.3e: a row reaching a merged permanent that is a token only through
   -- its card components moves those, and the rest of the event -- the
   -- permanent and its token components, which is how it still dies (CR 700.4)
@@ -680,33 +671,33 @@ applyClaimed settle asOf batch diverting allowances applied prevented exiledBy s
   -- rewrite says where the cards go.
   -- data/scenarios/mutate/cr-731-3e-a-token-topped-merged-permanent-dies-while-leyline-of-the-void-exiles-.json
   -- proves it.
-  | Replacement.cardComponentsOnly asOf gs event candidate = do
-      stepped <- stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event
+  | Replacement.cardComponentsOnly (LoopScope.asOf scope) gs event candidate = do
+      stepped <- stepChosen scope progress candidate event
       case stepped of
         Left done -> pure done
         -- A declined "may" leaves the event as it was, and the cards with it.
-        Right (applied1, prevented1, exiledBy1, shuffling1, arriving1, rewritten@(ProposedEvent.WouldChangeZone moved _ position _))
+        Right (progress1, rewritten@(ProposedEvent.WouldChangeZone moved _ position _))
           | rewritten /= event ->
               let cards = Map.fromList (fmap (\printing -> (printing, (ZoneChange.to moved, position))) (Step.cardPrintings gs event))
-               in loop settle asOf batch diverting allowances applied1 prevented1 exiledBy1 shuffling1 arriving1 (Map.union split cards) event
-        Right (applied1, prevented1, exiledBy1, shuffling1, arriving1, rewritten) -> loop settle asOf batch diverting allowances applied1 prevented1 exiledBy1 shuffling1 arriving1 split rewritten
-  | otherwise = applyChosen settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split candidate event
+               in loop scope progress1 {LoopProgress.split = Map.union (LoopProgress.split progress1) cards} event
+        Right (progress1, rewritten) -> loop scope progress1 rewritten
+  | otherwise = applyChosen scope progress candidate event
 
 -- One iteration of `loop`: apply the chosen candidate to the event and continue
 -- with what comes back. Split out so the partial-cover branch above and the
 -- ordinary one apply a candidate the same way.
-applyChosen :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
-applyChosen settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split candidate event = do
-  stepped <- stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event
+applyChosen :: LoopScope.LoopScope -> LoopProgress.LoopProgress -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game LoopOutcome.LoopOutcome
+applyChosen scope progress candidate event = do
+  stepped <- stepChosen scope progress candidate event
   case stepped of
     Left done -> pure done
-    Right (applied1, prevented1, exiledBy1, shuffling1, arriving1, rewritten) -> loop settle asOf batch diverting allowances applied1 prevented1 exiledBy1 shuffling1 arriving1 split rewritten
+    Right (progress1, rewritten) -> loop scope progress1 rewritten
 
 -- The application itself, short of continuing the loop: Left for an outcome that
--- ends this thread, Right for the rewritten event and the accumulators the loop
--- continues it with.
-stepChosen :: Settle.Settle -> Set.Set ObjectId.ObjectId -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Either (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId) (Set.Set CandidateId.CandidateId, Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, ProposedEvent.ProposedEvent))
-stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event = do
+-- ends this thread, Right for the rewritten event and the progress the loop
+-- continues it with, whose split is the one it was given.
+stepChosen :: LoopScope.LoopScope -> LoopProgress.LoopProgress -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Either LoopOutcome.LoopOutcome (LoopProgress.LoopProgress, ProposedEvent.ProposedEvent))
+stepChosen scope progress candidate event = do
   gs <- State.get
   -- CR 615.12: a prevention effect chosen for damage that can't be prevented is
   -- applied and prevents none of it. The event comes back undiminished and no
@@ -736,28 +727,37 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
   State.modify' (Record.involveInRange (Maybe.maybeToList (ReplacementCandidate.controller candidate)))
   outcome <- case inert of
     Just rewrite -> Step.applyInertly candidate rewrite event
-    Nothing -> apply settle batch applied prevented candidate event
+    Nothing -> apply (LoopScope.settle scope) (LoopScope.batch scope) (LoopProgress.applied progress) (LoopProgress.prevented progress) candidate event
   -- CR 615.13: read outside `apply`, from the event before and after, so no arm
   -- can forget to report. Replacement.prevents makes it exact: only a
   -- prevention rewrite's shrinkage is prevention, not Scale's (CR 614.1a).
   --
   -- CR 615.10's floor is read off the same pair (Replacement.floorLeft).
   after <- State.get
-  let applied1 = Step.spentUnlessCopied gs after candidate event applied
+  let applied1 = Step.spentUnlessCopied gs after candidate event (LoopProgress.applied progress)
       prevented1 =
-        prevented
+        LoopProgress.prevented progress
           <> ( Maybe.maybeToList (Replacement.preventionBy inert candidate event outcome),
                Maybe.maybeToList (Replacement.passageBy candidate event outcome),
                Maybe.maybeToList (Replacement.insteadBy applied1 (Scratch.causing (GameState.scratch gs)) candidate event outcome)
              )
+      progress1 = progress {LoopProgress.applied = applied1, LoopProgress.prevented = prevented1}
   pure $ case outcome of
-    Nothing -> Left (Nothing, [], prevented1, exiledBy, shuffling, arriving, split, applied1)
+    Nothing -> Left (LoopOutcome.whole Nothing progress1)
     -- CR 614.9 / 615.7: damage moved onto another recipient goes back to the
     -- batch, whose division of a shield there must span it (settlesFirst).
     Just rewritten
       | Just moved <- Damage.movedDamage event rewritten ->
-          Left (Nothing, [Left (moved, applied1)], prevented1, exiledBy, shuffling, arriving, split, applied1)
-    Just rewritten -> Right (applied1, prevented1, Step.exiledByAfter candidate event rewritten exiledBy, Foldable.asum [shuffling, Caused.candidateCause candidate <$ Monad.guard (Step.shufflesAfter candidate)], Step.arrivingAfter gs candidate event rewritten arriving, rewritten)
+          Left LoopOutcome.MkLoopOutcome {LoopOutcome.event = Nothing, LoopOutcome.residue = [Left (moved, applied1)], LoopOutcome.progress = progress1}
+    Just rewritten ->
+      Right
+        ( progress1
+            { LoopProgress.exiledBy = Step.exiledByAfter candidate event rewritten (LoopProgress.exiledBy progress),
+              LoopProgress.shuffling = Foldable.asum [LoopProgress.shuffling progress, Caused.candidateCause candidate <$ Monad.guard (Step.shufflesAfter candidate)],
+              LoopProgress.arriving = Step.arrivingAfter gs candidate event rewritten (LoopProgress.arriving progress)
+            },
+          rewritten
+        )
 
 -- CR 614.6: apply one chosen effect. Nothing means the event does not happen.
 --
@@ -3718,7 +3718,10 @@ runEntry door seat diverting origin given oid = do
   outcome <-
     if barredBefore
       then pure Nothing
-      else (\(settled, _, _, _, shuffles, _, _, _) -> fmap (\event -> (event, shuffles)) settled) <$> loop settle Nothing batch diverting Map.empty Set.empty mempty Nothing Nothing [] Map.empty (ProposedEvent.WouldEnter oid)
+      else do
+        let scope = LoopScope.MkLoopScope {LoopScope.settle = settle, LoopScope.asOf = Nothing, LoopScope.batch = batch, LoopScope.diverting = diverting, LoopScope.allowances = Map.empty}
+        settled <- loop scope (LoopProgress.starting Set.empty) (ProposedEvent.WouldEnter oid)
+        pure (fmap (\event -> (event, LoopProgress.shuffling (LoopOutcome.progress settled))) (LoopOutcome.event settled))
   barredAfter <- case outcome of
     Just (ProposedEvent.WouldChangeZone {}, _) -> pure False
     Just _ -> barred
@@ -3898,8 +3901,8 @@ resolveLifeLossSpent settle asOf spent cause pid n =
       if PlayerEffect.prohibitsLosingLife cause pid (Maybe.fromMaybe live board)
         then pure (0, spent)
         else do
-          (outcome, _, _, _, _, _, _, applied) <- applyReplacementsFully settle board Set.empty Map.empty spent (ProposedEvent.WouldLoseLife cause pid n)
-          pure (maybe 0 snd (outcome >>= Replacement.asLifeLoss), applied)
+          outcome <- applyReplacementsFully settle board Set.empty Map.empty spent (ProposedEvent.WouldLoseLife cause pid n)
+          pure (maybe 0 snd (LoopOutcome.event outcome >>= Replacement.asLifeLoss), LoopProgress.applied (LoopOutcome.progress outcome))
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its
 -- cause is substitutedCause's. A gain part of a wider event is judged on the
@@ -3961,13 +3964,13 @@ proposeFlips settle pid calls stated = do
           Nothing ->
             Map.fromList
               (fmap (\c -> (ReplacementCandidate.identity c, (0, 0, 0))) (filter (Replacement.substitutesAction . ReplacementCandidate.effect) (Replacement.applicable (Projection.replacementsAffecting gs) Nothing gs (ProposedEvent.WouldThrow proposed))))
-    (outcome, _, _, _, _, _, _, _) <- Throwing.throwingFor member (applyReplacementsFully Settle.none Nothing Set.empty kept Set.empty (ProposedEvent.WouldThrow proposed))
+    outcome <- Throwing.throwingFor member (applyReplacementsFully Settle.none Nothing Set.empty kept Set.empty (ProposedEvent.WouldThrow proposed))
     -- A cancelled flip is unreachable: Parun.EffectLintSpec's "no card pairs an
     -- instruction with a rewrite the engine cannot carry out" admits
     -- InstructionRewrite.DrawInstead on a scry alone. A row that cancelled a
     -- flip would be WRONG here, not merely defended against -- CR 614.6's flip
     -- would not happen, and this still flips one coin.
-    pure (place, (member, Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow), called))
+    pure (place, (member, Maybe.fromMaybe proposed (LoopOutcome.event outcome >>= Replacement.asThrow), called))
   let rolls = do
         (place, (member, settled, _)) <- proposals
         ThrowKind.Dice _ <- [Throw.kind settled]
@@ -4361,7 +4364,10 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
       --
       -- Both ids are `oid` in the proposed event: nothing has moved yet.
       loggedBefore <- State.gets (Seq.length . (TurnRegisters.events . GameState.turn))
-      (resolved, exiledBy, shuffling, arrivingWith, splitOff, position) <- resolveZoneChange asOf discarded requestedPosition resolving (ZoneChange.MkZoneChange oid oid fromZone requestedDest)
+      (resolved, position, progress) <- resolveZoneChange asOf discarded requestedPosition resolving (ZoneChange.MkZoneChange oid oid fromZone requestedDest)
+      let exiledBy = LoopProgress.exiledBy progress
+          shuffling = LoopProgress.shuffling progress
+          splitOff = LoopProgress.split progress
       case resolved of
         -- CR 614.6: nothing survived the loop, so no zone change happens. No
         -- producer today -- no ReplacementEffect in data/cards cancels a zone
@@ -5023,7 +5029,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
               -- counters (Goliath Daydreamer). After placeObject, which mints
               -- the object they go on, and before the Moved event, so nothing
               -- sees the card there without them.
-              Foldable.for_ arrivingWith $ \(cause, kind, n) ->
+              Foldable.for_ (LoopProgress.arriving progress) $ \(cause, kind, n) ->
                 Foldable.for_ (newId <| trailingIds0) $ \arrival ->
                   putCounters cause arrival kind n
               -- CR 701.24a: the redirect said to shuffle the card into a
@@ -5486,8 +5492,8 @@ removing removal oid move = do
 -- 701.24's shuffle, as resolveZoneChange reports it.
 divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, Maybe (Maybe Cause.Cause))
 divertEntry sources batch from oid = do
-  (redirected, _, _, _, shuffles, _, _, _) <- applyReplacementsFully Settle.none sources batch Map.empty Set.empty (Mint.enteringFrom from oid)
-  pure (redirected, shuffles)
+  outcome <- applyReplacementsFully Settle.none sources batch Map.empty Set.empty (Mint.enteringFrom from oid)
+  pure (LoopOutcome.event outcome, LoopProgress.shuffling (LoopOutcome.progress outcome))
 
 -- CR 121.2 / 614.11a: `n` individual draws by `pid`, with `settle` run after
 -- each, so what a replacement queued in a draw's place (Forbidden Crypt's loss)
@@ -5531,10 +5537,10 @@ drawInstruction settle first spent pid n = Monad.void (drawInstructionReturning 
 -- given, and the ids drawSeries answers: none where a row replaced it outright.
 drawInstructionReturning :: Settle.Settle -> DrawKind.DrawKind -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Bool, [ObjectId.ObjectId])
 drawInstructionReturning settle first spent pid n = do
-  (outcome, _, _, _, _, _, _, applied) <- applyReplacementsFully settle Nothing Set.empty Map.empty spent (ProposedEvent.WouldPerform PlayerInstruction.DrawCards Nothing pid n)
-  case outcome >>= Replacement.asPerformed PlayerInstruction.DrawCards of
+  outcome <- applyReplacementsFully settle Nothing Set.empty Map.empty spent (ProposedEvent.WouldPerform PlayerInstruction.DrawCards Nothing pid n)
+  case LoopOutcome.event outcome >>= Replacement.asPerformed PlayerInstruction.DrawCards of
     Nothing -> pure (False, [])
-    Just (drawer, count) -> (,) (count == n) <$> drawSeries first settle applied drawer count
+    Just (drawer, count) -> (,) (count == n) <$> drawSeries first settle (LoopProgress.applied (LoopOutcome.progress outcome)) drawer count
 
 -- CR 121.7: run `body`, one event, holding the draws a replacement puts in
 -- place of a part of it (oweDraw) until every other part has happened, then
