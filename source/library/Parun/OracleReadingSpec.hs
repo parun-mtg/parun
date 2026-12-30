@@ -43,6 +43,7 @@ import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Melding as Melding
 import qualified Parun.Oracle.Syntax.Noun as Noun
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -376,6 +377,40 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
             Monad.guard (not (twoTexts c) && Maybe.isJust (fidelity c) && Maybe.isNothing (disagreements c))
             pure (slug c)
       Spec.assertEq s silent []
+
+  -- docs/agents/card-data-tools.md says what earns an entry.
+  Spec.describe s "the phrase book" $ do
+    let phrases = fmap PhraseBook.phrase PhraseBook.entries
+        faced = foldMap (\card -> fmap ((,) card) (Foldable.toList (Card.faces card))) cards
+        said = Text.toLower . Foldable.fold . Face.oracleText
+        -- The passages are looked at only of a face holding what is beside the "~".
+        holding wording = do
+          (card, face) <- faced
+          Monad.guard (Foldable.all (\piece -> Text.isInfixOf piece (said face)) (Text.splitOn (Text.pack Reference.self) wording))
+          Monad.guard (Foldable.any (Text.isInfixOf wording) (Oracle.passages face))
+          pure card
+        unreadWithout forgone card = do
+          face <- Foldable.toList (Card.faces card)
+          (passage, []) <- Oracle.readingsIn (Oracle.scopeOf face) {Scope.forgone = forgone} face
+          pure passage
+
+    Spec.it s "holds at most fifty" $
+      Spec.assertBool s (Foldable.length phrases <= 50) (show (Foldable.length phrases))
+
+    Spec.it s "holds each phrase once" $
+      Spec.assertEq s (ListUtils.nubOrd phrases) phrases
+
+    -- A phrase two cards share belongs in the grammar.
+    Foldable.for_ phrases $ \each -> Spec.it s ("one card alone needs: " <> Text.unpack each) $ do
+      let users = holding (Text.toLower each)
+      Spec.assertEqWith s "cards that say it" (Foldable.length users) 1
+      Spec.assertEqWith s "not read, for all that it is" (foldMap (unreadWithout Nothing) users) []
+      Spec.assertBool s (not (Foldable.null (foldMap (unreadWithout (Just each)) users))) "read without it"
+
+    Spec.it s "gives way to a wording of the grammar's that reads the same text" $ do
+      let number literal n = Grammar.exactly literal (n :: Integer)
+          both_ = Grammar.rather (number "a" 1) (Grammar.choice [number "a" 2, number "ab" 3])
+      Spec.assertEq s (fmap (fmap fst . Grammar.readings both_ () . Text.pack) ["a", "ab"]) [[1], [3]]
 
   -- A card built from its printed face alone (Parun.Ingest.Reading): one card
   -- per kind of thing the reading builds.

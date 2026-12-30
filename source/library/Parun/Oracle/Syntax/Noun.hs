@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Engaged as Engaged
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
@@ -470,7 +471,7 @@ isHeld f = case f of
 
 isQualifier :: Conjunct -> Bool
 isQualifier f = case f of
-  _ | isHeld f || hues f || Maybe.isJust (eitherHeld f) -> True
+  _ | isHeld f || hues f || Maybe.isJust (eitherHeld f) || PhraseBook.describes f -> True
   Filter.HasKeyword _ -> True
   Filter.Not (Filter.HasKeyword _) -> True
   Filter.HasKeywordFamily _ -> True
@@ -595,7 +596,7 @@ qualifiers kind number =
       native = case number of
         Oracle.Filter.Singular -> [Grammar.exactly " that has an Adventure" (Filter.HasInsetFrame Layout.Adventure), Grammar.exactly " that wasn't cast from your hand" uncast]
         Oracle.Filter.Plural -> [Grammar.exactly " that have an Adventure" (Filter.HasInsetFrame Layout.Adventure), Grammar.exactly " that weren't cast from your hand" uncast]
-      more = Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number] <> native)))
+      more = flip Grammar.rather (Grammar.before " " PhraseBook.descriptions) $ Grammar.choice (held <> described <> [others, chosen, unchosen number, namesake, sharing kind, titularly kind number, akin number] <> (Monad.guard (kind /= Spell && kind /= Card) *> [attached]) <> (Monad.guard (kind == Permanent) *> ([Past.clause number, Engaged.clause number] <> native)))
       cons = Grammar.partial (Just . uncurry (:)) List.uncons
       -- "Without flying or islandwalk", neither of them.
       lacking =

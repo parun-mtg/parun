@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Past as Past
+import qualified Parun.Oracle.Syntax.PhraseBook as PhraseBook
 import qualified Parun.Oracle.Syntax.Record as Record
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
@@ -193,7 +194,7 @@ type Grammar = Reference.Grammar
 -- | A trigger condition with its "when", "whenever" or "at", up to the comma.
 condition :: Grammar TriggerCondition.TriggerCondition
 condition =
-  Reference.noting (const calling) . conjoined . Grammar.choice $
+  Reference.noting (const calling) . conjoined . flip Grammar.rather (Befalling.opening "When " "Whenever " PhraseBook.events) . Grammar.choice $
     [ Befalling.opening "When " "Whenever " once,
       Befalling.opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
