@@ -372,6 +372,7 @@ library
     Parun.Codec.Board
     Parun.Codec.BoardSpec
     Parun.Codec.Bolster
+    Parun.Codec.Boon
     Parun.Codec.Booster
     Parun.Codec.BoosterLayout
     Parun.Codec.BoosterSheet
@@ -3115,6 +3116,7 @@ library
     Parun.Types.Board
     Parun.Types.Bolster
     Parun.Types.Bookkeeping
+    Parun.Types.Boon
     Parun.Types.Booster
     Parun.Types.BoosterLayout
     Parun.Types.BoosterSheet

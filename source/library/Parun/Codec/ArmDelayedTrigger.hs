@@ -4,9 +4,9 @@ module Parun.Codec.ArmDelayedTrigger where
 
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.AbilityName as AbilityName
+import qualified Parun.Codec.Boon as Boon
 import qualified Parun.Codec.Duration as Duration
 import qualified Parun.Codec.Onset as Onset
-import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -24,4 +24,4 @@ codec abilityCodec =
       <*> Fields.defaulted "onset" Onset.Immediately Onset.codec ArmDelayedTrigger.onset
       <*> Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) ArmDelayedTrigger.duration
       <*> Fields.defaulted "ability" Nothing (Common.maybe abilityCodec) ArmDelayedTrigger.ability
-      <*> Fields.defaulted "boon" Nothing (Common.maybe PlayerRef.codec) ArmDelayedTrigger.boon
+      <*> Fields.defaulted "boon" Nothing (Common.maybe Boon.codec) ArmDelayedTrigger.boon
