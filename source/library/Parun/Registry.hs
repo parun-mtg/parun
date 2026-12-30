@@ -378,16 +378,11 @@ readRoot root = do
   paths <- listRoot root
   traverse (\path -> fmap ((,) path) (ByteString.readFile path)) paths
 
--- 'loadRoot''s answer from a bundle of the root's card files rather than the
+-- 'readRoot''s answer from a bundle of the root's card files rather than the
 -- directory: each file's name beneath the root and its JSON, each followed by
 -- a NUL, as script/build-web.sh packs data/cards. The web client reads one
 -- file where a directory would cost it a WASI round trip and a Handle per
--- card. Files are parsed as lazily as 'loadRoot''s, and a trailing name with
--- no contents is dropped.
-loadBundle :: FilePath -> ByteString.ByteString -> [(FilePath, Either Text.Text Card.Card)]
-loadBundle root = fmap (fmap parseCard) . readBundle root
-
--- 'loadBundle''s files, their bytes not yet parsed.
+-- card. A trailing name with no contents is dropped.
 readBundle :: FilePath -> ByteString.ByteString -> [(FilePath, ByteString.ByteString)]
 readBundle root =
   let pairs fields = case fields of
@@ -396,7 +391,7 @@ readBundle root =
    in List.sortOn fst . filter (List.isSuffixOf ".json" . fst) . pairs . ByteString.split 0
 
 -- | Several bundles' cards, ascending by path: the web client's four slices
--- (script/build-web.sh) as one.
+-- (script/build-web.sh) as one, parsed as lazily as 'loadRoot''s.
 loadBundles :: FilePath -> [ByteString.ByteString] -> [(FilePath, Either Text.Text Card.Card)]
 loadBundles root = fmap (fmap parseCard) . readBundles root
 

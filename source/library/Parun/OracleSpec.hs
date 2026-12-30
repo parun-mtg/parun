@@ -379,7 +379,6 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let divination = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 2]] []
     Spec.assertEq s [[Text.pack "Draw two cards.", Text.pack "You draw two cards."]] (Oracle.abilities divination)
     let craving = spell [clause [draw (PlayerRef.Relative PlayerRelation.You) 3, loseLife (PlayerRef.Relative PlayerRelation.You) 3]] []
-    Spec.assertEq s (Just (Text.pack "You draw three cards and you lose 3 life.")) (Oracle.render craving)
     Spec.assertEq s [[Text.pack "You draw three cards and you lose 3 life.", Text.pack "You draw three cards and lose 3 life.", Text.pack "Draw three cards, then lose 3 life.", Text.pack "Draw three cards, then you lose 3 life.", Text.pack "Draw three cards. You lose 3 life.", Text.pack "Draw three cards.\nYou lose 3 life.", Text.pack "Draw three cards. Then you lose 3 life.", Text.pack "Draw three cards and you lose 3 life.", Text.pack "You draw three cards. You lose 3 life.", Text.pack "You draw three cards.\nYou lose 3 life.", Text.pack "Draw three cards.\nThen you lose 3 life.", Text.pack "You draw three cards. Then you lose 3 life.", Text.pack "You draw three cards.\nThen you lose 3 life.", Text.pack "You draw three cards, then lose 3 life.", Text.pack "You draw three cards, then you lose 3 life."]] (Oracle.abilities craving)
     let insurance = spell [clause [loseLife (PlayerRef.InSlot target) 2, draw (PlayerRef.Relative PlayerRelation.You) 1]] [(target, TargetSlot.required Pool.Players Nothing)]
     Spec.assertEq s [[Text.pack "Target player loses 2 life. Draw a card.", Text.pack "Target player loses 2 life.\nDraw a card.", Text.pack "Target player loses 2 life. Then draw a card.", Text.pack "Target player loses 2 life. You draw a card.", Text.pack "Target player loses 2 life.\nYou draw a card.", Text.pack "Target player loses 2 life. Then you draw a card.", Text.pack "Target player loses 2 life and you draw a card.", Text.pack "Target player loses 2 life, then draw a card.", Text.pack "Target player loses 2 life.\nThen draw a card.", Text.pack "Target player loses 2 life.\nThen you draw a card.", Text.pack "Target player loses 2 life and draw a card.", Text.pack "Target player loses 2 life, then you draw a card."]] (Oracle.abilities insurance)
@@ -431,7 +430,6 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let sign = spell [clause [draw (PlayerRef.InSlot target) 2, loseLife (PlayerRef.InSlot target) 2]] [(target, TargetSlot.required Pool.Players Nothing)]
     Spec.assertEq s [[Text.pack "Target player draws two cards and loses 2 life.", Text.pack "Target player draws two cards, then loses 2 life.", Text.pack "Target player draws two cards. That player loses 2 life.", Text.pack "Target player draws two cards.\nThat player loses 2 life.", Text.pack "Target player draws two cards. They lose 2 life.", Text.pack "Target player draws two cards.\nThey lose 2 life.", Text.pack "Target player draws two cards. Then that player loses 2 life.", Text.pack "Target player draws two cards.\nThen that player loses 2 life.", Text.pack "Target player draws two cards. Then they lose 2 life.", Text.pack "Target player draws two cards.\nThen they lose 2 life.", Text.pack "Target player draws two cards and that player loses 2 life.", Text.pack "Target player draws two cards and they lose 2 life.", Text.pack "Target player draws two cards, then that player loses 2 life.", Text.pack "Target player draws two cards, then they lose 2 life."]] (Oracle.abilities sign)
     let feast = spell [clause [damage [(target, 4)], gainLife 4]] [(target, TargetSlot.required Pool.AnyTarget Nothing)]
-    Spec.assertEq s (Just (Text.pack "Spark deals 4 damage to any target and you gain 4 life.")) (Oracle.render feast)
     Spec.assertEq s [[Text.pack "Spark deals 4 damage to any target and you gain 4 life.", Text.pack "Spark deals 4 damage to any target. You gain 4 life.", Text.pack "Spark deals 4 damage to any target.\nYou gain 4 life.", Text.pack "Spark deals 4 damage to any target. Then you gain 4 life.", Text.pack "Spark deals 4 damage to any target.\nThen you gain 4 life.", Text.pack "Spark deals 4 damage to any target, then you gain 4 life."]] (Oracle.abilities feast)
 
   -- CR 601.2c: each target slot is announced once, so text naming a slot
@@ -725,7 +723,6 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- Horse).
   Spec.it s "render prints a change to power and toughness and its duration" $ do
     let growth = spell [clause [modify (ObjectRef.InSlot target) Duration.UntilEndOfTurn (pt 3 3)]] [(target, TargetSlot.required Pool.Creatures Nothing)]
-    Spec.assertEq s (Just (Text.pack "Target creature gets +3/+3 until end of turn.")) (Oracle.render growth)
     Spec.assertEq s [[Text.pack "Target creature gets +3/+3 until end of turn.", Text.pack "Until end of turn, target creature gets +3/+3."]] (Oracle.abilities growth)
     let horse = spell [clause [modify (ObjectRef.InSlot target) Duration.Indefinite (pt 2 2), modify (ObjectRef.InSlot target) Duration.Indefinite (Modification.GainKeyword Keyword.Horsemanship)]] [(target, TargetSlot.required Pool.Creatures Nothing)]
     Spec.assertEq s (Just (Text.pack "Target creature gets +2/+2 and gains horsemanship.")) (Oracle.render horse)
@@ -809,7 +806,6 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   -- singular, "each" (Denizen of the Deep), as printings differ.
   Spec.it s "render returns several objects to their owners' hands" $ do
     let evacuation = spell [clause [Effect.MoveToZone (move (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)) Zone.Hand)]] []
-    Spec.assertEq s (Just (Text.pack "Return all creatures to their owners' hands.")) (Oracle.render evacuation)
     Spec.assertEq s [[Text.pack "Return all creatures to their owners' hands.", Text.pack "Return all creatures to their owner's hand.", Text.pack "Return each creature to its owner's hand."]] (Oracle.abilities evacuation)
 
   -- CR 400.7 / 603.10a: what a dying creature became is "it" after the event

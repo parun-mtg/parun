@@ -1943,7 +1943,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   -- Built by hand (Parun.CardSpec.splitCard: two Instant halves, Wax {G} and
   -- Wane {W}) and put on the stack directly (S.spellOnStack), with Object.face
   -- set by hand: this is about how the field is READ, and Parun.CastSpec's
-  -- CR 709.3a cases are what prove a cast writes it. The printed Wax // Wane
+  -- CR 709.3a case is what proves a cast writes it. The printed Wax // Wane
   -- takes the same reading through a real cast in Parun.CastSpec's WaxWane
   -- group; here the point is to reach the read with nothing else moving.
   Spec.it s "CR 709.3b a split spell on the stack has only the half being cast" $ do

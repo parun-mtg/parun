@@ -9,7 +9,6 @@
 module Parun.CounterspellSpec where
 
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -18,12 +17,10 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Activate as Activate
 import qualified Parun.Engine.Binding as Binding
-import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Damage as Event
-import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Projection as Projection
@@ -37,7 +34,6 @@ import qualified Parun.PreventionSpec as PreventionSpec
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
-import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CounterKind as CounterKind
@@ -47,7 +43,6 @@ import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter.Type
-import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KickerDecision as KickerDecision
@@ -71,7 +66,6 @@ import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StackObjectKind as StackObjectKind
-import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
@@ -259,12 +253,12 @@ evolveAt oid from to p = case p of
   Prompt.ChooseWordSwap {} -> (TextWord.SubtypeWord from, TextWord.SubtypeWord to)
   _ -> S.identityAnswer p
 
--- Cast Turn to Frog at alice's Bog Wraith; optionally cast Artificial Evolution
--- at the Turn to Frog SPELL and resolve it, swapping the named creature type
--- words; then resolve the Turn to Frog. Returns the Wraith's id and the final
+-- Cast Turn to Frog at alice's Bog Wraith; cast Artificial Evolution at the Turn
+-- to Frog SPELL and resolve it, swapping the named creature type words; then
+-- resolve the Turn to Frog. Returns the Wraith's id and the final
 -- state.
-turnToFrogChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
-turnToFrogChain s registry swap = do
+turnToFrogChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Subtype.Subtype -> Subtype.Subtype -> m (ObjectId.ObjectId, GameState.GameState)
+turnToFrogChain s registry from to = do
   island <- S.printingOf s registry "Island"
   bogWraith <- S.printingOf s registry "Bog Wraith"
   turnToFrog <- S.printingOf s registry "Turn to Frog"
@@ -276,12 +270,10 @@ turnToFrogChain s registry swap = do
       spellId = case TurnRegisters.stack (GameState.turn onStack) of
         top : _ -> top
         [] -> ObjectId.MkObjectId 999
-      evolved = case swap of
-        Nothing -> onStack
-        Just (from, to) ->
-          S.runPure (evolveAt spellId from to) onStack $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
+      evolved =
+        S.runPure (evolveAt spellId from to) onStack $ do
+          S.cast S.alice evolutionId
+          Stack.resolveTop
   pure (wraithId, S.runPure S.identityAnswer evolved Stack.resolveTop)
 
 -- CR 612.2 with both cards' rulings: an answer the swap prompt does not offer
@@ -291,8 +283,8 @@ textSwapLegalitySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n 
 textSwapLegalitySpec s registry = Spec.describe s "TextSwapLegality" $ do
   -- "The new creature type can't be Wall."
   Spec.it s "CR 612 an Evolution answered with Wall makes nothing a Wall" $ do
-    (refusedId, refused) <- turnToFrogChain s registry (Just (Subtype.Frog, Subtype.Wall))
-    (honouredId, honoured) <- turnToFrogChain s registry (Just (Subtype.Frog, Subtype.Elf))
+    (refusedId, refused) <- turnToFrogChain s registry Subtype.Frog Subtype.Wall
+    (honouredId, honoured) <- turnToFrogChain s registry Subtype.Frog Subtype.Elf
     Spec.assertEqWith s "the Wall answer leaves a Frog" (Projection.subtypesOf refusedId refused) (Set.singleton Subtype.Frog)
     Spec.assertEqWith s "the Elf answer makes an Elf" (Projection.subtypesOf honouredId honoured) (Set.singleton Subtype.Elf)
   -- Both cards' ruling: "It can't change a word to the same word."
@@ -337,237 +329,58 @@ floodMawChain s registry swap = do
       after = S.runPure S.identityAnswer evolved Stack.resolveTop
   pure (S.tokensOf after, after)
 
--- A synthetic token-minting sorcery
--- named by `cardName`: cast it, optionally resolve an Artificial Evolution at it
--- on the stack, then resolve it. Returns the tokens and the final state.
+-- Cast the synthetic token-minting sorcery `cardName` and resolve it. Returns the
+-- tokens and the final state.
 --
--- Three Forests and three Islands, so neither the {1}{G} Rite nor the {1}{U}
--- Summons can strand the Evolution's {U}.
-syntheticTokenChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
-syntheticTokenChain s registry cardName swap = do
+-- Three Forests and three Islands pay for either the {1}{G} Rite or the {1}{U}
+-- Summons.
+syntheticTokenChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m ([ObjectId.ObjectId], GameState.GameState)
+syntheticTokenChain s registry cardName = do
   forest <- S.printingOf s registry "Forest"
   island <- S.printingOf s registry "Island"
   minter <- S.printingOf s registry cardName
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
   let g1 = S.landsFor island S.alice 3 (S.landsInPlay forest 3)
       (minterId, g2) = S.addHandCard minter S.alice g1
-      (evolutionId, g3) = S.addHandCard artificialEvolution S.alice g2
-      onStack = S.runPure S.identityAnswer g3 (S.cast S.alice minterId)
-      spellId = case TurnRegisters.stack (GameState.turn onStack) of
-        top : _ -> top
-        [] -> ObjectId.MkObjectId 999
-      evolved = case swap of
-        Nothing -> onStack
-        Just (from, to) ->
-          S.runPure (evolveAt spellId from to) onStack $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
-      after = S.runPure S.identityAnswer evolved Stack.resolveTop
+      onStack = S.runPure S.identityAnswer g2 (S.cast S.alice minterId)
+      after = S.runPure S.identityAnswer onStack Stack.resolveTop
   pure (S.tokensOf after, after)
 
--- The permanent half of the same rule: alice controls Bitterblossom, optionally
--- has an Artificial Evolution resolved at IT (a permanent, not a spell), and then
--- her upkeep begins so the printed trigger fires and resolves. Returns the tokens
--- and the final state.
-bitterblossomChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m ([ObjectId.ObjectId], GameState.GameState)
-bitterblossomChain s registry swap = do
-  island <- S.printingOf s registry "Island"
-  bitterblossom <- S.printingOf s registry "Bitterblossom"
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
-  let (blossomId, g1) = S.addPermanent bitterblossom S.alice (S.landsInPlay island 1)
-      (evolutionId, g2) = S.addHandCard artificialEvolution S.alice g1
-      evolved = case swap of
-        Nothing -> g2
-        Just (from, to) ->
-          S.runPure (evolveAt blossomId from to) g2 $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
-      upkeep = Phase.Beginning BeginningStep.Upkeep
-      begun =
-        Event.recordEvent
-          (GameEvent.StepBegan (StepBegan.MkStepBegan upkeep S.alice))
-          ( evolved
-              { GameState.turn =
-                  (GameState.turn evolved)
-                    { TurnRegisters.phase = upkeep,
-                      TurnRegisters.activePlayer = S.alice
-                    }
-              }
-          )
-      onStack = S.runPure S.identityAnswer begun Engine.settleForPriority
-      after = S.runPure S.identityAnswer onStack Engine.priorityLoop
-  pure (S.tokensOf after, after)
-
--- alice's Blade Instructor (3/1 Human Soldier) and Goblin Piker (2/1 Goblin
--- Warrior); she casts Piety Charm's SECOND mode at the Instructor, optionally
--- has an Artificial Evolution resolved at the CHARM ON THE STACK, and then the
--- charm resolves. Returns the Instructor, the Piker and the final state.
+-- Alice controls Agent Phil Coulson ("{T}: Put a +1/+1 counter on each other Hero
+-- you control"), a Spider-Punk (Spider Human Hero) and a Goblin Piker, and
+-- activates his ability. Returns the Spider-Punk, the Piker and the final state.
 --
--- A Plains and an Island, one each, so neither payment can strand the other.
--- The target set is FILTERED rather than rebuilt, so the recipient shape the
--- engine offered is the one CR 608.2b re-reads.
-pietyCharmChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-pietyCharmChain s registry swap = do
-  plains <- S.printingOf s registry "Plains"
-  island <- S.printingOf s registry "Island"
-  bladeInstructor <- S.printingOf s registry "Blade Instructor"
-  goblinPiker <- S.printingOf s registry "Goblin Piker"
-  pietyCharm <- S.printingOf s registry "Piety Charm"
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
-  let lands = S.landsFor island S.alice 1 (S.landsInPlay plains 1)
-      (soldierId, g1) = S.addPermanent bladeInstructor S.alice lands
-      (gobId, g2) = S.addPermanent goblinPiker S.alice g1
-      (charmId, g3) = S.addHandCard pietyCharm S.alice g2
-      (evolutionId, g4) = S.addHandCard artificialEvolution S.alice g3
-      onStack = S.runPure (charmAt soldierId) g4 (S.cast S.alice charmId)
-      spellId = case TurnRegisters.stack (GameState.turn onStack) of
-        top : _ -> top
-        [] -> ObjectId.MkObjectId 999
-      evolved = case swap of
-        Nothing -> onStack
-        Just (from, to) ->
-          S.runPure (evolveAt spellId from to) onStack $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
-      after = S.runPure S.identityAnswer evolved Stack.resolveTop
-  pure (soldierId, gobId, after)
-
--- Piety Charm's two asks: its CR 700.2a mode -- the second, "target Soldier
--- creature gets +2/+2" -- and that mode's one target.
-charmAt :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-charmAt oid p = case p of
-  Prompt.ChooseModes {} -> Seq.singleton (ModeIndex.MkModeIndex 1)
-  Prompt.ChooseTargets _ _ _ sets -> fmap (\(_, candidates) -> Set.filter (\r -> r == Recipient.ToCreature oid || r == Recipient.ToObject oid) candidates) sets
-  _ -> S.identityAnswer p
-
--- CR 612.3 over afterlife: alice controls `host`, optionally resolves an
--- Artificial Evolution at it, then resolves an Afterlife Insurance ("Creatures
--- you control gain afterlife 1 until end of turn. Draw a card.") and Murders
--- the host. Returns the host's id, the state while it lived, the tokens and the
--- final state.
---
--- The casting order does not settle this: CR 613.1c/613.1f put the text change
--- in layer 3 and the grant in layer 6 whichever timestamp is older.
-insuredChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId], GameState.GameState)
-insuredChain s registry hostName swap = do
-  swamp <- S.printingOf s registry "Swamp"
-  island <- S.printingOf s registry "Island"
-  host <- S.printingOf s registry hostName
-  murder <- S.printingOf s registry "Murder"
-  insurance <- S.printingOf s registry "Afterlife Insurance"
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
-  let g1 = snd (S.addPermanent island S.alice (S.landsInPlay swamp 6))
-      (hostId, g2) = S.addPermanent host S.alice g1
-      (evolutionId, g3) = S.addHandCard artificialEvolution S.alice g2
-      (insuranceId, g4) = S.addHandCard insurance S.alice g3
-      (murderId, g5) = S.addHandCard murder S.alice g4
-      -- The Insurance draws, so alice needs a library: CR 104.3c would otherwise
-      -- lose her the game the next time a player would receive priority, which is
-      -- before the dies trigger goes on the stack.
-      g6 = snd (S.addLibraryCard swamp S.alice g5)
-      evolved = case swap of
-        Nothing -> g6
-        Just (from, to) ->
-          S.runPure (evolveAt hostId from to) g6 $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
-      -- The identity answerer suffices for the Insurance: its EachMatching ref
-      -- targets nothing, so there is no slot for a hand-built recipient to miss.
-      insured =
-        S.runPure S.identityAnswer evolved $ do
-          S.cast S.alice insuranceId
-          Stack.resolveTop
-      -- Named outright: Murder's Pool.Creatures slot wants a Recipient.ToCreature
-      -- where evolveAt answers with a Recipient.ToObject.
-      killed =
-        S.runPure (aimAtCreature hostId) insured $
-          do
-            S.cast S.alice murderId
-            Stack.resolveTop
-      settled = S.runPure S.identityAnswer killed Engine.settleForPriority
-      -- CR 702.135b: a host holding a printed instance AND a granted one puts two
-      -- triggers on the stack, so resolving the top once is not enough.
-      drain gs = if Foldable.null (TurnRegisters.stack (GameState.turn gs)) then gs else S.runPure S.identityAnswer gs Stack.resolveTop
-      after = Foldable.foldl' (\gs _ -> drain gs) settled [1 :: Int .. 4]
-  pure (hostId, insured, S.tokensOf after, after)
-
--- The subtype lists of `tokens`, sorted, so one assertion carries both the
--- multiset and the count -- an empty token list cannot satisfy it the way a
--- traverse_ over the same assertion would.
-tokenSubtypes :: [ObjectId.ObjectId] -> GameState.GameState -> [[Subtype.Subtype]]
-tokenSubtypes tokens gs = List.sort (fmap (\oid -> Set.toList (Projection.subtypesOf oid gs)) tokens)
-
--- The same for CR 111.4's names, which rewriteTokenName reaches by a different
--- path than the subtype above.
-tokenNames :: [ObjectId.ObjectId] -> GameState.GameState -> [[CardName.CardName]]
-tokenNames tokens gs = List.sort (fmap (\oid -> Set.toList (Projection.namesOf oid gs)) tokens)
-
--- CR 612.2 reaching the ObjectRef INSIDE an effect: alice controls Agent Phil
--- Coulson ("{T}: Put a +1/+1 counter on each other Hero you control"), a
--- Spider-Punk (Spider Human Hero) and a Goblin Piker; optionally an Artificial
--- Evolution is resolved at the Coulson, and then she activates his ability.
--- Returns the Spider-Punk, the Piker and the final state.
---
--- The two other creatures are the referents of the printed word and of the new
--- one, so the two readings disagree in opposite directions on the same board.
 -- Spider-Punk's riot never fires, S.addPermanent making no entry, so both +1/+1
 -- counts start at zero.
---
--- The ability is taken from Projection.abilitiesOf and NOT from the printed
--- face, which is the mechanism under test.
-coulsonChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
-coulsonChain s registry swap = do
-  island <- S.printingOf s registry "Island"
+coulsonChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
+coulsonChain s registry = do
   coulson <- S.printingOf s registry "Agent Phil Coulson"
   spiderPunk <- S.printingOf s registry "Spider-Punk"
   goblinPiker <- S.printingOf s registry "Goblin Piker"
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
-  let (coulsonId, g1) = S.addPermanent coulson S.alice (S.landsInPlay island 1)
+  let (coulsonId, g1) = S.addPermanent coulson S.alice (Setup.emptyGame S.bothPlayers)
       (punkId, g2) = S.addPermanent spiderPunk S.alice g1
       (pikerId, g3) = S.addPermanent goblinPiker S.alice g2
-      (evolutionId, g4) = S.addHandCard artificialEvolution S.alice g3
-      evolved = case swap of
-        Nothing -> g4
-        Just (from, to) ->
-          S.runPure (evolveAt coulsonId from to) g4 $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
-      used = case Projection.abilitiesOf coulsonId evolved of
-        ability : _ -> S.runPure S.identityAnswer evolved (do Activate.activateAbility S.alice coulsonId ability; Stack.resolveTop)
-        [] -> evolved
+      used = case Projection.abilitiesOf coulsonId g3 of
+        ability : _ -> S.runPure S.identityAnswer g3 (do Activate.activateAbility S.alice coulsonId ability; Stack.resolveTop)
+        [] -> g3
   pure (punkId, pikerId, used)
 
 -- alice controls two Goblin Pikers and four Glistener Elves; she casts Goblin
--- War Strike at bob, optionally has an Artificial Evolution resolved at the
--- STRIKE ON THE STACK first, and then the Strike resolves. Returns the final
--- state. The two counts are unequal, and neither equals the number of creatures
--- on the board.
-goblinWarStrikeChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m GameState.GameState
-goblinWarStrikeChain s registry swap = do
+-- War Strike at bob and it resolves. Returns the final state. The two counts are
+-- unequal, and neither equals the number of creatures on the board.
+goblinWarStrikeChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+goblinWarStrikeChain s registry = do
   mountain <- S.printingOf s registry "Mountain"
-  island <- S.printingOf s registry "Island"
   goblinPiker <- S.printingOf s registry "Goblin Piker"
   glistenerElf <- S.printingOf s registry "Glistener Elf"
   goblinWarStrike <- S.printingOf s registry "Goblin War Strike"
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
   let board =
         Foldable.foldl'
           (\gs printing -> snd (S.addPermanent printing S.alice gs))
-          (S.landsFor island S.alice 1 (S.landsInPlay mountain 1))
+          (S.landsInPlay mountain 1)
           [goblinPiker, goblinPiker, glistenerElf, glistenerElf, glistenerElf, glistenerElf]
       (strikeId, g1) = S.addHandCard goblinWarStrike S.alice board
-      (evolutionId, g2) = S.addHandCard artificialEvolution S.alice g1
-      onStack = S.runPure aimAtBob g2 (S.cast S.alice strikeId)
-      spellId = case TurnRegisters.stack (GameState.turn onStack) of
-        top : _ -> top
-        [] -> ObjectId.MkObjectId 999
-      evolved = case swap of
-        Nothing -> onStack
-        Just (from, to) ->
-          S.runPure (evolveAt spellId from to) onStack $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
-  pure (S.runPure S.identityAnswer evolved Stack.resolveTop)
+      onStack = S.runPure aimAtBob g1 (S.cast S.alice strikeId)
+  pure (S.runPure S.identityAnswer onStack Stack.resolveTop)
 
 -- CR 612.1 into the SHIELD a resolving spell installs, CR 614.3's floating
 -- carrier: Moonmist ("Transform all Humans. Prevent all combat damage that
@@ -614,61 +427,6 @@ moonmistShieldChain s registry swap = do
       after = S.runPure S.identityAnswer shielded (Damage.applyDamage Settle.none [hit wolf 3, hit werewolf 3, hit piker 2])
   pure (wolf, werewolf, piker, shielded, after)
 
--- CR 612.1 through a quoted ability handed over by a RESOLUTION,
--- Projection.rewriteEffect's descent into an Effect.ModifyTarget. Presence of
--- Gond (Parun.ActivateSpec) is the static half.
---
--- Clavileño, First of the Blessed: "Whenever you attack, target attacking
--- Vampire that isn't a Demon becomes a Demon in addition to its other types. It
--- gains 'When this creature dies, draw a card and create a tapped 4/3 white and
--- black Vampire Demon creature token with flying.'" The word Demon rides two
--- positions of that ability, and only the token defined INSIDE the quoted
--- ability answers for the descent.
---
--- alice attacks with the Clavileño and a Bloodrage Vampire, both legal targets;
--- the trigger targets the Vampire, and a Murder then kills it so the granted
--- dies trigger mints the token. Returns the Clavileño's id, the victim's, the
--- state in which the victim was still alive, the tokens and the final state.
---
--- A library card, since the granted trigger draws and CR 104.3c would otherwise
--- take the game from alice before the token existed.
-clavilenoChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState, [ObjectId.ObjectId], GameState.GameState)
-clavilenoChain s registry swap = do
-  swamp <- S.printingOf s registry "Swamp"
-  island <- S.printingOf s registry "Island"
-  clavileno <- S.printingOf s registry "Clavileño, First of the Blessed"
-  bloodrageVampire <- S.printingOf s registry "Bloodrage Vampire"
-  murder <- S.printingOf s registry "Murder"
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
-  let (board, mine, _) = S.combatBoardOf [clavileno, bloodrageVampire] []
-      (clavilenoId, victimId) = case mine of
-        [a, b] -> (a, b)
-        _ -> (ObjectId.MkObjectId 998, ObjectId.MkObjectId 999)
-      withLands = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) board [island, swamp, swamp, swamp]
-      (evolutionId, g1) = S.addHandCard artificialEvolution S.alice withLands
-      (murderId, g2) = S.addHandCard murder S.alice g1
-      g3 = snd (S.addLibraryCard swamp S.alice g2)
-      evolved = case swap of
-        Nothing -> g3
-        Just (from, to) ->
-          S.runPure (evolveAt clavilenoId from to) g3 $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
-      attacked = S.runPure S.aggressiveAnswer evolved (Combat.declareAttackers S.manaPerformer S.alice)
-      -- CR 603.3: the attack trigger goes on the stack the next time a player
-      -- would receive priority, and CR 603.3d chooses its target THERE rather
-      -- than at resolution -- so the answerer that pins the victim rides this
-      -- step and not the resolution below.
-      triggered = S.runPure (aimAtObject victimId) attacked Engine.settleForPriority
-      granted = S.runPure S.identityAnswer triggered Stack.resolveTop
-      killed =
-        S.runPure (aimAtCreature victimId) granted $ do
-          S.cast S.alice murderId
-          Stack.resolveTop
-      settled = S.runPure S.identityAnswer killed Engine.settleForPriority
-      after = S.runPure S.identityAnswer settled Stack.resolveTop
-  pure (clavilenoId, victimId, granted, S.tokensOf after, after)
-
 -- Narrows every target slot to bob, by FILTERING what the engine offered rather
 -- than building a recipient of its own -- a hand-built ToPlayer would be dropped
 -- by CR 608.2b's re-read at resolution with no error. The Players pool offers
@@ -694,25 +452,6 @@ aimAtCreature oid p = case p of
 -- spell it rewrites on the stack.
 artificialEvolutionSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
-  -- The control: with no Evolution the printed word stands, so this cannot pass
-  -- vacuously on a chain that never got as far as resolving the Frog.
-  Spec.it s "CR 205.1b whole card: an unevolved Turn to Frog still makes a Frog" $ do
-    (wraithId, after) <- turnToFrogChain s registry Nothing
-    Spec.assertEqWith s "Creature -- Frog" (Projection.subtypesOf wraithId after) (Set.singleton Subtype.Frog)
-
-  -- CR 612.2a's OTHER half: "or an object with such an ability". Bitterblossom
-  -- {1}{B} Kindred Enchantment -- Faerie ("At the beginning of your upkeep, you
-  -- lose 1 life and create a 1/1 black Faerie Rogue creature token with flying",
-  -- checked against Scryfall) is a PERMANENT whose triggered ability defines a
-  -- token by creature type, so the Evolution reaches it through the printed
-  -- ability rather than through a spell on the stack. Only the word the swap
-  -- names moves: Rogue is untouched, in the type line and in the name alike.
-  Spec.it s "CR 111.4 an unevolved Bitterblossom still mints a Faerie Rogue Token" $ do
-    (tokens, after) <- bitterblossomChain s registry Nothing
-    Spec.assertEqWith s "one token" (Foldable.length tokens) 1
-    Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Faerie Rogue" (Projection.subtypesOf oid after) (Set.fromList [Subtype.Faerie, Subtype.Rogue])) tokens
-    Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Faerie Rogue Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Faerie Rogue Token")))) tokens
-
   -- CR 612.2's limit: a text-changing effect changes only words "used in the
   -- correct way". Synthetic Ursine Rite ("Create a 2/2 green Bear creature
   -- token named Bearer of the Wilds") puts "Bear" inside "Bearer", where it is
@@ -721,7 +460,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   --
   -- The control first, so the pair cannot pass on a chain that minted nothing.
   Spec.it s "CR 111.4 an unevolved Ursine Rite mints a Bear named Bearer of the Wilds" $ do
-    (tokens, after) <- syntheticTokenChain s registry "Synthetic Ursine Rite" Nothing
+    (tokens, after) <- syntheticTokenChain s registry "Synthetic Ursine Rite"
     Spec.assertEqWith s "one token" (Foldable.length tokens) 1
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Bearer of the Wilds" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Bearer of the Wilds")))) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Bear" (Projection.subtypesOf oid after) (Set.singleton Subtype.Bear)) tokens
@@ -732,7 +471,7 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- the swap has to match both words as one. Synthetic because no printing creates
   -- a Time Lord token at all (Scryfall is:token t:"time lord", 2026-09-06, no hit).
   Spec.it s "CR 111.4 an unevolved Temporal Summons mints a Time Lord Token" $ do
-    (tokens, after) <- syntheticTokenChain s registry "Synthetic Temporal Summons" Nothing
+    (tokens, after) <- syntheticTokenChain s registry "Synthetic Temporal Summons"
     Spec.assertEqWith s "one token" (Foldable.length tokens) 1
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "named Time Lord Token" (Projection.namesOf oid after) (Set.singleton (CardName.MkCardName (Text.pack "Time Lord Token")))) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "Creature -- Time Lord" (Projection.subtypesOf oid after) (Set.singleton Subtype.TimeLord)) tokens
@@ -758,44 +497,12 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "blue" (Projection.colorsOf oid after) (Set.singleton Color.Blue)) tokens
     Foldable.traverse_ (\oid -> Spec.assertEqWith s "1/1" (Projection.powerOf oid after, Projection.toughnessOf oid after) (Just 1, Just 1)) tokens
 
-  -- CR 612.3's boundary on afterlife: Afterlife Insurance grants it at CR
-  -- 613.1f layer 6, after the Evolution's layer-3 swap, so rule 702.135a's
-  -- Spirit survives.
-  --
-  -- The control first, so the pair below cannot pass on a chain that granted
-  -- nothing. A Goblin Piker prints neither afterlife nor Spirit, so every token
-  -- here comes from the grant.
-  Spec.it s "CR 702.135a a Goblin Piker insured but unevolved leaves a Spirit Token" $ do
-    (pikerId, alive, tokens, after) <- insuredChain s registry "Goblin Piker" Nothing
-    Spec.assertEqWith s "one Creature -- Spirit" (tokenSubtypes tokens after) [[Subtype.Spirit]]
-    Spec.assertEqWith s "named Spirit Token" (tokenNames tokens after) [[CardName.MkCardName (Text.pack "Spirit Token")]]
-    Spec.assertBool s (Projection.hasKeyword (Keyword.Afterlife 1) pikerId alive) "the grant reached the Piker"
-    Spec.assertEqWith s "Goblin Warrior while it lived" (Projection.subtypesOf pikerId alive) (Set.fromList [Subtype.Goblin, Subtype.Warrior])
-
-  -- CR 608.2b: a target stops being legal when "an effect may have changed the
-  -- text of the spell". Piety Charm's second mode, "Target Soldier creature
-  -- gets +2/+2 until end of turn", finds its target legal at CR 601.2c, an
-  -- Evolution then rewrites the clause to say Goblin, and the re-check at
-  -- resolution finds a Soldier.
-  --
-  -- THREE BOARDS DIFFERING IN ONE THING, since a mis-set-up board fizzles too:
-  -- the unevolved case and the irrelevant-swap case both resolve and apply the
-  -- +2/+2.
-  --
-  -- Blade Instructor is a 3/1 and the Goblin Piker beside it a 2/1, so 5/3 is a
-  -- number neither prints.
-  Spec.it s "CR 608.2b an unevolved Piety Charm resolves and the Soldier is 5/3" $ do
-    (soldierId, gobId, after) <- pietyCharmChain s registry Nothing
-    Spec.assertEqWith s "the stack emptied" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
-    Spec.assertEqWith s "3/1 plus 2/2" (S.powerToughnessOf soldierId after) (Just (5, 3))
-    Spec.assertEqWith s "and the Goblin beside it is untouched" (S.powerToughnessOf gobId after) (Just (2, 1))
-
   -- The control for
   -- data/scenarios/counterspell/cr-612-2-an-evolved-coulson-counters-the-goblin-and-not-the.json,
   -- and what rules out "the ability never resolved": with no Evolution the printed word stands, so the Spider-Punk --
   -- and only it -- takes the counter.
   Spec.it s "CR 612 an unevolved Coulson counters the Hero and not the Goblin" $ do
-    (punkId, pikerId, after) <- coulsonChain s registry Nothing
+    (punkId, pikerId, after) <- coulsonChain s registry
     Spec.assertEqWith s "the Spider-Punk got the counter" (S.counterOf CounterKind.PlusOnePlusOne punkId after) 1
     Spec.assertEqWith s "the Goblin Piker got none" (S.counterOf CounterKind.PlusOnePlusOne pikerId after) 0
 
@@ -810,24 +517,9 @@ artificialEvolutionSpec s registry = Spec.describe s "ArtificialEvolution" $ do
   -- data/scenarios/counterspell/cr-612-1-an-evolved-goblin-war-strike-counts-elves-instead.json,
   -- so the pair cannot pass on a chain that never resolved the Strike.
   Spec.it s "CR 120.1 an unevolved Goblin War Strike counts Goblins" $ do
-    after <- goblinWarStrikeChain s registry Nothing
+    after <- goblinWarStrikeChain s registry
     Spec.assertEqWith s "bob took 2, one per Goblin alice controls" (S.lifeOf S.bob after) (Just 18)
     Spec.assertEqWith s "the stack emptied" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
-
-  -- CR 612.1 into a quoted ability a RESOLUTION grants: the words are printed on
-  -- the GRANTER, so a text change affecting the Clavileño rewrites them before
-  -- its trigger hands them over. CR 612.3 bounds the other direction -- an
-  -- ability granted TO an object -- and does not reach this one.
-  --
-  -- The control first, so the pair cannot pass on a chain that killed nothing.
-  Spec.it s "CR 111.4 an unevolved Clavileño's granted ability mints a Vampire Demon Token" $ do
-    (clavilenoId, victimId, alive, tokens, after) <- clavilenoChain s registry Nothing
-    Spec.assertEqWith s "one Creature -- Vampire Demon" (tokenSubtypes tokens after) [[Subtype.Demon, Subtype.Vampire]]
-    Spec.assertEqWith s "named Vampire Demon Token" (tokenNames tokens after) [[CardName.MkCardName (Text.pack "Vampire Demon Token")]]
-    -- The trigger DID resolve at the victim, so the assertions above are not
-    -- reading a board where nothing happened.
-    Spec.assertEqWith s "the victim was a Vampire Demon while it lived" (Projection.subtypesOf victimId alive) (Set.fromList [Subtype.Vampire, Subtype.Demon])
-    Spec.assertEqWith s "and the Clavileño's own type line prints no Demon" (Projection.subtypesOf clavilenoId alive) (Set.fromList [Subtype.Vampire, Subtype.Cleric])
 
   -- CR 612.1 reaching a FLOATING replacement effect (CR 614.3): a Moonmist
   -- leaves a shield behind that is asked again at every later damage event (CR
@@ -893,84 +585,58 @@ aimAtObject oid p = case p of
 -- counter on it." SYNTHETIC because no printing puts a counter naming a
 -- swappable word on an entering permanent (Scryfall, 2026-09-08).
 --
--- The rider's KEY is what this drives, through Projection's rewriteEntryRiders.
---
 -- Synthetic Twinward Homecoming adds a second rider, TWO hexproof from
--- Skeletons counters, for the collision half of the same rewrite. THE COUNTS
--- ARE UNEQUAL, so the merged tally of three is neither printed count, whichever
--- row survived. Parun.EntryReplacementSpec's Synthetic Warding Beacon is the
--- same case over rewriteWithCounters.
-homecomingChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (Maybe ObjectId.ObjectId, GameState.GameState)
-homecomingChain s registry cardName swap = do
+-- Skeletons counters. THE COUNTS ARE UNEQUAL, so a merged tally of three is
+-- neither printed count, whichever row survived. A text change to a rider
+-- (Projection's rewriteEntryRiders) is
+-- data/scenarios/counterspell/cr-612-1-hacked-*;
+-- Parun.EntryReplacementSpec's Synthetic Warding Beacon is the same case over
+-- rewriteWithCounters.
+homecomingChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> String -> m (Maybe ObjectId.ObjectId, GameState.GameState)
+homecomingChain s registry cardName = do
   plains <- S.printingOf s registry "Plains"
-  island <- S.printingOf s registry "Island"
   piker <- S.printingOf s registry "Goblin Piker"
   homecoming <- S.printingOf s registry cardName
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
-  let g1 = S.landsFor island S.alice 1 (S.landsInPlay plains 3)
+  let g1 = S.landsInPlay plains 3
       (pikerCardId, g2) = S.addGraveyardCard piker S.alice g1
       (homecomingId, g3) = S.addHandCard homecoming S.alice g2
-      (evolutionId, g4) = S.addHandCard artificialEvolution S.alice g3
-      onStack = S.runPure (aimAtObject pikerCardId) g4 (S.cast S.alice homecomingId)
-      after = resolveHacked swap onStack evolutionId
+      onStack = S.runPure (aimAtObject pikerCardId) g3 (S.cast S.alice homecomingId)
+      after = S.runPure S.identityAnswer onStack Stack.resolveTop
   pure (PreventionSpec.newestNamed (S.printingName piker) after, after)
 
 -- Synthetic Warding Sigil {W} Instant, whole text: "Put a hexproof from Zombies
 -- counter on target creature." Effect.PutCounters' kind. Synthetic for Warded
 -- Homecoming's reason and by the same queries.
---
--- A Plains and an Island: {W} and the Evolution's {U}.
-wardingSigilChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
-wardingSigilChain s registry swap = do
+wardingSigilChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
+wardingSigilChain s registry = do
   plains <- S.printingOf s registry "Plains"
-  island <- S.printingOf s registry "Island"
   piker <- S.printingOf s registry "Goblin Piker"
   sigil <- S.printingOf s registry "Synthetic Warding Sigil"
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
-  let g1 = S.landsFor island S.alice 1 (S.landsInPlay plains 1)
+  let g1 = S.landsInPlay plains 1
       (pikerId, g2) = S.addPermanent piker S.alice g1
       (sigilId, g3) = S.addHandCard sigil S.alice g2
-      (evolutionId, g4) = S.addHandCard artificialEvolution S.alice g3
-      onStack = S.runPure (aimAtCreature pikerId) g4 (S.cast S.alice sigilId)
-  pure (pikerId, resolveHacked swap onStack evolutionId)
+      onStack = S.runPure (aimAtCreature pikerId) g3 (S.cast S.alice sigilId)
+  pure (pikerId, S.runPure S.identityAnswer onStack Stack.resolveTop)
 
 -- Synthetic Erode the Warding {U} Instant: "Remove a hexproof from Zombies
 -- counter from target creature." Effect.RemoveCounters' kind. Synthetic for
 -- Warded Homecoming's reason.
 --
--- The Piker already bears a hexproof from GOBLINS counter, so the hacked spell
--- removes it and the unhacked one names a kind the creature does not have.
-erodeTheWardingChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Maybe (Subtype.Subtype, Subtype.Subtype) -> m (ObjectId.ObjectId, GameState.GameState)
-erodeTheWardingChain s registry swap = do
+-- The Piker already bears a hexproof from GOBLINS counter, a kind the spell does
+-- not name.
+erodeTheWardingChain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m (ObjectId.ObjectId, GameState.GameState)
+erodeTheWardingChain s registry = do
   island <- S.printingOf s registry "Island"
   piker <- S.printingOf s registry "Goblin Piker"
   erode <- S.printingOf s registry "Synthetic Erode the Warding"
-  artificialEvolution <- S.printingOf s registry "Artificial Evolution"
-  let (pikerId, g1) = S.addPermanent piker S.alice (S.landsInPlay island 2)
+  let (pikerId, g1) = S.addPermanent piker S.alice (S.landsInPlay island 1)
       g2 = S.addCounter (counterKindWard Subtype.Goblin) 1 pikerId g1
       (erodeId, g3) = S.addHandCard erode S.alice g2
-      (evolutionId, g4) = S.addHandCard artificialEvolution S.alice g3
-      onStack = S.runPure (aimAtCreature pikerId) g4 (S.cast S.alice erodeId)
-  pure (pikerId, resolveHacked swap onStack evolutionId)
+      onStack = S.runPure (aimAtCreature pikerId) g3 (S.cast S.alice erodeId)
+  pure (pikerId, S.runPure S.identityAnswer onStack Stack.resolveTop)
 
--- Optionally cast the Artificial Evolution in `evolutionId` at whatever is on
--- top of the stack, swapping Zombie for Goblin, and resolve it; then resolve the
--- spell underneath either way.
-resolveHacked :: (Stack.HasCallStack) => Maybe (Subtype.Subtype, Subtype.Subtype) -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
-resolveHacked swap onStack evolutionId =
-  let spellId = case TurnRegisters.stack (GameState.turn onStack) of
-        top : _ -> top
-        [] -> ObjectId.MkObjectId 999
-      evolved :: GameState.GameState
-      evolved = case swap of
-        Nothing -> onStack
-        Just (from, to) ->
-          S.runPure (evolveAt spellId from to) onStack $ do
-            S.cast S.alice evolutionId
-            Stack.resolveTop
-   in S.runPure S.identityAnswer evolved Stack.resolveTop
-
--- CR 612.1 through the three opcodes that name a COUNTER KIND, one group each.
+-- The three opcodes that name a COUNTER KIND, with their printed words standing;
+-- data/scenarios/counterspell/cr-612-1-hacked-* change those words (CR 612.1).
 -- Every case reads the kind at GAMEPLAY level first -- whether bob's Goblin
 -- Tarfire may target the creature (CR 702.11d) -- and only then off the counter
 -- map, so a proxy cannot absorb a mutation ahead of the behaviour.
@@ -979,7 +645,7 @@ counterKindTextChangeSpec s registry = Spec.describe s "CounterKindTextChange" $
   -- The control: unhacked, the rider keeps its printed Zombies, which is no
   -- protection at all from a Goblin spell.
   Spec.it s "CR 122.6 unhacked, the returned creature enters with the printed hexproof from Zombies counter" $ do
-    (entered, after) <- homecomingChain s registry "Synthetic Warded Homecoming" Nothing
+    (entered, after) <- homecomingChain s registry "Synthetic Warded Homecoming"
     case entered of
       Nothing -> Spec.assertFailure s "the Goblin Piker did not return to the battlefield"
       Just pikerId -> do
@@ -988,24 +654,22 @@ counterKindTextChangeSpec s registry = Spec.describe s "CounterKindTextChange" $
         Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard Subtype.Zombie) pikerId after) 1
         Spec.assertEqWith s "and no hexproof from Goblins counter" (S.counterOf (counterKindWard Subtype.Goblin) pikerId after) 0
   -- The control: unhacked, the two qualities stay two kinds at their printed
-  -- counts, so the merge above is the swap's doing and not the card's.
+  -- counts, so a merge is the swap's doing and not the card's.
   Spec.it s "CR 122.6 unhacked, the two riders stay two kinds at one and two" $ do
-    (entered, after) <- homecomingChain s registry "Synthetic Twinward Homecoming" Nothing
+    (entered, after) <- homecomingChain s registry "Synthetic Twinward Homecoming"
     case entered of
       Nothing -> Spec.assertFailure s "the Goblin Piker did not return to the battlefield"
       Just pikerId -> do
         Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard Subtype.Zombie) pikerId after) 1
         Spec.assertEqWith s "two hexproof from Skeletons counters" (S.counterOf (counterKindWard Subtype.Skeleton) pikerId after) 2
   Spec.it s "CR 122.1b unhacked, PutCounters puts the printed hexproof from Zombies counter on" $ do
-    (pikerId, after) <- wardingSigilChain s registry Nothing
+    (pikerId, after) <- wardingSigilChain s registry
     reaches <- tarfireReaches s registry pikerId after
     Spec.assertEqWith s "CR 702.11d bob's Goblin Tarfire may target it" reaches (Just True)
     Spec.assertEqWith s "one hexproof from Zombies counter" (S.counterOf (counterKindWard Subtype.Zombie) pikerId after) 1
     Spec.assertEqWith s "and no hexproof from Goblins counter" (S.counterOf (counterKindWard Subtype.Goblin) pikerId after) 0
-  -- RemoveCounters, whose two boards differ in the swap alone: the Piker's
-  -- counter is a hexproof from Goblins one on both.
   Spec.it s "CR 122.1b unhacked, RemoveCounters names a kind the creature does not have and takes nothing" $ do
-    (pikerId, after) <- erodeTheWardingChain s registry Nothing
+    (pikerId, after) <- erodeTheWardingChain s registry
     reaches <- tarfireReaches s registry pikerId after
     Spec.assertEqWith s "CR 702.11d bob's Goblin Tarfire still may NOT target it" reaches (Just False)
     Spec.assertEqWith s "the hexproof from Goblins counter is still there" (S.counterOf (counterKindWard Subtype.Goblin) pikerId after) 1

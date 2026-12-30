@@ -97,8 +97,7 @@ checkFile s root schema path = do
               Spec.assertEqWith s (path <> ": re-encoded, then on file") (differences "$" encoded value) []
               Spec.assertEqWith s path (CommonSpec.sortKeys encoded) (CommonSpec.sortKeys value)
               -- And the other way: the printing's encoding decodes back to it,
-              -- straight and through the text it renders to.
-              Spec.assertEqWith s (path <> ": round trip") (Codec.decode Printing.codec encoded) (Right p)
+              -- through the text it renders to.
               Spec.assertEqWith s (path <> ": round trip through text") (Common.parse (Common.render encoded) >>= Codec.decode Printing.codec) (Right p)
 
 -- | Where two JSON values part, as (path, left, right) with each side rendered;

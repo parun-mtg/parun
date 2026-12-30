@@ -301,12 +301,6 @@ runUntil answer stop gs0 =
           else go (n - 1) (snd (Engine.runGamePure answer g Engine.runStep))
    in go 64 gs0
 
--- The one exiled card on the board, soleExile's reading above.
-soleExileOf :: GameState.GameState -> Maybe ObjectId.ObjectId
-soleExileOf gs = case Set.toList (GameState.exile gs) of
-  [oid] -> Just oid
-  _ -> Nothing
-
 -- Eight cards in each library, so nobody decks while the countdown runs (CR
 -- 104.3c).
 stockLibraries :: Printing.Printing -> GameState.GameState -> GameState.GameState
@@ -322,7 +316,7 @@ delayAnswer p = case p of
 -- The time counters on the one exiled card.
 exiledTimeCounters :: GameState.GameState -> Maybe Natural.Natural
 exiledTimeCounters gs = do
-  oid <- soleExileOf gs
+  oid <- soleExile gs
   obj <- Game.lookupObject oid gs
   pure (Map.findWithDefault 0 CounterKind.Time (Object.counters obj))
 
