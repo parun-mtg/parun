@@ -6029,7 +6029,8 @@ quantityReads q = case q of
   -- Reads Player.designations, which no Modification writes, so CR 613.8a's
   -- dependency cannot turn on it.
   Quantity.Type.HasPlayerDesignation {} -> Set.empty
-  -- Reads Player.eventTeam, which nothing writes in a game.
+  -- Reads Player.eventTeam, fixed before the game, which no Modification
+  -- writes.
   Quantity.Type.OnEventTeam {} -> Set.empty
   Quantity.Type.IsStartingPlayer _ -> Set.empty
   Quantity.Type.PlayedWholePool _ -> Set.empty
