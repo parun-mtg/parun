@@ -384,6 +384,38 @@ hurts. It is kept for the mistake it stops, not for wins. Two games of Nature's
 Fury against Death's Minions (M10) took the same CPU time with the count and
 without.
 
+### A batch of mistake fixes, 2026-12-30
+
+Six fixes for clear mistakes together against none of them, over core-set
+precons, on four cores in one sitting of 40 minutes, from `20c901404` with a
+throwaway patch that turned them off, in play and in playouts, at a cutoff of
+41, played as 40:
+
+- a turn further looked before tapping a creature (see #16383)
+- no creature thrown away to block (see #16387)
+- no pump of a creature not fighting (see #16388)
+- nothing done in the upkeep or draw step that the main phase would offer
+  (see #16390)
+- no pump spell cast that helps nothing of its own (see #16391)
+- the commander's return, colours and types picked by rule (see #16392)
+
+```
+parun ab --jobs 4 --decks precon --batch 2 --max-batches 32 --limit 1200 \
+  --cutoff 1=40 --cutoff 2=41 --finals 0 mistake-fixes-against-none
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| undecided | 128 | 14 | 4 | 110 | 0 | 53.9% | 0.031 |
+
+The log likelihood ratio, 2.67, ends just short of "better" at 2.94. It leans
+the batch's way, so the batch was not split, and says nothing of any one fix.
+
+A seventh, not repeating an ability activated for nothing (see #16365), stayed
+on for both seats: without it, Blades of Victory, whose Vengeful Archon has an
+{X} ability, against Red Deck A (M11) had finished 1 game when stopped after
+about 200 seconds, and with it finished 6 in 61.
+
 ### Paying for spells in playouts, 2026-12-30
 
 Every seat of a playout pays for each spell and ability as the search bot does
