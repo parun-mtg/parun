@@ -491,8 +491,23 @@ subgameSpec s registry = Spec.describe s "Subgame" $ do
     Spec.assertEqWith s "and bob has nothing left in the subgame" (Map.keys (Map.filter (\o -> Object.owner o == S.bob) (GameState.objects departed))) []
     Spec.assertEqWith s "both are back in the main-game command zone" (fmap (\oid -> fmap Object.owner (Game.lookupObject oid after)) (inCommandZone after)) [Just S.alice, Just S.bob]
     Spec.assertEqWith s "and neither was funnelled into a library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after) + Foldable.length (Game.zoneMembers Zone.Library S.bob after)) 0
+  -- docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md: the
+  -- designation is the card's (CR 903.3), so CR 730.5c returns it to the
+  -- main-game command zone as a commander its owner may cast.
+  Spec.it s "CR 903.3/730.5c a card promoted to commander in a subgame is still one in the main game" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
+    let parent = subgameParent mountain shimatsu
+        sub = playedSubgame parent
+    case Foldable.toList (Game.zoneMembers Zone.Hand S.alice sub) of
+      [] -> Spec.assertFailure s "alice should hold a card in the subgame"
+      card : _ -> do
+        let promoted = S.runPure S.identityAnswer (Commander.promote card sub) (Event.changeZone Settle.none card Zone.Command)
+            after = Setup.funnelBack promoted parent
+        Spec.assertEqWith s "both are commanders in the main game" (fmap (\oid -> Commander.isCommander oid after) (inCommandZone after)) [True, True]
+        Spec.assertEqWith s "and hers" (Foldable.length (Commander.commandersOf S.alice after)) 2
 
-restartSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+restartSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 restartSpec s registry = Spec.describe s "Restart" $ do
   -- CR 728.5a, a sentence each, on a pair of restarts that differ only in the
   -- exempt set. Setup.startGameFromCards drops the exempt objects before it
@@ -535,6 +550,17 @@ restartSpec s registry = Spec.describe s "Restart" $ do
         Spec.assertEqWith s "control leg: unexempted, CR 903.6 puts it back in the command zone" (inCommandZone kept) [oid]
         Spec.assertEqWith s "and it left exile to get there" (Set.member oid (GameState.exile kept)) False
       _ -> Spec.assertFailure s "fixture should give alice one commander in the command zone"
+  -- docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md
+  Spec.it s "CR 903.3/728.1 a promoted commander begins the restarted game in the command zone" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    shimatsu <- S.printingOf s registry "Shimatsu the Bloodcloaked"
+    let gs = subgameParent mountain shimatsu
+    case Foldable.toList (Game.zoneMembers Zone.Library S.alice gs) of
+      [] -> Spec.assertFailure s "alice should have a library"
+      card : _ -> do
+        let restarted from = S.runPure S.identityAnswer from (Setup.restartGame S.performer Set.empty S.alice)
+        Spec.assertEqWith s "unpromoted, only the deck's own" (Foldable.length (inCommandZone (restarted gs))) 1
+        Spec.assertEqWith s "promoted, both" (Foldable.length (inCommandZone (restarted (Commander.promote card gs)))) 2
 
 -- Her commanders AS PRINTINGS: Player.commander names card identities, so each
 -- is resolved through the object that card is now, and these assertions compare

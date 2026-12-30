@@ -1152,8 +1152,8 @@ resetPlayers settings seats lifeModifier players =
               -- CR 903.8 counts casts "that game", and CR 728.1 makes the
               -- restarted one a new game, so the tax starts over. Player.commander
               -- is deliberately NOT reset beside it: rule 903.3's designation is
-              -- made from the deck before the game begins and the restart reuses
-              -- the same decks, so the same card is still the commander.
+              -- an attribute of the card, a promoted one's too
+              -- (docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md).
               Player.commanderCasts = Map.empty,
               -- CR 903.10a counts "over the course of the game", and CR 728.1
               -- makes the restarted one a new game, so the tally starts over
@@ -1668,7 +1668,9 @@ funnelBack finalSub parent =
       -- it from; keeping the parent's would leave that card in the library and
       -- still outside the game at once.
       --
-      -- Only that field. Every other one stays the parent's, which is CR 730.1b:
+      -- Only that field and Player.commander, an attribute of the card
+      -- (docs/decisions/whether-a-promoted-commander-stays-one-in-a-new-game.md).
+      -- Every other one stays the parent's, which is CR 730.1b:
       -- nothing that happened in the subgame -- life lost, counters, a commander
       -- tax -- has any meaning in the main game. Nothing but bringIn and
       -- chooseConspiracies writes the pool once a game is under way (createDeck
@@ -1723,8 +1725,8 @@ funnelBack finalSub parent =
       carryPool pid player = case Map.lookup pid (GameState.players finalSub) of
         Nothing -> player
         Just inSub -> case Player.status inSub of
-          Status.Departed _ -> player {Player.outsideTheGame = Map.filter (> 0) (Map.mapWithKey (spendKept pid (Player.outsideTheGame inSub)) (Player.outsideTheGame player))}
-          Status.Playing -> player {Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
+          Status.Departed _ -> player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.filter (> 0) (Map.mapWithKey (spendKept pid (Player.outsideTheGame inSub)) (Player.outsideTheGame player))}
+          Status.Playing -> player {Player.commander = Player.commander inSub, Player.outsideTheGame = Map.unionWith (+) (Player.outsideTheGame inSub) (conspiraciesBack pid)}
       -- CR 730.5 / 400.11a: a conspiracy this player put into the subgame's
       -- command zone from their sideboard (chooseConspiracies) ceases to exist
       -- as an object with the subgame, and the card is back outside the main

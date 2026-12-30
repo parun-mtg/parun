@@ -215,6 +215,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.SetLifeTotal {} -> Set.empty
         Effect.LoseGame {} -> Set.empty
         Effect.WinGame {} -> Set.empty
+        Effect.ResetCommanderTax {} -> Set.empty
         Effect.DrawGame {} -> Set.empty
         Effect.ReverseTurnOrder {} -> Set.empty
         Effect.RedistributeLifeTotals -> Set.empty
@@ -266,6 +267,7 @@ zonesFunctionedAgainst itself delayed effect =
         Effect.Pair _ -> Set.empty
         Effect.GrantLookAtExiled _ -> Set.empty
         Effect.MakePlotted _ -> Set.empty
+        Effect.PromoteToCommander _ -> Set.empty
         Effect.MakeForetold _ -> Set.empty
         Effect.MakeWarped _ -> Set.empty
         Effect.DoesNotUntapNext _ -> Set.empty
