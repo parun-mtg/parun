@@ -7,11 +7,8 @@ module Parun.Types.EntryWindow where
 data EntryWindow
   = -- | CR 608.2i: the turn in progress, TurnRegisters.events.
     ThisTurn
-  | -- | CR 608.2i: every turn since the perspective's own most recent turn ended
-    -- (Game.ownLastTurn) -- Premature Burial's "entered since your last turn
-    -- ended".
+  | -- | CR 608.2i: every turn since the perspective's own last turn ended (Game.ownLastTurn).
     SinceOwnLastTurn
-  | -- | CR 506.1 / 511.3: the combat phase in progress (Turn.eventsThisCombat)
-    -- -- Storrev, Devkarin Lich's "put there this combat".
+  | -- | CR 506.1 / 511.3: the combat phase in progress (Turn.eventsThisCombat).
     ThisCombat
   deriving (Bounded, Enum, Eq, Ord, Show)

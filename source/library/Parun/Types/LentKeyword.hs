@@ -14,8 +14,7 @@ data LentKeyword = MkLentKeyword
   { keyword :: Keyword.Keyword,
     -- | CR 113.2c: how many times the lending card has it.
     instances :: Natural.Natural,
-    -- | The name the lending card's unnamed abilities carry
-    -- (Parun.Engine.Binding.acquiredFrom).
+    -- | The name the lending card's unnamed abilities carry.
     lender :: AbilityName.AbilityName,
     -- | CR 603.1: whether the keyword's triggered abilities are lent too.
     triggered :: Bool,

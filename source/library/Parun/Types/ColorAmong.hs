@@ -10,8 +10,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- in any zone (Parun.Types.ManaProduction.ColorAmong).
 data ColorAmong = MkColorAmong
   { among :: Filter.Filter Keyword.Keyword,
-    -- | Nothing settles one mana of each colour among them (Bloom Tender); a
-    -- spread is CR 105.4's choice among them (Pit of Offerings).
+    -- | Nothing is one mana of each colour among them; a spread is CR 105.4's choice among them.
     spread :: Maybe ColorSpread.ColorSpread
   }
   deriving (Eq, Ord, Show)

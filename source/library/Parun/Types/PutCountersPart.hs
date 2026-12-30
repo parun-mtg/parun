@@ -8,8 +8,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Quantity as Quantity
 
 -- | One placement of a Parun.Types.PutCounters instruction, all of whose
--- placements are a single action (CR 608.2f): Unexpected Fangs' "a lifelink
--- counter on target creature". Parun.Types.DamagePart's shape.
+-- placements are a single action (CR 608.2f).
 data PutCountersPart = MkPutCountersPart
   { kind :: CounterKind.CounterKind Keyword.Keyword,
     -- | PutCounters.alternatives' reading (CR 608.2d).

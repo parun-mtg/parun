@@ -27,12 +27,9 @@ data SourceChoices = MkSourceChoices
     cardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
     -- | CR 607.2d: the last chosen number.
     number :: Maybe Natural.Natural,
-    -- | CR 607.5: the acquisition of the source's abilities these belong to,
-    -- under which Parun.Engine.SourceContext.framedWith reads its entrants too.
+    -- | CR 607.5: the acquisition of the source's abilities these belong to.
     acquisition :: Acquisition.Acquisition,
-    -- | CR 603.7 / 608.2c: the resolving spell or ability that created the
-    -- delayed ability baking these, whose entrants alone it reads ("this
-    -- way"); Nothing for every other reader, which reads them all.
+    -- | CR 603.7 / 608.2c: the resolution whose entrants alone are read; Nothing reads all.
     resolution :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

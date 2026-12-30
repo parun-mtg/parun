@@ -20,8 +20,7 @@ data CausedAct
     -- destroy, which no destruction reads; Parun.CardSpec's "or any
     -- destruction" lint keeps it out of card data.
     Destroy
-  | -- | CR 701.60a: giving a permanent the designation (Frantic Scapegoat's
-    -- "suspect one of the other creatures").
+  | -- | CR 701.60a: giving a permanent the designation.
     --
     -- Unprinted: an effect saying a spell or ability can't cause a player to
     -- give one, which nothing reads; Parun.CardSpec's lint for Destroy keeps it

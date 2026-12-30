@@ -4,10 +4,8 @@ module Parun.Types.ControlSlots where
 
 import qualified Parun.Types.SlotName as SlotName
 
--- | The two slots ControlSides.BetweenSlots exchanges control between (CR
--- 701.12b), a group each -- Spawnbroker's "target creature you control and
--- target creature ... an opponent controls", whose second slot's bound reads the
--- first, so the two cannot be one slot of count two.
+-- | The two slots ControlSides.BetweenSlots exchanges control between
+-- (CR 701.12b), a group each. The second slot's bound may read the first.
 data ControlSlots = MkControlSlots
   { first :: SlotName.SlotName,
     second :: SlotName.SlotName

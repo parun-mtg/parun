@@ -11,30 +11,20 @@ import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristic
 -- | CR 701.27a: a permanent turned over -- which permanent, and what it turned
 -- into.
 
--- The object's PROJECTED characteristics, sampled the instant the turn
--- finished (CR 701.27f). The whole record and not the names alone: Cult of the
--- Waxing Moon asks for a creature that is not a Human.
+-- The characteristics are the projected ones the instant the turn finished
+-- (CR 701.27f): the trigger scan runs later, and a permanent can turn twice in
+-- one resolution.
 --
--- Carried rather than re-derived when a trigger is matched: the CR 117.5 scan
--- runs after the board has moved on, and a permanent that turned twice in one
--- resolution would answer about the second turn on both events.
---
--- The CONTROLLER and the ATTACHMENTS ride beside them because CR 109.3 keeps
--- both out of an object's characteristics, while CR 603.10 pins them to
--- immediately after the event all the same: Neglected Heirloom's "when
--- equipped creature transforms" is checked after CR 704.5n has already
--- detached it from a creature that turned into a Vehicle. The attachments are
--- the attachers' IDS; an attacher's own appearance is rebuilt from the board
--- at the scan.
+-- The controller and the attachments' ids are from immediately after the event
+-- too (CR 603.10): by the scan, CR 704.5n may have detached Neglected Heirloom.
 data Transformed = MkTransformed
   { object :: ObjectId.ObjectId,
     characteristics :: ProjectedCharacteristics.ProjectedCharacteristics,
     controller :: Maybe PlayerId.PlayerId,
     attachments :: Set.Set ObjectId.ObjectId,
-    -- | CR 611.3a: the "as long as" clauses of its granted activated abilities
-    -- that did not hold the instant the turn finished, which `characteristics`
-    -- carries unasked (Parun.Engine.Projection.View.lapsedGrantsOf).
-    -- data/scenarios/transform's Synthetic Turnabout Audit pair is the proof.
+    -- | CR 611.3a: the failed "as long as" clauses of abilities `characteristics` carries unasked.
+    --
+    -- (data/scenarios/transform)
     lapsedGrants :: Set.Set Condition.Condition
   }
   deriving (Eq, Ord, Show)

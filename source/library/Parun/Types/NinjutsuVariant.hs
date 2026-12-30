@@ -6,7 +6,6 @@ module Parun.Types.NinjutsuVariant where
 data NinjutsuVariant
   = -- | CR 702.49a: ninjutsu, functioning only from a hand.
     Plain
-  | -- | CR 702.49d: commander ninjutsu, functioning from a hand or the command
-    -- zone.
+  | -- | CR 702.49d: commander ninjutsu, functioning from a hand or the command zone.
     Commander
   deriving (Bounded, Enum, Eq, Ord, Show)

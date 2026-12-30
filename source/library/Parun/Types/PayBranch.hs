@@ -5,32 +5,22 @@ module Parun.Types.PayBranch where
 import qualified Numeric.Natural as Natural
 
 -- | CR 118.12's two halves: which side of "[Do something]. If [a player] [does,
--- doesn't, or can't], [effect]" a clause's instructions are. @IfNotPaid@ is CR
--- 118.12a's "unless", Mana Leak's; @IfPaid@ is Merfolk Seer's "If you do".
+-- doesn't, or can't], [effect]" a clause's instructions are. @IfNotPaid@ is
+-- CR 118.12a's "unless".
 --
--- Orthogonal to Parun.Types.PayObligation, whether the payer had a choice:
--- Standstill is IfPaid and Mandatory, Merfolk Seer IfPaid and Optional.
+-- Orthogonal to Parun.Types.PayObligation, whether the payer had a choice.
 --
--- The payment's own "may" is Parun.Types.PayGate's Prompt.ChooseToPay, so
--- Parun.Types.Clause.optionality stays Mandatory for it. A clause's optionality
--- is the "may" of its "[effect]", asked after the payment: Wandering Archaic's
--- "If they don't, you may copy".
+-- The payment's own "may" is Prompt.ChooseToPay, so
+-- Parun.Types.Clause.optionality stays Mandatory for it; a clause's optionality
+-- is the "may" of its "[effect]", asked after the payment (Wandering Archaic).
 data PayBranch
-  = -- | The instructions run when the cost WAS paid -- CR 118.12's "if [a
-    -- player] does" -- with the option at this position of
-    -- Parun.Types.PayGate.cost's printed order, or any option when Nothing:
-    -- Winter's Chill's "if that player pays only {1}".
+  = -- | Run when the cost was paid, with PayGate.cost's option at this position, or any if Nothing.
     IfPaid (Maybe Natural.Natural)
-  | -- | The instructions run when the cost was NOT paid, which covers both of
-    -- the rule's other answers at once: declined, and unpayable (CR 118.3).
+  | -- | Run when the cost was not paid: declined, or unpayable (CR 118.3).
     --
-    -- A player the gate's reference never NAMED is not one of them and gets no
-    -- answer at all: CR 118.12a's rewriting is per player, so a gate naming
-    -- nobody selects nobody and its clause is skipped -- see
-    -- Parun.Engine.Resolve.payGateAdmits.
+    -- A player the gate never named gets no answer at all, so a gate naming
+    -- nobody skips its clause (Parun.Engine.Resolve.payGateAdmits).
     IfNotPaid
-  | -- | The instructions run once when NO offered player paid -- CR 118.12a's
-    -- rewriting of Rhystic Tutor's "unless any player pays {2}". Every named
-    -- player is still offered the cost in CR 101.4's APNAP order.
+  | -- | CR 118.12a: run once when NO offered player paid ("unless any player pays").
     IfNonePaid
   deriving (Eq, Ord, Show)

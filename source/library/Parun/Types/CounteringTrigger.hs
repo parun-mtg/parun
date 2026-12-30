@@ -11,14 +11,12 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 data CounteringTrigger = MkCounteringTrigger
   { countered :: CounteredKind.CounteredKind,
     counterer :: PlayerRelation.PlayerRelation,
-    -- | Only AnyPlayer admits what nobody cast: an ability, or a copy (CR
-    -- 707.10).
+    -- | Only AnyPlayer admits what nobody cast: an ability, or a copy (CR 707.10).
     caster :: PlayerRelation.PlayerRelation
   }
   deriving (Eq, Ord, Show)
 
--- | "Whenever a spell is countered": any spell, whoever countered it and
--- whoever cast it. The codec's defaults.
+-- | "Whenever a spell is countered": any spell, whoever countered it and whoever cast it.
 defaultValue :: CounteringTrigger
 defaultValue =
   MkCounteringTrigger

@@ -15,66 +15,23 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
--- | CR 603.2 over CR 601's cast: which spell fires the ability (the bearer
--- itself, Desolation Twin's "when you cast this spell", or one a Filter admits),
--- whose turns count, which zone the cast came out of, and which occurrence within the turn
--- -- Monastery Swiftspear's prowess against Kess's once-per-turn window against
--- Harness the Storm's "from your hand" against Clarion Spirit's "your second
--- spell each turn".
+-- | CR 603.2: which casts fire the ability, by spell, turn, zone and occurrence within the turn.
 data SpellCast = MkSpellCast
   { spell :: ActingPermanent.ActingPermanent,
     scope :: TurnScope.TurnScope,
-    -- | CR 601.2a: the one zone the spell was cast from, Nothing for any. Not a
-    -- conjunct of the Filter above: CR 400.7 mints the spell as a new object
-    -- with no memory of the zone it left, so the event carries it
-    -- (Parun.Types.SpellWasCast.zone).
-    --
-    -- Ghostly Pilferer's "from anywhere other than their hand" negates in the
-    -- Filter, off Filter.WasCastFrom.
+    -- | CR 601.2a: the one zone the spell was cast from, off the event (CR 400.7); Nothing for any.
     zone :: Maybe Zone.Zone,
-    -- | Clarion Spirit's "your SECOND spell each turn": the cast fires the
-    -- ability only when it is the nth one of the turn (CR 601.2i) matching
-    -- everything above. Nothing watches each matching cast alike.
-    --
-    -- Counted over the casts the rest of this record admits, narrowed to the
-    -- caster's own, so the number is per CONDITION and not stamped on
-    -- GameEvent.SpellCast; Parun.Engine.Event.Match.castOrdinal counts it.
-    -- INCLUSIVE of the cast being matched, which CR 601.2i has already filed --
-    -- the opposite of Parun.Types.CostReduction.perEach, CR 601.2f running
-    -- before the filing.
-    --
-    -- EQUALITY by default, so a turn with four casts fires a second-spell
-    -- trigger once; the comparison below widens it.
+    -- | CR 601.2i: only the caster's nth cast this turn that this record admits, itself counted.
     ordinal :: Maybe Natural.Natural,
-    -- | How the cast's place among the turn's matching casts relates to
-    -- `ordinal`: Exactly for Clarion Spirit, AtLeast 2 for Ichneumon Druid's
-    -- "other than the first instant spell that player casts each turn". The
-    -- codec rejects anything but Exactly beside no ordinal.
+    -- | How the cast's place relates to `ordinal`; with no ordinal, only Exactly decodes.
     comparison :: Comparison.Comparison,
-    -- | Zuko, Firebending Master's "whenever you cast a spell DURING COMBAT": the
-    -- phase or step the game must be in as the cast happens (CR 500.1). Nothing
-    -- for a cast at any time.
-    --
-    -- The ordinal above counts casts without regard to it. Scryfall
-    -- o:"spell during combat", 2026-09-25, found Zuko alone, which prints no
-    -- ordinal.
+    -- | CR 500.1: the phase or step it must be cast in, which `ordinal` ignores; Nothing for any.
     phase :: Maybe PhaseSelector.PhaseSelector,
-    -- | Whether a copy of a matching spell put onto the stack fires it, which
-    -- CR 707.10 says is not cast (GameEvent.SpellCopied): never, also
-    -- (Magecraft's "whenever you cast OR COPY", CR 207.2c), or only (Curse of
-    -- Shaken Faith's "or copies a spell"). A copy came from no zone and is no
-    -- cast of the turn, so it never satisfies `zone` or `ordinal` above.
+    -- | CR 707.10: whether a copy fires it: never, also or only. None meets `zone` or `ordinal`.
     copies :: Copies.Copies,
-    -- | Social Snub's "when you cast this spell WHILE YOU CONTROL A CREATURE"
-    -- and Fire Lord Azula's "while Fire Lord Azula is attacking": a state
-    -- asked as the cast happens and never re-checked, as
-    -- Parun.Types.AttackerTrigger.while is, unlike
-    -- TriggeredAbility.intervening (CR 603.4). Nothing for a cast trigger
-    -- printing no "while".
+    -- | A state asked as the cast happens and never re-checked, unlike `intervening` (CR 603.4).
     while :: Maybe Condition.Condition,
-    -- | CR 607.2h: whether the spell must have been cast under the bearer's own
-    -- permission (Parun.Types.SpellWasCast.permission) -- The Fourth Doctor's
-    -- "when you do".
+    -- | CR 607.2h: whether the spell must have been cast under the bearer's own permission.
     --
     -- Unprinted: a bearer with two such permissions, and an ordinal or
     -- `copies` beside this field, neither of which reads it.

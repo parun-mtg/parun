@@ -13,60 +13,27 @@ import qualified Parun.Types.ManaType as ManaType
 data ManaSymbol
   = Generic Natural.Natural
   | OfType ManaType.ManaType
-  | -- | CR 107.4e: a symbol payable with either of two mana types ({W/U}), ONE
-    -- MANA PER SYMBOL. A pair rather than a Set, so the printed order survives
-    -- a round trip; it carries no meaning beyond presentation.
+  | -- | CR 107.4e: {W/U}, one mana of either type; the order is only the printed one.
     Hybrid Hybrid.Hybrid
-  | -- | CR 107.4e: {2/B}, payable with either one mana of the stated type or
-    -- two mana of any type. The generic half is always two (CR 107.4). NARROWER
-    -- THAN THE RULE'S NAME: {C/W}..{C/G}, which one mana pays either way, do
-    -- not go here.
-    --
-    -- The one symbol two mana can pay, so it breaks the one-supply-per-demand
-    -- shape. Parun.Engine.Mana.resolutions absorbs it by enumerating CR
-    -- 601.2b's nonhybrid equivalent costs above the search.
+  | -- | CR 107.4e: {2/B}, one mana of this type or two of any. {C/W}, always one mana, is a Hybrid.
     MonocoloredHybrid ManaType.ManaType
-  | -- | CR 107.4f: payable either with one mana of its colour or by paying 2
-    -- life (Mutagenic Growth). A Color and not a ManaType, all the Phyrexian
-    -- symbols being COLORED; the OBJECT is that colour however it was paid for
-    -- (CR 202.2d).
-    --
-    -- Parun.Engine.Mana's cost resolution carries an amount of LIFE alongside
-    -- its demands (CR 119.4). WHICH way is taken is the player's, announced
-    -- before the cost is paid (CR 118.13a-c).
+  | -- | CR 107.4f: one mana of this colour or 2 life, announced before paying (CR 118.13a-c).
     Phyrexian Color.Color
-  | -- | CR 107.4f's second half: {G/U/P}, payable with one mana of either of
-    -- its component colours or by paying 2 life (Tamiyo, Compleated Sage),
-    -- whose object is BOTH colours however it was paid for (CR 202.2d).
+  | -- | CR 107.4f: {G/U/P}, one mana of either colour or 2 life.
     --
-    -- ANNOUNCED IN TWO STEPS, where CR 601.2b asks one question:
-    -- Prompt.AnnouncePhyrexianPayment and Prompt.AnnounceHybridHalf, each
-    -- filtered by payability, so the reachable announcements are the rule's
-    -- three and no more (Parun.Engine.Mana.announce).
+    -- Two prompts, each filtered by payability, reach exactly the three
+    -- announcements of CR 601.2b's one question (Parun.Engine.Mana.announce).
     HybridPhyrexian HybridPhyrexian.HybridPhyrexian
-  | -- | CR 107.4h: {S} in a cost, payable with one mana of any type produced by
-    -- a snow source (Icehide Golem). Neither a ManaType nor a Generic 1:
-    -- generic-mana reductions do not affect it, and its payability turns on how
-    -- a mana was PRODUCED (Parun.Types.ProductionTag.Supertype).
-    --
-    -- {S} spent to pay a cost, as a card's text asks it, is
-    -- Parun.Types.Quantity.TagWasSpent; adding {S} (CR 106.11) is
-    -- Parun.Types.ManaProduction.SnowSymbol; and a reduction BY {S} (CR 118.7g)
-    -- is reducingGenericOf in Parun.Engine.CostAdjustments.
+  | -- | CR 107.4h: {S} in a cost, one mana of any type a snow source produced; not generic mana.
     Snow
-  | -- | CR 107.3 / 601.2b: the {X} symbol in a cost. Contributes the chosen value
-    -- of X once chosen (0 before, for the CR 601.2b castability floor and for a
-    -- mana value off the stack, CR 202.3e).
+  | -- | CR 107.3 / 601.2b: {X} in a cost, the X chosen once there is one and 0 before (CR 202.3e).
     Variable
-  | -- | CR 601.2h / 609.4b: one generic mana of a total cost's confined X, paid
-    -- only by mana actually of one of these types, if any (Parun.Engine.Cost.splitX).
+  | -- | CR 601.2h / 609.4b: one generic mana of a confined X, payable only by these actual types.
     --
     -- Unprinted: a printed cost never says this, so Parun.CardSpec's "no card
     -- writes a confined X symbol, or an endless one" keeps it out of card data.
     ConfinedX (Set.Set ManaType.ManaType)
-  | -- | CR 118.3 / 605.3a: any number of this symbol, which only a mana ability
-    -- costing nothing pays (Parun.Engine.Mana.sourceEndless): what asks whether an
-    -- amount of mana has a greatest payable value.
+  | -- | CR 118.3 / 605.3a: any number of this symbol, paid only by a mana ability costing nothing.
     --
     -- Unprinted: a printed cost never says this, so Parun.CardSpec's "no card
     -- writes a confined X symbol, or an endless one" keeps it out of card data.

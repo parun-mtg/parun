@@ -10,8 +10,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 data MulliganDeclared = MkMulliganDeclared
   { player :: PlayerId.PlayerId,
     decision :: MulliganDecision.MulliganDecision,
-    -- | CR 103.5 / 103.5c: the cards this mulligan puts on the bottom, as
-    -- Parun.Engine.Mulligan.offerFor promised; 0 on a keep.
+    -- | CR 103.5 / 103.5c: the cards this mulligan puts on the bottom; 0 on a keep.
     bottomCount :: Natural.Natural
   }
   deriving (Eq, Ord, Show)

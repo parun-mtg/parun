@@ -5,13 +5,8 @@ module Parun.Types.SkipWindow where
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.TurnKind as TurnKind
 
--- | CR 500.11 / 614.10: what a skip names, and what Parun.Engine.Engine offers
--- up as it is about to begin. The two sides of CR 614.1b are compared by
--- EQUALITY on this type, but that a skip of any turn takes an extra one too
--- (Parun.Engine.Replacement's PhaseR arm).
---
--- Not a fourth PhaseSelector arm: a PhaseSelector also names an activation
--- window and an expiry, where a whole turn is no window.
+-- | CR 500.11 / 614.10: what a skip names, and what is about to begin. The two
+-- are compared by equality, but a skip of any turn takes an extra one too.
 data SkipWindow
   = -- | A step or phase of the turn (CR 500.1).
     PartOfTurn PhaseSelector.PhaseSelector

@@ -6,10 +6,8 @@ module Parun.Types.Piling where
 data Piling
   = -- | They are not.
     Unpiled
-  | -- | They are, in an order anyone who saw them knows: Abstract
-    -- Performance's "in a face-down pile".
+  | -- | They are, in an order anyone who saw them knows.
     Piled
-  | -- | CR 701.24a: they are, and move in the order Prompt.Shuffle answers
-    -- (Ghastly Conscription).
+  | -- | CR 701.24a: they are, and move in the order Prompt.Shuffle answers.
     Shuffled
   deriving (Bounded, Enum, Eq, Ord, Show)

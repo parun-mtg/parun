@@ -9,9 +9,8 @@ import qualified Parun.Types.Keyword as Keyword
 -- | What an "as this becomes attached to a creature" ability does as the
 -- permanent becomes attached (CR 701.3a).
 data AttachRewrite ability effect
-  = -- | CR 707.2c / 611.3a: choose an object, and what the permanent is
-    -- attached to is a copy of the last one chosen (Dinosaur Headdress).
+  = -- | CR 707.2c / 611.3a: what the permanent is attached to is a copy of the object last chosen.
     AsCopy (AsCopy.AsCopy ability effect)
-  | -- | CR 607.2d: choose this quality, replacing the last choice (Sanctuary Blade).
+  | -- | CR 607.2d: choose this quality, replacing the last choice.
     ChooseQuality (ChosenQuality.ChosenQuality Keyword.Keyword)
   deriving (Eq, Ord, Show)

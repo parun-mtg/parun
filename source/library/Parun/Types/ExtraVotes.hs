@@ -9,7 +9,6 @@ import qualified Numeric.Natural as Natural
 data ExtraVotes
   = -- | Brago's Representative's "you get an additional vote": cast unasked.
     Mandatory Natural.Natural
-  | -- | Ballot Broker's "you may vote an additional time": the voter is asked
-    -- (Prompt.OfferedExtra) once per grant, as they vote.
+  | -- | "You may vote an additional time": the voter is asked once per grant, as they vote.
     Optional Natural.Natural
   deriving (Eq, Ord, Show)

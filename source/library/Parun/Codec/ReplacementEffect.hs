@@ -31,8 +31,8 @@ import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 
--- | The effect codec is a PARAMETER rather than an import, for the reason
--- Parun.Types.DamageR gives: the DamageR arm carries CR 615.5's riders and the
+-- | The effect codec is a PARAMETER rather than an import, which would close a
+-- module cycle: the DamageR arm carries CR 615.5's riders and the
 -- EntryR arm CR 614.1c's as-enters effects. The card codec is one for
 -- Parun.Codec.Create's: the TokenR arm's appended token is card data.
 codec ::

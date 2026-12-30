@@ -6,7 +6,6 @@ module Parun.Types.CopyRecipient where
 data CopyRecipient
   = -- | CR 707.5: the entering permanent itself (Clone).
     ThisObject
-  | -- | CR 303.4m / 301.5f: whatever the permanent is attached to, for
-    -- as long as it is (Metamorphic Alteration's "enchanted creature").
+  | -- | CR 303.4m / 301.5f: whatever the permanent is attached to, for as long as it is.
     ItsHost
   deriving (Bounded, Enum, Eq, Ord, Show)

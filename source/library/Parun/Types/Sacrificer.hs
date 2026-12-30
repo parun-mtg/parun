@@ -2,23 +2,12 @@
 
 module Parun.Types.Sacrificer where
 
--- | CR 701.21a: which player a sacrifice instruction is addressed to. That rule
--- lets only a permanent's controller sacrifice it, so the arms are printed
--- templates rather than policies.
+-- | CR 701.21a: which player a sacrifice instruction is addressed to.
 data Sacrificer
-  = -- | "Sacrifice it", addressed to the resolving object's controller (CR
-    -- 109.5). Rule 701.21a's second sentence is then a real gate: a permanent
-    -- that changed hands since the instruction was written is not sacrificed at
-    -- all, which is what Ray of Command stealing a Thatcher Revolt token before
-    -- its delayed "sacrifice those tokens" turns on.
+  = -- | CR 109.5: the resolving object's controller, whom rule 701.21a refuses what changed hands.
     EffectController
-  | -- | "[That permanent]'s controller sacrifices it", addressed to whoever
-    -- controls the named permanent when the instruction runs -- CR 701.54c's
-    -- three-temptation tier is the pooled producer, and rule 701.21a's second
-    -- sentence can never refuse this one.
+  | -- | Whoever controls the named permanent as the instruction runs, so never refused.
     PermanentController
-  | -- | "[That card]'s owner sacrifices it" (Animate Spell), addressed to the
-    -- named permanent's owner (CR 108.3), whom rule 701.21a refuses where
-    -- they do not control it.
+  | -- | The named permanent's owner (CR 108.3), whom rule 701.21a refuses if not its controller.
     PermanentOwner
   deriving (Bounded, Enum, Eq, Ord, Show)

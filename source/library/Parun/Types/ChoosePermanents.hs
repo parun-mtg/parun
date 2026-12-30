@@ -7,38 +7,20 @@ import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
--- | CR 608.2d's choice in a shared zone, bound for a later instruction to act
--- on: Archfiend of Depravity's "that player chooses up to two creatures they
--- control, then sacrifices the rest", Mirror of Fate's "choose up to seven
--- face-up exiled cards you own".
+-- | CR 608.2d's choice in a shared zone, bound for a later instruction to act on.
 data ChoosePermanents = MkChoosePermanents
   { permanents :: ChosenPermanents.ChosenPermanents,
-    -- | Where the chosen permanents are bound, as a group; nothing is bound when
-    -- none was chosen, so a later Filter.IsBound matches nothing.
+    -- | Where the chosen permanents are bound, as a group; unbound when none was chosen.
     slot :: SlotName.SlotName,
-    -- | CR 700.3: Nothing binds the pick itself. Just names the player who then
-    -- chooses one of two piles -- the pick, and the rest of the matching
-    -- permanents -- and that pile is what is bound: Stand or Fall's "separate
-    -- all creatures that player controls into two piles and that player
-    -- chooses one". Elided rather than written null.
+    -- | CR 700.3: who then picks one of two piles, which is bound; Nothing binds the pick itself.
     pileChooser :: Maybe PlayerRef.PlayerRef,
-    -- | CR 700.3: where the matching permanents left out of the bound ones are
-    -- bound, the other pile: Raging River's "divides all creatures without
-    -- flying they control into a "left" pile and a "right" pile". Elided
-    -- rather than written null.
+    -- | CR 700.3: where the matching permanents left out of `slot` are bound, the other pile.
     rest :: Maybe SlotName.SlotName,
-    -- | CR 607.2d: whether the pick is also recorded on the source
-    -- (ObjectChoices.objects), for a linked ability's "the chosen creature"
-    -- (Zenos yae Galvus). Elided rather than written false.
+    -- | CR 607.2d: whether the pick is also recorded on the source (ObjectChoices.objects).
     linked :: Bool,
-    -- | CR 608.2d: what a later instruction does with the pick, so that no
-    -- permanent an effect keeps it from is offered (Dalek Intensive Care's
-    -- "exile a non-Dalek creature you control"). Elided rather than written null.
+    -- | CR 608.2d: what is later done with the pick; a permanent barred from that isn't offered.
     act :: Maybe PickedAct.PickedAct,
-    -- | CR 608.2d: whether the pick is shown to its chooser alone, card text
-    -- overriding CR 101.4b (CR 101.1), Parun.Types.ChooseQuality's secret.
-    -- Inside a Parun.Types.ForEach every secret pick is revealed as the loop
-    -- ends (Call to the Void). Elided rather than written false.
+    -- | Shown to its chooser alone despite CR 101.4b (CR 101.1), until an enclosing ForEach ends.
     secret :: Bool
   }
   deriving (Eq, Ord, Show)

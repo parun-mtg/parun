@@ -10,12 +10,9 @@ import qualified Parun.Types.StateDigest as StateDigest
 -- do not carry.
 -- Loop-local (Parun.Types.LoopTrail), so no codec.
 data Completion = MkCompletion
-  { -- | CR 602.2b / 601.2b-f: what it was announced with; Nothing for a mana
-    -- ability activated with priority (CR 605.3a) or a cast, whose choices
-    -- `paid` holds.
+  { -- | CR 602.2b / 601.2b-f: what it was announced with; Nothing where `paid` holds the choices.
     announcement :: Maybe Announcement.Announcement,
-    -- | CR 601.2g/h: the payment, as the state it left
-    -- (Parun.Engine.Fragmented.paid).
+    -- | CR 601.2g/h: the payment, as the state it left (Parun.Engine.Fragmented.paid).
     paid :: StateDigest.StateDigest
   }
   deriving (Eq, Ord, Show)

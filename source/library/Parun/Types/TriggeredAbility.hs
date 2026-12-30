@@ -13,49 +13,23 @@ import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.Zone as Zone
 
--- | CR 603.1 / 700.2b / 603.3c: "[condition], [effect]", modal-capable and
--- parametric in `card` for the reason ActivatedAbility is. On the stack it shares
--- Resolve's executor with an activated ability.
+-- | CR 603.1 / 700.2b / 603.3c: "[condition], [effect]", modal-capable.
 data TriggeredAbility card ability = MkTriggeredAbility
   { condition :: TriggerCondition.TriggerCondition,
     modal :: Modal.Modal card ability,
-    -- | CR 603.4: an intervening "if" clause. The SAME predicate vocabulary a CR
-    -- 603.8 state trigger uses, with two customers: checked when the trigger event
-    -- occurs (the ability does not trigger AT ALL if it is false) and checked
-    -- AGAIN on resolution (CR 608.2a removes the ability from the stack if it has
-    -- become false), unless `checked` says otherwise. Nothing for every ability
-    -- without one.
+    -- | CR 603.4: the intervening "if", checked as it triggers and, by `checked`, on resolution.
     intervening :: Maybe Condition.Condition,
-    -- | Whether `intervening` is checked again on resolution: CR 603.4's
-    -- OnTriggerAndResolution for every ability but one printing "This ability
-    -- triggers only if" (Quakebringer).
+    -- | CR 603.4: whether `intervening` is checked again on resolution (Quakebringer's isn't).
     checked :: InterveningCheck.InterveningCheck,
-    -- | The name another clause of the same card uses to refer to this ability,
-    -- or Nothing; the same reference Parun.Types.ActivatedAbility.name is, read
-    -- by CR 613.1f's Modification.LoseNamedAbility.
+    -- | The name another clause of the same card uses to refer to it, if any (CR 613.1f).
     name :: Maybe AbilityName.AbilityName,
-    -- | Whispering Wizard's "This ability triggers only once each turn",
-    -- Acrobatic Cheerleader's "only once" and Baron Strucker, HYDRA
-    -- Overlord's "Do this only once each turn" (CR 603.2h). A rider on the
-    -- ability: the condition still matches every occurrence, and the ability
-    -- declines all but the first. Unlimited for every ability that prints no
-    -- such rider. Enforced at Parun.Engine.Event.Limit.withinTriggerLimit.
+    -- | A once-only rider (CR 603.2h): the condition still matches, and the ability declines.
     limit :: TriggerLimit.TriggerLimit,
-    -- | CR 113.6b: the zones this ability states it functions in, overriding
-    -- every condition's own classification (Summitfest Closing Ceremony's
-    -- covercast). Empty for an ability that states none, which leaves CR 113.6's
-    -- default and CR 113.6k / 113.6m to decide; Parun.Types.StaticAbility's
-    -- field of the same name is the static twin.
+    -- | CR 113.6b: the zones it states it functions in; empty leaves CR 113.6's default.
     functionsFrom :: Set.Set Zone.Zone,
-    -- | CR 702: the keyword whose rules minted this ability, Nothing for one a
-    -- card prints; Parun.Types.ActivatedAbility.keyword's twin, stamped by
-    -- Parun.Engine.Keyword.abilitiesFor and linted likewise. Read through
-    -- Parun.Engine.Keyword.designates by Parun.Types.BearersTrigger.abilities
-    -- (Nowhere to Run's "ward abilities").
+    -- | CR 702: the keyword whose rules minted this ability; Nothing for one a card prints.
     keyword :: Maybe Keyword.Keyword,
-    -- | CR 603.2: amounts the trigger event fixes, each read as the ability
-    -- triggers and bound under its slot for the effect to read (Imminent
-    -- Doom's "that much"). Empty for every other ability.
+    -- | CR 603.2: amounts the trigger event fixes, read as it triggers and bound for the effect.
     fixed :: [BindAmount.BindAmount]
   }
   deriving (Eq, Ord, Show)

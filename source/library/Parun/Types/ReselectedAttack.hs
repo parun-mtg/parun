@@ -8,8 +8,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | What an already attacking creature an effect moves is now attacking (CR 508.7).
 data ReselectedAttack
-  = -- | CR 508.7: what the resolving controller may reselect, among these kinds
-    -- (Capricopian's "which player", Portal Mage's "which player or permanent").
+  = -- | CR 508.7: what the resolving controller may reselect, among these kinds.
     Among (Set.Set AttackTargetKind.AttackTargetKind)
   | -- | CR 508.7: this player, stated by the effect (Portal Manipulator).
     ThatPlayer PlayerRef.PlayerRef

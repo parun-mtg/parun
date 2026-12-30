@@ -5,10 +5,9 @@ module Parun.Types.Threshold where
 import qualified Data.Map.Strict as Map
 import qualified Parun.Types.ObjectId as ObjectId
 
--- | A TOTAL the objects one selection takes must reach between them, rather than
--- a number of them: CR 702.122a's "total power N or greater" and CR 701.59a's
--- "total mana value N or greater". What a Parun.Types.Claim carrying one
--- contends for is WHICH objects, since only some of them add up.
+-- | CR 702.122a / CR 701.59a: a total the objects one selection takes must
+-- reach between them, so a Parun.Types.Claim carrying one contends for which
+-- objects, not how many.
 data Threshold = MkThreshold
   { -- | The N a selection's amounts must reach.
     total :: Integer,

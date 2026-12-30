@@ -7,13 +7,11 @@ import qualified Parun.Types.Color as Color
 
 -- | CR 604.3 / 105.2: what a face's colour-defining ability says it is.
 data CharacteristicColors = MkCharacteristicColors
-  { -- | The colours it names (Transguild Courier's "is all colors").
+  { -- | The colours it names.
     colors :: Set.Set Color.Color,
-    -- | CR 903.4b / 607.2p: it is also the colour chosen for it before the
-    -- game (The Prismatic Piper), read off Printing.chosenColor.
+    -- | CR 903.4b / 607.2p: it is also the colour chosen for it before the game.
     chosen :: Bool,
-    -- | CR 903.4: it says it doesn't affect its card's colour identity
-    -- (Fallaji Wayfarer).
+    -- | CR 903.4: it says it doesn't affect its card's colour identity.
     outsideIdentity :: Bool
   }
   deriving (Eq, Ord, Show)

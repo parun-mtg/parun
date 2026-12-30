@@ -10,56 +10,30 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RollExtreme as RollExtreme
 import qualified Parun.Types.SlotName as SlotName
 
--- | The payload of Parun.Types.Effect's RollDie arm (CR 706.1).
+-- | The payload of Parun.Types.Effect's RollDie arm (CR 706.1). Construct with
+-- BRACE syntax everywhere: positional construction absorbs a new field in
+-- argument order with nothing red.
 --
--- `sides` is CR 706.1a's N, the range the ANSWER is filtered back against. CR
--- 706.2 adds the modifier afterwards and nothing bounds the sum.
+-- `sides` is CR 706.1a's N. CR 706.2 adds `modifier` afterwards, to EACH die,
+-- and nothing bounds the sum.
 --
--- `count` is how many of those dice one instruction throws, a Quantity for
--- Neverwinter Hydra's "roll X dice".
+-- `keep` is how many of the highest rolls the instruction ITSELF leaves,
+-- CR 706.6 ignoring the rest.
 --
--- `modifier` is what the roll's OWN instruction adds to or subtracts from the
--- natural result (CR 706.2), applied to EACH die.
+-- `slot` binds the result the roller USES (CR 706.4), as `reading` has it,
+-- never the natural result. Where several roll, in APNAP order (CR 101.4), it
+-- binds the highest result any of them used.
 --
--- `slot` binds the result the roller USES (CR 706.4), which `reading` picks
--- where there is more than one. Never the natural result, which only CR
--- 706.2b's reroll step reads (Parun.Engine.Dice.rerollOffers).
---
--- `other` binds "the other result", the one the roller did not choose; or the
--- second die's result where `reading` takes each on its own; or the second
--- count where `reading` counts results. But for that count it is meaningful
--- only where the instruction rolled exactly TWO dice: Parun.CardSpec's lint
--- holds data\/cards\/ to it, and at any other count the slot is left unbound.
---
--- `keep` is how many of the highest rolls the instruction ITSELF leaves, CR
--- 706.6 ignoring the rest ("ignore the lower roll"). The rest of `count` seeds
--- Parun.Types.Throw's `ignored`, which a replacement over the roll may then
--- raise (Pixie Guide), so an ignored roll never reaches CR 706.2b's modifiers
--- or the log a "whenever you roll" trigger reads.
---
--- `reading` is how `slot` reads several results: the roller's choice of one,
--- their total (zero where no die was thrown), each of two on its own
--- (Celebr-8000), or how many are of one class and, at `other`, of a second
--- (Luck Bobblehead). `other` is never meaningful beside the total.
---
--- CR 706.3's results table is not a field: a striation is a Parun.Types.Clause
--- gated on this slot (CR 706.3b, Parun.DiceSpec).
---
--- `roller` is CR 706.1's player the instruction is aimed at. Several throw in
--- APNAP order (CR 101.4), and CR 706.2b's pick and CR 706.4's choice belong to
--- each. Where several roll, `slot` binds the highest result any of them used,
--- and `other` is held by Parun.CardSpec's lint to the one-roller instruction.
+-- `other` binds the result the roller did not choose, the second die's, or the
+-- second count, as `reading` has it. But for that count it is meaningful only
+-- for one roller's exactly TWO dice (Parun.CardSpec), being left unbound at any
+-- other count, and never beside the total.
 --
 -- `extreme` binds the players whose used results were at one end of the
--- instruction's rollers', for a later clause to name: every player tied for the
--- highest (Chaos Dragon), or the one lowest, its ties rerolled (Ricochet).
+-- instruction's rollers'.
 --
 -- `store` is CR 706.8a's "store those results on it": the slot naming the
--- permanent every kept result is stored on. A storing instruction USES no one
--- result, so CR 706.4's reading is never asked and `slot` binds nothing.
---
--- Construct with BRACE syntax everywhere: positional construction absorbs a new
--- field in argument order with nothing red (#2009, #2021).
+-- permanent every kept result is stored on. `slot` then binds nothing.
 data RollDie = MkRollDie
   { sides :: Natural.Natural,
     count :: Quantity.Quantity,

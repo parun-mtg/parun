@@ -9,9 +9,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- name its chosen creature is read under.
 data Bolster = MkBolster
   { quantity :: Quantity.Quantity,
-    -- | CR 701.39a: the creature chosen, whether or not it received counters,
-    -- bound for a later effect of the same resolution to name (Optimus Prime,
-    -- Autobot Leader's "the chosen creature"). Absent where nothing looks back.
+    -- | CR 701.39a: where the chosen creature is bound, whether or not it received counters.
     slot :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)

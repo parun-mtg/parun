@@ -11,19 +11,11 @@ import qualified Parun.Types.Keyword as Keyword
 -- | CR 508.1c through CR 802.3a: what a resolution-generated attack restriction
 -- says the attack may not be AIMED at -- whose side of the board, and which of
 -- CR 506.3's attackable things on that side.
---
--- Parun.Types.AimedPlayers rather than CantAttackPlayer's PlayerScope, since a
--- resolution can also name the players a slot holds (Chaos Dragon).
 data AimedAt = MkAimedAt
   { defenders :: AimedPlayers.AimedPlayers,
-    -- | CR 506.3: which announcements aimed at a player in 'defenders' are
-    -- barred. Chronomantic Escape writes OfPlayer alone.
+    -- | CR 506.3: which announcements aimed at a player in 'defenders' are barred.
     kinds :: Set.Set AttackTargetKind.AttackTargetKind,
-    -- | CR 508.1c: which attacked permanents of those kinds are barred, the
-    -- player themselves never; Nothing bars every announcement 'kinds' names. Jace,
-    -- Multiverse Architect's "Jaces you control". Parun.FilterPositionLintSpec's
-    -- "CR 508.1c no card writes a permanents filter on a rule permission"
-    -- keeps it off Parun.Types.RulePermission's waiver.
+    -- | CR 508.1c: which permanents of those kinds are barred, never the player; Nothing bars all.
     permanents :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)

@@ -7,6 +7,6 @@ module Parun.Types.ColorScope where
 data ColorScope
   = -- | CR 105.3: the object's colours themselves.
     AsCharacteristic
-  | -- | CR 609.7b / 702.16e: only the colours a reader of its damage sees, the object's own colours unchanged (Ghostly Flame).
+  | -- | CR 609.7b / 702.16e: only what a reader of its damage sees, the object's own unchanged.
     AsDamageSource
   deriving (Bounded, Enum, Eq, Ord, Show)

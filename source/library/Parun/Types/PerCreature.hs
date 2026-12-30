@@ -7,22 +7,19 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Quantity as Quantity
 
 -- | CR 508.1h / 509.1d: one taxed creature's share of a cost to attack
--- (Parun.Types.AttackCost) or of a cost to block (Parun.Types.BlockCost),
--- totalled over the whole declaration. Counted carries no colour: every counted
--- share in the pool is written {X}, which is generic mana in a cost (CR
--- 107.4b).
+-- (Parun.Types.AttackCost) or to block (Parun.Types.BlockCost), totalled over
+-- the whole declaration.
 data PerCreature
-  = -- | CR 508.1h / 509.1d: a whole Parun.Types.Cost, since a share may be a
-    -- sacrifice and no mana (Exalted Dragon).
+  = -- | CR 508.1h / 509.1d: a whole cost, since a share may be a sacrifice and no mana.
     --
-    -- A share whose mana is Nothing is an unpayable cost (CR 118.6), and
-    -- Parun.Engine.Cost.payToll refuses the whole toll rather than treating it
-    -- as {0}. No printing writes one.
+    -- A share whose mana is Nothing is unpayable (CR 118.6), and
+    -- Parun.Engine.Cost.payToll refuses the whole toll rather than reading {0}.
+    -- No printing writes one.
     Fixed (Cost.Cost Keyword.Keyword)
-  | -- | Cashed out as that many generic mana by Parun.Engine.AttackCost.costsOn
-    -- and Parun.Engine.BlockCost.costsOn, LIVE at the moment CR 508.1h or CR
-    -- 509.1d determines the total. The lock-in the rule then imposes belongs to
+  | -- | CR 107.4b: that many generic mana, counted as CR 508.1h or CR 509.1d determines the total.
+    --
+    -- Read live; CR 508.1h's and CR 509.1d's lock-in belongs to
     -- Parun.Engine.Combat.declareAttackers and declareBlockers, which bind the
-    -- total once, exactly as they do for Fixed.
+    -- total once.
     Counted Quantity.Quantity
   deriving (Eq, Ord, Show)

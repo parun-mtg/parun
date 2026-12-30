@@ -11,11 +11,9 @@ import qualified Numeric.Natural as Natural
 data Dividing
   = -- | CR 601.2d: any division of this total, announced as the spell is cast.
     Total Natural.Natural
-  | -- | CR 601.2d: any division of this total or less, announced likewise
-    -- (Lathiel, the Bounteous Dawn's "up to that many").
+  | -- | CR 601.2d: any division of this total or less, announced likewise.
     UpTo Natural.Natural
-  | -- | CR 115.7f: exactly these parts, ascending, one to each new target --
-    -- the parts the replaced targets held, which a change of targets keeps.
+  | -- | CR 115.7f: exactly these parts, ascending, one to each new target.
     Parts (NonEmpty.NonEmpty Natural.Natural)
   deriving (Eq, Ord, Show)
 

@@ -9,38 +9,26 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 
--- | CR 702.3b / 302.6 / 514.2 / 702.9b / 702.28b / 509.1a / 613.11: one printed
--- permission lifting a rule for the creatures it names, such as "this creature
--- can attack as though it didn't have defender" (Prison Barricade kicked).
+-- | CR 613.11: one printed permission lifting a rule for the creatures it names.
 --
 -- It lifts its rule alone: the creature still HAS defender, and still lacks
 -- haste, so CR 302.6's two halves are two waivers.
 --
 -- Gathered LIVE from the battlefield on every read and never captured.
--- Parun.Engine.RulePermission is the only rules module that interprets it.
 data RulePermission = MkRulePermission
-  { -- | Which creatures it covers: Prison Barricade's own text is
-    -- Affected.Matching Filter.IsSource.
+  { -- | Which creatures it covers; its own "this creature" is Affected.Matching Filter.IsSource.
     affected :: Affected.Affected,
-    -- | An "as long as" (CR 611.3a; Drowsing Tyrannodon),
-    -- BlockPermission.while's gate: re-read on every look against the full
-    -- projection, the "you" inside it the source's controller. Nothing grants
-    -- unconditionally.
+    -- | CR 611.3a: an "as long as", re-read on every look, its "you" the source's controller.
     while :: Maybe Condition.Condition,
     -- | The rule it lifts.
     waives :: RuleWaiver.RuleWaiver,
-    -- | CR 508.1b: what an attack it lets may be announced at, read against
-    -- the source's controller (CR 109.5); Nothing is anything. Frenzied
-    -- Saddlebrute's "can attack your opponents and planeswalkers your opponents
-    -- control". Parun.FilterPositionLintSpec's "CR 508.1b no card writes an
-    -- against on a waiver attacking does not ask" keeps it off every other
-    -- waiver.
+    -- | CR 508.1b: what an attack it lets may be aimed at, by CR 109.5's "you"; Nothing is any.
+    --
+    -- (Parun.FilterPositionLintSpec)
     against :: Maybe AimedAt.AimedAt,
-    -- | CR 509.1a: which attackers a block it lets may be declared against,
-    -- matched in the blocker's context; Nothing is any. Dragon Hunter's
-    -- "Dragons". Parun.FilterPositionLintSpec's "CR 509.1a no card writes an
-    -- attackers filter on a waiver blocking does not ask" keeps it off every
-    -- other waiver.
+    -- | CR 509.1a: which attackers it lets be blocked, in the blocker's context; Nothing is any.
+    --
+    -- (Parun.FilterPositionLintSpec)
     attackers :: Maybe (Filter.Filter Keyword.Keyword)
   }
   deriving (Eq, Ord, Show)

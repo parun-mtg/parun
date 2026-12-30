@@ -8,8 +8,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Keyword as Keyword
 
 -- | CR 116.2c: "for this long, you may pay this; if you do, this happens", an
--- action a resolution leaves its controller (Guardian Angel). Parametric in the
--- effect for Parun.Types.PreventNextDamage's reason.
+-- action a resolution leaves its controller (Guardian Angel).
 data LaterPayment effect = MkLaterPayment
   { duration :: Duration.Duration,
     cost :: Cost.Cost Keyword.Keyword,

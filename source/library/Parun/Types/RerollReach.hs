@@ -7,7 +7,6 @@ module Parun.Types.RerollReach where
 data RerollReach
   = -- | The one die the modifier watched (Clam-I-Am's "reroll that die").
     ThatDie
-  | -- | Any number of the dice its payer rolled at the same time, for one
-    -- payment (Monitor Monitor's "reroll one or more dice you rolled").
+  | -- | Any number of the dice its payer rolled at the same time, for one payment.
     AnyOfTheDice
   deriving (Bounded, Enum, Eq, Ord, Show)

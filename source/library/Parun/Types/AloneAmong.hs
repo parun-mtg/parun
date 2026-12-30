@@ -8,7 +8,6 @@ module Parun.Types.AloneAmong where
 data AloneAmong
   = -- | CR 506.5: every other attacker.
     EveryAttacker
-  | -- | CR 506.6: it attacks a player, and no other attacker attacks that
-    -- player.
+  | -- | CR 506.6: it attacks a player, and no other attacker attacks that player.
     AttackersOfItsPlayer
   deriving (Bounded, Enum, Eq, Ord, Show)

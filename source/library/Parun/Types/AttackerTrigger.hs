@@ -10,9 +10,8 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 
 -- | CR 508.3a: "whenever [a creature] attacks", once per declared attacker. The
--- Filter names the creature (Filter.IsSource for the source's own); the
--- condition is a state that holds as it attacks (Kari Zev, Crew of Two's
--- "while you don't control a legendary Monkey"), never re-checked as
+-- Filter names the creature (Filter.IsSource for the source's own); `while` is
+-- a state that holds as it attacks, never re-checked as
 -- TriggeredAbility.intervening would be (CR 603.4).
 data AttackerTrigger = MkAttackerTrigger
   { creature :: Filter.Filter Keyword.Keyword,

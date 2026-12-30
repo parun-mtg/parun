@@ -5,23 +5,18 @@ module Parun.Types.ModeInstance where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ModeIndex as ModeIndex
 
--- | CR 700.2d: one INSTANCE of a chosen mode -- which mode, and which
--- occurrence of it among the ones chosen (0-based). A mode chosen twice may
--- take different targets, so Parun.Engine.Modal qualifies a mode's slot names
--- by this.
+-- | CR 700.2d: one instance of a chosen mode: which mode, and which occurrence
+-- of it among the ones chosen (0-based).
 --
--- Ord is load-bearing, and its field order with it: the spell's own text
--- resolves before every card spliced onto it (CR 702.47b), and within one text
--- modes resolve in ModeIndex order (CR 608.2c), a repeated mode's occurrences
--- adjacent and in order.
+-- Ord, and so the field order, is resolution order: the spell's own text before
+-- every card spliced onto it (CR 702.47b), and within one text ModeIndex order
+-- (CR 608.2c).
 data ModeInstance = MkModeInstance
-  { -- | CR 702.47b: 0 for the spell's own text, k for the k-th card spliced
-    -- onto it, in the order its controller chose.
+  { -- | CR 702.47b: 0 for the spell's own text, k for the k-th card spliced onto it.
     splice :: Natural.Natural,
     index :: ModeIndex.ModeIndex,
     occurrence :: Natural.Natural,
-    -- | CR 608.2c: True for the instance running Parun.Types.Modal's `shared`
-    -- clauses, whose `index` is one past its text's last mode.
+    -- | CR 608.2c: runs Parun.Types.Modal's `shared` clauses, `index` being one past the last mode.
     shared :: Bool
   }
   deriving (Eq, Ord, Show)

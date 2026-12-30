@@ -11,12 +11,15 @@ import qualified Parun.Types.Zone as Zone
 -- then puts the object where the refusing rule says, except a minted Diverted
 -- one, which runEntry has put there.
 data EntryRefusal
-  = -- | CR 614.1a: an EntryRewrite.PayToEnter went unpaid, so "put it into its owner's graveyard instead".
+  = -- | CR 614.1a: an EntryRewrite.PayToEnter went unpaid.
     Unpaid
   | -- | CR 303.4g: it became an Aura as it entered and has nothing legal to enchant.
     Unhosted
   | -- | CR 614.17d: an entry prohibition names it as it would exist on the battlefield.
     Prohibited
-  | -- | CR 614.6: a zone-change redirect sends it to this zone and end instead, shuffling that library where Just (CR 701.24a), as the effect it names (CR 609.1).
+  | -- | CR 614.6: a zone-change redirect sends it to this zone and end instead.
+    --
+    -- Just shuffles that library (CR 701.24a), as the effect it names
+    -- (CR 609.1).
     Diverted Zone.Zone LibraryPosition.LibraryPosition (Maybe (Maybe Cause.Cause))
   deriving (Eq, Ord, Show)

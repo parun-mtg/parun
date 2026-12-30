@@ -9,15 +9,10 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 
 -- | The payload of Parun.Types.CostComponent's Sacrifice arm: CR 701.21a as a
 -- cost, sacrificing exactly this many matching permanents, or every one.
---
--- Parametric in the keyword for the Filter it carries, as
--- Parun.Types.CostComponent is.
 data Sacrifice keyword = MkSacrifice
   { count :: ObjectCount.ObjectCount,
     whichPermanents :: Filter.Filter keyword,
-    -- | What no two sacrificed permanents may share -- Transmutation Font's
-    -- "three artifact tokens with different names" (CR 201.2b). A joint
-    -- condition on the chosen set, which no per-candidate Filter can state.
+    -- | What no two of the sacrificed may share (CR 201.2b), a condition on the whole set.
     differentIn :: Set.Set DifferentIn.DifferentIn
   }
   deriving (Eq, Ord, Show)

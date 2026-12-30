@@ -11,12 +11,9 @@ import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 -- of a matching permanent past that clause of the rule.
 data LoyaltyGrant = MkLoyaltyGrant
   { relaxes :: LoyaltyClause.LoyaltyClause,
-    -- | Which permanents, asked from the effect's source, so `IsSource` is "her
-    -- loyalty abilities".
+    -- | Which permanents, asked from the effect's source.
     permanents :: Filter.Filter Keyword.Keyword,
-    -- | Only the ability of this Parun.Types.ActivatedAbility.name, read as the
-    -- granting ability means it (CR 607.5); Nothing is every loyalty ability
-    -- (Comet, Stellar Pup's ruling). Read beside OncePerTurn alone.
+    -- | CR 607.5: only the ability of this name, Nothing for all; read beside OncePerTurn alone.
     ability :: Maybe AbilityName.AbilityName
   }
   deriving (Eq, Ord, Show)

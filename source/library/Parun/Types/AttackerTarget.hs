@@ -13,8 +13,7 @@ data AttackerTarget
     AnyTarget
   | -- | CR 508.5: a defending player in this relation to CR 109.5's "you".
     Defending PlayerRelation.PlayerRelation
-  | -- | CR 508.3a's second sentence: a permanent CR 508.1b announced that the
-    -- Filter admits.
+  | -- | CR 508.3a's second sentence: a permanent CR 508.1b announced that the Filter admits.
     Permanent (Filter.Filter Keyword.Keyword)
   | -- | CR 508.3a: a player this holds for, read as PlayerRef.Candidate.
     PlayerWho Condition.Condition

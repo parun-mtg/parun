@@ -17,9 +17,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.StickerRef as StickerRef
 
 -- | CR 601.2: the cast-time choices bound to one named slot of a spell or
--- ability on the stack. A record, not a sum, so
--- Parun.Engine.Binding.mergeBinding can combine two environments field by
--- field; a kind absent for this slot is Nothing.
+-- ability on the stack; a kind absent for this slot is Nothing.
 --
 -- Most slots fill one field. A payment of several objects names the same ones
 -- in `targets` and `objects` (Parun.Engine.Binding.setPaid); a DealDamage
@@ -27,80 +25,52 @@ import qualified Parun.Types.StickerRef as StickerRef
 -- `objects` and players into `targets`.
 --
 -- A choice an effect offers does not belong here: CR 608.2d has it announced
--- while applying the effect, so Parun.Engine.Resolve asks and consumes it
--- without storing it.
+-- while applying the effect, and nothing stores it.
 data Binding = MkBinding
-  { -- | CR 601.2c: the targets chosen for this slot; each re-validated at CR
-    -- 608.2b. Nothing and never an empty set: a slot the caster declined (CR
-    -- 115.6) has no binding, which keeps CR 608.2b measuring the slots FILLED.
+  { -- | CR 601.2c: the targets chosen for this slot; each re-validated at CR 608.2b.
+    --
+    -- Nothing and never an empty set for a slot the caster declined (CR 115.6),
+    -- which keeps CR 608.2b measuring the slots FILLED.
     targets :: Maybe (Set.Set Recipient.Recipient),
-    -- | CR 601.2b: the value chosen for a variable in the cost (X), or a number
-    -- the resolution bound, which can be negative (CR 107.1b: a creature's
-    -- power). Read by Quantity.evaluate. Nothing for a slot with no amount.
+    -- | CR 601.2b: the X chosen in the cost, or a number bound, maybe negative (CR 107.1b).
     amount :: Maybe Integer,
-    -- | CR 700.2 / 601.2b: the modes chosen for a modal spell, by index. A Seq and
-    -- not a Set, because CR 700.2d's "You may choose the same mode more than once"
-    -- makes one index appear several times; it is kept sorted ascending by the
-    -- casting path, so ordering IS printed order (CR 608.2c) and resolution reads
-    -- the modes pre-sorted with a repeated mode's occurrences adjacent.
-    -- Stored only under the reserved Binding.chosenModes slot. Nothing elsewhere.
+    -- | CR 700.2 / 601.2b: the modes chosen for a modal spell, only under the chosenModes slot.
+    --
+    -- Kept sorted ascending by the casting path, so that resolution reads
+    -- printed order (CR 608.2c). A Seq, since one mode can be chosen several
+    -- times (CR 700.2d).
     modes :: Maybe (Seq.Seq ModeIndex.ModeIndex),
-    -- | CR 707.2 / 707.5: the copiable-value snapshot a permanent copies AS IT
-    -- ENTERS. Stored only under Parun.Engine.Binding's reserved copy slots; the
-    -- layer fold reads it as the layer-1 seed. Nothing for a non-copy object.
+    -- | CR 707.2 / 707.5: the copiable values it copies AS IT ENTERS, only under the copy slots.
     copy :: Maybe ProjectedCharacteristics.ProjectedCharacteristics,
-    -- | EVERY object one instruction produced or acted on, for a card that
-    -- refers back to all of them at once -- CR 111.1's minted tokens (Thatcher
-    -- Revolt), the incarnations CR 400.7 mints in a public zone (Act on
-    -- Impulse, CR 400.7j), and the permanents a destruction destroyed (Rampage
-    -- of the Clans), gone by the time anything reads them. Also the several
-    -- objects one cost payment took (Parun.Engine.Binding.setPaid).
+    -- | EVERY object one instruction produced or acted on, or one cost payment took, in that order.
     --
-    -- Not more members of `targets`: such a slot is a definition, never a
-    -- target (CR 115.10a), so CR 608.2b's illegal-target check does not reach
-    -- it.
+    -- Not more members of `targets`: such a slot is never a target
+    -- (CR 115.10a), so CR 608.2b's illegal-target check must not reach it.
     --
-    -- Three writers fill BOTH: a payment of several objects, with the same
-    -- objects (setPaid), and a DealDamage `damaged` slot (dealDamage) and a
-    -- cast trigger's `castSpellTargets` (setCastSpellTargets), with disjoint
-    -- recipients. No other slot does: a card reaching it would have to declare
-    -- a delayed ability's target slot under a name its own Create or MoveToZone
-    -- defines, which Parun.CardSpec rejects.
-    --
-    -- A Seq in the order the objects were produced in, which Effect.Sacrifice
-    -- acts in, one member at a time.
+    -- Only three writers fill BOTH: Parun.Engine.Binding.setPaid with the same
+    -- objects, and dealDamage and setCastSpellTargets with disjoint recipients
+    -- (Parun.CardSpec).
     objects :: Maybe (Seq.Seq ObjectId.ObjectId),
-    -- | CR 123.6e's "that sticker": the sticker an Effect.PutSticker placed,
-    -- under its @bound@ slot. Nothing for every other slot.
+    -- | CR 123.6e's "that sticker": the one an Effect.PutSticker placed, under its @bound@ slot.
     sticker :: Maybe StickerRef.StickerRef,
-    -- | CR 701.38a: a player vote's tally, every candidate keyed, zeros included
-    -- (Parun.Types.VotePlayers). Nothing for every other slot.
+    -- | CR 701.38a: a player vote's tally, every candidate keyed, zeros included.
     votes :: Maybe (Map.Map PlayerId.PlayerId Natural.Natural),
-    -- | CR 601.2d: the division announced among this target slot's targets,
-    -- each at least one; CR 115.7f keeps it through a change of targets. Also
-    -- CR 608.2d's, among the `objects` an Effect.Divide chose, and the
-    -- counters an Effect.PutCounters settled on each of its `objects` (CR
-    -- 122.6). Nothing for an undivided slot.
+    -- | CR 601.2d: the division announced among this slot's targets, each at least one (CR 115.7f).
+    --
+    -- Also CR 608.2d's, among the `objects` an Effect.Divide chose, and the
+    -- counters an Effect.PutCounters settled on each of its `objects`
+    -- (CR 122.6).
     division :: Maybe (Map.Map Recipient.Recipient Natural.Natural),
-    -- | CR 608.2f: the `amount` each member of a loop bound under this name, for
-    -- a later loop of the same resolution to read member by member -- Liege of
-    -- the Hollows' "then each player creates a number of ... tokens equal to
-    -- the amount of mana they paid this way". Written by Parun.Engine.Resolve.Arms.Zones's forEach as the
-    -- loop ends, and by its vote beside a word's tally, each voter's own
-    -- ballots for it, and beside an object vote's objects, each voted-for
-    -- object's tally (CR 701.38a); Nothing for every other slot.
+    -- | CR 608.2f: the `amount` each member of a loop bound here, for a later loop to read.
+    --
+    -- Also each voter's own ballots for a word, and each voted-for object's
+    -- tally (CR 701.38a).
     perMember :: Maybe (Map.Map Recipient.Recipient Integer),
-    -- | CR 118.12 / 603.2: the mana a resolution-time payment spent, under
-    -- Parun.Engine.Binding's reserved paidMana slot -- on the resolving object
-    -- that offered it, and on a trigger of the act it marks (PayGate.marks),
-    -- Balduvian Fallen's "each {B} or {R} spent this way"; and CR 106.12a's
-    -- types of mana produced, a unit each, under producedMana (C.A.M.P.).
-    -- Nothing elsewhere.
+    -- | CR 118.12 / 603.2: the mana a resolution-time payment spent, under the paidMana slot.
+    --
+    -- Under producedMana, CR 106.12a's types of mana produced, a unit each.
     mana :: Maybe Mana.Mana,
-    -- | CR 122.6 / 603.2: the kinds of counter a counter trigger's event moved
-    -- and how many of each, under Parun.Engine.Binding's reserved thoseKinds
-    -- slot (Aragorn, Company Leader's "those kinds of counters", Captain Marvel,
-    -- Apex Avenger's "the same number and kind"). Nothing elsewhere.
+    -- | CR 122.6 / 603.2: the counters a counter trigger's event moved, under thoseKinds.
     kinds :: Maybe (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
   }
   deriving (Eq, Ord, Show)

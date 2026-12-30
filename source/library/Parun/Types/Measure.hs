@@ -4,9 +4,7 @@ module Parun.Types.Measure where
 
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 
--- | A numeric characteristic read off an object's projected view
--- (Parun.Engine.Filter.measureOf), by a Parun.Types.Filter comparison or a
--- Parun.Types.Quantity.
+-- | A numeric characteristic read off an object's projected view (Parun.Engine.Filter.measureOf).
 data Measure
   = -- | CR 208.1: power.
     Power
@@ -32,22 +30,19 @@ data Measure
     UnlockedDoors
   | -- | CR 709.5c / 709.5j: how many locked doors a permanent has.
     LockedDoors
-  | -- | CR 700.2d / 700.2e: how many times its controller chose a mode for a
-    -- modal spell, a repeated mode counting each time.
+  | -- | CR 700.2d / 700.2e: how many modes were chosen for a modal spell, repeats counting.
     ModesChosen
-  | -- | CR 115.9a / 601.2c: how many targets a stack object had chosen, an object counted once per instance of the word "target".
+  | -- | CR 115.9a / 601.2c: how many targets a stack object had chosen, once per word "target".
     TargetCount
   | -- | CR 602.1 / 113.2c: how many activated abilities the object has, each instance counting.
     ActivatedAbilityCount
-  | -- | CR 702.164b: the sum of the N of every ability of that keyword family
-    -- the object has.
+  | -- | CR 702.164b: the sum of the N of every ability of that keyword family the object has.
     TotalKeywordValue KeywordFamily.KeywordFamily
   | -- | CR 601.2i: a spell's place among every spell cast this turn, itself included.
     CastOrdinal
   deriving (Eq, Ord, Show)
 
--- | Every value. Parun.Codec.MeasureSpec's "lists every constructor" case
--- proves none the codec reads is left out.
+-- | Every value (Parun.Codec.MeasureSpec).
 every :: [Measure]
 every =
   [ Power,

@@ -9,8 +9,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- the whole (CR 701.23a), still a search of that library:
 -- docs/decisions/whether-a-search-printed-over-a-portion-of-a-library-searches-that-library.md.
 data SearchPortion
-  = -- | The library's top that many cards: Assemble the Team's "the top third of your library" (CR 701.23a).
+  = -- | CR 701.23a: the library's top that many cards.
     Top Quantity.Quantity
-  | -- | The library cards the slot names: Phyrexian Portal's "the other pile" (CR 700.3c).
+  | -- | The library cards the slot names, as a pile of it is (CR 700.3c).
     Among SlotName.SlotName
   deriving (Eq, Ord, Show)

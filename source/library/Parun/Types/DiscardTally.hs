@@ -7,11 +7,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.WhichTurn as WhichTurn
 
--- | CR 701.9a / 608.2i: which of a player's discards Parun.Types.TurnTally's
--- CardsDiscarded counts -- Yidaro, Wandering Monster's "if you've cycled a card
--- named Yidaro, Wandering Monster four or more times this game".
---
--- `filter` shadows the Prelude's, for the reason Parun.Types.Count's does.
+-- | CR 701.9a / 608.2i: which of a player's discards Parun.Types.TurnTally's CardsDiscarded counts.
 data DiscardTally = MkDiscardTally
   { -- | Which discards count, a trigger's DiscardWay (CR 702.29c's cycle).
     way :: DiscardWay.DiscardWay,

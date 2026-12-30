@@ -10,74 +10,48 @@ module Parun.Types.KeywordFamily where
 -- card names it yet, and none for the nullary ones but Trample, whose variant
 -- is a second nullary keyword (CR 702.19c): any other nullary family would give
 -- "a creature with flying" two spellings.
---
--- Payload-free: a representative keyword (HasKeywordFamily (Toxic 2) meaning
--- "any toxic") would make two structurally different values observably equal.
---
--- It imports nothing, so Parun.Types.Filter can name this type concretely while
--- keeping the `keyword` parameter that CR 702.14c's landwalk filter and CR
--- 702.37a's morph cost force on it. A family type that named Keyword would
--- reopen that cycle.
 data KeywordFamily
-  = -- | CR 702.6a: equip [cost]. Bureau Headmaster's "equip abilities you
-    -- activate cost {1} less to activate" is the card asking, through
-    -- Parun.Types.ActivationCriteria's @grantedBy@ rather than through a
-    -- Filter.
+  = -- | CR 702.6a: equip [cost].
     Equip
   | -- | CR 702.11d: hexproof from [quality].
     Hexproof
   | -- | CR 702.14a: "[type]walk".
     Landwalk
-  | -- | CR 702.16a: protection from [quality]. The family a card writing "a
-    -- creature with protection" names, as against protection from black
-    -- (Akroma, Vision of Ixidor), and Shay Cormac's "lose protection".
+  | -- | CR 702.16a: protection from [quality].
     Protection
   | -- | CR 702.19a, 702.19c: trample and its variant trample over planeswalkers.
     Trample
-  | -- | CR 702.21a: ward [cost]. The family a card writing "a creature with
-    -- ward" names, as against ward {2}; Shay Cormac's "lose ward".
+  | -- | CR 702.21a: ward [cost].
     Ward
-  | -- | CR 702.22b: "bands with other [quality]". Shelkin Brownie's "loses all
-    -- 'bands with other' abilities" is the card asking.
+  | -- | CR 702.22b: "bands with other [quality]".
     BandsWithOther
   | -- | CR 702.23a: rampage N.
     Rampage
-  | -- | CR 702.24a: cumulative upkeep [cost]. The family a card writing "a
-    -- permanent with cumulative upkeep" names, as against cumulative upkeep
-    -- {1}.
+  | -- | CR 702.24a: cumulative upkeep [cost].
     CumulativeUpkeep
   | -- | CR 702.27a: buyback [cost].
     Buyback
   | -- | CR 702.29a: cycling [cost], and CR 702.29e's typecycling.
     Cycling
-  | -- | CR 702.30a: echo [cost]. The family a card writing "a permanent with
-    -- echo" names, as against echo {1}{G}.
+  | -- | CR 702.30a: echo [cost].
     Echo
   | -- | CR 702.32a: fading N.
     Fading
-  | -- | CR 702.33a: kicker [cost], with CR 702.33c's multikicker ("a multikicker
-    -- cost is a kicker cost") and CR 702.33h's sticker kicker ("means Kicker").
+  | -- | CR 702.33a: kicker [cost], CR 702.33c's multikicker and CR 702.33h's sticker kicker.
     Kicker
   | -- | CR 702.34a: flashback [cost].
     Flashback
   | -- | CR 702.196a: beam me up [cost].
     BeamMeUp
-  | -- | CR 702.37a: morph [cost]. CR 702.37e writes this family in the CR's own
-    -- voice -- "a face-down permanent you control with A MORPH ABILITY" -- and
-    -- Backslide's "target creature with a morph ability" is the card asking
-    -- (#920).
+  | -- | CR 702.37a: morph [cost].
     Morph
-  | -- | CR 702.38a: amplify N. The family a card writing "a creature with
-    -- amplify" names, as against amplify 2.
+  | -- | CR 702.38a: amplify N.
     Amplify
-  | -- | CR 702.41a: affinity for [text]. The family a card writing "a spell with
-    -- affinity" names, as against affinity for artifacts.
+  | -- | CR 702.41a: affinity for [text].
     Affinity
   | -- | CR 702.42a: entwine [cost].
     Entwine
-  | -- | CR 702.43a: modular N. Arcbound Overseer's "each creature you control
-    -- with modular" is the card asking, over an Arcbound Worker whose modular 1
-    -- is not the Overseer's 6.
+  | -- | CR 702.43a: modular N.
     Modular
   | -- | CR 702.45a: bushido N.
     Bushido
@@ -87,23 +61,13 @@ data KeywordFamily
     Splice
   | -- | CR 702.48a: [quality] offering.
     Offering
-  | -- | CR 702.49a: ninjutsu [cost], and CR 702.49d's commander ninjutsu, a
-    -- variant of it. Silver-Fur Master's "ninjutsu abilities you activate cost
-    -- {1} less to activate" is the card asking, through
-    -- Parun.Types.ActivationCriteria's @grantedBy@ rather than through a
-    -- Filter.
+  | -- | CR 702.49a: ninjutsu [cost], and CR 702.49d's commander ninjutsu.
     Ninjutsu
-  | -- | CR 702.52a: dredge N. The family "a card with dredge" would name, as
-    -- against dredge 3.
+  | -- | CR 702.52a: dredge N.
     Dredge
-  | -- | CR 702.54a: bloodthirst N, and CR 702.54b's bloodthirst X with it -- the
-    -- family is what "a creature with bloodthirst" names, which is the shape a
-    -- card would ask in.
+  | -- | CR 702.54a: bloodthirst N, and CR 702.54b's bloodthirst X.
     Bloodthirst
-  | -- | CR 702.62a: suspend N--[cost]. The family a card would name "a card with
-    -- suspend" by, as against suspend 1--{R}; CR 701.56a's time travel asks
-    -- that question of the keyword itself
-    -- (Parun.Engine.TimeTravel.suspendedCandidates).
+  | -- | CR 702.62a: suspend N--[cost].
     Suspend
   | -- | CR 702.63a: vanishing N.
     Vanishing
@@ -113,29 +77,25 @@ data KeywordFamily
     Absorb
   | -- | CR 702.65a: aura swap [cost].
     AuraSwap
-  | -- | CR 702.67a: fortify [cost]. Equip's family one rule over.
+  | -- | CR 702.67a: fortify [cost].
     Fortify
   | -- | CR 702.68a: frenzy N.
     Frenzy
   | -- | CR 702.70a: poisonous N.
     Poisonous
-  | -- | CR 702.72a: champion an [object]. The family a card writing "a creature
-    -- with champion" names, as against champion a Merfolk.
+  | -- | CR 702.72a: champion an [object].
     Champion
-  | -- | CR 702.74a: evoke [cost]; the family Quantity.CastUsing names.
+  | -- | CR 702.74a: evoke [cost].
     Evoke
-  | -- | CR 702.75a: hideaway N. The family a card writing "a permanent with
-    -- hideaway" names, as against hideaway 4.
+  | -- | CR 702.75a: hideaway N.
     Hideaway
-  | -- | CR 702.76a: prowl [cost]; the family Quantity.CastUsing names for Morsel
-    -- Theft's "if this spell's prowl cost was paid".
+  | -- | CR 702.76a: prowl [cost].
     Prowl
   | -- | CR 702.77a: reinforce N-[cost].
     Reinforce
   | -- | CR 702.82a: devour N.
     Devour
-  | -- | CR 702.84a: unearth [cost]. The family Malfegor Avatar's "if it was
-    -- unearthed" names (Filter.EnteredUsing), as against unearth {B}.
+  | -- | CR 702.84a: unearth [cost].
     Unearth
   | -- | CR 702.128a: embalm [cost].
     Embalm
@@ -143,31 +103,25 @@ data KeywordFamily
     Eternalize
   | -- | CR 702.86a: annihilator N.
     Annihilator
-  | -- | CR 702.87a: level up [cost]. The family a card writing "a creature with
-    -- level up" names, as against level up {W}.
+  | -- | CR 702.87a: level up [cost].
     LevelUp
-  | -- | CR 702.104a: tribute N. The family "a creature with tribute" names, as
-    -- against tribute 3.
+  | -- | CR 702.104a: tribute N.
     Tribute
   | -- | CR 702.107a: outlast [cost].
     Outlast
-  | -- | CR 702.109a: dash [cost]; the family Quantity.CastUsing names.
+  | -- | CR 702.109a: dash [cost].
     Dash
   | -- | CR 702.112a: renown N.
     Renown
-  | -- | CR 702.113a: awaken N--[cost]; the family Quantity.CastUsing names, which
-    -- is how Part the Waterveil's clause asks rule 702.113a's "if this spell's
-    -- awaken cost was paid".
+  | -- | CR 702.113a: awaken N--[cost].
     Awaken
   | -- | CR 702.120a: escalate [cost].
     Escalate
   | -- | CR 702.122a: crew N.
     Crew
-  | -- | CR 702.124i: partner—[text], whichever of the four (Akroma,
-    -- Vision of Ixidor's "partner", CR 702.124n).
+  | -- | CR 702.124i: partner—[text], whichever of the four (CR 702.124n).
     PartnerText
-  | -- | CR 702.124j: partner with [name], whichever name (Akroma, Vision of
-    -- Ixidor's "partner", CR 702.124n).
+  | -- | CR 702.124j: partner with [name], whichever name (CR 702.124n).
     PartnerWith
   | -- | CR 702.123a: fabricate N.
     Fabricate
@@ -175,59 +129,45 @@ data KeywordFamily
     Afflict
   | -- | CR 702.135a: afterlife N.
     Afterlife
-  | -- | CR 702.138a: escape--[cost]. The family a card writing "a creature card
-    -- with escape" would name, as against escape--{4}{G}.
+  | -- | CR 702.138a: escape--[cost].
     Escape
   | -- | CR 702.94a: miracle [cost].
     Miracle
-  | -- | CR 702.162a: more than meets the eye [cost]. The family a card writing
-    -- "a card with more than meets the eye" would name, as against more than
-    -- meets the eye {1}{W}.
+  | -- | CR 702.162a: more than meets the eye [cost].
     MoreThanMeetsTheEye
-  | -- | CR 702.164a: toxic N. The family Flensing Raptor's "another target
-    -- creature you control with toxic" names.
+  | -- | CR 702.164a: toxic N.
     Toxic
-  | -- | CR 702.165a: backup N. The family a card writing "a creature with
-    -- backup" would name, as against backup 1.
+  | -- | CR 702.165a: backup N.
     Backup
-  | -- | CR 702.168a: disguise [cost]. CR 702.168d writes this family in the CR's
-    -- own voice -- "a face-down permanent you control with A DISGUISE ABILITY"
-    -- -- and CR 701.58d names it again.
+  | -- | CR 702.168a: disguise [cost].
     Disguise
-  | -- | CR 702.152a: blitz [cost]; the family Quantity.CastUsing names.
+  | -- | CR 702.152a: blitz [cost].
     Blitz
-  | -- | CR 702.117a: surge [cost]. The family a card writing "a card with surge"
-    -- would name.
+  | -- | CR 702.117a: surge [cost].
     Surge
-  | -- | CR 702.137a: spectacle [cost]; the family Quantity.CastUsing names.
+  | -- | CR 702.137a: spectacle [cost].
     Spectacle
-  | -- | CR 702.173a: freerunning [cost]; the family Quantity.CastUsing names.
+  | -- | CR 702.173a: freerunning [cost].
     Freerunning
   | -- | CR 702.170a: plot [cost].
     Plot
-  | -- | CR 702.171a: saddle N. The family a card writing "a creature with
-    -- saddle" names, as against saddle 2.
+  | -- | CR 702.171a: saddle N.
     Saddle
   | -- | CR 702.143a: foretell [cost].
     Foretell
-  | -- | CR 702.139a: companion--[condition]. The family a card writing "a card
-    -- with companion" would name, as against Zirda's own condition.
+  | -- | CR 702.139a: companion--[condition].
     Companion
   | -- | CR 702.103a: bestow [cost].
     Bestow
-  | -- | CR 702.160a: prototype [cost] -- [power]\/[toughness]. The family a card
-    -- writing "a card with prototype" would name, as against one prototype
-    -- card's own inset frame.
+  | -- | CR 702.160a: prototype [cost] -- [power]\/[toughness].
     Prototype
-  | -- | CR 702.140a: mutate [cost]. Otrimi, the Ever-Playful's "creature card
-    -- with mutate" asks.
+  | -- | CR 702.140a: mutate [cost].
     Mutate
   | -- | CR 702.157a: squad [cost].
     Squad
   | -- | CR 702.175a: offspring [cost].
     Offspring
-  | -- | CR 702.174a: gift a [something]. The family a card writing "a spell with
-    -- gift" would name, as against one card's own [something].
+  | -- | CR 702.174a: gift a [something].
     Gift
   | -- | CR 702.56a: replicate [cost].
     Replicate
@@ -237,9 +177,7 @@ data KeywordFamily
     Ripple
   | -- | CR 702.153a: casualty N.
     Casualty
-  | -- | CR 702.187b / 702.187c: mayhem, with a cost or without; the family
-    -- Quantity.CastUsing names for Sandman's Quicksand's "if this spell's
-    -- mayhem cost was paid".
+  | -- | CR 702.187b / 702.187c: mayhem, with a cost or without.
     Mayhem
   | -- | CR 702.35a: madness [cost].
     Madness
@@ -247,47 +185,39 @@ data KeywordFamily
     Scavenge
   | -- | CR 702.141a: encore [cost].
     Encore
-  | -- | CR 702.148a: cleave [cost]; the family Quantity.CastUsing names for Path
-    -- of Peril.
+  | -- | CR 702.148a: cleave [cost].
     Cleave
-  | -- | CR 702.96a: overload [cost]; the family Quantity.CastUsing names for
-    -- Cyclonic Rift's two readings.
+  | -- | CR 702.96a: overload [cost].
     Overload
-  | -- | CR 702.194a: teamwork N; the family Agent Maria Hill's "tapped to pay a
-    -- teamwork cost" names.
+  | -- | CR 702.194a: teamwork N.
     Teamwork
-  | -- | CR 702.188a: web-slinging [cost]; the family Quantity.CastUsing names for
-    -- Spiders-Man, Heroic Horde's "if they were cast using web-slinging".
+  | -- | CR 702.188a: web-slinging [cost].
     WebSlinging
-  | -- | CR 702.190a: sneak [cost]; the family Ninja Teen's "using their sneak
-    -- abilities" names on its graveyard permission, and Quantity.CastUsing names
-    -- for Leonardo, Leader in Blue's "if his sneak cost was paid".
+  | -- | CR 702.190a: sneak [cost].
     Sneak
   | -- | CR 702.181a: mobilize N.
     Mobilize
   | -- | CR 702.189a: firebending N.
     Firebending
-  | -- | CR 702.119a: emerge [cost], Adipose Offspring's "emerge cost was paid".
+  | -- | CR 702.119a: emerge [cost].
     Emerge
   | -- | CR 702.53a: transmute [cost].
     Transmute
   | -- | CR 702.71a: transfigure [cost].
     Transfigure
-  | -- | CR 702.185a: warp [cost] (Blade of the Swarm's "exiled card with warp").
+  | -- | CR 702.185a: warp [cost].
     Warp
   | -- | CR 702.146a: disturb [cost].
     Disturb
   | -- | CR 702.180a: harmonize [cost].
     Harmonize
-  | -- | CR 702.176a: impending N--[cost]; the family Quantity.CastUsing names
-    -- for rule 702.176a's "this permanent's impending cost was paid".
+  | -- | CR 702.176a: impending N--[cost].
     Impending
   | -- | CR 702.151a: reconfigure [cost].
     Reconfigure
   | -- | CR 702.167a: craft with [materials] [cost].
     Craft
-  | -- | CR 717.2: a class level bar, whatever its level; CR 717.2c's "to gain a
-    -- Class level".
+  | -- | CR 717.2: a class level bar, whatever its level (CR 717.2c).
     ClassLevel
   | -- | CR 701.43d: exert, gated or not.
     Exert

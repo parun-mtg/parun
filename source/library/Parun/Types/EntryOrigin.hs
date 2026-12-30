@@ -13,11 +13,9 @@ import qualified Parun.Types.Zone as Zone
 -- a count its entry makes still finds it (Parun.Engine.Projection.boardAsEntering).
 data EntryOrigin = MkEntryOrigin
   { zone :: Zone.Zone,
-    -- | CR 400.1: the player whose library, hand or graveyard held it; Nothing
-    -- for a shared zone.
+    -- | CR 400.1: the player whose library, hand or graveyard held it; Nothing in a shared zone.
     holder :: Maybe PlayerId.PlayerId,
-    -- | Its index from the head of that pile; 0 in a shared zone, which keeps
-    -- no order.
+    -- | Its index from the head of that pile; 0 in a shared zone, which keeps no order.
     index :: Natural.Natural,
     -- | CR 122.1a: the counters on it there, which a count of its power reads.
     counters :: Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural

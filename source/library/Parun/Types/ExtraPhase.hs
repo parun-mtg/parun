@@ -7,8 +7,7 @@ module Parun.Types.ExtraPhase where
 data ExtraPhase
   = -- | CR 501.1's three steps.
     ExtraBeginning
-  | -- | CR 500.10: a beginning phase holding only its upkeep step, what an
-    -- added upkeep step after a phase is.
+  | -- | CR 500.10: a beginning phase holding only its upkeep step.
     ExtraUpkeep
   | -- | CR 506.1's five steps.
     ExtraCombat

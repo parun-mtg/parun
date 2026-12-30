@@ -7,11 +7,9 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.OwnPrice as OwnPrice
 
--- | A rule-702 keyword whose whole payload is one [cost], named WITHOUT that
+-- | A rule-702 keyword whose whole payload is one [cost], named without that
 -- cost: what Parun.Types.Modification's GainKeywordAtManaCost hands out, priced
 -- at the receiving card's own mana cost (CR 202.1a), as a payload changes it.
--- One constructor per keyword a printed "the [keyword] cost is equal to its mana
--- cost" grants.
 data CostKeyword
   = -- | CR 702.34a (Lier, Disciple of the Drowned).
     Flashback
@@ -35,7 +33,7 @@ data CostKeyword
     Replicate
   | -- | CR 702.119a (Herigast, Erupting Nullkite).
     Emerge
-  | -- | CR 702.138a (Confession Dial), the mana cost plus exiling this many other cards from your graveyard.
+  | -- | CR 702.138a: the mana cost plus exiling this many other cards from your graveyard.
     Escape Natural.Natural
   | -- | CR 702.196a (Scotty, Miracle Worker), with Parun.Types.BeamMeUp's unreturnable.
     BeamMeUp (Maybe (Filter.Filter Keyword.Keyword))

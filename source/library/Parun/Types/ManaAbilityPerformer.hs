@@ -19,38 +19,19 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 
--- | CR 405.6c: how the closed half runs the NON-MANA effects of a mana ability.
--- CR 605.3b gives such an ability no stack object, so the payment path has to
--- run it where it stands.
+-- | CR 405.6c: how the payment path runs a mana ability's non-mana effects
+-- where it stands (CR 605.3b), passed in because Parun.Engine.Resolve sits
+-- above Parun.Engine.Cost.
 --
--- A PARAMETER rather than an import because Parun.Engine.Resolve sits ABOVE
--- Parun.Engine.Cost in the module graph. Built by
--- Parun.Engine.Resolve.Effect.performManaAbility around CR 730.1a's subgame
--- runner, which a triggered mana ability can need (CR 605.4a).
---
--- Deliberately has NO default: one would silently drop the damage Ancient Tomb
--- charges for its mana at whichever call site forgot it.
---
--- A RECORD, so that everything else the payment path needs from Resolve rides
--- the same injection.
+-- No default: one would silently drop the damage Ancient Tomb deals at
+-- whichever call site forgot it.
 data ManaAbilityPerformer = MkManaAbilityPerformer
-  { -- | CR 405.6c / 608.2c: the ability's source, its name (CR 613.1f), its
-    -- controller, the slots its earlier clauses bound, and the non-mana
-    -- effects to run; answers those slots with the ones these effects bound
-    -- added.
+  { -- | CR 405.6c / 608.2c: run these effects, and answer the slots with those they bound added.
     effects :: ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)] -> Game.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)),
-    -- | CR 605.4a: apply one triggered mana ability where it stands, without
-    -- putting it on the stack. Parun.Engine.Cost.tapForManaWith gathers and
-    -- classifies (Parun.Engine.ManaAbility.isTriggeredManaAbility); this runs the
-    -- ability's effects.
+    -- | CR 605.4a: apply one triggered mana ability where it stands, without the stack.
     triggered :: PendingTrigger.PendingTrigger -> Game.Game (),
-    -- | CR 118.12: offer one clause's resolution cost -- the source, its
-    -- controller, the clause's ordinal and gate, and the answers already
-    -- recorded by ordinal (PayGate.offeredAt) -- and say whether the clause
-    -- happens. Rhystic Cave's "unless any player pays {1}".
+    -- | CR 118.12: offer a clause's cost, given the answers so far by ordinal; says if it happens.
     payGate :: ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Natural)) -> Game.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Natural))),
-    -- | What the payment path reaches of the resolver: CR 614.11a's queued
-    -- effects, CR 706's roll (a cost's own, Pokey, the Scallywagg's instead of
-    -- a cost's coin flip, the planar die) and CR 705.1's reflip window.
+    -- | CR 614.11a's queued effects, CR 706's roll and CR 705.1's reflip window.
     settle :: Settle.Settle
   }

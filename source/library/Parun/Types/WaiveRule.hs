@@ -8,22 +8,17 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.RuleWaiver as RuleWaiver
 
--- | CR 611.2a / 611.2c's resolution-generated rule permission, lifting
--- 'waives' for the creatures 'affected' describes, for 'duration'. Johan's
--- "attacking doesn't cause creatures you control to tap this combat if Johan
--- is untapped" is @WaiveRule UntilEndOfCombat (creatures you control)
--- AttackTap (Johan untapped)@.
+-- | CR 611.2a / 611.2c: a resolution's rule permission, lifting 'waives' for
+-- the creatures 'affected' describes, for 'duration'.
 --
--- An effect rather than a granted Parun.Types.RulePermission: it modifies no
--- characteristic, so a later loss of abilities (CR 613.1f) or change of
--- control of its source leaves it, and a creature arriving later is inside the
--- class.
+-- It modifies no characteristic, so a later loss of abilities (CR 613.1f) or
+-- change of control of its source leaves it, and a creature arriving later is
+-- inside the class.
 data WaiveRule = MkWaiveRule
   { duration :: Duration.Duration,
     affected :: Filter.Filter Keyword.Keyword,
     waives :: RuleWaiver.RuleWaiver,
-    -- | Re-read on every look, Parun.Types.RulePermission.while's gate; the
-    -- "you" inside it the stored controller. Nothing waives unconditionally.
+    -- | Re-read on every look, "you" being the stored controller; Nothing waives unconditionally.
     while :: Maybe Condition.Condition
   }
   deriving (Eq, Ord, Show)

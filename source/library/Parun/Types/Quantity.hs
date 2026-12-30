@@ -63,72 +63,48 @@ import qualified Parun.Types.VotesReceived as VotesReceived
 
 -- | A number that may not be a literal number.
 --
--- Deliberately no Num instance: it would be lawless and partial, and
--- fromInteger would erase the distinction this type draws.
+-- Deliberately no Num instance: fromInteger would erase the distinction this
+-- type draws.
 --
--- Arms that name no object (Measure, ObjectCounters, HasDesignation, ...) read
--- the object the evaluation is aimed at, most of them through the injected
+-- Arms that say "the object" (Measure, ObjectCounters, HasDesignation, ...)
+-- read the one the evaluation is aimed at, most of them through the injected
 -- view, which is what lets CR 608.2h last known information answer for an
 -- object that is gone; AgainstSlot and AgainstExiledPile aim them elsewhere.
 data Quantity
   = Literal Integer
-  | -- | CR 202.3 / 208.1: that projected characteristic of the object this
-    -- quantity is evaluated against.
+  | -- | CR 202.3 / 208.1: that projected characteristic of the object.
     Measure Measure.Measure
-  | -- | Alchemy's intensity of the object this quantity is evaluated against
-    -- (Static Discharge), which no CR rule names; see
-    -- Parun.Types.ProjectedCharacteristics.intensity.
+  | -- | Alchemy's intensity of the object, which no CR rule names.
     Intensity
-  | -- | CR 107.4 / 202.1: how many symbols of that kind the mana cost of the
-    -- object this quantity is evaluated against holds (Namor the Sub-Mariner).
+  | -- | CR 107.4 / 202.1: how many symbols of that kind the object's mana cost holds.
     ManaSymbolCount ManaSymbolKind.ManaSymbolKind
-  | -- | A number an earlier effect of the same resolution bound at that slot;
-    -- Nothing when it holds no amount. CR 601.2b's X is this arm, at
-    -- Parun.Engine.Binding.variableX.
+  | -- | A number this resolution bound at that slot, or CR 601.2b's X; Nothing when it holds none.
     InSlot SlotName.SlotName
-  | -- | CR 601.2d / 608.2d: the part of that slot's division given to the
-    -- recipient the amount is read for (Parun.Types.TargetSlot's `divided`, an
-    -- Effect.Divide's, or the counters an Effect.PutCounters' `slot` settled
-    -- on it); Nothing for a recipient it gave nothing.
+  | -- | CR 601.2d / 608.2d: the recipient's part of that slot's division; Nothing if given none.
     Share SlotName.SlotName
-  | -- | CR 701.4b: 1 if that slot of the surrounding announcement names at
-    -- least one object or holds an amount, else 0 (Osseous Exhale's "if a
-    -- Dragon was beheld"). Reads the BINDING and never the board, so a beheld
-    -- permanent bounced in response still counts.
+  | -- | CR 701.4b: 1 if that slot's binding names an object, gone or not, or an amount, else 0.
     WasBound SlotName.SlotName
-  | -- | CR 608.2i: how many objects and players that slot of the surrounding
-    -- announcement names, off the binding as WasBound reads it -- Screaming
-    -- Swarm's "mills that many", over the attackers its trigger bound.
+  | -- | CR 608.2i: how many objects and players that slot's binding names, gone or not.
     BoundCount SlotName.SlotName
-  | -- | CR 123.6e: the unique vowels on the sticker that slot holds; 0 when it
-    -- holds none.
+  | -- | CR 123.6e: the unique vowels on the sticker that slot holds; 0 when it holds none.
     UniqueVowelsOnSticker SlotName.SlotName
-  | -- | CR 701.38a: the votes a player received in the player vote whose tally a
-    -- slot holds; 0 for a player or slot the tally does not hold.
+  | -- | CR 701.38a: the votes a player received in the slot's tally; 0 where it does not hold them.
     VotesReceived VotesReceived.VotesReceived
-  | -- | CR 123.6d: how many of these letters, either case, are on the name
-    -- stickers on the object this is evaluated against.
+  | -- | CR 123.6d: how many of these letters, either case, are on the object's name stickers.
     LettersOnNameStickers Text.Text
-  | -- | CR 123.6: how many name stickers passing the test are on the object
-    -- this is evaluated against.
+  | -- | CR 123.6: how many name stickers passing the test are on the object.
     NameStickers NameStickerTest.NameStickerTest
-  | -- | CR 123.8a: the printed power on the P/T stickers on the object this is
-    -- evaluated against, summed (Ambassador Blorpityblorpboop).
+  | -- | CR 123.8a: the printed power on the object's P/T stickers, summed.
     PowerOfStickers
   | -- | CR 123.8a: the printed toughness on them, summed.
     ToughnessOfStickers
-  | -- | CR 208.2 / 208.2a: the printed star -- notation, which the projection
-    -- seed substitutes (Projection.baseCharacteristics) and evaluate answers
-    -- Nothing for.
+  | -- | CR 208.2 / 208.2a: the printed star, substituted by the projection; evaluate says Nothing.
     Star
   | -- | CR 107.1: a calculation over inner quantities; see Parun.Types.Arithmetic.
     Arithmetic (Arithmetic.Arithmetic Quantity)
-  | -- | CR 107.1: the value, lowered to each limit that names a number; see
-    -- Parun.Types.AtMost.
+  | -- | CR 107.1: the value, lowered to each limit that names a number.
     AtMost (AtMost.AtMost Quantity)
-  | -- | A quantity that counts game state (CR 208.2a, CR 608.2h); see
-    -- Parun.Types.Count. The payload is `Count Quantity` so Aggregation.Greatest
-    -- recurses through the data rather than a module cycle.
+  | -- | A quantity that counts game state (CR 208.2a, CR 608.2h).
     Count (Count.Count Quantity)
   | -- | CR 106.4: a count of a mana pool; see Parun.Types.ManaCount.
     ManaCount ManaCount.ManaCount
@@ -136,31 +112,24 @@ data Quantity
     LifeTotal PlayerRef.PlayerRef
   | -- | CR 103.4 / 119.1: that player's life total as the game or the turn began.
     StartingLifeTotal StartingLifeTotal.StartingLifeTotal
-  | -- | CR 103.2a: how many cards that player's starting deck held, a
-    -- commander included (CR 903.6).
+  | -- | CR 103.2a: how many cards that player's starting deck held, commander too (CR 903.6).
     StartingDeckSize PlayerRef.PlayerRef
   | -- | CR 702.179: that player's speed; no speed reads 0 (CR 702.179f).
     Speed PlayerRef.PlayerRef
-  | -- | CR 726.1 / 727.1: 1 if that player holds the designation, or held it
-    -- as the turn began, else 0; no holder reads 0 (CR 726.5).
+  | -- | CR 726.1 / 727.1: 1 if that player holds, or began the turn with, the designation, else 0.
     IsMonarch CrownHeld.CrownHeld
-  | -- | How many unfired one-time boons that player has (Tenacious Pup's
-    -- ruling): their delayed triggers marked DelayedKind.OneTimeBoon.
+  | -- | How many unfired one-time boons that player has (DelayedKind.OneTimeBoon).
     Boons PlayerRef.PlayerRef
   | -- | CR 732.1: 1 if the game has that designation, else 0; neither reads 0.
     HasDaytime Daytime.Daytime
-  | -- | CR 702.131c \/ 702.195b: 1 if that player has that rest-of-game mark, else
-    -- 0; a player who has never had it reads 0.
+  | -- | CR 702.131c \/ 702.195b: 1 if that player has that rest-of-game mark, else 0.
     HasPlayerDesignation PlayerDesignationTally.PlayerDesignationTally
   | -- | 1 if that player is on that event team, else 0
     -- (docs/decisions/where-a-players-event-team-comes-from.md).
     OnEventTeam EventTeamTally.EventTeamTally
-  | -- | CR 103.1 \/ 103.1c: 1 if that player is the starting player -- the head
-    -- of GameState.seating, or anyone on their team under shared team turns (CR
-    -- 103.1a) -- else 0.
+  | -- | CR 103.1 \/ 103.1a: 1 if that player, or under shared turns their team, starts, else 0.
     IsStartingPlayer PlayerRef.PlayerRef
-  | -- | CR 905.1d: 1 if every card in that player's card pool started the game
-    -- in their library or the command zone (Player.leftCardsOut), else 0.
+  | -- | CR 905.1d: 1 if that player's whole card pool started in library or command zone, else 0.
     PlayedWholePool PlayerRef.PlayerRef
   | -- | CR 102.1: 1 if that player is the active player, else 0.
     IsActivePlayer PlayerRef.PlayerRef
@@ -168,280 +137,157 @@ data Quantity
     TurnsBegun TurnKind.TurnKind PlayerRef.PlayerRef
   | -- | CR 103.8 \/ 500.7: 1 if the turn has that trait (Turn.hasTrait), else 0.
     TurnIs TurnTrait.TurnTrait
-  | -- | CR 700.5: that player's devotion to the payload's colours -- how many
-    -- mana symbols of any of them appear among the mana costs of the permanents
-    -- they control.
+  | -- | CR 700.5: that player's devotion to the payload's colours.
     Devotion Devotion.Devotion
   | -- | CR 700.8a: how many creatures are in that player's party, 0 to 4.
     PartySize PlayerRef.PlayerRef
-  | -- | CR 122.1: how many counters of that kind, or of every kind summed,
-    -- that player has; an absent kind reads 0.
+  | -- | CR 122.1: how many counters of that kind, or of every kind summed, that player has.
     PlayerCounters PlayerCounterTally.PlayerCounterTally
-  | -- | CR 122.1: how many counters of that kind are on the object this
-    -- quantity is evaluated against; an absent kind reads 0.
+  | -- | CR 122.1: how many counters of that kind are on the object.
     ObjectCounters (CounterKind.CounterKind Keyword.Keyword)
-  | -- | CR 122.1: how many counters of every kind, summed, are on the object
-    -- this quantity is evaluated against.
+  | -- | CR 122.1: how many counters of every kind, summed, are on the object.
     ObjectCountersOfAnyKind
-  | -- | CR 122.6: how many counters of that kind, or of any kind for Nothing,
-    -- were moved this way on the object this quantity is evaluated against
-    -- this turn; Filter.CountersMovedThisTurn's amount (Iridescent Hornbeetle).
+  | -- | CR 122.6: how many counters of that kind, or any for Nothing, so moved on it this turn.
     CountersMovedThisTurn CounterMotion.CounterMotion (Maybe (CounterKind.CounterKind Keyword.Keyword))
-  | -- | 1 if the object this quantity is evaluated against has that
-    -- designation, else 0 -- CR 702.112a's "if it isn't renowned".
+  | -- | CR 702.112a: 1 if the object has that designation, else 0.
     HasDesignation Designation.Designation
-  | -- | CR 701.37c: the value the object this quantity is evaluated against
-    -- became designated with -- "monstrosity X", read back by another ability of
-    -- the same permanent. A mark set with no number reads 0.
+  | -- | CR 701.37c: the value the object became designated with; a mark set with no number reads 0.
     DesignationValue Designation.Designation
-  | -- | CR 706.8a: the greatest number of stored results on the object this
-    -- quantity is evaluated against that share one value, whatever their kinds
-    -- of die; no stored result reads 0 (Centaur of Attention).
+  | -- | CR 706.8a: the most stored results on the object sharing one value, whatever their dice.
     StoredResultsOfSameValue
-  | -- | The result the die the object this quantity is evaluated against IS
-    -- shows (Parun.Types.ShownDie); no die reads 0 (Pippa, Duchess of Dice's Die
-    -- creature token).
+  | -- | The result the die the object IS shows (Parun.Types.ShownDie); no die reads 0.
     ItsDieResult
-  | -- | CR 717.2b: the level of the object this quantity is evaluated against;
-    -- no level reads 1 (CR 717.2d, Parun.Types.ClassLevel.defaulted).
+  | -- | CR 717.2b: the object's level; no level reads 1 (CR 717.2d).
     ClassLevel
-  | -- | CR 702.143c: 1 if the spell this quantity is evaluated against was a
-    -- foretold card before it was cast, whatever cost it was cast for, else 0.
+  | -- | CR 702.143c: 1 if the spell was foretold before it was cast, for whatever cost, else 0.
     WasForetold
-  | -- | CR 702.104b: 1 if tribute was paid for the object this quantity is
-    -- evaluated against -- the opponent its controller chose had it enter with
-    -- rule 702.104a's +1/+1 counters -- else 0.
-    --
-    -- Off Object.tributePaid rather than off the counters, for the reason that
-    -- field gives.
+  | -- | CR 702.104b: 1 if tribute was paid for the object, else 0, never read off its counters.
     TributeWasPaid
-  | -- | CR 601.2b / 400.7d: how many times the additional costs the keywords
-    -- that designator names offer were declared for the spell this quantity is
-    -- evaluated against, or the spell that became it -- CR 702.33c/e/f, 702.157a,
-    -- 702.175a.
+  | -- | CR 601.2b / 400.7d: how many times those keywords' costs were declared for the spell.
     TimesPaid (KeywordDesignator.KeywordDesignator Keyword.Keyword)
-  | -- | CR 601.2b / 400.7d: 1 if the spell this quantity is evaluated against, or
-    -- the spell that became it, was cast for the cost that keyword ability
-    -- offers -- CR 702.74a's "if its evoke cost was paid", CR 702.138b's
-    -- "escaped" -- else 0. The keyword itself where an instance asks only of its
-    -- own payment (CR 702.152b).
+  | -- | CR 601.2b / 400.7d: 1 if the spell was cast for the cost that keyword offers, else 0.
     CastUsing (KeywordDesignator.KeywordDesignator Keyword.Keyword)
-  | -- | CR 702.51c / 400.7d: how many creatures convoked the spell this quantity is evaluated against, or the spell that became it.
+  | -- | CR 702.51c / 400.7d: how many creatures convoked the spell.
     Convokers
-  | -- | CR 107.4h: 1 if mana carrying that production tag was spent to pay for
-    -- the object this quantity is evaluated against, else 0.
-    --
-    -- Not the spent mana's COLOUR; TagWasSpentOfOwnColor below is that question.
+  | -- | CR 107.4h: 1 if mana with that production tag, of any colour, was spent on it, else 0.
     TagWasSpent ProductionTag.ProductionTag
-  | -- | CR 107.4h \/ 202.2: 1 if ONE unit of mana carrying that production tag
-    -- AND of one of the colors of the object this quantity is evaluated
-    -- against was spent to pay for it, else 0 (Boreal Outrider).
+  | -- | CR 107.4h \/ 202.2: 1 if ONE unit spent on it had that tag and one of its colors, else 0.
     TagWasSpentOfOwnColor ProductionTag.ProductionTag
-  | -- | CR 105.2 / 607.2d: how many of the source's chosen colours the object
-    -- this quantity is evaluated against is (Tablet of the Guilds). Read off
-    -- Filter.Context.sourceChosenColors, so 0 wherever
-    -- Parun.Engine.SourceContext did not fill it.
+  | -- | CR 105.2 / 607.2d: how many of the source's chosen colours the object is; 0 if unfilled.
     ChosenColorsItIs
-  | -- | CR 607.2d / 607.2g: the number last chosen for the source, or the life paid as it entered or with it, undefined (CR 607.5a) being 0 (CR 107.2). Read off Filter.Context.sourceChosenNumber (Shapeshifter, Phyrexian Processor, Maralen of the Mornsong Avatar); with a reference, CR 608.2d's number the one player it names last chose for the source (ObjectChoices.numberBy; Menacing Ogre).
+  | -- | CR 607.2d / 607.2g: the number last chosen, or life paid, for the source; or that player's.
     ChosenNumber (Maybe PlayerRef.PlayerRef)
-  | -- | CR 607.2d / 607.2e: how many subtypes the object this quantity is evaluated against has had chosen or noted for it, none reading 0 (Volo, Itinerant Scholar).
+  | -- | CR 607.2d / 607.2e: how many subtypes the object has had chosen or noted for it.
     ChosenSubtypes
   | -- | CR 607.2e: a number noted for the source; see Parun.Types.NoteReading.
     NotedNumber NoteReading.NoteReading
-  | -- | CR 601.2h \/ 702.191a: how many mana were spent to pay for the object
-    -- this quantity is evaluated against, narrowed by the payload to the mana
-    -- spent on X (Parun.Types.ManaSpent).
+  | -- | CR 601.2h \/ 702.191a: how many mana were spent on the object, or on its X alone.
     ManaSpent ManaSpent.ManaSpent
-  | -- | CR 111.6 / 608.2h: 1 if the object this quantity is evaluated against
-    -- was a token, else 0.
+  | -- | CR 111.6 / 608.2h: 1 if the object was a token, else 0.
     WasToken
-  | -- | CR 508.1k / 608.2h: 1 if the object this quantity is evaluated against
-    -- was attacking, and with Just, attacking alone among the attackers the
-    -- AloneAmong names (CR 506.5 / 506.6), else 0.
+  | -- | CR 508.1k / 506.5: 1 if the object was attacking, and with Just, alone among those, else 0.
     WasAttacking (Maybe AloneAmong.AloneAmong)
-  | -- | CR 509.1g / 608.2h: 1 if the object this quantity is evaluated against
-    -- was blocking, in that company (CR 506.5), else 0.
+  | -- | CR 509.1g / 506.5: 1 if the object was blocking, in that company, else 0.
     WasBlocking BlockCompany.BlockCompany
-  | -- | CR 509.1h \/ 608.2i: 1 if the object this quantity is evaluated against
-    -- became a blocked creature this turn, else 0, folded from the turn-scoped
-    -- GameEvent.AttackerBlocked log.
-    --
-    -- Parun.ConditionSpec's WasBlockedThisTurn group is what proves rule 509.1h's
-    -- last sentence here: the blocker leaving combat before the death does not
-    -- take the answer away.
+  | -- | CR 509.1h \/ 608.2i: 1 if it became blocked this turn, else 0 (Parun.ConditionSpec).
     WasBlockedThisTurn
-  | -- | CR 702.30a / 110.2 / 608.2h: 1 if the player that reference names came
-    -- to control the object this quantity is evaluated against within that
-    -- window, else 0.
+  | -- | CR 702.30a / 608.2h: 1 if that player gained control of it within that window, else 0.
     ControlGained ControlWindow.ControlWindow PlayerRef.PlayerRef
-  | -- | CR 305.1 / 601.2a: 1 if the player that reference names played the
-    -- object this quantity is evaluated against, else 0, read off
-    -- GameState.cardsPlayed.
+  | -- | CR 305.1 / 601.2a: 1 if that player played the object, else 0.
     PlayedBy PlayerRef.PlayerRef
-  | -- | CR 508.3b: how many of that player's opponents were declared attacked
-    -- within that window -- this combat for rule 702.121a's melee
-    -- (Combat.declaredAttackedBy), this turn for rule 207.2c's battlefront (the
-    -- turn's GameEvent.BecameAttacked log).
-    --
-    -- That player's own attacks: under the shared team turns option each player
-    -- on the active team is an attacking player (CR 805.10a).
+  | -- | CR 508.3b: how many opponents that player alone (CR 805.10a) attacked in that window.
     OpponentsAttacked AttackWindow.AttackWindow PlayerRef.PlayerRef
-  | -- | CR 508.1a / 608.2i: how many distinct creatures that player declared as
-    -- attackers this turn, folded from the turn-scoped
-    -- GameEvent.AttackerDeclared log, so an attacker that has since died or
-    -- that attacked a planeswalker counts. Proved by
-    -- search-party-captain-counts-a-creature-that-attacked-in-two-combats-once.
+  | -- | CR 508.1a / 608.2i: how many distinct creatures that player declared attacking this turn.
+    --
+    -- (search-party-captain-counts-a-creature-that-attacked-in-two-combats-once)
     AttackersDeclaredThisTurn PlayerRef.PlayerRef
-  | -- | CR 508.1a: how many creatures, of any player, were declared as attackers
-    -- this combat, departed ones included (Kytheon, Hero of Akros).
+  | -- | CR 508.1a: how many creatures, of anyone, were declared attacking this combat, gone or not.
     AttackersDeclaredThisCombat
-  | -- | CR 508.1a / 509.1a / 509.1h: 1 if the object this quantity is evaluated
-    -- against played one of these parts in combat in that player's window
-    -- (Game.declarationWindow), else 0.
+  | -- | CR 508.1a / 509.1a / 509.1h: 1 if it took one of these parts in that player's window.
     DeclaredDuring AttackedDuring.AttackedDuring (Set.Set CombatPart.CombatPart) PlayerRef.PlayerRef
-  | -- | CR 508.1b / 800.4i: how many of the first players attacked the second
-    -- during their own most recent turn, a departed one included until their
-    -- next turn would have begun.
+  | -- | CR 508.1b / 800.4i: how many of the first players attacked the second in their last turn.
     AttackersInTheirLastTurn PlayerRef.PlayerRef PlayerRef.PlayerRef
-  | -- | CR 608.2i / 800.4i: how many times the players named did what the tally
-    -- names, during the turn it names, summed.
+  | -- | CR 608.2i / 800.4i: how many times the players named did that in that turn, summed.
     Tallied TurnTally.TurnTally PlayerRef.PlayerRef
-  | -- | CR 119.3 / 608.2i: how much life that player gained or lost during the
-    -- turn the tally names, summed from that turn's GameEvent.LifeGained or
-    -- LifeLost log.
+  | -- | CR 119.3 / 608.2i: how much life that player gained or lost in the turn the tally names.
     LifeChanged LifeTally.LifeTally
-  | -- | CR 120.1 / 608.2i: how many of the players the tally names were dealt
-    -- the damage it names during the turn it names -- players, not events
-    -- (rule 702.54a).
+  | -- | CR 120.1 / 608.2i: how many of the tally's players, not events, were dealt its damage.
     PlayersDealtDamage DamageTally.DamageTally
-  | -- | CR 120.1 / 608.2i: the total damage, or combat or noncombat damage alone,
-    -- dealt this turn to the players that reference names (rule 702.54b).
+  | -- | CR 120.1 / 608.2i: the total of that damage dealt this turn to those players.
     DamageDealtToPlayersThisTurn (DealtDamage.DealtDamage PlayerRef.PlayerRef)
-  | -- | CR 120.1 / 608.2i: the damage dealt this turn to, or by, the object
-    -- this quantity is evaluated against, read as the payload's extent says.
+  | -- | CR 120.1 / 608.2i: the damage dealt this turn to, or by, the object.
     DamageDealtThisTurn ObjectDamage.ObjectDamage
-  | -- | CR 601.2i / 608.2i: how many spells that player cast during the turn the
-    -- tally names (not CR 502.2's active-player count).
+  | -- | CR 601.2i / 608.2i: how many spells that player cast during the turn the tally names.
     SpellsCast SpellTally.SpellTally
-  | -- | CR 608.2i: how many times the happening it names befell the object this
-    -- quantity is evaluated against during the turns it names; see
-    -- Parun.Types.TimesHappened.
+  | -- | CR 608.2i: how many times that happening befell the object during those turns.
     --
-    -- Happening.BecameTapped, Attacked, Mutated and Regenerated fold those
-    -- turns' log (Game.turnLog) by ObjectId, so CR 400.7's new object starts
-    -- again at 0. Proved by
-    -- data/scenarios/moraug-fury-of-akoum-pumps-each-attack-and-adds-an-untapping-combat-on-landfall,
-    -- data/scenarios/mutate's Porcuparrot and Huntmaster Liger cases, and
-    -- data/scenarios/spiny-starfish-makes-a-starfish-for-each-regeneration-at-that-end-step-only.
+    -- Happening.BecameTapped, Attacked, Mutated and Regenerated count by
+    -- ObjectId, so CR 400.7's new object starts again at 0
+    -- (data/scenarios/moraug-fury-of-akoum-pumps-each-attack-and-adds-an-untapping-combat-on-landfall,
+    -- data/scenarios/mutate,
+    -- data/scenarios/spiny-starfish-makes-a-starfish-for-each-regeneration-at-that-end-step-only).
     --
-    -- Happening.ToAbility at AbilityAct.Resolved (CR 608.2n) counts the
-    -- resolution asking; at AbilityAct.Activated (CR 602.2) it reads
-    -- TurnRegisters.activationsThisTurn, counting the activation resolving and
-    -- any still on the stack (Dragon Whelp). Aimed at the ability's own object
-    -- on the stack, through AgainstSlot over the reserved "thisAbility" slot
-    -- (Ashling the Pilgrim); aimed at anything else it reads 0.
-    -- Parun.ConditionSpec's Ashling the Pilgrim and Rumor Gatherer groups prove
-    -- the count, and data/scenarios/copy's CR 707.10b cases that a copy of the
-    -- ability counts toward the same total.
+    -- Happening.ToAbility must be aimed at the ability's own object on the
+    -- stack, through AgainstSlot over the reserved "thisAbility" slot; anything
+    -- else reads 0. AbilityAct.Resolved (CR 608.2n) counts the resolution
+    -- asking, and AbilityAct.Activated (CR 602.2) every activation this turn,
+    -- those still on the stack included. A copy of the ability counts toward
+    -- the same total (CR 707.10b; Parun.ConditionSpec, data/scenarios/copy).
     --
-    -- Happening.CastFromCommandZone reads Player.commanderCasts instead, keyed
-    -- by the commander's card (CR 903.3), so the count survives CR 400.7;
-    -- data/scenarios/commander's Opal Palace and Study Hall cases prove it.
+    -- Happening.CastFromCommandZone is keyed by the commander's card
+    -- (CR 903.3), so the count survives CR 400.7 (data/scenarios/commander).
     --
     -- Unprinted: any window but this turn for a happening other than Mutated
     -- and CastFromCommandZone, and any but this game for those two;
     -- Parun.EffectLintSpec's "no card writes a tally window nothing prints"
     -- keeps them out of card data.
     TimesHappened TimesHappened.TimesHappened
-  | -- | CR 602.2 / 608.2i: how many of the turn's activations by that player
-    -- match, read off TurnRegisters.activationsThisTurn -- The Chain Veil's "if you
-    -- didn't activate a loyalty ability of a planeswalker this turn".
+  | -- | CR 602.2 / 608.2i: how many of the turn's activations by that player match.
     ActivationsThisTurn ActivationsThisTurn.ActivationsThisTurn
-  | -- | CR 706.1 / 608.2i: how many totals that player rolled this turn for the
-    -- ability this quantity is evaluated against, in its other resolutions,
-    -- equal the total -- Free-Range Chicken's "any other total you have rolled
-    -- this turn for this ability", aimed through AgainstSlot over
-    -- "thisAbility" as TimesHappened is.
+  | -- | CR 706.1 / 608.2i: how many of the turn's totals in its other resolutions equal this one.
     RollTotalsThisTurn (RollTotalsThisTurn.RollTotalsThisTurn Quantity)
-  | -- | CR 700.4 \/ 608.2i: how many permanents, of any player, were put into a
-    -- graveyard from the battlefield this turn -- gravestorm's count (CR
-    -- 702.69a).
+  | -- | CR 700.4 \/ 608.2i: how many permanents, of any player, died this turn (CR 702.69a).
     PermanentsDiedThisTurn
-  | -- | CR 702.185c \/ 608.2i: how many spells, by any player, were cast this
-    -- turn for the cost that keyword family offers -- "a spell was warped this
-    -- turn" is this compared against 1.
+  | -- | CR 702.185c \/ 608.2i: how many spells, by any player, were cast this turn for that cost.
     SpellsCastUsingThisTurn KeywordFamily.KeywordFamily
-  | -- | CR 608.2i: how many spells and abilities had one or more players do any
-    -- of these this turn, each counted once (The Celestial Toymaker).
+  | -- | CR 608.2i: how many spells and abilities had any player do any of these this turn.
     InstructedThisTurn (Set.Set InstructedAct.InstructedAct)
-  | -- | CR 500.1 \/ 608.2i: how many times this step or phase has begun this
-    -- turn -- "if it's the first combat phase of the turn" is CombatPhase's
-    -- count compared to 1.
+  | -- | CR 500.1 \/ 608.2i: how many times this step or phase has begun this turn.
     PhasesBegunThisTurn PhaseSelector.PhaseSelector
-  | -- | CR 100.6a \/ 730.1a: how many subgames have begun this match, counting one
-    -- in progress -- Shahrazad and Sindbad's "if there haven't been any subgames
-    -- this match", which is this compared to 0. Read off
-    -- MatchScope.subgamesThisMatch.
+  | -- | CR 100.6a \/ 730.1a: how many subgames have begun this match, one in progress included.
     SubgamesThisMatch
-  | -- | CR 309.7 / 903.8 / 701.54c: that player's game-long tally the record
-    -- names; see Parun.Types.PlayerRecord.
+  | -- | CR 309.7 / 903.8 / 701.54c: that player's game-long tally the record names.
     Recorded PlayerRecord.PlayerRecord PlayerRef.PlayerRef
-  | -- | CR 903.4 / 702.124c: how many of the payload's colours are in that
-    -- player's commanders' combined colour identity; undefined without a
-    -- commander (CR 903.4f).
+  | -- | CR 903.4 / 702.124c: how many of those colours are in their commanders' combined identity.
     CommanderColors CommanderColors.CommanderColors
-  | -- | CR 309.7 as a 0\/1: has that player completed a dungeon with this name --
-    -- Acererak the Archlich's "if you haven't completed Tomb of Annihilation".
+  | -- | CR 309.7: 1 if that player has completed a dungeon with this name, else 0.
     CompletedDungeon CompletedDungeon.CompletedDungeon
-  | -- | CR 905.2b: the numbers that player recorded during the draft for cards
-    -- of that name, folded; none reads 0 (Lurking Automaton's ruling of
-    -- 2014-05-29).
+  | -- | CR 905.2b: the numbers that player noted drafting cards of that name, folded; none is 0.
     DraftNotes DraftNoteTally.DraftNoteTally
-  | -- | CR 400.7 / 608.2i: 1 if the object this quantity is evaluated against
-    -- entered the battlefield this turn, else 0, read off TurnRegisters.events.
+  | -- | CR 400.7 / 608.2i: 1 if the object entered the battlefield this turn, else 0.
     EnteredThisTurn
-  | -- | CR 901.11b / 608.2i: 1 if that player planeswalked to the object this
-    -- quantity is evaluated against this turn, else 0, read off TurnRegisters.events.
+  | -- | CR 901.11b / 608.2i: 1 if that player planeswalked to the object this turn, else 0.
     PlaneswalkedTo PlayerRef.PlayerRef
-  | -- | CR 615.5: how much damage the source's own prevention effect has stopped, read off GameState.damagePreventedBy (Sacred Boon).
+  | -- | CR 615.5: how much damage the source's own prevention effect has stopped.
     DamagePreventedThisWay
-  | -- | CR 400.7 / 400.3: did the object this quantity is evaluated against enter
-    -- the battlefield out of that player's copy of that zone? 1 if so and 0 if not.
+  | -- | CR 400.7 / 400.3: 1 if the object entered from that player's copy of that zone, else 0.
     EnteredFrom InZone.InZone
-  | -- | CR 601.2a / 400.3: did the object this quantity is evaluated against enter
-    -- the battlefield as a spell the payload's caster cast, out of the payload's
-    -- zone and at its ordinal if it names them? See Parun.Types.CastFrom.
+  | -- | CR 601.2a / 400.3: 1 if the object entered as a spell cast as the payload says, else 0.
     WasCastFrom CastFrom.CastFrom
-  | -- | CR 509.1g: how many creatures block the object this quantity is
-    -- evaluated against, beyond the first N (CR 702.23a's rampage skips one, Gang
-    -- of Elk none); unblocked reads 0.
+  | -- | CR 509.1g: how many creatures block the object, beyond the first N; unblocked reads 0.
     BlockersBeyond Natural.Natural
-  | -- | Read the inner quantity against the object that slot names rather than
-    -- the effect's source (CR 113.7); Nothing when the slot names no object.
+  | -- | CR 113.7: the inner quantity read against that slot's object; Nothing when it names none.
     AgainstSlot (AgainstSlot.AgainstSlot Quantity)
-  | -- | CR 607.2a: the inner quantity read against each card the filter matches
-    -- in one of this quantity's source's linked piles, summed (CR 607.3); 0
-    -- when none does.
+  | -- | CR 607.2a: the inner quantity over each matching card in one of the source's piles, summed.
     AgainstExiledPile (AgainstExiledPile.AgainstExiledPile Quantity)
-  | -- | CR 607.2a / 613.7d: the inner quantity read against the card this
-    -- quantity's source exiled LAST among those the filter matches (Duplicant);
-    -- Nothing when none does.
+  | -- | CR 607.2a / 613.7d: the inner quantity of the matching card exiled LAST, or Nothing.
     AgainstLastCardExiledWith (AgainstLastCardExiledWith.AgainstLastCardExiledWith Quantity)
-  | -- | CR 607.2a: how many cards this quantity's source has exiled, those that
-    -- have since left exile included (Colfenor's Urn).
+  | -- | CR 607.2a: how many cards the source has exiled, those that have since left exile included.
     CardsExiledWithSource
-  | -- | CR 702.184c: the tapped creature's power as its station TapsCounting
-    -- grants count it, or its toughness where that is greater and the
-    -- ability's controller has ControllerGrant.StationsUsingToughness.
-    -- Engine-only, a leaf like Measure: Parun.Engine.Keyword.station mints it and
-    -- no card should author it.
+  | -- | CR 702.184c: what station counts of the tapped creature. Engine-only, never authored.
     StationMeasure
-  | -- | CR 702.179d: 1 if CR 109.5's "you" controls a permanent giving them that
-    -- grant (Modification.GrantsController), else 0. Engine-only:
-    -- Parun.Engine.Speed mints it and no card should author it.
+  | -- | CR 702.179d: 1 if "you" has that grant, else 0. Engine-only: no card should author it.
     ControllerGranted ControllerGrant.ControllerGrant
-  | -- | CR 601.2i: the inner quantity as this spell, or the spell this
-    -- permanent was (CR 400.7d), became cast, read on GameState.snapshots'
-    -- boardAsCast; 0 for an object never cast.
+  | -- | CR 601.2i: the inner quantity as the spell became cast (CR 400.7d); 0 if it never was.
     AsCast Quantity
   deriving (Eq, Ord, Show)

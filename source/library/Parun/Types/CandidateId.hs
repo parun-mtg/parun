@@ -6,8 +6,7 @@ import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 
 -- | CR 614.5's identity: what counts as one replacement effect for the rule
--- that an effect gets only one opportunity to affect an event, without which
--- Hardened Scales and Corpsejack Menace re-fire on each other's output forever.
+-- that an effect gets only one opportunity to affect an event.
 --
 -- A permanent's static replacement ability is identified by (source, effect
 -- value, ordinal among equals), not (source, list index), which would break CR

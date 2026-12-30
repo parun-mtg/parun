@@ -6,7 +6,6 @@ module Parun.Types.DelayedKind where
 data DelayedKind
   = -- | CR 603.7: an ordinary delayed triggered ability.
     Ordinary
-  | -- | A one-time boon: Tenacious Pup's ruling's single-use triggered ability
-    -- with no source, which Underbridge Warlock's "if you have a boon" counts.
+  | -- | A one-time boon: a single-use triggered ability with no source (Tenacious Pup's ruling).
     OneTimeBoon
   deriving (Bounded, Enum, Eq, Ord, Show)

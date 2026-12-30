@@ -6,8 +6,8 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 -- | CR 608.2d: which seat chooses among the cards a
--- 'Parun.Types.FromOutsideTheGame.FromOutsideTheGame' revealed, and how many
--- it chooses (Extrapolate the Impossible). Only the chosen cards come in.
+-- 'Parun.Types.FromOutsideTheGame.FromOutsideTheGame' revealed, and how many.
+-- Only the chosen cards come in.
 --
 -- Held inside the one instruction because a card outside the game is no object
 -- (CR 400.11), so a slot has nothing to bind.

@@ -8,13 +8,11 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Subtype as Subtype
 
 -- | CR 208.2b / 614.1c: one of the shapes an "as this creature enters, it
--- becomes your choice of ..." ability offers (Primal Plasma). Displaced
--- Dinosaurs offers one shape to other permanents (CR 613.2a).
+-- becomes your choice of ..." ability offers.
 --
--- The keywords, subtypes and card types are UNIONED into the object's copiable
--- snapshot, never assigned over it, per Primal Plasma's Gatherer ruling: a
--- Clone of a 2/2-flying Plasma that picks the third option is 1/6 with flying
--- AND defender. P/T is SET instead (CR 707.2).
+-- The keywords, subtypes and card types are unioned into the object's copiable
+-- snapshot, never assigned over it (Primal Plasma's ruling). P/T is set instead
+-- (CR 707.2).
 data EntryOption = MkEntryOption
   { power :: Integer,
     toughness :: Integer,

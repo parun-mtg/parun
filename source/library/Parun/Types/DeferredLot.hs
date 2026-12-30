@@ -6,10 +6,10 @@ import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.ObjectId as ObjectId
 
--- | CR 616.1 / 608.2f: one lot of tokens, or of conjured cards, a creation minted inside
--- Parun.Engine.Event.Create.enteringAtOnce, waiting to enter with the action's other
--- creations, and the CR 508.4 / 509.4 riders putting it into combat once it
--- has.
+-- | CR 616.1 / 608.2f: one lot of tokens, or of conjured cards, minted inside
+-- Parun.Engine.Event.Create.enteringAtOnce and waiting to enter with the
+-- action's other creations, and the CR 508.4 / 509.4 riders putting it into
+-- combat once it has.
 data DeferredLot = MkDeferredLot
   { -- | The lot's tokens or cards, in mint order.
     tokens :: ![ObjectId.ObjectId],

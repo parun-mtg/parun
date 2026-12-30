@@ -9,11 +9,9 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
 
--- | CR 122.6: a player put counters of one kind on an object, with the count
--- BEFORE and the count AFTER (CR 715.2b's threshold crossing, which
--- neither count alone can answer). CR 122.6a's `putter` is what
--- "whenever you put" reads. `snapshot` is the object as the counters landed,
--- which CR 608.2i's "put a counter on a creature this turn" asks.
+-- | CR 122.6: a player put counters of one kind on an object, with both counts,
+-- since a threshold crossing (CR 715.2b) needs both. `putter` is CR 122.6a's.
+-- `snapshot` is the object as the counters landed (CR 608.2i).
 data CountersPlaced = MkCountersPlaced
   { putter :: PlayerId.PlayerId,
     object :: ObjectId.ObjectId,

@@ -2,8 +2,7 @@
 
 module Parun.Types.PhaseDirection where
 
--- | CR 702.26: which way a permanent's phased status changes. Not a Bool, for
--- Parun.Types.CostDirection's reason.
+-- | CR 702.26: which way a permanent's phased status changes.
 data PhaseDirection
   = -- | It phases in (CR 702.26c).
     In

@@ -12,48 +12,30 @@ import qualified Parun.Types.PerTarget as PerTarget
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 
--- | The payload of Parun.Types.PlayerEffect's ModifyCost arm: CR 601.2f's
--- increase, reduction, additional cost or floor, applied by a CR 613.11 effect
--- to the spells or activations its subject names (Thalia, Heartstone).
---
--- ONE record for both subjects because CR 602.2b applies CR 601.2b-i to an
--- activation too. What only an activation has rides the subject
--- (Parun.Types.ActivationCriteria).
+-- | CR 601.2f's increase, reduction, additional cost or floor, applied by a
+-- CR 613.11 effect to the spells or activations (CR 602.2b) its subject names.
 data CostModifier = MkCostModifier
   { -- | Spells, or activated abilities and what narrows them.
     subject :: CostSubject.CostSubject,
-    -- | The spell, or the activated ability's SOURCE object, matched against
-    -- its projection: Thalia's "noncreature spells", Heartstone's "activated
-    -- abilities of creatures".
+    -- | The spell, or the activated ability's SOURCE object, matched against its projection.
     matching :: Filter.Filter Keyword.Keyword,
-    -- | CR 601.2c: when Just, applies only where `leastTargets` announced targets match
-    -- -- Kopala, Warden of Waves' "that target a Merfolk you control", Dwarven
-    -- Mauler's "that target this creature". Once, however many match.
+    -- | CR 601.2c: applies only if `leastTargets` announced targets match, once however many do.
     whichTargets :: Maybe (Filter.Filter Keyword.Keyword),
-    -- | CR 601.2c: the least number of DISTINCT announced targets `whichTargets`
-    -- must match -- 2 for Wayta, Trainer Prodigy's "if it targets two creatures
-    -- you control".
+    -- | CR 601.2c: the least number of DISTINCT announced targets `whichTargets` must match.
     leastTargets :: Natural.Natural,
-    -- | CR 601.2c: when Just, the change applies once per DISTINCT announced
-    -- target this matches, or as many times as its `each` reads against that
-    -- target -- Hinata, Dawn-Crowned's "{1} more to cast for each target",
-    -- Battlefield Thaumaturge's "for each creature it targets", Warrior's
-    -- Blades' "for each +1/+1 counter on the creature it targets".
+    -- | CR 601.2c: applies once per DISTINCT announced target matched, or `each` times for it.
     perTarget :: Maybe PerTarget.PerTarget,
-    -- | CR 601.2f: when Just, the change applies this many times, read as the
-    -- total is determined against `countedAgainst` -- Henzie "Toolbox"
-    -- Torre's "{1} less for each time you've cast your commander". Multiplies
-    -- `perTarget`'s count where both are given. A resolving effect storing the
-    -- change fixes it then (CR 608.2h), Mutated Cultist's "for each counter
-    -- removed this way"; its scenarios prove it.
+    -- | CR 601.2f: the change applies this many times, multiplied by `perTarget`'s count if given.
+    --
+    -- A resolving effect storing the change fixes it then (CR 608.2h;
+    -- data/scenarios/mutated-cultist).
     perEach :: Maybe Quantity.Quantity,
     -- | What `perEach` is counted against, and whose "you" it reads.
     countedAgainst :: CountedAgainst.CountedAgainst,
-    -- | Uthros Psionicist's "the SECOND spell you cast each turn": Just applies
-    -- the change only to the nth matching activation or cast the player begins
-    -- in a turn the scope admits, whether or not an earlier one was changed or
-    -- this effect existed yet (the rulings of Uthros Psionicist, Shadow in the
-    -- Warp and Tezzeret, Betrayer of Flesh).
+    -- | Only the nth matching activation or cast the player begins in a turn the scope admits.
+    --
+    -- Counted whether or not an earlier one was changed or this effect existed
+    -- yet (Uthros Psionicist's ruling).
     onlyNth :: Maybe TurnOrdinal.TurnOrdinal,
     -- | What it does to the total cost.
     change :: CostChange.CostChange

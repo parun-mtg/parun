@@ -11,9 +11,7 @@ import qualified Parun.Types.SourceDealtDamage as SourceDealtDamage
 data DamageSources = MkDamageSources
   { -- | Which damage counts: its kind and its recipients.
     dealt :: SourceDealtDamage.SourceDealtDamage Keyword.Keyword,
-    -- | The source as it dealt the damage (CR 608.2h), read off the event's
-    -- deal-time riders -- Maelstrom Archangel Avatar's "creature you
-    -- controlled at the time it dealt combat damage".
+    -- | The source as it dealt the damage (CR 608.2h), read off the event's deal-time riders.
     by :: Filter.Filter Keyword.Keyword
   }
   deriving (Eq, Ord, Show)

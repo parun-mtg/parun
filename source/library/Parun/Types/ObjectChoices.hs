@@ -15,81 +15,35 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 
--- | CR 607.2d: the choices made for one object. Parun.Types.Chosen names each
--- field.
+-- | CR 607.2d: the choices made for one object, each keyed by the acquisition
+-- of the choosing ability (CR 607.5): a linked pair a copy effect brings never
+-- made the choice it reads, and an absent key is that undefined choice
+-- (CR 607.5a).
 --
--- Every field is keyed by the acquisition of the choosing ability (CR 607.5): a
--- pair of linked abilities a copy effect brings never made the choice its
--- reading ability asks after, so that reference is undefined (CR 607.5a) until
--- the copy ends. An absent key is that undefined choice. data/scenarios/copy's
--- CR 607.5a scenarios prove it.
+-- (data/scenarios/copy/cr-607-5a-a-painter-s-servant-mirrorweave-copies-adds-no-colour-until-the-copy-ends.json)
 --
 -- Strict for LastKnown, which must hold no thunk that would retain its board.
 data ObjectChoices = MkObjectChoices
-  { -- | CR 614.1c: the colours this object's controller chose as it entered --
-    -- one (Painter's Servant) or two (Tablet of the Guilds). Read by Modification.ChosenColor and by
-    -- Filter.HasChosenColor (Gauntlet of Power) off the effect's SOURCE, never off
-    -- the affected object.
+  { -- | CR 614.1c: the colours chosen as it entered, read off the source, never the affected.
     colors :: !(Map.Map Acquisition.Acquisition (Set.Set Color.Color)),
-    -- | CR 105.2c: the acquisitions whose choice of colours picked colorless
-    -- instead (ColorlessOption.OrColorless, Angelic Intervention). Read with
-    -- `colors`.
+    -- | CR 105.2c: the acquisitions whose choice of colours picked colorless; read with `colors`.
     colorless :: !(Map.Map Acquisition.Acquisition ()),
-    -- | CR 614.1c: the subtypes this object's controller chose as it entered,
-    -- in the order chosen, read by a ChoiceOrdinal; or one per player in APNAP
-    -- order (CR 101.4), read by a ChoiceReading; or each noted after the last
-    -- as a chapter resolved (CR 607.2e, Long List of the Ents), read by
-    -- ChoiceOrdinal.Latest. Also the type a spell's Behold cost chose as it was
-    -- paid (Behold.chosenType). Read off the effect's source, in a CR 106.6
-    -- restriction through the value Parun.Engine.Production.sourceChoicesOf
-    -- bakes onto a mana unit at production.
+    -- | CR 614.1c / 607.2e: the subtypes chosen or noted, in order, or per player in APNAP order.
     subtype :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype)),
-    -- | CR 614.1c: the card types this object's controller chose as it entered
-    -- (Umori, the Collector) or as it resolved (CR 608.2d, Rite of Ruin's three),
-    -- in the order chosen, read by a ChoiceOrdinal. Read by
-    -- Filter.HasChosenCardType off the effect's SOURCE.
+    -- | CR 614.1c / 608.2d: the card types chosen, in the order chosen.
     cardType :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType)),
-    -- | CR 201.4: the card names chosen for this object, keyed by who chose
-    -- each: as it enters (CR 614.1c), as it becomes attached (CR 607.2d), on
-    -- resolution (CR 608.2d) or by CR 702.106a's hidden agenda. Every reader
-    -- asks the effect's source.
+    -- | CR 201.4: the card names chosen, keyed by who chose each; none matches no card (CR 201.2a).
     --
-    -- Per chooser, since Conundrum Sphinx's "the name they chose" asks after
-    -- one player's (Filter.HasChosenName's NameChooser). One each, but two for
-    -- CR 702.106f's double agenda, and as many as were chosen where the
-    -- instruction keeps the earlier ones (ChooseCardName.earlier). Every other
-    -- writer assigns, so the later choice replaces the earlier (Petra Sphinx
-    -- activated twice, Parun.ResolveSpec). Empty for everything that never
-    -- chose, which matches no card at all (CR 201.2a).
+    -- A choice replaces the chooser's earlier one unless ChooseCardName.earlier
+    -- keeps it (Parun.ResolveSpec).
     names :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId (Set.Set CardName.CardName))),
-    -- | CR 614.1c / 701.27i / 702.174a: the players chosen for this object,
-    -- keyed by which choice: the one its controller made as it entered,
-    -- transformed or resolved a linked choice (ChoosePlayer.linked), the
-    -- opponent each gift instance's cost promised, one per paid instance (CR
-    -- 118.8a), and the player who secretly made the object's choice
-    -- (PlayerChoice.SecretChooser). Read by PlayerRef.ChosenPlayerOfBound off
-    -- the effect's source.
-    --
-    -- CR 400.7d carries the promises to the permanent the spell becomes.
+    -- | CR 614.1c / 701.27i / 702.174a: the players chosen, keyed by which choice, gifts included.
     players :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId)),
-    -- | CR 607.2d: the numbers chosen for this object, in the order chosen, the
-    -- last being "the chosen number": one, assigned by each choice
-    -- (Shapeshifter's as it enters and each upkeep), or every one a Distinct
-    -- choice made (The Toymaker's Trap's "that hasn't been chosen"); CR 607.2g's life paid as
-    -- it entered (Phyrexian Processor), and a linked Effect.PayAny's amount
-    -- (Maralen of the Mornsong Avatar). Read by Quantity.ChosenNumber
-    -- off the effect's SOURCE.
+    -- | CR 607.2d / 607.2g: the number last chosen, or all a Distinct choice made, the latest last.
     number :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Natural.Natural)),
-    -- | CR 101.4 / 607.2f: `number`'s per-chooser sibling, for a word each
-    -- player chooses (ChooseQuality.chooser's EachPlayer): the 1-based
-    -- position of the word each player last chose for this object, ASSIGNED
-    -- per player by each choice. Read by SourcePlayer.LastChoseWord off the
-    -- effect's SOURCE (Two Streams Facility).
+    -- | CR 101.4 / 607.2f: the 1-based position of the word each player last chose.
     numberBy :: !(Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId Natural.Natural)),
-    -- | CR 607.2d: the objects last chosen for this object by a
-    -- ChoosePermanents.linked choice (Zenos yae Galvus's "choose a creature an
-    -- opponent controls"), ASSIGNED by each choice, `names`' posture. Read
-    -- by LeavingPermanent.Chosen off the trigger's BEARER.
+    -- | CR 607.2d: the objects last chosen by a ChoosePermanents.linked choice.
     objects :: !(Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId))
   }
   deriving (Eq, Ord, Show)

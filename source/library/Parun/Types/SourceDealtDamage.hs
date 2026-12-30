@@ -10,8 +10,7 @@ import qualified Parun.Types.DamageRecipient as DamageRecipient
 data SourceDealtDamage keyword = MkSourceDealtDamage
   { -- | Nothing for any damage; Just Combat for CR 510.2's combat damage alone.
     kind :: Maybe DamageKind.DamageKind,
-    -- | The recipients admitted, any one sufficing, as Parun.Types.DamageTrigger's
-    -- are; empty for damage to anything.
+    -- | The recipients admitted, any one sufficing; empty for damage to anything.
     recipients :: Set.Set (DamageRecipient.DamageRecipient keyword)
   }
   deriving (Eq, Ord, Show)

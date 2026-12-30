@@ -9,9 +9,8 @@ import qualified Parun.Types.TurnScope as TurnScope
 -- and WHOSE turns count. Also a static ability's "during your end step" gate
 -- (Parun.Types.Condition's During).
 
--- There is deliberately no scope-less form: the axis is not a default a card may
--- omit, so a payload naming only a window is a decode failure rather than a
--- silent @Relative AnyPlayer@.
+-- A payload naming only a window must fail to decode, never read as @Relative
+-- AnyPlayer@.
 data DuringPhase = MkDuringPhase
   { window :: PhaseSelector.PhaseSelector,
     scope :: TurnScope.TurnScope

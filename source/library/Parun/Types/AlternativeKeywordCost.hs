@@ -8,35 +8,25 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.TurnScope as TurnScope
 
--- | The payload of Parun.Types.PlayerEffect's AlternativeKeywordCost arm: New
--- Perspectives' "pay {0} rather than pay cycling costs". CR 118.9 through CR
--- 602.2b: the player may announce this cost at CR 601.2b in place of the
--- [cost] the keyword states, keeping the components its rule adds (CR
--- 702.29a's discard), and CR 118.9d then applies increases and reductions to
--- it.
+-- | The payload of Parun.Types.PlayerEffect's AlternativeKeywordCost arm.
+-- CR 118.9 through CR 602.2b: the player may announce this cost in place of the
+-- [cost] the keyword states, keeping the components its rule adds.
 --
 -- A keyword whose ability triggers states its cost in the CR 118.12 offer the
--- ability makes as it resolves: Thick-Skinned Goblin's echo cost (CR 702.30a),
--- offered beside that cost by Parun.Engine.Resolve.Common.gateOptionsFor.
+-- ability makes as it resolves, and this one is offered beside it there.
 data AlternativeKeywordCost = MkAlternativeKeywordCost
-  { -- | The rule 702 keyword whose ability it replaces the cost of -- "the
-    -- EQUIP cost", compared through Parun.Types.ActivatedAbility.keyword.
+  { -- | The rule 702 keyword whose cost it replaces (Parun.Types.ActivatedAbility.keyword).
     grantedBy :: KeywordDesignator.KeywordDesignator Keyword.Keyword,
-    -- | The ability's source permanent, matched with the row's own permanent as
-    -- Filter.IsSource: Heart of Kiran's "HEART OF KIRAN'S crew cost". And []
-    -- is any.
+    -- | The ability's source permanent, matched with the row's own permanent as Filter.IsSource.
     criterion :: Filter.Filter Keyword.Keyword,
-    -- | "Of the first equip ability you activate each turn", read as
-    -- Parun.Types.CostModifier.onlyNth's first is. Nothing is every matching
-    -- activation.
+    -- | Only the first matching activation of each turn the scope admits; Nothing is every one.
     --
     -- Unprinted: an ordinal on a triggered keyword's cost ("the first echo cost
     -- you pay each turn"), which is never offered. Parun.CardSpec's "no card
     -- writes an ordinal alternative to a triggered keyword's cost" keeps it out
     -- of card data.
     onlyFirst :: Maybe TurnScope.TurnScope,
-    -- | What is paid instead of the keyword's stated cost: the {0}, the
-    -- loyalty counter.
+    -- | What is paid instead of the keyword's stated cost.
     cost :: Cost.Cost Keyword.Keyword
   }
   deriving (Eq, Ord, Show)

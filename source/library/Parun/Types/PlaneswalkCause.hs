@@ -2,11 +2,9 @@
 
 module Parun.Types.PlaneswalkCause where
 
--- | CR 701.31c: why a player would planeswalk, which Fixed Point in Time's "as a
--- result of rolling the planar die" reads.
+-- | CR 701.31c: why a player would planeswalk.
 data PlaneswalkCause
-  = -- | CR 901.8: the planeswalking ability the planar die's Planeswalker symbol
-    -- triggers.
+  = -- | CR 901.8: the planeswalking ability the planar die's Planeswalker symbol triggers.
     PlanarDie
   | -- | CR 704.6f: the state-based action for a face-up phenomenon.
     Phenomenon

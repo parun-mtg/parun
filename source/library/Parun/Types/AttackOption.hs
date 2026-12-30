@@ -2,24 +2,16 @@
 
 module Parun.Types.AttackOption where
 
--- | CR 806.2b: which attack option a game uses, exactly one of three, or CR
--- 809.3c's, which the Emperor variant uses instead. A game without one
--- (@Nothing@ in Parun.Types.GameSettings.attackOption) plays by CR 506.2a and
--- CR 507.1's free choice of one opponent.
---
--- Leftward and Rightward rather than Left and Right, which are Prelude's
--- Either.
+-- | CR 806.2b: which attack option a game uses, exactly one of three, or
+-- CR 809.3c's, which the Emperor variant uses instead. A game without one plays
+-- by CR 506.2a and CR 507.1's free choice of one opponent.
 data AttackOption
-  = -- | CR 802.2: every one of the attacking player's opponents is a defending
-    -- player, so CR 507.1 chooses nobody.
+  = -- | CR 802.2: every opponent of the attacking player is a defending player (CR 507.1).
     MultiplePlayers
-  | -- | CR 803.1a: only the opponent seated immediately to the attacking
-    -- player's left may be attacked. The Grand Melee default (CR 807.2b).
+  | -- | CR 803.1a: only the opponent immediately to the left; the Grand Melee default (CR 807.2b).
     Leftward
   | -- | CR 803.1b: the same, to the right.
     Rightward
-  | -- | CR 809.3c: only an opponent seated immediately next to the attacking
-    -- player, on either side, and CR 507.1 chooses between two. The Emperor
-    -- variant's option.
+  | -- | CR 809.3c: only an opponent immediately to either side (CR 507.1); the Emperor variant's.
     Adjacent
   deriving (Bounded, Enum, Eq, Ord, Show)

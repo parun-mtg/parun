@@ -11,13 +11,10 @@ import qualified Parun.Types.ManaProducer as ManaProducer
 import qualified Parun.Types.ManaScale as ManaScale
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
--- | The payload of Parun.Types.ReplacementEffect's ManaR arm: the producing
--- object (CR 106.12b's permanent "tapped for mana"), the type it produces
--- instead (Nothing keeps it, Mana Reflection), and the amount. `atLeast` is
--- the least amount the row applies to (Damping Sphere's "tapped for two or
--- more mana"). `producer` is which production the row watches, `player` the
--- controller of the ability or spell producing (CR 109.5, 113.8), and `which`
--- the units `produces` retypes (False Dawn's "colored mana").
+-- | The producing object a row watches (CR 106.12b), the type it produces
+-- instead (Nothing keeps it), and the amount. `atLeast` is the least amount the
+-- row applies to, `player` the controller of the ability or spell producing
+-- (CR 109.5, 113.8), and `which` the units `produces` retypes.
 data ManaR = MkManaR
   { matching :: Filter.Filter Keyword.Keyword,
     produces :: Maybe ManaInstead.ManaInstead,

@@ -9,11 +9,11 @@ import qualified Parun.Types.SlotStep as SlotStep
 -- Proliferate: the targets in a slot (CR 122.1, CR 115.1), or CR 701.34a's own
 -- chosen recipients.
 data AnotherCounter
-  = -- | CR 701.34a's proliferate itself, the permanents that got a counter bound as a group at the slot (Ripples of Potential).
+  = -- | CR 701.34a: proliferate, the permanents that got a counter bound as a group at the slot.
     Proliferated SlotName.SlotName
-  | -- | Powerful Broker's "for each kind of counter on target permanent or player": every kind there, each as the step says (CR 122.1).
+  | -- | CR 122.1: another of every kind of counter there, each as the step says.
     EachKind SlotStep.SlotStep
-  | -- | Animation Module's "choose a counter on target permanent or player": one of a kind its controller picks among those there, as the step says (CR 122.1).
+  | -- | CR 122.1: another of one kind there, its controller's pick, as the step says.
     ChosenKind SlotStep.SlotStep
   deriving (Eq, Ord, Show)
 

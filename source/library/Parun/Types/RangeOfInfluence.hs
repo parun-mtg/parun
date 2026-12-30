@@ -8,9 +8,6 @@ import qualified Parun.Types.PlayerId as PlayerId
 
 -- | CR 801.2a: each player's range of influence, in seats. A player with no
 -- entry has an unlimited range, which is every game not using CR 801's option.
---
--- A MAP and not one number, because CR 801.2a lets different players have
--- different ranges.
 newtype RangeOfInfluence = MkRangeOfInfluence
   { unwrap :: Map.Map PlayerId.PlayerId Natural.Natural
   }

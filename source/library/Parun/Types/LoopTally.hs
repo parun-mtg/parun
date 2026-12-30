@@ -9,24 +9,19 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | CR 104.4b: how long the game has run by itself since a question that
--- restarts this tally, in the three ways it can repeat with nobody deciding
--- anything. Parun.Engine.LoopTally writes and measures it.
+-- restarts this tally, in the ways it can repeat with nobody deciding anything.
 data LoopTally = MkLoopTally
-  { -- | How far along a chain each object on the stack is: one link past the
-    -- object whose resolution led to it. An object absent is at zero.
+  { -- | How far along a chain each stack object is, one past the one that led to it; absent is 0.
     links :: !(Map.Map ObjectId.ObjectId Natural.Natural),
     -- | The link of the object that last began resolving in this step, or zero.
     current :: !Natural.Natural,
     -- | The highest link any object has had.
     longest :: !Natural.Natural,
-    -- | How many times each phase or step has begun, for a loop that runs
-    -- through turns, extra phases or repeated cleanup steps (CR 514.3a).
+    -- | How many times each phase or step has begun, for loops through turns or CR 514.3a cleanups.
     steps :: !(Map.Map Phase.Phase Natural.Natural),
-    -- | The state-based action passes in a row, or the runs of a repeated
-    -- process, one count per check or process under way, the innermost first.
+    -- | State-based passes or process runs in a row, a count per check under way, innermost first.
     passes :: ![Natural.Natural],
-    -- | CR 801.16: nextTimestamp as a measure last got halfway to its limit,
-    -- which GameState.loopInvolvement's stamps are compared with.
+    -- | CR 801.16: nextTimestamp as a measure last got halfway to its limit, for loopInvolvement.
     halfway :: !Timestamp.Timestamp
   }
   deriving (Eq, Ord, Show)

@@ -13,11 +13,9 @@ import qualified Parun.Types.Keyword as Keyword
 -- "unless" gate. Parun.Types.CantBeBlockedBy's mirror.
 data CantBlockCreatures = MkCantBlockCreatures
   { affected :: Affected.Affected,
-    -- | Read in the BLOCKER's context, so a source-relative atom compares
-    -- against the blocker (Spitfire Handler).
+    -- | Read in the BLOCKER's context, so a source-relative atom compares against the blocker.
     attackers :: Filter.Filter Keyword.Keyword,
-    -- | Nothing is the unconditional restriction. Elided rather than written
-    -- null.
+    -- | Nothing is the unconditional restriction.
     unless :: Maybe Condition.Condition,
     -- | CR 116.2d: Parun.Types.CantBeBlockedBy.name's field on this arm.
     name :: Maybe AbilityName.AbilityName

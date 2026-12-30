@@ -14,6 +14,9 @@ data CardTypeOffer
     Every
   | -- | The types the card lists (Archon of Valor's Reach).
     Listed (NonEmpty.NonEmpty CardType.CardType)
-  | -- | CR 607.2a / 702.167c: each type at least this many cards of the pile have as the choice is made, the craft link needing EntryRewrite.RunEffects and not ChooseQuality (Apex Observatory).
+  | -- | CR 607.2a / 702.167c: each type at least this many cards of the pile have as it is chosen.
+    --
+    -- The craft link needs EntryRewrite.RunEffects and not ChooseQuality (Apex
+    -- Observatory).
     SharedIn Natural.Natural ExiledPile.ExiledPile
   deriving (Eq, Ord, Show)

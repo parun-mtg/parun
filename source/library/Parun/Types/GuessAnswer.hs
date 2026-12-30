@@ -3,8 +3,7 @@
 module Parun.Types.GuessAnswer where
 
 -- | A guesser's answer to Parun.Types.Prompt.ChooseGuess: whether the guess's
--- proposition holds of the cards guessed about. A named sum rather than a Bool,
--- Parun.Types.OptionalDecision's reason.
+-- proposition holds of the cards guessed about.
 data GuessAnswer
   = -- | The proposition holds.
     Holds

@@ -4,63 +4,44 @@ module Parun.Types.PlayerInstruction where
 
 -- | What a player is instructed to do some number of times, as
 -- Parun.Types.ProposedEvent's WouldPerform proposes it and
--- Parun.Types.InstructionR's rows name it (CR 614.1a). Each constructor's
--- comment names the funnel that raises it.
+-- Parun.Types.InstructionR's rows name it (CR 614.1a).
 --
 -- Not more arms of Parun.Types.PlayerAction: a draw, a mill or a coin flip is
 -- recorded as an event of its own, so a PlayerActs trigger on one would decode
 -- and never fire.
 data PlayerInstruction
-  = -- | CR 121.2a: draw this many cards. Raised once per drawer before any of
-    -- CR 121.2's individual draws -- rule 616.1g's containment: the instruction
-    -- is settled here, then each draw it leaves raises its own WouldDraw. The
-    -- count is the number the instruction NAMES, never a library or a hand size.
-    -- CR 121.1's turn-based draw raises none, drawing one card, nor does CR
-    -- 103.5's opening hand, which runs before any replacement can exist.
+  = -- | CR 121.2a: draw this many cards, raised once per drawer before CR 121.2's individual draws.
+    --
+    -- The count is the number the instruction NAMES, never a library or a hand
+    -- size. CR 121.1's turn-based draw and CR 103.5's opening hand raise none.
     DrawCards
-  | -- | CR 701.17a: mill this many cards. Raised by Parun.Engine.Event.Core.millFrom,
-    -- the one funnel every mill goes through, for a positive count only. One
-    -- event for the whole instruction, the cards being milled at once
-    -- (Contaminated Drink's ruling); CR 701.17b's "as many as possible" is read
-    -- off the settled count when
-    -- the cards are taken.
+  | -- | CR 701.17a: mill this many cards, once for the whole instruction, positive counts only.
+    --
+    -- CR 701.17b's "as many as possible" is read off the settled count when the
+    -- cards are taken.
     MillCards
-  | -- | CR 705.1: flip a coin. The one instruction no WouldPerform carries: an
-    -- InstructionR naming it watches ProposedEvent's WouldThrow of coins, which
-    -- Parun.Engine.Event.Core.proposeFlips raises once per flip -- and which a d20
-    -- roll becomes when Pokey, the Scallywagg flips instead
-    -- (DieRollRewrite.FlipCoinInstead).
+  | -- | CR 705.1: flip a coin.
+    --
+    -- The one instruction no WouldPerform carries: an InstructionR naming it
+    -- watches ProposedEvent's WouldThrow of coins, which a d20 roll may also
+    -- become (DieRollRewrite.FlipCoinInstead).
     FlipCoin
-  | -- | CR 701.34a: proliferate this many times. Raised once per instruction by
-    -- Parun.Engine.Resolve.Arms.Counters's Proliferate arm.
+  | -- | CR 701.34a: proliferate this many times, raised once per instruction.
     Proliferate
-  | -- | CR 701.22a: scry this many cards. Raised by Parun.Engine.Resolve.Effect's
-    -- Scry arm for a positive count only, CR 701.22b's scry 0 being no scry.
+  | -- | CR 701.22a: scry this many cards, raised for a positive count only (CR 701.22b).
     Scry
-  | -- | CR 701.55a / 701.55c: face a villainous choice this many times. Raised
-    -- once per facing seat by Parun.Engine.Resolve.villainousPass.
+  | -- | CR 701.55a / 701.55c: face a villainous choice this often, raised once per facing seat.
     FaceVillainousChoice
-  | -- | The Unstable FAQ: assemble this many Contraptions. Raised once per
-    -- instruction by Parun.Engine.Contraption.assemble.
+  | -- | The Unstable FAQ: assemble this many Contraptions, raised once per instruction.
     Assemble
-  | -- | CR 701.50a / 701.50d: connive N, carried out by the conniving
-    -- permanent for its controller. Raised once per conniver by
-    -- Parun.Engine.Resolve.Common.conniveOne, for a positive N only (CR
-    -- 701.50e).
+  | -- | CR 701.50a / 701.50d: connive N, raised once per conniver, positive N only (CR 701.50e).
     Connive
-  | -- | CR 701.44a: explore, carried out by the exploring permanent for its
-    -- controller. Raised once per explorer by
-    -- Parun.Engine.Resolve.Common.exploreOne at a count of one, and again
-    -- for each explore a row makes of it.
+  | -- | CR 701.44a: explore, raised once per explorer, and again for each explore a row adds.
     Explore
-  | -- | CR 701.32c: set this many schemes in motion. Raised once per
-    -- instruction by Parun.Engine.Archenemy.setInMotion.
+  | -- | CR 701.32c: set this many schemes in motion, raised once per instruction.
     SetInMotion
-  | -- | CR 701.48a: learn this many times. Raised once per instruction by
-    -- Parun.Engine.Learn.learn.
+  | -- | CR 701.48a: learn this many times, raised once per instruction.
     Learn
-  | -- | CR 707.10: copy this spell this many times. Raised once per copied
-    -- spell and copier by Parun.Engine.Resolve.Arms.Objects.copyStackObject,
-    -- for a positive count only; a copy of an ability or of a card raises none.
+  | -- | CR 707.10: copy this SPELL this many times, raised once per copied spell and copier.
     CopySpell
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -10,28 +10,29 @@ import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 
 data Printing = MkPrinting
   { card :: Card.Card,
-    -- | CR 718.1: the numbers lit up on an Attraction, empty for every other
-    -- card. Printing data rather than a characteristic (CR 109.3): two
-    -- printings of one Attraction light different numbers.
+    -- | CR 718.1: the numbers lit up on an Attraction, empty for every other card.
+    --
+    -- Not a characteristic (CR 109.3): two printings of one Attraction light
+    -- different numbers.
     lights :: Set.Set Natural.Natural,
-    -- | CR 207.5: the colours circled on this copy of Cryptic Spires as its
-    -- deck was built, empty for every other card. Printed rules text (CR
-    -- 613.1), so Parun.Engine.Projection.View seeds it and a copy takes it.
+    -- | CR 207.5: the colours circled on this copy of Cryptic Spires, empty for every other card.
+    --
+    -- Printed rules text (CR 613.1), so a copy takes it.
     circled :: Set.Set Color.Color,
-    -- | CR 903.4b: the colour chosen for this copy as its deck's commander
-    -- (The Prismatic Piper), Nothing for every other card. Not copiable (CR
-    -- 607.5a), so Parun.Engine.Commander.chosenColorOf reads it off the
-    -- commander alone.
+    -- | CR 903.4b: the colour chosen for this copy as its deck's commander, Nothing for all others.
+    --
+    -- Not copiable (CR 607.5a), so Parun.Engine.Commander.chosenColorOf reads
+    -- it off the commander alone.
     chosenColor :: Maybe Color.Color,
-    -- | Which printing it is, Nothing for a token, an emblem or a card made by
-    -- name alone. Not a characteristic (CR 109.3) and not copiable (CR 707.2):
-    -- no rule reads it, but two printings are two options to a player
+    -- | Which printing it is, Nothing for a token, an emblem or a card made by name alone.
+    --
+    -- No rule reads it (CR 109.3, CR 707.2), but two printings are two options
+    -- to a player
     -- (docs/decisions/whether-two-printings-of-a-card-are-one-option.md).
     identity :: Maybe PrintingIdentity.PrintingIdentity
   }
   deriving (Eq, Ord, Show)
 
--- | A card made by name alone: no lights, nothing circled, no colour chosen
--- and no printing in particular.
+-- | A card made by name alone.
 ofCard :: Card.Card -> Printing
 ofCard c = MkPrinting {card = c, lights = Set.empty, circled = Set.empty, chosenColor = Nothing, identity = Nothing}

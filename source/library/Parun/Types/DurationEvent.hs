@@ -18,10 +18,10 @@ data DurationEvent
     Planeswalked PlaneswalkedFrom.PlaneswalkedFrom
   | -- | CR 607.2a: the effect's source exiled a card for the effect's controller (Furious Rise).
     SourceExiledCard
-  | -- | CR 611.2a / 400.7: the effect's source leaves the battlefield, which phasing out is not (CR 702.26d; Gaea's Liege).
+  | -- | CR 611.2a / 400.7: the source leaves the battlefield, not by phasing out (CR 702.26d).
     SourceLeftBattlefield
-  | -- | CR 601.2i / 400.7: the card this slot bound is cast, as that very object (Emrakul, the Exigent Doom).
+  | -- | CR 601.2i / 400.7: the card this slot bound is cast, as that very object.
     BoundCardCast SlotName.SlotName
-  | -- | BoundCardCast with its slot baked by Parun.Engine.Expiry.arm; runtime-only, Parun.Types.Filter's IsObject posture.
+  | -- | BoundCardCast with its slot baked by Parun.Engine.Expiry.arm; runtime-only.
     CardCast ObjectId.ObjectId
   deriving (Eq, Ord, Show)

@@ -8,15 +8,12 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- | CR 400.1 / 109.2a: every card the optional Filter matches in the named
--- players' hands or libraries (Amnesia, Leveler, Mindblaze).
+-- players' hands or libraries, swept when the effect executes (CR 608.2h) and
+-- never a target (CR 115.10a).
 --
--- THE HIDDEN-ZONE QUESTION (CR 400.2) IS THE CARD'S TO ANSWER, NOT THE
--- ENGINE'S: Parun.Types.GameState hides nothing, so a card sweeping another
+-- Parun.Types.GameState hides nothing (CR 400.2), so a card sweeping another
 -- player's hand or library must itself print the reveal (CR 701.20a) or the
--- look (CR 701.20e) that shows it first. One that did not would leak, and none
--- is written.
---
--- Never a target (CR 115.10a), and swept when the effect executes (CR 608.2h).
+-- look (CR 701.20e) that shows it first.
 data EachCardInHiddenZone = MkEachCardInHiddenZone
   { zone :: HiddenZone.HiddenZone,
     scope :: ZoneScope.ZoneScope,

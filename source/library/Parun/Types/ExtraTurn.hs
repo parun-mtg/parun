@@ -12,19 +12,15 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- GameState.extraTurns, or on GameState.awaitingExtraTurns until the turn it
 -- follows begins.
 --
--- `skipped` is CR 500.11's, scoped to THIS turn (Savor the Moment). The skips
--- travel WITH the turn: phrased as "your next untap step" (CR 614.10a, what
--- Effect.SkipPhase installs), one would land on the wrong turn as soon as a
--- second extra-turn effect resolved after this one.
+-- `skipped` is CR 500.11's, scoped to this turn: phrased as "your next untap
+-- step" (CR 614.10a), one would land on the wrong turn as soon as a second
+-- extra-turn effect resolved after this one.
 --
--- `source` is CR 113.7's source of the effect that created the turn, carried so
--- the skips can become ActiveReplacements naming it when the turn begins
--- (Parun.Engine.Replacement.installTurnSkips).
+-- `source` is CR 113.7's source of the effect that created the turn, which the
+-- skips' ActiveReplacements name.
 --
--- `createdAt` is the turn's identity, so a delayed ability armed for "that
--- turn" (Onset.FromThatExtraTurn) and an effect lasting during it
--- (Duration.DuringThatExtraTurn) can name it: "your next turn" is a different
--- turn once a later effect creates another.
+-- `createdAt` is the turn's identity: "your next turn" is a different turn once
+-- a later effect creates another.
 data ExtraTurn = MkExtraTurn
   { taker :: PlayerId.PlayerId,
     source :: ObjectId.ObjectId,

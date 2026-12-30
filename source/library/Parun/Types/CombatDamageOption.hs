@@ -8,10 +8,8 @@ module Parun.Types.CombatDamageOption where
 data CombatDamageOption
   = -- | CR 510.1b-c: as though it weren't blocked (Lone Wolf, Outmaneuver).
     AsThoughUnblocked
-  | -- | CR 510.1b: while unblocked, to one creature its defending player
-    -- controls (Cunning Giant).
+  | -- | CR 510.1b: while unblocked, to one creature its defending player controls.
     ToDefendingCreature
-  | -- | CR 510.1b-c: blocked or not, divided among its defending player and any
-    -- number of creatures that player controls (Butcher Orgg).
+  | -- | CR 510.1b-c: blocked or not, divided among its defending player and creatures they control.
     DividedAmongDefender
   deriving (Bounded, Enum, Eq, Ord, Show)
