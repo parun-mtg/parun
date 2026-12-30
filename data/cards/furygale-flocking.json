@@ -137,24 +137,6 @@
                               "type": "UntilEndOfTurn"
                             }
                           }
-                        },
-                        {
-                          "type": "ModifyTarget",
-                          "value": {
-                            "duration": {
-                              "type": "UntilEndOfTurn"
-                            },
-                            "modification": {
-                              "type": "GainKeyword",
-                              "value": {
-                                "type": "Haste"
-                              }
-                            },
-                            "ref": {
-                              "type": "InSlot",
-                              "value": "tokens"
-                            }
-                          }
                         }
                       ],
                       "ref": {
@@ -167,6 +149,24 @@
                         }
                       },
                       "slot": "opponent"
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "GainKeyword",
+                        "value": {
+                          "type": "Haste"
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "tokens"
+                      }
                     }
                   }
                 ]

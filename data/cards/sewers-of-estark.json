@@ -39,11 +39,26 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "IsAttacking"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsBound",
+                              "value": "target"
+                            },
+                            {
+                              "type": "IsAttacking"
+                            }
+                          ]
                         },
                         "scope": {
-                          "type": "OverBound",
-                          "value": "target"
+                          "type": "InZone",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "AnyPlayer"
+                            },
+                            "zone": "Battlefield"
+                          }
                         }
                       }
                     },
@@ -84,11 +99,26 @@
                           "type": "Members"
                         },
                         "filter": {
-                          "type": "IsBlocking"
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsBound",
+                              "value": "target"
+                            },
+                            {
+                              "type": "IsBlocking"
+                            }
+                          ]
                         },
                         "scope": {
-                          "type": "OverBound",
-                          "value": "target"
+                          "type": "InZone",
+                          "value": {
+                            "player": {
+                              "type": "Relative",
+                              "value": "AnyPlayer"
+                            },
+                            "zone": "Battlefield"
+                          }
                         }
                       }
                     },

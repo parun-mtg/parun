@@ -301,6 +301,12 @@ exhumed sentence =
 following :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 following place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects) . (\g -> Grammar.choice (Grammar.before ". if you do, " g : fmap (\w -> Scope.rarely (Grammar.before (". if " <> w <> ", ") g)) ["they do", "that player does", "the player does"]))
 
+-- | "If you do, you may", of the clause at the place given.
+offering :: Natural.Natural -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+offering place =
+  let taken = Just (IfTaken.AnyTaken (ClauseIndex.MkClauseIndex place :| []))
+   in Grammar.partial (\c -> Just c {Clause.ifTaken = taken}) (\c -> Monad.guard (Clause.ifTaken c == taken) *> Just c {Clause.ifTaken = Nothing}) . Grammar.before ". if you do, "
+
 -- | A clause for where the one at the place given was not taken.
 refusing :: Natural.Natural -> Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
 refusing place = Grammar.embed (Sentence.clause Optionality.Mandatory (Just (IfTaken.NoneTaken (ClauseIndex.MkClauseIndex place :| [])))) (Just . Sentence.effects)

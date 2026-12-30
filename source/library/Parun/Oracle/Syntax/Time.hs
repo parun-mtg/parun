@@ -111,6 +111,8 @@ moments =
         ("at the beginning of your next upkeep", ((Onset.Immediately, Nothing), begins upkeep PlayerRelation.You)),
         ("at the beginning of your next end step", ((Onset.Immediately, Nothing), begins end PlayerRelation.You)),
         ("at the beginning of your next main phase", ((Onset.Immediately, Nothing), mainPhase)),
+        -- An attack this turn is not the one waited for.
+        ("at the beginning of the declare attackers step on your next turn", ((Onset.FromNextTurnOf (Just Reference.you), Nothing), begins (Phase.Combat CombatStep.DeclareAttackers) PlayerRelation.You)),
         ("at the beginning of the next cleanup step", ((Onset.Immediately, Nothing), begins (Phase.Ending EndingStep.Cleanup) PlayerRelation.AnyPlayer))
       ]
 

@@ -52,6 +52,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
@@ -228,6 +229,8 @@ revised es =
    in case es of
         [Effect.DealDamage d] | Foldable.length (DealDamage.parts d) == 1 -> said (Grammar.choice (fmap (\who -> Grammar.before (who <> " deals ") (Grammar.after Grammar.digits " damage")) ["it", Reference.self]))
         [Effect.Create c] | Foldable.null (Create.also c) -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        -- What each was then, not one the player has sacrificed.
+        [Effect.PlayerSacrifices x] | PlayerSacrifices.quantity x == Quantity.Literal 1 -> Grammar.partial (\n -> Just [Effect.PlayerSacrifices x {PlayerSacrifices.quantity = Quantity.Literal n}]) (\others -> case others of [Effect.PlayerSacrifices y] | Quantity.Literal n <- PlayerSacrifices.quantity y, y == x {PlayerSacrifices.quantity = Quantity.Literal n} -> Just n; _ -> Nothing) (Grammar.before "that player sacrifices " (Grammar.after Number.several " of those creatures of their choice"))
         [Effect.CreateCopy _] -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
         _ -> Grammar.choice []
 

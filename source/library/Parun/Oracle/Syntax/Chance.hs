@@ -12,17 +12,23 @@ import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.Count as Count
 import qualified Parun.Types.DiceReading as DiceReading
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.FlipStop as FlipStop
+import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RollDie as RollDie
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 
 type Grammar = Reference.Grammar
@@ -44,6 +50,7 @@ taken =
       tossed count = Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = count, FlipCoin.reading = FlipCoin.defaultReading, FlipCoin.slot = winsSlot, FlipCoin.misses = Nothing, FlipCoin.flipper = FlipCoin.defaultFlipper, FlipCoin.each = Nothing}
       rolled n = RollDie.MkRollDie {RollDie.sides = Integer.toNaturalSaturating n, RollDie.count = RollDie.defaultCount, RollDie.keep = Nothing, RollDie.modifier = Nothing, RollDie.reading = RollDie.defaultReading, RollDie.slot = resultSlot, RollDie.other = Nothing, RollDie.roller = RollDie.defaultRoller, RollDie.extreme = Nothing, RollDie.store = Nothing}
       chosen n = (rolled n) {RollDie.count = Quantity.Literal 2, RollDie.reading = DiceReading.ChooseOne, RollDie.other = Just otherSlot}
+      highest n = (rolled n) {RollDie.count = Quantity.Count (Count.MkCount (Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.AnyPlayer)) (Filter.IsAttackedBy (Filter.And [])) Aggregation.Members), RollDie.keep = Just 1}
       sides e = case e of
         Effect.RollDie r -> Just (toInteger (RollDie.sides r))
         _ -> Nothing
@@ -66,6 +73,8 @@ taken =
               (\e -> case e of Effect.FlipCoin f | FlipCount.Coins (Quantity.Literal n) <- FlipCoin.count f -> Just n; _ -> Nothing)
               (Grammar.before "flip " (Grammar.after (Grammar.spelled (fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])) " coins")),
             Grammar.embed (Effect.RollDie . rolled) sides (Grammar.before "roll a " sided),
+            -- CR 706.6.
+            Grammar.embed (Effect.RollDie . highest) sides (Grammar.before "roll a " (Grammar.after sided " for each player being attacked and ignore all but the highest roll")),
             Grammar.embed (Effect.RollDie . chosen) sides (Grammar.before "roll two d" (Grammar.after Grammar.digits " and choose one result"))
           ]
 

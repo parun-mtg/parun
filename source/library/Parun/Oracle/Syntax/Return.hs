@@ -36,6 +36,7 @@ import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.EachCardInGraveyard as EachCardInGraveyard
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAttack as EntryAttack
+import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryHost as EntryHost
@@ -247,7 +248,16 @@ riding mine_ number_ =
       -- CR 303.4i, CR 301.5: what an Aura or an Equipment enters attached to, which
       -- the card a creature became is not.
       attached = Grammar.choice [Grammar.exactly "" Nothing, Grammar.partial (Just . Just) id (Grammar.before " attached to " (Grammar.choice [Grammar.admitting (\s slot -> Maybe.isNothing (Scope.departed s) || Foldable.notElem slot Reference.arrivals) Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))]
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both status controlled) countered) attached)
+      placed = Grammar.choice [Grammar.both status controlled, Grammar.partial (\(under, how) -> Just (how, under)) (\(how, under) -> Monad.guard (how /= ((TapState.Untapped, Nothing), False)) *> Just (under, how)) (Grammar.both controlled status)]
+      plain :: Grammar Riders
+      plain = Grammar.embed make match (Grammar.both (Grammar.both placed countered) attached)
+      -- CR 509.4.
+      guarding =
+        Grammar.partial
+          (\(r, slot) -> Monad.guard (Maybe.isNothing (EntryRiders.attacking r)) *> Just r {EntryRiders.blocking = Just (EntryBlock.Specified slot)})
+          (\r -> case EntryRiders.blocking r of Just (EntryBlock.Specified slot) -> Just (r {EntryRiders.blocking = Nothing}, slot); _ -> Nothing)
+          (Grammar.mentioning " blocking " (Grammar.both plain (Grammar.before " blocking " Reference.fought)))
+   in Grammar.choice [plain, guarding]
 
 moving :: Taken -> Zone.Zone -> LibraryPlacement.LibraryPlacement -> Riders -> Effect
 moving taken zone placement riders =

@@ -329,7 +329,7 @@ joined =
       ignored f = TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue {UnblockedTrigger.creature = f, UnblockedTrigger.batching = Batching.OneOrMore})
    in Grammar.choice
         [ Befalling.massing (Grammar.exactly ("you attack with " <> Reference.self <> " and/or your commander") (Befalling.attackersOf PlayerRelation.You Batching.EachOccurrence 1 (Filter.Or [Filter.IsSource, Noun.commander]))),
-          Befalling.massing (Subject.shaped [unblocked] ignored (Grammar.after Subject.many " attack you and aren't blocked"))
+          Befalling.massing (Befalling.noting (\s -> s {Scope.person = Just Trigger.attackingPlayer}) (Subject.shaped [unblocked] ignored (Grammar.after Subject.many " attack you and aren't blocked")))
         ]
 
 -- | An event of a creature blocking another, or blocked by it (CR 509.3).
@@ -350,6 +350,17 @@ blocking =
       -- CR 701.14a.
       fighting f = TriggerCondition.PermanentActs PermanentActsTrigger.MkPermanentActsTrigger {PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = PermanentAction.Fight, PermanentActed.permanent = ActingPermanent.Matching f, PermanentActed.revealed = Nothing, PermanentActed.spent = (), PermanentActed.payer = Nothing, PermanentActed.linked = Nothing}, PermanentActsTrigger.batching = Batching.OneOrMore}
       massed role f = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role f BlockCount.Once PairwiseFrame.Source Batching.OneOrMore Nothing)
+      -- "A creature blocks a black or red creature, the blocking creature ...": one
+      -- end of it, whichever the words after ask for (CR 509.3b, CR 509.3d).
+      creature = Filter.HasCardType CardType.Creature
+      ended role literal slot = Befalling.noting (\s -> s {Scope.antecedent = [], Scope.befallen = [], Scope.called = [], Scope.worded = [([Text.pack literal], slot)]}) . rounded role
+      -- "Lesser power" is than that of the other of the two.
+      rounded role g = Grammar.choice [Subject.paired (framed PairwiseFrame.Source role) (g single), Subject.paired (framed PairwiseFrame.Counterpart role) (g (Grammar.exactly "a creature with lesser power" weaker))]
+      framed frame role f h = TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger role f (BlockCount.EachCreature h) frame Batching.EachOccurrence Nothing)
+      weaker = Filter.And [creature, Filter.Measures (Measures.MkMeasures Measure.Power Comparison.LessThan (Operand.OfSource Measure.Power))]
+      swapped = Grammar.partial (\(f, g) -> Just (g, f)) (\(g, f) -> Just (f, g))
+      blocker = ended BlockRole.Attacker "the blocking creature" Trigger.thatBlocker
+      attacker = ended BlockRole.Blocker "the attacking creature" Trigger.thatAttacker
    in Grammar.choice
         [ joint (Subject.paired (both_ BlockCount.EachCreature) (Grammar.both hosts (Grammar.before " blocks or becomes blocked by " single))),
           against Trigger.thatBlocker (Subject.paired (flip (blocks BlockRole.Attacker . BlockCount.EachCreature)) (Grammar.both hosts (Grammar.before " becomes blocked by " single))),
@@ -358,6 +369,9 @@ blocking =
           Subject.nothing (Subject.paired (both_ (BlockCount.AtLeast 1)) (Grammar.both hosts (Grammar.before " blocks or becomes blocked by " throng))),
           Befalling.noting (\s -> s {Scope.antecedent = [Target.selfSlot], Scope.joint = [Trigger.thatAttacker, Trigger.thatBlocker]}) (turned (Grammar.after single (" blocks or becomes blocked by " <> Reference.self))),
           other,
+          Grammar.mentioning "the blocking creature" (blocker (\g -> swapped (Grammar.both g (Grammar.before " blocks " single)))),
+          Grammar.mentioning "the blocking creature" (blocker (Grammar.both single . Grammar.before " becomes blocked by ")),
+          Grammar.mentioning "the attacking creature" (attacker (Grammar.both single . Grammar.before " blocks ")),
           several BlockRole.Blocker " blocks ",
           several BlockRole.Attacker " becomes blocked by ",
           Befalling.noting (\s -> s {Scope.worded = [([Text.pack "that attacking creature"], Trigger.attackingCreature)]}) (Befalling.about [Trigger.attackingCreature] (Grammar.exactly "a creature attacking one of your opponents becomes blocked by two or more creatures" (blocks BlockRole.Attacker (BlockCount.AtLeast 2 (Filter.And [])) (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent))))),

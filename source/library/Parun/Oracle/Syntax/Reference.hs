@@ -1343,6 +1343,10 @@ jointly =
       both_ = ObjectRef.AllOf (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "thatBlockingOrBlockedCreature")) :| fmap ObjectRef.InSlot [Trigger.thatAttacker, Trigger.thatBlocker])
    in Grammar.choice [jointlyAs id, Grammar.admitting (\s _ -> Foldable.null (Scope.antecedent s) && Scope.joint s == [Trigger.thatAttacker, Trigger.thatBlocker]) (Grammar.exactly "both creatures" both_)]
 
+-- | "That creature", the object named last or the one the source fought.
+fought :: Grammar SlotName.SlotName
+fought = Grammar.choice [that, Grammar.partial (\r -> case r of ObjectRef.InSlot slot -> Just slot; _ -> Nothing) (Just . ObjectRef.InSlot) (jointlyAs id)]
+
 -- | 'jointly', given what its words are where they are possessive.
 jointlyAs :: (String -> String) -> Grammar ObjectRef.ObjectRef
 jointlyAs worded_ =

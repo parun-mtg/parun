@@ -65,12 +65,16 @@ import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.AttackRequirement as AttackRequirement
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BindObjects as BindObjects
+import qualified Parun.Types.BlockRole as BlockRole
+import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
@@ -177,6 +181,7 @@ import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OrElse as OrElse
+import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PayGate as PayGate
@@ -2515,6 +2520,71 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
       [counted (Quantity.Count (Count.members Zone.Battlefield Count.anyone Filter.IsSource) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})]
     -- Even where the source was "it" before.
     Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
+
+  Spec.it s "reads one-off wordings about combat" $ do
+    let creature = Filter.HasCardType CardType.Creature
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
+        equipment = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasSubtype Subtype.Equipment), Scope.host = [Text.pack "equipped creature"]}
+        wanting scope text = inWording scope {Scope.wanted = Just (Text.toLower (Text.pack text))} text
+        unread text = Spec.assertEqWith s (text <> ": unread") (Foldable.length (Ability.parse permanent (Text.pack text))) 0
+    Foldable.traverse_
+      (wanting permanent)
+      [ -- Rules on attacking and blocking.
+        "~ can't attack a player it has already attacked this turn.",
+        "Creatures with flying can't attack you or block creatures you control.",
+        "If a creature you control attacks, ~ also attacks if able.",
+        "If a creature with a magnet counter on it attacks, all creatures with magnet counters on them attack if able.",
+        "If ~ attacks, all creatures you control attack if able.",
+        "If a creature an opponent controls attacks, all creatures that opponent controls attack if able.",
+        "~ gets -2/-0 as long as two or more creatures are blocking it.",
+        "Players can't cast spells during combat.",
+        "Your opponents can't cast spells during combat.",
+        -- What a creature blocks, and what blocks it.
+        "Whenever a creature blocks a black or red creature, the blocking creature gets +1/+1 until end of turn.",
+        "Whenever a creature becomes blocked by a creature with lesser power, destroy the blocking creature.",
+        "Whenever a creature blocks a creature with lesser power, destroy the attacking creature.",
+        "Whenever ~ blocks a creature, create a 1/1 white Cat Soldier creature token with vigilance that's blocking that creature.",
+        "Whenever ~ blocks a creature, you may return ~ to its owner's hand. If you do, you may put a creature card from your hand onto the battlefield blocking that creature.",
+        "Whenever a creature with a magnet counter on it attacks, all creatures with magnet counters on them block that creature this turn if able.",
+        "Whenever one or more creatures an opponent controls attack you and aren't blocked, that player draws three cards and gains control of ~. Untap it.",
+        -- What enters attacking, and when.
+        "Whenever ~ attacks, exile it. Return it to the battlefield under your control tapped and attacking at the beginning of the declare attackers step on your next turn.",
+        "Whenever you cast a spell that targets one or more creatures, those creatures gain flying until end of turn.",
+        "At the beginning of each player's end step, if no creatures attacked this turn, that player sacrifices a creature of their choice that they controlled since the beginning of the turn.",
+        "{T}: Put ~ and each creature it's blocking on top of their owners' libraries, then those players shuffle.",
+        "{T}: Put ~ and target creature on top of their owners' libraries, then those players shuffle their libraries.",
+        "{3}: ~ must be blocked each combat this turn if able."
+      ]
+    wanting equipment "Equipped creature has first strike as long as it's blocking or blocked by a Goblin or Orc."
+    Foldable.traverse_
+      (wanting Scope.empty)
+      [ "Create a 1/1 green Saproling creature token that's blocking target creature attacking you. Draw a card.",
+        "For each opponent, create two 3/3 blue and red Elemental creature tokens with flying that attack that opponent this turn if able. They gain haste until end of turn.",
+        "For each opponent, create a 2/2 black Zombie creature token that attacks that player each combat if able.",
+        "For each opponent, you create a 3/3 black Dalek artifact creature token with menace that attacks that opponent this turn if able. Those tokens gain haste. Sacrifice them at the beginning of the next end step.",
+        "Target opponent sacrifices a creature of their choice that attacked or blocked this turn. If you control a Gideon planeswalker, that player sacrifices two of those creatures of their choice instead.",
+        "Choose target creature. If it's attacking, it can't be blocked this turn. If it's blocking, prevent all combat damage that would be dealt this combat by it and each creature it's blocking.",
+        "Roll a d20 for each player being attacked and ignore all but the highest roll."
+      ]
+    -- Which of the two the words after are of is which of them the event asks of.
+    let blocks text = do
+          Ability.Triggered t <- Ability.parse permanent (Text.toLower (Text.pack text))
+          TriggerCondition.Blocks b <- [TriggeredAbility.condition t]
+          pure (BlockTrigger.role b, BlockTrigger.frame b)
+    Spec.assertEqWith s "of the blocker" (blocks "Whenever a creature becomes blocked by a creature with lesser power, destroy the blocking creature.") [(BlockRole.Attacker, PairwiseFrame.Counterpart)]
+    Spec.assertEqWith s "of the attacker" (blocks "Whenever a creature blocks a creature with lesser power, destroy the attacking creature.") [(BlockRole.Blocker, PairwiseFrame.Counterpart)]
+    -- CR 508.1d: whose creatures they are, where the words say.
+    let following text = do
+          Ability.Static x <- Ability.parse permanent (Text.toLower (Text.pack text))
+          q <- RuleAbilities.attackRequirements (Static.rules x)
+          pure (AttackRequirement.ifAttackingAmong q)
+    Spec.assertEqWith s "its own controller's" (following "If a creature you control attacks, ~ also attacks if able.") [CandidateScope.SameController]
+    Spec.assertEqWith s "anyone's" (following "If a creature with a magnet counter on it attacks, all creatures with magnet counters on them attack if able.") [CandidateScope.EveryCandidate]
+    -- No opponent is named for "that opponent" to be.
+    unread "if a creature you control attacks, all creatures that opponent controls attack if able."
+    unread "create a 2/2 black zombie creature token that attacks that player each combat if able."
+    -- The words say of one token what they say of several.
+    unread "for each opponent, create two 2/2 black zombie creature tokens that attacks that player each combat if able."
 
   Spec.it s "reads one-off wordings of how permanents enter" $ do
     Foldable.for_
