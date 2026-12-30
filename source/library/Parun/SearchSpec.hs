@@ -832,6 +832,25 @@ spec s registry =
             played <- traverse (alicesTurn s "Fearless Swashbuckler" (budget method) (Asked.game before)) [1 .. 8]
             Spec.assertEqWith s ("the Swashbuckler on the battlefield, three lands tapped, in every seed, " <> show method) played (Just (True, 3) <$ played)
 
+        Spec.it s "CR 602.2b paying a mana ability's own cost, the search bot and a playout keep the mana the spell needs: Boulderfall beside Nykthos, Shrine to Nyx, Sprouting Thrinax beside Rakdos Signet"
+          . Foldable.for_
+            [ ("Boulderfall", ["Mountain", "Mountain", "Nykthos, Shrine to Nyx", "Forest", "Forest", "Forest", "Arbor Colossus", "Kalonian Tusker"]),
+              -- Nykthos adds more than its {2} and the spell's cost together.
+              ("Nessian Game Warden", ["Mountain", "Nykthos, Shrine to Nyx", "Forest", "Arbor Colossus", "Arbor Colossus", "Kalonian Tusker"]),
+              ("Sprouting Thrinax", ["Forest", "Rakdos Signet", "Island"])
+            ]
+          $ \(card, permanents) -> do
+            gs <- castingAtLife s registry [card] permanents [] 20
+            Foldable.for_ [True, False] $ \seated -> do
+              paid <- traverse (castPaid s seated gs) [1 .. 16]
+              Spec.assertEqWith s (card <> " on the stack in every seed, " <> (if seated then "the search bot's seat" else "a playout")) paid (True <$ paid)
+
+        Spec.it s "CR 118.3 paying for Shivan Gorge's {2}{R}, {T} ability, the search bot and a playout tap its three Mountains and not the Gorge for mana" $ do
+          gs <- castingAtLife s registry [] ["Shivan Gorge", "Mountain", "Mountain", "Mountain"] [] 20
+          Foldable.for_ [True, False] $ \seated -> do
+            paid <- traverse (castPaid s seated gs) [1 .. 16]
+            Spec.assertEqWith s ("the ability on the stack in every seed, " <> (if seated then "the search bot's seat" else "a playout")) paid (True <$ paid)
+
         Spec.it s "CR 702.107a the search bot keeps its Salt Road Patrol untapped rather than outlast it before Bob's Summit Prowler and Glacial Stalker attack, and outlasts it before no creature, flat or by an information-set tree" $ do
           let budget method = PlayOptions.budget {SearchBudget.method = method}
           facing <- outlasting s registry ["Summit Prowler", "Glacial Stalker"]
@@ -1756,6 +1775,27 @@ alicesTurn s card budget gs seed =
           | left > 0 -> Answerer.unwrap seats asked >>= go (left - 1) (max most (tapped (Asked.game asked))) . k
         _ -> pure Nothing
    in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go (400 :: Int) 0 (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Search.nothingKept
+
+-- Whether Alice's first cast or activation offered is on the stack once paid for,
+-- as the search bot's seat pays or, else, as a playout does.
+castPaid :: forall m n. (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Bool -> GameState.GameState -> Word.Word32 -> m Bool
+castPaid s seated gs seed =
+  let registry :: Registry.Registry (State.StateT Search.Kept m)
+      registry = Registry.hoist Trans.lift (S.fixtureRegistry [])
+      seat = Search.search registry PlayOptions.budget Weights.neutral Search.known (pure []) (pure Search.blank) (Search.MkAim (Game.underneath State.get) (Game.underneath . State.put)) (pure ()) Search.unhurried
+      policy = Game.consulting registry (Map.fromList [(S.alice, Search.policyOf registry PlayOptions.budget)])
+      go :: Bool -> Search.Script -> Program.Program (Asked.Asked GameState.GameState) a -> Game.Play (State.StateT Search.Kept m) Bool
+      go acted script program = case program of
+        Program.Then asked k -> case Asked.prompt asked of
+          Prompt.Concede _ -> go acted script (k Concession.Continues)
+          Prompt.ChooseAction _ _ menu
+            | acted -> pure (not (Foldable.null (TurnRegisters.stack (GameState.turn (Asked.game asked)))))
+            | action : _ <- filter (\action -> isCast action || isActivation action) menu -> go True script (k action)
+          _
+            | seated -> Answerer.unwrap seat asked >>= go acted script . k
+            | otherwise -> Search.answering policy script asked >>= \(answer, rest) -> go acted rest (k answer)
+        Program.Return _ -> pure False
+   in either (Spec.assertFailure s . Text.unpack) pure =<< State.evalStateT (Except.runExceptT (State.evalStateT (go False (Search.scripted []) (State.runStateT Engine.resumePriority gs)) (S.seeded seed))) Search.nothingKept
 
 -- Every step of every line Search.aimed searches beside Alice's first cast
 -- offered at the priority decision restarted in `gs`.
