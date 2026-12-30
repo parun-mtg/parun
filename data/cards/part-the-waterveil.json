@@ -76,6 +76,20 @@
                 ]
               },
               {
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "self"
+                      },
+                      "zone": "Exile"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
@@ -189,20 +203,6 @@
                         "type": "InSlot",
                         "value": "land"
                       }
-                    }
-                  }
-                ]
-              },
-              {
-                "effects": [
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "self"
-                      },
-                      "zone": "Exile"
                     }
                   }
                 ]

@@ -2591,6 +2591,57 @@ spec s dataRoot corpus survey = Spec.describe s "Parun.Oracle.Syntax" $ do
     -- Even where the source was "it" before.
     Spec.assertEqWith s "its power" (Foldable.length (Ability.parse Scope.empty {Scope.permanent = True, Scope.antecedent = [Target.selfSlot]} (Text.pack "creatures you control enter with x additional +1/+1 counters on them, where x is its power."))) 0
 
+  -- CR 701.53, CR 701.63, CR 701.65, CR 701.67, CR 701.72, CR 702.22b, CR
+  -- 702.113.
+  Spec.it s "reads the keyword actions named in few sets" $ do
+    let creature = Filter.HasCardType CardType.Creature
+        permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}
+        spell = Scope.empty {Scope.kinds = Set.singleton (Filter.HasCardType CardType.Sorcery)}
+    Foldable.traverse_
+      (inWording permanent)
+      [ "When ~ enters, airbend up to one other target nonland permanent.",
+        "When ~ enters, airbend any number of other target nonland permanents you control.",
+        "When ~ enters, airbend up to one other target creature or spell.",
+        "Whenever another creature you control becomes the target of a spell or ability, you may airbend that creature.",
+        "Waterbend {4}: Draw a card, then discard a card.",
+        "Waterbend {3}, {T}: Tap target creature an opponent controls.",
+        "Waterbend {X}: Draw X cards.",
+        "Ward\8212waterbend {4}.",
+        "When ~ enters, it endures 2.",
+        "Whenever another nontoken creature you control dies, ~ endures 2.",
+        "Whenever ~ attacks, you lose 1 life. ~ endures 1.",
+        "Whenever ~ attacks, you may pay {1}{W}. If you do, it endures 1.",
+        "{X}{B}, {T}, Pay X life: ~ endures X.",
+        "Whenever another nontoken creature you control enters, it endures X, where X is the number of counters on ~.",
+        "When ~ enters, assimilate target creature card from an opponent's graveyard.",
+        "When ~ enters, assimilate target nonartifact creature an opponent controls.",
+        "Whenever ~ attacks, assimilate a creature card exiled with ~.",
+        "When ~ enters, incubate 2 twice.",
+        "When ~ enters, incubate 3 X times.",
+        "{T}: Transform target Incubator token you control.",
+        "When ~ enters, transform all Incubator tokens you control.",
+        "When ~ enters, incubate 2, then transform an Incubator token you control.",
+        "White creatures you control have \"Bands with other legendary creatures.\"",
+        "{T}: Target creature loses all \"Bands with other\" abilities until end of turn.",
+        "{T}: Target creature loses banding and all \"Bands with other\" abilities until end of turn."
+      ]
+    Foldable.traverse_
+      (inWording spell)
+      [ "Airbend target nonland permanent. Draw a card.",
+        "Choose up to one target creature. Airbend all other creatures.",
+        "Incubate X twice, where X is the number of lands you control.",
+        "Draw three cards. Then discard a card unless you waterbend {2}.",
+        "Destroy target creature or planeswalker. Awaken 4\8212{5}{B}{B}",
+        "Draw two cards. Awaken 4\8212{5}{U}"
+      ]
+    let read_ scope text = Ability.parse scope (Text.toLower (Text.pack text))
+    Spec.assertEqWith s "joined by an \"and\"" (read_ permanent "Whenever ~ attacks, you lose 1 life and ~ endures 1.") (read_ permanent "Whenever ~ attacks, you lose 1 life. ~ endures 1.")
+    Spec.assertEqWith s "read at all" (Foldable.length (read_ permanent "Whenever ~ attacks, you lose 1 life and ~ endures 1.")) 1
+    -- Of a spell only, and beside what it does.
+    Spec.assertEqWith s "awaken alone" (read_ spell "Awaken 4\8212{5}{U}") []
+    Spec.assertEqWith s "awaken on a permanent" (read_ permanent "When ~ enters, draw a card. Awaken 4\8212{5}{U}") []
+    Spec.assertEqWith s "bands with other, not quoted" (read_ permanent "Bands with other legendary creatures.") []
+
   Spec.it s "reads one-off wordings about combat" $ do
     let creature = Filter.HasCardType CardType.Creature
         permanent = Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton creature}

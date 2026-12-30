@@ -665,6 +665,15 @@ targetSpellThat aims =
 targetSpellOrPermanent :: Grammar SlotName.SlotName
 targetSpellOrPermanent = naming Oracle.Filter.Singular (announced (Grammar.exactly "target spell or permanent" (TargetSlot.required Pool.SpellsAndPermanents Nothing)))
 
+-- | "Up to one other target creature or spell".
+targetCreatureOrSpell :: Grammar SlotName.SlotName
+targetCreatureOrSpell =
+  let either_ = Filter.Or [Filter.HasCardType CardType.Creature, Filter.IsInZone Zone.Stack]
+      described :: Grammar Noun.Conjunct
+      described = Grammar.choice [Grammar.exactly "target creature or spell" either_, Grammar.exactly "other target creature or spell" (Filter.And [Filter.Not Filter.IsSource, either_])]
+      slot f = (TargetSlot.required Pool.SpellsAndPermanents (Just f)) {TargetSlot.count = SlotCount.Printed (TargetCount.upTo 1)}
+   in naming Oracle.Filter.Singular (announced (Grammar.embed slot TargetSlot.filter (Grammar.before "up to one " described)))
+
 -- | A target card in the graveyards of players so related to you.
 targetCard :: PlayerRelation.PlayerRelation -> Oracle.Filter.Number -> Grammar SlotName.SlotName
 targetCard relation number =

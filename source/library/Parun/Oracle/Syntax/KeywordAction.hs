@@ -10,12 +10,13 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
-import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Syntax.Counters as Counters
+import qualified Parun.Oracle.Syntax.Exiled as Exiled
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Minting as Minting
 import qualified Parun.Oracle.Syntax.Mood as Mood
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Picking as Picking
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Retargeting as Retargeting
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -26,6 +27,7 @@ import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.AnotherCounter as AnotherCounter
 import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
@@ -40,6 +42,7 @@ import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LosableDesignation as LosableDesignation
@@ -48,6 +51,7 @@ import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.PlayerRecord as PlayerRecord
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotStep as SlotStep
@@ -144,10 +148,24 @@ special =
             (Counters.growing (Quantity.Literal 1))
             (\e -> case e of Effect.PutCounters p | ObjectRef.InSlot slot <- PutCounters.ref p -> Just slot; _ -> Nothing)
             (Grammar.before "support " Reference.supported),
+          -- CR 701.65a.
+          Grammar.embed Effect.Airbend (\e -> case e of Effect.Airbend r -> Just r; _ -> Nothing) (Grammar.before "airbend " (Grammar.choice [Reference.objects, Reference.inSlot Reference.targetCreatureOrSpell])),
+          -- CR 701.72.
+          Grammar.embed Effect.Assimilate (\e -> case e of Effect.Assimilate r -> Just r; _ -> Nothing) (Grammar.before "assimilate " assimilated),
           -- CR 903.8. A spell copies itself on the stack.
           Grammar.before "copy it for each time you've cast your commander from the command zone this game" $
             Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.choice [Grammar.exactly "" (replicated CopyTargets.Copied), Grammar.exactly ". you may choose new targets for the copies" (replicated CopyTargets.ChosenByController)]),
           Grammar.embed empower (\e -> case e of Effect.Amass a -> Just (Amass.quantity a); _ -> Nothing) (Grammar.before "empower Jace " Number.amount)
+        ]
+
+-- | What is assimilated: "target creature card from a graveyard", "a creature
+-- card exiled with ~" (CR 701.72).
+assimilated :: Grammar ObjectRef.ObjectRef
+assimilated =
+  let picked f = ObjectRef.ChosenPermanents (Picking.pick HowMany.one f) {ChosenPermanents.zone = Zone.Exile}
+   in Grammar.choice
+        [ Reference.inSlot (Grammar.choice (Reference.targetPermanent Oracle.Filter.Singular : fmap (\whose -> Reference.targetCard whose Oracle.Filter.Singular) [PlayerRelation.You, PlayerRelation.Opponent, PlayerRelation.AnyPlayer])),
+          Grammar.embed picked (\r -> case r of ObjectRef.ChosenPermanents c -> Just (ChosenPermanents.filter c); _ -> Nothing) (Grammar.before "a " (Exiled.described Oracle.Filter.Singular))
         ]
 
 -- | What a permanent is said to do: "~ explores", "it connives", "it fights
@@ -208,8 +226,7 @@ pairing =
 repeated :: Grammar [Effect]
 repeated =
   let verbs = Grammar.choice [Grammar.exactly "investigate" (Minting.investigated Reference.you), Grammar.exactly "proliferate" (Effect.Proliferate Nothing), Grammar.exactly "populate" (Effect.Populate Nothing)]
-      times = Grammar.spelled ((Text.pack "twice", 2) : fmap (\n -> (Prose.cardinal n <> Text.pack " times", n)) [3 .. 5])
    in Grammar.partial
         (\(e, n) -> Just (List.genericReplicate n e))
         (\es -> case es of e : _ | Foldable.all (== e) es -> Just (e, List.genericLength es); _ -> Nothing)
-        (Grammar.both (Grammar.after verbs " ") (times :: Grammar Integer))
+        (Grammar.both (Grammar.after verbs " ") Number.times)

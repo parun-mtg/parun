@@ -165,6 +165,12 @@ cost =
             (Grammar.both (Grammar.after mana ", ") components),
           Grammar.embed (\m -> make m []) Cost.Type.mana mana,
           Grammar.embed (make free) (Just . Cost.Type.components) components,
+          waterbending,
+          -- "Waterbend {3}, {T}".
+          Grammar.embed
+            (\(c, cs) -> c {Cost.Type.components = Cost.Type.components c <> cs})
+            (\c -> case Cost.Type.components c of w : cs@(_ : _) -> Just (c {Cost.Type.components = [w]}, cs); _ -> Nothing)
+            (Grammar.both (Grammar.after waterbending ", ") components),
           Grammar.embed (make free . pure) (Maybe.listToMaybe . Cost.Type.components) loyalty
         ]
 
@@ -208,7 +214,7 @@ data Additional
 additional :: Grammar Additional
 additional =
   let free = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
-      payable = Grammar.choice [resolving, waterbending]
+      payable = resolving
       oneOf = Grammar.embed (OneOf . CostChoice.MkCostChoice) (\a -> case a of OneOf c -> Just (CostChoice.unwrap c); _ -> Nothing)
       several cs = Monad.guard (Foldable.length cs > 1 && Foldable.notElem free cs) *> NonEmpty.nonEmpty cs
       -- A choice of it or nothing.
@@ -224,7 +230,7 @@ additional =
    in Grammar.before ("As an additional cost to cast " <> Reference.self <> ", ") $
         Grammar.choice
           [ Grammar.embed Paid (\a -> case a of Paid cs -> Just cs; _ -> Nothing) (Grammar.listed "and" (lowered component)),
-            oneOf (Grammar.embed NonEmpty.singleton (Just . NonEmpty.head) waterbending),
+            oneOf (Grammar.embed NonEmpty.singleton (Just . NonEmpty.head) (lowered waterbending)),
             oneOf (Grammar.partial several (several . NonEmpty.toList Monad.>=> Just . NonEmpty.toList) (Grammar.listed "or" payable)),
             Grammar.before "you may " $
               Grammar.choice
@@ -239,12 +245,12 @@ additional =
           ]
 
 -- | "Waterbend {5}": mana the payer may tap artifacts and creatures for (CR
--- 701.67b).
+-- 701.67a).
 waterbending :: Grammar (Cost.Type.Cost Keyword.Keyword)
 waterbending =
   let make sort amount = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost [sort]), Cost.Type.components = [CostComponent.Waterbend amount]}
       fixed n = make (ManaSymbol.Generic (Integer.toNaturalSaturating n)) (CostAmount.Fixed (Integer.toNaturalSaturating n))
-   in Grammar.before "waterbend {" . (\g -> Grammar.after g "}") $
+   in Grammar.before "Waterbend {" . (\g -> Grammar.after g "}") $
         Grammar.choice
           [ Grammar.exactly "X" (make ManaSymbol.Variable (CostAmount.Announced Target.xSlot)),
             Grammar.embed fixed (\c -> case Cost.Type.components c of [CostComponent.Waterbend (CostAmount.Fixed n)] -> Just (toInteger n); _ -> Nothing) Grammar.digits
@@ -417,7 +423,8 @@ resolving =
          in Grammar.choice [verbed "sacrifice " CostComponent.SacrificeThis, verbed "tap " CostComponent.TapThis]
    in Grammar.choice
         [ Grammar.embed (\m -> make m []) Cost.Type.mana (Grammar.before "pay " mana),
-          Grammar.embed (make (ManaCost.MkManaCost []) . pure) (Maybe.listToMaybe . Cost.Type.components) (Grammar.choice [lowered component, it])
+          Grammar.embed (make (ManaCost.MkManaCost []) . pure) (Maybe.listToMaybe . Cost.Type.components) (Grammar.choice [lowered component, it]),
+          lowered waterbending
         ]
 
 -- | Who pays: "you pay", "that player pays".

@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Causing as Causing
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Counters as Counters
 import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
@@ -46,23 +47,28 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
+import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.Designate as Designate
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandAction as HandAction
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -71,6 +77,7 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.Phase as Phase
@@ -78,12 +85,17 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
+import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Reveal as Reveal
+import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
+import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -269,6 +281,7 @@ unqualified =
       activated,
       equipping,
       flashing,
+      awakening,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static (Static.heading Effect.statics),
       Grammar.embed Static (\a -> case a of Static x -> Just x; _ -> Nothing) (Static.headed (Quotation.triggered Effect.modal)),
@@ -386,6 +399,40 @@ flashing =
               (\a -> case a of Joined [_, Costing r] | r == cheaper k (CostReduction.perEach r) -> Just (CostReduction.perEach r); _ -> Nothing)
               (Grammar.before (" " <> Reference.self <> " costs {X} less to cast this way, where X is ") (Grammar.after Count.amount "."))
         )
+
+-- | A spell's instructions, then "awaken 4\8212{5}{U}", which adds to them where
+-- its cost was paid, a target of its own with it (CR 702.113a).
+awakening :: Grammar Ability
+awakening =
+  let land = SlotName.MkSlotName (Text.pack "land")
+      yours = Filter.And [Filter.HasCardType CardType.Land, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)]
+      changed m = Effect.Type.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.Indefinite, ModifyTarget.modification = m, ModifyTarget.ref = ObjectRef.InSlot land, ModifyTarget.each = Nothing}
+      awoken n =
+        ( Sentence.clause Optionality.Mandatory Nothing $
+            Counters.growing (Quantity.Literal n) land
+              : fmap
+                changed
+                [ Modification.CardType ChangeMode.InAddition CardType.Creature,
+                  Modification.CreatureSubtype ChangeMode.InAddition Subtype.Elemental,
+                  Modification.SetBasePowerToughness SetBasePowerToughness.MkSetBasePowerToughness {SetBasePowerToughness.power = Just (Quantity.Literal 0), SetBasePowerToughness.toughness = Just (Quantity.Literal 0)},
+                  Modification.GainKeyword Keyword.Haste
+                ]
+        )
+          { Clause.condition = Just (Comparing.least 1 (Quantity.CastUsing (KeywordDesignator.OfFamily KeywordFamily.Awaken)))
+          }
+      make (m, (n, c)) = case Foldable.toList (Modal.modes m) of
+        [mode] -> Just (Joined [Keywords [Keyword.Awaken c], Spell m {Modal.modes = Seq.singleton mode {Mode.clauses = Mode.clauses mode Seq.|> awoken n, Mode.targetSlots = Map.insert land (TargetSlot.required Pool.Permanents (Just yours)) (Mode.targetSlots mode)}}])
+        _ -> Nothing
+      match a = case a of
+        Joined [Keywords [Keyword.Awaken c], Spell m]
+          | [mode] <- Foldable.toList (Modal.modes m),
+            before Seq.:|> clause <- Mode.clauses mode,
+            Effect.Type.PutCounters p : _ <- Foldable.toList (Clause.effects clause),
+            Quantity.Literal n <- PutCounters.quantity p ->
+              Just (m {Modal.modes = Seq.singleton mode {Mode.clauses = before, Mode.targetSlots = Map.delete land (Mode.targetSlots mode)}}, (n, c))
+        _ -> Nothing
+   in Grammar.mentioning " awaken " $
+        Grammar.partial make match (Grammar.both Effect.modal (Grammar.before " Awaken " (Grammar.both (Grammar.after Grammar.digits "\8212") Cost.cost)))
 
 -- | One rule for players or several, and back.
 ruling :: [PlayerStaticAbility.PlayerStaticAbility] -> Ability

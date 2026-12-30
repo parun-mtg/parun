@@ -94,6 +94,10 @@ literal = Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> 
 several :: Grammar.Grammar s Integer
 several = Grammar.spelled ((Text.pack "one hundred", 100) : (Text.pack "100", 100) : (Text.pack "200", 200) : (Text.pack "thirty", 30) : (Text.pack "fifty", 50) : fmap (\n -> (Prose.cardinal n, n)) [2 .. 20])
 
+-- | How often something is done over: "twice", "three times".
+times :: Grammar.Grammar s Integer
+times = Grammar.spelled ((Text.pack "twice", 2) : fmap (\n -> (Prose.cardinal n <> Text.pack " times", n)) [3 .. 5])
+
 -- | So many of a noun, given in both numbers: "a card", "two cards", "X cards".
 counted :: String -> String -> Grammar Quantity.Quantity
 counted one many =
