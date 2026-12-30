@@ -496,8 +496,8 @@ announcedX selection chosen = case selection of
   ModeSelection.ChooseExactlyWithRepeats (Quantity.InSlot slot) | slot == Binding.variableX -> Just (Natural.length chosen)
   _ -> Nothing
 
--- CR 700.2b: does this settled instruction draw its modes at random rather than
--- ask for them ("choose one at random")?
+-- CR 700.2a/700.2b: does this settled instruction draw its modes at random rather
+-- than ask for them ("choose one at random")?
 drawsModes :: ModeSelection.ModeSelection -> Bool
 drawsModes selection = case selection of
   ModeSelection.ChooseExactlyAtRandom _ -> True
@@ -593,8 +593,8 @@ pawprintsOf selection idx = case selection of
 -- printed order, an unsettled count going no higher than the number of legal
 -- modes -- the announcements a gate standing before CR 601.2b has to consider
 -- when a cost reads the targets they bring (Parun.Engine.Cast.castAimable).
--- Exponential in the mode count, which no printing takes past five, and for a
--- pawprint selection in its budget, which none takes past five either.
+-- Exponential in the mode count, which no printing takes past six, and for a
+-- pawprint selection in its budget, which none takes past five.
 selections :: Set.Set ModeIndex.ModeIndex -> ModeSelection.ModeSelection -> [Seq.Seq ModeIndex.ModeIndex]
 selections legal selection = case selection of
   ModeSelection.ChooseInstead ci -> ListUtils.nubOrd (selections legal (ChooseInstead.ordinary ci) <> selections legal (ChooseInstead.instead ci))
