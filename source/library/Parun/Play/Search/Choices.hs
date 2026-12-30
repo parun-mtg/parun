@@ -82,9 +82,9 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 
 -- | A budget whose playouts reach past the next turn, and so the attack made
--- in it: 40 prompts seldom do.
+-- in it.
 farther :: SearchBudget.SearchBudget -> SearchBudget.SearchBudget
-farther budget = budget {SearchBudget.turns = max 1 (SearchBudget.turns budget), SearchBudget.prompts = max 120 (SearchBudget.prompts budget)}
+farther budget = budget {SearchBudget.turns = max 1 (SearchBudget.turns budget), SearchBudget.prompts = max 40 (SearchBudget.prompts budget)}
 
 -- | Whether an action activates an ability whose cost may tap a creature
 -- `pid` controls (CR 602.2b) on their own turn, leaving it tapped (CR 502.3)

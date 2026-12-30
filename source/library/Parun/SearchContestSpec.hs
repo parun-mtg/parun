@@ -347,7 +347,7 @@ linedIn s aims budget gs seed =
 searchedAt :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> SearchBudget.SearchBudget -> Weights.Weights -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
 searchedAt s budget weights asked seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (S.fixtureRegistry []) budget weights Sample.known (pure []) (pure Sample.blank) Aim.unkept (pure ()) Contest.unhurried) asked) (S.seeded seed))
 
--- The search bot's answer, at a budget of 2 samples cut off after 40 prompts,
+-- The search bot's answer, at a budget of 2 samples cut off after 14 prompts,
 -- the neutral weights, from `seed`.
 searched :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
 searched s = searchedMaking s 0
@@ -355,7 +355,7 @@ searched s = searchedMaking s 0
 -- 'searched', making a mistake at this percent of its decisions.
 searchedMaking :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Natural.Type.Natural -> Asked.Asked GameState.GameState r -> Word.Word32 -> m r
 searchedMaking s mistakes asked seed =
-  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = mistakes, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
+  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 14, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = mistakes, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
    in either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Search.search (S.fixtureRegistry []) budget Weights.neutral Sample.known (pure []) (pure Sample.blank) Aim.unkept (pure ()) Contest.unhurried) asked) (S.seeded seed))
 
 -- The game with every player but `pid` at 1 life.

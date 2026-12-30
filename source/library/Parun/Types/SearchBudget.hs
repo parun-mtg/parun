@@ -14,8 +14,8 @@ data SearchBudget = MkSearchBudget
     -- | The turns a playout may begin after the decision's before it is cut
     -- off and its position scored.
     turns :: Natural.Natural,
-    -- | The prompts a playout is answered before it is cut off and its
-    -- position scored.
+    -- | The prompts a playout is answered, concessions aside, before it is cut
+    -- off and its position scored.
     prompts :: Natural.Natural,
     -- | The worlds dealt once and weighed by how likely the opponents' plays
     -- were in each, every playout's world drawn among them; none, each

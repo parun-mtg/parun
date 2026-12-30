@@ -154,7 +154,7 @@ descend registry budget weights breathe restart viewer forced (MkTree root range
                   _ -> do
                     let (edge, answer) = select scale branches keyed
                     go (left - 1) (fmap child (Map.lookup edge branches)) ((legal, edge) : path) pending (k answer)
-            | otherwise -> Rollout.answering seats script asked >>= \(answer, rest) -> go (left - 1) at path rest (k answer)
+            | otherwise -> Rollout.answering seats script asked >>= \(answer, rest) -> go (Rollout.counting (Asked.prompt asked) left) at path rest (k answer)
    in go (SearchBudget.prompts budget) (Just root) [] (Rollout.scripted []) (State.runStateT restart world)
 
 -- | The decision a prompt asks that the tree holds: a 'Choices.searchable'
