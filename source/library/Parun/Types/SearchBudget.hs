@@ -30,7 +30,8 @@ data SearchBudget = MkSearchBudget
     -- | The standard errors a priority action's lead over passing must reach
     -- to be taken; 0, any lead.
     margin :: Natural.Natural,
-    -- | The further playouts of each of the options leading after `samples`.
+    -- | The further playouts, at most, of each of the options leading after
+    -- `samples`, none once their scores tell them apart.
     finals :: Natural.Natural,
     -- | How the playouts are spent across the options.
     method :: SearchMethod.SearchMethod
