@@ -1610,6 +1610,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.RunEffects _ _ -> ([], [])
   EntryRewrite.InOrder _ rewrites -> foldMap entryRewriteReads rewrites
 
+-- No wildcard, as in entryRewriteReads.
 turnUpRewriteReads :: TurnUpRewrite.TurnUpRewrite ability effect -> ([Filter.Type.Filter Keyword.Type.Keyword], [Quantity.Type.Quantity])
 turnUpRewriteReads rewrite = case rewrite of
   TurnUpRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
