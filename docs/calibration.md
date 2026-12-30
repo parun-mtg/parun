@@ -451,6 +451,39 @@ including loading the cards:
 The first pairing's Nykthos, Shrine to Nyx was what failed payments most: its
 playouts took back 3668 mana abilities before (CR 734.1), and none after.
 
+### Leaving concessions out of the cutoff, 2026-12-30
+
+A playout's cutoff no longer counts `Prompt.Concede` (`Rollout.counting`), two
+of every three prompts in a two-player game, so 40 prompts reach combat damage
+(see #16431). Cutoffs in the sections above counted them. Against counting
+them, over core-set precons, on four cores in one sitting of under two hours,
+from `e90698f80` and a throwaway patch that counted them at a cutoff of 41,
+played as 40:
+
+```
+parun ab --jobs 4 --decks precon --batch 2 --max-batches 64 --limit 1200 \
+  --cutoff 1=40 --cutoff 2=41 --finals 0 concessions-free-against-counted
+```
+
+| Verdict | Deals | Won both ways | Lost both ways | Split | Left out | Game win rate | Sign test p |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| undecided | 256 | 32 | 19 | 205 | 0 | 52.5% | 0.092 |
+
+The log likelihood ratio was 1.06. It leans the change's way, but 51 deals that
+count can't say it helps.
+
+What it costs, both seats at the same setting, a core each, 4 games a pairing,
+the CPU time including loading the cards:
+
+| Decks | CPU seconds a turn, 40 counting concessions | 20 without | 40 without |
+| --- | --- | --- | --- |
+| Mono Red against Rakdos Madness | 0.84 | 1.06 | 1.10 |
+| Nature's Fury against Presence of Mind (M10) | 1.11 | 0.87 | 1.39 |
+| Mystical Might against Vampire Onslaught (M12) | 0.69 | 0.91 | 1.03 |
+
+40 takes a third more CPU time in all, 20 about 6% more. 20 was not measured
+for strength.
+
 ## Fitting the evaluation weights
 
 `parun fit` fits the search bot's evaluation weights (`Parun.Types.Weights`)

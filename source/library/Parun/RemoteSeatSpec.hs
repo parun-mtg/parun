@@ -625,7 +625,14 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       (Link.MkHanded seat how, _) : (Link.MkReplied reply, _) : _ -> do
         Spec.assertEqWith s "handed over to the default bot" (seat, how) (S.bob, Link.MkBot BotSettings.defaultBot)
         case Maybe.listToMaybe (reverse (filter isAsked (sentTo 1 table))) of
-          Just (Link.MkAsk request _) -> Spec.assertBool s (reply /= answer request) "the bot's answer to it, where the page passes"
+          Just (Link.MkAsk request _) -> do
+            -- The page passes at every priority decision.
+            let bots = do
+                  (n, who, kind) <- prompts table
+                  Monad.guard (who == S.bob && kind == "ChooseAction" && n > Foldable.length earlier)
+                  (Link.MkReplied made', _) : _ <- [drop n (made table)]
+                  pure made'
+            Spec.assertBool s (Foldable.any (/= answer request) (reply : bots)) "the bot's answers to it and after, where the page passes"
           other -> Spec.assertBool s False ("the last the dropped page is sent is that question: " <> show other)
       _ -> Spec.assertBool s False ("the handover and an answer kept: " <> show (fmap fst later))
     Spec.assertBool s (Foldable.any (\(n, seat, _) -> seat == S.bob && n > Foldable.length earlier) (prompts table)) "the bot is asked again"
@@ -1501,10 +1508,10 @@ againstSearch matchup =
   let seat pid = if pid == S.bob then Game.remembered nextStored (\reply -> State.modify' (\r -> r {kept = reply : kept r})) searching else Game.wired (S.fixtureRegistry []) Game.unanswered resuming
    in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\(pid, _) -> (pid, seat pid)) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
 
--- The search bot, at 2 samples cut off after 40 prompts, noting each search.
+-- The search bot, at 2 samples cut off after 14 prompts, noting each search.
 searching :: (Monad m) => Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play (State.StateT Resumed m))
 searching =
-  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
+  let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 14, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = SearchMethod.Flat}
    in Answerer.MkAnswerer $ \prompted -> do
         Monad.when (Maybe.isJust (Protocol.requestFor prompted)) $ Game.underneath (State.modify' (\r -> r {searches = Foldable.length (kept r) : searches r}))
         Answerer.unwrap (Search.search (S.fixtureRegistry []) budget Weights.neutral Sample.known (pure []) (pure Sample.blank) Aim.unkept (pure ()) Contest.unhurried) prompted

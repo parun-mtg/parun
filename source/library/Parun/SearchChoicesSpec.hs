@@ -89,7 +89,7 @@ spec s registry =
   Spec.describe s "Search" $ do
     Spec.it s "CR 601.2g the search bot with a Plains, an Island and a Forest casts Volunteer Militia tapping the Plains alone, and taps nothing for mana at priority, flat or by an information-set tree" $ do
       gs <- militiaOnThreeLands s registry
-      let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
+      let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 1000, SearchBudget.prompts = 14, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
       flatly <- traverse (alicesTurn s "Volunteer Militia" (budget SearchMethod.Flat) gs) [1 .. 4]
       Spec.assertEqWith s "the Militia cast, one land tapped at most, in every seed, flat" flatly (Just (True, 1) <$ flatly)
       treed <- traverse (alicesTurn s "Volunteer Militia" (budget SearchMethod.InformationSet) gs) [1 .. 4]
@@ -97,7 +97,7 @@ spec s registry =
 
     Spec.it s "CR 117.3d the search bot passes in its end step rather than activate Drudge Skeletons' regeneration for nothing, flat or by an information-set tree" $ do
       asked <- atEndWith s registry ["Swamp", "Drudge Skeletons"]
-      let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
+      let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 14, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
       Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
         taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
         Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
@@ -131,7 +131,7 @@ spec s registry =
 
     Spec.it s "CR 514.2 the search bot passes in its end step rather than tap its creatures to pump Llanowar Behemoth until end of turn, a playout cut off within the turn, flat or by an information-set tree" $ do
       asked <- atEndWith s registry ["Llanowar Behemoth", "Grizzly Bears"]
-      let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 10, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
+      let budget method = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 4, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Random, SearchBudget.mistakes = 0, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
       Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
         taken <- traverse (searchedAt s (budget method) Weights.neutral asked) [1 .. 8]
         Spec.assertEqWith s ("a pass in every seed, " <> show method) taken (Action.Pass <$ taken)
@@ -321,7 +321,7 @@ spec s registry =
             pure (m, method)
         )
         $ \(mistakes, method) -> do
-          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 40, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Polar, SearchBudget.mistakes = mistakes, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
+          let budget = SearchBudget.MkSearchBudget {SearchBudget.samples = 2, SearchBudget.turns = 0, SearchBudget.prompts = 14, SearchBudget.candidates = 0, SearchBudget.playout = Playout.Polar, SearchBudget.mistakes = mistakes, SearchBudget.margin = 0, SearchBudget.finals = 0, SearchBudget.method = method}
           taken <- traverse (searchedAt s budget Weights.neutral asked) [1 .. 8]
           Spec.assertEqWith s ("a pass in every seed, " <> show (mistakes, method)) taken (Action.Pass <$ taken)
 
@@ -343,6 +343,18 @@ spec s registry =
         Spec.assertBool s (Foldable.all isCast taken) ("the Talisman cast in every seed, " <> show method <> ": " <> show taken)
         kept <- traverse (searchedAt s (budget method) Weights.neutral petal) [1 .. 8]
         Spec.assertEqWith s ("the Petal kept in every seed, " <> show method) kept (Action.Pass <$ kept)
+
+    Spec.it s "CR 510.2 the search bot with three Mountains casts Gastal Thrillroller before combat, a playout reaching the damage of its attack, flat or by an information-set tree" $ do
+      asked <- alicesPriority s =<< castingAtLife s registry ["Gastal Thrillroller"] (replicate 3 "Mountain") ["Plains", "Plains"] 20
+      Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+        taken <- traverse (searchedAt s PlayOptions.budget {SearchBudget.method = method} Weights.neutral asked) [1 .. 12]
+        Spec.assertBool s (Foldable.all isCast taken) ("the Thrillroller cast in every seed, " <> show method <> ": " <> show taken)
+
+    Spec.it s "CR 305.1 the search bot begins its turn with a Mountain in hand and has it on the battlefield by the end of the turn, flat or by an information-set tree" $ do
+      gs <- castingAtLife s registry ["Mountain"] [] ["Plains", "Plains"] 20
+      Foldable.for_ [SearchMethod.Flat, SearchMethod.InformationSet] $ \method -> do
+        played <- traverse (alicesTurn s "Mountain" PlayOptions.budget {SearchBudget.method = method} gs) [1 .. 8]
+        Spec.assertEqWith s ("the Mountain on the battlefield in every seed, " <> show method) (fmap (fmap fst) played) (Just True <$ played)
 
     Spec.it s "CR 601.2g the search bot with three lands of two colors casts Fearless Swashbuckler in its last main phase, and has it on the battlefield by the end of a turn begun with it in hand, flat or by an information-set tree" $ do
       let budget method = PlayOptions.budget {SearchBudget.method = method}
