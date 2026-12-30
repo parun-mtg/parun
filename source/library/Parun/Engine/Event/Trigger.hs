@@ -260,7 +260,7 @@ abilitiesOf pc = PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilities
 -- read as being on the battlefield, so this applies to the look-back
 -- candidates too. Safe for a dies trigger whose effect names the graveyard it
 -- just died into: `zonesFunctionedIn`'s `conditionPutsSelfInto` exempts it.
--- `Parun.LeavesTriggerSpec.ivoryGargoyleSpec` proves the exception.
+-- `Parun.ZoneTriggerSpec.anyOfEffectZoneTriggerSpec` proves the exception.
 --
 -- The delayed map is the projection's too (CR 707.2), so a copy reads the text
 -- it copied. A granted ability's arm carries its delayed ability
@@ -1187,8 +1187,7 @@ batchScoped matches condition = case condition of
   -- resolution that moved two cards out of one graveyard fires it twice, while
   -- "one or more cards leave your graveyard" (Spirit Mascot) names the whole
   -- CR 608.2f group Parun.Engine.Resolve brackets. Proved by
-  -- Parun.LeavesTriggerSpec's "CR 603.2c two cards leaving alice's graveyard at
-  -- once put ONE counter on the Mascot".
+  -- data/scenarios/leaves-trigger/cr-608-2f-rest-in-peace-exiling-three-cards-puts-one-counter-on-the-spirit-mascot.json.
   TriggerCondition.LeavesZone t -> LeavesZoneTrigger.batching t == Batching.OneOrMore
   -- The arrival side of the same reading: Planar Void's printing is singular,
   -- while Dutiful Knowledge Seeker's "one or more cards are put into a library"

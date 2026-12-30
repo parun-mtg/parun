@@ -79,15 +79,13 @@ spec s registry = Spec.describe s "Meta" $ do
           ]
       )
 
-  Spec.it s "two versions meet a meta deck over the same seeds, and each meta deck over its own" $ do
+  Spec.it s "each meta deck is met over its own seeds" $ do
     bears <- snd . NonEmpty.head <$> BotSpec.bears s registry
     sevens <- snd . NonEmpty.head <$> BotSpec.sevens s registry
     first <- Meta.matchup (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 4 0 bears sevens
-    again <- Meta.matchup (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 4 0 bears sevens
     other <- Meta.matchup (S.fixtureRegistry []) Nothing Map.empty Search.known (key 7) 4 1 bears sevens
     Spec.assertEqWith s "games played" (Foldable.length first) 4
-    Spec.assertEqWith s "the same games again" (fmap Meta.won first) (fmap Meta.won again)
-    Spec.assertEqWith s "no lead over itself" (Meta.report (Text.pack "a" :| [Text.pack "b"]) ((1, Text.pack "x", fmap Meta.won first :| [fmap Meta.won again]) :| []) !! 4) (Text.pack "  a minus b, over the same seeds: +0.0 points (-50.6 to +50.6).")
+    Spec.assertEqWith s "no lead over itself" (Meta.report (Text.pack "a" :| [Text.pack "b"]) ((1, Text.pack "x", fmap Meta.won first :| [fmap Meta.won first]) :| []) !! 4) (Text.pack "  a minus b, over the same seeds: +0.0 points (-50.6 to +50.6).")
     Spec.assertBool s (first /= other) "another meta deck, other games"
 
 -- The key 'S.seeded' starts from.

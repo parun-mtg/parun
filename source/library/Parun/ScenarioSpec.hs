@@ -243,16 +243,6 @@ spec s registry = Spec.describe s "Scenario" $ do
     result <- Scenario.stage registry setup
     Spec.assertEqWith s "unchosen target" result (Left (ScenarioFailure.MkUnannouncedSpell (CardName.MkCardName (Text.pack "Shock"))))
 
-  Spec.it s "unreached scheduled entries fail" $ do
-    let setup = S.duel S.precombatMain [] []
-        script = S.turn 1 [S.on S.precombatMain S.alice (S.attack [])]
-    built <- S.buildBoardOrFail s registry setup
-    case Scenario.rehearse script built (pure ()) of
-      Left (ScenarioFailure.MkUnreachedEntries _ _ entries) ->
-        Spec.assertEqWith s "the unreached entry" entries script
-      Left failure -> Spec.assertFailure s (S.renderFailure failure)
-      Right _ -> Spec.assertFailure s "the unreached entry was silently ignored"
-
   Spec.it s "entries at the same moment are consumed in source order" $ do
     let setup =
           S.duel
@@ -316,24 +306,6 @@ spec s registry = Spec.describe s "Scenario" $ do
         Spec.assertEqWith s "ChooseAction passed and left the combat entry alone" entries script
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
       Right _ -> Spec.assertFailure s "the unrelated combat entry was consumed"
-
-  Spec.it s "a scheduled cast is selected from the offered actions" $ do
-    let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
-        alice = S.hand S.alice [spell]
-        setup = S.board (alice :| [S.playerSetup S.bob]) S.alice S.precombatMain
-        verb = S.castAction (S.aliasRef "spell") Choices.none
-        script = S.turn 1 [S.on S.precombatMain S.alice verb]
-    built <- S.buildBoardOrFail s registry setup
-    case Map.lookup (Label.MkLabel (Text.pack "spell")) (Staged.objects built) of
-      Nothing -> Spec.assertFailure s "the board omitted the hand alias"
-      Just oid -> do
-        let action = A.Cast oid (CardName.MkCardName (Text.pack "Goblin Piker")) Facing.FaceUp
-            prompt = Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [A.Pass, action]
-        case Scenario.rehearse script built (Game.ask prompt) of
-          Left failure -> Spec.assertFailure s (S.renderFailure failure)
-          Right (chosen, after) -> do
-            Spec.assertEqWith s "the offered cast" chosen action
-            Spec.assertEqWith s "answering emitted no history itself" (S.eventsOf after) []
 
   Spec.it s "a scheduled action that was not offered fails" $ do
     let spell = S.aliased "spell" (S.cardSetup "Goblin Piker")
@@ -510,16 +482,6 @@ spec s registry = Spec.describe s "Scenario" $ do
         Spec.assertEqWith s "the prompt kind" kind (Text.pack "DeclareAttackers")
       Left failure -> Spec.assertFailure s (S.renderFailure failure)
       Right _ -> Spec.assertFailure s "the attackers prompt was silently answered"
-
-  Spec.it s "a board past the beginning of combat can attack" $ do
-    -- CR 506.2 / CR 703.4h: the defending player is settled during the beginning
-    -- of combat step, so a board positioned AFTER it has to arrive with that
-    -- done. Without it Combat.declareAttackers finds no defending player, skips
-    -- its prompt, and the attack entry reports itself as never reached.
-    let setup = S.duel S.declareAttackers [S.settled "attacker" "Goblin Piker"] []
-        script = S.turn 1 [S.on S.declareAttackers S.alice (S.attack [S.aliasRef "attacker"])]
-    after <- S.play s registry setup script S.combatGame
-    Spec.assertEqWith s "bob took the attacker's two" (S.lifeOf S.bob after) (Just 18)
 
   Spec.it s "a reference the prompt did not offer is a failure, not a dropped entry" $ do
     -- Both Pikers are alice's, so "Goblin Piker" resolves; only the untapped

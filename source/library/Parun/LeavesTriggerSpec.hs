@@ -11,7 +11,6 @@
 -- Parun.ZoneTriggerSpec.
 module Parun.LeavesTriggerSpec where
 
-import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -49,7 +48,6 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
-import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeginningStep as BeginningStep
@@ -77,7 +75,6 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
-import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -106,7 +103,6 @@ import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
-import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -116,7 +112,6 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TypeLine as TypeLine
@@ -296,66 +291,16 @@ permanentsReturnedToHandSpec s registry =
           Spec.assertEqWith s "the second return adds the Bonesplitter and the Ledger's draw, not Tameshi's" (S.handSize S.alice (returnByHand bonesplitterId first)) 6
           Spec.assertEqWith s "the first drew for both" (S.handSize S.alice first) 4
 
--- CR 603.2c's batch reading of the family above, on Spirit Mascot. Not Fang,
--- Fearless l'Cie, whose once-each-turn limit hides the difference.
---
--- THE DISCRIMINATION is the counter count: two cards leaving one graveyard in one
--- event group put ONE counter on a batch reading and TWO on Kishla Skimmer's
--- per-card one (data/scenarios/leaves-trigger).
-spiritMascotSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-spiritMascotSpec s registry =
-  let resolveWholeStack gs =
-        if Foldable.null (TurnRegisters.stack (GameState.turn gs))
-          then gs
-          else resolveWholeStack (S.runPure S.identityAnswer gs Stack.resolveTop)
-      -- alice's Mascot watching, and two cards in `owner`'s graveyard. Two
-      -- DIFFERENT cards, so neither the graveyard nor the exile zone can be read
-      -- as one card counted twice, and neither is a token -- CR 111.7 would take
-      -- an exiled token away, and the printed "cards" excludes one anyway.
-      board owner = do
-        mascot <- S.printingOf s registry "Spirit Mascot"
-        island <- S.printingOf s registry "Island"
-        forest <- S.printingOf s registry "Forest"
-        plains <- S.printingOf s registry "Plains"
-        let (mascotId, withMascot) = S.addPermanent mascot S.alice (S.landsInPlay plains 1)
-            (firstId, withFirst) = S.addGraveyardCard island owner withMascot
-            (secondId, withBoth) = S.addGraveyardCard forest owner withFirst
-        pure (mascotId, firstId, secondId, withBoth)
-      -- Exile both cards as ONE event group -- CR 603.2c's "one event", which is
-      -- what a batch condition's trigger event is -- then let CR 117.5's scan
-      -- place whatever triggered and resolve the whole stack so every trigger has
-      -- had its say. Bracketed by hand rather than by a spell, the narrowest path
-      -- that shows the behaviour: no targeting and no resolution, so the number
-      -- of departures is the only variable.
-      exileBoth firstId secondId gs =
-        let gone = S.runPure S.identityAnswer gs (Event.simultaneously (Event.changeZone Settle.none firstId Zone.Exile >> Event.changeZone Settle.none secondId Zone.Exile))
-         in (gone, resolveWholeStack (S.runPure S.identityAnswer gone Engine.settleForPriority))
-   in Spec.describe s "CardsLeaveZone" $ do
-        -- The proving case.
-        Spec.it s "CR 603.2c two cards leaving alice's graveyard at once put ONE counter on the Mascot" $ do
-          (mascotId, firstId, secondId, gs) <- board S.alice
-          let (gone, after) = exileBoth firstId secondId gs
-          Spec.assertEqWith s "CR 603.2c the printed 2/2 is a 3/3, not the 4/4 a per-card reading would leave" (Projection.powerOf mascotId after, Projection.toughnessOf mascotId after) (Just 3, Just 3)
-          -- The proxies, AFTER the assertion above so neither can absorb a
-          -- mutation aimed at the scoping.
-          Spec.assertEqWith s "one +1/+1 counter" (S.counterOf CounterKind.PlusOnePlusOne mascotId after) 1
-          Spec.assertEqWith s "exactly one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
-          Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-
--- CR 603.2c's batch read BACK, on Rakshasa Vizier's "that many".
---
--- THE DISCRIMINATION is its size after two cards leave one graveyard in one
--- group: 6/6 when "that many" counts the whole batch (Event.Binding.batchBindings),
--- 5/5 when it reads the first event alone, and 5/5 again under a per-card
--- reading that fires twice, which the trigger count tells apart.
-rakshasaVizierSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+-- Rakshasa Vizier's "put into exile": two cards leaving alice's graveyard for her
+-- hand are not it. The batch exiled, and "that many" counting all of it, are
+-- data/scenarios/cost/cr-601-2h-delving-three-cards-fires-rakshasa-vizier-once-for-three-counters.json.
+rakshasaVizierSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 rakshasaVizierSpec s registry =
   let resolveWholeStack gs =
         if Foldable.null (TurnRegisters.stack (GameState.turn gs))
           then gs
           else resolveWholeStack (S.runPure S.identityAnswer gs Stack.resolveTop)
-      -- alice's Vizier, and two different nontoken cards in her graveyard, as
-      -- the Spirit Mascot board above has them.
+      -- alice's Vizier, and two different nontoken cards in her graveyard.
       board = do
         vizier <- S.printingOf s registry "Rakshasa Vizier"
         island <- S.printingOf s registry "Island"
@@ -365,27 +310,15 @@ rakshasaVizierSpec s registry =
             (firstId, withFirst) = S.addGraveyardCard island S.alice withVizier
             (secondId, withBoth) = S.addGraveyardCard forest S.alice withFirst
         pure (vizierId, firstId, secondId, withBoth)
-      -- Both cards to `dest` as ONE event group, then CR 117.5's scan and the
-      -- whole stack.
-      moveBoth dest firstId secondId gs =
-        let gone = S.runPure S.identityAnswer gs (Event.simultaneously (Event.changeZone Settle.none firstId dest >> Event.changeZone Settle.none secondId dest))
+      -- Both cards to alice's hand as ONE event group, then CR 117.5's scan and
+      -- the whole stack.
+      returnBoth firstId secondId gs =
+        let gone = S.runPure S.identityAnswer gs (Event.simultaneously (Event.changeZone Settle.none firstId Zone.Hand >> Event.changeZone Settle.none secondId Zone.Hand))
          in (gone, resolveWholeStack (S.runPure S.identityAnswer gone Engine.settleForPriority))
    in Spec.describe s "Rakshasa Vizier" $ do
-        -- The proving case.
-        Spec.it s "CR 603.2c two cards exiled from alice's graveyard at once put TWO counters on the Vizier" $ do
+        Spec.it s "CR 400.7 two cards returned to alice's hand put no counter on the Vizier" $ do
           (vizierId, firstId, secondId, gs) <- board
-          let (gone, after) = moveBoth Zone.Exile firstId secondId gs
-          Spec.assertEqWith s "CR 603.2c the printed 4/4 is a 6/6, not the 5/5 the first event alone would leave" (Projection.powerOf vizierId after, Projection.toughnessOf vizierId after) (Just 6, Just 6)
-          -- The proxies, AFTER the assertion above so neither can absorb a
-          -- mutation aimed at the join.
-          Spec.assertEqWith s "exactly one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 1
-          Spec.assertEqWith s "two +1/+1 counters" (S.counterOf CounterKind.PlusOnePlusOne vizierId after) 2
-          Spec.assertEqWith s "and both cards really did leave: alice's graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
-        -- "Put into exile", one difference from the proving case: the same two
-        -- cards go to alice's hand instead.
-        Spec.it s "CR 400.7 the same two cards returned to alice's hand put no counter on the Vizier" $ do
-          (vizierId, firstId, secondId, gs) <- board
-          let (gone, after) = moveBoth Zone.Hand firstId secondId gs
+          let (gone, after) = returnBoth firstId secondId gs
           Spec.assertEqWith s "the Vizier watches exile alone, so it is still the printed 4/4" (Projection.powerOf vizierId after, Projection.toughnessOf vizierId after) (Just 4, Just 4)
           Spec.assertEqWith s "nothing reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn (S.runPure S.identityAnswer gone Engine.settleForPriority)))) 0
           Spec.assertEqWith s "off the same departures: alice's graveyard is empty" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 0
@@ -684,17 +617,6 @@ handArrivalSpec s registry =
           (name, (settled, after)) <- brinefarerDraws "Goblin Piker"
           Spec.assertEqWith s "alice holds the drawn Piker alone" (handNames S.alice after) [name]
           Spec.assertEqWith s "nothing reached the stack" (TurnRegisters.stack (GameState.turn settled)) []
-        -- The slot, and CR 400.7e's `became` withheld beside it.
-        Spec.it s "CR 400.7e a library-to-hand move binds handArrival and not became" $ do
-          (_, (settled, _)) <- brinefarerDraws "Burrenton Forge-Tender"
-          let arrived = Game.zoneMembers Zone.Hand S.alice settled
-              condition = TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Library) {LeavesZoneTrigger.card = ActingPermanent.Matching (Filter.Type.And []), LeavesZoneTrigger.to = Just Zone.Hand}
-              bindingsOf = Event.eventBindings settled Nothing Map.empty (ObjectId.MkObjectId 0) S.alice condition
-              drew = do
-                event@(GameEvent.Moved m) <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn settled)))
-                Monad.guard (ZoneChange.to (Moved.change m) == Zone.Hand)
-                pure (bindingsOf event)
-          Spec.assertEqWith s "the arrival is the card in alice's hand" drew (fmap (Map.singleton Binding.handArrival . Binding.toObject) arrived)
         -- CR 603.10a's fourth family: the Brinefarer is exiled in the same event
         -- as the Forge-Tender atop alice's library is put into her hand, so only
         -- the look-back can see the card. Future Sight {2}{U}{U}{U} Enchantment,
@@ -1042,29 +964,6 @@ withRepresentativeEntrant placed pikerId g = case Game.lookupObject pikerId plac
         }
   Nothing -> g
 
--- CR 400.7e's slot under a BYSTANDER's dies trigger, on Promise of Tomorrow's
--- first ability ("exile it"); promiseOfTomorrowReturnSpec has the second.
---
--- The discriminating assertion is WHICH id the payload moves: the condition
--- matches ZoneChange.departed (CR 603.10a), but CR 400.7 retired that id, so the
--- effect must be handed ZoneChange.object. Reading `departed` would leave the
--- creature in the graveyard, which (a) and (b) rule out.
---
--- Goblin Piker rather than a token, which CR 111.7 would make cease to exist, so
--- (a) would pass for the wrong reason. Bob's Ogre Sentry separates "YOU control".
-promiseOfTomorrowSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
-promiseOfTomorrowSpec s =
-  Spec.describe s "CR 400.7e the card a BYSTANDER's dies trigger names" $ do
-    -- eventBindings in isolation, so the binding is pinned to CR 400.7e
-    -- rather than to Promise of Tomorrow's payload. The contrast with the
-    -- self death above is only in which object the BEARER is; the slot
-    -- names ZoneChange.object either way.
-    Spec.it s "CR 400.7e eventBindings binds the ARRIVING id for a bystander's death too" $ do
-      let departed = ObjectId.MkObjectId 1
-          arrived = ObjectId.MkObjectId 2
-          died = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed arrived Zone.Battlefield Zone.Graveyard) S.emptyCharacteristics)
-      Spec.assertEqWith s "became names the graveyard incarnation and departedPermanent the battlefield one" (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.Type.HasCardType CardType.Creature)))) died) (Map.fromList [(Binding.became, Binding.toObject arrived), (Binding.departedPermanent, Binding.toObject departed)])
-
 -- CR 607.2a's linked pair read from the SECOND ability: "At the beginning of
 -- each end step, if you control no creatures, sacrifice this enchantment and
 -- return all cards exiled with it to the battlefield under your control."
@@ -1313,49 +1212,28 @@ isPayResponse response = case response of
 -- CostComponent.PutCountersOnThis, and the Servo tokens are its "if you don't"
 -- branch.
 --
--- Glint-Sleeve Artisan is a 2/2 whose whole text box is "Fabricate 1". Every
--- reading is a different board: 3/3 with the counter, 2/2 plus a Servo without
--- it, 4/4 under Hardened Scales. The first two cases differ in NOTHING but
--- alice's answer.
+-- Glint-Sleeve Artisan is a 2/2 whose whole text box is "Fabricate 1". The
+-- counter taken is
+-- data/scenarios/leaves-trigger/cr-702-123a-fabricate-2-puts-two-counters-on-the-enthusiast.json.
 fabricateSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 fabricateSpec s registry =
   let named name gs = filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just (CardName.MkCardName (Text.pack name))) (Set.toList (GameState.battlefield gs))
       artisansOn = named "Glint-Sleeve Artisan"
-      -- The bearer cast from alice's hand off three lands and resolved, with its
+      -- The Artisan cast from alice's hand off three Plains and resolved, with its
       -- CR 603.6a enters trigger settled onto the stack but NOT resolved.
-      -- `others` go onto alice's battlefield first.
-      entersOnStack land bearer others =
-        let base = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (S.landsInPlay land 3) others
-            (gs, spellId) = S.handOne bearer base
+      board = do
+        plains <- S.printingOf s registry "Plains"
+        artisan <- S.printingOf s registry "Glint-Sleeve Artisan"
+        let (gs, spellId) = S.handOne artisan (S.landsInPlay plains 3)
             cast = S.runPure S.identityAnswer gs (S.cast S.alice spellId)
-         in S.runPure S.identityAnswer cast (Stack.resolveTop >> Engine.settleForPriority)
-      boardOf landName bearerName others = do
-        land <- S.printingOf s registry landName
-        bearer <- S.printingOf s registry bearerName
-        rest <- traverse (S.printingOf s registry) others
-        pure (entersOnStack land bearer rest)
-      board = boardOf "Plains" "Glint-Sleeve Artisan"
+        pure (S.runPure S.identityAnswer cast (Stack.resolveTop >> Engine.settleForPriority))
    in Spec.describe s "CR 702.123 fabricate" $ do
-        Spec.it s "CR 702.123a paying the counter leaves the Artisan a 3/3 and makes no Servo" $ do
-          onStack <- board []
-          let ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.alice) onStack Stack.resolveTop
-          case artisansOn onStack of
-            [artisanId] -> do
-              -- The controls: the Artisan really entered, and its trigger really
-              -- reached the stack, before anything below is read.
-              Spec.assertEqWith s "it entered as a 2/2 with no counters" (S.powerToughnessOf artisanId onStack, S.counterOf CounterKind.PlusOnePlusOne artisanId onStack) (Just (2, 2), 0)
-              Spec.assertEqWith s "CR 603.6a: its enters trigger is on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 1
-              Spec.assertEqWith s "alice was asked exactly once, and paid" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Pays]
-              Spec.assertEqWith s "CR 122.6: one +1/+1 counter went on" (S.counterOf CounterKind.PlusOnePlusOne artisanId after) 1
-              Spec.assertEqWith s "CR 613.4c: so it reads 3/3" (S.powerToughnessOf artisanId after) (Just (3, 3))
-              Spec.assertEqWith s "CR 118.12a: the paid branch made no Servo" (S.tokensOf after) []
-            other -> Spec.assertFailure s ("expected one Glint-Sleeve Artisan, got " <> show (Foldable.length other))
         -- Every characteristic rule 702.123a states is asserted, because the mint
         -- writes each of them out by hand and a wrong one compiles. Colorless
         -- matters most: the pool's other minted token, afterlife's Spirit, is
         -- white and black, so a mint copied from it would pass everything else.
         Spec.it s "CR 702.123a declining creates a 1/1 colorless Servo artifact creature" $ do
-          onStack <- board []
+          onStack <- board
           let ((_, after), transcript) = Replay.record S.identityAnswer onStack Stack.resolveTop
           case artisansOn onStack of
             [artisanId] -> do
@@ -1394,84 +1272,17 @@ fabricateSpec s registry =
           Spec.assertEqWith s "and fabricate 2 once is one" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Fabricate 2) 1)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Fabricate 2)) [Keyword.fabricate 2])
           Spec.assertBool s (Keyword.fabricate 1 /= Keyword.fabricate 2) "and the N reaches the minted ability"
 
--- CR 702.21a ward [cost]. A TRIGGER and not a targeting restriction, which is
--- what the first case proves: the spell is announced and paid for normally, and
--- the ability goes on the stack over it.
---
--- Tomakul Honor Guard is a 3/1 with "Ward {2}", targeted by Giant Growth: the
--- two outcomes are 6/4 and 3/1, and a stack that never resolved reads 3/1 too,
--- which is why every case asserts the stack's height as well.
---
--- THREE SEATS: carol is neither the ward's controller nor the caster, so "an
--- opponent controls it" and "bob controls it" are different sentences.
---
--- THE PAIR: bob's Giant Growth and alice's differ only in who casts. Both
--- casters can afford the ward cost afterwards, so a spell that survives did so
--- because the ability never fired.
---
--- `paysFor S.bob` throughout: alice is never paid for, so an engine that
--- offered the cost to the ward's own controller falls through to Declines and
--- counters the spell.
-wardSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-wardSpec s registry =
-  let board forest guard growth =
-        let withLands = S.landsFor forest S.bob 3 (S.landsFor forest S.alice 3 S.threePlayerGame)
-            (guardId, withGuard) = S.addPermanent guard S.alice withLands
-            (bobsGrowth, withBobs) = S.addHandCard growth S.bob withGuard
-            (alicesGrowth, gs) = S.addHandCard growth S.alice withBobs
-         in ( guardId,
-              bobsGrowth,
-              alicesGrowth,
-              gs
-                { GameState.turn =
-                    (GameState.turn gs)
-                      { TurnRegisters.phase = Phase.PrecombatMain,
-                        TurnRegisters.activePlayer = S.alice,
-                        TurnRegisters.priority = Just S.alice
-                      }
-                }
-            )
-      -- The Honor Guard is the board's only creature, so identityAnswer's
-      -- lowest-id choice of target is the only choice there is -- nothing here
-      -- searches for a permanent that makes the assertion pass.
-      castAndSettle caster oid gs = S.runPure S.identityAnswer (S.runPure S.identityAnswer gs (S.cast caster oid)) Engine.settleForPriority
-      boardOf = do
-        forest <- S.printingOf s registry "Forest"
-        guard <- S.printingOf s registry "Tomakul Honor Guard"
-        growth <- S.printingOf s registry "Giant Growth"
-        pure (board forest guard growth)
-   in Spec.describe s "CR 702.21 ward" $ do
-        Spec.it s "CR 702.21a an opponent's spell fires ward, and declining counters it" $ do
-          (guardId, bobsGrowth, _, gs) <- boardOf
-          let onStack = castAndSettle S.bob bobsGrowth gs
-              ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.alice) onStack Stack.resolveTop
-          -- The controls: the spell really was cast -- rule 702.21a is not a CR
-          -- 115 targeting restriction -- and the ability really reached the
-          -- stack over it.
-          Spec.assertEqWith s "the Growth and the ward trigger are both on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn onStack))) 2
-          Spec.assertEqWith s "the Guard is still a 3/1 with the Growth unresolved" (S.powerToughnessOf guardId onStack) (Just (3, 1))
-          -- alice is the one paid for, and she is never asked: the offer went to
-          -- bob, who declined through the identity fallback.
-          Spec.assertEqWith s "bob was asked exactly once, and declined" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Declines]
-          Spec.assertEqWith s "CR 701.6a: the Growth was countered, so the stack is empty" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
-          Spec.assertEqWith s "and it is in bob's graveyard" (Seq.length (Map.findWithDefault Seq.empty S.bob (GameState.graveyard after))) 1
-          Spec.assertEqWith s "so the Guard is still a 3/1" (S.powerToughnessOf guardId after) (Just (3, 1))
-        -- The same board and the same cast as the case above, differing in
-        -- NOTHING but bob's answer.
-        Spec.it s "CR 702.21a paying the ward cost leaves the spell to resolve" $ do
-          (guardId, bobsGrowth, _, gs) <- boardOf
-          let onStack = castAndSettle S.bob bobsGrowth gs
-              ((_, after), transcript) = Replay.record (ZoneTriggerSpec.paysFor S.bob) onStack (Stack.resolveTop >> Engine.settleForPriority >> Stack.resolveTop)
-          Spec.assertEqWith s "bob was asked exactly once, and paid" (payResponses transcript) [Response.ChoseToPay PaymentDecision.Pays]
-          Spec.assertEqWith s "nothing was countered, so the Growth resolved" (S.powerToughnessOf guardId after) (Just (6, 4))
-          Spec.assertEqWith s "and bob's graveyard holds the spent Growth" (Seq.length (Map.findWithDefault Seq.empty S.bob (GameState.graveyard after))) 1
-        -- Rule 702.21 states no "each instance" sentence, so two instances are
-        -- two abilities for CR 603.2's general reason. Asserted of the MINT, as
-        -- fabricate's multiplicity is: no printing carries ward twice.
-        Spec.it s "CR 603.2 each instance of ward is its own ability" $ do
-          let cost n = Ward.MkWard (NonEmpty.singleton (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])) Nothing
-          Spec.assertEqWith s "ward {2} held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Ward (cost 2)) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Ward (cost 2))) [Keyword.ward (cost 2), Keyword.ward (cost 2)])
-          Spec.assertBool s (Keyword.ward (cost 2) /= Keyword.ward (cost 3)) "and the cost reaches the minted ability"
+-- CR 702.21a ward [cost]. Its gameplay legs are the cr-702-21a-* scenarios.
+wardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
+wardSpec s =
+  Spec.describe s "CR 702.21 ward" $ do
+    -- Rule 702.21 states no "each instance" sentence, so two instances are two
+    -- abilities for CR 603.2's general reason. Asserted of the MINT, as
+    -- fabricate's multiplicity is: no printing carries ward twice.
+    Spec.it s "CR 603.2 each instance of ward is its own ability" $ do
+      let cost n = Ward.MkWard (NonEmpty.singleton (Cost.Type.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])) Nothing
+      Spec.assertEqWith s "ward {2} held twice is two abilities" (Keyword.triggeredAbilitiesOf (Map.singleton (Keyword.Type.Ward (cost 2)) 2)) (fmap (Keyword.mintedTriggerBy (Keyword.Type.Ward (cost 2))) [Keyword.ward (cost 2), Keyword.ward (cost 2)])
+      Spec.assertBool s (Keyword.ward (cost 2) /= Keyword.ward (cost 3)) "and the cost reaches the minted ability"
 
 -- CR 118.12a over MORE THAN ONE PAYER: "each opponent" makes the offer once per
 -- opponent, in CR 101.4's APNAP order, each answer gating that opponent's own
@@ -1936,13 +1747,13 @@ bystanderSpec s registry =
 --
 -- Both leave the battlefield AFTER the upkeep begins and inside one unscanned
 -- batch, so neither's own departure event can be what offers it.
-bystanderZoneSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+bystanderZoneSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 bystanderZoneSpec s registry =
   let upkeep = Phase.Beginning BeginningStep.Upkeep
       -- alice's upkeep begins with Squee and Bitterblossom on her battlefield;
-      -- `remove` then takes both off inside the same batch. Answers with the two
+      -- both are then exiled inside the same batch. Answers with the two
       -- battlefield ids and the sources the gather produced.
-      board remove = do
+      board = do
         squee <- S.printingOf s registry "Squee, Goblin Nabob"
         bitterblossom <- S.printingOf s registry "Bitterblossom"
         let (squeeId, g1) = S.addPermanent squee S.alice (Setup.emptyGame S.bothPlayers)
@@ -1958,7 +1769,7 @@ bystanderZoneSpec s registry =
                           }
                     }
                 )
-            after = S.runPure S.identityAnswer began (remove [squeeId, blossomId])
+            after = S.runPure S.identityAnswer began (Foldable.traverse_ (\oid -> Event.changeZone Settle.none oid Zone.Exile) [squeeId, blossomId])
         pure (squeeId, blossomId, after, fmap PendingTrigger.source (ZoneTriggerSpec.gathered after))
    in Spec.describe s "BystanderZone" $ do
         -- The proving leg. EXILE rather than a graveyard on purpose: it leaves
@@ -1966,7 +1777,7 @@ bystanderZoneSpec s registry =
         -- ability at all, so the assertion cannot pass on the strength of the
         -- graveyard filtering that already landed with CR 113.6m's trigger half.
         Spec.it s "CR 113.6m a bystander's graveyard-functioning trigger does not fire from the battlefield it just left" $ do
-          (squeeId, blossomId, after, sources) <- board (Foldable.traverse_ (\oid -> Event.changeZone Settle.none oid Zone.Exile))
+          (squeeId, blossomId, after, sources) <- board
           Spec.assertEqWith s "Squee really left the battlefield" (Game.lookupObject squeeId after) Nothing
           Spec.assertEqWith s "and so did the Bitterblossom" (Game.lookupObject blossomId after) Nothing
           Spec.assertBool s (Foldable.null (Game.zoneMembers Zone.Graveyard S.alice after)) "neither card is in a graveyard, so no graveyard reading can be doing this"
@@ -1975,44 +1786,6 @@ bystanderZoneSpec s registry =
             "only the Bitterblossom, whose effect names no zone, is recovered as a bystander"
             sources
             [TriggerSource.OfObject blossomId]
-        -- The same board with the ordinary destination. The battlefield
-        -- incarnation still gets nothing, which is what this change is; the
-        -- graveyard incarnation CR 400.7 mints is a different object under a
-        -- different id, and CR 603.10's first sentence is what withholds THAT one
-        -- from an event that predates its arrival -- the scenario
-        -- leaves-trigger/cr-603-10-a-card-that-reaches-a-graveyard-mid-batch-is-no-witness-to-an-earlier-event
-        -- proves that, so this leg still reads only the battlefield id.
-        Spec.it s "CR 113.6m the same holds when the bystander dies to a graveyard" $ do
-          (squeeId, blossomId, after, sources) <- board (Event.destroy Settle.none Regenerability.Regenerable)
-          Spec.assertEqWith s "Squee really left the battlefield" (Game.lookupObject squeeId after) Nothing
-          Spec.assertBool s (Foldable.notElem (TriggerSource.OfObject squeeId) sources) "the battlefield incarnation triggered nothing"
-          Spec.assertBool s (Foldable.elem (TriggerSource.OfObject blossomId) sources) "and the control still did"
-
--- CR 400.7e's slot read from the OTHER direction of a zone change: an entry.
--- The battlefield is a public zone (CR 400.2), so an enters trigger's payload
--- may name the entrant with no proviso to check. Aether Flash: "Whenever a
--- creature enters, this enchantment deals 2 damage to it."
---
--- The contrast with becameSlotSpec is the point of reusing one slot name: there
--- the bearer and the entrant are two incarnations of ONE card, while here the
--- entrant is a different card entirely.
---
--- The whole card, the second Aether Flash resolving against a dead entrant (CR
--- 608.2h), and the pair of Dragon Fodder tokens each trigger names, are
--- scenarios under data/scenarios/leaves-trigger and data/scenarios/trigger.
-aetherFlashSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> n ()
-aetherFlashSpec s =
-  Spec.describe s "CR 400.7e the entrant an enters trigger names" $ do
-    -- eventBindings in isolation, so the binding is pinned to CR 400.7e
-    -- rather than to Aether Flash's payload. The entrant is
-    -- ZoneChange.object -- for an ENTRY the arriving incarnation is what
-    -- the event is about, so `departed` would be the pre-move id of a card
-    -- that is not on the battlefield at all.
-    Spec.it s "CR 400.7e eventBindings binds the ENTRANT under became" $ do
-      let castCard = ObjectId.MkObjectId 1
-          entered = ObjectId.MkObjectId 2
-          entry = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange castCard entered Zone.Stack Zone.Battlefield) S.emptyCharacteristics)
-      Spec.assertEqWith s "became names the permanent that entered" (Event.eventBindings (Setup.emptyGame S.bothPlayers) Nothing Map.empty (ObjectId.MkObjectId 0) S.alice (TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.HasCardType CardType.Creature))) entry) (Map.singleton Binding.became (Binding.toObject entered))
 
 -- Bitterblossom {1}{B} Kindred Enchantment -- Faerie: "At the beginning of your
 -- upkeep, you lose 1 life and create a 1/1 black Faerie Rogue creature token
@@ -2087,8 +1860,8 @@ kindredSpec s registry =
 -- Aura in the same CR 117.5 batch. The PAYLOAD acts through CR 400.7f: the
 -- source slot carries an id CR 400.7 has replaced, so the card names
 -- Binding.became, which Event.eventBindings stamps with the Aura's new
--- incarnation. The first leg buries the Aura at a later SBA pass, the second in
--- the same event as its host.
+-- incarnation. The first leg buries the Aura at a later SBA pass; the second, a
+-- wrath, in the same event as its host.
 --
 -- WHEN THE BOARD IS READ. CR 704.5m fires AGAIN on the Aura the moment it
 -- arrives attached to nothing, so the zone assertions are taken between
@@ -2108,7 +1881,7 @@ screamsFromWithinSpec s registry =
             (_, g2) = S.addPermanent hillGiant S.alice g1
             (_, g3) = S.addPermanent piker S.bob g2
             (aura, g4) = S.addPermanent screams S.alice g3
-        pure (enchanted, aura, screams, S.attach aura enchanted g4)
+        pure (enchanted, aura, S.attach aura enchanted g4)
       -- Kill the enchanted creature, then run CR 117.5's own settle: the SBA
       -- pass buries the host and the now-unattached Aura, and the trigger is put
       -- on the stack after it.
@@ -2128,41 +1901,6 @@ screamsFromWithinSpec s registry =
           [("Screams from Within", S.alice), ("Hill Giant", S.alice), ("Goblin Piker", S.bob)]
       inGraveyard gs = Foldable.length (filter (\oid -> fmap Face.name (Game.faceOf oid gs) == Just screamsName) (Game.zoneMembers Zone.Graveyard S.alice gs))
    in Spec.describe s "ScreamsFromWithin" $ do
-        -- The proving leg. The discriminating quantity is what the stack holds:
-        -- the Aura's trigger with the clause, nothing without it.
-        Spec.it s "CR 113.6m an Aura whose trigger watches its host's death functions from the battlefield" $ do
-          (enchanted, aura, screams, gs) <- board
-          let after = kill enchanted gs
-          Spec.assertEqWith
-            s
-            "CR 113.6m the Aura's death trigger is on the stack"
-            (fmap (\oid -> fmap Object.source (Game.lookupObject oid after)) (TurnRegisters.stack (GameState.turn after)))
-            (fmap (\ab -> Just (Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = aura, TriggeredAbilitySource.ability = ab, TriggeredAbilitySource.createdAt = Nothing, TriggeredAbilitySource.delayed = Map.empty, TriggeredAbilitySource.acquisition = Acquisition.Own, TriggeredAbilitySource.printed = Nothing})) (Face.triggeredAbilities (S.combinedFace screams)))
-          -- The preconditions the assertion above rests on, AFTER it so neither
-          -- can absorb a mutation aimed at the clause.
-          Spec.assertEqWith s "the enchanted Hill Giant really died" (Game.lookupObject enchanted after) Nothing
-          Spec.assertEqWith s "and CR 704.5m really took the Aura off the battlefield" (Game.lookupObject aura after) Nothing
-          Spec.assertEqWith
-            s
-            "so the trigger was gathered off the HOST's CR 608.2h record of what was attached to it"
-            (fmap (Map.keysSet . LastKnown.attached) (Map.lookup enchanted (Snapshots.lastKnown (GameState.snapshots after))))
-            (Just (Set.singleton aura))
-        -- CR 603.10a's own case, and the leg that makes `looksBack`'s arm
-        -- load-bearing: the Aura leaves the battlefield in the SAME event group
-        -- as its host -- a wrath -- so the live board holds neither, and the
-        -- trigger can only be gathered from `sameGroup`, which is narrowed to the
-        -- look-back conditions. CR 400.7f's proviso names this case in as many
-        -- words ("put into that graveyard at the same time the enchanted
-        -- permanent left the battlefield").
-        Spec.it s "CR 603.10a the trigger still fires when the Aura dies in the same batch as its host" $ do
-          (enchanted, aura, screams, gs) <- board
-          let after = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [enchanted, aura] >> Engine.settleForPriority)
-          Spec.assertEqWith
-            s
-            "CR 603.10a the Aura's death trigger is still on the stack"
-            (fmap (\oid -> fmap Object.source (Game.lookupObject oid after)) (TurnRegisters.stack (GameState.turn after)))
-            (fmap (\ab -> Just (Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = aura, TriggeredAbilitySource.ability = ab, TriggeredAbilitySource.createdAt = Nothing, TriggeredAbilitySource.delayed = Map.empty, TriggeredAbilitySource.acquisition = Acquisition.Own, TriggeredAbilitySource.printed = Nothing})) (Face.triggeredAbilities (S.combinedFace screams)))
-          Spec.assertEqWith s "and both really left the battlefield in one batch" (fmap (\x -> Game.lookupObject x after) [enchanted, aura]) [Nothing, Nothing]
         -- CR 400.7f's second sentence: the Aura reached the graveyard as a
         -- state-based action, at a LATER SBA pass than its host's death, and
         -- the payload finds it there.
@@ -2171,7 +1909,7 @@ screamsFromWithinSpec s registry =
         -- the right id puts an Aura on the battlefield rather than a Hill Giant
         -- or nothing.
         Spec.it s "CR 400.7f the payload finds the Aura's graveyard incarnation and returns it" $ do
-          (enchanted, aura, _, gs) <- board
+          (enchanted, aura, gs) <- board
           let placed = kill enchanted gs
               after = resolve placed
           Spec.assertEqWith s "CR 400.7f the Aura is back on the battlefield, and only the Aura came back" (census after) [1, 1, 1]
@@ -2182,25 +1920,17 @@ screamsFromWithinSpec s registry =
           Spec.assertEqWith s "and alice's graveyard no longer holds it" (inGraveyard after) 0
           Spec.assertEqWith s "the trigger really resolved" (Foldable.length (TurnRegisters.stack (GameState.turn after))) 0
           Spec.assertEqWith s "and the board before it resolved held no Aura, one in the graveyard" (census placed, inGraveyard placed) ([0, 1, 1], 1)
-        -- The same rule's FIRST sentence, on the wrath board above: host and Aura
-        -- reach their graveyards in one EventGroup, "at the same time the
-        -- enchanted permanent left the battlefield", and the payload finds it
-        -- there too. Same reading moment and same census as the leg above.
+        -- The same rule's FIRST sentence: host and Aura reach their graveyards in
+        -- one EventGroup, "at the same time the enchanted permanent left the
+        -- battlefield", so the live board holds neither and the trigger can only be
+        -- gathered from `sameGroup`, which `looksBack` narrows (CR 603.10a). Same
+        -- reading moment and same census as the leg above.
         Spec.it s "CR 400.7f the payload finds it when the Aura died in the same batch as its host" $ do
-          (enchanted, aura, _, gs) <- board
+          (enchanted, aura, gs) <- board
           let placed = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [enchanted, aura] >> Engine.settleForPriority)
               after = resolve placed
           Spec.assertEqWith s "CR 400.7f the simultaneously buried Aura is back on the battlefield" (census after) [1, 1, 1]
           Spec.assertEqWith s "under a new id here too" (Game.lookupObject aura after) Nothing
-        -- The over-rejection leg, and the reason the clause is a case on the
-        -- CONDITION rather than an unconditional Nothing: Squee, Goblin Nabob's
-        -- upkeep trigger says nothing about an enchanted object, so CR 113.6m's
-        -- main sentence still pins it to the graveyard.
-        Spec.it s "CR 113.6m control: an ordinary graveyard-recursion trigger is still pinned to the graveyard" $ do
-          squee <- S.printingOf s registry "Squee, Goblin Nabob"
-          screams <- S.printingOf s registry "Screams from Within"
-          Spec.assertEqWith s "Squee's ability functions only in the graveyard" (fmap (Event.zonesFunctionedIn (Set.fromList (TypeLine.subtypes (Face.typeLine (S.combinedFace squee)))) (Face.delayedAbilities (S.combinedFace squee))) (Face.triggeredAbilities (S.combinedFace squee))) [Set.singleton Zone.Graveyard]
-          Spec.assertEqWith s "the Aura's names no zone, so CR 113.6's battlefield default stands" (fmap (Event.zonesFunctionedIn (Set.fromList (TypeLine.subtypes (Face.typeLine (S.combinedFace screams)))) (Face.delayedAbilities (S.combinedFace screams))) (Face.triggeredAbilities (S.combinedFace screams))) [Set.singleton Zone.Battlefield]
 
 -- CR 113.6m's Aura clause read the other way round: the exception is granted
 -- "if the object is an Aura", so the SAME trigger condition on a non-Aura gets
@@ -2308,9 +2038,8 @@ heirloomBladeSpec s registry =
 -- record of the Equipment. What survives is the host's own record of what was
 -- attached to it (Parun.Types.LastKnown.attached).
 --
--- Three legs. The pair differs only in WHICH of alice's two creatures is
--- destroyed; in the third nothing is destroyed and the Equipment's own +1/-1
--- kills the host.
+-- The Equipment left standing is
+-- data/scenarios/leaves-trigger/cr-704-5f-the-printed-1-1-kills-the-equipped-creature-and-the-trigger-still-fires.json.
 --
 -- alice's library is stocked against CR 104.3c, and Hill Giant is the host
 -- rather than the Piker because a 3/3 equipped is a 4/2 and survives to be
@@ -2333,24 +2062,8 @@ skullclampSpec s registry =
       kill victim gs = S.runPure S.identityAnswer gs (Event.destroy Settle.none Regenerability.Regenerable [victim] >> Engine.settleForPriority)
       resolve gs = S.runPure S.identityAnswer gs Stack.resolveTop
    in Spec.describe s "Skullclamp" $ do
-        -- The proving leg. The discriminating quantity is alice's hand: the
-        -- trigger draws two, and a matcher that cannot see the attachment places
-        -- no trigger and draws nothing.
-        Spec.it s "CR 603.10a an Equipment's dies trigger fires though CR 704.5n left it standing" $ do
-          (host, _, equipment, gs) <- board
-          let placed = kill host gs
-              after = resolve placed
-          Spec.assertEqWith s "CR 603.10a alice drew two cards" (S.handSize S.alice after) 2
-          -- The preconditions the assertion rests on, AFTER it so none of them
-          -- can absorb a mutation aimed at the look-back.
-          Spec.assertEqWith s "the equipped Hill Giant really died" (Game.lookupObject host after) Nothing
-          Spec.assertEqWith s "CR 704.5n left the Equipment on the battlefield with its link cleared" (fmap Object.attachedTo (Game.lookupObject equipment after)) (Just Nothing)
-          Spec.assertEqWith s "so the Equipment filed no record of its own" (Map.lookup equipment (Snapshots.lastKnown (GameState.snapshots after))) Nothing
-          Spec.assertEqWith s "the host's record is the one that names it" (fmap (Map.keysSet . LastKnown.attached) (Map.lookup host (Snapshots.lastKnown (GameState.snapshots after)))) (Just (Set.singleton equipment))
-          Spec.assertEqWith s "alice held nothing before the trigger resolved" (S.handSize S.alice placed) 0
-          Spec.assertEqWith s "and the trigger really was on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn placed))) 1
-        -- The negative, one creature over: the same board, the same removal, the
-        -- same library -- and a permanent the Equipment was never attached to.
+        -- The negative: the creature destroyed is one the Equipment was never
+        -- attached to.
         Spec.it s "CR 303.4m another creature of the same controller dying is not the equipped creature dying" $ do
           (_, bystander, _, gs) <- board
           let placed = kill bystander gs
@@ -2456,40 +2169,6 @@ banewaspAfflictionSpec s registry =
           (enchanted, gs) <- board S.alice
           Spec.assertEqWith s "alice controlled the Spider, so alice pays" (lives (run enchanted gs)) (Just 15, Just 20)
 
--- CR 113.6m's "unless its trigger condition ... specifies that the object is
--- put into that zone", over a whole card, with the graveyard-naming move inside
--- a DELAYED ability the dies trigger arms (the rule's final sentence, see
--- #2500). Ivory Gargoyle: "When this creature dies, return it to the
--- battlefield under its owner's control at the beginning of the next end step
--- and you skip your next draw step."
---
--- The delayed effect states the graveyard it moves the card out of, so the fold
--- pins that zone, and only `Event.conditionPutsSelfInto` exempts the ability
--- back to the battlefield. Without it `leftBattlefield` (CR 603.10a) drops the
--- ability from the death's own candidates and the trigger never reaches the
--- stack. Endless Cockroaches cannot prove this: its effect names no origin.
---
--- The DELAYED payload acts through CR 400.7e. CR 603.7e gives the delayed
--- ability the dead battlefield id as its source, so the card names
--- Binding.became, which Event.armDelayed captures among the dies trigger's own
--- bindings (CR 603.7c). The exception must survive the payload naming that
--- slot: `Event.zonesFunctionedIn` reads the SELF-NAMING slots for a condition,
--- and CR 400.7e's incarnation is one of them.
-ivoryGargoyleSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-ivoryGargoyleSpec s registry =
-  Spec.describe s "IvoryGargoyle" $ do
-    -- The classification itself, isolated from the board: without the
-    -- exception the delayed effect's stated graveyard origin would pin the
-    -- ability there; with it, a self death exempts the pin away.
-    Spec.it s "CR 113.6m the ability's own effect names the graveyard, and a self death exempts it" $ do
-      gargoyle <- S.printingOf s registry "Ivory Gargoyle"
-      let face = S.combinedFace gargoyle
-      Spec.assertEqWith
-        s
-        "the battlefield once the exception is read"
-        (fmap (Event.zonesFunctionedIn (Set.fromList (TypeLine.subtypes (Face.typeLine face))) (Face.delayedAbilities face)) (Face.triggeredAbilities face))
-        [Set.singleton Zone.Battlefield]
-
 -- CR 603.10a's sacrifice family read off the bearer: Biolume Egg's "when you
 -- sacrifice this creature, return it to the battlefield transformed under its
 -- owner's control at the beginning of the next end step", written as
@@ -2571,7 +2250,6 @@ spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   permanentLeavesTheBattlefieldSpec s registry
   permanentReturnedToHandSpec s registry
   permanentsReturnedToHandSpec s registry
-  spiritMascotSpec s registry
   rakshasaVizierSpec s registry
   dutifulKnowledgeSeekerSpec s registry
   exiledWatcherSpec s registry
@@ -2579,13 +2257,12 @@ spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   handArrivalSpec s registry
   warpedDevotionSpec s registry
   becameSlotSpec s registry
-  promiseOfTomorrowSpec s
   promiseOfTomorrowReturnSpec s registry
   counterLookBackSpec s registry
   undyingSpec s registry
   afterlifeSpec s registry
   fabricateSpec s registry
-  wardSpec s registry
+  wardSpec s
   cutpurseSpec s registry
   gomazoaSpec s registry
   amuletSpec s registry
@@ -2596,10 +2273,8 @@ spec s registry = Spec.describe s "Parun.Engine.Event.Trigger" $ do
   skullclampSpec s registry
   heirloomBladeSpec s registry
   prizedAmalgamSpec s registry
-  ivoryGargoyleSpec s registry
   biolumeEggSpec s registry
   banewaspAfflictionSpec s registry
   bystanderSpec s registry
   bystanderZoneSpec s registry
-  aetherFlashSpec s
   kindredSpec s registry

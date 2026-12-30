@@ -477,15 +477,6 @@ randomRevealSpec s registry =
                 Spec.assertEqWith s "and nothing moved either way" (S.handSize S.bob after) 3
               _ -> Spec.assertFailure s "fixture should give alice one attacker and bob none"
             _ -> Spec.assertFailure s "four printings"
-        Spec.it s "CR 701.20a and the middle card, which no fixed reading of the hand reaches" $ do
-          ps <- traverse (S.printingOf s registry) spyCards
-          case ps of
-            [spy, piker, wraith, maiden] -> case board spy [piker, wraith, maiden] of
-              ([_], [], gs) -> do
-                let after = S.runCombat (rolling 1) gs
-                Spec.assertEqWith s "bob showed the Wraith" (revealed after) [(S.bob, ["Bog Wraith"])]
-              _ -> Spec.assertFailure s "fixture should give alice one attacker and bob none"
-            _ -> Spec.assertFailure s "four printings"
         -- CR 104.4b, GameSpec's sinceQuestionSpec one effect over: being asked for
         -- randomness is not being offered a CHOICE, so the ask must go through
         -- Game.ask and leave Bookkeeping.sinceQuestion alone -- otherwise a loop

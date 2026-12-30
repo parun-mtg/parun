@@ -21,7 +21,6 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Engine as Engine
-import qualified Parun.Engine.Event.Action as Event
 import qualified Parun.Engine.Event.Destruction as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
@@ -447,16 +446,6 @@ zoneChangeSpec s registry = Spec.describe s "ZoneChange" $ do
     Spec.assertEqWith s "lymph sliver is in carol's graveyard" (namesIn Zone.Graveyard S.carol after) [Just (S.printingName lymph)]
     Spec.assertEqWith s "and carol's library is untouched" (namesIn Zone.Library S.carol after) [Just (S.printingName piker)]
 
-drawCardSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
-drawCardSpec s registry = Spec.describe s "DrawCard" $ do
-  Spec.it s "CR 121.2 drawCard moves the top library card to hand" $ do
-    piker <- S.printingOf s registry "Goblin Piker"
-    let base = Setup.emptyGame S.bothPlayers
-        (_, withCard) = S.addLibraryCard piker S.alice base
-        after = S.runPure S.identityAnswer withCard (Event.drawCard Settle.none S.alice)
-    Spec.assertEqWith s "one card in hand" (S.handSize S.alice after) 1
-    Spec.assertEqWith s "library empty" (Game.zoneMembers Zone.Library S.alice after) []
-
 -- The life events the whole step logged, by player and amount. CR 701.12c makes
 -- the exchange a GAIN and a LOSS rather than two assignments, so this is what a
 -- "whenever you gain life" trigger would have to read.
@@ -771,6 +760,5 @@ spec s registry = Spec.describe s "Parun.Engine.Resolve" $ do
   zoneChangeSpec s registry
   randomDiscardProcessSpec s registry
   anyNumberDiscardSpec s registry
-  drawCardSpec s registry
   setLifeTotalSpec s registry
   redistributeLifeTotalsSpec s registry

@@ -1631,8 +1631,8 @@ m2cPropertySpec s =
 -- build a damage event out of it, above all one that names a permanent
 -- GENERICALLY (Recipient.ToObject).
 --
--- LeavesTriggerSpec's aetherFlashSpec reaches the ToCreature and Nothing
--- answers in real games.
+-- Aether Flash's scenarios, under data/scenarios/leaves-trigger, reach the
+-- ToCreature and Nothing answers in real games.
 --
 -- The PLANESWALKER answer to a ToObject is pinned here and nowhere else,
 -- because no card in the pool can produce it.
