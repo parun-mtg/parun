@@ -2751,6 +2751,7 @@ library
     Parun.Oracle.Syntax.Noun
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Offer
+    Parun.Oracle.Syntax.Overload
     Parun.Oracle.Syntax.Past
     Parun.Oracle.Syntax.Paying
     Parun.Oracle.Syntax.Payment

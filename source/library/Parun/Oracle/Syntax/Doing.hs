@@ -654,7 +654,9 @@ apiece g =
               _ -> Grammar.choice []
          in Reference.noting Reference.reading Grammar.MkGrammar {Grammar.opens = Grammar.starting ["creature", "permanent"], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s slot -> Grammar.render (named s) s slot}
       overloaded = Grammar.embed ObjectRef.EachMatching (\r -> case r of ObjectRef.EachMatching f -> Just f; _ -> Nothing) (Grammar.before "choose each " (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)) ". for each creature chosen this way, "))
-      opened = Grammar.choice [Reference.inSlot (Grammar.before "for each " (Grammar.after (Grammar.choice [Grammar.before "of " several_, Scope.rarely targeted]) ", ")), Scope.rarely overloaded]
+      opened = Grammar.choice [Reference.inSlot (Grammar.before "for each " (Grammar.after (Grammar.choice [Grammar.before "of " several_, whereOverloaded targeted]) ", ")), Scope.rarely overloaded]
+      -- Overload is why it is said so.
+      whereOverloaded named = named {Grammar.render = \s a -> Monad.guard (Scope.overloaded s || Maybe.isJust (Scope.wanted s)) *> Grammar.render named s a}
       loop each ref es =
         Effect.ForEach
           ForEach.MkForEach

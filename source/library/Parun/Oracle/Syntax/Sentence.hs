@@ -571,8 +571,9 @@ choosingOne g =
             (_, after, rest) <- Grammar.parse target s t
             Grammar.parse g after rest,
           Grammar.render = \s a -> do
-            -- A number worked out may be said apart from what is done with them.
-            Monad.guard (Foldable.any (worked . TargetSlot.count) (Scope.slots s) || Maybe.isJust (Scope.wanted s) || rolling a || not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
+            -- A number worked out may be said apart from what is done with them, and
+            -- overload says "chosen" of what is.
+            Monad.guard (Foldable.any (worked . TargetSlot.count) (Scope.slots s) || Maybe.isJust (Scope.wanted s) || Scope.overloaded s || rolling a || not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
             slot <- Map.keys (Scope.slots s)
             (t1, s1) <- Grammar.render (chosenBefore [if rolling a then ", then " else ". "]) s slot
             (t2, s2) <- Grammar.render g s1 a

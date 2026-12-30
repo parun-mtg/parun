@@ -120,27 +120,16 @@
                     "type": "Counter",
                     "value": {
                       "ref": {
-                        "type": "EachOnStack",
+                        "type": "EachSpell",
                         "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "Not",
-                              "value": {
-                                "type": "IsAbility"
-                              }
-                            },
-                            {
-                              "type": "Not",
-                              "value": {
-                                "type": "HeldBy",
-                                "value": {
-                                  "holder": "Controller",
-                                  "relation": "You"
-                                }
-                              }
+                          "type": "Not",
+                          "value": {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Controller",
+                              "relation": "You"
                             }
-                          ]
+                          }
                         }
                       }
                     }

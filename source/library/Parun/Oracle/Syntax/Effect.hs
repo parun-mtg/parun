@@ -7,6 +7,7 @@
 module Parun.Oracle.Syntax.Effect where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -81,12 +82,14 @@ import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.MayPass as MayPass
@@ -773,15 +776,7 @@ chosen =
       changings m n = case Modal.selection m of
         ModeSelection.ChooseInstead x -> fmap ((,) (ChooseInstead.condition x)) (filter (\more -> widened more n == Just (ChooseInstead.instead x)) (fmap snd mores))
         _ -> []
-      -- Each mode is said of what the event named.
-      among s =
-        let restored after = s {Scope.supply = Scope.supply after}
-         in \t -> do
-              rest <- Attempt.strip (Text.pack "\8226 ") t
-              (m, after, end) <- Grammar.parse mode s rest
-              case Text.stripPrefix (Text.pack " ") end of
-                Just next | Text.isPrefixOf (Text.pack "\8226 ") next -> fmap (\(ms, final, last_) -> (m : ms, final, last_)) (among (restored after) next)
-                _ -> pure ([m], restored after, end)
+      items = itemised "\8226 " mode
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> do
@@ -792,7 +787,7 @@ chosen =
                   pure (memory, select, rest)
               )
                 <> fmap (\(more, _, rest) -> (ModeMemory.NoMemory, changed more, rest)) (Grammar.parse changing s t)
-            (modes, after, end) <- among s rest
+            (modes, after, end) <- Grammar.parse items s rest
             selection <- foldMap pure (select (List.genericLength modes))
             pure (Sentence.payload selection memory modes, after, end),
           Grammar.render = \s m -> do
@@ -800,14 +795,51 @@ chosen =
             (header, memory, select) <- headers <> Foldable.concatMap (\more -> fmap (\(header, _) -> (header, ModeMemory.NoMemory, changed more)) (Grammar.render changing s more)) (changings m (List.genericLength modes))
             selection <- foldMap pure (select (List.genericLength modes))
             Monad.guard (Foldable.length modes > 1 && m == Sentence.payload selection memory modes)
-            -- Some wordings of each, the shortest, fewer the more modes there are
-            -- to combine.
+            fmap (Bifunctor.first (header <>)) (Grammar.render items s modes)
+        }
+
+-- | The modes of a spell with spree or tiered, each after its own cost (CR
+-- 700.2h): "+ {1} \8212 Destroy target artifact."
+priced :: Grammar ([Cost.Type.Cost Keyword.Keyword], Modal.Modal Card.Card Ability)
+priced =
+  let costed = Grammar.both (Grammar.after Syntax.Cost.cost " \8212 ") mode
+      choosing :: (Natural.Natural -> ModeSelection.ModeSelection) -> String -> Grammar ([Cost.Type.Cost Keyword.Keyword], Modal.Modal Card.Card Ability)
+      choosing select bullet =
+        Grammar.embed
+          (\items -> (fmap fst items, Sentence.payload (select (List.genericLength items)) ModeMemory.NoMemory (fmap snd items)))
+          (\(costs, m) -> Monad.guard (Foldable.length costs == Foldable.length (Modal.modes m)) *> Just (zip costs (Foldable.toList (Modal.modes m))))
+          (Grammar.admitting (const (not . Foldable.null . drop 1)) (itemised bullet costed))
+   in Grammar.choice
+        [ -- CR 702.172a.
+          choosing (ModeSelection.ChooseBetween . ChooseBetween.MkChooseBetween 1) "+ ",
+          -- CR 702.183a.
+          choosing (const (ModeSelection.ChooseExactly 1)) "\8226 "
+        ]
+
+-- | Each of several after its bullet, all said of what was named before the first.
+itemised :: String -> Grammar a -> Grammar [a]
+itemised literal g =
+  let bullet = Text.pack literal
+      among s =
+        let restored after = s {Scope.supply = Scope.supply after}
+         in \t -> do
+              rest <- Attempt.strip bullet t
+              (m, after, end) <- Grammar.parse g s rest
+              case Text.stripPrefix (Text.pack " ") end of
+                Just next | Text.isPrefixOf bullet next -> fmap (\(ms, final, last_) -> (m : ms, final, last_)) (among (restored after) next)
+                _ -> pure ([m], restored after, end)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.verbatim literal,
+          Grammar.parse = among,
+          Grammar.render = \s items -> do
+            -- Some wordings of each, the shortest, fewer the more there are to
+            -- combine.
             let few :: Int
-                few = case Foldable.length modes of
+                few = case Foldable.length items of
                   2 -> 24
                   3 -> 8
                   4 -> 6
                   _ -> 1
-            ts <- traverse (take few . List.sortOn Text.length . ListUtils.nubOrd . take 1024 . fmap fst . Grammar.render mode s) modes
-            pure (header <> Text.unwords (fmap (Text.pack "\8226 " <>) ts), s)
+            ts <- traverse (take few . List.sortOn Text.length . ListUtils.nubOrd . take 1024 . fmap fst . Grammar.render g s) items
+            pure (Text.unwords (fmap (bullet <>) ts), s)
         }

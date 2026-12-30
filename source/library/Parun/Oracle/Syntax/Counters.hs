@@ -14,6 +14,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Comparing as Comparing
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -98,6 +99,21 @@ numbered =
         _ -> [""]
       noted slot e s = Foldable.foldr (\k -> Scope.tallying True (k <> "counter removed", k <> "counters removed") (Quantity.InSlot slot)) s (kinds e)
    in Reference.foretold ["removed this way"] "removed" get set noted
+
+-- | Counters put, where later words name what they were put on: "each creature
+-- that had a +1/+1 counter put on it this way" (CR 608.2c).
+laden :: Grammar Effect -> Grammar Effect
+laden =
+  let get e = case e of
+        Effect.PutCounters p -> PutCounters.slot p
+        _ -> Nothing
+      set slot e = case e of
+        Effect.PutCounters p -> Effect.PutCounters p {PutCounters.slot = slot}
+        _ -> e
+      noted slot e s = case e of
+        Effect.PutCounters p -> s {Scope.laden = Just (slot, let word = CounterWord.counterWord (PutCounters.kind p) in Prose.article word <> Text.pack " " <> word <> Text.pack " counter")}
+        _ -> s
+   in Reference.foretold ["counter put on it this way"] "countered" get set noted
 
 -- | "Remove a +1/+1 counter from it", "from each creature you control" (CR
 -- 122.1).
@@ -272,7 +288,7 @@ counters =
   let match e = case e of
         Effect.PutCounters p -> Just (PutCounters.parts p)
         _ -> Nothing
-   in Grammar.embed putting match (Grammar.before "put " (Grammar.choice [Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.listed "and" placed), assorted, Grammar.embed pure (\ps -> case ps of p :| [] -> Just p; _ -> Nothing) elected]))
+   in laden $ Grammar.embed putting match (Grammar.before "put " (Grammar.choice [Grammar.partial NonEmpty.nonEmpty (Just . NonEmpty.toList) (Grammar.listed "and" placed), assorted, Grammar.embed pure (\ps -> case ps of p :| [] -> Just p; _ -> Nothing) elected]))
 
 -- | "A +1/+1 counter and a lifelink counter on target creature", what they go on
 -- said once.
