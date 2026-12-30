@@ -12,7 +12,8 @@ data Scaling
     AddMore Quantity.Quantity
   | -- | CR 122.1: take away this many, SATURATING at zero, which removes the placement.
     --
-    -- (data/scenarios/leaves-trigger)
+    -- (data/scenarios/leaves-trigger's "Vizier of Remedies takes persist's
+    -- counter")
     Subtract Natural.Natural
   | -- | CR 107.1a: half, rounded down. ZERO where the count is one, which removes the event.
     Halve

@@ -728,7 +728,7 @@ becomeCopy resolution chosen (BecomeCopy.MkBecomeCopy original subjectRef durati
   -- copy. By Transcantation's ruling this is the spell's only road back to a
   -- target; one left without any doesn't resolve (CR 608.2b). Through the
   -- re-aim's funnel, so a target chosen this way becomes one (CR 601.2c) for
-  -- ward (data/scenarios/psychic-battle).
+  -- ward (data/scenarios/psychic-battle's Transcantation case).
   Foldable.for_ (if newTargets then fmap snd (copiedOriginal before) else Nothing) $ \mOriginalOf ->
     Foldable.for_ (filter (Maybe.isJust . onStackIn before) (Slots.objectRefObjects resolution before subjectRef)) $
       Common.retargetOne (\spellController -> Common.chooseNewTargetsFor (Maybe.isNothing mOriginalOf) (Resolution.source resolution) spellController spellController) True (Resolution.source resolution)
@@ -829,7 +829,7 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                     -- CR 707.10g: a copy of a double-faced spell has both
                     -- faces, so the other face's values are stamped too, for
                     -- Game.turnedObject to swap in
-                    -- (data/scenarios/ertais-meddling,
+                    -- (data/scenarios/ertais-meddling's Delver of Secrets case,
                     -- double-major-copies-a-delver-of-secrets-spell-as-a-token-that-transforms).
                     --
                     -- A raised intensity is not among them:
@@ -853,7 +853,7 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                     -- original's `self` (CR 707.10b); a copy of a SPELL is
                     -- itself the object its text is on. CR 602.2a's thisAbility
                     -- slot is re-stamped with the copy's id
-                    -- (data/scenarios/copy).
+                    -- (data/scenarios/copy/cr-707-10-a-copied-activated-ability-was-not-activated-so-no-mana-was-spent.json).
                     stampSelf copyId = case kind of
                       StackObjectKind.Spell -> Binding.setTriggerSource copyId
                       StackObjectKind.ActivatedAbility -> Binding.setThisAbility copyId
@@ -867,7 +867,7 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                       -- CR 707.10: a copy of a spell is no card. Its choices
                       -- are the ones `obj` made under the acquisition it reads
                       -- them by, re-keyed for the copy's Own below
-                      -- (data/scenarios/copy).
+                      -- (data/scenarios/copy's Twincast case).
                       (Game.setSource copySource (Game.rekeyChoices acquired Acquisition.Own obj))
                         { -- CR 707.10 puts the copy ONTO THE STACK, so the zone is the
                           -- opcode's own rather than the copied object's.
@@ -912,14 +912,16 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                           -- the values it gives are, so a copy of a face-down
                           -- spell is a face-up nameless 2/2
                           -- (data/scenarios/double-major-copies-a-face-down-spell-as-a-face-up-nameless-two-two-token,
-                          -- data/scenarios/ertais-meddling).
+                          -- data/scenarios/ertais-meddling's face-down case).
                           Object.facing = Facing.FaceUp,
                           -- CR 400.7d's record of what PAID, which CR 707.10
                           -- does not carry across: it copies the objects used
-                          -- to pay, and mana isn't one (data/scenarios/copy).
+                          -- to pay, and mana isn't one
+                          -- (data/scenarios/copy/cr-707-10-a-copied-activated-ability-was-not-activated-so-no-mana-was-spent.json).
                           Object.manaSpent = Mana.Type.MkMana [],
                           -- CR 707.10: likewise the share of it spent on {X}
-                          -- (data/scenarios/soul-burn).
+                          -- (data/scenarios/soul-burn's "sacrificing K'rrik"
+                          -- case).
                           Object.manaSpentOnX = Nothing,
                           -- CR 601.2b's record of the Phyrexian symbols
                           -- announced for life: CR 702.150a asks about "the
@@ -979,9 +981,9 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                     put mine retarget chose additional = do
                       -- CR 707.10d / 707.10e with CR 115.7f: a target the
                       -- effect re-aims takes the replaced target's part of the
-                      -- division (data/scenarios/divide). An answer handing out
-                      -- other parts keeps the targets alone; no pool copier
-                      -- reaches that.
+                      -- division (data/scenarios/divide's Precursor Golem
+                      -- case). An answer handing out other parts keeps the
+                      -- targets alone; no pool copier reaches that.
                       rebound <- Common.reaimDivisions copier original Map.empty (Object.bindings obj) retarget
                       let aimed = Maybe.fromMaybe (fmap Binding.toRecipients retarget) rebound
                       placed <- case mine of
@@ -1031,7 +1033,8 @@ copyStackObject resolution (CopyStackObject.MkCopyStackObject ref targets quanti
                         -- a copy whose effect offers no new targets, which ward
                         -- still does
                         -- (docs/decisions/which-targets-trigger-psychic-battle.md;
-                        -- data/scenarios/psychic-battle).
+                        -- data/scenarios/psychic-battle's Precursor Golem
+                        -- case).
                         gsCopied <- State.get
                         Event.becameTarget gsCopied copyId kind copier Nothing (chose || additional) (Slots.targetsOnStack copyId gsCopied)
                         -- CR 707.10: a SPELL's copy put onto the stack is not a
@@ -1291,8 +1294,8 @@ preventNextDamage resolution (PreventNextDamage.MkPreventNextDamage duration kin
       rider = Common.preventionRider resolution (Common.onStackKind (Resolution.resolving resolution) gs) RiderObligation.Mandatory riderEffects
       -- Read once per row, so a named row is handed its recipient's part of
       -- CR 601.2d's division (Quantity.Share). A target CR 608.2b found illegal
-      -- has no row, so its part shields nobody (data/scenarios/divide). An
-      -- unevaluable amount installs no row.
+      -- has no row, so its part shields nobody (data/scenarios/divide's Remedy
+      -- case). An unevaluable amount installs no row.
       amountOf row = Quantity.evaluateFor viewOf (maybe context (\recipient -> context {Filter.shares = Binding.sharesOf recipient (Slots.slotBindings (Resolution.resolving resolution) gs)}) row) gs (Resolution.resolving resolution) (Resolution.source resolution) quantity
       -- CR 615.7: a shield of 0 can prevent nothing, so none is installed --
       -- and CR 609.7a's choice isn't raised when no row is. A DESCRIBED shield

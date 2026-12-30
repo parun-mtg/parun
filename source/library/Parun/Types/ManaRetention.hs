@@ -2,7 +2,9 @@
 
 module Parun.Types.ManaRetention where
 
--- | CR 106.4: whether the player loses this mana as a step or phase ends (Parun.ManaSpec).
+-- | CR 106.4: whether the player loses this mana as a step or phase ends.
+--
+-- (Parun.ManaSourceSpec's Synthetic Lasting Spring group)
 data ManaRetention
   = -- | CR 500.5: the mana empties as the step or phase ends.
     Ordinary

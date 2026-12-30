@@ -8,9 +8,10 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 -- to (CR 611.1 / 613.11).
 --
 -- PARAMETRIC: a CARD writes @AffectedPlayers PlayerRef@
--- (Parun.FilterPositionLintSpec), and the store holds @AffectedPlayers
--- PlayerId@, baked as the effect begins: CR 601.2c chose the seat as the spell
--- was cast. An illegal or unfilled slot stores nothing at all (CR 608.2b).
+-- (Parun.FilterPositionLintSpec's "no card writes a Specific PlayerRef"), and
+-- the store holds @AffectedPlayers PlayerId@, baked as the effect begins:
+-- CR 601.2c chose the seat as the spell was cast. An illegal or unfilled slot
+-- stores nothing at all (CR 608.2b).
 data AffectedPlayers player
   = -- | CR 109.5: a class resolved against the effect's controller on every read.
     Scoped PlayerScope.PlayerScope

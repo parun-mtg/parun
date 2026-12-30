@@ -42,7 +42,7 @@ data ObjectRef
     EachCardInYourHand
   | -- | CR 400.1 / 109.2a: every matching card in the hands or libraries named, which is no search.
     --
-    -- (Parun.BoardEffectSpec)
+    -- (Parun.BoardEffectSpec's "a sweep is not a search")
     EachCardInHiddenZone EachCardInHiddenZone.EachCardInHiddenZone
   | -- | CR 108.2: every card the filter matches, in every zone at once, never a token or a copy.
     EachCard (Filter.Filter Keyword.Keyword)

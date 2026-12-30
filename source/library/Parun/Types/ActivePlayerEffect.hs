@@ -28,7 +28,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 --
 -- `timestamp` (CR 613.7b) is READ: Parun.Engine.PlayerEffect.applying merges
 -- these rows with the printed carrier's by it, so CR 613.10's and CR 613.11's
--- order holds across the two (data/scenarios/player-effect).
+-- order holds across the two (data/scenarios/player-effect's Ten Rings
+-- scenarios).
 data ActivePlayerEffect = MkActivePlayerEffect
   { -- | The object that resolved, or CR 113.7's source of an ability.
     --

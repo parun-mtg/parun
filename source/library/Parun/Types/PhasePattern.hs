@@ -9,7 +9,8 @@ import qualified Parun.Types.SkipWindow as SkipWindow
 --
 -- `whosePhase`: Related AnyPlayer is every player, Related You the row's
 -- controller, and Among the player a resolution named. Among is baked by the
--- engine, never authored; Parun.EffectLintSpec rejects one in card JSON.
+-- engine, never authored; Parun.EffectLintSpec's "no card authors a
+-- player-scoped phase skip" rejects one in card JSON.
 data PhasePattern = MkPhasePattern
   { whichPhase :: SkipWindow.SkipWindow,
     whosePhase :: ControllerRelation.ControllerRelation

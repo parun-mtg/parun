@@ -325,7 +325,8 @@ instructionGatePaid runSubgame resolution gate = do
 --
 -- Under PermissionVerb.Play a named land is offered too (CR 305.2a), under the
 -- per-player limits (CR 305.2b, 305.3) and CR 101.2's prohibitions, and not
--- CR 305.1's phase or empty stack (data/scenarios/game).
+-- CR 305.1's phase or empty stack (data/scenarios/game's "Word of Command makes
+-- bob play a land").
 --
 -- `retake` is CR 724.2's second span: the player who controls the caster while
 -- the spell this cast makes resolves, keyed to the spell's own id.
@@ -402,7 +403,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
       faceUp face = (face, Facing.FaceUp)
       facingsOf oid face = Cast.castFacings (Projection.project oid (Cast.asProposed oid (Face.name face) Facing.FaceUp (Cast.underHeld oid Nothing gs)))
       -- One proposal per half and facing, each gated and excused on its own
-      -- (CR 709.3a, 712.8c, 118.8c; Parun.InvestigateSpec).
+      -- (CR 709.3a, 712.8c, 118.8c; Parun.InvestigateSpec's "the excuse is the
+      -- half's").
       proposal oid (face, facing) =
         let name = Face.name face
             -- CR 118.9a: at most ONE alternative cost, so the applied one
@@ -508,7 +510,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                 -- CR 118.8c, read off the same candidates the cast will be
                 -- announced with. A cost APPLIED from another effect (CR 118.8)
                 -- is appended by Cost.plusComponents, the funnel
-                -- Cast.payableCostAt measures through (Parun.InvestigateSpec).
+                -- Cast.payableCostAt measures through (Parun.InvestigateSpec's
+                -- "an additional cost another effect applies").
                 let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) cost Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
                  in Just (oid, name, facing, candidates, excused, admitsAtValue, Cast.announcementNarrows caster oid candidates proposed)
               else Nothing
@@ -654,7 +657,7 @@ applyEffectAsOf began runSubgame resolution chosen effect = caused resolution $ 
   -- the next one can uncover it.
   State.modify' Event.settleShown
   -- CR 603.4: the board this instruction's events left, before the next one
-  -- changes it (data/scenarios/trigger).
+  -- changes it (data/scenarios/trigger's Slaughterhouse Bouncer scenario).
   State.modify' Trigger.fileBoards
 
 -- One effect, applied. `runSubgame` is the injected nested-game runner.
@@ -1020,9 +1023,9 @@ recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \cond
 --
 -- applyEffectWith runs it as each instruction finishes, so a later instruction
 -- of the same resolution reads the board the effects left (CR 608.2h;
--- data/scenarios/face-down). Parun.Engine.Engine.performSettle runs it for
--- every other road onto the battlefield, before the SBA pass and the trigger
--- scan.
+-- data/scenarios/face-down's "the reanimated Ixidron's power is read").
+-- Parun.Engine.Engine.performSettle runs it for every other road onto the
+-- battlefield, before the SBA pass and the trigger scan.
 runEntryEffects :: Game.Type.Game Result.Result -> (EntryRun.EntryRun -> Bool) -> Game.Type.Game ()
 runEntryEffects runSubgame which = do
   open <- State.gets Event.eventOpen
@@ -1033,7 +1036,7 @@ runEntryEffects runSubgame which = do
   -- CR 603.4 / 614.12: the effects are part of the entry, so a board their own
   -- instructions file (Trigger.fileBoards) is dropped: the siblings are still
   -- held off the battlefield. The filing after the drain stands
-  -- (data/scenarios/trigger).
+  -- (data/scenarios/trigger's Battering Krasis scenario).
   filed <- State.gets (Snapshots.boardAfterEvent . GameState.snapshots)
   Foldable.traverse_ (runEntryEffect runSubgame) queued
   State.modify' (\gs -> setQueue (waiting <> StoredEffects.pendingEntryEffects (GameState.stored gs)) gs)
@@ -1183,7 +1186,8 @@ runDamageRewriteEffect runSubgame pending = do
   case PendingReplacementEffect.origin pending of
     -- CR 702.89a: "destroy this Aura" changes the replaced destruction, so its
     -- cause destroys the Aura, and nothing does for lethal damage's (Hyena
-    -- Umbra's ruling of 2024-06-07; data/scenarios/cobra-trap).
+    -- Umbra's ruling of 2024-06-07; data/scenarios/cobra-trap's Hyena Umbra
+    -- scenarios).
     PendingOrigin.UmbraArmor -> Event.causedBy (PendingReplacementEffect.replaced pending) (Event.destroy (settleWith runSubgame) Regenerability.Regenerable [src])
     PendingOrigin.Ordinary -> run
     PendingOrigin.ZoneChangeRider -> run
@@ -1755,7 +1759,8 @@ throwSettled runSubgame roll perDie = do
       --
       -- The payment is read against no slots and with the bound slots dropped:
       -- the cost is printed on the MODIFIER's object, so no text of the
-      -- resolving one can name what it took (Parun.DiceSpec).
+      -- resolving one can name what it took (Parun.DiceSpec's "a modifier's
+      -- waterbend cost is weighed").
       askPaying failed roller payer stated mCost ask = do
         answer <- ask
         case (answer, stated, mCost) of
@@ -1942,7 +1947,8 @@ throwSettled runSubgame roll perDie = do
                 ( shownAs (fmap Integer.toNaturalSaturating totals),
                   do
                     -- CR 107.1b once, on the final figure, after every modifier
-                    -- (data/scenarios/dice).
+                    -- (data/scenarios/dice's "a shift applies to the unclamped
+                    -- sum").
                     results <- fmap (fmap Integer.toNaturalSaturating) (adjusting totals)
                     pure (shownAs results, (results, fmap (\((_, thrower, faces, _), _) -> (thrower, faces)) kept))
                 )
@@ -1956,7 +1962,7 @@ throwSettled runSubgame roll perDie = do
 -- `runSubgame` is CR 730.1a's runner for a subgame. Only a triggered mana
 -- ability can start one: CR 605.1a's library clause keeps an activated ability
 -- that plays one off the mana-ability road, and CR 605.1b has no such clause
--- (data/scenarios/game).
+-- (data/scenarios/game's "a triggered mana ability's subgame winner").
 performManaAbility :: Game.Type.Game Result.Result -> ManaAbilityPerformer.ManaAbilityPerformer
 performManaAbility runSubgame =
   ManaAbilityPerformer.MkManaAbilityPerformer
@@ -2254,7 +2260,8 @@ announceWith runSubgame resolving source controller effect legal =
 
 -- CR 608.2c: a loop body's instructions in written order, each read against
 -- what the loop's earlier instructions bound. The maps handed down win, being
--- CR 608.2b's re-validated targets (Parun.ZoneChangeSpec).
+-- CR 608.2b's re-validated targets (data/scenarios/zone-change's Ad Nauseam
+-- scenarios).
 applyLoopBody :: Game.Type.Game Result.Result -> Resolution.Resolution -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 applyLoopBody runSubgame resolution chosen bodyDefined body =
   let applyOne began effect = do
@@ -2272,11 +2279,12 @@ applyLoopBody runSubgame resolution chosen bodyDefined body =
 --
 -- In CR 101.4's APNAP order, each payer told which option and objects the
 -- payers before them paid with (CR 101.4b). Nothing a payer chose has happened
--- when the next is asked, since each rehearsal is undone (Parun.ResolveSpec).
--- Only then does every payment happen, made again from its answers, and two or
--- more are ONE event (Perforating Artist's ruling), which CR 603.10a's
--- look-back reads. A payment the others have since made fail asks its payer
--- again (payAgain). A lone payment's staying outside the bracket is a fence.
+-- when the next is asked, since each rehearsal is undone (Parun.ResolveSpec's
+-- "a later opponent is told"). Only then does every payment happen, made again
+-- from its answers, and two or more are ONE event (Perforating Artist's
+-- ruling), which CR 603.10a's look-back reads. A payment the others have since
+-- made fail asks its payer again (payAgain). A lone payment's staying outside
+-- the bracket is a fence.
 --
 -- The mana windows are not in the event: every payer's window closes, in APNAP
 -- order, before any payment is made (CR 601.2g, 605.3a;
@@ -2698,14 +2706,16 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
 -- quantity is evaluated against the ability's SOURCE through `effectViewOf`, so
 -- CR 113.7a's last known record answers for one that has already left. An
 -- unevaluable or negative count is zero copies (CR 107.2, 107.1b); an
--- intervening "if" is what stops the offer (Parun.CounterKeywordTriggerSpec).
+-- intervening "if" is what stops the offer (Parun.CounterKeywordTriggerSpec's
+-- "a Unicorn murdered in response").
 --
 -- CR 800.4f, asked BEFORE CR 118.3 and before the offer: a payer who has left
 -- the game does not pay, and is not asked whether to. That is an answer of
 -- False and not a removal from payGatePaid's map, because an unpaid cost is
 -- what selects CR 118.12a's "unless" limb. It cannot ride the CR 118.3 test
 -- beneath it: a departed player keeps their CR 102.1 row, so an affordability
--- question can still answer yes (data/scenarios/departure).
+-- question can still answer yes (data/scenarios/departure's "a departed player
+-- is not offered a ward cost").
 --
 -- CR 800.4g's answer for a choice that is NOT a payment is the opposite one:
 -- Parun.Engine.Resolve.Common.askedChooser.

@@ -28,7 +28,7 @@ data CostModifier = MkCostModifier
     -- | CR 601.2f: the change applies this many times, multiplied by `perTarget`'s count if given.
     --
     -- A resolving effect storing the change fixes it then (CR 608.2h;
-    -- data/scenarios/mutated-cultist).
+    -- data/scenarios/mutated-cultist/the-next-spell-costs-1-less-for-each-counter-removed-from-a-permanent.json).
     perEach :: Maybe Quantity.Quantity,
     -- | What `perEach` is counted against, and whose "you" it reads.
     countedAgainst :: CountedAgainst.CountedAgainst,

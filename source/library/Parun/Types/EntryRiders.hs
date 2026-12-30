@@ -43,7 +43,8 @@ import qualified Parun.Types.TapState as TapState
 -- the permanent must never exist on the battlefield without them:
 -- Parun.Engine.Event.Core places them before the entry loop and the Moved
 -- event, and for a batch of tokens after all are minted but before any entry
--- loop (CR 614.12), so CR 614.16 applies to them (Parun.ReplacementSpec).
+-- loop (CR 614.12), so CR 614.16 applies to them
+-- (data/scenarios/entry-replacement/cr-701-53a-the-doubled-counters-are-the-transformed-token-s-praetor.json).
 --
 -- Each key's gate is read once the entrant is materialized, and the entry loop
 -- asks an unmet one again (CR 616.1f).

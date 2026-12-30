@@ -22,7 +22,7 @@ import qualified Parun.Types.Zone as Zone
 data CastingRestriction
   = -- | CR 500.1: only while the game is in the window the rider names, on a turn its scope admits.
     --
-    -- (Parun.TurnSpec)
+    -- (Parun.TurnSpec's "EndTheCombatPhase" group)
     DuringPhase DuringPhase.DuringPhase
   | -- | Only if the CASTING player has been attacked this step (CR 506.2, 508.1k).
     --

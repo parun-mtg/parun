@@ -797,8 +797,9 @@ data Prompt r where
   -- | CR 118.12 / 118.12a: whether the named player pays the cost an object offers.
   --
   -- Once per payment in APNAP order. Not asked where CR 118.3 leaves only
-  -- declining, nor for CR 118.12's mandatory limb (Parun.ResolveSpec). The Seq
-  -- is the earlier payers' answers (CR 101.4b).
+  -- declining, nor for CR 118.12's mandatory limb (Parun.ResolveSpec's
+  -- "Victimize with no creature to sacrifice"). The Seq is the earlier payers'
+  -- answers (CR 101.4b).
   ChooseToPay :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> PayOffer.PayOffer -> Cost.Cost Keyword.Keyword -> Seq.Seq (PlayerId.PlayerId, PayerAnswer.PayerAnswer) -> Prompt PaymentDecision.PaymentDecision
   -- | CR 601.2b / 107.4f: whether 2 life or mana pays a Phyrexian symbol, one prompt per symbol.
   --
@@ -809,7 +810,7 @@ data Prompt r where
   AnnounceHybridPayment :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaType.ManaType -> NonEmpty.NonEmpty HybridPayment.HybridPayment -> Prompt HybridPayment.HybridPayment
   -- | CR 601.2b: which mana type CR 107.4e's colour\/colour hybrid ({G\/U}) takes.
   --
-  -- (data/scenarios/mana-symbol)
+  -- (data/scenarios/mana-symbol's "the OTHER floats")
   AnnounceHybridHalf :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaSymbol.ManaSymbol -> NonEmpty.NonEmpty ManaType.ManaType -> Prompt ManaType.ManaType
   -- | CR 118.7e / 106.8: which half of a hybrid symbol a reduction applies to or an effect adds.
   --
