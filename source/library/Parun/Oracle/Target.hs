@@ -189,6 +189,21 @@ hostSlot = SlotName.MkSlotName (Text.pack "thatHost")
 mayersSlot :: SlotName.SlotName
 mayersSlot = SlotName.MkSlotName (Text.pack "thoseWhoMay")
 
+-- | The objects with the most votes (CR 701.38b).
+electedSlot :: SlotName.SlotName
+electedSlot = SlotName.MkSlotName (Text.pack "elected")
+
+-- | The slot the engine binds the player facing a villainous choice to (CR
+-- 701.55d).
+facingSlot :: SlotName.SlotName
+facingSlot = SlotName.MkSlotName (Text.pack "thoseFacing")
+
+-- | The slots the engine binds the opponents to who, in the vote that finished,
+-- voted for a choice you voted for, and for one you didn't.
+votedWithYouSlot, votedOtherwiseSlot :: SlotName.SlotName
+votedWithYouSlot = SlotName.MkSlotName (Text.pack "thoseWhoVotedWithYou")
+votedOtherwiseSlot = SlotName.MkSlotName (Text.pack "thoseWhoVotedOtherwise")
+
 -- | A number as digits ("3 damage", "4 life"), X, a power of X ("2ˣ"), or
 -- the amount a trigger event carried ("that much damage").
 amount :: Quantity.Quantity -> [Text.Text]

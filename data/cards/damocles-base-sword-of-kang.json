@@ -84,7 +84,7 @@
                           },
                           "players": {
                             "type": "EachInSlot",
-                            "value": "thoseFacing"
+                            "value": "thatPlayer"
                           },
                           "quantity": {
                             "type": "Literal",

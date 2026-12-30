@@ -2737,6 +2737,7 @@ library
     Parun.Oracle.Syntax.Forbidding
     Parun.Oracle.Syntax.Grammar
     Parun.Oracle.Syntax.Hand
+    Parun.Oracle.Syntax.InTurn
     Parun.Oracle.Syntax.Keyword
     Parun.Oracle.Syntax.KeywordAction
     Parun.Oracle.Syntax.Lending
@@ -2767,6 +2768,7 @@ library
     Parun.Oracle.Syntax.Restricting
     Parun.Oracle.Syntax.Retargeting
     Parun.Oracle.Syntax.Return
+    Parun.Oracle.Syntax.Rewording
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Searching
     Parun.Oracle.Syntax.Section
@@ -2781,6 +2783,7 @@ library
     Parun.Oracle.Syntax.Trigger
     Parun.Oracle.Syntax.Turn
     Parun.Oracle.Syntax.Verb
+    Parun.Oracle.Syntax.Villainy
     Parun.Oracle.Syntax.Voting
     Parun.Oracle.Target
     Parun.Oracle.Trigger
